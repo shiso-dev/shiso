@@ -183,33 +183,35 @@ def test_environment_frame_create_and_prototype(page, live_server, ui_world):
     assert title.locator("..").bounding_box()["width"] >= 250
     page.set_viewport_size({"width": 1280, "height": 900})
     axe(page)
-    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        for width in (1280, 320):
-            page.goto(
-                f"http://127.0.0.1:{server.server_port}/docs/design/prototype/environment.html"
-            )
-            page.set_viewport_size({"width": width, "height": 900})
-            prototype = ARTIFACTS / f"prototype-environment-{width}.png"
-            page.screenshot(path=str(prototype), full_page=True)
-            images = [ARTIFACTS / f"environment-form-{width}.png", prototype]
-            source = '<body style="margin:0;display:flex;align-items:flex-start">' + "".join(
-                f'<img style="width:{width}px" src="data:image/png;base64,'
-                f'{base64.b64encode(path.read_bytes()).decode()}">'
-                for path in images
-            )
-            page.set_viewport_size({"width": width * 2, "height": 900})
-            page.set_content(source)
-            page.screenshot(
-                path=str(ARTIFACTS / f"compare-environment-{width}.png"), full_page=True
-            )
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
+    # The design prototype is not in the public tree; compare only where it exists.
+    if (ROOT / "docs/design/prototype").exists():
+        handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for width in (1280, 320):
+                page.goto(
+                    f"http://127.0.0.1:{server.server_port}/docs/design/prototype/environment.html"
+                )
+                page.set_viewport_size({"width": width, "height": 900})
+                prototype = ARTIFACTS / f"prototype-environment-{width}.png"
+                page.screenshot(path=str(prototype), full_page=True)
+                images = [ARTIFACTS / f"environment-form-{width}.png", prototype]
+                source = '<body style="margin:0;display:flex;align-items:flex-start">' + "".join(
+                    f'<img style="width:{width}px" src="data:image/png;base64,'
+                    f'{base64.b64encode(path.read_bytes()).decode()}">'
+                    for path in images
+                )
+                page.set_viewport_size({"width": width * 2, "height": 900})
+                page.set_content(source)
+                page.screenshot(
+                    path=str(ARTIFACTS / f"compare-environment-{width}.png"), full_page=True
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
     page.goto(f"{live_server.url}/clients/new")
     expect(
         page.get_by_role("navigation", name="Breadcrumb").get_by_text("New", exact=True)
