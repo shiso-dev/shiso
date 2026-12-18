@@ -21,7 +21,7 @@ const OLD_PREFIXES = [
   "service-accounts",
   "saved-filters",
 ];
-const OLD = new RegExp(`/api/v1/(${OLD_PREFIXES.join("|")})(?![\w-])`);
+const OLD = new RegExp(`/api/v1/(${OLD_PREFIXES.join("|")})(?![\\w-])`);
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

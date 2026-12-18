@@ -207,7 +207,7 @@ func (p *parser) hex4() (rune, error) {
 	if len(p.data)-p.pos < 4 {
 		return 0, p.errorf("short \\u escape")
 	}
-	n, err := strconv.ParseUint(string(p.data[p.pos:p.pos+4]), 16, 32)
+	n, err := strconv.ParseUint(string(p.data[p.pos:p.pos+4]), 16, 16)
 	if err != nil {
 		return 0, p.errorf("invalid \\u escape")
 	}
