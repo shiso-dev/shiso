@@ -1,4 +1,6 @@
-# Decision 0181 point 22: weekly, grouped. Vulnerability scans run in ci.yml.
+# Decision 0181 point 22: weekly, grouped. Web majors (TypeScript, jsdom, ...) come as their own
+# pull requests, so one breaking major does not hold back the minor updates.
+# Vulnerability scans run in ci.yml.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -8,7 +10,7 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: {interval: weekly}
-    groups: {web: {patterns: ["*"]}}
+    groups: {web: {patterns: ["*"], update-types: [minor, patch]}}
   - package-ecosystem: gomod
     directory: /agent
     schedule: {interval: weekly}
