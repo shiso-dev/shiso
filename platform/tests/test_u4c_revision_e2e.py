@@ -161,40 +161,44 @@ def test_common_form_frame_and_prototype_comparison(page, live_server, ui_world)
             expect(page.get_by_role("dialog", name=re.compile("^Delete "))).to_have_count(0)
             screenshot(page, f"form-{kind}-gear")
             page.keyboard.press("Escape")
-    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        for kind, _, _, _ in records:
-            for width in (1280, 320):
-                page.set_viewport_size({"width": width, "height": 900})
-                page.goto(
-                    f"http://127.0.0.1:{server.server_port}/docs/design/prototype/{kind}.html"
-                )
-                page.screenshot(
-                    path=str(ARTIFACTS / f"prototype-{kind}-{width}.png"), full_page=True
-                )
-                images = [
-                    ARTIFACTS / f"{prefix}-{kind}-{width}.png"
-                    for prefix in ("revision-form", "prototype")
-                ]
-                source = (
-                    "<style>body{margin:0;display:flex;align-items:start}img{width:"
-                    + str(width)
-                    + "px}</style>"
-                )
-                source += "".join(
-                    '<img src="data:image/png;base64,'
-                    + base64.b64encode(path.read_bytes()).decode()
-                    + '">'
-                    for path in images
-                )
-                page.goto("about:blank")
-                page.set_viewport_size({"width": width * 2, "height": 900})
-                page.set_content(source)
-                page.screenshot(path=str(ARTIFACTS / f"compare-{kind}-{width}.png"), full_page=True)
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
+    # The design prototype is not in the public tree; compare only where it exists.
+    if (ROOT / "docs/design/prototype").exists():
+        handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for kind, _, _, _ in records:
+                for width in (1280, 320):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.goto(
+                        f"http://127.0.0.1:{server.server_port}/docs/design/prototype/{kind}.html"
+                    )
+                    page.screenshot(
+                        path=str(ARTIFACTS / f"prototype-{kind}-{width}.png"), full_page=True
+                    )
+                    images = [
+                        ARTIFACTS / f"{prefix}-{kind}-{width}.png"
+                        for prefix in ("revision-form", "prototype")
+                    ]
+                    source = (
+                        "<style>body{margin:0;display:flex;align-items:start}img{width:"
+                        + str(width)
+                        + "px}</style>"
+                    )
+                    source += "".join(
+                        '<img src="data:image/png;base64,'
+                        + base64.b64encode(path.read_bytes()).decode()
+                        + '">'
+                        for path in images
+                    )
+                    page.goto("about:blank")
+                    page.set_viewport_size({"width": width * 2, "height": 900})
+                    page.set_content(source)
+                    page.screenshot(
+                        path=str(ARTIFACTS / f"compare-{kind}-{width}.png"), full_page=True
+                    )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
