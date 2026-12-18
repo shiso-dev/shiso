@@ -19,6 +19,7 @@ ALLOWED = {
     "lgpl-2.1-or-later", "lgpl-3.0-only", "lgpl-3.0-or-later", "gnu lesser general public license",
     "mpl-2.0", "mozilla public license 2.0", "mozilla public license 2.0 (mpl 2.0)",
     "agpl-3.0-only", "agpl-3.0-or-later", "unlicense", "the unlicense",
+    "blueoak-1.0.0",  # owner, 18 Dec 2026: permissive, with a patent grant
 }  # fmt: skip
 
 
