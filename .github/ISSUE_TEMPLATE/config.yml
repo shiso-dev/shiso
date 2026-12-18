@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/shiso-dev/shiso/security/advisories/new
+    about: Report security problems in private, never in a public issue. See SECURITY.md.
