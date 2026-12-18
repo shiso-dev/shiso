@@ -14,4 +14,4 @@ This module is one app, `discovery`.
 ## Settings
 
 - `SHISO_DISCOVERY_SCHEDULE`: how often servers are scanned.
-- Rescan records are kept for the setting `base.rescan_retention_days` (Settings screen).
+- Rescan records are kept for the setting `discovery.rescan_retention_days` (Settings screen).

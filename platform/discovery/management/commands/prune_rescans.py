@@ -17,14 +17,17 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
-            "--days", type=int, default=None, help="default: setting base.rescan_retention_days"
+            "--days",
+            type=int,
+            default=None,
+            help="default: setting discovery.rescan_retention_days",
         )
         parser.add_argument("--batch-size", type=int, default=500)
         parser.add_argument("--dry-run", action="store_true", help="only count what would go")
 
     def handle(self, *args: Any, **options: Any) -> None:
         if options["days"] is None:
-            options["days"] = settings_value("base.rescan_retention_days")
+            options["days"] = settings_value("discovery.rescan_retention_days")
         if options["days"] < 1 or options["batch_size"] < 1:
             raise CommandError("--days and --batch-size must be at least 1.")
         if not options["dry_run"]:

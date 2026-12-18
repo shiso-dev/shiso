@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "react-aria-components";
 import { listQuery } from "../../lib/view-data";
+import { useServices } from "../../lib/services";
 import type {
   GroupPage,
   ListContext,
@@ -17,7 +18,6 @@ import { RequestState } from "./RequestState";
 import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import styles from "./Views.module.css";
-import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
 
 interface Props {
   card?: ViewMetadata["card"];
@@ -50,6 +50,7 @@ function Group({
     recordField,
     columnControl,
   } = props;
+  const { startData } = useServices();
   const id = useId();
   const value = String(group.value);
   const rawExpanded = params.get("expanded") ?? "";
@@ -126,7 +127,9 @@ function Group({
                   <ListPager
                     page={page.data}
                     start={start}
-                    size={Number(params.get("page_size") ?? DEFAULT_PAGE_SIZE)}
+                    size={Number(
+                      params.get("page_size") ?? startData.page_size,
+                    )}
                     label={`${group.label} pages`}
                     step={(link, nextStart) =>
                       change({

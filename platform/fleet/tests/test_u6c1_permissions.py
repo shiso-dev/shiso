@@ -15,7 +15,7 @@ from base.accounts.models import Grant, PersonCapability, Role, RoleCapability, 
 from base.audit.models import AuditEvent
 from base.tests.actions_helpers import ROLES, actor
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
 from base.tests.mfa_helpers import add_totp
 from base.tests.operations_helpers import client_target
 from base.tests.u6c1_permissions_helpers import dev
@@ -184,8 +184,8 @@ def test_lowering_the_approvers_permission_ends_their_approval(world, monkeypatc
     assert not approvals.approval_is_valid(approval)
 
 
-def test_a_raise_still_needs_the_mfa_the_role_requires(world, settings):
-    settings.SHISO_MFA_REQUIRED_ROLES = ["developer"]
+def test_a_raise_still_needs_the_mfa_the_role_requires(world):
+    require_mfa_for("developer")
     user = dev(world)
     override(user, "approve_prod_change", "all")
     assert view(user).granted_client_ids == frozenset()

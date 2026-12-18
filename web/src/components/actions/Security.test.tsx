@@ -101,3 +101,26 @@ it("says how to get a trusted browser when there are none", async () => {
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Forget all" })).toBeNull();
 });
+
+it("shows the trusted-browser period from the setting, not a fixed 30 days", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      String(url).includes("trusted-browsers")
+        ? new Response(JSON.stringify({ days: 45, browsers: [] }))
+        : new Response(JSON.stringify({ idle_minutes: 30, max_hours: 12 })),
+    ),
+  );
+  const services = createServices(startData);
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <main>
+          <Security />
+        </main>
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  expect(await screen.findByText(/skip the code for 45 days/)).toBeTruthy();
+  expect(screen.queryByText(/30 days/)).toBeNull();
+});

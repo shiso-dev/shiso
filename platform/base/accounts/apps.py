@@ -12,15 +12,20 @@ class AccountsConfig(AppConfig):
         from django.utils.crypto import salted_hmac
 
         from base.accounts import (  # noqa: F401  (connect receivers; register the model APIs)
+            live_settings,
             people_api,
             permission_files,
             permission_keys,
+            services,
             session_timeout,
             signals,
             trusted_browsers,
         )
+        from base.configuration import services as configuration
 
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))
+        live_settings.install()
+        configuration.register_check("base.mfa_required_roles", services.check_mfa_required_roles)
         allauth_fingerprint = trust.create_config_fingerprint
 
         def fingerprint(user: Any) -> str:

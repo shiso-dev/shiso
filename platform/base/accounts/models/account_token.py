@@ -15,8 +15,9 @@ def _default_expiry() -> datetime:
 class AccountToken(models.Model):
     """Single-use, expiring activation link. Only the SHA-256 of the raw token is stored.
 
-    `setup` activates the first administrator (30 minutes); `invite` activates an invited user
-    (72 hours). Each purpose is served from its own URL and never accepted at the other.
+    `setup` activates the first administrator; `invite` activates an invited user (its life is the
+    setting base.invite_link_hours). Each purpose is served from its own URL and never accepted
+    at the other.
     """
 
     class Purpose(models.TextChoices):

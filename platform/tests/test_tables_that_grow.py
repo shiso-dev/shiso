@@ -60,7 +60,7 @@ GROWS: dict[str, tuple[str, str]] = {
     "operations_outboxevent": ("prune_operations", "fleet.operation_retention_days"),
     "operations_resourcelease": ("prune_operations", "fleet.operation_retention_days"),
     "operations_approval": ("prune_operations", "fleet.operation_retention_days"),
-    "discovery_scan": ("prune_rescans", "base.rescan_retention_days"),
+    "discovery_scan": ("prune_rescans", "discovery.rescan_retention_days"),
     # BASE-18: a token row is kept for the retention period after it is used, revoked or expires.
     "accounts_accounttoken": ("prune_account_tokens", "base.token_retention_days"),
     "accounts_apitoken": ("prune_api_tokens", "base.token_retention_days"),

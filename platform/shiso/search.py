@@ -11,6 +11,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from base.accounts.list_permissions import may_read
+from base.configuration.values import settings_value
 from base.tenancy.api import ClientViewSet, EnvironmentViewSet, ProjectViewSet
 from discovery.api import ResourceViewSet
 from fleet.agents.api import HostViewSet
@@ -26,12 +27,17 @@ KINDS = (
 )
 
 
+class SearchThrottle(UserRateThrottle):
+    """Global search's rate limit, read from base.search_rate_per_minute on every request."""
+
+    scope = "global_search"
+
+    def get_rate(self) -> str:
+        return f"{settings_value('base.search_rate_per_minute')}/min"
+
+
 class GlobalSearchFilter(SearchFilter):
     search_param = "q"
-
-
-class SearchThrottle(UserRateThrottle):
-    scope = "global_search"
 
 
 @extend_schema_field({"oneOf": [{"type": "integer"}, {"type": "string", "format": "uuid"}]})

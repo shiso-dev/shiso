@@ -5,10 +5,9 @@ An administrator is a user with an active, unexpired, unscoped grant of the admi
 """
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from allauth.mfa.models import Authenticator
-from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, models, transaction
 from django.utils import timezone
@@ -16,8 +15,6 @@ from django.utils import timezone
 from base.accounts import action_reasons, trusted_browsers
 from base.accounts.models import (
     ADMINISTRATOR,
-    API_TOKEN_MAX_LIFETIME,
-    INVITE_TOKEN_LIFETIME,
     SETUP_TOKEN_LIFETIME,
     AccountToken,
     ApiToken,
@@ -27,7 +24,9 @@ from base.accounts.models import (
     User,
     hash_token,
 )
+from base.accounts.models.api_token import token_lifetimes
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.tenancy.models import Client, Environment, Project
 
 Scope = Client | Project | Environment | None
@@ -42,6 +41,26 @@ def _live_grants() -> models.QuerySet[Grant]:
     )
 
 
+def mfa_required_roles() -> list[str]:
+    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles)."""
+    named = [r.strip() for r in str(settings_value("base.mfa_required_roles")).split(",")]
+    named = [r for r in named if r]
+    # read rule (0187 point 3): a stored value from a shell or data file never drops it
+    return named if "administrator" in named else ["administrator", *named]
+
+
+def check_mfa_required_roles(raw: str) -> None:
+    """The setting names real roles (ValueError names the unknown ones)."""
+    named = [r.strip() for r in raw.split(",") if r.strip()]
+    unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))
+    if unknown:
+        raise ValueError(f"names unknown roles: {', '.join(unknown)}")
+    if "administrator" not in named:
+        raise ValueError(
+            "must keep the administrator role (administrators always use two-step sign-in)"
+        )
+
+
 def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     """Grants of MFA-required roles count only while the user has a TOTP authenticator.
 
@@ -51,7 +70,7 @@ def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     has_totp = models.Exists(
         Authenticator.objects.filter(user=models.OuterRef("user"), type=Authenticator.Type.TOTP)
     )
-    required = settings.SHISO_MFA_REQUIRED_ROLES
+    required = mfa_required_roles()
     return grants.filter(~models.Q(role__key__in=required) | models.Q(has_totp))
 
 
@@ -103,7 +122,7 @@ def administrator_exists() -> bool:
 
 def mfa_enrolment_required(user: User) -> bool:
     """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
-    pending = _live_grants().filter(user=user, role__key__in=settings.SHISO_MFA_REQUIRED_ROLES)
+    pending = _live_grants().filter(user=user, role__key__in=mfa_required_roles())
     totp = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP)
     return pending.exists() and not totp.exists()
 
@@ -125,7 +144,11 @@ def _require_administrator(actor: User) -> None:
 def issue_token(user: User, purpose: AccountToken.Purpose) -> str:
     """Store a hashed single-use token for `user` and return the raw token (shown once)."""
     setup = purpose == AccountToken.Purpose.SETUP
-    lifetime = SETUP_TOKEN_LIFETIME if setup else INVITE_TOKEN_LIFETIME
+    lifetime = (
+        SETUP_TOKEN_LIFETIME
+        if setup
+        else timedelta(hours=int(settings_value("base.invite_link_hours")))
+    )
     raw = secrets.token_urlsafe(32)
     AccountToken.objects.create(
         user=user, token_hash=hash_token(raw), purpose=purpose, expires_at=timezone.now() + lifetime
@@ -358,8 +381,9 @@ def issue_api_token(
     if not sa.is_service_account or not sa.is_active:
         raise ValidationError("Tokens can only be issued to an active service account.")
     now = timezone.now()
-    if expires_at is not None and not now < expires_at <= now + API_TOKEN_MAX_LIFETIME:
-        raise ValidationError("expires_at must be in the future and within 365 days.")
+    longest = token_lifetimes()[1]
+    if expires_at is not None and not now < expires_at <= now + longest:
+        raise ValidationError(f"expires_at must be in the future and within {longest.days} days.")
     prefix = secrets.token_hex(4)
     while ApiToken.objects.filter(prefix=prefix).exists():
         prefix = secrets.token_hex(4)

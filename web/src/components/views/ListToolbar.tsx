@@ -4,8 +4,8 @@ import type { ListPage, ViewNode } from "../../lib/view-types";
 import { Icon } from "./Icon";
 import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
-import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
 import { useShortcut } from "../../lib/shortcuts";
+import { useServices } from "../../lib/services";
 
 const SearchPanel = lazy(() => import("./SearchPanel"));
 interface Props {
@@ -41,6 +41,7 @@ export function ListToolbar({
   applySaved,
   viewChoice,
 }: Props) {
+  const { startData } = useServices();
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [search, setSearch] = useState(params.get("search") ?? "");
@@ -228,7 +229,7 @@ export function ListToolbar({
             : undefined
         }
         start={start}
-        size={Number(params.get("page_size") ?? DEFAULT_PAGE_SIZE)}
+        size={Number(params.get("page_size") ?? startData.page_size)}
         step={step}
         resize={(page_size) => change({ page_size })}
       />

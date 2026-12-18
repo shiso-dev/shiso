@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
+       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="1">
+    <record id="configuration_setting_session_idle_minutes" model="configuration.Setting">
+      <field name="key">base.session_idle_minutes</field>
+      <field name="label">Sign out after inactivity (minutes)</field>
+      <field name="type">int</field>
+      <field name="default">60</field>
+      <field name="minimum">5</field>
+      <field name="maximum">120</field>
+      <field name="ceiling">52560000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_session_max_hours" model="configuration.Setting">
+      <field name="key">base.session_max_hours</field>
+      <field name="label">Longest sign-in (hours)</field>
+      <field name="type">int</field>
+      <field name="default">12</field>
+      <field name="minimum">1</field>
+      <field name="maximum">24</field>
+      <field name="ceiling">876000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_mfa_trust_enabled" model="configuration.Setting">
+      <field name="key">base.mfa_trust_enabled</field>
+      <field name="label">Let people trust a browser after the code</field>
+      <field name="type">bool</field>
+      <field name="default">true</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_mfa_trust_days" model="configuration.Setting">
+      <field name="key">base.mfa_trust_days</field>
+      <field name="label">Trust a browser for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">90</field>
+      <field name="ceiling">36500</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_mfa_required_roles" model="configuration.Setting">
+      <field name="key">base.mfa_required_roles</field>
+      <field name="label">Roles that must use two-step sign-in (role codes, comma separated)</field>
+      <field name="type">text</field>
+      <field name="default">administrator</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_password_min_length" model="configuration.Setting">
+      <field name="key">base.password_min_length</field>
+      <field name="label">Shortest password (characters)</field>
+      <field name="type">int</field>
+      <field name="default">8</field>
+      <field name="minimum">8</field>
+      <field name="maximum">64</field>
+      <field name="floor">8</field>
+      <field name="ceiling">128</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_login_failed_attempts" model="configuration.Setting">
+      <field name="key">base.login_failed_attempts</field>
+      <field name="label">Failed sign-ins before a pause</field>
+      <field name="type">int</field>
+      <field name="default">5</field>
+      <field name="minimum">3</field>
+      <field name="maximum">20</field>
+      <field name="ceiling">100</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_login_failed_window_seconds" model="configuration.Setting">
+      <field name="key">base.login_failed_window_seconds</field>
+      <field name="label">Window for counting failed sign-ins (seconds)</field>
+      <field name="type">int</field>
+      <field name="default">300</field>
+      <field name="minimum">60</field>
+      <field name="maximum">3600</field>
+      <field name="ceiling">31536000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_invite_link_hours" model="configuration.Setting">
+      <field name="key">base.invite_link_hours</field>
+      <field name="label">Invitation links expire after (hours)</field>
+      <field name="type">int</field>
+      <field name="default">72</field>
+      <field name="minimum">24</field>
+      <field name="maximum">168</field>
+      <field name="ceiling">876000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_api_token_default_days" model="configuration.Setting">
+      <field name="key">base.api_token_default_days</field>
+      <field name="label">API tokens last by default (days)</field>
+      <field name="type">int</field>
+      <field name="default">90</field>
+      <field name="minimum">30</field>
+      <field name="maximum">365</field>
+      <field name="ceiling">36500</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_api_token_max_days" model="configuration.Setting">
+      <field name="key">base.api_token_max_days</field>
+      <field name="label">API tokens last at most (days)</field>
+      <field name="type">int</field>
+      <field name="default">365</field>
+      <field name="minimum">30</field>
+      <field name="maximum">730</field>
+      <field name="ceiling">36500</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_search_rate_per_minute" model="configuration.Setting">
+      <field name="key">base.search_rate_per_minute</field>
+      <field name="label">Searches per person per minute</field>
+      <field name="type">int</field>
+      <field name="default">60</field>
+      <field name="minimum">30</field>
+      <field name="maximum">600</field>
+      <field name="ceiling">1000000</field>
+    </record>
+    <record id="configuration_setting_list_page_size" model="configuration.Setting">
+      <field name="key">base.list_page_size</field>
+      <field name="label">Rows per page</field>
+      <field name="type">int</field>
+      <field name="default">25</field>
+      <field name="minimum">10</field>
+      <field name="maximum">100</field>
+      <field name="ceiling">100</field>
+    </record>
+    <record id="configuration_setting_export_row_limit" model="configuration.Setting">
+      <field name="key">base.export_row_limit</field>
+      <field name="label">Most rows in one export</field>
+      <field name="type">int</field>
+      <field name="default">10000</field>
+      <field name="minimum">1000</field>
+      <field name="maximum">100000</field>
+      <field name="ceiling">1000000</field>
+    </record>
+    <record id="configuration_setting_audit_retention_days" model="configuration.Setting">
+      <field name="key">base.audit_retention_days</field>
+      <field name="label">Keep audit events for (days)</field>
+      <field name="type">int</field>
+      <field name="default">365</field>
+      <field name="minimum">365</field>
+      <field name="maximum">3650</field>
+      <field name="floor">365</field>
+      <field name="ceiling">36500</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_error_retention_days" model="configuration.Setting">
+      <field name="key">base.error_retention_days</field>
+      <field name="label">Keep server errors for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_token_retention_days" model="configuration.Setting">
+      <field name="key">base.token_retention_days</field>
+      <field name="label">Keep used, revoked and expired tokens for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+  </data>
+</odoo>

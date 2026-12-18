@@ -10,12 +10,11 @@ import { Icon } from "./Icon";
 import { text } from "./Fields";
 import styles from "./Views.module.css";
 import { useRecordFrameHost } from "../PageFrame";
-import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
 
 export function RecordPager({ titleField }: { titleField: string }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { queryClient } = useServices();
+  const { queryClient, startData } = useServices();
   const prefetch = usePrefetch();
   const trail = location.state.recordTrail;
   const [pending, setPending] = useState(false);
@@ -54,7 +53,7 @@ export function RecordPager({ titleField }: { titleField: string }) {
             (direction > 0
               ? page.results.length
               : -Number(
-                  next.searchParams.get("page_size") ?? DEFAULT_PAGE_SIZE,
+                  next.searchParams.get("page_size") ?? startData.page_size,
                 )),
         );
         next.searchParams.set("start", String(start));

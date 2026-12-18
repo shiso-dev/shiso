@@ -9,7 +9,6 @@ from fleet.agents.models.agent_nonce import AgentNonce
 from fleet.agents.models.agent_task import AgentTask
 from fleet.agents.models.agent_task_result import AgentTaskResult
 from fleet.agents.models.enrollment_token import (
-    ENROLLMENT_TOKEN_LIFETIME,
     EnrollmentToken,
     _token_expiry,
 )
@@ -20,7 +19,6 @@ __all__ = [
     "AgentNonce",
     "AgentTask",
     "AgentTaskResult",
-    "ENROLLMENT_TOKEN_LIFETIME",
     "EnrollmentToken",
     "Host",
     "_token_expiry",

@@ -6,7 +6,6 @@ A missing required variable raises ImproperlyConfigured naming the variable, nev
 import os
 import sys
 import tomllib
-from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -196,9 +195,8 @@ ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"  # no mail is sent yet
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
 MFA_TOTP_ISSUER = "SHISO"
-# "Trust this browser" at the code step skips the code next time (decision 0138).
-MFA_TRUST_ENABLED = True
-MFA_TRUST_COOKIE_AGE = timedelta(days=30)
+# Remember me trusts the browser after a correct code (decision 0138); the cookie is allauth's own.
+# Whether and for how long is a setting (base.mfa_trust_enabled, base.mfa_trust_days).
 MFA_TRUST_COOKIE_HTTPONLY = True
 MFA_TRUST_COOKIE_SAMESITE = "Lax"
 MFA_FORMS = {"authenticate": "base.accounts.forms.AuthenticateForm"}
@@ -239,13 +237,6 @@ CACHES = {
     },
 }
 
-# An agent with no authenticated request for this long is stale and offered no task (section 6.2).
-SHISO_AGENT_STALE_SECONDS = _env_int("SHISO_AGENT_STALE_SECONDS", 90)
-
-# How often an agent samples the host and its probes, in seconds (decision 0170, point 1): one
-# installation setting, never below 30 s (the agent clamps the same way).
-SHISO_SAMPLE_INTERVAL_SECONDS = max(30, _env_int("SHISO_SAMPLE_INTERVAL_SECONDS", 60))
-
 # Agent protocol ranges (agent-v1.md section 3, decision 0036), "min-max". An agent whose range
 # overlaps ACCEPTED authenticates, heartbeats and gets observations; only one whose version on the
 # wire is inside MUTATION gets mutations. MUTATION must lie inside ACCEPTED.
@@ -265,11 +256,10 @@ if not (
 # `manage.py build_agent_dist`. The default is the gitignored dist/ at the repo root.
 SHISO_AGENT_DIST_DIR = Path(_env("SHISO_AGENT_DIST_DIR", str(BASE_DIR.parent / "dist")))
 
-# Agent steps (A5): how long a task issued by a workflow lives, and whether the worker creates the
-# Temporal Schedule that sweeps expired leases every minute (decision 0026). The tests switch the
-# schedule off for every worker but their own, because it sweeps whatever database the worker uses.
+# Whether the worker creates the Temporal Schedule that sweeps expired leases every minute
+# (decision 0026). The tests switch the schedule off for every worker but their own, because it
+# sweeps whatever database the worker uses.
 SHISO_TASK_QUEUE = _env("SHISO_TASK_QUEUE", "shiso-operations-v1")
-SHISO_AGENT_TASK_TTL_SECONDS = _env_int("SHISO_AGENT_TASK_TTL_SECONDS", 600)
 SHISO_LEASE_SWEEP_SCHEDULE = _env_bool("SHISO_LEASE_SWEEP_SCHEDULE", True)
 
 # Whether the worker creates the Temporal Schedule that re-scans every host with adopted resources
@@ -280,20 +270,13 @@ SHISO_DISCOVERY_SCHEDULE = _env_bool("SHISO_DISCOVERY_SCHEDULE", True)
 # tests switch it off like the lease sweep: a schedule prunes whatever database its worker uses.
 SHISO_PRUNE_SCHEDULES = _env_bool("SHISO_PRUNE_SCHEDULES", True)
 
-# Grants of these roles count only once the user has a TOTP authenticator (comma-separated).
-SHISO_MFA_REQUIRED_ROLES = [
-    r.strip() for r in _env("SHISO_MFA_REQUIRED_ROLES", "administrator").split(",") if r.strip()
-]
-
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": f"django.contrib.auth.password_validation.{name}"}
-    for name in (
-        "UserAttributeSimilarityValidator",
-        "MinimumLengthValidator",
-        "CommonPasswordValidator",
-        "NumericPasswordValidator",
-    )
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    # the shortest length is a setting (base.password_min_length)
+    {"NAME": "base.accounts.live_settings.SettingsMinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 ROOT_URLCONF = "shiso.urls"
@@ -341,7 +324,6 @@ LOGGING = {
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"global_search": "60/min"},
     "DEFAULT_PAGINATION_CLASS": "base.accounts.lists.ListPagination",
     "DEFAULT_FILTER_BACKENDS": [
         "base.accounts.lists.ListSearchFilter",

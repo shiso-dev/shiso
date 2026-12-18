@@ -26,7 +26,7 @@
         "accounts/data/accounts_user_data.xml",
         "tenancy/data/tenancy_partnerinstallation_data.xml",
         "audit/data/audit_auditeventtype_data.xml",
-        "configuration/data/configuration_setting_data.xml",
+        "data/configuration_setting_data.xml",
         "tenancy/views/tenancy_client_views.xml",
         "tenancy/views/tenancy_project_views.xml",
         "tenancy/views/tenancy_environment_views.xml",

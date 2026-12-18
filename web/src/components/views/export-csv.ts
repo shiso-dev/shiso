@@ -38,7 +38,10 @@ export async function exportCSV(model: string, params: URLSearchParams) {
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
+  const limit = Number(
+    response.headers.get("X-Export-Row-Limit"),
+  ).toLocaleString("en-GB"); // the setting base.export_row_limit, sent by the server
   return response.headers.get("X-Export-Truncated") === "true"
-    ? "Export limited to 10,000 rows. Narrow the list to export more."
+    ? `Export limited to ${limit} rows. Narrow the list to export more.`
     : "CSV export downloaded.";
 }

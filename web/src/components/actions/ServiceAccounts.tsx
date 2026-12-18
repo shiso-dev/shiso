@@ -147,7 +147,7 @@ function IssueToken({
         ) : (
           <p>
             This makes a new token for {text(account.username)}. It stops
-            working after 90 days.
+            working when it expires.
           </p>
         )}
       </DialogBody>

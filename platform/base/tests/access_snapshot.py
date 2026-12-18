@@ -94,8 +94,5 @@ def roles_snapshot() -> dict[str, Any]:
                 "role__key", "capability"
             )
         ],
-        "installation": [
-            [p.name, p.idle_timeout_minutes, p.max_session_hours]
-            for p in PartnerInstallation.objects.all()
-        ],
+        "installation": [[p.name] for p in PartnerInstallation.objects.all()],
     }

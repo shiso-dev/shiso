@@ -11,9 +11,36 @@ import layout from "../views/MobileRows.module.css";
 import styles from "../views/Views.module.css";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 
+interface Range {
+  minimum: number | null;
+  maximum: number | null;
+  floor: number;
+  ceiling: number | null;
+  /** The server's sentence for a value outside the suggestion (Setting.warning_text). */
+  warning: string;
+}
 interface Limits {
   idle_minutes: number;
   max_hours: number;
+  ranges?: Record<string, Range>;
+}
+const count = (n: number) => n.toLocaleString("en-GB");
+/** The hard range refuses (0187); the suggested range only warns (0173). */
+function hardLimit(value: string, range?: Range) {
+  const n = Number(value);
+  if (range && n < range.floor)
+    return `Must be at least ${count(range.floor)}.`;
+  if (range?.ceiling != null && n > range.ceiling)
+    return `Must be at most ${count(range.ceiling)}.`;
+}
+function outsideSuggestion(value: string, range?: Range) {
+  const n = Number(value);
+  return (
+    value !== "" &&
+    range !== undefined &&
+    ((range.minimum !== null && n < range.minimum) ||
+      (range.maximum !== null && n > range.maximum))
+  );
 }
 const FIELDS = new Set(["idle_minutes", "max_hours"]);
 const BROWSERS_KEY = ["trusted-browsers"];
@@ -50,6 +77,18 @@ export default function Security() {
     setHours(String(limits.data.max_hours));
   }, [limits.data]);
   async function save() {
+    const refused: Record<string, string[]> = {};
+    for (const [field, value] of [
+      ["idle_minutes", idle],
+      ["max_hours", hours],
+    ] as const) {
+      const problem = hardLimit(value, limits.data?.ranges?.[field]);
+      if (problem) refused[field] = [problem];
+    }
+    if (Object.keys(refused).length) {
+      setErrors(refused);
+      return;
+    }
     try {
       const saved = await services.data.write<Limits>(
         "/api/v1/session-limits",
@@ -134,47 +173,52 @@ export default function Security() {
                   "Sign out after inactivity (minutes)",
                   idle,
                   setIdle,
-                  5,
-                  120,
                   "idle_minutes",
-                  "Between 5 and 120 minutes.",
+                  "",
                 ],
                 [
                   "session-max",
                   "Longest sign-in (hours)",
                   hours,
                   setHours,
-                  1,
-                  24,
                   "max_hours",
-                  "Between 1 and 24 hours. After that, people sign in again with their code.",
+                  "After that, people sign in again with their code.",
                 ],
               ] as const
-            ).map(([id, label, value, set, min, max, field, help]) => (
-              <div className={styles.column}>
-                <FieldGroup key={id}>
-                  <FieldRow label={label} htmlFor={id}>
-                    <input
-                      id={id}
-                      type="number"
-                      inputMode="numeric"
-                      min={min}
-                      max={max}
-                      value={value}
-                      aria-invalid={Boolean(errors[field]) || undefined}
-                      aria-describedby={`${id}-help`}
-                      onChange={(event) => set(event.target.value)}
-                    />
-                    <FieldHelp
-                      id={`${id}-help`}
-                      tone={errors[field] ? "error" : "hint"}
-                    >
-                      {errors[field]?.join(" ") ?? help}
-                    </FieldHelp>
-                  </FieldRow>
-                </FieldGroup>
-              </div>
-            ))}
+            ).map(([id, label, value, set, field, help]) => {
+              const range = limits.data?.ranges?.[field];
+              const suggested =
+                range?.minimum != null && range.maximum != null
+                  ? `Suggested ${range.minimum} to ${range.maximum}. `
+                  : "";
+              return (
+                <div className={styles.column} key={id}>
+                  <FieldGroup>
+                    <FieldRow label={label} htmlFor={id}>
+                      <input
+                        id={id}
+                        type="number"
+                        inputMode="numeric"
+                        value={value}
+                        aria-invalid={Boolean(errors[field]) || undefined}
+                        aria-describedby={`${id}-help`}
+                        onChange={(event) => set(event.target.value)}
+                      />
+                      <FieldHelp
+                        id={`${id}-help`}
+                        tone={errors[field] ? "error" : "hint"}
+                      >
+                        {errors[field]?.join(" ") ??
+                          `${suggested}${help}`.trim()}
+                      </FieldHelp>
+                      {!errors[field] && outsideSuggestion(value, range) && (
+                        <FieldHelp tone="issue">{range?.warning}</FieldHelp>
+                      )}
+                    </FieldRow>
+                  </FieldGroup>
+                </div>
+              );
+            })}
           </div>
           {errors.alert && <p role="alert">{errors.alert.join(" ")}</p>}
         </section>

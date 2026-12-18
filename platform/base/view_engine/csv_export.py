@@ -15,12 +15,12 @@ from rest_framework.views import APIView
 
 from base.accounts.models import User
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.view_engine.group_keys import resolve_group
 from base.view_engine.preferences import visible_columns
 from base.view_engine.saved_filters import model_for
 from base.view_engine.trimming import trimmed
 
-ROW_LIMIT = 10_000
 BATCH_SIZE = 250
 
 
@@ -60,7 +60,8 @@ class CsvExportView(APIView):
         ],
         responses={(200, "text/csv"): OpenApiTypes.BINARY},
         description=(
-            "Export the scoped list with personal visible columns; limited to 10,000 rows. "
+            "Export the scoped list with personal visible columns; limited to the setting "
+            "Most rows in one export. "
             "Equality filters use the ordinary list parameters."
         ),
     )
@@ -76,7 +77,8 @@ class CsvExportView(APIView):
             lookup = {**view.filter_params, **getattr(view, "filter_text", {})}[key]
             queryset = queryset.order_by(lookup, *queryset.query.order_by)
         columns = visible_columns(declaration, request)
-        truncated = queryset.count() > ROW_LIMIT
+        limit = int(settings_value("base.export_row_limit"))
+        truncated = queryset.count() > limit
         audit_filter = json.dumps(
             {
                 name: request.query_params[name]
@@ -100,7 +102,7 @@ class CsvExportView(APIView):
             count = 0
             try:
                 yield "\ufeff" + writer.writerow([safe_cell(node["label"]) for node in columns])
-                rows = iter(queryset[:ROW_LIMIT].iterator(chunk_size=BATCH_SIZE))
+                rows = iter(queryset[:limit].iterator(chunk_size=BATCH_SIZE))
                 while batch := list(islice(rows, BATCH_SIZE)):
                     data = declaration.list_serializer(
                         batch, many=True, context=view.get_serializer_context()
@@ -110,7 +112,7 @@ class CsvExportView(APIView):
                         yield writer.writerow([safe_cell(cell(node, record)) for node in columns])
                 if truncated:
                     yield writer.writerow(
-                        [f"Export limited to {ROW_LIMIT:,} rows. Narrow the list to export more."]
+                        [f"Export limited to {limit:,} rows. Narrow the list to export more."]
                     )
             finally:
                 audit.record(
@@ -133,7 +135,7 @@ class CsvExportView(APIView):
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
                 "X-Export-Truncated": str(truncated).lower(),
-                "X-Export-Row-Limit": str(ROW_LIMIT),
+                "X-Export-Row-Limit": str(limit),
                 "Cache-Control": "no-store",
             },
         )

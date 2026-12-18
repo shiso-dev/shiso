@@ -16,6 +16,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import InterfacePreference, User
 from base.accounts.scoping import authority_of
 from base.accounts.services import active_grants
+from base.configuration.values import settings_value
 from base.view_engine.menu import declared_groups, navigation_for
 
 THEME_COOKIE = "shiso_theme"
@@ -69,6 +70,7 @@ def _render_shell(
         "server_time": timezone.now().isoformat(),
         "csrf_token": get_token(request),
         "session": session_timeout.start_data(request),
+        "page_size": settings_value("base.list_page_size"),
         "theme": theme,
     }
     response = HttpResponse(

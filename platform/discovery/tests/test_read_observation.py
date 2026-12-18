@@ -9,7 +9,7 @@ from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.permission_surface_helpers import principal
 from discovery.models import Relation
-from discovery.observation import STALE_AFTER, freshness, observation
+from discovery.observation import freshness, observation, rescan_stale_after
 from fleet.agents.models import Agent
 from fleet.tests.agents_helpers import make_agent, make_host
 
@@ -35,7 +35,7 @@ def test_freshness_precedence_and_exact_threshold():
     host = make_host()
     agent, _ = make_agent(host=host, last_seen=now)
     resource = seed_resource(host, "age")
-    resource.last_seen = now - STALE_AFTER
+    resource.last_seen = now - rescan_stale_after()
     assert freshness(resource, now) == "fresh"
     resource.last_seen -= timedelta(microseconds=1)
     assert freshness(resource, now) == "stale"

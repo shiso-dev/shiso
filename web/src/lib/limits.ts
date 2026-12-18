@@ -27,7 +27,6 @@ export const SLOW_REQUEST_MS = 10_000;
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 200;
 export const PICKER_DEBOUNCE_MS = 250;
 
-export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 export const MAX_PINS = 20;
 export const MAX_FILTER_NAME = 100;

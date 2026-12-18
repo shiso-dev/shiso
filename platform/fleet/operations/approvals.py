@@ -21,7 +21,7 @@ from base.accounts.models import User
 from base.audit import services as audit
 from fleet.operations import outbox, services
 from fleet.operations.actions import ACTIONS, needs_approval, production_class
-from fleet.operations.models import APPROVAL_LIFETIME, Approval, Operation, PlanRevision
+from fleet.operations.models import Approval, Operation, PlanRevision, approval_lifetime
 
 S = Operation.State
 APPROVE = permission_keys.APPROVE_PROD_CHANGE
@@ -141,7 +141,7 @@ def approve_operation(
         plan_digest=revision.digest,
         approver=actor,
         approved_at=now,
-        expires_at=now + APPROVAL_LIFETIME,
+        expires_at=now + approval_lifetime(),
     )
     audit.record(
         actor,

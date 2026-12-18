@@ -4,15 +4,18 @@ from django.db import models
 from django.utils import timezone
 
 from base.accounts.models.user import User
+from base.configuration.values import settings_value
 
-API_TOKEN_DEFAULT_LIFETIME = timedelta(days=90)
 
-
-API_TOKEN_MAX_LIFETIME = timedelta(days=365)
+def token_lifetimes() -> tuple[timedelta, timedelta]:
+    """(default, longest) life of an API token, from the settings; the default never exceeds the
+    longest."""
+    longest = timedelta(days=int(settings_value("base.api_token_max_days")))
+    return min(timedelta(days=int(settings_value("base.api_token_default_days"))), longest), longest
 
 
 def _default_token_expiry() -> datetime:
-    return timezone.now() + API_TOKEN_DEFAULT_LIFETIME
+    return timezone.now() + token_lifetimes()[0]
 
 
 class ApiToken(models.Model):

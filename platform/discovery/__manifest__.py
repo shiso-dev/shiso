@@ -12,6 +12,7 @@
         "security/discovery_candidate_security.xml",
         "security/discovery_relation_security.xml",
         "security/discovery_driftproposal_security.xml",
+        "data/configuration_setting_data.xml",
         "data/audit_auditeventtype_data.xml",
         "data/accounts_rolecapability_data.xml",
         "views/accounts_role_views.xml",

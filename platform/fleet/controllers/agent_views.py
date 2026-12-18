@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from base.accounts.permissions import AllowAny
 from base.audit import server_errors
+from base.configuration.values import settings_value
 from fleet.agents import protocol, services, tasks
 from fleet.agents.authentication import AgentPrincipal, AgentSignatureAuthentication
 from fleet.agents.models import Agent
@@ -130,7 +131,7 @@ class HeartbeatView(AgentView):
         return self.reply(
             agent,
             probes=agent.probe_list(),
-            interval_s=settings.SHISO_SAMPLE_INTERVAL_SECONDS,
+            interval_s=int(settings_value("fleet.sample_interval_seconds")),
         )
 
 

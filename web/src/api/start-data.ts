@@ -8,6 +8,8 @@ export interface StartData {
     role_name?: string;
   };
   authority: { is_administrator: boolean };
+  /** Rows per page when the address names none: the setting base.list_page_size. */
+  page_size: number;
   navigation: components["schemas"]["Navigation"];
   csrf_token: string;
   server_time: string;

@@ -32,7 +32,7 @@ def live_adopted_host() -> Host:
 
 
 def due_now() -> datetime:
-    slot = rescan.SLOT_SECONDS
+    slot = rescan.slot_seconds()
     now = int(timezone.now().timestamp())
     return datetime.fromtimestamp(now - now % slot + slot - 1, UTC)
 

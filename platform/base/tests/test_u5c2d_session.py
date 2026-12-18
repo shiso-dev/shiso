@@ -11,7 +11,9 @@ from rest_framework.test import APIClient
 from base.accounts import services, session_timeout
 from base.accounts.models import Grant, Role, User
 from base.audit.models import AuditEvent
-from base.tenancy.models import PartnerInstallation
+from base.configuration import services as configuration
+from base.configuration.models import Setting
+from base.configuration.values import settings_value
 
 from .authority_helpers import world as world
 from .invitations_grants_helpers import make_admin, make_user
@@ -20,6 +22,7 @@ from .setup_admin_helpers import GOOD_PASSWORD
 pytestmark = pytest.mark.django_db
 
 MINUTE, HOUR = 60, 3600
+IDLE, MAX = "base.session_idle_minutes", "base.session_max_hours"
 PING = "/api/v1/session/activity"
 LIMITS = "/api/v1/session-limits"
 BACKGROUND = {"HTTP_X_SHISO_BACKGROUND": "1"}
@@ -191,6 +194,11 @@ def test_the_shell_start_data_carries_both_limits(person, clock):
 # --- Settings -------------------------------------------------------------------------------
 
 
+def set_limit(key: str, raw: str) -> None:
+    """Change a limit the way an administrator does, so the settings cache sees it."""
+    configuration.change(make_user("limit-setter"), Setting.objects.get(key=key), raw)
+
+
 def admin_client() -> WebClient:
     return sign_in(make_admin("boss"))
 
@@ -201,43 +209,42 @@ def patch(client: WebClient, body: dict[str, Any]) -> Any:
 
 def test_an_administrator_reads_and_changes_both_limits_and_it_is_audited(clock):
     client = admin_client()
-    assert client.get(LIMITS).json() == {"idle_minutes": 60, "max_hours": 12}
+    read = client.get(LIMITS).json()
+    assert (read["idle_minutes"], read["max_hours"]) == (60, 12)  # plus the ranges (0187)
     response = patch(client, {"idle_minutes": 30, "max_hours": 8})
-    assert (response.status_code, response.json()) == (200, {"idle_minutes": 30, "max_hours": 8})
-    row = PartnerInstallation.objects.get()
-    assert (row.idle_timeout_minutes, row.max_session_hours) == (30, 8)
-    event = AuditEvent.objects.get(action="session_limits.changed")
-    assert event.detail == {
-        "idle_minutes_before": 60,
-        "idle_minutes_after": 30,
-        "max_hours_before": 12,
-        "max_hours_after": 8,
-    }
+    shown = response.json()
+    assert response.status_code == 200
+    assert (shown["idle_minutes"], shown["max_hours"]) == (30, 8)
+    assert (settings_value(IDLE), settings_value(MAX)) == (30, 8)
+    events = AuditEvent.objects.filter(action="setting.changed").order_by("id")
+    assert [(e.detail["key"], e.detail["old"], e.detail["new"]) for e in events] == [
+        (IDLE, "60", "30"),
+        (MAX, "12", "8"),
+    ]
     patch(client, {"idle_minutes": 30})  # no change: no second row
-    assert AuditEvent.objects.filter(action="session_limits.changed").count() == 1
+    assert AuditEvent.objects.filter(action="setting.changed").count() == 2
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"idle_minutes": 4},
-        {"idle_minutes": 121},
+        {"idle_minutes": 0},
+        {"idle_minutes": -5},
         {"max_hours": 0},
-        {"max_hours": 25},
         {"idle_minutes": "soon"},
     ],
 )
-def test_the_bounds_are_checked_on_the_server(body, clock):
+def test_an_impossible_value_is_refused_on_the_server(body, clock):
     client = admin_client()
     assert patch(client, body).status_code == 400
-    assert PartnerInstallation.objects.get().idle_timeout_minutes == 60
-    assert not AuditEvent.objects.filter(action="session_limits.changed").exists()
+    assert settings_value(IDLE) == 60
+    assert not AuditEvent.objects.filter(action="setting.changed").exists()
 
 
-def test_the_bounds_themselves_are_accepted(clock):
+def test_the_old_bounds_are_only_suggestions_now(clock):
     client = admin_client()
-    assert patch(client, {"idle_minutes": 5, "max_hours": 1}).status_code == 200
-    assert patch(client, {"idle_minutes": 120, "max_hours": 24}).status_code == 200
+    assert patch(client, {"idle_minutes": 4, "max_hours": 25}).status_code == 200
+    assert patch(client, {"idle_minutes": 121, "max_hours": 1}).status_code == 200
 
 
 def test_everyone_else_gets_404_even_with_a_forged_request(world, clock):
@@ -248,9 +255,8 @@ def test_everyone_else_gets_404_even_with_a_forged_request(world, clock):
     assert client.get(LIMITS).status_code == 404
     assert patch(client, forged).status_code == 404
     assert client.post(LIMITS, forged).status_code in {404, 405}
-    row = PartnerInstallation.objects.get()
-    assert (row.idle_timeout_minutes, row.max_session_hours) == (60, 12)
-    assert not AuditEvent.objects.filter(action="session_limits.changed").exists()
+    assert (settings_value(IDLE), settings_value(MAX)) == (60, 12)
+    assert not AuditEvent.objects.filter(action="setting.changed").exists()
     assert WebClient().get(LIMITS).status_code == 403  # nobody signed in
     nav = client.get("/api/v1/navigation?version=2").json()
     assert "base.accounts_menu_security" not in {
@@ -278,12 +284,13 @@ def test_an_administrator_sees_the_security_tab(clock):
 def test_a_shorter_limit_applies_to_live_sessions_at_their_next_request(person, clock):
     clock.advance(20 * MINUTE)
     assert person.get(ACTIVE).status_code == 200
-    PartnerInstallation.objects.update(idle_timeout_minutes=5)
+    set_limit(IDLE, "5")
     clock.advance(6 * MINUTE)
     assert expired(person.get(ACTIVE))
     assert AuditEvent.objects.get(action="session.idle_expired").detail == {"limit_seconds": 300}
     other = sign_in(make_user("second"))
-    PartnerInstallation.objects.update(idle_timeout_minutes=60, max_session_hours=1)
+    set_limit(IDLE, "60")
+    set_limit(MAX, "1")
     clock.advance(30 * MINUTE)
     assert other.get(ACTIVE).status_code == 200
     clock.advance(31 * MINUTE)  # 61 minutes after sign-in, only 31 idle

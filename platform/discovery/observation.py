@@ -7,11 +7,20 @@ from typing import Any
 from django.db.models import Prefetch, Q, QuerySet
 from django.utils import timezone
 
+from base.configuration.values import settings_value
 from discovery.models import Relation, Resource
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import is_live
 
-STALE_AFTER = timedelta(minutes=45)  # three missed re-scans (0045)
+
+def rescan_interval() -> timedelta:
+    return timedelta(minutes=int(settings_value("discovery.rescan_interval_minutes")))
+
+
+def rescan_stale_after() -> timedelta:
+    return 3 * rescan_interval()  # three missed re-scans (0045)
+
+
 FRESHNESS = ("fresh", "stale", "offline", "unknown")  # increasing severity
 
 
@@ -24,7 +33,7 @@ def freshness(resource: Resource, now: datetime) -> str:
     )
     if not online:
         return "offline"
-    if now - resource.last_seen > STALE_AFTER:
+    if now - resource.last_seen > rescan_stale_after():
         return "stale"
     return "fresh"
 

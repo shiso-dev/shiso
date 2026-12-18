@@ -18,5 +18,4 @@ Nothing. Every other module depends on this one.
 ## Settings
 
 - `SHISO_MFA_ENCRYPTION_KEY`: key that encrypts TOTP secrets at rest.
-- `SHISO_MFA_REQUIRED_ROLES`: comma-separated roles that need two-step sign-in (default `administrator`).
 - Server errors are kept for the setting `base.error_retention_days` (Settings screen).

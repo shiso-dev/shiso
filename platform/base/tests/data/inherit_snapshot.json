@@ -301,7 +301,8 @@
   "setting.changed": [
    "key",
    "new",
-   "old"
+   "old",
+   "out_of_range"
   ],
   "setup_admin.created": "<time>",
   "workflow.signal_rejected": [

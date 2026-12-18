@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import issue_task
 from fleet.operations import leases
@@ -33,7 +33,7 @@ RESULT_GRACE = timedelta(seconds=30)
 
 
 def task_ttl() -> timedelta:
-    return timedelta(seconds=settings.SHISO_AGENT_TASK_TTL_SECONDS)
+    return timedelta(seconds=int(settings_value("fleet.task_ttl_seconds")))
 
 
 def ensure_task(

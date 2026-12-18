@@ -72,6 +72,15 @@ def _clear_cache(request: pytest.FixtureRequest) -> None:
 
         caches["default"].clear()
 
+        from base.configuration import values
+        from base.configuration.models import Setting
+        from base.configuration.values import forget, settings_value
+
+        values.TTL = float("inf")  # a test that outlives the 10 s cache must not re-read mid-count
+        forget()  # a rolled-back test fires no save signal; keep its settings out of the next
+        if Setting.objects.exists():  # warm: a query-counting test must not count the first read
+            settings_value("base.list_page_size")
+
 
 _exit_status = 0
 

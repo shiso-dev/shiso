@@ -48,7 +48,7 @@ export function ListActions({
           >
             <Text slot="label">Export all matching rows</Text>
             <Text slot="description" className={styles.menuDescription}>
-              Up to 10,000 rows
+              Up to the export row limit
             </Text>
           </MenuItem>
         </Menu>

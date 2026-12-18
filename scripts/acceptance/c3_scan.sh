@@ -32,8 +32,8 @@ MODE=$(tr -d '\r\n' <"$FIX/.state/mode")
 SECRETF=/workspaces/shiso/$FIX/.state/planted-secret
 D() { "${DC[@]}" exec -T dind docker -H unix:///dind/docker.sock "$@"; }
 
-start_platform_c3() { # the same three processes as lib.sh's start_platform, with the C2 protocol range and an optional task TTL
-  local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv; $RANGE; ${1:+export SHISO_AGENT_TASK_TTL_SECONDS=$1;} cd /workspaces/shiso"
+start_platform_c3() { # the same three processes as lib.sh's start_platform, with the C2 protocol range
+  local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv; $RANGE; cd /workspaces/shiso"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py runserver 0.0.0.0:8000 --noreload >/tmp/c3-runserver.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c3-worker.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_dispatcher >/tmp/c3-dispatcher.log 2>&1"
@@ -151,7 +151,8 @@ expect "the platform's own logs hold no secret" "$(dev "cat /tmp/c3-runserver.lo
 echo
 echo "=== 6. An offline agent: the scan fails with the TTL reason (task TTL 3 s for this step)"
 stop_platform
-start_platform_c3 3
+admin setting fleet.task_ttl_seconds 3 # a setting now, not an environment variable
+start_platform_c3
 wait_for 60 host debian "curl -fsS $PLATFORM/healthz"
 host ubuntu 'systemctl stop shiso-agent.service'
 OP_X=$(run_scan "${HID[ubuntu]}")
@@ -159,6 +160,7 @@ state=$(admin scan-state "$OP_X")
 expect "the operation and the scan failed" "$(cut -d' ' -f1-2 <<<"$state")" "failed failed"
 check "the reason is the TTL one, from the first task: $(cut -d' ' -f3- <<<"$state")" bash -c '[[ $1 == *"reason=discover.systemd: expired: the agent never asked for the task"* ]]' _ "$state"
 host ubuntu 'systemctl start shiso-agent.service'
+admin setting fleet.task_ttl_seconds 600
 
 echo
 echo "=== C3: $PASSES passed, $FAILS failed"

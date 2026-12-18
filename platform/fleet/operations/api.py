@@ -213,7 +213,6 @@ OPERATION_API = ModelAPI(
                 },
                 many=True,
                 min_length=1,
-                max_length=services.MAX_TARGETS,
             ),
             "arguments": serializers.DictField(),
         },

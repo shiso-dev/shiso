@@ -8,6 +8,8 @@ from django.conf import settings
 
 pytestmark = pytest.mark.django_db
 
+CLAMP_MIGRATION = "base/configuration/migrations/0004_hard_ranges_and_clamp.py"
+
 
 def test_each_module_loads_its_own_event_types_from_its_data_files() -> None:
     from base.audit.models import AuditEventType
@@ -38,5 +40,8 @@ def test_no_migration_records_an_audit_event() -> None:
         for path in root.rglob("migrations/0*.py")
         if re.search(r"AuditEvent\b|audit\.record|audit_event\b", path.read_text(encoding="utf-8"))
         and "audit/migrations" not in path.as_posix()
+        # 0187 point 4 requires one event per clamp; the exemption names app and file, so another
+        # app's migration of the same file name is not exempt
+        and path.relative_to(root).as_posix() != CLAMP_MIGRATION
     ]
     assert offenders == []

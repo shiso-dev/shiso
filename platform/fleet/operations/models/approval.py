@@ -4,14 +4,17 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from base.configuration.values import settings_value
 from fleet.operations.models.operation import Operation
 from fleet.operations.models.plan_revision import PlanRevision
 
-APPROVAL_LIFETIME = timedelta(hours=24)
+
+def approval_lifetime() -> timedelta:
+    return timedelta(hours=int(settings_value("fleet.approval_valid_hours")))
 
 
 def _default_approval_expiry() -> datetime:
-    return timezone.now() + APPROVAL_LIFETIME
+    return timezone.now() + approval_lifetime()
 
 
 class Approval(models.Model):

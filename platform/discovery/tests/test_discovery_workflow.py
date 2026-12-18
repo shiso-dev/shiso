@@ -11,6 +11,8 @@ fixture `workflows/histories/host_discover.json`.
 
 import pytest
 
+from base.configuration.models import Setting
+from base.configuration.values import forget
 from base.tests.a5_harness import make_worker as make_worker
 from base.tests.discovery_workflow_helpers import outputs
 from base.tests.outbox_helpers import admin_and_client as admin_and_client
@@ -78,7 +80,9 @@ def test_an_agent_that_never_asks_for_the_task_fails_the_scan_with_the_ttl_reaso
 ):
     admin, _ = admin_and_client
     agent, _ = enrolled_agent()  # enrolled and "live", but nothing polls: it is offline
-    make_worker(SHISO_AGENT_TASK_TTL_SECONDS="2")
+    Setting.objects.filter(key="fleet.task_ttl_seconds").update(value="2")  # a task lives 2 s
+    forget()  # a bare update fires no save signal; the cached value would still be the old one
+    make_worker()
     operation, workflow_id = start_scan(admin, agent, workflow_ids)
     assert outcome(workflow_id) == "failed"
     scan = Scan.objects.get(operation=operation)

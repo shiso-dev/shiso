@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Export the scoped list with personal visible columns; limited to 10,000 rows. Equality filters use the ordinary list parameters. */
+        /** @description Export the scoped list with personal visible columns; limited to the setting Most rows in one export. Equality filters use the ordinary list parameters. */
         get: operations["exports_retrieve"];
         put?: never;
         post?: never;
@@ -927,12 +927,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description The sign-out limits are settings (Settings, Configuration); this page edits the same two. */
         get: operations["session_limits_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /** @description The sign-out limits are settings (Settings, Configuration); this page edits the same two. */
         patch: operations["session_limits_partial_update"];
         trace?: never;
     };
@@ -2351,6 +2353,14 @@ export interface components {
             min: number;
             max: number;
         };
+        /** @description What the store says about one field: the suggestion (warns) and the hard range (refuses). */
+        Range: {
+            minimum: number | null;
+            maximum: number | null;
+            floor: number;
+            ceiling: number | null;
+            warning: string;
+        };
         Relation: {
             readonly id: number;
             readonly kind: components["schemas"]["RelationKindEnum"];
@@ -2669,9 +2679,12 @@ export interface components {
             name: string;
             owner: number;
         };
-        SessionLimits: {
+        SessionLimitsShown: {
             idle_minutes: number;
             max_hours: number;
+            ranges: {
+                [key: string]: components["schemas"]["Range"];
+            };
         };
         Setting: {
             readonly id: number;
@@ -2692,6 +2705,9 @@ export interface components {
             readonly default: string;
             readonly minimum: number | null;
             readonly maximum: number | null;
+            readonly sensitive: boolean;
+            readonly warning_level: string;
+            readonly warning: string;
             value: string;
         };
         SettingList: {
@@ -5471,7 +5487,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionLimits"];
+                    "application/json": components["schemas"]["SessionLimitsShown"];
                 };
             };
         };
@@ -5494,7 +5510,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionLimits"];
+                    "application/json": components["schemas"]["SessionLimitsShown"];
                 };
             };
         };

@@ -12,6 +12,8 @@ from rest_framework.pagination import Cursor, CursorPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from base.configuration.values import settings_value
+
 
 class ListOrderingFilter(OrderingFilter):
     """Require an explicit allowlist; never silently discard an invalid requested field."""
@@ -67,14 +69,13 @@ class ListSearchFilter(SearchFilter):
 
 
 class ListPagination(CursorPagination):
-    page_size = 25
     page_size_query_param = "page_size"
     max_page_size = 100
     ordering: tuple[str, ...] = ("pk",)
 
     def get_page_size(self, request: Request) -> int:
         try:
-            size = int(request.query_params.get("page_size", self.page_size))
+            size = int(request.query_params.get("page_size", settings_value("base.list_page_size")))
         except ValueError:
             raise ValidationError({"page_size": "Must be an integer from 1 to 100."}) from None
         if not 1 <= size <= self.max_page_size:
@@ -172,5 +173,5 @@ class ListPagination(CursorPagination):
 
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
         parameters = super().get_schema_operation_parameters(view)
-        parameters[1]["schema"].update(minimum=1, maximum=100, default=25)
+        parameters[1]["schema"].update(minimum=1, maximum=100, default=25)  # the shipped default
         return parameters

@@ -10,8 +10,13 @@ class Setting(models.Model):
     """One value an administrator may change in the browser (assumed option C).
 
     A module declares it in a data file (`<record model="configuration.Setting">`, in
-    `noupdate="1"`): key, label, type, default, minimum and maximum. `value` stays empty until
-    someone changes it, so an upgrade never overwrites a choice. Read it with `settings_value`.
+    `noupdate="1"`): key, label, type, default, a suggested minimum and maximum, and whether it is
+    `sensitive` (a security setting). `value` stays empty until someone changes it, so an upgrade
+    never overwrites a choice. Read it with `settings_value`.
+
+    Decision 0173: the suggested range only warns. `floor` and `ceiling` are the limits of what
+    can work at all (a count below 1, a task that outlives the agent's own cap); nothing outside
+    them is stored.
     """
 
     natural_key_fields = ("key",)
@@ -25,8 +30,11 @@ class Setting(models.Model):
     label = models.CharField(max_length=200)
     type = models.CharField(max_length=10, choices=Type.choices)
     default = models.CharField(max_length=500, blank=True)
-    minimum = models.IntegerField(null=True, blank=True)
-    maximum = models.IntegerField(null=True, blank=True)
+    minimum = models.IntegerField(null=True, blank=True)  # suggested
+    maximum = models.IntegerField(null=True, blank=True)  # suggested
+    floor = models.IntegerField(default=1)  # a whole number below this cannot work
+    ceiling = models.IntegerField(null=True, blank=True)  # a whole number above this cannot work
+    sensitive = models.BooleanField(default=False)  # a security setting: the stronger warning
     value = models.CharField(max_length=500, blank=True, null=True)
 
     class Meta:
@@ -36,8 +44,8 @@ class Setting(models.Model):
         return self.key
 
     @staticmethod
-    def parse(kind: str, minimum: int | None, maximum: int | None, raw: str) -> int | bool | str:
-        """The typed value of `raw`; ValueError says what is wrong."""
+    def parse(kind: str, floor: int, ceiling: int | None, raw: str) -> int | bool | str:
+        """The typed value of `raw`; ValueError says what is wrong (only an impossible value)."""
         if kind == BOOL:
             if raw.lower() not in (*TRUE_WORDS, *FALSE_WORDS):
                 raise ValueError("must be yes or no (true or false)")
@@ -48,10 +56,10 @@ class Setting(models.Model):
             number = int(raw)
         except ValueError:
             raise ValueError("must be a whole number") from None
-        if minimum is not None and number < minimum:
-            raise ValueError(f"must be at least {minimum}")
-        if maximum is not None and number > maximum:
-            raise ValueError(f"must be at most {maximum}")
+        if number < floor:
+            raise ValueError(f"must be at least {floor}")
+        if ceiling is not None and number > ceiling:
+            raise ValueError(f"must be at most {ceiling}")
         return number
 
     @classmethod
@@ -61,11 +69,55 @@ class Setting(models.Model):
         if low is not None and high is not None and low > high:
             return "minimum is above maximum"
         try:
-            cls.parse(values.get("type", ""), low, high, values.get("default", ""))
+            cls.parse(
+                values.get("type", ""),
+                values.get("floor", 1),
+                values.get("ceiling"),
+                values.get("default", ""),
+            )
         except ValueError as exc:
             return f"default {exc}"
         return None
 
+    @property
+    def current(self) -> str:
+        return self.default if self.value is None else self.value
+
     def typed(self) -> int | bool | str:
-        raw = self.default if self.value is None else self.value
-        return self.parse(self.type, self.minimum, self.maximum, raw)
+        return self.parse(self.type, self.floor, self.ceiling, self.current)
+
+    def outside_range(self, raw: str) -> bool:
+        """Is the whole number `raw` outside the suggested range? (Other types have none.)"""
+        if self.type != INT:
+            return False
+        number = int(raw)
+        return (self.minimum is not None and number < self.minimum) or (
+            self.maximum is not None and number > self.maximum
+        )
+
+    @property
+    def warning_level(self) -> str:
+        """ "" inside the suggested range, else "range", or "security" for a sensitive setting."""
+        if not self.outside_range(self.current):
+            return ""
+        return "security" if self.sensitive else "range"
+
+    @property
+    def warning(self) -> str:
+        return self.warning_text if self.warning_level else ""
+
+    @property
+    def warning_text(self) -> str:
+        """The sentence shown when a value is outside the suggested range (the one wording)."""
+        low, high = self.minimum, self.maximum
+        span = (
+            f"{low} to {high}"
+            if low is not None and high is not None
+            else f"at least {low}"
+            if low is not None
+            else f"at most {high}"
+        )
+        text = f"This value is outside the suggested range ({span})."
+        if self.sensitive:
+            return f"{text} It is a security setting, so check it before you keep it."
+        return text

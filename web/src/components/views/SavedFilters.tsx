@@ -8,7 +8,7 @@ import { undoable } from "../../lib/undo";
 import { ListPager } from "./ListPager";
 import { RequestState } from "./RequestState";
 import styles from "./Views.module.css";
-import { DEFAULT_PAGE_SIZE, MAX_FILTER_NAME } from "../../lib/limits";
+import { MAX_FILTER_NAME } from "../../lib/limits";
 interface Saved {
   id: number;
   name: string;
@@ -212,13 +212,13 @@ export default function SavedFilters({
           {page.data?.count === 0 && (
             <p className={styles.muted}>No saved searches yet.</p>
           )}
-          {page.data && page.data.count > DEFAULT_PAGE_SIZE && (
+          {page.data && page.data.count > startData.page_size && (
             <ListPager
+              size={startData.page_size}
               page={{
                 ...page.data,
                 results: page.data.results.map((item) => ({ id: item.id })),
               }}
-              size={DEFAULT_PAGE_SIZE}
               start={start}
               step={(link, start) => {
                 setAddress(link);

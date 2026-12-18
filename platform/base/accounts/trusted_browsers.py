@@ -8,6 +8,7 @@ agree (`accept`, hooked into allauth in `apps.py`).
 
 import re
 import secrets
+from datetime import timedelta
 from typing import Any
 
 from allauth.mfa import app_settings as mfa_settings
@@ -17,6 +18,7 @@ from django.utils import timezone
 
 from base.accounts.models import TrustedBrowser, User, hash_token
 from base.audit import services as audit
+from base.configuration.values import settings_value
 
 COOKIE = "shiso_trusted_browser"
 CHOICE_KEY = "trust_this_browser"  # session: ticked at the code step, read when the code step ends
@@ -49,11 +51,6 @@ def label_for(user_agent: str) -> str:
     return f"{browser} on {system}" if system else browser
 
 
-def lifetime_days() -> int:
-    """How long a trusted browser skips the code, from MFA_TRUST_COOKIE_AGE."""
-    return int(mfa_settings.TRUST_COOKIE_AGE.days)
-
-
 def _token_hash(request: HttpRequest) -> str | None:
     token = request.COOKIES.get(COOKIE)
     return hash_token(token) if token else None
@@ -65,7 +62,7 @@ def _live(user: User) -> Any:
 
 def trust(request: HttpRequest, user: User, response: HttpResponse) -> None:
     """Record this browser as trusted (after a correct code) and give it its token."""
-    lifetime = mfa_settings.TRUST_COOKIE_AGE
+    lifetime = timedelta(days=lifetime_days())
     token = secrets.token_urlsafe(32)
     now = timezone.now()
     label = label_for(request.headers.get("User-Agent", ""))
@@ -143,3 +140,8 @@ def clear(user: User) -> None:
 
 def is_this_browser(request: HttpRequest, row: TrustedBrowser) -> bool:
     return row.token_hash == _token_hash(request)
+
+
+def lifetime_days() -> int:
+    """How long a browser stays trusted: the setting base.mfa_trust_days."""
+    return int(settings_value("base.mfa_trust_days"))

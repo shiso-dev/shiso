@@ -157,7 +157,7 @@
         "/api/v1/exports/{model}": {
             "get": {
                 "operationId": "exports_retrieve",
-                "description": "Export the scoped list with personal visible columns; limited to 10,000 rows. Equality filters use the ordinary list parameters.",
+                "description": "Export the scoped list with personal visible columns; limited to the setting Most rows in one export. Equality filters use the ordinary list parameters.",
                 "parameters": [
                     {
                         "in": "query",
@@ -5353,6 +5353,7 @@
         "/api/v1/session-limits": {
             "get": {
                 "operationId": "session_limits_retrieve",
+                "description": "The sign-out limits are settings (Settings, Configuration); this page edits the same two.",
                 "tags": [
                     "session-limits"
                 ],
@@ -5369,7 +5370,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/SessionLimits"
+                                    "$ref": "#/components/schemas/SessionLimitsShown"
                                 }
                             }
                         },
@@ -5379,6 +5380,7 @@
             },
             "patch": {
                 "operationId": "session_limits_partial_update",
+                "description": "The sign-out limits are settings (Settings, Configuration); this page edits the same two.",
                 "tags": [
                     "session-limits"
                 ],
@@ -5404,7 +5406,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/SessionLimits"
+                                    "$ref": "#/components/schemas/SessionLimitsShown"
                                 }
                             }
                         },
@@ -9515,14 +9517,10 @@
                 "type": "object",
                 "properties": {
                     "idle_minutes": {
-                        "type": "integer",
-                        "maximum": 120,
-                        "minimum": 5
+                        "type": "integer"
                     },
                     "max_hours": {
-                        "type": "integer",
-                        "maximum": 24,
-                        "minimum": 1
+                        "type": "integer"
                     }
                 }
             },
@@ -10160,6 +10158,37 @@
                 "required": [
                     "max",
                     "min"
+                ]
+            },
+            "Range": {
+                "type": "object",
+                "description": "What the store says about one field: the suggestion (warns) and the hard range (refuses).",
+                "properties": {
+                    "minimum": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "maximum": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "floor": {
+                        "type": "integer"
+                    },
+                    "ceiling": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "warning": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "ceiling",
+                    "floor",
+                    "maximum",
+                    "minimum",
+                    "warning"
                 ]
             },
             "Relation": {
@@ -11336,23 +11365,26 @@
                     "owner"
                 ]
             },
-            "SessionLimits": {
+            "SessionLimitsShown": {
                 "type": "object",
                 "properties": {
                     "idle_minutes": {
-                        "type": "integer",
-                        "maximum": 120,
-                        "minimum": 5
+                        "type": "integer"
                     },
                     "max_hours": {
-                        "type": "integer",
-                        "maximum": 24,
-                        "minimum": 1
+                        "type": "integer"
+                    },
+                    "ranges": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/Range"
+                        }
                     }
                 },
                 "required": [
                     "idle_minutes",
-                    "max_hours"
+                    "max_hours",
+                    "ranges"
                 ]
             },
             "Setting": {
@@ -11438,6 +11470,18 @@
                         "readOnly": true,
                         "nullable": true
                     },
+                    "sensitive": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "warning_level": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "warning": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "value": {
                         "type": "string",
                         "maxLength": 500
@@ -11452,8 +11496,11 @@
                     "label",
                     "maximum",
                     "minimum",
+                    "sensitive",
                     "type",
-                    "value"
+                    "value",
+                    "warning",
+                    "warning_level"
                 ]
             },
             "SettingList": {

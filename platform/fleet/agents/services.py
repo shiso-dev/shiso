@@ -20,6 +20,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import User, hash_token
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.configuration.values import settings_value
 from fleet.agents import action_checks
 from fleet.agents.access import may_add_servers
 from fleet.agents.models import Agent, EnrollmentToken, Host
@@ -29,7 +30,7 @@ from fleet.agents.release_keys import release_key_text as release_key_text  # th
 
 
 def stale_after() -> timedelta:
-    return timedelta(seconds=settings.SHISO_AGENT_STALE_SECONDS)
+    return timedelta(seconds=int(settings_value("fleet.agent_stale_seconds")))
 
 
 def is_live(last_seen: datetime | None, now: datetime | None = None) -> bool:
@@ -143,7 +144,8 @@ class _ReplacementRefused(Exception):
 def enroll(body: dict[str, Any]) -> Agent:
     """Spend the token and register the key (section 6.1). `body` passed the enroll schema.
 
-    Idempotent for the same (token, public_key, machine_id) while the token's 30 minutes last.
+    Idempotent for the same (token, public_key, machine_id) while the token's life
+    (fleet.enrollment_link_minutes) lasts.
     When the token's issuer is an administrator, a host that already has an active agent gets a
     new one and the old one is revoked (the lost-key recovery of section 6.5): one active agent
     per host. That path skips the wrong-host check by design, so it is audited as its own

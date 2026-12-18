@@ -13,8 +13,12 @@ from base.configuration.values import UnknownSetting, forget, settings_value
 from .invitations_grants_helpers import api_as, make_admin, make_user
 
 pytestmark = pytest.mark.django_db
-KEY = "base.rescan_retention_days"
-SECRET_LOOKING = re.compile(r"password|passwd|secret|token|api_?key|private_?key|credential", re.I)
+KEY = "discovery.rescan_retention_days"
+# `token` alone is a secret; `api_token_default_days` is a lifetime, not a token
+SECRET_LOOKING = re.compile(
+    r"password(?!_min_length)|passwd|secret|token(?!_(default|max)_days)|api_?key|private_?key|credential",
+    re.I,
+)
 
 
 def test_a_declared_setting_reads_its_default_typed():
@@ -36,9 +40,10 @@ def test_a_change_applies_at_once_and_is_audited():
     assert event.detail == {"key": KEY, "old": "30", "new": "45"}
 
 
-def test_a_value_outside_the_type_or_limits_is_refused():
+def test_a_value_that_cannot_work_is_refused():
+    """Only the wrong type or a count that cannot work (0173); a big value is only unusual."""
     row, person = Setting.objects.get(key=KEY), make_user("plain")
-    for raw in ("0", "99999", "many", ""):
+    for raw in ("0", "-3", "many", ""):
         with pytest.raises(ValueError):
             services.change(person, row, raw)
     assert settings_value(KEY) == 30 and not AuditEvent.objects.filter(action="setting.changed")

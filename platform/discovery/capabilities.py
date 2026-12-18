@@ -11,8 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from discovery.models import Resource
-from discovery.observation import STALE_AFTER as STALE_AFTER
-from discovery.observation import freshness
+from discovery.observation import freshness, rescan_interval
 
 K = Resource.Kind
 MANAGED_FLAVORS = frozenset({"systemd", "compose"})  # what V1 manages (agent probes and tasks)
@@ -82,7 +81,8 @@ def _observe(resource: Resource, now: datetime) -> tuple[str, str]:
     if state == Resource.State.ADOPTED:
         if freshness(resource, now) != "fresh":
             return "degraded", "The observation is out of date or the host is offline."
-        return "enabled", "adopted; the platform re-scans its host every 15 minutes"
+        minutes = int(rescan_interval().total_seconds() // 60)
+        return "enabled", f"adopted; the platform re-scans its host every {minutes} minutes"
     if state == Resource.State.CANDIDATE:
         return "available", "found by a scan; observation starts when an operator accepts it"
     if state == Resource.State.REJECTED:

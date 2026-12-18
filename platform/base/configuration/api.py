@@ -4,7 +4,7 @@ from typing import Any, cast
 
 from rest_framework import serializers
 
-from base.accounts.action_serializers import ActionSerializer
+from base.accounts.action_serializers import ActionSerializer, actions
 from base.configuration import services
 from base.configuration.models import Setting
 from base.view_engine.model_api import ModelAPI, model_viewset
@@ -19,21 +19,35 @@ class SettingListSerializer(ActionSerializer[Setting]):
     current = serializers.SerializerMethodField()
 
     def get_current(self, obj: Setting) -> str:
-        return obj.default if obj.value is None else obj.value
+        return obj.current
+
+    def get_actions(self, obj: Setting) -> dict[str, dict[str, Any]]:
+        return actions(edit=SETTING_API.edit(self.authority, obj))
 
 
 class SettingSerializer(SettingListSerializer):
     # `value` is the only writable field; empty text is a valid value, so it is never "unset" here.
     value = serializers.CharField(allow_blank=True, max_length=500)
+    warning_level = serializers.CharField(read_only=True)
+    warning = serializers.CharField(read_only=True)
 
     class Meta(SettingListSerializer.Meta):
-        fields = [*SettingListSerializer.Meta.fields, "default", "minimum", "maximum", "value"]
+        fields = [
+            *SettingListSerializer.Meta.fields,
+            "default",
+            "minimum",
+            "maximum",
+            "sensitive",
+            "warning_level",
+            "warning",
+            "value",
+        ]
         read_only_fields = [f for f in fields if f != "value"]
 
     def validate_value(self, value: str) -> str:
         row = cast(Setting, self.instance)
         try:
-            row.parse(row.type, row.minimum, row.maximum, value)
+            services.check(row, value)
         except ValueError as exc:
             raise serializers.ValidationError(f"The value {exc}.") from None
         return value
@@ -56,4 +70,5 @@ SETTING_API = ModelAPI(
     ordering_fields=("id", "key", "label"),
     search_fields=("key", "label"),
 )
+
 SettingViewSet = model_viewset(SETTING_API)

@@ -1,4 +1,4 @@
-"""The activity ping and the administrators' sign-out limits (decision 0123)."""
+"""The activity ping and the administrators' sign-out limits (decision 0123, 0174 point 1)."""
 
 from typing import Any, cast
 
@@ -12,9 +12,12 @@ from rest_framework.views import APIView
 
 from base.accounts.api import IsAdministrator
 from base.accounts.models import User
-from base.accounts.session_timeout import IDLE_MINUTES, MAX_HOURS
-from base.audit import services as audit
-from base.tenancy.models import PartnerInstallation
+from base.configuration import services as configuration
+from base.configuration.models import Setting
+from base.configuration.values import settings_value
+
+IDLE, MAX = "base.session_idle_minutes", "base.session_max_hours"
+EDITABLE = {"idle_minutes": IDLE, "max_hours": MAX}  # the Security page's fields -> setting keys
 
 
 class SessionActivityView(APIView):
@@ -37,51 +40,70 @@ class AdministratorOr404(IsAdministrator):
 
 
 class SessionLimitsSerializer(serializers.Serializer[Any]):
-    idle_minutes = serializers.IntegerField(min_value=IDLE_MINUTES[0], max_value=IDLE_MINUTES[1])
-    max_hours = serializers.IntegerField(min_value=MAX_HOURS[0], max_value=MAX_HOURS[1])
+    # Only an impossible value is refused (0173); the settings store says which.
+    idle_minutes = serializers.IntegerField()
+    max_hours = serializers.IntegerField()
+
+
+class RangeSerializer(serializers.Serializer[Any]):
+    """What the store says about one field: the suggestion (warns) and the hard range (refuses)."""
+
+    minimum = serializers.IntegerField(allow_null=True)
+    maximum = serializers.IntegerField(allow_null=True)
+    floor = serializers.IntegerField()
+    ceiling = serializers.IntegerField(allow_null=True)
+    warning = serializers.CharField()
+
+
+class SessionLimitsShownSerializer(SessionLimitsSerializer):
+    ranges = serializers.DictField(child=RangeSerializer())
 
 
 class SessionLimitsView(APIView):
+    """The sign-out limits are settings (Settings, Configuration); this page edits the same two."""
+
     permission_classes = [AdministratorOr404]
 
     @staticmethod
-    def installation() -> PartnerInstallation:
-        # get_or_create: a flushed test database or a restored dump may lack the seeded row.
-        return PartnerInstallation.objects.get_or_create(
-            singleton=True, defaults={"name": "SHISO"}
-        )[0]
+    def shown() -> dict[str, Any]:
+        rows = {field: Setting.objects.get(key=key) for field, key in EDITABLE.items()}
+        return {
+            **{field: int(settings_value(key)) for field, key in EDITABLE.items()},
+            "ranges": {
+                field: {
+                    "minimum": row.minimum,
+                    "maximum": row.maximum,
+                    "floor": row.floor,
+                    "ceiling": row.ceiling,
+                    "warning": row.warning_text,
+                }
+                for field, row in rows.items()
+            },
+        }
 
-    @staticmethod
-    def shown(row: PartnerInstallation) -> dict[str, int]:
-        return {"idle_minutes": row.idle_timeout_minutes, "max_hours": row.max_session_hours}
-
-    @extend_schema(responses=SessionLimitsSerializer)
+    @extend_schema(responses=SessionLimitsShownSerializer)
     def get(self, request: Request) -> Response:
-        return Response(self.shown(self.installation()))
+        return Response(self.shown())
 
-    @extend_schema(request=SessionLimitsSerializer(partial=True), responses=SessionLimitsSerializer)
+    @extend_schema(
+        request=SessionLimitsSerializer(partial=True), responses=SessionLimitsShownSerializer
+    )
     def patch(self, request: Request) -> Response:
         data = SessionLimitsSerializer(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
+        rows = {
+            field: (Setting.objects.get(key=EDITABLE[field]), str(value))
+            for field, value in data.validated_data.items()
+        }
+        problems: dict[str, list[str]] = {}
+        for field, (row, raw) in rows.items():
+            try:
+                configuration.check(row, raw)
+            except ValueError as exc:
+                problems[field] = [f"The value {exc}."]
+        if problems:
+            raise serializers.ValidationError(problems)
         with transaction.atomic():
-            row = PartnerInstallation.objects.select_for_update().get(pk=self.installation().pk)
-            before = self.shown(row)
-            row.idle_timeout_minutes = data.validated_data.get(
-                "idle_minutes", before["idle_minutes"]
-            )
-            row.max_session_hours = data.validated_data.get("max_hours", before["max_hours"])
-            after = self.shown(row)
-            if after != before:
-                row.save(update_fields=["idle_timeout_minutes", "max_session_hours"])
-                audit.record(
-                    cast(User, request.user),
-                    "session_limits.changed",
-                    row,
-                    detail={
-                        "idle_minutes_before": before["idle_minutes"],
-                        "idle_minutes_after": after["idle_minutes"],
-                        "max_hours_before": before["max_hours"],
-                        "max_hours_after": after["max_hours"],
-                    },
-                )
-        return Response(after)
+            for row, raw in rows.values():
+                configuration.change(cast(User, request.user), row, raw)
+        return Response(self.shown())

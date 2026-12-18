@@ -19,7 +19,7 @@ from base.audit.models import AuditEvent
 from base.tenancy.models import Client
 
 from .authority_helpers import world as world
-from .invitations_grants_helpers import api_as, make_admin, make_user
+from .invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
 from .mfa_helpers import add_totp
 from .model_urls import TOKENS, token_url, tokens_of
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
@@ -264,9 +264,9 @@ def test_a_deactivated_owner_leaves_the_service_account_with_nothing(admin, owne
 
 
 def test_losing_mfa_costs_the_service_account_the_scope_it_took_from_an_mfa_role(
-    admin, owner, world, settings
+    admin, owner, world
 ):
-    settings.SHISO_MFA_REQUIRED_ROLES = ["administrator", "developer"]
+    require_mfa_for("administrator", "developer")
     add_totp(owner)
     sa, raw, _ = make_sa(admin, owner, world.a)  # the service account itself has no TOTP
     assert not Authenticator.objects.filter(user=sa).exists()
@@ -277,9 +277,9 @@ def test_losing_mfa_costs_the_service_account_the_scope_it_took_from_an_mfa_role
     assert bearer(raw).get("/api/v1/models/tenancy.client/").json()["results"] == []
 
 
-def test_only_service_accounts_are_exempt_from_the_totp_gate(admin, owner, world, settings):
+def test_only_service_accounts_are_exempt_from_the_totp_gate(admin, owner, world):
     sa, _, _ = make_sa(admin, owner, world.a)
-    settings.SHISO_MFA_REQUIRED_ROLES = ["administrator", "developer"]
+    require_mfa_for("administrator", "developer")
     assert services.active_grants(owner).count() == 0  # human without TOTP: gated
     assert services.active_grants(sa).count() == 1  # service account: exempt
     peer = make_user("peer")

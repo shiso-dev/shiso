@@ -158,7 +158,7 @@
     </record>
     <record id="audit_auditeventtype_setting_changed" model="audit.AuditEventType">
       <field name="action">setting.changed</field>
-      <field name="detail_keys" eval="['key', 'new', 'old']"/>
+      <field name="detail_keys" eval="['key', 'new', 'old', 'out_of_range']"/>
     </record>
     <record id="audit_auditeventtype_setup_admin_created" model="audit.AuditEventType">
       <field name="action">setup_admin.created</field>

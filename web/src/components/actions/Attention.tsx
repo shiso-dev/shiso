@@ -10,7 +10,6 @@ import { useState } from "react";
 import type { ListPage } from "../../lib/view-types";
 import styles from "../views/Views.module.css";
 import { fields, FieldValue, Status, type FieldProps } from "../views/Fields";
-import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
 
 const labels: Record<string, string> = {
   waiting_for_approval: "Waiting for approval",
@@ -68,7 +67,7 @@ export default function Attention() {
       <ListPager
         page={page.data}
         start={start}
-        size={DEFAULT_PAGE_SIZE}
+        size={services.startData.page_size}
         label="Attention pages"
         step={(link, at) => {
           const url = new URL(link, window.location.origin);

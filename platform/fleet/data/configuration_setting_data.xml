@@ -1,22 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- noupdate: an upgrade never overwrites a value an administrator chose. -->
+  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
+       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
   <data noupdate="1">
     <record id="configuration_setting_operation_retention_days" model="configuration.Setting">
       <field name="key">fleet.operation_retention_days</field>
       <field name="label">Keep finished operations for (days)</field>
       <field name="type">int</field>
       <field name="default">365</field>
-      <field name="minimum">1</field>
+      <field name="minimum">90</field>
       <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
     </record>
     <record id="configuration_setting_task_output_retention_days" model="configuration.Setting">
       <field name="key">fleet.task_output_retention_days</field>
       <field name="label">Keep agent task output for (days)</field>
       <field name="type">int</field>
       <field name="default">90</field>
+      <field name="minimum">30</field>
+      <field name="maximum">365</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_agent_stale_seconds" model="configuration.Setting">
+      <field name="key">fleet.agent_stale_seconds</field>
+      <field name="label">An agent counts as offline after (seconds)</field>
+      <field name="type">int</field>
+      <field name="default">90</field>
+      <field name="minimum">60</field>
+      <field name="maximum">600</field>
+      <field name="ceiling">31536000</field>
+      <field name="floor">31</field>
+    </record>
+    <record id="configuration_setting_task_ttl_seconds" model="configuration.Setting">
+      <field name="key">fleet.task_ttl_seconds</field>
+      <field name="label">An agent task lives for (seconds)</field>
+      <field name="type">int</field>
+      <field name="default">600</field>
+      <field name="minimum">120</field>
+      <field name="maximum">3600</field>
+      <field name="ceiling">86400</field>
+    </record>
+    <record id="configuration_setting_sample_interval_seconds" model="configuration.Setting">
+      <field name="key">fleet.sample_interval_seconds</field>
+      <field name="label">Sample servers every (seconds)</field>
+      <field name="type">int</field>
+      <field name="default">60</field>
+      <field name="minimum">60</field>
+      <field name="maximum">600</field>
+      <field name="floor">60</field>
+      <field name="ceiling">3600</field>
+    </record>
+    <record id="configuration_setting_enrollment_link_minutes" model="configuration.Setting">
+      <field name="key">fleet.enrollment_link_minutes</field>
+      <field name="label">Enrolment links expire after (minutes)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">10</field>
+      <field name="maximum">1440</field>
+      <field name="ceiling">52560000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_approval_valid_hours" model="configuration.Setting">
+      <field name="key">fleet.approval_valid_hours</field>
+      <field name="label">Approvals expire after (hours)</field>
+      <field name="type">int</field>
+      <field name="default">24</field>
       <field name="minimum">1</field>
-      <field name="maximum">3650</field>
+      <field name="maximum">168</field>
+      <field name="ceiling">876000</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_max_targets_per_operation" model="configuration.Setting">
+      <field name="key">fleet.max_targets_per_operation</field>
+      <field name="label">Most servers in one operation</field>
+      <field name="type">int</field>
+      <field name="default">100</field>
+      <field name="minimum">10</field>
+      <field name="maximum">500</field>
+      <field name="ceiling">1000000</field>
     </record>
   </data>
 </odoo>

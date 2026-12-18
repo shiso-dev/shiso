@@ -15,7 +15,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 from base.accounts import services
 from base.accounts.models import Grant, Role, User
 from base.tenancy.models import Client
-from base.tests.invitations_grants_helpers import make_admin
+from base.tests.invitations_grants_helpers import make_admin, require_mfa_for
 from base.tests.m02_world import ensure_roles
 from base.tests.mfa_helpers import clock, code_at
 from base.tests.outbox_helpers import committed
@@ -104,9 +104,9 @@ def sign_out(page: Page) -> None:
 
 
 def test_invited_developer_sets_password_enrols_and_signs_in_with_fresh_totp(
-    page: Page, live_server, settings
+    page: Page, live_server
 ):
-    settings.SHISO_MFA_REQUIRED_ROLES = ["administrator", "developer"]
+    require_mfa_for("administrator", "developer")
     ensure_roles()
     inviter = make_admin(f"inviter-{uuid.uuid4().hex[:8]}")
     username = f"invited-{uuid.uuid4().hex[:8]}"
