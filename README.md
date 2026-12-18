@@ -1,5 +1,7 @@
 # SHISO
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/shiso-dev/shiso)
+
 SHISO is self-hosted infrastructure software for Odoo: a Django control plane, Temporal workflows and a Go agent that together manage Odoo deployments you run yourself. Built so far: the foundation, identity, client isolation, audit and the operation kernel, read-only discovery and adoption, the signed Go agent with its root read-only helper, and the web interface. SHISO cannot yet change anything on an Odoo server, and there is no production deployment yet: only the dev stack in `deploy/dev`.
 
 ## Start the services
