@@ -94,11 +94,10 @@ the v3 lockfile, including optional packages for other platforms.
 
 ## Reviewed license exceptions
 
-`scripts/check_licenses.py` (the CI `licenses` job) and `scripts/check_go_licenses.py`
-(the CI `agent` job) use the Python/Go allowlist: MIT, BSD-2/3-Clause, Apache-2.0, ISC,
-PSF, LGPL-2.1/3.0, MPL-2.0, AGPL-3.0, Python-2.0 and Unlicense. The npm gate
-`scripts/check_npm_licenses.py` allows MIT, BSD (including 0BSD), Apache-2.0 and ISC.
-All three reuse this package-specific exception table; an unknown licence fails.
+The three gates (`scripts/check_licenses.py`, `scripts/check_npm_licenses.py` and
+`scripts/check_go_licenses.py`) read one allowlist, `scripts/allowed_licenses.py`: MIT, 0BSD,
+BSD-2/3/4-Clause, Apache-2.0, ISC, PSF-2.0, Python-2.0, LGPL-2.1/3.0, MPL-2.0, AGPL-3.0, Unlicense
+and BlueOak-1.0.0. All three reuse this package-specific exception table; an unknown licence fails.
 
 | package | license | reviewed on and reason |
 |---|---|---|

@@ -11,16 +11,29 @@ import tomllib
 from importlib.metadata import distributions
 from pathlib import Path
 
-# Lower-cased, punctuation-stripped markers for the allowed SPDX ids and common legacy spellings.
-ALLOWED = {
-    "mit", "mit license", "bsd", "bsd license", "bsd-2-clause", "bsd-3-clause",
-    "3-clause bsd license", "apache-2.0", "apache software license", "isc", "isc license",
-    "psf-2.0", "python-2.0", "python software foundation license", "lgpl-2.1-only",
-    "lgpl-2.1-or-later", "lgpl-3.0-only", "lgpl-3.0-or-later", "gnu lesser general public license",
-    "mpl-2.0", "mozilla public license 2.0", "mozilla public license 2.0 (mpl 2.0)",
-    "agpl-3.0-only", "agpl-3.0-or-later", "unlicense", "the unlicense",
-    "blueoak-1.0.0",  # owner, 18 Dec 2026: permissive, with a patent grant
-}  # fmt: skip
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from allowed_licenses import is_allowed  # noqa: E402  (the one shared list)
+
+# PyPI legacy licence spellings (lower-cased) mapped to the SPDX id they mean; the allowed ids
+# themselves live in allowed_licenses.py.
+LEGACY_SPELLINGS = {
+    "mit license": "MIT",
+    "bsd": "BSD-3-Clause",
+    "bsd license": "BSD-3-Clause",
+    "3-clause bsd license": "BSD-3-Clause",
+    "apache software license": "Apache-2.0",
+    "isc license": "ISC",
+    "python software foundation license": "PSF-2.0",
+    "gnu lesser general public license": "LGPL-3.0-or-later",
+    "mozilla public license 2.0": "MPL-2.0",
+    "mozilla public license 2.0 (mpl 2.0)": "MPL-2.0",
+    "the unlicense": "Unlicense",
+}
+
+
+def _allowed(spelling: str) -> bool:
+    spelling = spelling.strip()
+    return is_allowed(LEGACY_SPELLINGS.get(spelling.lower(), spelling))
 
 
 def norm_name(name: str) -> str:
@@ -53,13 +66,13 @@ def listed_names(markdown: str) -> set[str]:
 def license_ok(dist_license: str) -> bool:
     """True if the whole string is allowed, or every AND-term has an allowed OR-alternative."""
     text = dist_license.strip()
-    if text.lower() in ALLOWED:
+    if _allowed(text):
         return True
     # shortcut: parentheses are dropped, so "A OR (B AND C)" is read as "(A OR B) AND C"; revisit
     # if a dependency ever ships such an expression
     expr = re.sub(r"[()]", "", text)
     return bool(expr) and all(
-        any(a.strip().lower() in ALLOWED for a in re.split(r"\s+OR\s+", term, flags=re.I))
+        any(_allowed(a) for a in re.split(r"\s+OR\s+", term, flags=re.I))
         for term in re.split(r"\s+AND\s+", expr, flags=re.I)
     )
 

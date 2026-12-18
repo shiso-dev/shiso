@@ -1,7 +1,7 @@
 """Check every npm lockfile v3 package and direct dependency against THIRD_PARTY.md.
 
 Run from the repo root: uv run python scripts/check_npm_licenses.py.
-Unknown licenses fail closed; npm's allowlist is narrower than the Python/Go allowlist.
+Unknown licenses fail closed; the allowlist is scripts/allowed_licenses.py (shared with Python, Go).
 """
 
 import json
@@ -9,11 +9,8 @@ import re
 import sys
 from pathlib import Path
 
-
-def permitted(token: str) -> bool:
-    return token in {"MIT", "Apache-2.0", "ISC", "BSD", "0BSD", "BlueOak-1.0.0"} or bool(
-        re.fullmatch(r"BSD-[A-Za-z0-9.-]+", token)
-    )
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from allowed_licenses import is_allowed  # noqa: E402  (the one shared list)
 
 
 class Expression:
@@ -34,7 +31,7 @@ class Expression:
             return result
         if token in {"AND", "OR", ")"}:
             raise ValueError("expected a license")
-        return permitted(token)
+        return is_allowed(token)
 
     def conjunction(self) -> bool:
         result = self.factor()

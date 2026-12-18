@@ -3,8 +3,8 @@
 
 Reads `go list -deps -json=Module ./...` (the linux/amd64 build, no cgo) in agent/ and fails when a
 third-party module (1) has no row in
-THIRD_PARTY.md or (2) carries a license that is not on the same allowlist as the Python gate
-(scripts/check_licenses.py) and is not in "Reviewed license exceptions". Needs the modules in the
+THIRD_PARTY.md or (2) carries a license that is not on the shared allowlist
+(scripts/allowed_licenses.py) and is not in "Reviewed license exceptions". Needs the modules in the
 module cache (`go mod download`). With no third-party module it prints so and passes.
 `--selftest` checks the classifier and the rules without Go.
 """
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_licenses import _section, first_cells, license_ok  # noqa: E402  (the shared allowlist)
+from check_licenses import _section, first_cells, license_ok  # noqa: E402
 
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|unlicense)([-._].*)?$", re.I)
 

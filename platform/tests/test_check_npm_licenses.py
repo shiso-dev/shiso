@@ -23,7 +23,7 @@ spec.loader.exec_module(gate)
         ("GPL-3.0-only OR (MIT AND Apache-2.0)", True),
         ("MIT AND (ISC OR GPL-3.0-only)", True),
         ("MIT AND GPL-3.0-only", False),
-        ("MPL-2.0", False),
+        ("GPL-2.0-only", False),
         ("", False),
         ("MIT OR", False),
         ("(MIT", False),
