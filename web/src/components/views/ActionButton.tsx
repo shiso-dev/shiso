@@ -4,6 +4,7 @@ import { registry } from "../../lib/registry";
 import type { Services } from "../../lib/services";
 import styles from "./Views.module.css";
 import { ApiError } from "../../api/client";
+import { recordPath } from "../../api/model-path";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
  * dialog, any other refusal shows these words in the plain one. */
@@ -11,9 +12,9 @@ const refused = (status: number, body: unknown, words: string) =>
   new ApiError(status, status >= 500 ? body : words);
 
 export const actions =
-  registry.category<(record: RecordData, services: Services) => Promise<void>>(
-    "button_actions",
-  );
+  registry.category<
+    (record: RecordData, services: Services, endpoint?: string) => Promise<void>
+  >("button_actions");
 actions.add("retry", async (record, services) => {
   const { response, error } = await services.api.POST(
     "/api/v1/models/operations.operation/{id}/actions/{action}",
@@ -49,16 +50,22 @@ actions.add("scan", async (record, services) => {
 });
 
 for (const verb of ["deactivate", "reactivate"] as const)
-  actions.add(verb, async (record, services) => {
+  actions.add(verb, async (record, services, endpoint) => {
+    // The record's own model endpoint: people and clients both declare these verbs.
+    if (!endpoint) throw new Error(`${verb} needs the model endpoint`);
     const { response, error } = await services.api.POST(
-      "/api/v1/models/accounts.user/{id}/actions/{action}",
+      recordPath(
+        endpoint,
+        "{id}",
+        "{action}",
+      ) as "/api/v1/models/accounts.user/{id}/actions/{action}",
       { params: { path: { id: Number(record.id), action: verb } } },
     );
     if (!response.ok)
       throw refused(
         response.status,
         error,
-        `Could not ${verb} this person. Refresh and try again.`,
+        `Could not ${verb} this record. Refresh and try again.`,
       );
   });
 

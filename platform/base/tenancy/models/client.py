@@ -16,4 +16,6 @@ class Client(models.Model):
     email = models.EmailField(blank=True)
     website = models.URLField(blank=True)
     tax_id = models.CharField(max_length=50, blank=True)
+    # Archived, not deleted, once a client has history (0176 Q3); the name of a person's flag.
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

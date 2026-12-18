@@ -18,6 +18,7 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from workflows.activities import _db, _non_retryable
@@ -54,7 +55,7 @@ def _recorded(command: str, run: Callable[[], str]) -> str:
         return run()
     except Exception as exc:
         audit.record(
-            None, "retention.prune_failed", ("command", command),
+            system_actor(), "retention.prune_failed", ("command", command),
             outcome=AuditEvent.Outcome.FAILED, detail={"command": command, "reason": str(exc)},
         )  # fmt: skip
         raise

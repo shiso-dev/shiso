@@ -303,7 +303,6 @@ def create_grant(
         actor,
         "grant.created",
         grant,
-        client=audit.client_of(scope),
         detail={"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)},
     )
     return grant
@@ -328,7 +327,6 @@ def revoke_grant(actor: User, grant: Grant) -> None:
         actor,
         "grant.revoked",
         grant,
-        client=audit.client_of(scope),
         detail={"role": grant.role.key, "user_id": grant.user_id, **audit.scope_detail(scope)},
     )
     grant.delete()

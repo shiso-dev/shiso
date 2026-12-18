@@ -20,6 +20,7 @@ ADDED = (
     "api/v1/models/modules.module/",
     "api/v1/modules/",  # the Modules screen (MOD5 1a)
     "api/v1/models/configuration.setting/",  # the Configuration app (0174)
+    "api/v1/models/tenancy.client/<int:pk>/actions/",  # client deactivate and reactivate (P4)
 )
 
 

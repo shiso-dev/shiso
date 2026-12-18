@@ -47,6 +47,9 @@
    "reason"
   ],
   "client.created": "<time>",
+  "client.deactivated": [],
+  "client.deleted": [],
+  "client.reactivated": [],
   "client.updated": [
    "fields",
    "lines"
@@ -113,9 +116,15 @@
    "partial",
    "scan_id"
   ],
+  "emergency_admin.login": [],
   "enrollment_token.issued": [
    "expires_at",
    "host_id"
+  ],
+  "environment.created": "<time>",
+  "environment.deleted": [],
+  "environment.updated": [
+   "fields"
   ],
   "grant.created": "<time>",
   "grant.revoked": [
@@ -152,6 +161,7 @@
   "mfa.added": [
    "type"
   ],
+  "mfa.browser_trusted": [],
   "mfa.failed": [
    "type"
   ],
@@ -196,6 +206,9 @@
   "operation.failed_by_hand": [
    "note"
   ],
+  "operation.needs_attention": [
+   "reason"
+  ],
   "operation.plan_revised": [
    "plan_revision"
   ],
@@ -223,6 +236,11 @@
    "changed",
    "previous_username",
    "username"
+  ],
+  "project.created": "<time>",
+  "project.deleted": [],
+  "project.updated": [
+   "fields"
   ],
   "rescan.host_failed": [
    "reason"
@@ -318,12 +336,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": true
+        },
         "delete": {
          "allowed": false,
-         "reason": "This client still has 1 project. Delete or move it first."
+         "reason": "This client still has 1 project. Archive it instead: choose Deactivate."
         },
         "edit": {
          "allowed": true
+        },
+        "reactivate": {
+         "allowed": false,
+         "reason": "This action is not available with the resource's current status."
         }
        },
        "attention_count": 5,
@@ -333,6 +358,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -346,12 +372,19 @@
       },
       {
        "actions": {
+        "deactivate": {
+         "allowed": true
+        },
         "delete": {
          "allowed": false,
-         "reason": "This client still has 1 project. Delete or move it first."
+         "reason": "This client still has 1 project. Archive it instead: choose Deactivate."
         },
         "edit": {
          "allowed": true
+        },
+        "reactivate": {
+         "allowed": false,
+         "reason": "This action is not available with the resource's current status."
         }
        },
        "attention_count": 5,
@@ -361,6 +394,7 @@
        "email": "",
        "environment_count": 2,
        "id": 2,
+       "is_active": true,
        "name": "zzbravo-TAG",
        "phone": "",
        "postal_code": "",
@@ -960,11 +994,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -976,6 +1018,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -1205,11 +1248,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -1221,6 +1272,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -1506,11 +1558,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -1522,6 +1582,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",

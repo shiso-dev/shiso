@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q, QuerySet
+from django.db.models import BooleanField, Q, QuerySet
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import Cursor, CursorPagination
@@ -36,6 +36,17 @@ class ListOrderingFilter(OrderingFilter):
         return (*ordering, "pk")
 
 
+def _is_boolean(queryset: QuerySet[Any], lookup: str) -> bool:
+    """Only a boolean field (or annotation) reads true and false as 1 and 0."""
+    if lookup in queryset.query.annotations:
+        return isinstance(queryset.query.annotations[lookup].output_field, BooleanField)
+    meta = queryset.model._meta
+    *path, last = lookup.split("__")
+    for name in path:
+        meta = meta.get_field(name).related_model._meta
+    return isinstance(meta.get_field(last), BooleanField)
+
+
 class ListSearchFilter(SearchFilter):
     """Integer equality filters and DRF search, always narrowing the supplied queryset."""
 
@@ -45,7 +56,10 @@ class ListSearchFilter(SearchFilter):
         for parameter, lookup in getattr(view, "filter_params", {}).items():
             if parameter in request.query_params:
                 try:
-                    value = int(request.query_params[parameter])
+                    raw = request.query_params[parameter]
+                    if _is_boolean(queryset, lookup):
+                        raw = {"true": "1", "false": "0"}.get(raw.lower(), raw)
+                    value = int(raw)
                 except ValueError:
                     raise ValidationError({parameter: "Must be an integer."}) from None
                 queryset = queryset.filter(**{lookup: value})

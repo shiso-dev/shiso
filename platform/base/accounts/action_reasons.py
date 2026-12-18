@@ -27,6 +27,11 @@ def referenced(noun: str, count: int, singular: str, plural: str) -> str:
             f"This {noun} is used by {count} {'operation' if count == 1 else 'operations'}. "
             "Its history must be kept."
         )
+    if noun == "client":  # a client with history is archived, never deleted (decision 0176 Q3)
+        return (
+            f"This client still has {count} {singular if count == 1 else plural}. "
+            "Archive it instead: choose Deactivate."
+        )
     if singular == "grant":
         return (
             f"This {noun} still has {count} access {'rule' if count == 1 else 'rules'}. "

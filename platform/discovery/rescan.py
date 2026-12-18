@@ -71,7 +71,7 @@ def start_rescans(at: datetime | None = None) -> int:
             )  # fmt: skip
         except ValidationError as exc:  # one host that cannot be scanned must not stop the rest
             audit.record(
-                None, "rescan.host_failed", ("host", str(host_id)),
+                principal, "rescan.host_failed", ("host", str(host_id)),
                 outcome=AuditEvent.Outcome.FAILED, detail={"reason": "; ".join(exc.messages)},
             )  # fmt: skip
             continue

@@ -41,7 +41,22 @@
   "endpoint": "/api/v1/models/tenancy.client/",
   "filters": {
    "_type": "Filters",
-   "children": [],
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "is_active",
+       "=",
+       false
+      ]
+     ],
+     "groups": "",
+     "key": "inactive",
+     "label": "Inactive",
+     "visible": null
+    }
+   ],
    "key": "clients.filters",
    "label": "",
    "permission": "",
@@ -70,6 +85,24 @@
        "kind": "secondary",
        "label": "Delete client",
        "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "deactivate",
+       "groups": "",
+       "key": "deactivate",
+       "kind": "secondary",
+       "label": "Deactivate",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "reactivate",
+       "groups": "",
+       "key": "reactivate",
+       "kind": "secondary",
+       "label": "Reactivate",
        "visible": null
       },
       {
@@ -573,7 +606,9 @@
   "route": "/clients",
   "verbs": [
    "edit",
-   "delete"
+   "delete",
+   "deactivate",
+   "reactivate"
   ],
   "view": "base.view_engine.model_api.ClientViewSet",
   "view_mode": [

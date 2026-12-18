@@ -17,6 +17,7 @@ from django.utils import timezone
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_secrets
@@ -154,7 +155,7 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         return
     services.transition(operation, S.NEEDS_ATTENTION)
     audit.record(
-        None,
+        system_actor(),
         "operation.needs_attention",
         operation,
         client=services.audit_client(operation),
@@ -188,7 +189,7 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             return ""
         services.transition(operation, S.FAILED)
         audit.record(
-            None,
+            system_actor(),
             "operation.failed",
             operation,
             client=services.audit_client(operation),

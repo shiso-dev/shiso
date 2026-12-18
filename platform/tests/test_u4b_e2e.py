@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from base.accounts.models import User
 from base.tenancy.models import Client
 from base.tests.outbox_helpers import committed
 
@@ -98,6 +99,29 @@ def test_client_create_validation_edit_and_delete(page, live_server, ui_world):
     expect(page.get_by_role("heading", name="Clients", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="Browser client edited", exact=True)).to_have_count(0)
     assert not Client.objects.filter(slug="u4b-browser-client").exists()
+
+
+def test_client_deactivate_and_reactivate_act_on_the_client(page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    acme = Client.objects.get(slug="u4a-acme")
+    page.goto(f"{live_server.url}/clients/{acme.pk}")
+    page.get_by_role("button", name="Deactivate", exact=True).click()
+    expect(page.get_by_role("button", name="Deactivate", exact=True)).to_have_attribute(
+        "aria-disabled", "true"
+    )
+    acme.refresh_from_db()
+    assert not acme.is_active
+    assert not User.objects.filter(is_active=False).exists()
+    page.goto(f"{live_server.url}/clients")
+    expect(page.get_by_role("link", name="Beta Foods", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="Acme Trading", exact=True)).to_have_count(0)
+    page.goto(f"{live_server.url}/clients/{acme.pk}")
+    page.get_by_role("button", name="Reactivate", exact=True).click()
+    expect(page.get_by_role("button", name="Reactivate", exact=True)).to_have_attribute(
+        "aria-disabled", "true"
+    )
+    acme.refresh_from_db()
+    assert acme.is_active
 
 
 @pytest.mark.parametrize("role", ["administrator", "developer", "functional_consultant"])

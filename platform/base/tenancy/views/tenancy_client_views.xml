@@ -32,6 +32,8 @@
         <header>
           <button name="edit" string="Edit client" class="btn-primary"/>
           <button name="delete" string="Delete client"/>
+          <button name="deactivate" string="Deactivate"/>
+          <button name="reactivate" string="Reactivate"/>
           <button name="client.new_project" string="New project"/>
         </header>
         <group name="address">
@@ -69,6 +71,7 @@
         <field name="slug"/>
         <field name="email"/>
         <field name="tax_id"/>
+        <filter name="inactive" string="Inactive" domain="[('is_active', '=', False)]"/>
       </search>
     </field>
   </record>

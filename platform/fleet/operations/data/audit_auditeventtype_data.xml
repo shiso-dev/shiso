@@ -28,6 +28,10 @@
       <field name="action">operation.failed</field>
       <field name="detail_keys" eval="['reason']"/>
     </record>
+    <record id="audit_auditeventtype_operation_needs_attention" model="audit.AuditEventType">
+      <field name="action">operation.needs_attention</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
     <record id="audit_auditeventtype_operation_failed_by_hand" model="audit.AuditEventType">
       <field name="action">operation.failed_by_hand</field>
       <field name="detail_keys" eval="['note']"/>

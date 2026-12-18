@@ -17,6 +17,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from fleet.agents.models import Agent, AgentTask, Host
@@ -102,7 +103,7 @@ def flag(task: AgentTask, reason: str) -> None:
         locked.needs_attention, locked.attention_reason = True, reason
         locked.save(update_fields=["needs_attention", "attention_reason"])
         audit.record(
-            None,
+            system_actor(),
             "agent_task.needs_attention",
             locked,
             detail={"agent_id": str(locked.agent_id), "reason": reason},

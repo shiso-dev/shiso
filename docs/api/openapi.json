@@ -3911,6 +3911,14 @@
                         }
                     },
                     {
+                        "name": "is_active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "ordering",
                         "required": false,
                         "in": "query",
@@ -4164,6 +4172,77 @@
                 ],
                 "responses": {
                     "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/tenancy.client/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_tenancy.client_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "deactivate",
+                                "reactivate"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
                         "description": "No response body"
                     }
                 }
@@ -6237,6 +6316,10 @@
                         "format": "date-time",
                         "readOnly": true
                     },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -6300,6 +6383,7 @@
                     "created_at",
                     "environment_count",
                     "id",
+                    "is_active",
                     "name",
                     "project_count",
                     "slug"
@@ -6440,6 +6524,10 @@
                         "format": "date-time",
                         "readOnly": true
                     },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -6503,6 +6591,7 @@
                     "created_at",
                     "environment_count",
                     "id",
+                    "is_active",
                     "name",
                     "project_count",
                     "slug"

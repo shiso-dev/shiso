@@ -199,8 +199,6 @@ def test_a_failed_request_is_not_remembered_and_runs_again(admin, acme):
 
 
 def test_a_server_error_is_not_cached_as_a_success(admin, acme, monkeypatch):
-    from rest_framework import mixins
-
     url, body, _, _ = routes(admin, acme)["client"]
     api = APIClient(raise_request_exception=False)
     api.force_authenticate(admin)
@@ -209,7 +207,7 @@ def test_a_server_error_is_not_cached_as_a_success(admin, acme, monkeypatch):
         raise RuntimeError("boom")
 
     with monkeypatch.context() as patch:
-        patch.setattr(mixins.CreateModelMixin, "perform_create", boom)
+        patch.setattr("base.view_engine.model_api.save_audited", boom)  # every audited create
         assert api.post(url, body, format="json", **key("k1")).status_code == 500
     assert IdempotencyRecord.objects.count() == 0
     assert api.post(url, body, format="json", **key("k1")).status_code == 201

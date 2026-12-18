@@ -20,6 +20,50 @@
       <field name="action">client.updated</field>
       <field name="detail_keys" eval="['fields', 'lines']"/>
     </record>
+    <record id="audit_auditeventtype_emergency_admin_login" model="audit.AuditEventType">
+      <field name="action">emergency_admin.login</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_browser_trusted" model="audit.AuditEventType">
+      <field name="action">mfa.browser_trusted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_deleted" model="audit.AuditEventType">
+      <field name="action">client.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_deactivated" model="audit.AuditEventType">
+      <field name="action">client.deactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_reactivated" model="audit.AuditEventType">
+      <field name="action">client.reactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_project_created" model="audit.AuditEventType">
+      <field name="action">project.created</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_project_updated" model="audit.AuditEventType">
+      <field name="action">project.updated</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_project_deleted" model="audit.AuditEventType">
+      <field name="action">project.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_environment_created" model="audit.AuditEventType">
+      <field name="action">environment.created</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_environment_updated" model="audit.AuditEventType">
+      <field name="action">environment.updated</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_environment_deleted" model="audit.AuditEventType">
+      <field name="action">environment.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
     <record id="audit_auditeventtype_grant_created" model="audit.AuditEventType">
       <field name="action">grant.created</field>
       <field name="detail_keys" eval="['role', 'scope_id', 'scope_type', 'user_id']"/>

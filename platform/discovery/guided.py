@@ -22,6 +22,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.list_permissions import may_use_list
 from base.tenancy.api import EnvironmentSerializer, ProjectSerializer, ProjectViewSet
 from base.tenancy.models import Client, Environment
+from base.view_engine.model_api import save_audited
 from discovery import adoption, visibility, workspace
 from discovery.models import Relation, Resource
 
@@ -54,7 +55,7 @@ def _save(serializer: serializers.BaseSerializer[Any], renames: dict[str, str]) 
         raise ValidationError(
             {renames.get(key, key): [str(e) for e in v] for key, v in errors.items()}
         )
-    return serializer.save()
+    return save_audited(serializer, cast(Request, serializer.context["request"]).user)
 
 
 def _project(request: Request, spec: Any) -> Any:

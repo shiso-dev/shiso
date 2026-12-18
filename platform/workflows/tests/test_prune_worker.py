@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from base import scheduling
+from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.tests.environment import PLATFORM_DIR
 from fleet.operations.dispatch import TASK_QUEUE as MAIN_QUEUE
@@ -202,6 +203,7 @@ def test_a_prune_that_lacks_the_password_is_recorded_as_failed(monkeypatch, no_o
         prune_activities.run_prune(job.command, True)
     event = AuditEvent.objects.get(action=FAILED, detail__command=job.command)
     assert event.outcome == AuditEvent.Outcome.FAILED
+    assert event.actor_id == system_actor().pk
 
 
 @pytest.mark.django_db(transaction=True)

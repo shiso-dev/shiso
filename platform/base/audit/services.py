@@ -47,11 +47,6 @@ def _redact(action: str, detail: dict[str, Any] | None) -> dict[str, str | int |
     }
 
 
-def client_of(obj: models.Model | None) -> Client | None:
-    """The client a Client/Project/Environment (or None) belongs to."""
-    return obj if isinstance(obj, Client) else getattr(obj, "client", None)
-
-
 def record(
     actor: AbstractBaseUser | None,
     action: str,

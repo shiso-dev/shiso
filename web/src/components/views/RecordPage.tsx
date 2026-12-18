@@ -191,7 +191,7 @@ export function RecordPage({
     if (!handler) return;
     pending.current = true;
     try {
-      await handler(data, services);
+      await handler(data, services, config.endpoint);
       notify(
         verb === "deactivate" || verb === "reactivate"
           ? `${text(data.display_name)} was ${verb}d.`

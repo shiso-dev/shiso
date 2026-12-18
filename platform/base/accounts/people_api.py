@@ -13,7 +13,6 @@ idempotency record keeps it encrypted, and no read serializer has a field for it
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -34,7 +33,6 @@ from base.accounts.api import (
     ServiceAccountSerializer,
     grant_queryset,
 )
-from base.accounts.authority import AuthorityContext
 from base.accounts.idempotency import idempotent
 from base.accounts.models import ApiToken, Grant, User
 from base.accounts.read_api import (
@@ -43,7 +41,7 @@ from base.accounts.read_api import (
     people,
 )
 from base.accounts.role_settings import RoleSettingsSerializer
-from base.view_engine.model_api import DeclaredModelViewSet, ModelAction, ModelAPI, model_viewset
+from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
 
 def _service_account(pk: int) -> User:
@@ -110,6 +108,8 @@ USER_API = ModelAPI(
     detail_serializer=PersonSerializer,
     patch_only=True,
     grouped=False,
+    # Deactivated people (not pending invitations) leave the list until the Inactive filter asks.
+    retired=(RetiredRule("is_archived"), RetiredRule("inactive", list_only=True)),
     actions=(
         _person_action("send_invitation", run_send_invitation),
         _person_action("send_invitation_again", run_send_invitation),
@@ -150,19 +150,7 @@ def update_person(self: Any, serializer: Any) -> None:
     serializer.instance = people().get(pk=person.pk)
 
 
-def hide_inactive(self: Any, ctx: AuthorityContext) -> QuerySet[User]:
-    """Deactivated people are hidden from the list until the Inactive filter asks for them."""
-    queryset = DeclaredModelViewSet.scoped_queryset(self, ctx)
-    params = self.request.query_params
-    asked = "inactive" in params.get("filter", "").split(",") or "inactive" in params
-    if self.action != "list" or asked:
-        return queryset
-    return queryset.exclude(Q(is_active=False) & ~Q(password__startswith="!"))
-
-
-UserViewSet = model_viewset(
-    USER_API, create=create_person, perform_update=update_person, scoped_queryset=hide_inactive
-)
+UserViewSet = model_viewset(USER_API, create=create_person, perform_update=update_person)
 
 
 # --- grants --------------------------------------------------------------------------------

@@ -26,8 +26,15 @@ class AuditEvent(models.Model):
     action = models.SlugField(max_length=64)  # e.g. grant.created
     target_type = models.CharField(max_length=64, blank=True)
     target_id = models.CharField(max_length=64, blank=True)
+    # No database constraint and no cascade: audit rows are never rewritten, so a deleted client
+    # leaves its id on old rows (decision 0176 Q3). Rows name their target by type and id.
     client = models.ForeignKey(
-        Client, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+        Client,
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        db_constraint=False,
+        related_name="+",
     )
     outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.SUCCESS)
     correlation_id = models.CharField(max_length=64, blank=True)

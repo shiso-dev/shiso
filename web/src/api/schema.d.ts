@@ -710,6 +710,22 @@ export interface paths {
         patch: operations["models_tenancy.client_partial_update"];
         trace?: never;
     };
+    "/api/v1/models/tenancy.client/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_tenancy.client_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/tenancy.environment/": {
         parameters: {
             query?: never;
@@ -1205,6 +1221,7 @@ export interface components {
             contacts?: components["schemas"]["ClientContact"][];
             /** Format: date-time */
             readonly created_at: string;
+            readonly is_active: boolean;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -1261,6 +1278,7 @@ export interface components {
             tax_id?: string;
             /** Format: date-time */
             readonly created_at: string;
+            readonly is_active: boolean;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -4743,6 +4761,7 @@ export interface operations {
                 /** @description Comma-separated server-declared filter keys (AND). */
                 filter?: string;
                 id?: number;
+                is_active?: number;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description Number of results to return per page. */
@@ -4879,6 +4898,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Client"];
                 };
+            };
+        };
+    };
+    "models_tenancy.client_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "deactivate" | "reactivate";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
