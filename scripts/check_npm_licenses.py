@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 def permitted(token: str) -> bool:
-    return token in {"MIT", "Apache-2.0", "ISC", "BSD", "0BSD"} or bool(
+    return token in {"MIT", "Apache-2.0", "ISC", "BSD", "0BSD", "BlueOak-1.0.0"} or bool(
         re.fullmatch(r"BSD-[A-Za-z0-9.-]+", token)
     )
 
