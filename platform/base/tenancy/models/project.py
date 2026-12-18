@@ -1,0 +1,15 @@
+from django.db import models
+
+from base.tenancy.models.client import Client
+
+
+class Project(models.Model):
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="projects")
+    name = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["client", "name"], name="project_client_name_uniq"),
+            # Target of the composite foreign key from Environment (see migration 0001).
+            models.UniqueConstraint(fields=["id", "client"], name="project_id_client_uniq"),
+        ]

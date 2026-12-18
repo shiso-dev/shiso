@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- noupdate: an upgrade never overwrites a value an administrator chose. -->
+  <data noupdate="1">
+    <record id="configuration_setting_operation_retention_days" model="configuration.Setting">
+      <field name="key">fleet.operation_retention_days</field>
+      <field name="label">Keep finished operations for (days)</field>
+      <field name="type">int</field>
+      <field name="default">365</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+    </record>
+    <record id="configuration_setting_task_output_retention_days" model="configuration.Setting">
+      <field name="key">fleet.task_output_retention_days</field>
+      <field name="label">Keep agent task output for (days)</field>
+      <field name="type">int</field>
+      <field name="default">90</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+    </record>
+  </data>
+</odoo>

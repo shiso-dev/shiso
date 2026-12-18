@@ -1,0 +1,10 @@
+[Unit]
+Description=Odoo 19 Enterprise (shared by two clients)
+
+[Service]
+User=odoo
+Group=odoo
+ExecStart=/bin/sh /usr/local/bin/odoo-stub -c /opt/acme19/odoo.conf --db_password=@@SECRET@@
+
+[Install]
+WantedBy=multi-user.target

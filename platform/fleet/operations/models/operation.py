@@ -1,0 +1,116 @@
+import uuid
+from collections import Counter
+from collections.abc import Sequence
+from typing import Any
+
+from django.conf import settings
+from django.db import models
+
+from base.inheritance import computed
+from fleet.operations.actions import action_choices
+
+
+def status_choices() -> list[tuple[str, str]]:
+    """The words of the operation status, in the order of `STATUS_WORDS` (the one source)."""
+    from fleet.operations.read_api import STATUS_WORDS
+
+    return [(word, word) for word in dict.fromkeys(STATUS_WORDS.values())]
+
+
+class Operation(models.Model):
+    class State(models.TextChoices):
+        REQUESTED = "requested"
+        PLANNING = "planning"
+        WAITING_FOR_APPROVAL = "waiting_for_approval", "Waiting for approval"
+        QUEUED = "queued"
+        RUNNING = "running"
+        VERIFYING = "verifying"
+        SUCCEEDED = "succeeded"
+        FAILED = "failed"
+        CANCELED = "canceled", "Cancelled"
+        REJECTED = "rejected"
+        NEEDS_ATTENTION = "needs_attention", "Needs attention"
+
+    # The id later names the Temporal workflow: operation:<installation-id>:<operation-id>.
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # A human or a service account; PROTECT keeps the history attributable.
+    principal = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    action_type = models.CharField(max_length=64, choices=action_choices)
+    action_version = models.PositiveIntegerField()
+    state = models.CharField(max_length=24, choices=State.choices, default=State.REQUESTED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    idempotency_key = models.CharField(max_length=200)
+    request_hash = models.CharField(max_length=64)  # SHA-256 hex of the canonical request
+    targets = models.JSONField()  # canonical list of {"type", "id"}, sorted and deduplicated
+    # Written once by the workflow's run_action activity, which skips the effect when it is set.
+    result = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            # Keys are kept for as long as the operation exists. The only deletion is
+            # `fleet.operations.retention` (decisions 0059, 0170), which frees an operation's key
+            # only after the retention period (a year for an operation, 30 days for a re-scan,
+            # whose key `rescan:<host>:<past slot>` no request can repeat).
+            models.UniqueConstraint(
+                fields=["principal", "action_type", "idempotency_key"],
+                name="operation_idempotency_uniq",
+            )
+        ]
+
+    def audit_targets(self) -> list[tuple[str, list[str]]]:
+        """(audit target type, ids of that kind of row) whose events belong to this operation's
+        history; a higher module overrides this to add the rows it ties to an operation."""
+        from fleet.agents.models import AgentTask
+
+        tasks = AgentTask.objects.filter(operation=self).values_list("pk", flat=True)
+        return [
+            ("operations.operation", [str(self.pk)]),
+            ("agents.agenttask", [str(pk) for pk in tasks]),
+        ]
+
+    @classmethod
+    def retention_holds(cls) -> models.QuerySet["Operation"]:
+        """Operations a prune keeps whatever their age: those with a lease still held (an operation
+        with no lease row holds nothing). A higher module adds what else it still needs."""
+        from fleet.operations.models.resource_lease import ResourceLease
+
+        held = ResourceLease.objects.filter(released_at__isnull=True)
+        return cls.objects.filter(pk__in=held.values("operation_id"))
+
+    @classmethod
+    def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
+        """Delete every row that hangs off these operations, children first (every foreign key is
+        PROTECT); the pruning code then deletes the operations. A higher module adds its own."""
+        from fleet.agents.models import AgentTask, AgentTaskResult
+        from fleet.operations.models import (
+            Approval,
+            OperationTarget,
+            OutboxEvent,
+            PlanRevision,
+            ResourceLease,
+        )
+
+        tasks = AgentTask.objects.filter(operation_id__in=ids)
+        return Counter(
+            results=AgentTaskResult.objects.filter(task__in=tasks).delete()[0],
+            tasks=tasks.delete()[0],
+            leases=ResourceLease.objects.filter(operation_id__in=ids).delete()[0],
+            outbox_events=OutboxEvent.objects.filter(operation_id__in=ids).delete()[0],
+            approvals=Approval.objects.filter(operation_id__in=ids).delete()[0],
+            plan_revisions=PlanRevision.objects.filter(operation_id__in=ids).delete()[0],
+            targets=OperationTarget.objects.filter(operation_id__in=ids).delete()[0],
+        )
+
+    @computed(
+        store=True,
+        depends=["state"],
+        field=models.CharField(max_length=24, choices=status_choices, default=""),
+    )
+    def compute_status(cls, records: Sequence[Any], request: None) -> dict[Any, Any]:
+        """The status word shown for the operation's state (decision 0083)."""
+        from fleet.operations.read_api import STATUS_WORDS
+
+        return {operation.pk: STATUS_WORDS[operation.state] for operation in records}

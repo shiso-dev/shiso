@@ -1,0 +1,8 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Set up two-step sign-in{% endblock %}
+{% block content %}
+<h1>Set up two-step sign-in</h1><p>Scan this QR code with your authenticator app, then enter its code below.</p>
+<img class="qr-code" src="{{ totp_svg_data_uri }}" alt="Scan to add SHISO to your authenticator app">
+<details><summary>Enter a setup key instead</summary><p class="secret">{{ form.secret }}</p></details>
+<form method="post" action="{% url 'mfa_activate_totp' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Activate two-step sign-in</button></form>
+{% endblock %}

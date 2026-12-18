@@ -1,0 +1,14 @@
+{
+ "containers": {
+  "count": 0,
+  "items": [],
+  "truncated": false
+ },
+ "engine": "unavailable",
+ "probes": {
+  "docker": {
+   "detail": "unavailable",
+   "status": "unsupported"
+  }
+ }
+}

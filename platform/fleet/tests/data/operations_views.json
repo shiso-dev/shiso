@@ -1,0 +1,777 @@
+{
+ "operations.Operation": {
+  "_type": "ModelViews",
+  "actions": [],
+  "card": {
+   "_type": "Card",
+   "count": "",
+   "count_label": "Items",
+   "count_label_singular": "Item",
+   "icon": "list-checks",
+   "secondary": "",
+   "status_label": "Status",
+   "statuses": "status",
+   "time": "created_at",
+   "time_label": "Requested",
+   "title": "summary"
+  },
+  "create_label": "",
+  "detail_serializer": "fleet.operations.read_api.OperationDetailSerializer",
+  "endpoint": "/api/v1/models/operations.operation/",
+  "filters": {
+   "_type": "Filters",
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "requested",
+        "planning",
+        "queued"
+       ]
+      ]
+     ],
+     "key": "queued",
+     "label": "Queued",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "running",
+        "verifying"
+       ]
+      ]
+     ],
+     "key": "running",
+     "label": "Running",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "waiting_for_approval"
+       ]
+      ]
+     ],
+     "key": "waiting_for_approval",
+     "label": "Waiting for approval",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "rejected"
+       ]
+      ]
+     ],
+     "key": "rejected",
+     "label": "Rejected",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "needs_attention"
+       ]
+      ]
+     ],
+     "key": "needs_attention",
+     "label": "Needs attention",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "failed"
+       ]
+      ]
+     ],
+     "key": "failed",
+     "label": "Failed",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "canceled"
+       ]
+      ]
+     ],
+     "key": "canceled",
+     "label": "Cancelled",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
+        "succeeded"
+       ]
+      ]
+     ],
+     "key": "succeeded",
+     "label": "Succeeded",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "operations.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": true,
+   "children": [
+    {
+     "_type": "Header",
+     "children": [
+      {
+       "_type": "Button",
+       "action": "delete",
+       "key": "delete",
+       "kind": "secondary",
+       "label": "Delete",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "approve",
+       "key": "approve",
+       "kind": "primary",
+       "label": "Approve operation",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "reject",
+       "key": "reject",
+       "kind": "secondary",
+       "label": "Reject",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "revise",
+       "key": "revise",
+       "kind": "secondary",
+       "label": "Revise",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "cancel",
+       "key": "cancel",
+       "kind": "secondary",
+       "label": "Cancel operation",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "fail",
+       "key": "fail",
+       "kind": "secondary",
+       "label": "Close as failed",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "retry",
+       "key": "retry",
+       "kind": "secondary",
+       "label": "Retry",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Statusbar",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "status",
+       "help": "",
+       "key": "status",
+       "label": "Progress",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "stages": [
+        "Requested",
+        "Approval",
+        "Running",
+        "Finished"
+       ],
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "status"
+      }
+     ],
+     "key": "header",
+     "label": "",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "targets",
+       "help": "",
+       "key": "targets",
+       "label": "Applies to",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "requester",
+       "help": "",
+       "key": "requester",
+       "label": "Requested by",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "person"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "created_at",
+       "help": "",
+       "key": "created",
+       "label": "Requested",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "time"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "updated_at",
+       "help": "",
+       "key": "updated",
+       "label": "Updated",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "time"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "rejection_reason",
+       "help": "",
+       "key": "rejection",
+       "label": "Rejection reason",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": [
+        [
+         "rejection_reason",
+         "!=",
+         ""
+        ]
+       ],
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "blocked_resources",
+       "help": "",
+       "key": "blocked",
+       "label": "Blocked resources",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": [
+        [
+         "has_blocked_resources",
+         "=",
+         true
+        ]
+       ],
+       "weight": null,
+       "widget": "blocked_resources"
+      }
+     ],
+     "key": "details",
+     "label": "Operation",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "steps",
+       "help": "",
+       "key": "steps.timeline",
+       "label": "Steps",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "timeline"
+      }
+     ],
+     "key": "steps",
+     "label": "Steps",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "latest_plan",
+       "help": "",
+       "key": "plan.content",
+       "label": "Latest plan",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "json"
+      }
+     ],
+     "key": "plan",
+     "label": "Plan",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "approvals",
+       "help": "",
+       "key": "approvals.timeline",
+       "label": "Approvals",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "timeline"
+      }
+     ],
+     "key": "approvals",
+     "label": "Approvals",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "result",
+       "help": "",
+       "key": "technical.result",
+       "label": "Result",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "json"
+      }
+     ],
+     "key": "technical",
+     "label": "Technical details",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "operations.form",
+   "label": "Operation",
+   "permission": "",
+   "title": "title",
+   "title_context": "",
+   "title_placeholder": "",
+   "visible": null
+  },
+  "label": "Operations",
+  "list": {
+   "_type": "List",
+   "bulk": null,
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "summary",
+     "help": "",
+     "key": "summary",
+     "label": "Operation",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "status",
+     "help": "",
+     "key": "status",
+     "label": "Status",
+     "optional": false,
+     "ordering": "state",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "status"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "targets",
+     "help": "",
+     "key": "targets",
+     "label": "Applies to",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "created_at",
+     "help": "",
+     "key": "created",
+     "label": "Requested",
+     "optional": false,
+     "ordering": "created_at",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "time"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "requester",
+     "help": "",
+     "key": "requester",
+     "label": "Requested by",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "person"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "state",
+     "key": "state",
+     "label": "Status",
+     "label_field": "",
+     "labels": {
+      "canceled": "Cancelled",
+      "failed": "Failed",
+      "needs_attention": "Needs attention",
+      "planning": "Queued",
+      "queued": "Queued",
+      "rejected": "Rejected",
+      "requested": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "verifying": "Running",
+      "waiting_for_approval": "Waiting for approval"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "state",
+     "key": "state",
+     "label": "State",
+     "label_field": "",
+     "labels": {
+      "canceled": "Cancelled",
+      "failed": "Failed",
+      "needs_attention": "Needs attention",
+      "planning": "Planning",
+      "queued": "Queued",
+      "rejected": "Rejected",
+      "requested": "Requested",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "verifying": "Verifying",
+      "waiting_for_approval": "Waiting for approval"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "action_type",
+     "key": "action_type",
+     "label": "Operation type",
+     "label_field": "",
+     "labels": {
+      "agent.noop_marker": "Agent test",
+      "core.service.restart": "Restart service",
+      "core.service.start": "Start service",
+      "core.service.stop": "Stop service",
+      "host.discover": "Host scan",
+      "noop.echo": "Echo test"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "action_version",
+     "key": "action_version",
+     "label": "Version",
+     "label_field": "",
+     "labels": {}
+    },
+    {
+     "_type": "GroupBy",
+     "field": "created_at",
+     "key": "created_at",
+     "label": "Requested",
+     "label_field": "",
+     "labels": {}
+    },
+    {
+     "_type": "GroupBy",
+     "field": "updated_at",
+     "key": "updated_at",
+     "label": "Updated",
+     "label_field": "",
+     "labels": {}
+    }
+   ],
+   "key": "operations.list",
+   "label": "Operations",
+   "permission": "",
+   "search": [
+    "targets"
+   ],
+   "visible": null
+  },
+  "list_serializer": "fleet.operations.read_api.OperationSerializer",
+  "model": "operations.Operation",
+  "opens_in": "",
+  "route": "/operations",
+  "verbs": [
+   "approve",
+   "reject",
+   "revise",
+   "cancel",
+   "fail",
+   "retry",
+   "delete"
+  ],
+  "view": "base.view_engine.model_api.OperationViewSet",
+  "view_mode": [
+   "list",
+   "card",
+   "form"
+  ],
+  "workspace": null
+ }
+}

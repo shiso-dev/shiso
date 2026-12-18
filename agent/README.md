@@ -1,0 +1,63 @@
+# shiso-agent
+
+The SHISO host agent (Go 1.27; the standard library, bbolt for the journal and gopsutil for `host.facts`). Contract: [docs/protocol/agent-v1.md](../docs/protocol/agent-v1.md).
+
+Scope so far: signed requests, heartbeat and task polling (A2); enrolment, revocation handling, the wrong-host rule and key rotation (A4); the journal, task execution, reconciliation and fencing (A5); the read-only helper (A6); signed releases, self-update and rollback (A7).
+
+```
+go build -trimpath ./cmd/shiso-agent
+shiso-agent version
+SHISO_ENROLL_TOKEN=... shiso-agent enroll --url https://shiso.example.com   # key pair, machine ID, POST /agent/v1/enroll
+# or: printf '%s\n' "$TOKEN" | shiso-agent enroll --url https://shiso.example.com --token-stdin
+shiso-agent run                                                 # heartbeat every ~30 s, tasks/next every 3-5 s
+shiso-agent rotate-key                                          # new key, signed by the old one
+shiso-agent apply-update                                        # root only: apply a staged release (run by shiso-agent-update.service)
+```
+
+
+`shiso-agent helper-status [--socket PATH]` prints whether the root read-only helper answers and its version (exit 1 if not). The helper is a second program in this module, `cmd/shiso-agent-helper`; `internal/helper` holds its server and the small `Client` the agent uses (`Status`, `ReadFile`, `DockerGet`, `SystemdShow`). See [docs/helper.md](../docs/helper.md).
+All commands take `--config` (default `/etc/shiso-agent/agent.toml`). On a host you do not run these by hand: `GET /agent/v1/install.sh` on the platform installs the agent and runs `enroll` ([docs/agent-install.md](../docs/agent-install.md)).
+
+`agent.toml`, flat `key = "string"` lines; only `platform_url` is required:
+
+```
+platform_url = "https://shiso.example.com"
+state_dir    = "/var/lib/shiso-agent"             # default
+key_path     = "/var/lib/shiso-agent/agent.key"   # default: agent.key in state_dir
+auto_update  = "on"                               # default; "off": the agent never checks for a release
+shutdown_grace_seconds = "10"                     # optional; shortens the stop grace for running effects (default and maximum: the longest task timeout, 150)
+```
+
+The enrolment token is never an argument: `--token` is refused, because a command line is readable by every local user (decision 0029). `enroll` reads it from `$SHISO_ENROLL_TOKEN` or, with `--token-stdin`, from the first line of stdin.
+
+`enroll --url U` creates the config file when it is missing and refuses a URL that differs from an existing file. The agent ID and the machine ID it enrolled with are in `<state_dir>/enrolment.json`, not in the config, so a hardened unit needs write access to the state directory only.
+
+Exit codes of `run`: `0` stopped by SIGTERM; `1` failure (systemd restarts it); `3` the platform revoked this agent (`agent_revoked`); `4` wrong host (the machine ID differs from the enrolled one, found at start-up or reported by the platform). 3 and 4 are in the unit's `RestartPreventExitStatus=`, so a revoked or copied agent stays stopped.
+
+`rotate-key` writes the new key to `agent.key.pending` (0600) before asking the platform, and replaces `agent.key` (one rename) only after a signed request with the new key succeeded. Run it again after an interruption: it finds the pending key and settles which key the platform holds. A running agent that sees `invalid_signature` re-reads `agent.key` and carries on with the new key.
+
+Layout: `internal/helper` (the helper server and its client, A6), `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... Layout: `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler).Layout: `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler). go test -race ./...` (the race detector needs a C compiler).
+
+## Tasks, journal and fencing (A5)
+
+`run` validates each envelope against the contract (`internal/taskrun/envelope.go`; the envelope vectors are a Go test), refuses a task addressed to another agent (`wrong_agent`) or read on another host (machine ID checked before every task, then exit 4) before it writes anything, and journals the rest in `<state_dir>/journal.db` (bbolt, `internal/journal`): `accepted` -> `started` -> `succeeded` / `failed`, or `rejected`, one transaction per change, keyed by `task_id`. The same `task_id` with the same `args_sha256` is a replay and does nothing; with another one it is `task_id_conflict`.
+
+Per resource the journal keeps the highest fencing generation, written in the transaction that records `started`; a lower one is `stale_fence`, an equal or higher one runs. Mutating types need generation >= 1 (`invalid_fence`); whether a type mutates is the agent's own registry (`host.facts` observes, `noop.marker` mutates), never the envelope. An effect holds a lock for its resource for its whole run: a channel per resource in the process plus an `flock` file under `<state_dir>/locks/`, so a second agent process cannot run the same resource, and the kernel drops the lock if the holder is killed.
+
+Validation and journalling happen in the polling loop; the effect runs in a goroutine, so heartbeats go on. A reporter goroutine sends every journal state to `tasks/{id}/result` in order and marks it acknowledged on a 2xx; 404, 409 and 400 answers are abandoned (logged), network errors, 429 and 5xx are retried with backoff for ever, `agent_revoked` stops it. Heartbeats list every entry that is not settled in `unfinished`.
+
+At start-up, before the first poll: an `accepted` task is checked again and run or rejected (`expired`), a `started` one is **never run again**: it becomes `failed` / `interrupted` ("outcome unknown"), is reported, and the platform marks the step needs-attention. A journal written by a newer agent is refused without being opened for writing.
+
+`noop.marker` args: `{"name": "[a-z0-9][a-z0-9_-]{0,31}", "sleep_ms": 0..120000}` (optional). It appends a line to `<state_dir>/markers/<name>.runs` when the effect begins, waits `sleep_ms`, then writes `<state_dir>/markers/<name>` with the task ID. `host.facts` takes no args and returns integers and strings only (the platform refuses a fraction in a result).
+
+## Updates and releases (A7)
+
+Decisions [0033](../docs/decisions/0033-updates-are-staged-by-the-agent-and-applied-by-a-root-oneshot.md) to [0036](../docs/decisions/0036-the-platform-has-an-accepted-and-a-mutation-protocol-range.md); operator guide in [docs/agent-install.md](../docs/agent-install.md).
+
+- `internal/release`: the release key (`release.PublicKey`, a linker variable set from `release-key.pub`; the default is not a key, so a build nobody gave one never updates), Ed25519 verification of `manifest.json` over its raw bytes, semantic-version order, the file checks. `shiso-agent release-key` prints the compiled-in key.
+- `internal/update`: `Stager` (the unprivileged half: check, verify, stage) and `Applier` (the root half, `shiso-agent apply-update`, run by `shiso-agent-update.service`: copy, verify again, snapshot the journal, swap agent and helper, probation, commit or roll back). `Layout` holds every path.
+- `agent.toml` gains `auto_update = "on" | "off"` (default on).
+- A freshly updated agent is in probation (`update/probation.json` names its version): it heartbeats and writes `update/health.json`, polls for no task and does not re-run accepted tasks until the updater removes the file (`client.Options.Hold` and `OnHeartbeat`).
+- `internal/journal`: ordered migration steps in one transaction (`Open`), `ReadAll`; `shiso-agent journal-dump FILE` prints a journal read-only.
+- Build tag `a7test` (never in a release): a test-only journal schema 2 and fault hooks (`-X main.fault=exit | migrate-exit | unhealthy`) for the acceptance script's broken releases. `go vet -tags a7test ./...` keeps them compiling.
+- Build a release with `manage.py build_agent_dist`; `go test ./internal/release` proves two builds give the same bytes (`-short` skips it).

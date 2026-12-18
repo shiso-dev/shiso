@@ -1,0 +1,88 @@
+/* Loading shapes (feature 1). They use the loaded page's own classes for the frames, and these
+   heights for what is inside, so the page does not move when the data arrives. */
+.skeleton {
+  min-inline-size: 0;
+}
+.bar,
+.search,
+.control {
+  display: block;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-small);
+}
+.bar {
+  block-size: var(--space-3);
+  inline-size: 30%;
+}
+.bar[data-wide] {
+  inline-size: 55%;
+}
+.toolbar {
+  align-items: center;
+}
+.search {
+  inline-size: min(100%, 24rem);
+  block-size: var(--control-height);
+}
+.row,
+.attention {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--row-height);
+  padding-inline: var(--sheet-padding);
+  border-block-end: 1px solid var(--border);
+}
+.row > *,
+.attention > * {
+  flex: 1 1 0;
+}
+.groupHead {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--row-height);
+  padding-inline: var(--sheet-padding);
+  border-block-end: 1px solid var(--border);
+}
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  min-block-size: 8rem;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.field {
+  display: contents;
+}
+.field dt {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+.control {
+  inline-size: 100%;
+  block-size: var(--control-height);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar,
+  .search,
+  .control {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* The record's buttons row (Edit, actions) sits under the title row and is not in the skeleton's
+   page: reserve its height, drawn where the buttons will be, so the sheet does not drop. */
+.buttonRow {
+  display: block;
+  inline-size: 8rem;
+  block-size: var(--control-height);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-small);
+}

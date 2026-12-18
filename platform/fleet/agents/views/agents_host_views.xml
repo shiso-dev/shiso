@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Servers: the catalogue twin of Projects, and the workspace of what runs on each (0110). -->
+<odoo>
+  <record id="agents_host_view_card" model="ir.ui.view">
+    <field name="name">hosts.card</field>
+    <field name="model">agents.Host</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="place" statuses="card_status" status_label="Server status"
+            count="resource_count" count_label="Adopted resources"
+            count_label_singular="Adopted resource" icon="server" time="last_heartbeat"
+            time_label="Last heartbeat"/>
+    </field>
+  </record>
+
+  <record id="agents_host_view_list" model="ir.ui.view">
+    <field name="name">hosts.list</field>
+    <field name="model">agents.Host</field>
+    <field name="arch" type="xml">
+      <list name="hosts.list" string="Servers" create_label="Add server">
+        <field name="name" string="Server" ordering="name" weight="2"/>
+        <field name="location" string="Location" ordering="location"/>
+        <field name="provider" string="Provider" ordering="provider"/>
+        <field name="client_name" string="Client"/>
+        <field name="state_label" string="Status" widget="status" phone_priority="2"/>
+        <field name="last_heartbeat" string="Last heartbeat" widget="time" phone_priority="3"/>
+        <field name="resource_count" string="Adopted resources" widget="number"
+               phone_priority="3"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="agents_host_view_form" model="ir.ui.view">
+    <field name="name">hosts.form</field>
+    <field name="model">agents.Host</field>
+    <field name="arch" type="xml">
+      <form name="hosts.form" string="Server" title="name">
+        <header>
+          <button name="edit" string="Edit server" class="btn-primary"/>
+          <button name="revoke" string="Revoke server" class="btn-menu"
+                  invisible="[('state', 'not in', ['enrolled', 'pending'])]"/>
+        </header>
+        <group name="details" string="Server">
+          <field name="name" string="Name"/>
+          <field name="location" string="Location"
+                 help="Where the server is, for example a city or data centre; used to group servers."/>
+          <field name="provider" string="Provider"
+                 help="Who hosts it, for example Hetzner or your own hardware."/>
+          <field name="state_label" readonly="1" string="Status" widget="status"/>
+          <field name="client_name" readonly="1" string="Client"/>
+          <field name="enrolled_at" readonly="1" string="Enrolled" widget="time"/>
+          <field name="last_heartbeat" readonly="1" string="Last heartbeat" widget="time"/>
+          <field name="agent_version" readonly="1" string="Agent version"/>
+        </group>
+        <notebook>
+          <page name="operations" string="Operations">
+            <field name="id" readonly="1" string="Operations" widget="recent_operations"
+                   route="/operations" target_filter="host"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="agents_host_view_search" model="ir.ui.view">
+    <field name="name">hosts.filters</field>
+    <field name="model">agents.Host</field>
+    <field name="arch" type="xml">
+      <search name="hosts.filters">
+        <field name="name"/>
+        <field name="location"/>
+        <field name="provider"/>
+        <filter name="location" string="Location" context="{'group_by': 'location'}"/>
+        <filter name="provider" string="Provider" context="{'group_by': 'provider'}"/>
+        <filter name="client" string="Client" context="{'group_by': 'client'}"
+                label_field="client_name"/>
+        <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+        <filter name="enrolled" string="Enrolled" domain="[('state', '=', 'enrolled')]"/>
+        <filter name="revoked" string="Revoked" domain="[('state', '=', 'revoked')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="agents_host_action" model="ir.actions.act_window">
+    <field name="name">Servers</field>
+    <field name="res_model">agents.Host</field>
+    <field name="path">/hosts</field>
+    <field name="view_mode">card,list,workspace,form</field>
+  </record>
+</odoo>

@@ -1,0 +1,218 @@
+"""Small immutable declarations; a node key is the name of its XML element."""
+
+from dataclasses import dataclass
+from dataclasses import field as data_field
+from typing import Any
+
+
+@dataclass(frozen=True, kw_only=True)
+class Node:
+    key: str
+    label: str = ""
+    # Who sees the node: blank, `administrator` or `permission:level`, as in the access rows.
+    groups: str = ""
+    visible: list[Any] | None = None
+    # `path:line` of the XML node it came from (blank for a node built in Python).
+    source: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Field(Node):
+    field: str
+    widget: str = "text"
+    ordering: str = ""
+    route: str = ""
+    reference_id: str = ""
+    display_field: str = ""
+    block: bool = False
+    weight: float | None = None
+    phone_priority: int = 1
+    context: str = ""
+    # A related list of the record: the filter of the list at `route` that selects its records.
+    target_filter: str = ""
+    # One plain sentence under the label's "?" icon, shown as a tooltip (decision 0130).
+    help: str = ""
+    # What a read-only field shows on a New form before the record exists ("Not invited").
+    start: str = ""
+    # A list column that is off until the person turns it on in the column chooser.
+    optional: bool = False
+    # The word for one line of a lines input ("person"), so its button reads "Add person".
+    singular: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Input(Field):
+    """An input whose type, constraints and writability come from its serializer."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Button(Node):
+    action: str
+    kind: str = "secondary"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SmartButton(Node):
+    action: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ViewWidget(Node):
+    widget: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class Group(Node):
+    children: tuple[Node, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tab(Group):
+    pass
+
+
+def walk(node: Node) -> list[Node]:
+    return [node, *(item for child in getattr(node, "children", ()) for item in walk(child))]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Statusbar(Field):
+    stages: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Header(Group):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class GroupBy:
+    key: str
+    label: str
+    field: str
+    label_field: str = ""
+    labels: dict[str, str] = data_field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Bulk:
+    """Row selection on a list with one action for the selected rows. `key` is the row action
+    every selected row must allow and names the browser dialog that carries it out."""
+
+    key: str
+    label: str
+    # Who sees the node: blank, `administrator` or `permission:level`, as in the access rows.
+    groups: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class List(Group):
+    search: tuple[str, ...] = ()
+    group_by: tuple[GroupBy, ...] = ()
+    bulk: Bulk | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Form(Group):
+    title: str
+    title_context: str = ""
+    # The muted example in an empty title input of a new record ("e.g. Staging 2").
+    title_placeholder: str = ""
+    activity: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class Filter(Node):
+    domain: list[Any]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Filters(Group):
+    children: tuple[Filter, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Action:
+    key: str
+    model: str
+    route: str
+    # "adopt" opens the guided adoption dialog (decision 0128) for the record, not a page.
+    view: str = "list"
+    # Values beginning with $ are fields of the originating record, never browser domains.
+    parameters: dict[str, str] = data_field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Card:
+    title: str
+    secondary: str = ""
+    statuses: str = ""
+    count: str = ""
+    count_label: str = "Items"
+    count_label_singular: str = "Item"
+    # The icon (a key of icon-names.ts / Icon.tsx) drawn in a small box before the title.
+    icon: str = ""
+    # An optional timestamp line (for example the last heartbeat), shown as an age.
+    time: str = ""
+    time_label: str = ""
+    status_label: str = "Status"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Workspace:
+    model: str
+    parent_filter: str
+    group_by: str
+    title: str = "name"
+    problem: str = "observation"
+    # A child field ranking problem items first (lowest first); without it the pane ranks the
+    # `problem` field's freshness.
+    rank: str = ""
+    # The whole pane, in order: only these group values are listed. `show_empty_groups` keeps an
+    # empty one on screen ("None yet"); `create_in_group` adds a "+" that creates a child in it.
+    groups: tuple[str, ...] = ()
+    show_empty_groups: bool = False
+    create_in_group: bool = False
+    # The Lucide icon of each group, by group value, and of each item in the pane: a name, or
+    # "group" to show the item's group icon. Names are the contract in web/src/lib/icon-names.ts.
+    group_icons: dict[str, str] = data_field(default_factory=dict)
+    item_icon: str = ""
+    # An endpoint, filtered by the parent, whose first row says whether to open the workspace
+    # instead of the plain form (the landing after a server's first scan, decision 0110).
+    landing: str = ""
+    # A server never scanned shows `scan_label` in `scan_group` instead of "None yet", when the
+    # parent's `scan_action` is allowed (else "Not scanned yet"); `scanned` is a parent field.
+    scan_group: str = ""
+    scan_action: str = ""
+    scan_label: str = ""
+    # A group with more than `more_after` items adds a link, smart-button style, that opens the
+    # list `more_action` (one of the parent's actions) names, filtered by the parent.
+    more_group: str = ""
+    more_action: str = ""
+    more_label: str = ""
+    more_after: int = 8
+
+
+@dataclass(frozen=True, kw_only=True)
+class ModelViews:
+    model: str
+    label: str
+    endpoint: str
+    route: str
+    view: Any
+    list_serializer: Any
+    detail_serializer: Any
+    list: List
+    form: Form
+    filters: Filters
+    actions: tuple[Action, ...] = ()
+    verbs: tuple[str, ...] = ()
+    # The primary button on the list, when it is not simply "New <record>".
+    create_label: str = ""
+    card: Card | None = None
+    workspace: Workspace | None = None
+    # The views the window action offers, in order; the first is the default (decision 0172).
+    view_mode: tuple[str, ...] = ("list", "form")
+    # A model whose rows open inside another model's workspace without being its child model
+    # (Discovery rows open in their server's workspace); the value is that model.
+    opens_in: str = ""

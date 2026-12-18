@@ -1,0 +1,232 @@
+"""Administrator API for hosts and enrolment tokens under /api/v1/ (session or API-token auth).
+
+Hosts are partner-level infrastructure. Reading them follows `discover_hosts` (decision 0049);
+adding, editing and enrolling them follows `add_servers` (decision 0117); revoking is
+administrator-only. Anyone else gets 403, whatever client they belong to. Agent endpoints are in
+`fleet.controllers.agent_views`.
+"""
+
+from typing import Any, cast
+
+from django.conf import settings
+from django.db.models import QuerySet
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from base.accounts import action_reasons as reasons
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.authority import AuthorityContext
+from base.accounts.idempotency import idempotent
+from base.accounts.models import User
+from base.accounts.scoping import authority_of
+from base.view_engine.model_api import Check, ModelAction, ModelAPI, model_viewset
+from fleet.agents import action_checks, protocol, services
+from fleet.agents.access import may_add_servers
+from fleet.agents.models import Agent, Host
+
+SKEW_WARNING_SECONDS = 30  # agent-v1.md section 12
+EDITABLE = ("name", "location", "provider")
+
+
+def _agent_summary(agent: Agent | None) -> dict[str, Any] | None:
+    if agent is None:
+        return None
+    skew = round(agent.clock_skew_ms / 1000)
+    return {
+        "id": str(agent.pk),
+        "status": services.agent_status(agent),
+        "agent_version": agent.agent_version,
+        "protocol": {"min": agent.protocol_min, "max": agent.protocol_max},
+        "mutations_allowed": protocol.can_mutate(agent.protocol_min, agent.protocol_max),
+        "last_seen": agent.last_seen,
+        "clock_skew_seconds": skew,
+        "clock_skew_warning": abs(skew) >= SKEW_WARNING_SECONDS,
+        "wrong_host": agent.wrong_host,
+        "unfinished": len(agent.unfinished),
+    }
+
+
+def _latest_agent(host: Host) -> Agent | None:
+    # the one active agent, else (revoked host) the most recent one
+    agents = sorted(host.agents.all(), key=lambda a: (a.revoked_at is None, a.created_at))
+    return agents[-1] if agents else None
+
+
+class HostSerializer(ActionSerializer[Host]):
+    agent = serializers.SerializerMethodField()
+    # Derived from the adopted resources, never typed (filled by discovery). `client` is null
+    # unless exactly one client is behind the server and the caller may see it.
+    client = serializers.IntegerField(source="client_shown", read_only=True, allow_null=True)
+    client_name = serializers.CharField(read_only=True)
+    resource_count = serializers.IntegerField(read_only=True)
+    last_heartbeat = serializers.SerializerMethodField()
+    agent_version = serializers.SerializerMethodField()
+    card_status = serializers.SerializerMethodField()
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+    place = serializers.SerializerMethodField()
+
+    def get_actions(self, obj: Host) -> dict[str, dict[str, Any]]:
+        may_add = may_add_servers(self.context["request"].user)
+        return actions(
+            edit=action_checks.check_edit(may_add),
+            enroll=action_checks.check_enroll(may_add, self.authority.is_administrator, obj),
+            revoke=action_checks.check_revoke(self.authority, obj),
+            scan=action_checks.check_scan(self.authority, obj),
+        )
+
+    class Meta:
+        model = Host
+        fields = [
+            "id", "name", "machine_id", "location", "provider", "state", "created_by",
+            "created_at", "enrolled_at", "revoked_at", "agent", "client", "client_name",
+            "resource_count", "last_heartbeat", "agent_version", "card_status", "state_label",
+            "place", "actions",
+        ]  # fmt: skip
+        read_only_fields = [name for name in fields if name not in EDITABLE]
+
+    @extend_schema_field(
+        inline_serializer(
+            "AgentSummary",
+            fields={
+                "id": serializers.UUIDField(),
+                "status": serializers.ChoiceField(
+                    choices=["online", "stale", "revoked", "never_seen"]
+                ),
+                "agent_version": serializers.CharField(allow_blank=True),
+                "protocol": inline_serializer(
+                    "ProtocolRange",
+                    fields={
+                        "min": serializers.IntegerField(),
+                        "max": serializers.IntegerField(),
+                    },
+                ),
+                "mutations_allowed": serializers.BooleanField(),
+                "last_seen": serializers.DateTimeField(allow_null=True),
+                "clock_skew_seconds": serializers.IntegerField(),
+                "clock_skew_warning": serializers.BooleanField(),
+                "wrong_host": serializers.BooleanField(),
+                "unfinished": serializers.IntegerField(),
+            },
+            allow_null=True,
+        )
+    )
+    def get_agent(self, host: Host) -> dict[str, Any] | None:
+        return _agent_summary(_latest_agent(host))
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_last_heartbeat(self, host: Host) -> str | None:
+        agent = _latest_agent(host)
+        seen = agent.last_seen if agent else None
+        return serializers.DateTimeField().to_representation(seen) if seen else None
+
+    def get_agent_version(self, host: Host) -> str:
+        agent = _latest_agent(host)
+        return agent.agent_version if agent else ""
+
+    def get_place(self, host: Host) -> str:
+        return ", ".join(part for part in (host.location, host.provider) if part)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_card_status(self, host: Host) -> list[str]:
+        return [host.state]
+
+
+class HostCreateSerializer(serializers.Serializer[Any]):
+    name = serializers.CharField(max_length=140)
+    location = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    provider = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+
+
+def not_a_service_account(operation: str) -> Check:
+    """The rows give a service account of an administrator the same answer as the administrator;
+    a service account never adds or edits servers (decision 0117)."""
+
+    def check(ctx: AuthorityContext, host: Host | None) -> str | None:
+        # shortcut: one extra query to see the kind of account; add it to the context if more
+        # models need it.
+        if User.objects.get(pk=cast(int, ctx.user_id)).is_service_account:
+            return reasons.not_allowed(operation, "agents.Host")
+        return None
+
+    return check
+
+
+def run_enrollment_token(request: Request, host: Host, data: dict[str, Any]) -> Response:
+    token, raw = services.issue_enrollment_token(request.user, host)  # type: ignore[arg-type]
+    # The raw token exists only in this response (the idempotency record keeps it encrypted); no
+    # read ever shows it again. The installer (A4) uses `token` and `platform_url`.
+    return Response(
+        {
+            "host": host.pk,
+            "token": raw,
+            "expires_at": token.expires_at,
+            "platform_url": settings.SHISO_BASE_URL,
+            "release_key": services.pinned_release_key(),
+        },
+        status=status.HTTP_201_CREATED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def run_revoke(request: Request, host: Host, data: dict[str, Any]) -> dict[str, Any]:
+    revoked = services.revoke_host(request.user, host)  # type: ignore[arg-type]
+    fresh = HOST_API.rows(authority_of(request)).get(pk=revoked.pk)
+    return dict(HostSerializer(fresh, context={"request": request}).data)
+
+
+HOST_API = ModelAPI(
+    model="agents.Host",
+    prepare=lambda rows, ctx, action: Host.shape(rows, ctx),
+    list_serializer=HostSerializer,
+    detail_serializer=HostSerializer,
+    create=not_a_service_account("create"),
+    edit=not_a_service_account("write"),
+    patch_only=True,
+    permission_reasons=frozenset({reasons.ADMINISTRATOR, action_checks.ADD_SERVERS}),
+    actions=(
+        ModelAction(
+            key="enrollment-tokens",
+            check=not_a_service_account("create"),
+            run=run_enrollment_token,
+            operation="create",
+        ),
+        ModelAction(key="revoke", run=run_revoke, operation="unlink"),
+    ),
+    filter_params={"created_by": "created_by_id", "client": "client_group"},
+    filter_text={"state": "state", "location": "location", "provider": "provider"},
+    ordering_fields=("id", "name", "state", "created_at", "location", "provider"),
+    search_fields=("name", "machine_id", "location", "provider"),
+)
+
+
+@extend_schema(request=HostCreateSerializer, responses={201: HostSerializer})
+@idempotent()
+def create_host(self: Any, request: Request, **kwargs: Any) -> Response:
+    data = HostCreateSerializer(data=request.data)
+    data.is_valid(raise_exception=True)
+    host = services.create_host(request.user, **data.validated_data)  # type: ignore[arg-type]
+    fresh = self.get_queryset().get(pk=host.pk)
+    return Response(
+        HostSerializer(fresh, context={"request": request}).data, status=status.HTTP_201_CREATED
+    )
+
+
+def perform_update(self: Any, serializer: Any) -> None:
+    host = services.update_host(
+        self.request.user, serializer.instance, dict(serializer.validated_data)
+    )
+    serializer.instance = self.get_queryset().get(pk=host.pk)
+
+
+def grouping_queryset(self: Any, queryset: QuerySet[Host]) -> QuerySet[Host]:
+    # The plain rebuild would lose the annotations the client group is made of.
+    return cast(
+        QuerySet[Host], self.scoped_queryset(self.authority).filter(pk__in=queryset.values("pk"))
+    )
+
+
+HostViewSet = model_viewset(
+    HOST_API, create=create_host, perform_update=perform_update, grouping_queryset=grouping_queryset
+)

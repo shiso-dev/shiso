@@ -1,0 +1,44 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_discovery_proposal_accepted" model="audit.AuditEventType">
+      <field name="action">discovery.proposal_accepted</field>
+      <field name="detail_keys" eval="['changes', 'kind', 'name', 'resource_id', 'resource_state_after']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_proposal_rejected" model="audit.AuditEventType">
+      <field name="action">discovery.proposal_rejected</field>
+      <field name="detail_keys" eval="['changes', 'kind', 'name', 'resource_id', 'resource_state_after']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_resource_accepted" model="audit.AuditEventType">
+      <field name="action">discovery.resource_accepted</field>
+      <field name="detail_keys" eval="['corrections_after', 'corrections_before', 'environment_after', 'environment_before', 'kind', 'name', 'state_after', 'state_before']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_resource_edited" model="audit.AuditEventType">
+      <field name="action">discovery.resource_edited</field>
+      <field name="detail_keys" eval="['corrections_after', 'corrections_before', 'environment_after', 'environment_before', 'kind', 'name', 'state_after', 'state_before']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_resource_rejected" model="audit.AuditEventType">
+      <field name="action">discovery.resource_rejected</field>
+      <field name="detail_keys" eval="['corrections_after', 'corrections_before', 'environment_after', 'environment_before', 'kind', 'name', 'state_after', 'state_before']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_resource_unadopted" model="audit.AuditEventType">
+      <field name="action">discovery.resource_unadopted</field>
+      <field name="detail_keys" eval="['corrections_after', 'corrections_before', 'environment_after', 'environment_before', 'kind', 'name', 'state_after', 'state_before']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_scan_failed" model="audit.AuditEventType">
+      <field name="action">discovery.scan_failed</field>
+      <field name="detail_keys" eval="['reason', 'scan_id']"/>
+    </record>
+    <record id="audit_auditeventtype_discovery_scan_recorded" model="audit.AuditEventType">
+      <field name="action">discovery.scan_recorded</field>
+      <field name="detail_keys" eval="['partial', 'scan_id']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_rescans_pruned" model="audit.AuditEventType">
+      <field name="action">retention.rescans_pruned</field>
+      <field name="detail_keys" eval="['cutoff', 'days', 'operations']"/>
+    </record>
+    <record id="audit_auditeventtype_rescan_host_failed" model="audit.AuditEventType">
+      <field name="action">rescan.host_failed</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
+  </data>
+</odoo>

@@ -1,0 +1,169 @@
+export interface RecordData {
+  id: string | number;
+  actions?: Record<string, { allowed: boolean; reason?: string }>;
+  [field: string]: unknown;
+}
+export interface ViewNode {
+  type: string;
+  key: string;
+  label: string;
+  children?: ViewNode[];
+  group_by?: { key: string; label: string; periods?: string[] }[];
+  shared_filters?: boolean;
+  /** Row selection with one action for the selected rows (the list declares it). */
+  bulk?: { key: string; label: string };
+  filter_options?: FilterOption[];
+  search_options?: { key: string; label: string }[];
+  field?: string;
+  widget?: string;
+  ordering?: string;
+  route?: string;
+  reference_id?: string;
+  target_filter?: string;
+  display_field?: string;
+  open_action?: boolean;
+  block?: boolean;
+  title?: string;
+  action?: string;
+  kind?: string;
+  stages?: string[];
+  visible?: unknown[];
+  activity?: boolean;
+  input?: InputSchema;
+  columns?: { name: string; label: string; input: InputSchema }[];
+  weight?: number;
+  phone_priority?: number;
+  context?: string;
+  title_context?: string;
+  title_placeholder?: string;
+  /** One plain sentence behind the label's help icon (decision 0130). */
+  help?: string;
+  /** What a read-only field shows on a New form before the record exists. */
+  start?: string;
+  /** The word for one line of a lines input ("person"): "Add person". */
+  singular?: string;
+}
+export interface FilterOption {
+  key: string;
+  label: string;
+  type: "string" | "integer" | "number" | "datetime" | "uuid";
+  operators: string[];
+  nullable: boolean;
+  max_length?: number;
+  choices: { value: string | number; label: string }[];
+  suggestions: { value: string; label: string }[];
+  endpoint?: string;
+}
+export interface InputSchema {
+  type: "text" | "number" | "checkbox" | "select" | "reference" | "lines";
+  required: boolean;
+  max_length?: number;
+  min_length?: number;
+  min_value?: number;
+  max_value?: number;
+  help_text?: string;
+  choices?: { value: string; label: string; description?: string }[];
+  endpoint?: string;
+  columns?: { name: string; label: string; input: InputSchema }[];
+  /** A lines input whose rows have no saved order: no Move up and Move down. */
+  reorderable?: boolean;
+}
+export interface ViewAction {
+  key: string;
+  model: string;
+  route: string;
+  view: string;
+  parameters: Record<string, string>;
+  endpoint: string;
+}
+export interface ViewMetadata {
+  resource?: ModelConfig;
+  hash: string;
+  list: ViewNode;
+  form: ViewNode;
+  filters: ViewNode;
+  actions: ViewAction[];
+  create: { allowed: boolean; reason?: string };
+  view_mode?: string[];
+  card?: {
+    title: string;
+    secondary: string;
+    statuses: string;
+    count: string;
+    count_label: string;
+    count_label_singular?: string;
+    icon?: string;
+    time?: string;
+    time_label?: string;
+    status_label?: string;
+  };
+  workspace?: {
+    model: string;
+    parent_filter: string;
+    group_by: string;
+    title: string;
+    problem: string;
+    rank: string;
+    groups: string[];
+    show_empty_groups: boolean;
+    group_icons: Record<string, string>;
+    item_icon: string;
+    create_in_group: boolean;
+    landing: string;
+    scan_group: string;
+    scan_action: string;
+    scan_label: string;
+    more_group: string;
+    more_action: string;
+    more_label: string;
+    more_after: number;
+    resource: ModelConfig;
+  };
+  /** Set on a model that another model's workspace opens, so its records open inside it. */
+  workspace_parent?: {
+    model: string;
+    route: string;
+    label: string;
+    endpoint: string;
+    title: string;
+    parent_filter: string;
+  };
+}
+export interface ListPage {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: RecordData[];
+}
+export interface GroupPage {
+  groups: {
+    value: string | number;
+    label: string;
+    count: number;
+    domain?: unknown[];
+  }[];
+  count: number;
+  has_more: boolean;
+}
+export interface ListContext {
+  page: ListPage;
+  search: string;
+  start: number;
+}
+export interface ModelConfig {
+  model: string;
+  endpoint: string;
+  route: string;
+  label: string;
+  create_label?: string;
+}
+export interface RecordTrail {
+  model: string;
+  endpoint: string;
+  route: string;
+  label: string;
+  listHref: string;
+  pageHref: string;
+  start: number;
+  index: number;
+}

@@ -1,0 +1,240 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Button, DialogTrigger } from "react-aria-components";
+import type { ListPage, ViewNode } from "../../lib/view-types";
+import { Icon } from "./Icon";
+import { ListPager } from "./ListPager";
+import styles from "./Views.module.css";
+import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
+import { useShortcut } from "../../lib/shortcuts";
+
+const SearchPanel = lazy(() => import("./SearchPanel"));
+interface Props {
+  viewChoice?: React.ReactNode;
+  label: string;
+  filters: ViewNode[];
+  params: URLSearchParams;
+  page?: ListPage;
+  start: number;
+  change: (values: Record<string, string | undefined>) => void;
+  step: (link: string, start: number) => void;
+  groups?: NonNullable<ViewNode["group_by"]>;
+  groupCount?: number;
+  model?: string;
+  node?: ViewNode;
+  applySaved?: (
+    values: Record<string, string | undefined>,
+    notice: string,
+  ) => void;
+}
+export function ListToolbar({
+  label,
+  filters,
+  params,
+  page,
+  start,
+  change,
+  step,
+  groups = [],
+  groupCount,
+  model,
+  node,
+  applySaved,
+  viewChoice,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [search, setSearch] = useState(params.get("search") ?? "");
+  const input = useRef<HTMLInputElement>(null);
+  const searchBox = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  // The one focus return for every way the panel closes: a second, earlier one would fire after
+  // the person (or a test) has already moved focus on.
+  useEffect(() => {
+    const returnFocus = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (returnFocus)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => input.current?.focus()),
+      );
+  }, [open]);
+  useShortcut(
+    "closeSearch",
+    (event) => {
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        setOpen(false);
+      }
+    },
+    open,
+  );
+  useEffect(() => setSearch(params.get("search") ?? ""), [params.toString()]);
+  const active = (params.get("filter") ?? "").split(",").filter(Boolean);
+  const facets = [
+    ...active.map((key) => ({
+      key: `filter:${key}`,
+      label: filters.find((filter) => filter.key === key)?.label ?? key,
+      icon: "filter",
+      remove: () =>
+        change({
+          filter: active.filter((item) => item !== key).join(",") || undefined,
+          favorite: undefined,
+        }),
+    })),
+    ...(params.has("domain")
+      ? [
+          {
+            key: "domain",
+            label: "Custom filter",
+            icon: "filter",
+            remove: () => change({ domain: undefined, favorite: undefined }),
+          },
+        ]
+      : []),
+    ...(params.has("group_by")
+      ? [
+          {
+            key: "group",
+            label:
+              groups.find(
+                (group) => group.key === params.get("group_by")?.split(":")[0],
+              )?.label ?? "Group",
+            icon: "group",
+            remove: () =>
+              change({
+                group_by: undefined,
+                expanded: undefined,
+                favorite: undefined,
+              }),
+          },
+        ]
+      : []),
+    ...(params.has("favorite")
+      ? [
+          {
+            key: "favorite",
+            label: params.get("favorite")!,
+            icon: "star",
+            remove: () => change({ favorite: undefined }),
+          },
+        ]
+      : []),
+  ];
+  function commit(field?: string) {
+    change({
+      search: search || undefined,
+      search_field: field || undefined,
+      favorite: undefined,
+    });
+    setOpen(false);
+    input.current?.focus();
+  }
+  const bar = (
+    <div
+      className={styles.toolbar}
+      role="region"
+      aria-label="List search and pages"
+    >
+      <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+        <div className={styles.searchBox} ref={searchBox}>
+          <Icon name="search" />
+          {facets.map((facet) => (
+            <span className={styles.filterChip} key={facet.key}>
+              <Icon name={facet.icon} />
+              {facet.label}
+              <button
+                type="button"
+                aria-label={`Remove ${facet.key.startsWith("filter:") ? "filter: " : ""}${facet.label}`}
+                onClick={facet.remove}
+              >
+                <Icon name="cross" />
+              </button>
+            </span>
+          ))}
+          <label className={styles.sr} htmlFor="list-search">
+            Search this list
+          </label>
+          <input
+            id="list-search"
+            ref={input}
+            type="search"
+            role="combobox"
+            placeholder={`Search ${label.toLowerCase()}`}
+            value={search}
+            aria-expanded={open}
+            aria-controls={open ? "list-search-panel" : undefined}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setTyping(true);
+              setOpen(true);
+            }}
+            onChange={(event) => {
+              setTyping(true);
+              setSearch(event.target.value);
+              setOpen(Boolean(event.target.value));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setTyping(false);
+                setOpen(true);
+              }
+              if (event.key === "Escape") {
+                setOpen(false);
+              }
+              if (event.key === "Backspace" && !search) facets.at(-1)?.remove();
+            }}
+          />
+          <Button
+            className={styles.iconButton}
+            aria-label="Search options"
+            aria-controls={open ? "list-search-panel" : undefined}
+            onPress={() => setTyping(false)}
+          >
+            <Icon name="caret" />
+          </Button>
+        </div>
+        {open && (
+          <Suspense fallback={null}>
+            <SearchPanel
+              triggerRef={searchBox}
+              filters={filters}
+              groups={groups}
+              params={params}
+              node={node}
+              model={model}
+              search={search}
+              autoFocus={!typing}
+              close={() => setOpen(false)}
+              dismiss={() => setOpen(false)}
+              searchFor={commit}
+              change={(values) => change({ favorite: undefined, ...values })}
+              applySaved={applySaved}
+            />
+          </Suspense>
+        )}
+      </DialogTrigger>
+      <ListPager
+        grouped={params.has("group_by")}
+        page={params.get("group_by") ? undefined : page}
+        hint={
+          params.get("group_by")
+            ? groupCount === undefined
+              ? "Loading groups"
+              : `${groupCount} ${(node?.label ?? label).toLowerCase()}`
+            : undefined
+        }
+        start={start}
+        size={Number(params.get("page_size") ?? DEFAULT_PAGE_SIZE)}
+        step={step}
+        resize={(page_size) => change({ page_size })}
+      />
+      {viewChoice}
+    </div>
+  );
+  // The search, pager and view switch sit inside the list card (the mock, 4 November).
+  return bar;
+}

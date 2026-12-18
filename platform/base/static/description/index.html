@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>base</title>
+</head>
+<body>
+<h1>base</h1>
+<p>The core of SHISO: who is who, who may do what, what was done, and how lists and forms are described.</p>
+<h2>Django apps</h2>
+<ul>
+<li><code>tenancy</code>: clients, projects and environments.</li>
+<li><code>accounts</code>: users, roles, grants, invitations, service accounts and API tokens, sign-in rules and sessions.</li>
+<li><code>audit</code>: the append-only audit trail and the server error log.</li>
+<li><code>view_engine</code>: the declarations behind lists, forms and filters, and the generic model API.</li>
+</ul>
+<p>App labels, tables and model names are the same as before the move (<code>accounts.User</code>, <code>tenancy.environment</code>).</p>
+<h2>Depends on</h2>
+<p>Nothing. Every other module depends on this one.</p>
+<h2>Settings</h2>
+<ul>
+<li><code>SHISO_MFA_ENCRYPTION_KEY</code>: key that encrypts TOTP secrets at rest.</li>
+<li><code>SHISO_MFA_REQUIRED_ROLES</code>: comma-separated roles that need two-step sign-in (default <code>administrator</code>).</li>
+<li>Server errors are kept for the setting <code>base.error_retention_days</code> (Settings screen).</li>
+</ul>
+</body>
+</html>

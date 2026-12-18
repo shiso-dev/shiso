@@ -1,0 +1,481 @@
+import { Fragment } from "react";
+import { lastInputWasPointer } from "../../lib/input-modality";
+import { createPortal } from "react-dom";
+import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { evaluateDomain } from "../../lib/domains";
+import type { RecordForm } from "../../lib/use-record-form";
+import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
+import { ActionButton } from "./ActionButton";
+import { FieldValue, Time, view_widgets } from "./Fields";
+import {
+  FieldInput,
+  InputLabel,
+  inputId,
+  inputLabel,
+  FieldGroup,
+  FieldRow,
+  LabelUnit,
+} from "./FieldInput";
+import { SmartButton } from "./SmartButton";
+import { ProgressTracker } from "./ProgressTracker";
+import { RecordActions } from "./RecordActions";
+import { useRecordFrameHost } from "../PageFrame";
+import { recordName } from "../../lib/record-name";
+import "./EnvironmentSummary";
+import "./RecentOperations";
+import "./CapabilityTable";
+import "./ModuleDescription";
+import "./ModuleForm";
+import "./AccessLines";
+import styles from "./Views.module.css";
+
+/** In edit mode every writable field is present, empty or not, at its declared place. */
+function present(
+  node: ViewNode,
+  record: RecordData,
+  form?: RecordForm,
+  creating = false,
+): boolean {
+  if (form && node.input)
+    return (
+      !node.visible ||
+      evaluateDomain(node.visible, { ...record, ...form.values })
+    );
+  // New shows the record's form empty: read-only fields keep their place and their label
+  if (creating && node.field)
+    return !node.visible || evaluateDomain(node.visible, record);
+  if (node.display_field && record[node.display_field] == null) return false;
+  if (node.visible && !evaluateDomain(node.visible, record)) return false;
+  if (node.field)
+    return record[node.field] !== undefined && record[node.field] !== null;
+  return (
+    !node.children ||
+    node.children.some((child) => present(child, record, form, creating))
+  );
+}
+function GroupFields({
+  node,
+  record,
+  form,
+  kind,
+  creating = false,
+}: {
+  node: ViewNode;
+  record: RecordData;
+  form?: RecordForm;
+  /** The record's kind, for the line a section shows while the record is not saved yet. */
+  kind: string;
+  creating?: boolean;
+}) {
+  const children =
+    node.children?.filter((child) => present(child, record, form, creating)) ??
+    [];
+  const value = (child: ViewNode) =>
+    form && child.input ? (
+      <FieldInput node={child} form={form} record={record} />
+    ) : creating && child.block && record[child.field ?? ""] == null ? (
+      // a section that needs a saved record keeps its frame and says so
+      <>
+        {node.type === "tab" && <h2>{child.label}</h2>}
+        <p className={styles.muted}>Save the {kind} to give access.</p>
+      </>
+    ) : (
+      <FieldValue
+        node={child}
+        record={
+          creating && child.start
+            ? { ...record, [child.field ?? ""]: child.start }
+            : record
+        }
+        detail
+      />
+    );
+  if (
+    node.type === "tab" &&
+    children.length === 1 &&
+    children[0].type === "field"
+  )
+    return value(children[0]);
+  const blocks = children.filter((child) => child.block);
+  const facts = children.filter((child) => !child.block);
+  return (
+    <>
+      {blocks.map((child) => (
+        <Fragment key={child.key}>{value(child)}</Fragment>
+      ))}
+      {facts.length > 0 && (
+        <FieldGroup>
+          {facts.map((child) => (
+            <FieldRow
+              key={child.key}
+              field={false}
+              label={
+                form && child.input ? (
+                  <InputLabel node={child} form={form} />
+                ) : (
+                  <LabelUnit
+                    label={child.label}
+                    required={child.input?.required}
+                    reading
+                    help={child.help}
+                  />
+                )
+              }
+            >
+              {form && child.input
+                ? value(child)
+                : child.type === "viewwidget"
+                  ? (() => {
+                      const Widget = view_widgets.get(child.widget ?? "");
+                      return Widget ? (
+                        <Widget node={child} record={record} />
+                      ) : null;
+                    })()
+                  : value(child)}
+            </FieldRow>
+          ))}
+        </FieldGroup>
+      )}
+    </>
+  );
+}
+/** Buttons shown in the record's gear menu: destructive or rarely used verbs. */
+function inMenu(node: ViewNode) {
+  return node.action === "delete" || node.kind === "menu";
+}
+export function FormView({
+  node,
+  record,
+  declaredActions,
+  run,
+  compactTitle = false,
+  form,
+  creating = false,
+}: {
+  node: ViewNode;
+  record: RecordData;
+  declaredActions: ViewAction[];
+  run: (verb: string) => void;
+  compactTitle?: boolean;
+  /** Present while the form is being edited: writable fields become inputs in place. */
+  form?: RecordForm;
+  creating?: boolean;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const children = (node.children ?? []).filter(
+    (child) =>
+      present(child, record, form, creating) &&
+      !(creating && child.type === "smartbutton") &&
+      // the latest operations of a record that is not saved yet do not exist
+      !(
+        creating &&
+        child.type === "tab" &&
+        child.children?.every((field) => field.widget === "recent_operations")
+      ),
+  );
+  const header = children.find((child) => child.type === "header");
+  const headerActions =
+    header?.children?.filter(
+      (child) =>
+        !creating &&
+        child.type === "button" &&
+        !inMenu(child) &&
+        // Edit gives way to the Save and Discard icons while the form is editable.
+        !(form && child.action === "edit") &&
+        present(child, record),
+    ) ?? [];
+  const headerStatus =
+    header?.children?.filter(
+      (child) =>
+        !creating && child.type === "statusbar" && present(child, record),
+    ) ?? [];
+  const menuActions =
+    header?.children?.filter(
+      (child) =>
+        !creating &&
+        child.type === "button" &&
+        inMenu(child) &&
+        present(child, record),
+    ) ?? [];
+  const groups = children
+    .filter((child) => child.type === "group")
+    .map((group) => ({
+      ...group,
+      children: group.children?.filter(
+        (field) => field.field !== (node.title ?? "name"),
+      ),
+    }))
+    .filter((group) =>
+      group.children?.some((field) => present(field, record, form, creating)),
+    );
+  const titleNode = form?.nodes.find(
+    (item) => item.field === (node.title ?? "name"),
+  );
+  // A new person is titled by the first and last name as they are typed (a placeholder until then).
+  const typed = ["first_name", "last_name"]
+    .map((name) => String(form?.values[name] ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
+  const heading = creating
+    ? typed || `New ${node.label.toLowerCase()}`
+    : recordName(
+        record,
+        node.title ?? "name",
+        node.title_context,
+        compactTitle,
+      );
+  // The small line above the title names the kind of record, unless the title already says it.
+  const words = (value: string): string[] =>
+    value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  // New keeps the line the record has, so nothing moves after Save.
+  const showKind =
+    Boolean(node.label) &&
+    (creating ||
+      !words(node.label).some((word) => words(heading).includes(word)));
+  const tabs = children.filter((child) => child.type === "tab");
+  // A lone tab is bare when its content is a labelled block (it names itself); else it keeps its tab.
+  const lone =
+    tabs.length === 1 && !tabs[0].children?.some((child) => child.block);
+  const buttonsHost = useRecordFrameHost("buttons");
+  const trackerHost = useRecordFrameHost("tracker");
+  const buttons = headerActions.length > 0 && (
+    <div className={styles.actions}>
+      {headerActions.map((child) => (
+        <ActionButton key={child.key} node={child} record={record} run={run} />
+      ))}
+    </div>
+  );
+  const trackers = headerStatus.filter((child) => child.type === "statusbar");
+  const inHeader = trackerHost
+    ? headerStatus.filter((child) => child.type !== "statusbar")
+    : headerStatus;
+  const selected = new URLSearchParams(location.hash.replace(/^#/, "")).get(
+    "tab",
+  );
+  return (
+    <article>
+      {menuActions.length > 0 && (
+        <RecordActions nodes={menuActions} record={record} run={run} />
+      )}
+      {buttonsHost && buttons && createPortal(buttons, buttonsHost)}
+      {trackerHost &&
+        trackers.map((child) =>
+          createPortal(
+            <ProgressTracker
+              compact
+              value={record[child.field ?? ""]}
+              stages={child.stages}
+            />,
+            trackerHost,
+            child.key,
+          ),
+        )}
+      {((!buttonsHost && buttons) || inHeader.length > 0) && (
+        <div className={styles.header}>
+          {!buttonsHost && buttons}
+          {inHeader.length > 0 && (
+            <div className={styles.headerStatus}>
+              {inHeader.map((child) => (
+                <Fragment key={child.key}>
+                  {child.type === "statusbar" ? (
+                    <ProgressTracker
+                      value={record[child.field ?? ""]}
+                      stages={child.stages}
+                    />
+                  ) : (
+                    <FieldValue node={child} record={record} />
+                  )}
+                </Fragment>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {!creating && record.kind === "production" && (
+        <p className={styles.notice}>
+          Changes to this environment affect live work.
+        </p>
+      )}
+      <div className={styles.sheet}>
+        <section className={styles.sheetTop}>
+          <div className={styles.recordTitle}>
+            <div data-title-stack>
+              {showKind && <p data-record-kind>{node.label}</p>}
+              <h1 className={titleNode ? styles.sr : styles.title}>
+                {heading}
+              </h1>
+              {form && titleNode && (
+                <div className={styles.titleField}>
+                  <label
+                    htmlFor={inputId(form, titleNode)}
+                    className={styles.sr}
+                  >
+                    {inputLabel(titleNode)}
+                  </label>
+                  <FieldInput
+                    node={titleNode}
+                    form={form}
+                    record={record}
+                    title
+                    parent={String(record[node.title_context ?? ""] ?? "")}
+                    placeholder={node.title_placeholder || "Name"}
+                  />
+                </div>
+              )}
+            </div>
+            {header?.children
+              ?.filter(
+                (child) =>
+                  child.type !== "button" &&
+                  child.type !== "statusbar" &&
+                  present(child, record, form) &&
+                  // a badge that says what the title says is the word twice (owner rule)
+                  (form ||
+                    String(record[child.field ?? ""]).toLowerCase() !==
+                      heading.toLowerCase()),
+              )
+              .map((child) =>
+                form && child.input ? (
+                  <div key={child.key} className={styles.headerField}>
+                    <InputLabel node={child} form={form} />
+                    <FieldInput node={child} form={form} record={record} />
+                  </div>
+                ) : (
+                  <FieldValue key={child.key} node={child} record={record} />
+                ),
+              )}
+          </div>
+          {children.some((child) => child.type === "smartbutton") && (
+            <div className={styles.smart} aria-label="Related records">
+              {children
+                .filter((child) => child.type === "smartbutton")
+                .map((child) => (
+                  <SmartButton
+                    key={child.key}
+                    node={child}
+                    record={record}
+                    action={declaredActions.find(
+                      (action) => action.key === child.action,
+                    )!}
+                  />
+                ))}
+            </div>
+          )}
+        </section>
+        {groups.length > 0 && (
+          <section className={styles.groups} data-grid="form">
+            {[0, 1].map(
+              (side) =>
+                groups.some((_, index) => index % 2 === side) && (
+                  <div key={side} className={styles.column}>
+                    {groups.map(
+                      (group, index) =>
+                        index % 2 === side && (
+                          <div key={group.key} style={{ order: index }}>
+                            {group.label &&
+                              group.label !== node.label &&
+                              groups.length > 1 && <h2>{group.label}</h2>}
+                            <GroupFields
+                              node={group}
+                              record={record}
+                              form={form}
+                              kind={node.label.toLowerCase()}
+                              creating={creating}
+                            />
+                          </div>
+                        ),
+                    )}
+                  </div>
+                ),
+            )}
+          </section>
+        )}
+        {tabs.length === 1 && !lone && (
+          <section>
+            <GroupFields
+              node={tabs[0]}
+              record={record}
+              form={form}
+              kind={node.label.toLowerCase()}
+              creating={creating}
+            />
+          </section>
+        )}
+        {(tabs.length > 1 || lone) && (
+          <section>
+            <Tabs
+              selectedKey={
+                tabs.some((tab) => tab.key === selected)
+                  ? selected!
+                  : tabs[0].key
+              }
+              onSelectionChange={(key) => {
+                void navigate({
+                  to: location.pathname,
+                  // keep the query: in a workspace it names the chosen child
+                  search: true,
+                  hash: `tab=${key}`,
+                  replace: true,
+                  state: (previous) => ({
+                    ...previous,
+                    pointer: lastInputWasPointer(),
+                    navigationKind: "context",
+                  }),
+                });
+              }}
+            >
+              <TabList
+                aria-label={`${node.label} sections`}
+                className={styles.tabs}
+              >
+                {tabs.map((tab) => (
+                  <Tab key={tab.key} id={tab.key} className={styles.tab}>
+                    {tab.label}
+                  </Tab>
+                ))}
+              </TabList>
+              {tabs.map((tab) => (
+                <TabPanel key={tab.key} id={tab.key}>
+                  <GroupFields
+                    node={tab}
+                    record={record}
+                    form={form}
+                    kind={node.label.toLowerCase()}
+                    creating={creating}
+                  />
+                </TabPanel>
+              ))}
+            </Tabs>
+          </section>
+        )}
+      </div>
+      {node.activity && !creating && (
+        <section
+          className={`${styles.card} ${styles.activity}`}
+          aria-label="Activity"
+        >
+          <h2>Activity</h2>
+          {record.created_at ? (
+            <ol className={styles.timeline}>
+              <li>
+                <Time value={record.created_at} detail />
+                <span>Request recorded.</span>
+              </li>
+              {Boolean(record.updated_at) &&
+                record.updated_at !== record.created_at && (
+                  <li>
+                    <Time value={record.updated_at} detail />
+                    <span>Last updated.</span>
+                  </li>
+                )}
+            </ol>
+          ) : (
+            <p className={styles.muted}>No activity recorded.</p>
+          )}
+        </section>
+      )}
+    </article>
+  );
+}

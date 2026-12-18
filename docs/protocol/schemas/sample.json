@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:sample",
+  "title": "Sample (one reading of the host and of its probes, an item of the heartbeat's `samples`)",
+  "description": "Numbers only: a string from the host never travels. Keys are `host.<metric>` or `<probe id>.<metric>`. Ratios are integers (permille, centi-units); rates are per second. The two metric lists below are the only place the names are defined: the agent's Go tests and the platform's Python tests both load this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["at_ms", "values"],
+  "properties": {
+    "at_ms": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "values": {
+      "type": "object",
+      "maxProperties": 30,
+      "propertyNames": {"pattern": "^(host\\.(cpu_permille|load1_centi|load5_centi|load15_centi|mem_total_bytes|mem_used_bytes|mem_available_bytes|swap_used_bytes|disk_total_bytes|disk_used_bytes|disk_free_bytes|inodes_used_permille|disk_read_bps|disk_write_bps|net_in_bps|net_out_bps|uptime_s|processes|open_files|agent_queue|agent_rss_bytes)|[A-Za-z0-9_-]{1,40}\\.(state|restarts|memory_bytes|http_status|http_ms|tcp_ok|tcp_ms|check_ok))$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+    }
+  }
+}

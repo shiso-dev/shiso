@@ -1,0 +1,53 @@
+<odoo>
+  <!-- Default levels of the permissions this module declares. noupdate: an administrator edits them in the browser. -->
+  <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">view_logs</field>
+      <field name="level">all</field>
+      <field name="note">All, sensitive reads controlled</field>
+    </record>
+    <record id="accounts_rolecapability_developer_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">view_logs</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned technical logs</field>
+    </record>
+    <record id="accounts_rolecapability_operations_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">view_logs</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned technical logs</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">view_logs</field>
+      <field name="level">sanitized</field>
+      <field name="note">Assigned sanitized summaries</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_receive_alerts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">receive_alerts</field>
+      <field name="level">all</field>
+      <field name="note">Alert recipients by default; an administrator can change it (decision 0170)</field>
+    </record>
+    <record id="accounts_rolecapability_developer_receive_alerts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">receive_alerts</field>
+      <field name="level">none</field>
+      <field name="note">Alert recipients by default; an administrator can change it (decision 0170)</field>
+    </record>
+    <record id="accounts_rolecapability_operations_receive_alerts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">receive_alerts</field>
+      <field name="level">assigned</field>
+      <field name="note">Alert recipients by default; an administrator can change it (decision 0170)</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_receive_alerts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">receive_alerts</field>
+      <field name="level">none</field>
+      <field name="note">Alert recipients by default; an administrator can change it (decision 0170)</field>
+    </record>
+  </data>
+</odoo>

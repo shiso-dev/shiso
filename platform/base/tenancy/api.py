@@ -1,0 +1,357 @@
+"""Clients, projects and environments under /api/v1/, scoped to what the caller may see."""
+
+from functools import cached_property
+from typing import Any, cast
+
+from django.db import transaction
+from django.db.models import Count, Q, QuerySet
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
+
+from base.accounts import inventory_actions
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.authority import (
+    AuthorityContext,
+    visible_clients,
+    visible_environments,
+    visible_projects,
+)
+from base.accounts.scoping import authority_of
+from base.audit import services as audit
+from base.tenancy.models import Client, ClientContact, Environment, Project
+from base.tenancy.read_api import project_summaries
+from base.view_engine.model_api import ModelAPI, model_viewset
+
+
+class ContactLines(serializers.ListSerializer[ClientContact]):
+    """The people at a client are replaced as a set, so a row's place in the list means nothing."""
+
+    reorderable = False
+
+
+class ClientContactSerializer(serializers.Serializer[ClientContact]):
+    """One person line. `id` is read-only so it is not a column; a saved person keeps their
+    identity across an edit because the line sends it back and `to_internal_value` keeps it."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(max_length=200)
+    email = serializers.EmailField(max_length=254)
+    role = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, label="Role at the client"
+    )
+
+    class Meta:
+        list_serializer_class = ContactLines
+
+    def validate_email(self, value: str) -> str:
+        return value.lower()
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
+        validated: dict[str, Any] = super().to_internal_value(data)
+        raw = data.get("id") if isinstance(data, dict) else None
+        if raw not in (None, ""):
+            if isinstance(raw, bool) or not isinstance(raw, int):
+                raise serializers.ValidationError({"id": ["Not a valid person."]})
+            validated["id"] = raw
+        return validated
+
+
+CLIENT_DETAILS = (
+    "street", "street2", "city", "state", "postal_code", "country",
+    "phone", "email", "website", "tax_id",
+)  # fmt: skip
+
+
+class ClientSerializer(ActionSerializer[Client]):
+    contacts = ClientContactSerializer(many=True, required=False)
+    project_count = serializers.IntegerField(read_only=True, default=0)
+    environment_count = serializers.IntegerField(read_only=True, default=0)
+
+    def get_actions(self, obj: Client) -> dict[str, dict[str, Any]]:
+        return actions(
+            edit=CLIENT_API.edit(self.authority, obj),
+            delete=CLIENT_API.delete(self.authority, obj),
+        )
+
+    def validate_contacts(self, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        own = set(self.instance.contacts.values_list("pk", flat=True)) if self.instance else set()
+        errors: list[dict[str, list[str]]] = [{} for _ in lines]
+        seen: set[str] = set()
+        for index, line in enumerate(lines):
+            if "id" in line and line["id"] not in own:
+                errors[index]["non_field_errors"] = ["This person is not at this client."]
+            elif line["email"] in seen:
+                errors[index]["email"] = ["Another person here already has this email."]
+            seen.add(line["email"])
+        if any(errors):
+            raise serializers.ValidationError(errors)
+        return lines
+
+    def create(self, validated_data: dict[str, Any]) -> Client:
+        lines = validated_data.pop("contacts", [])
+        with transaction.atomic():
+            client = super().create(validated_data)
+            summary = self.save_contacts(client, lines)
+            fields = ",".join(f for f in CLIENT_DETAILS if validated_data.get(f))
+            self.audit("client.created", client, fields, summary)
+        return client
+
+    def update(self, instance: Client, validated_data: dict[str, Any]) -> Client:
+        lines = validated_data.pop("contacts", None)
+        with transaction.atomic():
+            before = {name: getattr(instance, name) for name in validated_data}
+            client = super().update(instance, validated_data)
+            fields = ",".join(sorted(n for n, v in validated_data.items() if before[n] != v))
+            summary = self.save_contacts(client, lines) if lines is not None else ""
+            self.audit("client.updated", client, fields, summary)
+        return client
+
+    def audit(self, action: str, client: Client, fields: str, lines: str) -> None:
+        if fields or lines:
+            audit.record(
+                self.context["request"].user,
+                action,
+                client,
+                # No client link: AuditEvent.client is PROTECT and would block deleting the client.
+                detail={"fields": fields, "lines": lines},
+            )
+
+    @staticmethod
+    def save_contacts(client: Client, lines: list[dict[str, Any]]) -> str:
+        """Make the client's people exactly `lines`; returns the audit text of what changed."""
+        existing = {person.pk: person for person in client.contacts.all()}
+        kept = {line["id"] for line in lines if "id" in line}
+        removed = [person for pk, person in existing.items() if pk not in kept]
+        # Removals first. shortcut: two people swapping emails in one save would still trip the
+        # unique constraint; the rare case needs a two-step save, handle it if anyone asks.
+        for person in removed:
+            person.delete()
+        added: list[str] = []
+        changed: list[str] = []
+        for line in lines:
+            values = {name: line.get(name, "") for name in ("name", "email", "role")}
+            found = existing.get(line.get("id", 0))
+            if found is None:
+                ClientContact.objects.create(client=client, **values)
+                added.append(values["email"])
+            elif any(getattr(found, name) != value for name, value in values.items()):
+                for name, value in values.items():
+                    setattr(found, name, value)
+                found.save()
+                changed.append(values["email"])
+        return "; ".join(
+            f"{verb} {', '.join(emails)}"
+            for verb, emails in (
+                ("added", added),
+                ("changed", changed),
+                ("removed", [person.email for person in removed]),
+            )
+            if emails
+        )
+
+    class Meta:
+        model = Client
+        fields = [
+            "id",
+            "name",
+            "slug",
+            *CLIENT_DETAILS,
+            "contacts",
+            "created_at",
+            "actions",
+            "project_count",
+            "environment_count",
+        ]
+        read_only_fields = ["id", "created_at"]
+        extra_kwargs = {
+            "slug": {
+                "error_messages": {"invalid": "Use letters, numbers, underscores or hyphens."},
+                "validators": [
+                    UniqueValidator(
+                        queryset=Client.objects.all(),
+                        message="A client already uses this short name.",
+                    )
+                ],
+            }
+        }
+
+
+class ClientListSerializer(ClientSerializer):
+    """The list never shows people; only the detail and writes carry them."""
+
+    contacts = None  # type: ignore[assignment]
+
+    class Meta(ClientSerializer.Meta):
+        fields = [f for f in ClientSerializer.Meta.fields if f != "contacts"]
+
+
+class ScopedClientField(serializers.PrimaryKeyRelatedField[Client]):
+    def get_queryset(self) -> QuerySet[Client]:
+        request = self.context.get("request")
+        return visible_clients(authority_of(request)) if request else Client.objects.none()
+
+
+class ScopedProjectField(serializers.PrimaryKeyRelatedField[Project]):
+    def get_queryset(self) -> QuerySet[Project]:
+        request = self.context.get("request")
+        return visible_projects(authority_of(request)) if request else Project.objects.none()
+
+
+class ProjectSerializer(ActionSerializer[Project]):
+    client = ScopedClientField(queryset=Client.objects.none())
+    environment_count = serializers.SerializerMethodField()
+    environment_statuses = serializers.SerializerMethodField()
+
+    @cached_property
+    def card_summaries(self) -> dict[int, list[str]]:
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        return project_summaries(self.context["request"], [obj.pk for obj in objects])
+
+    def get_environment_count(self, obj: Project) -> int:
+        return len(self.card_summaries.get(obj.pk, []))
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_environment_statuses(self, obj: Project) -> list[str]:
+        return self.card_summaries.get(obj.pk, [])
+
+    def get_actions(self, obj: Project) -> dict[str, dict[str, Any]]:
+        return actions(
+            edit=PROJECT_API.edit(self.authority, obj),
+            delete=PROJECT_API.delete(self.authority, obj),
+        )
+
+    client_name = serializers.CharField(source="client.name", read_only=True, required=False)
+
+    class Meta:
+        model = Project
+        fields = [
+            "id",
+            "client",
+            "name",
+            "client_name",
+            "actions",
+            "environment_count",
+            "environment_statuses",
+        ]
+        read_only_fields = ["id"]
+
+    def validate_client(self, value: Client) -> Client:
+        # Environments carry a denormalised client; moving a project would orphan them.
+        if self.instance and value != self.instance.client:
+            raise serializers.ValidationError("A project cannot move to another client.")
+        return value
+
+
+class EnvironmentSerializer(ActionSerializer[Environment]):
+    project = ScopedProjectField(queryset=Project.objects.none())
+
+    def get_actions(self, obj: Environment) -> dict[str, dict[str, Any]]:
+        return actions(
+            edit=ENVIRONMENT_API.edit(self.authority, obj),
+            delete=ENVIRONMENT_API.delete(self.authority, obj),
+        )
+
+    client_name = serializers.CharField(source="client.name", read_only=True, required=False)
+    project_name = serializers.CharField(source="project.name", read_only=True, required=False)
+
+    class Meta:
+        model = Environment
+        fields = [
+            "id",
+            "project",
+            "client",
+            "name",
+            "kind",
+            "client_name",
+            "project_name",
+            "actions",
+        ]
+        read_only_fields = ["id", "client"]
+
+    def validate_project(self, value: Project) -> Project:
+        if self.instance and value != self.instance.project:
+            raise serializers.ValidationError("An environment cannot move to another project.")
+        return value
+
+    def create(self, validated_data: dict[str, Any]) -> Environment:
+        validated_data["client"] = validated_data["project"].client
+        return super().create(validated_data)
+
+
+def prepare_clients(
+    queryset: QuerySet[Client], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Client]:
+    queryset = inventory_actions.with_delete_state(queryset)
+    if action != "list":
+        queryset = queryset.prefetch_related("contacts")
+    return cast(
+        QuerySet[Client],
+        queryset.annotate(
+            project_count=Count(
+                "projects", filter=Q(projects__in=visible_projects(ctx)), distinct=True
+            ),
+            environment_count=Count(
+                "environments",
+                filter=Q(environments__in=visible_environments(ctx)),
+                distinct=True,
+            ),
+        ),
+    )
+
+
+def prepare_projects(
+    queryset: QuerySet[Project], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Project]:
+    return inventory_actions.with_delete_state(queryset).select_related("client")
+
+
+def prepare_environments(
+    queryset: QuerySet[Environment], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Environment]:
+    return inventory_actions.with_delete_state(queryset).select_related("client", "project")
+
+
+class EnvironmentDetailSerializer(EnvironmentSerializer):
+    pass  # the detail is the same fields; what discovery adds to it comes from `extensions`
+
+
+# Who may read and write inventory is `security/ir.model.access.csv`, what each person sees is
+# `security/<model>_security.xml` (decision 0161).
+CLIENT_API = ModelAPI(
+    model="tenancy.Client",
+    prepare=prepare_clients,
+    list_serializer=ClientListSerializer,
+    detail_serializer=ClientSerializer,
+    delete=inventory_actions.check_references,
+    grouped=False,
+    filter_params={"id": "id"},
+    ordering_fields=("id", "name", "slug", "email", "phone", "created_at"),
+    search_fields=("name", "slug", "email", "tax_id"),
+)
+PROJECT_API = ModelAPI(
+    model="tenancy.Project",
+    prepare=prepare_projects,
+    list_serializer=ProjectSerializer,
+    detail_serializer=ProjectSerializer,
+    delete=inventory_actions.check_references,
+    filter_params={"client": "client_id"},
+    ordering_fields=("id", "name", "client_id"),
+    search_fields=("name",),
+)
+ENVIRONMENT_API = ModelAPI(
+    model="tenancy.Environment",
+    prepare=prepare_environments,
+    list_serializer=EnvironmentSerializer,
+    detail_serializer=EnvironmentDetailSerializer,
+    write_serializer=EnvironmentSerializer,
+    delete=inventory_actions.check_references,
+    filter_params={"project": "project_id", "client": "client_id"},
+    filter_text={"kind": "kind", "name": "name"},
+    ordering_fields=("id", "name", "kind", "project_id", "client_id"),
+    search_fields=("name", "kind"),
+)
+ClientViewSet = model_viewset(CLIENT_API)
+ProjectViewSet = model_viewset(PROJECT_API)
+EnvironmentViewSet = model_viewset(ENVIRONMENT_API)

@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_setting_administrator,Settings: administrators read and change,base.model_configuration_setting,administrator,,1,1,0,0

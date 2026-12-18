@@ -1,0 +1,15 @@
+# F4, first project: Enterprise 18 and the PostgreSQL container the second project shares.
+name: erp18
+services:
+  odoo:
+    image: odoo-18-enterprise:latest
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      DB_PASSWORD: ${M03_SECRET}
+    volumes:
+      - /srv/m03/erp18/odoo.conf:/etc/odoo/odoo.conf:ro
+  db:
+    image: postgres:16
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]

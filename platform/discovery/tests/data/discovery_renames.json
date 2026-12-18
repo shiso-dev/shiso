@@ -1,0 +1,30 @@
+{
+ "views": {
+  "resources.list": {
+   "kind": "kind_label",
+   "host": "host_name",
+   "state": "state_label"
+  },
+  "resources.form": {
+   "kind": "kind_label",
+   "host": "host_name",
+   "state": "state_label",
+   "environment": "environment_link",
+   "isolation": "isolation_label",
+   "capabilities": "capabilities_tab",
+   "capabilities.value": "capabilities"
+  },
+  "discovery.list": {
+   "kind": "kind_label",
+   "host": "host_name",
+   "isolation": "isolation_label"
+  },
+  "discovery.form": {
+   "kind": "kind_label"
+  },
+  "environments.form": {
+   "operations.recent": "id"
+  }
+ },
+ "menu": {}
+}

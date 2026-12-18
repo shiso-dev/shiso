@@ -1,0 +1,272 @@
+"""Creating operations (idempotent) and moving them between states.
+
+Concurrency: two identical requests race on the database unique constraint
+(principal, action type, idempotency key). The loser's INSERT waits for the winner to commit,
+fails inside a savepoint, and then reads the winner's row, so exactly one operation exists.
+"""
+
+import hashlib
+import json
+from typing import Any
+
+from django.apps import apps
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, models, transaction
+
+from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
+from base.accounts.models import User
+from base.audit import services as audit
+from base.tenancy.models import Client
+from fleet.operations import outbox
+from fleet.operations.actions import ACTIONS, needs_approval, production_class
+from fleet.operations.models import Operation, OperationTarget, PlanRevision
+
+TARGET_TYPES = (*TARGET_MODELS, "host")
+MAX_TARGETS = 100
+MAX_KEY_LENGTH = 200
+
+
+class IdempotencyConflict(Exception):
+    """The idempotency key was used before with a different request."""
+
+
+def _unknown_target() -> ValidationError:
+    return ValidationError({"targets": ["Unknown target."]})  # same for missing and hidden
+
+
+S = Operation.State
+TERMINAL = frozenset({S.SUCCEEDED, S.FAILED, S.CANCELED})
+ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
+    S.REQUESTED: frozenset({S.PLANNING, S.FAILED, S.CANCELED}),
+    S.PLANNING: frozenset({S.WAITING_FOR_APPROVAL, S.QUEUED, S.FAILED, S.CANCELED}),
+    S.WAITING_FOR_APPROVAL: frozenset({S.PLANNING, S.QUEUED, S.REJECTED, S.FAILED, S.CANCELED}),
+    S.REJECTED: frozenset({S.WAITING_FOR_APPROVAL, S.CANCELED}),
+    S.QUEUED: frozenset({S.RUNNING, S.WAITING_FOR_APPROVAL, S.FAILED, S.CANCELED}),
+    S.RUNNING: frozenset({S.VERIFYING, S.FAILED, S.NEEDS_ATTENTION}),
+    S.VERIFYING: frozenset({S.SUCCEEDED, S.FAILED, S.NEEDS_ATTENTION}),
+    S.NEEDS_ATTENTION: frozenset(
+        {S.RUNNING, S.VERIFYING, S.WAITING_FOR_APPROVAL, S.QUEUED, S.FAILED, S.CANCELED}
+    ),
+    **{terminal: frozenset[str]() for terminal in TERMINAL},
+}
+
+
+def sha256_hex(value: Any) -> str:
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def canonical_targets(raw: Any) -> list[dict[str, Any]]:
+    """Validate the shape; return the targets sorted and deduplicated."""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_TARGETS:
+        raise ValidationError({"targets": [f"Expected 1 to {MAX_TARGETS} targets."]})
+    for t in raw:
+        if (
+            not isinstance(t, dict)
+            or set(t) != {"type", "id"}
+            or t["type"] not in TARGET_TYPES
+            or type(t["id"]) is not int
+            or not 0 < t["id"] < 2**63  # bigint range: larger ids would reach the database as a 500
+        ):
+            raise ValidationError({"targets": ['Each target is {"type", "id"}.']})
+    return [{"type": kind, "id": pk} for kind, pk in sorted({(t["type"], t["id"]) for t in raw})]
+
+
+def _resolve_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> list[OperationTarget]:
+    """Unsaved rows for targets the caller's live scope covers; anything else is "unknown"."""
+    covered = {
+        "client": ctx.granted_client_ids,
+        "project": ctx.granted_project_ids,
+        "environment": ctx.environment_ids,
+    }
+    rows: list[OperationTarget] = []
+    host_ids = [t["id"] for t in targets if t["type"] == "host"]
+    if host_ids:  # installation-wide: the discover_hosts capability, not a client scope (0049)
+        found_hosts = set(
+            apps.get_model("agents", "Host")
+            .objects.filter(id__in=host_ids)
+            .values_list("id", flat=True)
+        )
+        if not ctx.holds("discover_hosts", "all") or found_hosts != set(host_ids):
+            raise _unknown_target()
+        rows += [OperationTarget(client=None, target_host_id=i) for i in host_ids]
+    for kind, model in TARGET_MODELS.items():
+        ids = [t["id"] for t in targets if t["type"] == kind]
+        if not ids:
+            continue
+        if not ctx.is_administrator and not set(ids) <= covered[kind]:
+            raise _unknown_target()
+        owner = "id" if kind == "client" else "client_id"
+        found = dict(model.objects.filter(id__in=ids).values_list("id", owner))
+        if set(found) != set(ids):
+            raise _unknown_target()
+        rows += [OperationTarget(client_id=found[i], **{f"target_{kind}_id": i}) for i in ids]
+    return rows
+
+
+def _validated_request(
+    action_type: Any, action_version: Any, arguments: Any
+) -> tuple[str, int, dict[str, Any]]:
+    action = ACTIONS.get(action_type) if isinstance(action_type, str) else None
+    if action is None:
+        raise ValidationError({"action_type": ["Unknown action type."]})
+    if type(action_version) is not int or action_version != action.version:
+        raise ValidationError({"action_version": [f"Unsupported version; use {action.version}."]})
+    return action_type, action_version, action.validate(arguments)
+
+
+def canonical_request(data: Any) -> Any:
+    """What makes two create bodies the same request (target order and duplicates do not count)."""
+    if not isinstance(data, dict):
+        return data
+    action_type, action_version, arguments = _validated_request(
+        data.get("action_type"), data.get("action_version"), data.get("arguments")
+    )
+    return {
+        "action_type": action_type,
+        "action_version": action_version,
+        "targets": canonical_targets(data.get("targets")),
+        "arguments": arguments,
+    }
+
+
+def latest_revision(operation: Operation) -> PlanRevision:
+    return operation.plan_revisions.order_by("-number").first()  # type: ignore[return-value]
+
+
+def plan_content(action_type: str, targets: list[dict[str, Any]], arguments: Any) -> dict[str, Any]:
+    """The immutable content of a plan revision; `arguments` must already be validated."""
+    return {
+        "targets": targets,
+        "arguments": arguments,
+        "effects": ACTIONS[action_type].plan(targets, arguments),
+    }
+
+
+@transaction.atomic
+def create_operation(
+    principal: User,
+    *,
+    action_type: Any,
+    action_version: Any,
+    targets: Any,
+    arguments: Any,
+    idempotency_key: str,
+) -> tuple[Operation, bool]:
+    """Return (operation, created). A replay of the same request returns the first operation.
+
+    Raises ValidationError (400) for a bad request or a target outside the caller's live scope,
+    and IdempotencyConflict (409) when the key was used with a different request.
+    """
+    if not idempotency_key.strip() or len(idempotency_key) > MAX_KEY_LENGTH:
+        raise ValidationError({"idempotency_key": [f"1 to {MAX_KEY_LENGTH} characters."]})
+    action_type, action_version, arguments = _validated_request(
+        action_type, action_version, arguments
+    )
+    canonical = canonical_targets(targets)
+    action = ACTIONS[action_type]
+    wrong = {t["type"] for t in canonical} - action.target_types
+    if wrong or ("host" in action.target_types and len(canonical) != 1):
+        raise ValidationError(
+            {"targets": [f"{action_type} takes {sorted(action.target_types)} targets."]}
+        )
+    rows = _resolve_targets(AuthorityContext.for_user(principal), canonical)
+    if action.capability:
+        _require_capability(principal, action.capability, action_type, canonical)
+    request_hash = sha256_hex(
+        {
+            "action_type": action_type,
+            "action_version": action_version,
+            "targets": canonical,
+            "arguments": arguments,
+        }
+    )
+    try:
+        with transaction.atomic():  # savepoint: a unique violation must not poison the outer one
+            operation = Operation.objects.create(
+                principal=principal,
+                action_type=action_type,
+                action_version=action_version,
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                targets=canonical,
+            )
+    except IntegrityError:
+        existing = Operation.objects.filter(
+            principal=principal, action_type=action_type, idempotency_key=idempotency_key
+        ).first()
+        if existing is None:  # some other integrity failure, not the idempotency race
+            raise
+        if existing.request_hash != request_hash:
+            raise IdempotencyConflict from None
+        return existing, False
+    for row in rows:
+        row.operation = operation
+    OperationTarget.objects.bulk_create(rows)
+    content = plan_content(action_type, canonical, arguments)
+    waiting = needs_approval(action_type, canonical)
+    PlanRevision.objects.create(
+        operation=operation, number=1, content=content, digest=sha256_hex(content)
+    )
+    audit.record(
+        principal,
+        "operation.created",
+        operation,
+        client=audit_client(operation),
+        detail={
+            "action_type": action_type,
+            "action_version": action_version,
+            "target_count": len(canonical),
+            **({} if waiting else {"approval": "approval not required: non-production"}),
+        },
+    )
+    operation = transition(operation, S.PLANNING)
+    if waiting:  # then waits for the explicit approve call (P13)
+        operation = transition(operation, S.WAITING_FOR_APPROVAL)
+    else:  # read-only (0041) or non-production service control (0170): nothing to wait for
+        operation = transition(operation, S.QUEUED)
+    outbox.enqueue_start(operation)  # same transaction: no operation without its start event
+    if not waiting and action.requires_approval:  # no approval will come: tell it to go ahead
+        outbox.enqueue_approval_signal(operation, None)
+    return operation, True
+
+
+# Who may run a capability-gated action: production needs the capability over every target at
+# "all" or "assigned"; a purely non-production target set also takes "assigned_nonprod". A person
+# at "request" cannot run it themselves (403). The mixed-target rule of `needs_approval` applies.
+PRODUCTION_LEVELS = frozenset({"all", "assigned"})
+NON_PRODUCTION_LEVELS = frozenset({"all", "assigned", "assigned_nonprod"})
+
+
+def _require_capability(
+    principal: User, capability: str, action_type: str, targets: list[dict[str, Any]]
+) -> None:
+    levels = PRODUCTION_LEVELS if production_class(action_type, targets) else NON_PRODUCTION_LEVELS
+    if not has_capability(principal, capability, targets, levels):
+        raise PermissionDenied("You do not have permission to control services on these targets.")
+
+
+def audit_client(operation: Operation) -> Client | None:
+    """The one client all targets belong to, or None for a cross-client operation."""
+    owners = set(
+        OperationTarget.objects.filter(operation=operation).values_list("client_id", flat=True)
+    )
+    return Client(pk=owners.pop()) if len(owners) == 1 and None not in owners else None
+
+
+@transaction.atomic
+def transition(operation: Operation, to_state: str) -> Operation:
+    """Move to `to_state` along an allowed edge, under a row lock; terminal states are final."""
+    locked = Operation.objects.select_for_update().get(pk=operation.pk)
+    if to_state not in ALLOWED_TRANSITIONS[locked.state]:
+        raise ValidationError(f"An operation cannot go from {locked.state} to {to_state}.")
+    locked.state = to_state
+    locked.save(update_fields=["state", "updated_at"])
+    return locked
+
+
+def visible_operations(ctx: AuthorityContext) -> models.QuerySet[Operation]:
+    """The operations the record rules show, newest first."""
+    from base.view_engine import access
+
+    return access.load().scoped("operations.Operation", ctx).order_by("-created_at", "-id")

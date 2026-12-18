@@ -1,0 +1,62 @@
+import { useEffect, type RefObject } from "react";
+import type { RecordForm } from "../../lib/use-record-form";
+import { inputId } from "./FieldInput";
+import styles from "./Views.module.css";
+
+/** After a refused save, focus the first invalid field, else the message list. */
+export function useFocusProblems(
+  root: RefObject<HTMLElement | null>,
+  form: RecordForm,
+  focusFirst = false,
+) {
+  useEffect(() => {
+    const invalid = root.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (invalid) invalid.focus();
+    else if (form.errors.alert.length)
+      root.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+    else if (focusFirst)
+      root.current
+        ?.querySelector<HTMLElement>("input:not([type=checkbox]), select")
+        ?.focus();
+    // Only a new set of messages (or the first draw) moves focus.
+  }, [form.errors]);
+}
+
+/** The messages of a refused save, each linking to its field. */
+export function ErrorSummary({ form }: { form: RecordForm }) {
+  const { errors } = form;
+  if (!errors.alert.length && !Object.keys(errors.fields).length) return null;
+  return (
+    <div
+      role="alert"
+      tabIndex={-1}
+      className={`${styles.notice} ${styles.errorSummary}`}
+    >
+      <p>Could not save your changes. Review these messages.</p>
+      <ul>
+        {errors.alert.map((message, index) => (
+          <li key={index}>{message}</li>
+        ))}
+        {Object.entries(errors.fields).map(([name, messages]) => {
+          const node = form.nodes.find((item) => item.field === name);
+          const target = node ? inputId(form, node) : name;
+          return (
+            <li key={name}>
+              <a
+                href={`#${target}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById(target)?.focus();
+                }}
+              >
+                {node?.label}: {messages.join(" ")}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

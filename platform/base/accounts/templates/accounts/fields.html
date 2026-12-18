@@ -1,0 +1,14 @@
+{% if form.non_field_errors %}<div class="alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+{% for field in form %}
+  {% if field.is_hidden %}{{ field }}{% else %}
+  <div class="field{% if field.field.widget.input_type == 'checkbox' %} checkbox{% endif %}">
+    <div class="label-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required and not field.field.widget.input_type == 'checkbox' %}<span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
+      {% if field.name == "password" %}<span class="label-aside">Forgot it? Ask an administrator</span>{% endif %}
+    </div>
+    {{ field }}
+    {% if field.help_text %}<div class="hint" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+    {% if field.errors %}<div class="field-errors" id="{{ field.auto_id }}_error" role="alert">{{ field.errors }}</div>{% endif %}
+  </div>
+  {% endif %}
+{% endfor %}

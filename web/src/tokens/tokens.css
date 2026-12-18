@@ -1,0 +1,290 @@
+/* SHISO design tokens: one file, named by meaning so the dark theme and a client-portal brand
+   redefine the same names (decisions 0079, 0080, 0130). Direction B (3 November 2026): values
+   come from docs/design/mock-b/b.css; its --line is --border, --bg is --surface-subtle, --brand
+   is --accent, --ok/--warn/--bad feed the status tokens, --sh-1/2/3 are the shadow tokens below.
+   Light is the default; the dark values are redefined once, under [data-theme="dark"] (the
+   server renders it for an explicit choice and theme.js sets it for "System").
+   Layout rule everywhere: CSS logical properties (inline-start and inline-end, never the physical sides).
+   Contrast of every pair used, in both themes, is checked by check_contrast.py (spec-foundations.md). */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Neutrals (b.css: --surface, --bg, --sunken, --raised, --hover, --select, --line, --line-strong) */
+  --surface: #ffffff; /* cards, panels, inputs */
+  --surface-subtle: #f7f7f6; /* page ground */
+  --surface-sunken: #f1f1ef; /* quiet insets: neutral chips, table heads */
+  --surface-raised: #ffffff; /* dialogs, menus and toasts: lifted above --surface in the dark theme */
+  --surface-hover: #f2f2f0; /* row, menu item and field hover */
+  --surface-selected: #e9f2f3; /* selected row, focused field, selected view button */
+  --surface-sunken-hover: var(--surface-hover);
+  --scrim: rgba(16, 16, 20, 0.32); /* modal backdrop */
+  --border: #e7e6e3; /* hairlines and the faint field underline */
+  --border-strong: #d6d5d1; /* separators only: never the edge of a button or a highlighted field */
+  --text: #18181b;
+  --text-muted: #5e5e66;
+  --text-faint: #73737b; /* hints, icons at rest, the edge of a checkbox */
+
+  /* Accent: dark teal. Links, focus, active nav, the primary button and the mandatory dot. */
+  --accent: #005f73;
+  --accent-hover: #004a5a; /* primary button hover: flat and darker, never a gradient */
+  --accent-subtle: #e3eff1;
+  --on-accent: #ffffff;
+  /* the outline of links, menu items and table cells */
+  --focus-ring: var(--accent);
+  --ring: rgba(0, 95, 115, 0.35); /* the halo around a focused button */
+
+  /* Status: a tint with its ink for the word. Always word + icon + colour. Stale, offline,
+     unknown and canceled are neutral, never green (0080). */
+  --status-success-text: #147a39;
+  --status-success-bg: #e7f5ec;
+  --status-success-dot: #147a39;
+  --status-warning-text: #a16207;
+  --status-warning-bg: #fdf4e3;
+  --status-warning-line: #d97706;
+  --status-danger-text: #c42b2b;
+  --status-danger-bg: #fcebeb;
+  --status-danger-hover: #a82222; /* the solid danger button on hover */
+  --on-danger: #ffffff;
+  --status-info-text: var(--accent);
+  --status-info-bg: var(--accent-subtle);
+  --status-neutral-text: var(--text-muted);
+  --status-neutral-bg: var(--surface-sunken);
+  --status-neutral-dot: #8b8b93;
+  --production: #a33300; /* ink-rust: the Production word and its outline, distinct from failed */
+  --production-bg: #f7e8e1;
+  --env-staging: #7a4a00; /* ink-gold word on a vanilla custard tint: the Staging chip */
+  --env-staging-bg: #f8f1db;
+  --env-development: #005f73; /* ink-teal word on a pearl aqua tint: the Development chip */
+  --env-development-bg: #e3f2ec;
+
+  /* Type: IBM Plex Sans for everything, IBM Plex Mono for technical names. Fonts ship with
+     SHISO; nothing loads from a CDN (E12). */
+  --font-sans:
+    "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-mono:
+    "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-11: 0.6875rem; /* the smallest text anywhere (owner rule, gate in ui_gates.py) */
+  --text-12: 0.75rem;
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-20: 1.25rem;
+  --text-24: 1.5625rem; /* detail-title, 25px */
+  --text-30: 1.875rem; /* page-title */
+  --line-height: 1.5;
+  --weight-heading: 600;
+  --tracking-heading: -0.015em;
+
+  /* Spacing: 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Shape and elevation (b.css --r-sm, --r, --r-lg, --sh-1, --sh-2, --sh-3): three shadows */
+  --radius-small: 6px; /* chips, buttons, small controls */
+  --radius: 8px; /* inputs, side panels */
+  --radius-card: 12px; /* cards, panels and dialogs */
+  --radius-pill: 999px; /* status pills, role switcher; buttons use --button-radius */
+  --shadow-card:
+    0 1px 2px rgba(16, 16, 20, 0.05), 0 1px 1px rgba(16, 16, 20, 0.03); /* 1: resting cards */
+  --shadow-popover:
+    0 4px 12px rgba(16, 16, 20, 0.08), 0 1px 3px rgba(16, 16, 20, 0.05); /* 2: menus, popovers, the hover lift */
+  --shadow-dialog:
+    0 20px 48px rgba(16, 16, 20, 0.16), 0 4px 12px rgba(16, 16, 20, 0.06); /* 3: dialogs */
+  --shadow-button-hover: var(--shadow-popover); /* the sign-in pages name it */
+  --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --tap: 2.75rem; /* 44px touch target (feature 13); phone pages reach it through --control-height and --row-height */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --ring-width: 3px;
+  --label-max: 9.375rem; /* Odoo 20 .o_inner_group: fit-content(150px), each group sized by its longest label */
+  --label-gap: var(
+    --space-4
+  ); /* Odoo 20 $o-horizontal-padding: label cell to field cell, in read, edit and new */
+  --help-gap: var(--space-1); /* a label's last word to its "?" icon */
+  --sheet-max: 87.5rem; /* Odoo 20 $o-form-view-sheet-max-width: 1400px */
+  --scrim-blur: 3px;
+  --measure: 40rem; /* reading width for prose and forms */
+  --motion-ui: 120ms; /* hover, focus and tint changes */
+  --motion-enter: 280ms; /* a dialog rising into place */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --button-lift: -1px; /* the one hover every button shares */
+  --column-min: 96px;
+  --column-max: 1200px;
+  --column-initial: 12.5rem;
+  --column-last-min: 18.75rem;
+  --column-status-min: 12rem;
+  --tooltip-width: 16rem;
+  --line-width: 1px;
+  --space-half: 0.125rem;
+  --search-width: 32rem;
+  --search-popup-width: 28rem;
+  --search-popup-height: 28rem;
+  --account-width: 12rem;
+  --breadcrumb-width: 25rem;
+  --breadcrumb-phone-width: 7rem;
+  --workspace-pane: 14rem;
+  --toast-progress-size: 0.1875rem;
+  --toast-duration: 4s; /* the countdown bar; TOAST_MS in lib/limits.ts is the same time */
+  --motion-toast: 160ms;
+
+  /* Numbers the engine CSS repeats, named once (U5q) */
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --layer-raised: 1; /* z-index: a sticky header cell, a dropdown inside its card */
+  --layer-popover: 5;
+  --layer-bar: 10; /* the top bar */
+  --layer-overlay: 20; /* dialogs and the skip link */
+  --layer-toast: 50;
+  --opacity-disabled: 0.42;
+  --line-height-tight: 1.2;
+  --line-height-compact: 1.1;
+  --icon-size: 1rem;
+  --icon-stroke: 1.75;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Density (decisions 0115, 0130): desktop values here and ONE phone block below.
+     Renderers read these names and never choose a size of their own. */
+  --text-body: 0.84375rem; /* 13.5px */
+  /* phone: 16px, so iOS does not zoom into a field */
+  --text-input: var(--text-14);
+  --control-height: 2rem; /* buttons, inputs, selects, toolbar, pager: 32px */
+  /* a button inside a joined control group: groups draw their edge as a shadow ring, so it is as tall */
+  --control-compact: var(--control-height);
+  /* buttons only; status chips and pills stay pills */
+  --button-radius: var(--radius-small);
+  --button-min-width: 4rem; /* short labels (New, Edit, Save) draw equal boxes */
+  --row-height: 2.75rem; /* table rows and the toolbar row: b.css --row, 44px */
+  --topbar-height: 3.25rem; /* b.css .top, 52px */
+  --title-size: var(--text-20);
+  --title-weight: 600;
+  /* b.css --inset, 16px: the left inset every row of a card shares */
+  --sheet-padding: var(--space-4);
+  --page-gutter: var(--space-6);
+}
+
+/* One column grid (decision 0137): 4 columns on a phone, 8 on a tablet (from 768px), 12 on a
+   desktop (from 992px): Bootstrap's md and lg, the breakpoints Odoo 20 uses. A form group
+   covers --grid-half columns (6 of 12; the whole row on a phone and a tablet), a full-width block
+   --grid-columns. Media queries cannot read these names, so the two breakpoints are written in
+   the two blocks below and nowhere else. */
+:root {
+  --grid-columns: 4;
+  --grid-half: 4;
+  --grid-dialog: 4; /* columns a dialog covers */
+  --grid-card: 4; /* columns a card covers */
+  --grid-gutter: var(--space-6);
+}
+@media (min-width: 48rem) {
+  :root {
+    --grid-columns: 8;
+    --grid-half: 8;
+    --grid-dialog: 6;
+  }
+}
+@media (min-width: 62rem) {
+  :root {
+    --grid-columns: 12;
+    --grid-half: 6;
+    --grid-dialog: 6;
+    --grid-card: 3;
+  }
+}
+
+@media (max-width: 45rem) {
+  :root {
+    --text-input: var(--text-16);
+    --control-height: var(--tap); /* 44px touch */
+    --row-height: var(--tap); /* stacked rows are tap rows */
+    --page-gutter: var(--space-4);
+  }
+}
+
+/* Dark theme (b.css [data-theme=dark]): the same names, redefined once. Production, Staging,
+   Development and the neutral dot are not in the mock; they keep their meaning with the
+   lighter inks derived here (contrast checked in both themes by check_contrast.py). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #141417;
+  --surface-subtle: #0c0c0e;
+  --surface-sunken: #101012;
+  --surface-raised: #1a1a1e;
+  --surface-hover: #1e1e23;
+  --surface-selected: #10282d;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --border: #26262b;
+  --border-strong: #34343a;
+  --text: #ececee;
+  --text-muted: #a6a6ae;
+  --text-faint: #8a8a93;
+
+  --accent: #2fa6bd;
+  --accent-hover: #4cb8cc;
+  --accent-subtle: #0e2a31;
+  --on-accent: #04171c;
+  --ring: rgba(47, 166, 189, 0.4);
+
+  --status-success-text: #4ade80;
+  --status-success-bg: #0f2618;
+  --status-success-dot: #4ade80;
+  --status-warning-text: #fbbf24;
+  --status-warning-bg: #2a1f08;
+  --status-warning-line: #f59e0b;
+  --status-danger-text: #f87171;
+  --status-danger-bg: #2c1212;
+  --status-danger-hover: #fca5a5;
+  --on-danger: #2c1212;
+  --status-neutral-dot: #77777f;
+  --production: #ff8f5c;
+  --production-bg: #2f1a10;
+  --env-staging: #e6b84f;
+  --env-staging-bg: #2a2310;
+  --env-development: #4cb8cc;
+  --env-development-bg: #0f2a2a;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.65);
+  --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}

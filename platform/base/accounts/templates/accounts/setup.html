@@ -1,0 +1,11 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Set your password{% endblock %}
+{% block content %}
+<h1>{% if purpose == "setup" %}Set administrator password{% else %}Set your password{% endif %}</h1>
+<p>Choose a password to finish setting up your account.</p>
+<form method="post">
+  {% csrf_token %}
+  {% include "accounts/fields.html" %}
+  <button class="btn" type="submit">Set password</button>
+</form>
+{% endblock %}

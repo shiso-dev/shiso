@@ -1,0 +1,365 @@
+"""Operation read serializers: per-role fields, names and technical detail."""
+
+from functools import cached_property
+from typing import Any
+
+from django.db.models import OuterRef, Subquery
+from django.urls import reverse
+from drf_spectacular.utils import (
+    extend_schema_field,
+    inline_serializer,
+)
+from rest_framework import serializers
+
+from base.accounts import action_reasons
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.authority import (
+    AuthorityContext,
+    covers_targets,
+    visible_clients,
+    visible_environments,
+    visible_projects,
+)
+from base.accounts.scoping import authority_of
+from base.audit.redaction import scrub_document, scrub_secrets
+from fleet.agents import operation_recovery as recovery
+from fleet.agents.models import AgentTask, AgentTaskResult, Host
+from fleet.operations import approvals, decisions
+from fleet.operations.actions import ACTIONS
+from fleet.operations.models import Approval, Operation
+
+# `view_logs` is declared by `monitoring`, which depends on fleet, so fleet names it by key only.
+VIEW_LOGS = "view_logs"
+
+
+class OperationSerializer(ActionSerializer[Operation]):
+    plan_revision = serializers.IntegerField(source="latest_plan_revision", read_only=True)
+    status_url = serializers.SerializerMethodField()
+    targets = serializers.SerializerMethodField()
+    summary = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
+    requester = serializers.SerializerMethodField()
+
+    def get_title(self, obj: Operation) -> str:
+        names = [target["name"] for target in self.get_targets(obj) if "name" in target]
+        action = ACTIONS.get(obj.action_type)
+        return action.heading(names) if action else "Operation"
+
+    def get_summary(self, obj: Operation) -> str:
+        return f"{self.get_title(obj)}."
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationRequester",
+            fields={
+                "id": serializers.IntegerField(),
+                "display_name": serializers.CharField(),
+            },
+        )
+    )
+    def get_requester(self, obj: Operation) -> dict[str, Any]:
+        return {"id": obj.principal_id, "display_name": display_name(obj.principal)}
+
+    @cached_property
+    def production_targets(self) -> set[tuple[str, int]]:
+        ctx = authority_of(self.context["request"])
+        return {
+            (kind, pk)
+            for env, project, client in visible_environments(ctx)
+            .filter(kind="production")
+            .values_list("pk", "project_id", "client_id")
+            for kind, pk in (("environment", env), ("project", project), ("client", client))
+        }
+
+    @cached_property
+    def approval_authority(self) -> AuthorityContext:
+        return approvals.approval_context(self.context["request"].user)
+
+    def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
+        user = self.context["request"].user
+        # The row came from the scoped queryset, so the requester is in scope.
+        return actions(
+            approve=approvals.check_approve(self.approval_authority, obj),
+            reject=approvals.check_reject(self.approval_authority, obj),
+            revise=approvals.check_revise(user, obj, True),
+            cancel=decisions.check_cancel(user, obj, True),
+            fail=recovery.check_fail(self.authority, obj),
+            retry=recovery.check_retry(self.authority, obj),
+            reconcile=recovery.check_reconcile(self.authority, obj, self.blocked_operations),
+            delete=action_reasons.OPERATION_HISTORY,
+        )
+
+    @cached_property
+    def blocked_operations(self) -> set[Any]:
+        if not self.authority.is_administrator:
+            return set()
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        return recovery.operations_with_blocked_resources([obj.pk for obj in objects])
+
+    @cached_property
+    def target_names(self) -> dict[tuple[str, int], str]:
+        ctx = authority_of(self.context["request"])
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        targets = [target for obj in objects for target in obj.targets]
+        sources = {
+            "client": visible_clients(ctx),
+            "project": visible_projects(ctx),
+            "environment": visible_environments(ctx),
+            "host": Host.objects.all()
+            if ctx.holds("discover_hosts", "all")
+            else Host.objects.none(),
+        }
+        return {
+            (kind, pk): name
+            for kind, qs in sources.items()
+            for pk, name in qs.filter(
+                pk__in=[target["id"] for target in targets if target["type"] == kind]
+            ).values_list("pk", "name")
+        }
+
+    @cached_property
+    def environment_projects(self) -> dict[int, int]:
+        """The project of each environment target, so a link opens it inside its workspace."""
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        ids = [t["id"] for obj in objects for t in obj.targets if t["type"] == "environment"]
+        return dict(
+            visible_environments(authority_of(self.context["request"]))
+            .filter(pk__in=ids)
+            .values_list("pk", "project_id")
+        )
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationTargetRead",
+            fields={
+                "type": serializers.CharField(),
+                "id": serializers.IntegerField(),
+                "name": serializers.CharField(required=False),
+                "production": serializers.BooleanField(),
+                "project": serializers.IntegerField(required=False),
+            },
+            many=True,
+        )
+    )
+    def get_targets(self, obj: Operation) -> list[dict[str, Any]]:
+        return [
+            {
+                **target,
+                "production": (target["type"], target["id"]) in self.production_targets,
+                **(
+                    {"name": name}
+                    if (name := self.target_names.get((target["type"], target["id"]))) is not None
+                    else {}
+                ),
+                **(
+                    {"project": project}
+                    if target["type"] == "environment"
+                    and (project := self.environment_projects.get(target["id"])) is not None
+                    else {}
+                ),
+            }
+            for target in obj.targets
+        ]
+
+    class Meta:
+        model = Operation
+        fields = [
+            "id", "state", "action_type", "action_version", "targets", "plan_revision",
+            "status_url", "actions",
+            "created_at", "updated_at", "requester", "title", "summary",
+        ]  # fmt: skip
+
+    def get_status_url(self, obj: Operation) -> str:
+        return reverse("model-operations.operation-detail", args=[obj.pk])
+
+
+class ApprovalSerializer(serializers.ModelSerializer[Approval]):
+    approver = serializers.IntegerField(source="approver_id")
+    plan_revision = serializers.IntegerField(source="plan_revision.number")
+    valid = serializers.SerializerMethodField()  # judged live, not stored
+    approver_display_name = serializers.SerializerMethodField()
+
+    def get_approver_display_name(self, obj: Approval) -> str:
+        return display_name(obj.approver)
+
+    class Meta:
+        model = Approval
+        fields = [
+            "approver", "plan_revision", "approved_at", "expires_at", "invalidated_at",
+            "invalidation_reason", "valid",
+            "approver_display_name",
+        ]  # fmt: skip
+
+    def get_valid(self, obj: Approval) -> bool:
+        return approvals.approval_is_valid(obj)
+
+
+class OperationDetailSerializer(OperationSerializer):
+    """Detail view only: the live validity check costs queries per approval."""
+
+    approvals = ApprovalSerializer(many=True, read_only=True)
+    steps = serializers.SerializerMethodField()
+    result = serializers.SerializerMethodField()
+    latest_plan = serializers.SerializerMethodField()
+
+    blocked_resources = serializers.SerializerMethodField()
+    rejection_reason = serializers.SerializerMethodField()
+    has_blocked_resources = serializers.SerializerMethodField()
+
+    def get_has_blocked_resources(self, obj: Operation) -> bool:
+        return bool(self.get_blocked_resources(obj))
+
+    def get_rejection_reason(self, obj: Operation) -> str:
+        return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
+
+    def get_blocked_resources(self, obj: Operation) -> list[str]:
+        return recovery.blocked_resources(obj) if self.authority.is_administrator else []
+
+    @cached_property
+    def log_contexts(self) -> tuple[AuthorityContext, AuthorityContext]:
+        user = self.context["request"].user
+        full = AuthorityContext.for_user(user, VIEW_LOGS, frozenset({"all", "assigned"}))
+        sanitized = AuthorityContext.for_user(
+            user, VIEW_LOGS, frozenset({"all", "assigned", "sanitized"})
+        )
+        return full, sanitized
+
+    def log_level(self, obj: Operation) -> str:
+        full, sanitized = self.log_contexts
+        if covers_targets(full, obj.targets):
+            return "full"
+        return "sanitized" if covers_targets(sanitized, obj.targets) else "own"
+
+    def visible_fields(self) -> set[str]:
+        fields = super().visible_fields()
+        full, sanitized = self.log_contexts
+        if not (
+            full.is_administrator
+            or full.environment_ids
+            or full.granted_client_ids
+            or full.granted_project_ids
+        ):
+            fields -= {"result", "latest_plan"}
+        if not (
+            sanitized.is_administrator
+            or sanitized.environment_ids
+            or sanitized.granted_client_ids
+            or sanitized.granted_project_ids
+        ):
+            fields -= {"steps"}
+        return fields
+
+    def to_representation(self, instance: Operation) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        level = self.log_level(instance)
+        if level != "full":
+            data.pop("result", None)
+            data.pop("latest_plan", None)
+        if level == "own":
+            data.pop("steps", None)
+        return data
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_result(self, obj: Operation) -> Any:
+        return scrub_document(obj.result) if self.log_level(obj) == "full" else None
+
+    @extend_schema_field(
+        inline_serializer(
+            "LatestPlan",
+            fields={
+                "number": serializers.IntegerField(),
+                "digest": serializers.CharField(),
+                "created_at": serializers.DateTimeField(),
+                "content": serializers.JSONField(),
+            },
+            allow_null=True,
+        )
+    )
+    def get_latest_plan(self, obj: Operation) -> dict[str, Any] | None:
+        if self.log_level(obj) != "full":
+            return None
+        revision = obj.plan_revisions.order_by("-number").first()
+        if revision is None:
+            return None
+        return {
+            "number": revision.number,
+            "digest": revision.digest,
+            "created_at": revision.created_at,
+            "content": scrub_document(revision.content),
+        }
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationStep",
+            fields={
+                "id": serializers.UUIDField(),
+                "type": serializers.CharField(),
+                "state": serializers.CharField(),
+                "issued_at": serializers.DateTimeField(),
+                "finished_at": serializers.DateTimeField(allow_null=True),
+                "needs_attention": serializers.BooleanField(required=False),
+                "attention_reason": serializers.CharField(required=False, allow_blank=True),
+            },
+            many=True,
+        )
+    )
+    def get_steps(self, obj: Operation) -> list[dict[str, Any]]:
+        level = self.log_level(obj)
+        if level == "own":
+            return []
+        finished = (
+            AgentTaskResult.objects.filter(
+                task_id=OuterRef("pk"), state__in=["succeeded", "failed", "rejected"]
+            )
+            .order_by("-received_at")
+            .values("received_at")[:1]
+        )
+        return [
+            {
+                "id": str(task.pk),
+                "type": task.type,
+                "state": task.state,
+                "issued_at": task.issued_at,
+                "finished_at": task.finished_at,
+                **(
+                    {
+                        "needs_attention": task.needs_attention,
+                        "attention_reason": scrub_secrets(task.attention_reason),
+                    }
+                    if level == "full"
+                    else {}
+                ),
+            }
+            for task in AgentTask.objects.filter(operation=obj)
+            .annotate(finished_at=Subquery(finished))
+            .order_by("issued_at", "id")
+        ]
+
+    class Meta(OperationSerializer.Meta):
+        fields = [
+            *OperationSerializer.Meta.fields,
+            "approvals", "steps", "result", "latest_plan", "blocked_resources",
+            "rejection_reason", "has_blocked_resources",
+        ]  # fmt: skip
+
+
+def display_name(user: Any) -> str:
+    return str(user.get_full_name() or user.username)
+
+
+STATUS_WORDS = {
+    "requested": "Queued",
+    "planning": "Queued",
+    "queued": "Queued",
+    "running": "Running",
+    "verifying": "Running",
+    "waiting_for_approval": "Waiting for approval",
+    "needs_attention": "Needs attention",
+    "failed": "Failed",
+    "canceled": "Cancelled",
+    "rejected": "Rejected",
+    "succeeded": "Succeeded",
+}

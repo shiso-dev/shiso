@@ -1,0 +1,11 @@
+<odoo>
+  <!-- The system actor (decision 0170, AR50): scheduled work runs as this person. The password "!"
+       is not a valid hash, so it can never match; the record is archived so People does not list
+       it; the audit shows it as "System". -->
+  <record id="accounts_user_system" model="accounts.User">
+    <field name="username">shiso-system</field>
+    <field name="first_name">System</field>
+    <field name="password">!</field>
+    <field name="is_archived" eval="True"/>
+  </record>
+</odoo>

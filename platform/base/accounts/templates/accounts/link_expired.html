@@ -1,0 +1,6 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Link unavailable{% endblock %}
+{% block content %}
+<h1>{% if purpose == "invite" %}This invitation has expired{% else %}This setup link has expired{% endif %}</h1><p>This link may have expired or already been used. Ask the person who created it for a new link.</p>
+<a class="btn" href="{% url 'account_login' %}">Return to sign-in</a>
+{% endblock %}

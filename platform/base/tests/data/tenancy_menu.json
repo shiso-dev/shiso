@@ -1,0 +1,437 @@
+{
+ "administrator": {
+  "apps": [
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "attention",
+       "type": "client"
+      },
+      "key": "attention",
+      "label": "Attention",
+      "route": "/attention"
+     }
+    ],
+    "key": "attention",
+    "label": "Attention"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "child_routes": [
+        "/environments",
+        "/clients"
+       ],
+       "model": "tenancy.Project",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "card",
+        "list",
+        "workspace",
+        "form"
+       ]
+      },
+      "key": "projects",
+      "label": "Projects",
+      "route": "/projects"
+     }
+    ],
+    "key": "projects",
+    "label": "Projects"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "child_routes": [
+        "/resources"
+       ],
+       "model": "agents.Host",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "card",
+        "list",
+        "workspace",
+        "form"
+       ]
+      },
+      "key": "hosts",
+      "label": "Servers",
+      "route": "/hosts"
+     },
+     {
+      "action": {
+       "model": "discovery.Candidate",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "form"
+       ]
+      },
+      "key": "discovery",
+      "label": "Discovery",
+      "route": "/discovery"
+     }
+    ],
+    "key": "servers",
+    "label": "Servers"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "model": "operations.Operation",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "operations",
+      "label": "Operations",
+      "route": "/operations"
+     }
+    ],
+    "key": "operations",
+    "label": "Operations"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "model": "accounts.User",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "access",
+      "label": "People and access",
+      "route": "/access"
+     },
+     {
+      "action": {
+       "model": "accounts.Role",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "roles",
+      "label": "Roles",
+      "route": "/roles"
+     },
+     {
+      "action": {
+       "parameters": {},
+       "tag": "service_accounts",
+       "type": "client"
+      },
+      "key": "service-accounts",
+      "label": "Service accounts",
+      "route": "/service-accounts"
+     },
+     {
+      "action": {
+       "parameters": {},
+       "tag": "security",
+       "type": "client"
+      },
+      "key": "security",
+      "label": "Security",
+      "route": "/security"
+     }
+    ],
+    "key": "settings",
+    "label": "Settings"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "preferences",
+       "type": "client"
+      },
+      "key": "preferences",
+      "label": "Preferences",
+      "route": "/preferences"
+     }
+    ],
+    "key": "account",
+    "label": "Account"
+   }
+  ],
+  "hash": "82b2605569302b08ac4954a5a89f8853735f6a5859c00fd552534bde3bc76569",
+  "version": 2
+ },
+ "developer": {
+  "apps": [
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "attention",
+       "type": "client"
+      },
+      "key": "attention",
+      "label": "Attention",
+      "route": "/attention"
+     }
+    ],
+    "key": "attention",
+    "label": "Attention"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "child_routes": [
+        "/environments",
+        "/clients"
+       ],
+       "model": "tenancy.Project",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "card",
+        "list",
+        "workspace",
+        "form"
+       ]
+      },
+      "key": "projects",
+      "label": "Projects",
+      "route": "/projects"
+     }
+    ],
+    "key": "projects",
+    "label": "Projects"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "model": "operations.Operation",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "operations",
+      "label": "Operations",
+      "route": "/operations"
+     }
+    ],
+    "key": "operations",
+    "label": "Operations"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "preferences",
+       "type": "client"
+      },
+      "key": "preferences",
+      "label": "Preferences",
+      "route": "/preferences"
+     }
+    ],
+    "key": "account",
+    "label": "Account"
+   }
+  ],
+  "hash": "1a47e0e65a33804721c8256598d6df349fddfb7aa4784b8fa85dc6d46dccb4c1",
+  "version": 2
+ },
+ "functional_consultant": {
+  "apps": [
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "attention",
+       "type": "client"
+      },
+      "key": "attention",
+      "label": "Attention",
+      "route": "/attention"
+     }
+    ],
+    "key": "attention",
+    "label": "Attention"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "child_routes": [
+        "/environments",
+        "/clients"
+       ],
+       "model": "tenancy.Project",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "card",
+        "list",
+        "workspace",
+        "form"
+       ]
+      },
+      "key": "projects",
+      "label": "Projects",
+      "route": "/projects"
+     }
+    ],
+    "key": "projects",
+    "label": "Projects"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "model": "operations.Operation",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "operations",
+      "label": "Operations",
+      "route": "/operations"
+     }
+    ],
+    "key": "operations",
+    "label": "Operations"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "preferences",
+       "type": "client"
+      },
+      "key": "preferences",
+      "label": "Preferences",
+      "route": "/preferences"
+     }
+    ],
+    "key": "account",
+    "label": "Account"
+   }
+  ],
+  "hash": "1a47e0e65a33804721c8256598d6df349fddfb7aa4784b8fa85dc6d46dccb4c1",
+  "version": 2
+ },
+ "mixed": {
+  "apps": [
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "attention",
+       "type": "client"
+      },
+      "key": "attention",
+      "label": "Attention",
+      "route": "/attention"
+     }
+    ],
+    "key": "attention",
+    "label": "Attention"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "child_routes": [
+        "/environments",
+        "/clients"
+       ],
+       "model": "tenancy.Project",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "card",
+        "list",
+        "workspace",
+        "form"
+       ]
+      },
+      "key": "projects",
+      "label": "Projects",
+      "route": "/projects"
+     }
+    ],
+    "key": "projects",
+    "label": "Projects"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "model": "operations.Operation",
+       "parameters": {},
+       "type": "window",
+       "views": [
+        "list",
+        "card",
+        "form"
+       ]
+      },
+      "key": "operations",
+      "label": "Operations",
+      "route": "/operations"
+     }
+    ],
+    "key": "operations",
+    "label": "Operations"
+   },
+   {
+    "items": [
+     {
+      "action": {
+       "parameters": {},
+       "tag": "preferences",
+       "type": "client"
+      },
+      "key": "preferences",
+      "label": "Preferences",
+      "route": "/preferences"
+     }
+    ],
+    "key": "account",
+    "label": "Account"
+   }
+  ],
+  "hash": "1a47e0e65a33804721c8256598d6df349fddfb7aa4784b8fa85dc6d46dccb4c1",
+  "version": 2
+ }
+}

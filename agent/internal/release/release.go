@@ -1,0 +1,220 @@
+// Package release verifies agent releases (decisions 0024 and 0033): a manifest signed with the
+// release key, and the files it names. The agent uses it to decide whether to stage an update;
+// the root updater uses it again, on its own copy of the files, before it swaps anything.
+//
+// The signature is Ed25519 over the raw bytes of manifest.json, never over a re-serialised form.
+// manifest.json.sig is the standard Base64 of the 64-byte signature, with or without a newline.
+package release
+
+import (
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// PublicKey is the release public key: the standard Base64 of the 32 raw bytes, optionally
+// followed by a comma and a second, offline spare key (REL-12: a release signed by either is
+// accepted, so the current key can be rotated out without stranding the fleet). Builds made by
+// `manage.py build_agent_dist` set it from agent/release-key.pub with
+// -ldflags "-X github.com/shiso-dev/shiso/agent/internal/release.PublicKey=..." (a test key
+// for dev and test builds). The default is not Base64, so a build that nobody gave a key never
+// updates: it fails closed.
+var PublicKey = "UNSET-PLACEHOLDER-NOT-A-KEY"
+
+// The files of a release, as the platform serves them under /agent/v1/dist/.
+const (
+	AgentFile     = "shiso-agent-linux-amd64" // the amd64 names; BinaryFiles gives those of any host
+	HelperFile    = "shiso-agent-helper-linux-amd64"
+	ManifestFile  = "manifest.json"
+	SignatureFile = "manifest.json.sig"
+
+	MaxManifestBytes  = 64 << 10
+	MaxSignatureBytes = 4 << 10
+	MaxBinaryBytes    = 128 << 20
+)
+
+// BinaryFiles are the two programs a release replaces together on goos/goarch, in install order.
+// A release names the files of every architecture it was built for; a host needs only its own.
+func BinaryFiles(goos, goarch string) []string {
+	return []string{"shiso-agent-" + goos + "-" + goarch, "shiso-agent-helper-" + goos + "-" + goarch}
+}
+
+// IsHelperFile says whether name is the helper binary of some architecture.
+func IsHelperFile(name string) bool { return strings.HasPrefix(name, "shiso-agent-helper-") }
+
+// Refusal is why a release was not accepted. Code is stable text for logs and last-update.json.
+type Refusal struct{ Code, Msg string }
+
+func (r *Refusal) Error() string { return r.Code + ": " + r.Msg }
+
+var (
+	ErrNoKey         = &Refusal{"no_release_key", "no valid release public key is compiled into this build"}
+	ErrBadSignature  = &Refusal{"bad_signature", "the manifest signature does not verify"}
+	ErrBadManifest   = &Refusal{"bad_manifest", "the manifest is not valid"}
+	ErrNotNewer      = &Refusal{"not_newer", "the release is not newer than the installed version"}
+	ErrWrongPlatform = &Refusal{"wrong_platform", "the release is for another os or architecture"}
+	ErrFileMismatch  = &Refusal{"file_mismatch", "a file does not match the manifest"}
+)
+
+// CodeOf is the refusal code of err, or "error" when it is not a Refusal.
+func CodeOf(err error) string {
+	var r *Refusal
+	if errors.As(err, &r) {
+		return r.Code
+	}
+	return "error"
+}
+
+func refuse(base *Refusal, format string, args ...any) error {
+	return fmt.Errorf("%w (%s)", base, fmt.Sprintf(format, args...))
+}
+
+// Key decodes the current (first) key of PublicKey; see ParseKey.
+func Key() (ed25519.PublicKey, error) {
+	keys, err := Keys()
+	if err != nil {
+		return nil, err
+	}
+	return keys[0], nil
+}
+
+// Keys decodes PublicKey; see ParseKeys.
+func Keys() ([]ed25519.PublicKey, error) { return ParseKeys(PublicKey) }
+
+// ParseKeys accepts one key, or two separated by a comma (the current key, then the spare). Three
+// keys, an empty place or a bad key anywhere is ErrNoKey.
+func ParseKeys(text string) ([]ed25519.PublicKey, error) {
+	parts := strings.Split(text, ",")
+	if len(parts) > 2 {
+		return nil, ErrNoKey
+	}
+	keys := make([]ed25519.PublicKey, 0, 2)
+	for _, part := range parts {
+		k, err := ParseKey(part)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, nil
+}
+
+// ParseKey accepts exactly 32 bytes of standard Base64. Anything else is ErrNoKey, and so is the
+// all-zero key (a low-order point, for which signatures can be forged).
+func ParseKey(text string) (ed25519.PublicKey, error) {
+	raw, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(text))
+	if err != nil || len(raw) != ed25519.PublicKeySize {
+		return nil, ErrNoKey
+	}
+	zero := true
+	for _, b := range raw {
+		zero = zero && b == 0
+	}
+	if zero {
+		return nil, ErrNoKey
+	}
+	return ed25519.PublicKey(raw), nil
+}
+
+// FileEntry is one file of the manifest.
+type FileEntry struct {
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
+// Manifest is manifest.json. Parse it only from bytes whose signature has been verified.
+type Manifest struct {
+	Version string               `json:"version"`
+	OS      string               `json:"os"`
+	Arch    string               `json:"arch"` // set by old single-architecture releases only
+	Files   map[string]FileEntry `json:"files"`
+}
+
+var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// VerifyBundle checks the signature over manifestRaw with key, parses the manifest, and requires
+// it to be for goos/goarch and strictly newer than installed. It does not look at the binaries.
+func VerifyBundle(manifestRaw, sig []byte, key ed25519.PublicKey, installed, goos, goarch string) (Manifest, error) {
+	return VerifyBundleKeys(manifestRaw, sig, []ed25519.PublicKey{key}, installed, goos, goarch)
+}
+
+// VerifyBundleKeys is VerifyBundle for a release signed by any one of keys (the current and the
+// spare). A key that is nil or not 32 bytes counts as no key.
+func VerifyBundleKeys(manifestRaw, sig []byte, keys []ed25519.PublicKey, installed, goos, goarch string) (Manifest, error) {
+	keys = slices.DeleteFunc(slices.Clone(keys), func(k ed25519.PublicKey) bool { return len(k) != ed25519.PublicKeySize })
+	if len(keys) == 0 {
+		return Manifest{}, ErrNoKey
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(string(sig)))
+	if err != nil || len(raw) != ed25519.SignatureSize ||
+		!slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool { return ed25519.Verify(k, manifestRaw, raw) }) {
+		return Manifest{}, ErrBadSignature
+	}
+	var m Manifest
+	if err := json.Unmarshal(manifestRaw, &m); err != nil {
+		return Manifest{}, refuse(ErrBadManifest, "%v", err)
+	}
+	next, err := ParseVersion(m.Version)
+	if err != nil {
+		return Manifest{}, refuse(ErrBadManifest, "%v", err)
+	}
+	if len(m.Files) == 0 {
+		return Manifest{}, refuse(ErrBadManifest, "no files")
+	}
+	names := BinaryFiles(goos, goarch)
+	_, hasAgent := m.Files[names[0]]
+	_, hasHelper := m.Files[names[1]]
+	if !hasAgent && !hasHelper {
+		return Manifest{}, refuse(ErrWrongPlatform, "the release has no files for %s/%s", goos, goarch)
+	}
+	for _, name := range names {
+		e, ok := m.Files[name]
+		if !ok || !sha256Re.MatchString(e.SHA256) || e.Size <= 0 || e.Size > MaxBinaryBytes {
+			return Manifest{}, refuse(ErrBadManifest, "no valid entry for %s", name)
+		}
+	}
+	if m.OS != goos || (m.Arch != "" && m.Arch != goarch) {
+		return Manifest{}, refuse(ErrWrongPlatform, "release %s/%s, this host %s/%s", m.OS, m.Arch, goos, goarch)
+	}
+	cur, err := ParseVersion(installed)
+	if err != nil {
+		return Manifest{}, refuse(ErrNotNewer, "the installed version %q is not a version: %v", installed, err)
+	}
+	if next.Compare(cur) <= 0 {
+		return Manifest{}, refuse(ErrNotNewer, "release %s, installed %s", m.Version, installed)
+	}
+	return m, nil
+}
+
+// Digest reads r (at most limit bytes; more is an error) and returns its SHA-256 and length.
+func Digest(r io.Reader, limit int64) (string, int64, error) {
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(r, limit+1))
+	if err != nil {
+		return "", n, err
+	}
+	if n > limit {
+		return "", n, refuse(ErrFileMismatch, "more than %d bytes", limit)
+	}
+	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+// CheckFile compares what Digest returned for the file called name with the manifest.
+func (m Manifest) CheckFile(name, sum string, size int64) error {
+	e, ok := m.Files[name]
+	if !ok {
+		return refuse(ErrFileMismatch, "%s is not in the manifest", name)
+	}
+	if size != e.Size || sum != e.SHA256 {
+		return refuse(ErrFileMismatch, "%s has %d bytes and SHA-256 %s", name, size, sum)
+	}
+	return nil
+}

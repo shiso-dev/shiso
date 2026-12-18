@@ -1,0 +1,572 @@
+:global(*) {
+  box-sizing: border-box;
+}
+/* Keep room for the page scrollbar on every page, so a long page and a short one give the top bar
+   the same width and nothing in it moves. Not on phones, where 15 px would come out of a 320 px
+   title. */
+@media (min-width: 40rem) {
+  :global(html) {
+    scrollbar-gutter: stable;
+  }
+}
+:global(body) {
+  margin: 0;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: var(--text-body)/var(--line-height) var(--font-sans);
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+  /* Feature 15: figures line up everywhere (numeric cells, counts, pagers, times, sizes). */
+  font-variant-numeric: tabular-nums;
+}
+/* Feature 16: headlines break evenly, paragraphs avoid a lone last word. */
+:global(h1),
+:global(h2),
+:global(h3) {
+  text-wrap: balance;
+}
+:global(p) {
+  text-wrap: pretty;
+}
+/* Feature 11: animations are CSS only, so they reverse where they are and never block input;
+   with reduced motion every one of them is as good as instant. */
+@media (prefers-reduced-motion: reduce) {
+  :global(*),
+  :global(*)::before,
+  :global(*)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:global(a) {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+:global(button),
+:global(input) {
+  font: inherit;
+}
+:global(:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+:global(::selection) {
+  background: var(--accent-subtle);
+  color: var(--text);
+}
+.shell {
+  min-block-size: 100dvh;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--topbar-height);
+  padding: var(--space-1) max(var(--page-gutter), var(--safe-right))
+    var(--space-1) max(var(--page-gutter), var(--safe-left));
+  padding-block-start: max(var(--space-1), var(--safe-top));
+  box-shadow: var(--shadow-card);
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-bar);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+/* The wordmark's minimum size is 24px tall; below that its letters run together. */
+.brand img {
+  display: block;
+  block-size: var(--space-6);
+  inline-size: auto;
+}
+.topMenu {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+.navLink svg {
+  flex: none;
+}
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  background: transparent;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.navLink:hover {
+  background: var(--surface-hover);
+}
+.navLink[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 var(--line-width) var(--border);
+}
+.count {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  font-size: var(--text-12);
+}
+.search {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: var(--search-width);
+  margin-inline-start: auto;
+}
+.search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-12) var(--space-1) var(--space-3);
+  font-size: var(--text-input);
+  color: var(--text);
+  background: var(--surface-sunken);
+  caret-color: var(--accent);
+}
+.search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.search input:focus-visible {
+  outline: none;
+  background: var(--surface-selected);
+}
+.searchHint {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  pointer-events: none;
+}
+.userButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: var(--account-width);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-sunken);
+  color: var(--text);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.userButton[aria-current="page"] {
+  color: var(--accent);
+  background: var(--surface-selected);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  flex: none;
+}
+.userName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.userButton svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  stroke: currentColor;
+  fill: none;
+  flex: none;
+}
+.content {
+  min-inline-size: 0;
+  padding: var(--space-6) var(--page-gutter);
+}
+.content:focus {
+  outline: none;
+}
+/* Decision 0119: the Odoo-style control panel. A record has two rows, a list has its title row. */
+.controlPanel {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+  min-inline-size: 0;
+}
+.panelTop,
+.panelBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+}
+.panelTop > *,
+.panelBottom > * {
+  flex: none;
+}
+.panelTop > div:empty,
+.panelBottom > div:empty {
+  display: none;
+}
+.panelBottom:not(:has(> :not(:empty))) {
+  display: none;
+}
+.panelTop > .crumbs {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.recordSave {
+  display: flex;
+  align-items: center;
+}
+.panelTop > .recordPager {
+  margin-inline-start: auto;
+}
+.panelBottom > .recordButtons {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.panelBottom > .recordTracker {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+/* Two lines exactly as tall as the New button: parent crumbs above, the record name below. */
+.crumbs {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, auto) auto;
+  column-gap: var(--space-2);
+  block-size: var(--control-height);
+  line-height: var(--line-height-compact);
+  min-inline-size: 0;
+}
+.parents {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-13);
+  min-inline-size: 0;
+}
+.parents li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.parents li > svg {
+  flex: none;
+  color: var(--text-faint);
+}
+.parents a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: var(--breadcrumb-width);
+}
+/* The gear sits beside the two lines, not under a crumb: its tap box would overlap the small
+   crumb link and fail the 24px target-size rule. */
+.current {
+  display: contents;
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+}
+.current [aria-current] {
+  grid-column: 1;
+  grid-row: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: var(--breadcrumb-width);
+}
+.crumbActions {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+/* The gear keeps its tap size and overflows the two lines evenly. */
+.current button {
+  flex: none;
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  margin: 0;
+  padding: 0;
+}
+/* A folded list keeps its parent crumbs as small links above the title row. */
+.titleParents {
+  min-inline-size: 0;
+}
+.titleParents .parents a {
+  line-height: var(--space-6);
+}
+.pageTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+}
+.titleButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+.titleButtons:empty {
+  display: none;
+}
+/* Search, pager and view switch share the title row; below the basis they wrap to a line. */
+.crumbTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--tracking-heading);
+  overflow-wrap: anywhere;
+}
+.searchPopover {
+  background: var(--surface-raised);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+  max-inline-size: calc(100vw - var(--space-8));
+}
+.searchPopover {
+  inline-size: max(var(--trigger-width), var(--search-popup-width));
+}
+.searchResults {
+  padding: var(--space-3);
+  overflow: auto;
+  max-block-size: inherit;
+}
+.searchResults h2 {
+  font-size: var(--text-16);
+  margin-block: 0 var(--space-2);
+}
+.searchResults h3 {
+  font-size: var(--text-12);
+  color: var(--text-muted);
+  margin: var(--space-3) var(--space-2) var(--space-1);
+}
+.searchHit {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--control-height);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.searchHit[aria-selected="true"] {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.searchHit small {
+  color: var(--text-muted);
+}
+.pinRow {
+  margin-block-start: var(--space-3);
+}
+.srOnly {
+  position: absolute;
+  inline-size: var(--line-width);
+  block-size: var(--line-width);
+  padding: 0;
+  margin: calc(-1 * var(--line-width));
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  inset-inline-start: var(--space-2);
+  inset-block-start: var(--space-2);
+  transform: translateY(-200%);
+  padding: var(--space-2);
+  background: var(--surface);
+  z-index: var(--layer-overlay);
+}
+.skip:focus {
+  transform: none;
+}
+/* The page the View Transition (transitions.css) fades in; the shell is outside it. */
+.pageBody {
+  view-transition-name: page;
+}
+@media (max-width: 60rem) {
+  .userName,
+  .searchHint {
+    display: none;
+  }
+}
+@media (max-width: 45rem) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) max(var(--space-3), var(--safe-right))
+      var(--space-2) max(var(--space-3), var(--safe-left));
+    padding-block-start: max(var(--space-2), var(--safe-top));
+  }
+  .topMenu {
+    margin-inline-start: auto;
+    font-size: var(--text-13);
+  }
+  .navLink {
+    padding-inline: var(--space-2);
+  }
+  .desktopOnly {
+    display: none;
+  }
+  .search {
+    order: 3;
+    flex-basis: 100%;
+    max-inline-size: none;
+    margin: 0;
+  }
+  .search input {
+    padding-inline-end: var(--space-3);
+  }
+  .content {
+    padding-block: var(--space-4);
+  }
+  .crumbs {
+    block-size: auto;
+    min-block-size: var(--control-height);
+    grid-template-rows: auto auto;
+    line-height: var(--line-height);
+  }
+  .parents a {
+    line-height: var(--space-6);
+    max-inline-size: var(--breadcrumb-phone-width);
+  }
+  .current [aria-current] {
+    max-inline-size: var(--breadcrumb-phone-width);
+  }
+  .current button {
+    min-inline-size: var(--control-height);
+    min-block-size: var(--control-height);
+  }
+  .panelBottom > .recordTracker {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 22rem) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .userButton {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .topMenu {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-inline-start: 0;
+  }
+  .search {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+/* The wordmark has a white twin for the dark theme (the mock's shiso-wordmark-white.svg). */
+.brand .wordmarkDark {
+  display: none;
+}
+:global([data-theme="dark"]) .brand .wordmarkLight {
+  display: none;
+}
+:global([data-theme="dark"]) .brand .wordmarkDark {
+  display: block;
+}
+/* The one connection banner, under the top bar, in the warning colours. */
+.connection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) max(var(--page-gutter), var(--safe-right))
+    var(--space-2) max(var(--page-gutter), var(--safe-left));
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-block-end: 1px solid var(--border);
+}
+.connection p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+.connection svg {
+  flex: none;
+}
+/* The theme button (mock-b "Switch theme"): a ghost square beside the account menu. */
+.themeButton {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+.themeButton[data-hovered] {
+  background: var(--surface-hover);
+}
+.themeButton[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+.themeButton svg {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+}
+@media (max-width: 22rem) {
+  .themeButton {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+/* A record's control panel ends where its sheet ends (`--sheet-max`), so the pager and the step
+   tracker line up with the sheet's right edge; a list's panel keeps the full width. */
+.controlPanel:has(> .panelTop) {
+  max-inline-size: var(--sheet-max);
+}

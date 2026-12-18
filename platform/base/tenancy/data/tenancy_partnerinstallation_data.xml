@@ -1,0 +1,9 @@
+<odoo>
+  <!-- The one installation row; its id names every workflow. Administrators edit its timeouts. -->
+  <data noupdate="1">
+    <record id="tenancy_partnerinstallation_singleton" model="tenancy.PartnerInstallation">
+      <field name="singleton">1</field>
+      <field name="name">SHISO</field>
+    </record>
+  </data>
+</odoo>

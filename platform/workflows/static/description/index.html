@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>workflows</title>
+</head>
+<body>
+<h1>workflows</h1>
+<p>The Temporal workflows and activities that run operations, discovery scans and sweeps. It is the only module that may use <code>temporalio</code>, together with the dispatcher in <code>fleet</code>.</p>
+<h2>Django apps</h2>
+<p>This module is one app, <code>workflows</code>.</p>
+<h2>Depends on</h2>
+<ul>
+<li><code>base</code></li>
+<li><code>fleet</code></li>
+<li><code>discovery</code></li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><code>SHISO_TEMPORAL_ADDRESS</code> and <code>SHISO_TEMPORAL_NAMESPACE</code>: the Temporal server.</li>
+<li><code>SHISO_TASK_QUEUE</code>: the task queue the worker listens on.</li>
+</ul>
+</body>
+</html>

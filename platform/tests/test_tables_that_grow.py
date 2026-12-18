@@ -1,0 +1,445 @@
+"""Decision 0170, point 10.4: every table that grows with use has a retention period and a
+scheduled prune. Each table of every loaded module is in one of two lists below; a new table is in
+neither, so this fails until its author says which and, for a growing one, names the prune.
+
+Then, for every growing table (R4): a row older than its retention is pruned, whatever its state,
+unless a documented hold applies; a held row, and a younger row, are kept."""
+
+import uuid
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.apps import apps
+from django.conf import settings
+from django.contrib.sessions.models import Session
+from django.core.management import call_command
+from django.db import connection
+from django.db.models import Model, QuerySet
+from django.utils import timezone
+
+from base import scheduling
+from base.accounts.models import (
+    AccountToken,
+    ApiToken,
+    IdempotencyRecord,
+    TrustedBrowser,
+    User,
+)
+from base.accounts.services import system_actor
+from base.audit.models import AuditEvent, ServerError
+from base.configuration.values import settings_value
+from base.tests.authority_helpers import make_user
+from discovery.models import Scan
+from discovery.tests.test_prune_rescans import history, resource
+from fleet.agents import protocol
+from fleet.agents.models import AgentNonce, AgentTask, AgentTaskResult
+from fleet.operations.models import (
+    Approval,
+    Operation,
+    OperationTarget,
+    OutboxEvent,
+    PlanRevision,
+    ResourceLease,
+)
+from fleet.tests.agents_helpers import make_agent
+
+# table -> (prune command, the setting that holds its retention, or "fixed" with the reason)
+GROWS: dict[str, tuple[str, str]] = {
+    "accounts_idempotencyrecord": ("prune_idempotency_keys", "fixed: 24 hours (decision 0133)"),
+    "django_session": ("prune_sessions", "fixed: each row's own expiry"),
+    "audit_servererror": ("prune_server_errors", "base.error_retention_days"),
+    "audit_auditevent": ("prune_audit_events", "base.audit_retention_days"),
+    "agents_agentnonce": ("prune_agent_nonces", "fixed: protocol.NONCE_RETENTION_SECONDS"),
+    "agents_agenttask": ("prune_operations", "fleet.operation_retention_days"),
+    "agents_agenttaskresult": ("prune_task_outputs", "fleet.task_output_retention_days"),
+    "operations_operation": ("prune_operations", "fleet.operation_retention_days"),
+    "operations_operationtarget": ("prune_operations", "fleet.operation_retention_days"),
+    "operations_planrevision": ("prune_operations", "fleet.operation_retention_days"),
+    "operations_outboxevent": ("prune_operations", "fleet.operation_retention_days"),
+    "operations_resourcelease": ("prune_operations", "fleet.operation_retention_days"),
+    "operations_approval": ("prune_operations", "fleet.operation_retention_days"),
+    "discovery_scan": ("prune_rescans", "base.rescan_retention_days"),
+    # BASE-18: a token row is kept for the retention period after it is used, revoked or expires.
+    "accounts_accounttoken": ("prune_account_tokens", "base.token_retention_days"),
+    "accounts_apitoken": ("prune_api_tokens", "base.token_retention_days"),
+    "accounts_trustedbrowser": ("prune_trusted_browsers", "fixed: each row's own expiry"),
+}
+
+# Tables whose size follows what people configure (clients, servers, roles, views), not use; one
+# row per thing that exists. A growing table does not belong here.
+BOUNDED = {
+    "account_emailaddress", "account_emailconfirmation",
+    "accounts_columnpreference", "accounts_externalid", "accounts_grant",
+    "accounts_interfacepreference", "accounts_navigationentry", "accounts_personcapability",
+    "accounts_role", "accounts_rolecapability", "accounts_savedfilter",
+    "accounts_user", "agents_agent", "agents_enrollmenttoken", "agents_host",
+    "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
+    "discovery_driftproposal",
+    "discovery_relation", "discovery_resource", "django_content_type", "mfa_authenticator",
+    "modules_module", "operations_resourcefence", "tenancy_client", "tenancy_clientcontact",
+    "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
+    "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
+}  # fmt: skip
+
+# MW-19: tables no model owns (the cache table, Django's bookkeeping). A new one is noticed only
+# because the test reads the database, not the models.
+RAW_BOUNDED = {"shiso_cache", "django_migrations"}
+
+# BASE-18: a table with an `expires_at` field cannot be BOUNDED, unless its expired rows are the
+# record of something. Each exception says why.
+KEPT_AFTER_EXPIRY = {
+    "accounts_grant": "an expired grant stays as the record of who could do what",
+    "agents_enrollmenttoken": "one row per enrolled host; follows the number of hosts",
+}
+
+
+def tables() -> set[str]:
+    return {m._meta.db_table for m in apps.get_models(include_auto_created=True)}
+
+
+def database_tables() -> set[str]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+        )
+        return {name for (name,) in cursor.fetchall()}
+
+
+def test_every_table_is_either_growing_with_a_prune_or_bounded():
+    unsorted = tables() - set(GROWS) - BOUNDED
+    assert unsorted == set(), (
+        f"{sorted(unsorted)}: add each to GROWS with its prune command and retention setting, "
+        "or to BOUNDED if its size follows configuration, not use"
+    )
+    assert not set(GROWS) & BOUNDED
+    assert (set(GROWS) | BOUNDED) - tables() == set(), "a listed table no longer exists"
+
+
+@pytest.mark.django_db
+def test_no_table_in_the_database_is_unlisted_raw_ones_included():
+    assert database_tables() - tables() - RAW_BOUNDED == set(), "a table no model owns"
+
+
+def test_a_table_with_an_expiry_is_not_bounded_unless_its_expired_rows_are_a_record():
+    expiring = {
+        m._meta.db_table
+        for m in apps.get_models()
+        if "expires_at" in {f.name for f in m._meta.fields}
+    }
+    wrong = (expiring & BOUNDED) - set(KEPT_AFTER_EXPIRY)
+    assert wrong == set(), f"{sorted(wrong)}: expired rows pile up; add to GROWS with a prune"
+    assert set(KEPT_AFTER_EXPIRY) <= BOUNDED
+
+
+def test_a_prune_command_lives_in_the_module_that_owns_the_table_or_one_it_depends_on():
+    """FL-04, D11, MW-20: a lower module's retention must not need a higher module."""
+    modules = {m.name: m for m in settings.SHISO_MODULES}
+
+    def owner(app_name: str) -> str:
+        return next(m.name for m in modules.values() if app_name in m.apps)
+
+    def reach(name: str) -> set[str]:
+        seen: set[str] = set()
+        todo = [name]
+        while todo:
+            here = todo.pop()
+            if here not in seen:
+                seen.add(here)
+                todo += modules[here].manifest.get("depends", [])
+        return seen
+
+    table_module = {
+        m._meta.db_table: owner(m._meta.app_config.name)
+        for m in apps.get_models(include_auto_created=True)
+        if any(m._meta.app_config.name in mod.apps for mod in modules.values())
+    }
+    command_module = {j.command: j.owner_module for j in scheduling.prune_jobs()}
+    wrong = [
+        f"{table}: {command} is in {command_module[command]}, the table in {table_module[table]}"
+        for table, (command, _) in GROWS.items()
+        if command in command_module
+        and table in table_module
+        and command_module[command] not in reach(table_module[table])
+    ]
+    assert wrong == []
+
+
+def test_the_database_privilege_check_is_written_once():
+    """MW-08: a prune that needs a privilege asks `require_privilege` in `base/retention.py`."""
+    root = Path(__file__).resolve().parents[1]
+    found = [
+        str(p.relative_to(root))
+        for p in root.rglob("*.py")
+        if "tests" not in p.parts
+        and p != root / "base" / "retention.py"
+        and "has_table_privilege" in p.read_text("utf-8")
+    ]
+    assert found == []
+
+
+@pytest.mark.django_db
+def test_every_growing_table_has_a_scheduled_prune_and_a_retention_period():
+    scheduled = {job.command for job in scheduling.prune_jobs()}
+    for table, (command, retention) in GROWS.items():
+        assert command in scheduled, f"{table}: {command} is not scheduled"
+        assert retention.startswith("fixed:") or int(settings_value(retention)) >= 1, (
+            table,
+            retention,
+        )
+
+
+@pytest.mark.django_db
+def test_the_retention_periods_the_owner_chose():
+    assert settings_value("base.audit_retention_days") == 365
+    assert settings_value("fleet.operation_retention_days") == 365
+    assert settings_value("fleet.task_output_retention_days") == 90
+
+
+def test_no_log_line_is_stored_in_any_table():
+    """Decision 0170, point 10.1: logs are read from the server and never stored. No model has a
+    field meant for log text."""
+    names = {"log", "logs", "log_line", "log_lines", "log_text", "stdout", "stderr"}
+    for model in apps.get_models():
+        fields = {f.name for f in model._meta.get_fields()}
+        assert not fields & names, (model._meta.label, fields & names)
+
+
+# ---- R4: every growing table, an old row goes whatever its state, unless a hold applies ----
+
+# Run every few minutes or hourly on rows that simply expire: no audit row each time.
+NO_AUDIT_ROW = {
+    "prune_agent_nonces", "prune_sessions", "prune_idempotency_keys", "prune_trusted_browsers",
+}  # fmt: skip
+FIXED_AGES = {  # table -> (old, fresh): how long ago the row was written, or expired
+    "accounts_idempotencyrecord": (timedelta(hours=25), timedelta(hours=23)),
+    "django_session": (timedelta(hours=1), -timedelta(hours=1)),
+    "agents_agentnonce": (
+        timedelta(seconds=protocol.NONCE_RETENTION_SECONDS + 60),
+        timedelta(seconds=1),
+    ),
+    "accounts_trustedbrowser": (timedelta(hours=1), -timedelta(hours=1)),
+}
+OLD_OPERATION = {"operations": 366, "rescans": 31}  # days; the retentions are 365 and 30
+KINDS = {"operations": ("prune_operations", "op-{}"), "rescans": ("prune_rescans", "rescan:{}")}
+
+
+def ago(age: timedelta):
+    return timezone.now() - age
+
+
+def op_family(op: Operation) -> dict[str, QuerySet[Any]]:
+    return {
+        "operations_operation": Operation.objects.filter(pk=op.pk),
+        "operations_operationtarget": OperationTarget.objects.filter(operation=op),
+        "operations_planrevision": PlanRevision.objects.filter(operation=op),
+        "operations_approval": Approval.objects.filter(operation=op),
+        "operations_outboxevent": OutboxEvent.objects.filter(operation=op),
+        "operations_resourcelease": ResourceLease.objects.filter(operation=op),
+        "agents_agenttask": AgentTask.objects.filter(operation=op),
+        "agents_agenttaskresult": AgentTaskResult.objects.filter(task__operation=op),
+        "discovery_scan": Scan.objects.filter(operation=op),
+    }
+
+
+def seed_operation(table: str):
+    """A finished operation with a row in every table that hangs off one; returns `table`'s rows."""
+
+    def seed(age: timedelta) -> QuerySet[Any]:
+        host = make_agent()[0].host
+        key = f"rescan:{uuid.uuid4().hex}" if table == "discovery_scan" else uuid.uuid4().hex
+        op, _ = history(host, key=key, age=age.days)
+        if not key.startswith("rescan:"):  # a re-scan has none; one would keep it
+            Approval.objects.create(
+                operation=op,
+                plan_revision=op.plan_revisions.get(),
+                approver=op.principal,
+                plan_digest="d",
+            )
+        if table == "agents_agenttaskresult":  # only its output goes, at the result's own age
+            Operation.objects.filter(pk=op.pk).update(updated_at=timezone.now())
+            rows = AgentTaskResult.objects.filter(task__operation=op)
+            rows.update(output={"stdout": "x"}, received_at=ago(age))
+            return rows
+        return op_family(op)[table]
+
+    return seed
+
+
+def user() -> User:
+    return make_user(f"t{uuid.uuid4().hex[:8]}")
+
+
+def idempotency_record(age: timedelta) -> QuerySet[Any]:
+    row = IdempotencyRecord.objects.create(user=user(), key=uuid.uuid4().hex, request_hash="x")
+    IdempotencyRecord.objects.filter(pk=row.pk).update(created_at=ago(age))
+    return IdempotencyRecord.objects.filter(pk=row.pk)
+
+
+def api_token(age: timedelta) -> QuerySet[Any]:
+    who = user()
+    row = ApiToken.objects.create(
+        service_account=who, created_by=who, prefix=uuid.uuid4().hex[:8],
+        token_hash=uuid.uuid4().hex, expires_at=ago(age),
+    )  # fmt: skip
+    return ApiToken.objects.filter(pk=row.pk)
+
+
+def one(model: type[Model], **fields: Any) -> QuerySet[Any]:
+    return model._default_manager.filter(pk=model._default_manager.create(**fields).pk)
+
+
+SEEDERS = {
+    "accounts_idempotencyrecord": idempotency_record,
+    "django_session": lambda age: one(
+        Session, session_key=uuid.uuid4().hex, session_data="", expire_date=ago(age)
+    ),
+    "audit_servererror": lambda age: one(
+        ServerError,
+        error_id=uuid.uuid4().hex,
+        occurred_at=ago(age),
+        method="GET",
+        path="/",
+        version="v",
+        exception_type="E",
+        message="m",
+        traceback="t",
+    ),  # fmt: skip
+    "audit_auditevent": lambda age: one(AuditEvent, occurred_at=ago(age), action="test.old"),
+    "agents_agentnonce": lambda age: one(AgentNonce, key=uuid.uuid4().hex, created_at=ago(age)),
+    "accounts_accounttoken": lambda age: one(
+        AccountToken, token_hash=uuid.uuid4().hex, user=user(), expires_at=ago(age)
+    ),
+    "accounts_apitoken": api_token,
+    "accounts_trustedbrowser": lambda age: one(
+        TrustedBrowser, user=user(), token_hash=uuid.uuid4().hex, label="b", expires_at=ago(age)
+    ),
+    **{table: seed_operation(table) for table in op_family(Operation(pk=uuid.uuid4()))},
+}
+
+
+def retention_ages(table: str) -> tuple[timedelta, timedelta]:
+    if table in FIXED_AGES:
+        return FIXED_AGES[table]
+    days = int(settings_value(GROWS[table][1]))
+    return timedelta(days=days + 1), timedelta(days=days - 1)
+
+
+def alive(rows: QuerySet[Any]) -> bool:
+    """A row still counts when it exists; an agent result counts until its output is cleared."""
+    if rows.model is AgentTaskResult:
+        rows = rows.filter(output__isnull=False)
+    return rows.exists()
+
+
+def test_every_growing_table_has_a_seeder():
+    assert set(SEEDERS) == set(GROWS), "add a seeder for each growing table"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("table", sorted(GROWS))
+def test_a_row_older_than_its_retention_is_pruned_and_a_younger_one_kept(table):
+    command, _ = GROWS[table]
+    old_age, fresh_age = retention_ages(table)
+    old, fresh = SEEDERS[table](old_age), SEEDERS[table](fresh_age)
+    assert alive(old) and alive(fresh)
+
+    call_command(command, "--dry-run")
+    assert alive(old), "--dry-run deleted something"
+    assert not AuditEvent.objects.filter(action__startswith="retention.").exists()
+
+    call_command(command)
+    assert not alive(old), f"{table}: a row past its retention was not pruned"
+    assert alive(fresh), f"{table}: a younger row was pruned"
+    if command not in NO_AUDIT_ROW:
+        event = AuditEvent.objects.get(action__startswith="retention.")
+        assert event.actor == system_actor()
+
+
+# ---- MW-02: an operation with no lease row was never pruned; and the documented holds ----
+
+
+def seeded_operation(kind: str, **kw):
+    host = make_agent()[0].host
+    key = KINDS[kind][1].format(uuid.uuid4().hex)
+    return history(host, key=key, age=OLD_OPERATION[kind], **kw), host
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("leased", [True, False], ids=["with-lease", "no-lease-row"])
+@pytest.mark.parametrize("state", ["succeeded", "failed", "canceled"])
+def test_an_old_finished_operation_is_pruned_with_or_without_a_lease_row(kind, leased, state):
+    (op, _), _ = seeded_operation(kind, state=state)
+    if not leased:
+        ResourceLease.objects.filter(operation=op).delete()
+
+    call_command(KINDS[kind][0])
+
+    left = {t: rows.count() for t, rows in op_family(op).items() if rows.exists()}
+    assert left == {}, f"still there after the prune: {left}"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("hold", ["running", "needs_attention", "open_lease", "scan_in_use"])
+def test_an_operation_that_is_held_is_kept_with_every_row(kind, hold):
+    state = hold if hold in ("running", "needs_attention") else "succeeded"
+    (op, scan), host = seeded_operation(kind, state=state)
+    if hold == "open_lease":
+        ResourceLease.objects.filter(operation=op).update(released_at=None)
+    if hold == "scan_in_use":
+        resource(host, first=scan, last=scan)
+    before = {t: rows.count() for t, rows in op_family(op).items()}
+
+    call_command(KINDS[kind][0])
+
+    assert {t: rows.count() for t, rows in op_family(op).items()} == before
+
+
+@pytest.mark.django_db
+def test_a_used_account_token_and_a_revoked_api_token_go_before_they_expire():
+    days = int(settings_value("base.token_retention_days"))
+    gone = ago(timedelta(days=days + 1))
+    who = user()
+    used = AccountToken.objects.create(
+        token_hash="u" * 64, user=who, used_at=gone, expires_at=ago(-timedelta(days=30))
+    )
+    revoked = ApiToken.objects.create(
+        service_account=who, created_by=who, prefix="revoked1", token_hash="r" * 64, revoked_at=gone
+    )
+    live = ApiToken.objects.create(
+        service_account=who, created_by=who, prefix="live0001", token_hash="l" * 64
+    )
+
+    call_command("prune_account_tokens")
+    call_command("prune_api_tokens")
+
+    assert not AccountToken.objects.filter(pk=used.pk).exists()
+    assert not ApiToken.objects.filter(pk=revoked.pk).exists()
+    assert ApiToken.objects.filter(pk=live.pk).exists()
+
+
+@pytest.mark.django_db
+def test_a_token_used_or_revoked_inside_the_grace_period_is_kept():
+    days = int(settings_value("base.token_retention_days"))
+    inside = ago(timedelta(days=days - 1))
+    who = user()
+    used = AccountToken.objects.create(
+        token_hash="v" * 64, user=who, used_at=inside, expires_at=ago(-timedelta(days=30))
+    )
+    revoked = ApiToken.objects.create(
+        service_account=who,
+        created_by=who,
+        prefix="revoked2",
+        token_hash="s" * 64,
+        revoked_at=inside,
+    )
+
+    call_command("prune_account_tokens")
+    call_command("prune_api_tokens")
+
+    assert AccountToken.objects.filter(pk=used.pk).exists()
+    assert ApiToken.objects.filter(pk=revoked.pk).exists()

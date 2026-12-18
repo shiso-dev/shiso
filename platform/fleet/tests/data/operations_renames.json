@@ -1,0 +1,27 @@
+{
+ "views": {
+  "operations.list": {
+   "created": "created_at"
+  },
+  "operations.form": {
+   "created": "created_at",
+   "updated": "updated_at",
+   "rejection": "rejection_reason",
+   "blocked": "blocked_resources",
+   "steps": "steps_tab",
+   "steps.timeline": "steps",
+   "plan.content": "latest_plan",
+   "approvals": "approvals_tab",
+   "approvals.timeline": "approvals",
+   "technical.result": "result"
+  }
+ },
+ "menu": {
+  "operations": {
+   "key": "fleet.menu_operations",
+   "items": {
+    "operations": "fleet.operations_operation_menu"
+   }
+  }
+ }
+}

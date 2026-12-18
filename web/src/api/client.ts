@@ -1,0 +1,158 @@
+import createClient from "openapi-fetch";
+import { reachable } from "./connection";
+import type { paths } from "./schema";
+
+/** A refused request. `detail` is the parsed response body, kept whole: the field errors of a
+ * 400, or the server-error payload of a 500 (see lib/error-routing.ts). A WriteError is the
+ * same thing with the save wording. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public detail: unknown = null,
+    message?: string,
+  ) {
+    super(
+      message ??
+        (status === 404
+          ? "We cannot find that. It may not exist, or it may not be part of your access."
+          : status === 403
+            ? "You are not allowed to open this page. Ask an administrator."
+            : "Could not load this page. Try again."),
+    );
+  }
+}
+
+function apiURL(path: string) {
+  const url = new URL(path, window.location.origin);
+  if (
+    url.origin !== window.location.origin ||
+    !url.pathname.startsWith("/api/v1/")
+  )
+    throw new Error("Expected a same-origin product API URL.");
+  return url;
+}
+
+/** Where the person goes when the server ends their session (a seam for tests). */
+export const signIn = {
+  go: (href: string) => window.location.assign(href),
+  href: () =>
+    `/accounts/login/?${new URLSearchParams({ next: window.location.pathname + window.location.search })}`,
+};
+
+/** A 401 with the code `session_expired` means the server signed the person out (decision
+ * 0123): go to sign-in and come back to this route. Nothing is saved on the way out. */
+export async function endSessionOn(response: Response) {
+  if (response.status !== 401) return;
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    (body as { code?: unknown }).code === "session_expired"
+  )
+    signIn.go(signIn.href());
+}
+
+/** `background` marks a request nobody asked for (a poll, a prefetch): the server checks it for
+ * expiry but does not count it as the person being active. */
+export async function readJSON<T>(
+  path: string,
+  background = false,
+): Promise<T> {
+  const url = apiURL(path);
+  const response = await reachable(() =>
+    fetch(url, {
+      credentials: "same-origin",
+      mode: "same-origin",
+      ...(background ? { headers: { "X-SHISO-Background": "1" } } : {}),
+    }),
+  );
+  await endSessionOn(response);
+  if (!response.ok)
+    throw new ApiError(
+      response.status,
+      await response.json().catch(() => null),
+    );
+  return response.json() as Promise<T>;
+}
+
+export class WriteError extends ApiError {
+  constructor(status: number, detail: unknown) {
+    super(
+      status,
+      detail,
+      "Could not save your changes. Review the messages below.",
+    );
+  }
+}
+
+/** A new Idempotency-Key (decision 0133). One key per intent: a retry of the same intent passes the
+ * key it used before (lib/intent.ts), a new click gets a new one. */
+export const newIntentKey = () =>
+  globalThis.crypto.randomUUID?.() ??
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+
+export async function writeJSON<T>(
+  path: string,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  token: string,
+  body?: unknown,
+  key: string = newIntentKey(),
+): Promise<T> {
+  const response = await reachable(() =>
+    fetch(apiURL(path), {
+      method,
+      credentials: "same-origin",
+      mode: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": token,
+        "Idempotency-Key": key,
+      },
+      // A deferred delete (lib/undo.ts) can be the last request of a closing page: keepalive lets
+      // it finish. Only body-less writes, since keepalive bodies are capped at 64 KB.
+      keepalive: body === undefined,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+  await endSessionOn(response);
+  const raw = await response.text();
+  let data: unknown = raw;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch {
+    /* Plain server errors still reach the alert. */
+  }
+  if (!response.ok) throw new WriteError(response.status, data);
+  return data as T;
+}
+
+export function createApiClient(csrfToken: string) {
+  const client = createClient<paths>({
+    baseUrl: window.location.origin,
+    credentials: "same-origin",
+    mode: "same-origin",
+    headers: { "X-CSRFToken": csrfToken },
+    fetch: (request) => reachable(() => fetch(request)),
+  });
+  client.use({
+    // Every mutating request of the typed client carries a key; a caller that is retrying an
+    // intent sets its own header and it is kept.
+    onRequest: ({ request }) => {
+      if (
+        !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+        !request.headers.has("Idempotency-Key")
+      )
+        request.headers.set("Idempotency-Key", newIntentKey());
+      return request;
+    },
+    onResponse: async ({ response }) => {
+      await endSessionOn(response);
+    },
+  });
+  return client;
+}

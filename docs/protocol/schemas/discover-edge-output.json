@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:discover-edge-output",
+  "title": "discover.edge output (type_version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "routes",
+    "certificates",
+    "jobs",
+    "probes"
+  ],
+  "properties": {
+    "routes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "truncated",
+        "items"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "server_names",
+              "proxy_pass"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "nginx",
+                  "caddy",
+                  "traefik"
+                ]
+              },
+              "file": {
+                "$ref": "#/$defs/text"
+              },
+              "server_names": {
+                "$ref": "#/$defs/strings"
+              },
+              "listen": {
+                "$ref": "#/$defs/strings"
+              },
+              "proxy_pass": {
+                "$ref": "#/$defs/strings"
+              },
+              "ssl_certificate": {
+                "$ref": "#/$defs/strings"
+              },
+              "router": {
+                "$ref": "#/$defs/text"
+              },
+              "rule": {
+                "$ref": "#/$defs/text"
+              },
+              "entrypoints": {
+                "$ref": "#/$defs/text"
+              },
+              "cert_resolver": {
+                "$ref": "#/$defs/text"
+              },
+              "service_port": {
+                "$ref": "#/$defs/text"
+              },
+              "project": {
+                "type": "string"
+              },
+              "service": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "certificates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "truncated",
+        "items"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "status"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/text"
+              },
+              "referenced_by_nginx": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "absent",
+                  "denied",
+                  "unsupported",
+                  "error"
+                ]
+              },
+              "subject": {
+                "$ref": "#/$defs/text"
+              },
+              "issuer": {
+                "$ref": "#/$defs/text"
+              },
+              "dns_names": {
+                "$ref": "#/$defs/strings"
+              },
+              "not_before": {
+                "type": "string"
+              },
+              "not_after": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "jobs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "truncated",
+        "items"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "file",
+              "command",
+              "mentions"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "cron",
+                  "timer"
+                ]
+              },
+              "file": {
+                "$ref": "#/$defs/text"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "schedule": {
+                "type": "string"
+              },
+              "user": {
+                "type": "string"
+              },
+              "timer": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "mentions": {
+                "$ref": "#/$defs/strings"
+              }
+            }
+          }
+        }
+      }
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nginx",
+        "caddy",
+        "traefik",
+        "certificates",
+        "cron",
+        "timers"
+      ],
+      "properties": {
+        "nginx": {
+          "$ref": "#/$defs/probe"
+        },
+        "caddy": {
+          "$ref": "#/$defs/probe"
+        },
+        "traefik": {
+          "$ref": "#/$defs/probe"
+        },
+        "certificates": {
+          "$ref": "#/$defs/probe"
+        },
+        "cron": {
+          "$ref": "#/$defs/probe"
+        },
+        "timers": {
+          "$ref": "#/$defs/probe"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": [
+        "ok",
+        "denied",
+        "unsupported",
+        "error"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "strings": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "present": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "present"
+      ],
+      "properties": {
+        "present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "present_map": {
+      "type": "object",
+      "maxProperties": 32,
+      "additionalProperties": {
+        "$ref": "#/$defs/present"
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "detail": {
+          "$ref": "#/$defs/text"
+        },
+        "missing": {
+          "$ref": "#/$defs/strings"
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "value",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/text"
+        },
+        "source": {
+          "enum": [
+            "",
+            "image_name",
+            "release_py",
+            "addon_paths",
+            "operator"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "argv": {
+      "type": "object",
+      "required": [
+        "interpreter_verified"
+      ],
+      "properties": {
+        "argv0": {
+          "$ref": "#/$defs/text"
+        },
+        "config_path": {
+          "$ref": "#/$defs/text"
+        },
+        "interpreter_verified": {
+          "const": false
+        },
+        "option_names": {
+          "$ref": "#/$defs/strings"
+        },
+        "secret_options": {
+          "$ref": "#/$defs/present_map"
+        }
+      }
+    }
+  }
+}

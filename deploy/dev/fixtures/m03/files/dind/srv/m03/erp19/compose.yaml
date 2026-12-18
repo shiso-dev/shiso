@@ -1,0 +1,17 @@
+# F4, second project: the "19 combine" image, reaching the first project's PostgreSQL container
+# through its network. Its image name says 19 and nothing about the edition.
+name: erp19
+services:
+  odoo:
+    image: odoo-19-combine:latest
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      DB_PASSWORD: ${M03_SECRET}
+    volumes:
+      - /srv/m03/erp19/odoo.conf:/etc/odoo/odoo.conf:ro
+    networks: [shared]
+networks:
+  shared:
+    name: erp18_default
+    external: true

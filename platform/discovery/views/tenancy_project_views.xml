@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Discovery adds "Add existing environment" to a project; only whoever may adopt sees it. -->
+  <record id="tenancy_project_view_form_inherit_discovery" model="ir.ui.view">
+    <field name="name">projects.form.discovery</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//button[@name='edit']" position="after">
+        <button name="project.adopt" string="Add existing environment"
+                groups="adopt_inventory:assigned"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

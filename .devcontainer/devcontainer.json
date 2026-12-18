@@ -1,0 +1,13 @@
+{
+  "name": "shiso",
+  "dockerComposeFile": ["../deploy/dev/compose.yaml"],
+  "service": "dev",
+  "workspaceFolder": "/workspaces/shiso",
+  "shutdownAction": "none",
+  "remoteUser": "dev",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "golang.go"]
+    }
+  }
+}

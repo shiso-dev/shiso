@@ -1,0 +1,10 @@
+[Unit]
+Description=Odoo for the shop (configuration outside the helper allow-list)
+
+[Service]
+User=odoo
+Group=odoo
+ExecStart=/bin/sh /usr/local/bin/odoo-stub -c /opt/shop/odoo.conf
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+<odoo>
+  <!-- What the agents app reads: its permission sits under the Administration heading of the role form. -->
+  <record id="shiso_permission_add_servers" model="shiso.permission">
+    <field name="key">add_servers</field>
+    <field name="name">Add servers</field>
+    <field name="group" ref="base.shiso_permission_group_administration"/>
+    <field name="sequence" eval="30"/>
+    <field name="help">Connect a new server by installing the SHISO agent on it.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+</odoo>

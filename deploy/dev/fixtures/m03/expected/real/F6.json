@@ -1,0 +1,13 @@
+{
+  "fixture": "F6", "mode": "real", "host": "ubuntu",
+  "proves": "an unsupported probe is reported while the others still return",
+  "unsupported_probes": "compose",
+  "unsupported_reason": "the Docker socket /var/run/docker.sock is absent",
+  "layout": {
+    "kind": "supervisord", "supervisor_config": "/etc/supervisor/conf.d/odoo.conf", "program": "odoo",
+    "user": "deploy", "config_path": "/home/deploy/odoo.conf", "systemd_unit": "",
+    "process_cmdline": "/bin/sh /usr/local/bin/odoo-stub -c /home/deploy/odoo.conf"
+  },
+  "still_returned": "systemd,edge",
+  "partial_inventory": true
+}

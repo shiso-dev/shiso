@@ -1,0 +1,74 @@
+/* The server-rendered account pages in design B (decision 0130): the same tokens as the app, so
+   control and row heights, field tints, button states and the dark theme come from tokens.css. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-subtle); color: var(--text); font: var(--text-body)/var(--line-height) var(--font-sans); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: .2em; }
+button, input, textarea, select { font: inherit; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-offset); }
+::selection { background: var(--accent-subtle); color: var(--text); }
+[hidden] { display: none !important; }
+.auth-wrap { min-block-size: 100dvh; max-inline-size: 30rem; margin-inline: auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; justify-content: center; }
+.auth-card { padding: var(--space-6) var(--space-8) var(--space-4); background: var(--surface); box-shadow: var(--shadow-card); border-radius: var(--radius-card); }
+.auth-brand { text-align: center; border-block-end: 1px solid var(--border); padding-block-end: var(--space-4); margin-block: 0 var(--space-4); }
+.wordmark { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--control-height); }
+.wordmark img { display: block; block-size: var(--space-8); inline-size: auto; }
+.wordmark .dark { display: none; }
+[data-theme="dark"] .wordmark .light { display: none; }
+[data-theme="dark"] .wordmark .dark { display: block; }
+h1 { text-align: center; font-size: var(--text-20); line-height: 1.3; font-weight: var(--title-weight); letter-spacing: var(--tracking-heading); margin-block: 0 var(--space-2); }
+h2 { font-size: var(--text-16); margin-block: var(--space-6) var(--space-2); }
+.auth-card > p:not([class]) { color: var(--text-muted); text-align: center; margin-block: var(--space-2) var(--space-4); }
+form { margin-block: var(--space-4); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); margin-block-end: var(--space-4); min-inline-size: 0; }
+.label-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-1) var(--space-3); }
+label { font-weight: var(--weight-medium); }
+.label-aside, .hint { font-size: var(--text-13); color: var(--text-muted); }
+.hint ul { margin-block: var(--space-1); padding-inline-start: var(--space-4); }
+/* Fields (same states as the app's record forms, decision 0122 amendment): no box. At rest an input looks like its value: no line. Hover draws the thin line, focus the accent line at --focus-width, an error the danger line; a touch screen (no hover) keeps the line; an empty required field has none (its asterisk marks it). Label over field gap: --space-1, the stacked label gap of the web grid (decision 0137). */
+input:not([type="hidden"]):not([type="checkbox"]), select, textarea { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-height); padding: var(--space-1) 0; border: 0; border-block-end: var(--line-width) solid transparent; border-radius: 0; background: transparent; color: var(--text); font-size: var(--text-input); caret-color: var(--accent); transition: border-color var(--motion-ui) var(--ease-out); }
+input:not([type="hidden"]):not([type="checkbox"]):hover, select:hover, textarea:hover { border-block-end-color: var(--border-strong); }
+/* Browser autofill keeps our own colours: no blue ground (a long transition holds the ground off, the shadow covers it). */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 100rem var(--surface) inset; transition: background-color 600000s 0s; }
+input:autofill { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 100rem var(--surface) inset; transition: background-color 600000s 0s; }
+input:not([type="hidden"]):not([type="checkbox"]):focus, select:focus, textarea:focus { outline: none; border-block-end-color: var(--accent); }
+input[aria-invalid="true"], .field:has(.field-errors) input:not([type="checkbox"]) { border-block-end-color: var(--status-danger-text); }
+@media (hover: none) { input:not([type="hidden"]):not([type="checkbox"]), select, textarea { border-block-end-color: var(--border-strong); } }
+/* The mandatory mark: the same dot as the app's forms. */
+.required-mark { margin-inline-start: var(--space-1); color: var(--accent); font-weight: var(--weight-bold); }
+.checkbox { display: grid; grid-template-columns: 1fr var(--control-height); align-items: center; }
+input[type="checkbox"] { accent-color: var(--accent); inline-size: 1.125rem; min-block-size: 1.125rem; block-size: 1.125rem; place-self: center; }
+.checkbox label { display: flex; align-items: center; min-block-size: var(--control-height); cursor: pointer; }
+/* Buttons: the app's primary and secondary (Views.module.css), by the same tokens. */
+.btn { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-2); min-block-size: var(--control-height); inline-size: 100%; border: 0; border-radius: var(--button-radius); padding: 0 var(--space-3); font-weight: var(--weight-medium); color: var(--on-accent); background: var(--accent); box-shadow: var(--shadow-card), var(--shadow-primary-sheen); text-decoration: none; cursor: pointer; margin-block: var(--space-3); transition: background var(--motion-ui) var(--ease-out), box-shadow var(--motion-ui) var(--ease-out), transform var(--motion-ui) var(--ease-out); }
+.btn-secondary { color: var(--text); background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 var(--line-width) var(--border); }
+.btn:hover { transform: translateY(var(--button-lift)); box-shadow: var(--shadow-popover); }
+.btn:not(.btn-secondary):hover { background: var(--accent-hover); }
+.btn-secondary:hover { box-shadow: var(--shadow-popover), 0 0 0 var(--line-width) var(--border-strong); }
+.btn:active { transform: none; box-shadow: var(--shadow-card); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 var(--ring-width) var(--ring); }
+.btn:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; box-shadow: none; transform: none; }
+/* Loading keeps the button's fill and box; a spinner covers the label (auth.js sets it). */
+.btn[data-loading] { color: transparent; pointer-events: none; }
+.btn[data-loading]::after { content: ""; position: absolute; inline-size: var(--text-14); block-size: var(--text-14); border-radius: 50%; border: 2px solid var(--on-accent); border-inline-end-color: transparent; animation: auth-spin .7s linear infinite; }
+.btn-secondary[data-loading]::after { border-color: var(--text-muted); border-inline-end-color: transparent; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+.alert, .errorlist, .field-errors { color: var(--status-danger-text); }
+.errorlist { padding-inline-start: var(--space-4); margin-block: var(--space-1); }
+.alert { padding: var(--space-3); background: var(--status-danger-bg); border-radius: var(--radius); }
+/* Account messages: a plain status line below the form (owner, 10 Nov 2026). */
+.messages { list-style: none; padding: 0; margin-block: var(--space-4) 0; text-align: center; font-size: var(--text-14); }
+.auth-foot { margin-block: var(--space-6) 0; padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); text-align: center; font-size: var(--text-13); color: var(--text-muted); }
+.qr-code { display: block; margin: var(--space-4) auto; inline-size: 14rem; max-inline-size: 100%; }
+.secret, #recovery_codes { font-family: var(--font-mono); }
+details > summary { min-block-size: var(--control-height); cursor: pointer; }
+.skip-link { position: fixed; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); transform: translateY(-200%); background: var(--surface); padding: var(--space-2); z-index: 10; }
+.skip-link:focus { transform: none; }
+@media (max-width: 30rem) { .auth-card { padding: var(--space-4); } }
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: none; }
+  ::view-transition-new(root) { animation: auth-enter var(--motion-ui) var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) { .btn, input, select, textarea { transition: none; } .btn:hover { transform: none; } .btn[data-loading]::after { animation: none; } }
+@keyframes auth-enter { from { opacity: 0; } to { opacity: 1; } }

@@ -1,0 +1,154 @@
+# SHISO
+
+SHISO is self-hosted infrastructure software for Odoo: a Django control plane, Temporal workflows and a Go agent that together manage Odoo deployments you run yourself. Built so far: the foundation, identity, client isolation, audit and the operation kernel, read-only discovery and adoption, the signed Go agent with its root read-only helper, and the web interface. SHISO cannot yet change anything on an Odoo server, and there is no production deployment yet: only the dev stack in `deploy/dev`.
+
+## Start the services
+
+```bash
+cp .env.example .env        # once; then edit the passwords in .env
+docker compose -f deploy/dev/compose.yaml up -d
+```
+
+This starts PostgreSQL 16 and Temporal 1.32.1 (PostgreSQL persistence and SQL visibility) with health checks, runs the Temporal schema setup and creates the `default` namespace. Check with `docker compose -f deploy/dev/compose.yaml ps`. Stop with `docker compose -f deploy/dev/compose.yaml down` (add `-v` to also delete the data volume).
+
+## Dev container
+
+Python 3.12, Go, Node LTS, `uv` and `psql` live in a dev container; nothing is installed on the host. Open the folder in VS Code (or any devcontainers client) and choose "Reopen in Container". The dev container is the `dev` service of `deploy/dev/compose.yaml`, so it reaches `postgres:5432` and `temporal:7233` by service name. Without an IDE: `docker compose -f deploy/dev/compose.yaml run --rm dev bash`.
+
+## Run the platform (packets P02, P03)
+
+Run these inside the dev container (`docker compose -f deploy/dev/compose.yaml exec dev bash`). The container already has the `SHISO_*` variables from `.env`; see `.env.example` for the full list. Missing required ones stop startup with an error that names the variable.
+
+```bash
+uv sync                                          # once; creates .venv from uv.lock
+(cd web && npm ci && npm run build)              # the web client the platform serves (web/dist); again after web changes
+scripts/migrate.sh                               # applies migrations to shiso_app as the shiso_migrate role
+uv run python platform/manage.py runserver 0.0.0.0:8000
+curl localhost:8000/healthz                      # {"status": "ok"}   process is alive
+curl localhost:8000/readyz                       # 200 ready, or 503 listing the failing dependency
+```
+
+The platform uses two PostgreSQL roles (details in `deploy/dev/README.md`). `shiso_app` is the runtime role (`SHISO_DB_USER` / `SHISO_DB_PASSWORD`): it can read and write rows but cannot create or alter tables. `shiso_migrate` owns the schema and is used only for migrations: `scripts/migrate.sh` runs `manage.py migrate` with `SHISO_DB_USER=shiso_migrate` and `SHISO_MIGRATE_DB_PASSWORD`, so a plain `manage.py migrate` as the runtime role fails as soon as a migration has to create or alter a table. Run `migrate` again after every change to a model. pytest also connects as `shiso_migrate` (`platform/tests/settings.py`) because it creates a test database.
+
+### Prune old re-scan history
+
+The 15-minute re-scan leaves about 16 KB of task output per scan and nothing deletes it. `scripts/prune_rescans.sh [--days N] [--batch-size N] [--dry-run]` deletes finished scheduled re-scans older than the setting `base.rescan_retention_days` (Settings screen, default 30; replaces the environment variable `SHISO_RESCAN_RETENTION_DAYS`, which is no longer read), with their tasks, results, plan revisions and scan, but never a scan that a resource, relation or drift proposal still references, a manual scan, or audit rows (decision 0059). It connects as `shiso_migrate` because `shiso_app` may not delete from the append-only tables; the same environment as `scripts/migrate.sh` is needed (`SHISO_MIGRATE_DB_PASSWORD`). Try `--dry-run` first. The prune worker runs it on a Temporal schedule (see "Workflow worker"); run the script by hand only to prune on demand. The first run after months without it may delete many rows; it works in batches and can be interrupted and repeated. If you have a dev volume from before P03, the roles do not exist yet: apply the init scripts as described in `deploy/dev/README.md`.
+
+### Prune expired agent nonces
+
+Every agent request spends a nonce in the `agents_agentnonce` table (agent-v1.md section 4.4, step 9). `scripts/prune_agent_nonces.sh [--dry-run]` deletes the ones older than 700 s, with the same environment as the other prune scripts. A Temporal schedule runs it every few minutes. Expired rows that are not pruned yet do no harm (they are outside the 300 s window anyway); they only take space.
+
+### Prune old server errors
+
+Every unhandled 500 is recorded with a random error ID (decision 0132). `shiso_app` may only insert and read those rows. `scripts/prune_server_errors.sh [--days N] [--dry-run]` deletes the ones older than the setting `base.error_retention_days` (Settings screen, default 30; replaces `SHISO_ERROR_RETENTION_DAYS`, which is no longer read) as `shiso_migrate`, with the same environment as `scripts/prune_rescans.sh` (`SHISO_MIGRATE_DB_PASSWORD`), and writes one `retention.server_errors_pruned` audit event when it deleted anything. A Temporal schedule runs it next to the re-scan prune. Run as `shiso_app`, the command refuses and names the script.
+
+Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.
+
+`/readyz` checks the platform database, applied migrations and Temporal. It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
+
+Tests and checks (they need the compose PostgreSQL and Temporal services running):
+
+```bash
+uv run pytest                          # everything, including the `integration` tests (runs as shiso_migrate)
+uv run pytest -m "not integration"     # without the live Temporal check
+uv run ruff check
+uv run mypy platform/
+PYTHONPATH=platform uv run lint-imports            # import layers and the temporalio boundary (G1)
+```
+
+`lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
+
+## Create the first administrator (packet P04)
+
+There is no default account or password. On a fresh database (after `scripts/migrate.sh`) run:
+
+```bash
+uv run python platform/manage.py setup_admin --username admin --email admin@example.com
+```
+
+It creates an inactive administrator and prints one single-use link such as `http://localhost:8000/setup/<token>` (set `SHISO_BASE_URL` to your public URL). Open it while the server is running, choose a password that passes Django's password validators, and you are sent to the sign-in page. Administrator authority stays inactive until you enrol TOTP (see "Sign-in and MFA" below). The link expires after 30 minutes and works once; only its SHA-256 hash is stored. The command refuses, changing nothing, if an active administrator exists or an unexpired link is outstanding. If a link expired unused, run the command again.
+
+`setup_admin` also gives that user an unscoped `administrator` grant. Administrator authority comes only from such a grant (active user, not expired, no scope); `is_superuser` is not consulted.
+
+The platform uses a custom user model (`accounts.User`, `AUTH_USER_MODEL`) from the first migration. A development database created before P04 must be reset once: `docker compose -f deploy/dev/compose.yaml down -v`, then `up -d`, then `scripts/migrate.sh` (this also deletes the Temporal data in the same volume).
+
+## Invitations and role grants (packet P07)
+
+There is no public sign-up. An administrator invites a user with `POST /api/v1/models/accounts.invitation/` (`{"email", "username"}`), which returns an activation URL once (`$SHISO_BASE_URL/invite/<token>`, valid 72 hours, single use, only its hash is stored). Opening it sets the password and activates the account. Roles (`GET /api/v1/roles`) and their capability levels are data seeded from the approved matrix; administrators manage grants with `GET/POST /api/v1/models/accounts.grant/` and `DELETE /api/v1/models/accounts.grant/<id>`. A grant is a role for a user, limited to one client, project or environment; only the administrator role may be granted without a scope. The API takes JSON and accepts a session (sign in at /accounts/login/ first) or, for service accounts, an API token (see "Service accounts and API tokens").
+
+## Sign-in and MFA (packet P08)
+
+Login, TOTP and recovery codes come from django-allauth (`allauth.account`, `allauth.mfa`), mounted under `/accounts/`: sign in at `/accounts/login/` with username and password. Public sign-up is closed (`base.accounts.adapters.AccountAdapter`); accounts still come only from setup and invitation links.
+
+A grant of a role listed in `SHISO_MFA_REQUIRED_ROLES` (comma-separated, default `administrator`) counts only while its user has a TOTP authenticator, so the rule is checked on every request: resetting a user's MFA removes their authority from sessions that are already open. Until the user enrols, a middleware redirects every page to `/accounts/2fa/totp/activate/` (allauth asks for the password once more first) and answers `/api/` with 403 JSON; allauth's own MFA pages, logout, `/static/`, `/healthz` and `/readyz` stay reachable. Enrolling TOTP also issues the recovery codes.
+
+`setup_admin` marks the first administrator as the emergency administrator (`User.is_emergency_admin`; the database allows at most one). TOTP replay protection and allauth's rate limits use Django's cache, which is per-process by default; configure a shared `CACHES` backend before running more than one worker.
+
+## Audit events (packet P11)
+
+Grant and invitation changes (and denied attempts) are recorded as `audit.AuditEvent` rows by `base.audit.services.record`, which keeps only allowlisted `detail` keys. The runtime role `shiso_app` can INSERT and SELECT them but not UPDATE, DELETE or TRUNCATE (applied by migration `audit.0001`); there is no audit API until P09.
+
+## Service accounts and API tokens (packet P10)
+
+For API, CLI and CI use, an administrator creates a service account for an owner (`POST /api/v1/models/accounts.serviceaccount/` with `{"name", "owner"}`; the account is a user named `svc-<name>` that can never sign in with a password) and issues a token with `POST /api/v1/models/accounts.apitoken/` (`{"service_account": <id>}`, optional `expires_at`; default 90 days, at most 365). The response carries the token once, as `shiso_<prefix>_<secret>`; only its SHA-256 is stored, and listings show the prefix, expiry and last use. Send it as `Authorization: Bearer <token>`. Revoke with `DELETE /api/v1/models/accounts.apitoken/<token id>`, retire an account with `POST /api/v1/models/accounts.serviceaccount/<id>/actions/deactivate`.
+
+Give a service account scope with the normal `/api/v1/models/accounts.grant/` endpoint. It can be granted only scope its owner can see now, never the administrator role, and its effective scope is always the intersection of its own grants and its owner's current ones: if the owner loses a grant, is deactivated or loses MFA, the service account loses that scope at once. Service accounts do not need TOTP themselves (the owner's MFA gates the scope). A request with an invalid bearer token gets 401 with `WWW-Authenticate: Bearer`; requests without credentials keep their 403.
+
+## Operations and idempotency (packet P12)
+
+`POST /api/v1/models/operations.operation/` records a request for work and returns 202 with the operation id, its state, the canonical targets, `plan_revision` and a `status_url` (also in the `Location` header); `GET /api/v1/models/operations.operation/[<id>]` lists and reads. Body: `{"action_type": "noop.echo", "action_version": 1, "targets": [{"type": "client|project|environment", "id": 1}], "arguments": {"message": "hi"}}`. The `Idempotency-Key` header (1 to 200 characters) is required. The same key and the same request return the first operation with 200; the same key with a different request is 409. Keys are unique per principal and action type and are kept as long as the operation exists (operations are not deleted yet). Every target must be inside the caller's current scope (a client target needs a client grant, a project target a client or project grant, an environment target any grant covering it); a missing or out-of-scope target gives the same `400 {"targets": ["Unknown target."]}`. A non-administrator sees an operation only if every target is covered. Each operation starts with immutable plan revision 1 (`requested`, or `waiting_for_approval` for an action that requires approval, which `noop.echo` does); `fleet.operations.services.transition` is the only way to change its state. The runtime role cannot UPDATE or DELETE plan revisions. Dispatch to Temporal is covered under "Outbox and Temporal dispatch".
+
+## Approvals (packet P13)
+
+Creating an operation never approves it. `POST /api/v1/models/operations.operation/<id>/actions/approve` with `{"plan_revision": <n>}` approves the operation's latest plan revision (409 if `n` is not the latest or the state cannot be approved; 404 if the operation is not visible; 403 if visible but the caller lacks `approve_prod_change` at level `all` or `assigned` over every target, or is a service account). Self-approval is allowed and audited (`approval.granted`, `approval.invalidated`, `approval.denied`). A valid approval moves `waiting_for_approval` to `queued`. Validity is judged live (`fleet.operations.approvals.approval_is_valid`): not invalidated, under 24 hours old, its revision still the latest, and the approver still holds the capability now. Revoking the grant, resetting MFA or reconfiguring the role's level ends it; `revise_plan` stores revision n+1, invalidates earlier approvals and returns a queued operation to `waiting_for_approval`. `base.accounts.services.has_capability(user, capability, targets)` is the reusable capability check. Operation detail lists the approvals with a live `valid` flag.
+
+## Outbox and Temporal dispatch (packet P14)
+
+Work reaches Temporal only through the transactional outbox. `create_operation` writes a `start_workflow` `operations.OutboxEvent` in the same transaction as the operation (only when the operation is new, not on an idempotent replay), and a newly stored approval writes an `approval_signal` event with it; a rolled-back change leaves no event. Payloads carry IDs only. The workflow ID is `operation:<installation-id>:<operation-id>`, where the installation id is the singleton `tenancy.PartnerInstallation` row (seeded by `tenancy.0002`), the workflow type is `OperationWorkflow` and the task queue `shiso-operations-v1` (the workflow is described under "Workflow worker"; Temporal accepts starts and signals even with no worker running).
+
+The dispatcher is a separate process and the only code that loads `temporalio`:
+
+```bash
+uv run python platform/manage.py run_dispatcher          # runs until SIGTERM
+uv run python platform/manage.py run_dispatcher --once   # delivers what is due, then exits
+```
+
+It claims one due event at a time (`SELECT ... FOR UPDATE SKIP LOCKED`, oldest id first), starts the workflow with `id_conflict_policy=USE_EXISTING` and `id_reuse_policy=REJECT_DUPLICATE` (the SDK defaults would allow duplicates) or signals it `approve` with `{operation_id, approval_id, event_id}`, and sets `delivered_at` only after Temporal acknowledges. A failed attempt records a scrubbed `last_error`, bumps `attempts` and waits with exponential backoff (2 s doubling, jitter, at most 5 minutes); the retry resolves the same workflow ID, never a new one. A start rejected because the ID already ran and closed, or a signal for a closed run, is marked delivered with a `note` instead of looping. Run more than one dispatcher if you like: the row lock keeps them off each other's events.
+
+The command ends with `os._exit`, because temporalio's native runtime can crash with SIGSEGV during interpreter shutdown. Never judge the dispatcher by its exit code; look at the outbox (`delivered_at`, `attempts`, `last_error`). The test suite does the same (`platform/conftest.py` exits immediately after reporting once temporalio is loaded in the pytest process).
+
+## Workflow worker (packet P15)
+
+`OperationWorkflow` (`platform/workflows/operation.py`) waits durably for an `approve` signal, then runs the operation. Run the worker next to the dispatcher (two processes, both inside the dev container):
+
+```bash
+uv run python platform/manage.py run_worker           # polls task queue shiso-operations-v1 until SIGTERM
+uv run python platform/manage.py run_dispatcher       # delivers the outbox (see above)
+uv run python platform/manage.py run_prune_worker     # polls <SHISO_TASK_QUEUE>:prune: the owner-role prunes (below)
+```
+
+The main worker reconciles the Temporal Schedules at each start: the schedules of this installation (ids `<SHISO_TASK_QUEUE>:<job>`; others are left alone) become exactly the enabled jobs the modules declare in `schedules.py` (a removed or switched-off job is deleted, a changed one is updated and keeps a pause an operator set). The prune jobs that delete from append-only tables run as the schema owner. They are started on their own task queue `<SHISO_TASK_QUEUE>:prune` and run by `run_prune_worker`, the only process whose environment holds `SHISO_MIGRATE_DB_PASSWORD` (the main worker must not have it). It refuses to start without the password while such a job is enabled, and names the jobs. A prune that fails is recorded as the audit event `retention.prune_failed`. With `SHISO_PRUNE_SCHEDULES` on (the default) the schedules and the prune worker run the prunes, so do not also run the prune scripts on a timer. On the first start after an upgrade it also deletes the old unprefixed `shiso-*` schedules that run on this installation's queues, and creates the prefixed ones in the same run; no manual step.
+
+Flow: the signal carries IDs only and is never trusted. Activity `load_authority` reloads the approval from PostgreSQL (`approval_is_valid`: not invalidated, not expired, the latest plan revision, the approver still authorised, and the approval must belong to this operation). A signal that fails is audited (`workflow.signal_rejected`, outcome denied, with the reason) and the workflow keeps waiting, so a forged signal changes nothing. A valid one runs `begin_execution` (`queued` to `running`, approval re-checked under the row lock), `run_action` (`noop.echo` stores `{"echo": message}` in `Operation.result` only while it is empty, so a retried activity never repeats the effect) and `finish` (`verifying`, then `succeeded`, and only if the result is stored). A failure after admission ends in `failed` with a scrubbed reason (audited as `operation.failed`). Signals are de-duplicated by `event_id`. A worker or Temporal restart while waiting loses nothing: the next worker replays the history.
+
+Rules for workflow code, enforced by tests: the workflow module may not use Django, the ORM, network, clocks, randomness or the environment (`test_the_guard_finds_the_workflow_module_and_it_is_clean`), and `platform/workflows/histories/*.json` (real recorded runs) must replay against the current code (`uv run pytest -m replay`, no server needed; part of the CI `test` job). Changing the order or number of activity calls fails the replay on purpose: use `workflow.patched` or a new workflow type, never edit in place while workflows are open. After a deliberate change, re-record with `SHISO_RECORD_HISTORIES=1 uv run pytest platform/fleet/tests/test_workflow.py`. Like the dispatcher, the worker ends with `os._exit` (the native-runtime SIGSEGV), so judge it by workflow and database state, never by its exit code.
+
+## Contributing and security
+
+See `CONTRIBUTING.md` for how to send a change and `SECURITY.md` for how to report a vulnerability.
+
+## License
+
+AGPL-3.0-only. See `LICENSE` and `NOTICE`.
+
+## Host agent: install, revoke, rotate (packet A4)
+
+A managed host runs the Go agent as an unprivileged `shiso-agent` user. An administrator creates a host and a single-use token (`POST /api/v1/models/agents.host/`, `POST /api/v1/models/agents.host/<id>/actions/enrollment-tokens`), and on the host one line does the rest:
+
+```bash
+curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com
+```
+
+The installer asks for the token on the terminal (hidden); there is deliberately no `--token`, because a command line is readable by every local user (decision 0029). Automation passes a root-only file with `--token-file`.
+
+The platform serves the installer, the agent binary and a SHA-256 manifest from `/agent/v1/`; fill them with `manage.py build_agent_dist` (unsigned until packet A7). Revoking a host (`POST /api/v1/models/agents.host/<id>/actions/revoke`) stops its agent for good at its next request; `shiso-agent rotate-key` replaces its key; the agent refuses to run when its machine ID changes; `manage.py ssh_install` runs the install over SSH with a verified host key. The Debian 12 / Ubuntu 24.04 fixture hosts start with `--profile hosts`. `bash scripts/acceptance/a4_enrolment.sh` runs the acceptance check on the fixtures.

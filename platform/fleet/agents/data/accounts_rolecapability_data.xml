@@ -1,0 +1,29 @@
+<odoo>
+  <!-- Default levels of the permissions this module declares. noupdate: an administrator edits them in the browser. -->
+  <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_add_servers" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">add_servers</field>
+      <field name="level">all</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0117)</field>
+    </record>
+    <record id="accounts_rolecapability_developer_add_servers" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">add_servers</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0117)</field>
+    </record>
+    <record id="accounts_rolecapability_operations_add_servers" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">add_servers</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0117)</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_add_servers" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">add_servers</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0117)</field>
+    </record>
+  </data>
+</odoo>

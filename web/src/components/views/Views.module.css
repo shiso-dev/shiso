@@ -1,0 +1,2241 @@
+.title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--tracking-heading);
+  overflow-wrap: anywhere;
+}
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.titleRow .title {
+  margin: 0;
+}
+.card,
+.sheet {
+  container: sheet / inline-size;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  min-inline-size: 0;
+}
+/* A record's sheet and its activity card are at most the sheet width (Odoo 20: 1400px). */
+.sheet,
+.activity {
+  max-inline-size: var(--sheet-max);
+}
+.card[data-bare] {
+  background: transparent;
+  box-shadow: none;
+}
+/* The toolbar sits inside the list card (the mock): one row, the card's left inset, its search on
+   the sunken ground with no border, and the pager and view switch at the end. */
+.toolbar {
+  --control-ground: var(--surface-sunken);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-block-size: calc(var(--row-height) + var(--space-3));
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--sheet-padding);
+  border-block-end: 1px solid var(--border);
+}
+.toolbar .searchBox {
+  box-shadow: none;
+}
+.toolbar .searchBox:has(input:focus) {
+  background: var(--surface-selected);
+}
+.group {
+  border-block-end: 1px solid var(--border);
+}
+.groupHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: var(--surface-sunken);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+.groupHeading:hover {
+  background: var(--surface-hover);
+}
+.groupHeading svg {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+}
+.search {
+  position: relative;
+  flex: 1 1 13rem;
+  max-inline-size: 23rem;
+  min-inline-size: 0;
+}
+.search > svg {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset: 50% auto auto 0;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+}
+.search input,
+.searchInput {
+  inline-size: 100%;
+  padding: var(--space-1) var(--space-3);
+  padding-inline-start: var(--space-10, 2.5rem);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: var(--text-input);
+  min-block-size: var(--control-height);
+}
+.search input::placeholder,
+.searchInput::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.searchInput {
+  min-block-size: var(--control-compact);
+  padding-inline-start: var(--space-3);
+}
+.toolbar svg,
+.status svg,
+.observed svg,
+.button svg,
+.iconButton svg,
+.textButton svg {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  flex: none;
+}
+/* Buttons (decision 0130). Three class names are the three shapes of one button: .button has
+   a label, .iconButton is a square with a glyph, .textButton is a link. Everything they share
+   is written once in the lists below: the lift, the focus halo, disabled, loading and done.
+   The type (data-kind: primary, secondary, ghost, danger, danger-soft, link) only changes
+   colour. A plain .button is secondary, .iconButton is ghost and .textButton is link. */
+.button,
+.iconButton,
+.textButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--button-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition:
+    background var(--motion-ui) var(--ease-out),
+    color var(--motion-ui) var(--ease-out),
+    box-shadow var(--motion-ui) var(--ease-out),
+    transform var(--motion-ui) var(--ease-out);
+}
+.button {
+  padding: 0 var(--space-3);
+  block-size: var(--control-height);
+  min-inline-size: var(--button-min-width);
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.iconButton {
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+}
+.textButton {
+  min-block-size: var(--control-height);
+  padding: 0 var(--space-half);
+}
+/* A button's faces share one grid cell, so loading and done never change its width. */
+.stack {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  min-inline-size: 0;
+}
+.stack > * {
+  grid-area: 1 / 1;
+}
+.face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.face[data-face="done"],
+.face[data-face="spinner"] {
+  visibility: hidden;
+}
+/* The covered label stays in the accessibility tree (a loading button keeps its name). */
+:is(.button, .iconButton, .textButton)[data-loading] .face[data-face="label"],
+:is(.button, .iconButton, .textButton)[data-done] .face[data-face="label"] {
+  opacity: 0;
+}
+:is(.button, .iconButton, .textButton)[data-done] .face[data-face="done"],
+:is(.button, .iconButton, .textButton)[data-loading]
+  .face[data-face="spinner"] {
+  visibility: visible;
+}
+.face[data-face="spinner"] svg {
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Types: colour only. */
+.button[data-kind="primary"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: var(--shadow-card), var(--shadow-primary-sheen);
+}
+.button[data-kind="secondary"],
+.button:not([data-kind]),
+.button[data-kind="menu"] {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 var(--line-width) var(--border);
+}
+.button[data-kind="ghost"],
+.iconButton:not([data-kind]),
+.iconButton[data-kind="ghost"] {
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+}
+.button[data-kind="danger"] {
+  color: var(--on-danger);
+  background: var(--status-danger-text);
+}
+.button[data-kind="danger-soft"] {
+  color: var(--status-danger-text);
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 var(--line-width) var(--border);
+}
+.button[data-kind="link"],
+.textButton {
+  padding: 0 var(--space-half);
+  color: var(--accent);
+  background: none;
+  box-shadow: none;
+}
+.button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--surface-selected);
+}
+/* One hover for every type that has a body: lift 1px and gain the menu shadow (the link stays
+   text and underlines). Only the colour of each type changes. */
+:is(.button, .iconButton):not([data-kind="link"]):hover {
+  transform: translateY(var(--button-lift));
+  box-shadow: var(--shadow-popover);
+}
+:is(.button, .iconButton, .textButton):active {
+  transform: none;
+  box-shadow: var(--shadow-card);
+}
+.button[data-kind="primary"]:hover {
+  background: var(--accent-hover);
+}
+.button[data-kind="secondary"]:hover,
+.button:not([data-kind]):hover,
+.button[data-kind="menu"]:hover,
+.button[data-kind="danger-soft"]:hover {
+  box-shadow:
+    var(--shadow-popover),
+    0 0 0 var(--line-width) var(--border-strong);
+}
+.button[data-kind="ghost"]:hover,
+.iconButton:not([data-kind]):hover,
+.iconButton[data-kind="ghost"]:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.button[data-kind="danger"]:hover {
+  background: var(--status-danger-hover);
+}
+.button[data-kind="danger-soft"]:hover {
+  background: var(--status-danger-bg);
+}
+.button[data-kind="link"]:hover,
+.textButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  box-shadow: none;
+  transform: none;
+}
+:is(.button, .iconButton, .textButton):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-width) var(--ring);
+}
+/* Disabled: one look for every type, a dimmed button with no shadow and no lift. */
+:is(.button, .iconButton, .textButton):disabled,
+:is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
+    [data-loading]
+  ),
+:is(.button, .iconButton, .textButton)[data-disabled]:not([data-loading]) {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+:is(.button, .iconButton, .textButton)[data-loading],
+:is(.button, .iconButton, .textButton)[data-done] {
+  pointer-events: none;
+}
+/* Done: one look for every type, a calm green tint and a past-tense label, never a solid fill. */
+:is(.button, .iconButton, .textButton)[data-done],
+:is(.button, .iconButton, .textButton)[data-done]:hover {
+  color: var(--status-success-text);
+  background: var(--status-success-bg);
+  box-shadow: none;
+  transform: none;
+  text-decoration: none;
+}
+.textButton[data-done] {
+  background: none;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  white-space: nowrap;
+}
+.pageEnd {
+  display: inline-block;
+  inline-size: auto;
+  min-inline-size: 0;
+  padding: 0;
+  min-block-size: var(--control-height);
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: text;
+  appearance: none;
+}
+.pageRange {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  white-space: pre;
+}
+.pageEndEditor {
+  position: relative;
+  display: inline-block;
+  min-inline-size: var(--line-width);
+}
+.pageEndMirror {
+  visibility: hidden;
+}
+.pageEndEditor input {
+  position: absolute;
+  inset-inline-start: 0;
+  inset: 50% auto auto 0;
+  transform: translateY(-50%);
+  inline-size: 100%;
+}
+.pagerArrows {
+  display: inline-flex;
+  gap: 0;
+  margin-inline-start: var(--space-2);
+  border-radius: var(--button-radius);
+  background: var(--control-ground, var(--surface));
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 var(--line-width) var(--border);
+  overflow: hidden;
+}
+/* A joined group is one body: its buttons tint on hover and never lift on their own. */
+.pagerArrows .iconButton {
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.pagerArrows .iconButton + .iconButton {
+  box-shadow: inset var(--line-width) 0 0 var(--border);
+}
+.pagerArrows .iconButton:hover,
+.pagerArrows .iconButton + .iconButton:hover {
+  transform: none;
+  color: var(--text);
+  background: var(--surface-hover);
+  box-shadow: none;
+}
+.pagerArrows .iconButton + .iconButton:hover {
+  box-shadow: inset var(--line-width) 0 0 var(--border);
+}
+.pagerArrows .iconButton[aria-disabled="true"],
+.pagerArrows .iconButton[aria-disabled="true"]:hover {
+  background: transparent;
+}
+.viewChoice {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  border-radius: var(--button-radius);
+  background: var(--control-ground, var(--surface));
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 var(--line-width) var(--border);
+  overflow: hidden;
+}
+.viewChoice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background var(--motion-ui) var(--ease-out),
+    color var(--motion-ui) var(--ease-out);
+}
+.viewChoice button + button {
+  box-shadow: inset var(--line-width) 0 0 var(--border);
+}
+.viewChoice button[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.viewChoice button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.viewChoice button[aria-pressed="true"]:hover {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.viewChoice button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+.pageEnd::-webkit-inner-spin-button,
+.pageEnd::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.pageEnd:hover,
+.pageEnd:focus-visible {
+  background: var(--surface-hover);
+}
+.pager select {
+  color: var(--text);
+  background: var(--surface-sunken);
+  border: 0;
+  border-radius: var(--radius-small);
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-2);
+  font: inherit;
+  max-inline-size: 100%;
+}
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-13);
+  max-inline-size: 100%;
+}
+.filterChip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+}
+.searchBox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  flex: 1 1 37.5rem;
+  min-inline-size: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--button-radius);
+  background: var(--control-ground, var(--surface));
+  box-shadow: 0 0 0 var(--line-width) var(--border);
+}
+.searchBox:has(input:focus) {
+  background: var(--surface-selected);
+}
+.searchBox input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.searchBox > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.searchBox input {
+  flex: 1 1 8rem;
+  inline-size: 8rem;
+  min-inline-size: 3rem;
+  min-block-size: var(--control-compact);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+}
+.searchBox > .iconButton {
+  margin-inline-start: auto;
+  padding-block: 0;
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
+}
+.searchBox .filterChip button {
+  min-block-size: var(--control-compact);
+  min-inline-size: var(--control-compact);
+}
+.searchPanel {
+  inline-size: 100%;
+  max-block-size: inherit;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.searchColumns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.searchPopover {
+  inline-size: var(--trigger-width);
+}
+.panelColumn {
+  min-inline-size: 0;
+  padding-inline: var(--space-3);
+}
+.panelColumn + .panelColumn {
+  border-inline-start: 1px solid var(--border);
+}
+.panelColumn h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-14);
+}
+.panelColumn h3 {
+  margin: var(--space-2) 0;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+}
+.panelColumn hr {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  margin-block: var(--space-2);
+}
+.panelItem {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.panelItem:hover,
+.panelItem:focus-visible {
+  background: var(--surface-hover);
+}
+.panelItem[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.searchSuggestions {
+  padding: 0 var(--space-3) var(--space-3);
+  margin-block-end: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+.builder {
+  display: block;
+  padding-block: var(--space-3);
+  font-size: var(--text-13);
+}
+.builder .toolInput {
+  font: inherit;
+  font-size: var(--text-input);
+}
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  margin-block-end: var(--space-2);
+}
+.favorite {
+  border-block-end: 1px solid var(--border);
+}
+.favoriteActions {
+  display: flex;
+  gap: var(--space-1);
+}
+.favoriteActions .textButton {
+  font-size: var(--text-12);
+}
+.menuDescription {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  margin-block-start: var(--space-1);
+  max-inline-size: 20rem;
+}
+.table th:last-child:has(.iconButton) {
+  padding-inline: 0;
+  text-align: center;
+}
+.popover {
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+  padding: var(--space-2);
+  max-inline-size: calc(100vw - 2rem);
+  z-index: var(--layer-popover);
+}
+.menuItem {
+  padding: var(--space-1) var(--space-3);
+  min-block-size: var(--control-height);
+  border-radius: var(--radius);
+  outline-offset: -2px;
+  cursor: pointer;
+}
+.listTools {
+  inline-size: min(28rem, calc(100vw - 3rem));
+  max-block-size: inherit;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.toolsPopover {
+  padding: 0;
+}
+.listTools h2 {
+  margin-block: 0 var(--space-3);
+  font-size: var(--text-16);
+}
+.toolInput {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-input);
+  margin-block: var(--space-1) var(--space-3);
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+.savedFilters {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+}
+.savedFilters li {
+  border-block-end: 1px solid var(--border);
+  padding-block: var(--space-2);
+}
+.columnChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.columnChoice label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  cursor: pointer;
+}
+.checkbox {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 1px solid var(--text-faint);
+  border-radius: var(--radius-small);
+}
+[data-selected] > .checkbox {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 var(--toast-progress-size) var(--surface);
+}
+[data-focus-visible] > .checkbox {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.menuItem[data-hovered],
+.menuItem[data-focus-visible] {
+  background: var(--surface-hover);
+}
+.menuItem:focus {
+  outline: none;
+}
+.menuItem[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+.menuItem + .menuItem {
+  margin-block-start: var(--space-1);
+}
+.menuItem[data-selected] {
+  font-weight: var(--weight-bold);
+}
+.frame {
+  position: relative;
+  max-inline-size: 100%;
+  overflow: auto;
+  border-end-start-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-card);
+}
+.tableOptions {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  z-index: var(--layer-raised);
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-12);
+  block-size: var(--row-height);
+  background: var(--surface-sunken);
+}
+.table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-size: var(--text-body);
+}
+.table th {
+  position: relative;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  text-align: start;
+  font-weight: var(--weight-medium);
+}
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-4);
+  block-size: var(--row-height);
+  border-block-end: 1px solid var(--border);
+}
+.table tr:last-child td {
+  border-block-end: 0;
+}
+.table tbody tr {
+  cursor: pointer;
+}
+.table tbody tr:hover {
+  background: var(--surface-hover);
+}
+.table [data-focus-visible] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.cell,
+.columnTitle {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.cell > *,
+.cell a {
+  white-space: nowrap;
+}
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.kind svg {
+  color: var(--text-faint);
+}
+.number {
+  color: var(--text);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.resizer {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block: 0;
+  inline-size: 0.75rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* mock-b has no column lines at rest; one appears on the header cell you point at, or while dragging. */
+.resizer::after {
+  opacity: 0;
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  inset-block: 25%;
+  inline-size: var(--line-width);
+  background: var(--border-strong);
+}
+:hover > .resizer::after {
+  opacity: 1;
+}
+.resizer[data-resizing]::after,
+.resizer[data-focus-visible]::after {
+  background: var(--accent);
+  inline-size: var(--space-half);
+}
+.muted,
+.reason {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+}
+.status,
+.observed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--status-neutral-text);
+}
+.status {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  background: var(--status-neutral-bg);
+  white-space: nowrap;
+}
+[data-tone="success"] {
+  color: var(--status-success-text);
+}
+.status[data-tone="success"] {
+  background: var(--status-success-bg);
+}
+[data-tone="warning"] {
+  color: var(--status-warning-text);
+}
+.status[data-tone="warning"] {
+  background: var(--status-warning-bg);
+}
+[data-tone="danger"] {
+  color: var(--status-danger-text);
+}
+.status[data-tone="danger"] {
+  background: var(--status-danger-bg);
+}
+[data-tone="info"] {
+  color: var(--status-info-text);
+}
+.status[data-tone="info"] {
+  background: var(--status-info-bg);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: 0.125rem var(--space-2);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.chip[data-kind="production"] {
+  color: var(--production);
+  border-color: var(--production);
+  border-width: 0.09375rem;
+}
+.empty {
+  padding: var(--space-6);
+  color: var(--text-muted);
+}
+/* The one empty pattern (EmptyState): an icon and a muted line, centred in its block. */
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--text-muted);
+  text-align: center;
+}
+.skeleton {
+  block-size: var(--row-height);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-small);
+  margin-block: var(--space-2);
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3);
+}
+.headerStatus {
+  margin-inline-start: auto;
+}
+.action {
+  position: relative;
+  max-inline-size: 24rem;
+}
+/* A disabled action explains itself in a tooltip, so the control row keeps one height. */
+.reason {
+  position: absolute;
+  z-index: var(--layer-raised);
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(20rem, 80vw);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--button-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  visibility: hidden;
+}
+.action:hover .reason,
+.action:focus-within .reason {
+  visibility: visible;
+}
+/* Below a desktop a tooltip of an action far along the row would go past the screen edge: it sits
+   at the page edge, under the row (a fixed box with no block offset keeps its place in the flow). */
+@media (max-width: 64rem) {
+  .reason {
+    position: fixed;
+    inset-block-start: auto;
+    inset-inline-start: var(--space-4);
+    max-inline-size: min(20rem, calc(100vw - 2 * var(--space-4)));
+    margin-block-start: var(--space-1);
+  }
+}
+.sheet > section {
+  padding: var(--sheet-padding);
+  border-block-end: 1px solid var(--border);
+  min-inline-size: 0;
+}
+.sheet > section:last-child {
+  border-block-end: 0;
+}
+.sheet > .sheetTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+/* The record's name is the largest text of the form (owner, 11 Nov 2026): the detail title, a step
+   down on phones. The name input takes the same size, so Edit moves nothing. */
+.sheetTop {
+  --title-size: var(--text-24);
+  --title-weight: var(--weight-bold);
+  --title-line: 1.25;
+}
+.sheetTop .title {
+  margin: 0;
+  flex: 1;
+}
+[data-title-stack] {
+  display: grid;
+  min-inline-size: 0;
+}
+[data-title-stack]:has(.titleField) {
+  flex: 0 1 auto;
+}
+[data-record-kind] {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  font-weight: var(--weight-medium);
+}
+.recordTitle {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.recordTitle .title {
+  flex: 0 1 auto;
+  /* The same height as the name input that replaces it, so Edit moves nothing. */
+  display: flex;
+  align-items: center;
+  line-height: var(--title-line);
+  min-block-size: max(var(--control-height), 1lh);
+}
+.sheetTop .smart {
+  flex: 0 1 auto;
+}
+.menuItem[aria-disabled="true"] {
+  cursor: default;
+  color: var(--text-muted);
+}
+.sheet h2,
+.activity h2 {
+  font-size: var(--text-16);
+  margin-block: 0 var(--space-3);
+}
+.smart {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--space-2);
+}
+/* form.html .smart: a secondary button with the count over its label. */
+.smart .button {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.2;
+  block-size: var(--tap);
+}
+.smart .button b {
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.smart .button span {
+  font-size: var(--text-12);
+  color: var(--text-muted);
+}
+/* The one column grid (decision 0137, tokens.css): a group covers half of it (two side by side on a
+   desktop, one on a tablet and a phone). */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
+  gap: var(--space-6) var(--grid-gutter);
+}
+.groups > * {
+  grid-column: span var(--grid-half);
+  min-inline-size: 0;
+}
+/* One value column per page column (Odoo 20 .o_inner_group): the groups of a column (.column) stack in
+   one grid whose label track is as wide as the longest label of any of them (at most 150px), so the
+   values of a column start at one place. Desktop: two columns, each half of the grid. Tablet and a
+   narrow sheet beside a workspace pane: the columns dissolve and the groups stack in one such grid,
+   in their own order. A phone keeps the 4-column grid, labels over values. */
+.column {
+  display: contents;
+}
+.column > * {
+  grid-column: span var(--grid-half);
+  min-inline-size: 0;
+}
+@media (min-width: 62rem) {
+  .column {
+    display: grid;
+    grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+    column-gap: var(--label-gap);
+    row-gap: var(--space-6);
+    align-content: start;
+  }
+}
+@media (min-width: 48rem) and (max-width: 61.99rem) {
+  .groups:has(> .column) {
+    grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+    column-gap: var(--label-gap);
+  }
+}
+@media (min-width: 62rem) {
+  @container sheet (max-inline-size: 56rem) {
+    .column {
+      display: contents;
+    }
+    .groups:has(> .column) {
+      grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+      column-gap: var(--label-gap);
+    }
+  }
+}
+@media (min-width: 48rem) {
+  .column > :is(div, section, dl) {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+  .column > * > :not(dt, dd) {
+    grid-column: 1 / -1;
+  }
+  .column > * > .kv {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+}
+.kv {
+  display: grid;
+  /* Odoo 20: fit-content(150px) minmax(0, 1fr), a 16px column gap and an 8px row gap
+     (web/.../form_controller.scss .o_inner_group); each group's label column is as wide as its longest label (at most 150px),
+     as Odoo does. */
+  grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+  gap: var(--space-2) var(--label-gap);
+  margin: 0;
+  /* a taller neighbour in the groups grid must not stretch these rows */
+  align-content: start;
+}
+/* Every field label: weight 500 in the text colour, optional ones too (owner, 9 November; this
+   overrides the mock's muted optional labels). */
+.kv dt {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+/* In edit mode the label's first line is centred on its control (b.css .field>label sits 6px down for
+   the same reason), so the label and the field text share a line, whatever sits under the field. */
+.kv dt {
+  align-self: start;
+  padding-block-start: calc((var(--control-height) - 1lh) / 2);
+}
+/* A long label wraps inside its column (at most 150px); the help icon stays on the line of the
+   last word (FieldRow.tsx: LabelUnit). */
+.labelUnit {
+  hyphens: manual;
+}
+/* A zero-width anchor glued to the last word (non-breaking space); the "?" hangs from it, so it can never wrap. */
+.labelGlue {
+  position: relative;
+  /* a non-breaking space with its width taken back: it glues the "?" to the last word */
+  letter-spacing: -0.25em;
+}
+/* The room the hanging "?" takes, so the label column grows by it and the value never touches it. */
+.labelUnit:has(.labelGlue) {
+  display: block;
+  padding-inline-end: calc(var(--help-gap) + var(--text-14));
+}
+/* A value is one control-height row in both modes, so Edit moves nothing (0122 amendment). */
+.kv dd {
+  margin: 0;
+  min-inline-size: 0;
+  display: grid;
+  align-content: center;
+  /* a taller label beside it must not stretch the value: it stays level with the label's first line (Odoo 20) */
+  align-self: start;
+  /* a badge, tag or link sizes to its content (Odoo 20 .o_inner_group); a field fills the row */
+  justify-items: start;
+  min-block-size: var(--control-height);
+}
+.kv dd > .fieldInput {
+  justify-self: stretch;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  border-block-end: 1px solid var(--border);
+  margin-block-end: var(--space-4);
+}
+/* form.html .tabs: muted labels, the current one in the text colour with a short rounded teal line
+   on the sheet rule. */
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  min-block-size: var(--control-height);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--text);
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--space-2);
+  inset-block-end: calc(-1 * var(--line-width));
+  block-size: var(--space-half);
+  border-radius: var(--space-half);
+  background: var(--accent);
+}
+.json {
+  margin: 0;
+  max-inline-size: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--text-13)/var(--line-height) var(--font-mono);
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+.timeline p {
+  margin-block: var(--space-1) 0;
+}
+.activity {
+  padding: var(--sheet-padding);
+}
+/* Cards stacked on one page (a record and its activity, settings sections) never touch. */
+:is(.sheet, .card) + :is(.sheet, .card) {
+  margin-block-start: var(--space-6);
+}
+.tracker {
+  display: flex;
+  inline-size: min(26rem, 100%);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: var(--text-12);
+}
+.tracker li {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.header > div:has(> .tracker) {
+  inline-size: min(26rem, 100%);
+}
+.tracker li:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-start: -50%;
+  inline-size: 100%;
+  block-size: var(--space-half);
+  background: var(--border-strong);
+}
+.tracker li[data-state="done"]::before,
+.tracker li[data-state="current"]::before {
+  background: var(--status-success-text);
+}
+.trackerDot {
+  position: relative;
+  z-index: var(--layer-raised);
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 var(--space-half) currentColor;
+}
+[data-tone="success"] > .trackerDot {
+  background: var(--status-success-bg);
+}
+[data-tone="warning"] > .trackerDot {
+  background: var(--status-warning-bg);
+}
+[data-tone="danger"] > .trackerDot {
+  background: var(--status-danger-bg);
+}
+[data-tone="info"] > .trackerDot {
+  background: var(--status-info-bg);
+}
+.trackerLabel {
+  color: var(--text);
+}
+.tracker li[data-state="not started"] {
+  color: var(--text-muted);
+}
+.tracker[data-compact] {
+  inline-size: auto;
+  font-size: var(--text-13);
+}
+.tracker[data-compact] li {
+  flex: none;
+  flex-direction: row;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-6);
+}
+.tracker[data-compact] li:last-child {
+  padding-inline-end: 0;
+}
+.tracker[data-compact] li:not(:first-child)::before {
+  inset: 50% auto auto 0;
+  inset-inline-start: calc(-1 * var(--space-4));
+  inline-size: var(--space-4);
+}
+.tracker[data-compact] .trackerDot {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+.tracker[data-compact] .trackerDot svg {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+.tracker [data-state="not started"] .trackerLabel {
+  color: var(--text-muted);
+}
+.tracker li[aria-current="step"] .trackerLabel {
+  font-weight: var(--weight-bold);
+}
+/* A guided flow (the adopt dialog, mock-b discovery.html .steps): numbered discs, a tick when done,
+   the teal fill on the current step, no connectors. */
+.tracker[data-steps] {
+  inline-size: 100%;
+  gap: var(--space-1);
+  font-size: var(--text-12);
+}
+.tracker[data-steps] li {
+  flex: 1 1 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding-inline-end: 0;
+  text-align: start;
+}
+.tracker[data-steps] li::before {
+  display: none;
+}
+.tracker[data-steps] .trackerDot {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--line-width) var(--border-strong);
+  font-size: var(--text-11);
+  font-weight: var(--weight-semibold);
+}
+.tracker[data-steps] .trackerDot svg {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
+.tracker[data-steps] [data-state="done"] > .trackerDot {
+  background: var(--accent-subtle);
+  box-shadow: none;
+  color: var(--accent);
+}
+.tracker[data-steps] [data-state="current"] > .trackerDot {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
+}
+.tracker[data-steps] [data-state="done"] .trackerLabel {
+  color: var(--text-muted);
+}
+.tracker[data-steps] li[aria-current="step"] .trackerLabel {
+  font-weight: var(--weight-medium);
+}
+.tracker[data-steps] [data-state="not started"] .trackerLabel {
+  color: var(--text-faint);
+}
+.notice {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+.errorSummary a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+/* The Preferences page's own fields keep their boxed style. */
+.editField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--sheet-padding);
+}
+.editField label {
+  font-weight: var(--weight-medium);
+}
+/* Fields (decisions 0122, 0130): no box. A faint underline at rest, and every state is a
+   background tint over it, never a dark border: hover and selected (focused) tint, read-only
+   has no underline, error is red-tinted and issue is amber-tinted. The mandatory dot is on
+   the label (label[data-required]). */
+.fieldInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.fieldInput input:not([type="checkbox"]),
+.fieldInput textarea,
+.fieldInput select,
+.editField input,
+.editField select {
+  font: inherit;
+  font-size: var(--text-input);
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-block-end: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  inline-size: 100%;
+  transition:
+    background var(--motion-ui) var(--ease-out),
+    border-color var(--motion-ui) var(--ease-out);
+}
+.fieldInput input:not([type="checkbox"]):hover,
+.fieldInput textarea:hover,
+.fieldInput select:hover,
+.editField input:hover,
+.editField select:hover {
+  background: var(--surface-hover);
+}
+.fieldInput input:not([type="checkbox"]):focus,
+.fieldInput textarea:focus,
+.fieldInput select:focus,
+.editField input:focus,
+.editField select:focus {
+  outline: 0;
+  background: var(--surface-selected);
+}
+.fieldInput input[aria-invalid="true"]:not([type="checkbox"]),
+.fieldInput textarea[aria-invalid="true"],
+.fieldInput select[aria-invalid="true"],
+.fieldInput[data-state="error"] input,
+.fieldInput[data-state="error"] select {
+  background: var(--status-danger-bg);
+  border-block-end-color: transparent;
+}
+.fieldInput[data-state="issue"] input,
+.fieldInput[data-state="issue"] select,
+.fieldInput[data-state="issue"] .readonly {
+  background: var(--status-warning-bg);
+  border-block-end-color: transparent;
+}
+.readonly {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  border-radius: var(--radius-small);
+}
+.fieldInput[data-state="issue"] .readonly {
+  padding-inline: var(--space-2);
+}
+/* The line under a field: a hint, an error or an issue, with its icon. */
+.fieldHelp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+}
+.fieldHelp svg {
+  inline-size: var(--text-13);
+  block-size: var(--text-13);
+}
+.fieldHelp[data-tone="error"] {
+  color: var(--status-danger-text);
+}
+.fieldHelp[data-tone="issue"] {
+  color: var(--status-warning-text);
+}
+.titleField {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+/* The name input is as wide as its text, so its line (on hover and focus) spans the title, not the sheet. */
+.titleField .fieldInput input:not([type="checkbox"]) {
+  field-sizing: content;
+  min-inline-size: 8ch;
+  max-inline-size: 100%;
+  padding-block: 0;
+  line-height: var(--title-line);
+  min-block-size: max(var(--control-height), 1lh);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--tracking-heading);
+}
+.titleField input::placeholder {
+  color: var(--text-muted);
+  font-weight: normal;
+  letter-spacing: normal;
+  opacity: 1;
+}
+.headerField {
+  display: grid;
+  gap: var(--space-half);
+  min-inline-size: 10rem;
+}
+.headerField label {
+  font-size: var(--text-13);
+  color: var(--text-muted);
+}
+.saveIcons {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.lineTable,
+.wideTable {
+  min-inline-size: 36rem;
+}
+.lineTable tbody tr {
+  cursor: default;
+}
+/* A lines section on a form is titled like a group (Address, Contact), at the left. */
+.sheet .lineTable caption {
+  text-align: start;
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  padding-block: 0 var(--space-3);
+}
+.frame:has(> .lineTable) {
+  margin-block-end: var(--space-2);
+}
+.lineTable .rowActions {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+.lineTable button:disabled {
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  cursor: default;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-overlay);
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  padding-block: max(var(--space-4), var(--safe-top))
+    max(var(--space-4), var(--safe-bottom));
+  backdrop-filter: blur(var(--scrim-blur)) grayscale(0.4);
+  animation: fade var(--motion-enter) var(--ease-out);
+}
+.modal {
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-dialog);
+  animation: rise var(--motion-enter) var(--ease-out);
+  /* the width of its span of the page grid (decision 0137) */
+  inline-size: calc(100% * var(--grid-dialog) / var(--grid-columns));
+  max-block-size: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+/* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
+.modal [role="dialog"] {
+  outline: none;
+}
+/* Odoo's dialog: header with the title and a close button, body, footer with the primary first. */
+.dialogHeader {
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) 0 var(--sheet-padding);
+}
+.dialogTitle {
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
+  overflow-wrap: anywhere;
+}
+.dialogBody {
+  padding: var(--space-4) var(--sheet-padding) var(--sheet-padding);
+}
+.dialogBody > :first-child {
+  margin-block-start: 0;
+}
+.dialogBody > :last-child {
+  margin-block-end: 0;
+}
+.dialogFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--sheet-padding);
+  border-block-start: var(--line-width) solid var(--border);
+  background: var(--surface-sunken);
+}
+.sr {
+  position: absolute;
+  inline-size: var(--line-width);
+  block-size: var(--line-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 45rem) {
+  .toolbar[data-inline] {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .toolbar[data-inline] .searchBox {
+    flex-basis: 100%;
+    max-inline-size: none;
+    margin-inline: 0;
+  }
+}
+@media (max-width: 40rem) {
+  .sheetTop {
+    --title-size: var(--text-20);
+  }
+  /* the name gets the whole line; the chips wrap under it */
+  [data-title-stack] {
+    flex: 1 1 100%;
+  }
+  .sheetTop .recordTitle {
+    flex-basis: 100%;
+  }
+  .sheetTop .title {
+    flex-basis: 100%;
+  }
+  .sheetTop .smart {
+    margin-inline-start: auto;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+    padding: var(--space-3);
+  }
+  .searchBox {
+    flex-basis: 100%;
+  }
+  .searchColumns {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panelColumn + .panelColumn {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  .pager {
+    gap: 0;
+    font-size: var(--text-12);
+  }
+  .pager select {
+    padding-inline: var(--space-1);
+  }
+  .kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .kv dt {
+    padding-block-start: 0;
+  }
+  .kv dd {
+    margin-block-end: var(--space-3);
+  }
+  /* an empty value takes one text line, not a control-height row */
+  .kv dd:empty,
+  .kv dd:has(> :first-child):not(:has(:not(:empty))) {
+    min-block-size: 1lh;
+  }
+  .observed {
+    flex-wrap: wrap;
+  }
+  .cell .observed {
+    flex-wrap: nowrap;
+  }
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pager {
+    margin-inline-start: 0;
+  }
+}
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+.command code {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--button-radius);
+  background: var(--surface-sunken);
+  font-size: var(--text-13);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  /* On a phone only the current step keeps its label, so the compact tracker fits the row. */
+  .tracker[data-compact] li {
+    padding-inline-end: var(--space-3);
+  }
+  .tracker[data-compact] li:not([aria-current="step"]) .trackerLabel {
+    position: absolute;
+    inline-size: var(--line-width);
+    block-size: var(--line-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tracker[data-compact] li:not(:first-child)::before {
+    inset-inline-start: calc(-1 * var(--space-3));
+    inline-size: var(--space-3);
+  }
+}
+
+/* Guided adoption (decision 0127): the bar over a list with ticked rows, and the dialog steps. */
+.selectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-selected);
+}
+.stepList {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+}
+.stepList li {
+  padding-block: var(--space-1);
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin-block-end: var(--space-4);
+}
+.choiceItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  cursor: pointer;
+}
+.radio {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 1px solid var(--text-faint);
+  border-radius: 50%;
+}
+[data-selected] > .radio {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 var(--toast-progress-size) var(--surface);
+}
+[data-focus-visible] > .radio {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.selectBox {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  cursor: pointer;
+}
+/* Dialogs and the scrim are CSS animations, so closing or reopening one mid-way reverses from
+   where it is and never waits on script (feature 11). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2)) scale(0.985);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+/* The icon at the end of a field that has an error or an issue (b.css .input .end). */
+.fieldControl {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.fieldEnd {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  color: var(--status-warning-line);
+  pointer-events: none;
+}
+.fieldEnd[data-tone="error"] {
+  color: var(--status-danger-text);
+}
+.fieldInput[data-state] input:not([type="checkbox"]) {
+  padding-inline-end: var(--space-8);
+}
+/* Fields sit in Odoo-style groups on the one column grid (decision 0137): a label column and a field
+   column. A field fills the field column of its group and never goes past it, on a record form,
+   a dialog and a settings page alike. */
+.fieldInput input:not([type="checkbox"]),
+.fieldInput textarea {
+  max-inline-size: 100%;
+  resize: vertical;
+}
+/* A number field is typed, like .pageEnd: no browser spin arrows. */
+.fieldInput input[type="number"]::-webkit-inner-spin-button,
+.fieldInput input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.fieldInput input[type="number"] {
+  appearance: textfield;
+}
+.select {
+  display: block;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.selectButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-block-end: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background var(--motion-ui) var(--ease-out),
+    border-color var(--motion-ui) var(--ease-out);
+}
+.selectButton:hover {
+  background: var(--surface-hover);
+}
+.selectButton[data-pressed],
+.selectButton[data-focus-visible],
+.selectButton[aria-expanded="true"] {
+  outline: none;
+  background: var(--surface-selected);
+}
+.selectButton[aria-invalid="true"],
+.select[data-invalid] .selectButton {
+  background: var(--status-danger-bg);
+  border-block-end-color: transparent;
+}
+.fieldInput[data-state="error"] .selectButton {
+  background: var(--status-danger-bg);
+  border-block-end-color: transparent;
+}
+.fieldInput[data-state="issue"] .selectButton {
+  background: var(--status-warning-bg);
+  border-block-end-color: transparent;
+}
+.selectButton[data-disabled] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.selectButton svg {
+  flex: none;
+  color: var(--text-faint);
+}
+.selectValue {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selectValue[data-placeholder] {
+  color: var(--text-muted);
+}
+.selectPopover {
+  min-inline-size: var(--trigger-width);
+  max-inline-size: calc(100vw - var(--space-8));
+  padding: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  z-index: var(--layer-popover);
+  overflow: auto;
+}
+.selectList,
+.choiceList {
+  display: grid;
+  gap: var(--space-half);
+  outline: none;
+}
+.choiceList {
+  max-block-size: 12rem;
+  overflow: auto;
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+.selectItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+}
+/* data-i: an option's second line (a short name keeps the first-screen script size down). */
+[data-i] {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: normal;
+  white-space: normal;
+}
+/* The shown value is the label alone. */
+.selectValue [data-i],
+[data-i]:empty {
+  display: none;
+}
+.selectItem:has([data-i]:not(:empty)) {
+  padding-block: var(--space-2);
+}
+.selectItem[data-selected] [data-i] {
+  color: var(--text-muted);
+}
+.selectItem[data-hovered],
+.selectItem[data-focused] {
+  background: var(--surface-hover);
+}
+.selectItem[data-selected] {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.selectItem[data-focus-visible] {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+.selectItem svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+/* The required asterisk, then the help icon, after a label (decision 0130, owner 11 Nov). */
+/* It is out of the flow, so the label column is no wider in Edit than in Read: it hangs after the
+   last word, or after the "?" inside the label gap. */
+.requiredMark {
+  position: absolute;
+  margin-inline-start: var(--space-1);
+  letter-spacing: normal;
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+.requiredMark[data-after-help] {
+  margin-inline-start: calc(var(--help-gap) + var(--text-14) + var(--space-1));
+}
+.helpTip {
+  position: absolute;
+  inset: 50% auto auto 0;
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  translate: 0 -50%;
+  /* the icon sits --help-gap after the label's last word, whatever the touch size of the button,
+     and the button's box ends with the icon */
+  margin-inline: calc(
+      var(--help-gap) - (var(--control-height) - var(--text-14)) / 2
+    )
+    calc((var(--text-14) - var(--control-height)) / 2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--accent);
+  cursor: help;
+}
+.helpTip svg {
+  inline-size: var(--text-14);
+  block-size: var(--text-14);
+}
+.helpTip[data-focus-visible] {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-width) var(--ring);
+}
+/* One tooltip for help and (later) shortcut hints: the menu shadow and the theme tokens. */
+.tooltip {
+  max-inline-size: min(var(--tooltip-width), calc(100vw - var(--space-8)));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-13);
+  font-weight: 400;
+  text-wrap: pretty;
+  z-index: var(--layer-popover);
+}
+.kbds {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-3);
+  color: var(--text-muted);
+}
+.kbd {
+  min-inline-size: 1.25rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-12);
+  text-align: center;
+}
+.shortcutList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.shortcutList li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Quiet fields in a record form (0122 amendment, 11 Nov 2026): at rest an input looks like the read
+   value, with no line and no arrow, in the same box and at the same text start. Hover draws the
+   thin line (and a select's arrow); focus changes only its colour, to the accent: the line is the
+   bottom border's colour, the same thin --line-width in every state, so nothing changes size. An invalid field and an empty required one
+   keep their line without hover; an empty required one does not (its asterisk marks it, owner 11 Nov). A touch screen has no hover, so there the line and the arrow
+   stay (decision 0122). */
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(input:not([type="checkbox"]), textarea, .selectButton) {
+  padding-inline: 0;
+  background: transparent;
+  border-radius: 0;
+  border-block-end-color: transparent;
+  box-shadow: none;
+}
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(input:not([type="checkbox"]), textarea, .selectButton):hover {
+  background: transparent;
+  border-block-end-color: var(--border-strong);
+}
+:is(.sheet, .dialogBody)
+  .fieldInput[data-state="error"]
+  :is(input, .selectButton),
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(
+    input[aria-invalid="true"],
+    textarea[aria-invalid="true"],
+    .selectButton[aria-invalid="true"]
+  ),
+:is(.sheet, .dialogBody) .fieldInput .select[data-invalid] .selectButton {
+  background: transparent;
+  border-block-end-color: var(--status-danger-text);
+}
+:is(.sheet, .dialogBody)
+  .fieldInput[data-state="issue"]
+  :is(input, .selectButton) {
+  background: transparent;
+  border-block-end-color: var(--status-warning-line);
+}
+:is(.sheet, .dialogBody) .fieldInput input:not([type="checkbox"]):focus,
+:is(.sheet, .dialogBody)
+  .fieldInput
+  .selectButton:is([data-focus-visible], [aria-expanded="true"]) {
+  background: transparent;
+  border-block-end-color: var(--accent);
+}
+:is(.sheet, .dialogBody) .fieldInput :is(.selectButton, [data-picker]) > svg {
+  opacity: 0;
+  transition: opacity var(--motion-ui) var(--ease-out);
+}
+:is(.sheet, .dialogBody)
+  .fieldInput
+  :is(
+    .selectButton:is(:hover, [data-focus-visible], [aria-expanded="true"]),
+    [data-picker]:is(:hover, :focus-within)
+  )
+  > svg {
+  opacity: 1;
+}
+/* Browser autofill keeps our own ground and text colour, whatever the form (auth.css has the same
+   two rules for the account pages): a long transition holds the browser's blue off and an inset
+   shadow in the ground colour covers it. */
+.sheet .fieldInput input:-webkit-autofill,
+.sheet .fieldInput input:-webkit-autofill:hover,
+.sheet .fieldInput input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100rem var(--surface) inset;
+  transition: background-color 600000s 0s;
+}
+.sheet .fieldInput input:autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100rem var(--surface) inset;
+  transition: background-color 600000s 0s;
+}
+.dialogBody .fieldInput input:-webkit-autofill,
+.dialogBody .fieldInput input:-webkit-autofill:hover,
+.dialogBody .fieldInput input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100rem var(--surface-raised) inset;
+  transition: background-color 600000s 0s;
+}
+.dialogBody .fieldInput input:autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100rem var(--surface-raised) inset;
+  transition: background-color 600000s 0s;
+}
+@media (hover: none) {
+  :is(.sheet, .dialogBody)
+    .fieldInput
+    :is(input:not([type="checkbox"]), textarea, .selectButton) {
+    border-block-end-color: var(--border-strong);
+  }
+  :is(.sheet, .dialogBody) .fieldInput :is(.selectButton, [data-picker]) > svg {
+    opacity: 1;
+  }
+}
+[data-picker] {
+  position: relative;
+  display: grid;
+}
+/* The dropdown caret: small, at the end of the field itself, inside its underline. */
+:is(.selectButton, [data-picker]) > svg {
+  inline-size: var(--text-12);
+  block-size: var(--text-12);
+}
+[data-picker] > svg {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block: 0;
+  margin-block: auto;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+/* A field's hint (its help text) shows under the field only while it has focus, over what is
+   below, so showing it moves no row. An error or an issue message keeps its place. */
+:is(.sheet, .dialogBody) .fieldInput {
+  position: relative;
+}
+:is(.sheet, .dialogBody) .fieldInput > [id$="-hint"] {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  z-index: 1;
+  padding-block: var(--space-1);
+  background: var(--surface);
+  visibility: hidden;
+}
+:is(.sheet, .dialogBody) .fieldInput:focus-within > [id$="-hint"] {
+  visibility: visible;
+}
+
+/* The module description frame: a page of its own inside the form. */
+.description {
+  inline-size: 100%;
+  block-size: 32rem; /* until the page loads and the frame takes the page's height */
+  border: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.moduleHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+}
+.moduleHeader img {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+.chipGroups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.groupName {
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+  margin-block-end: var(--space-1);
+}
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

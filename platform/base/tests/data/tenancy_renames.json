@@ -1,0 +1,21 @@
+{
+ "views": {
+  "clients.list": {"projects": "project_count", "environments": "environment_count"},
+  "clients.form": {"new_project": "client.new_project", "projects": "client.projects"},
+  "projects.list": {"client": "client_name", "environments": "environment_count"},
+  "projects.form": {"adopt": "project.adopt", "environments": "project.environments"},
+  "environments.list": {"project": "project_name", "client": "client_name"},
+  "environments.form": {
+   "client": "client_name",
+   "summary.value": "summary",
+   "summary": "summary_tab",
+   "operations.recent": "id"
+  }
+ },
+ "menu": {
+  "projects": {
+   "key": "base.menu_projects",
+   "items": {"projects": "base.tenancy_project_menu"}
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+{% comment %}The theme is the one the person last chose in the app (the shiso_theme cookie); "system" or no cookie follows the device (theme.js, before first paint).{% endcomment %}
+{% with saved=request.COOKIES.shiso_theme %}<html lang="en" data-theme="{% if saved == 'light' or saved == 'dark' %}{{ saved }}{% else %}system{% endif %}" data-theme-choice="{% if saved == 'light' or saved == 'dark' %}{{ saved }}{% else %}system{% endif %}">{% endwith %}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block head_title %}Your account{% endblock %} - SHISO</title>
+  <link rel="stylesheet" href="{% static 'tokens/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/auth.css' %}">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#005f73">
+  <meta name="color-scheme" content="light dark">
+  <script src="{% static 'accounts/theme.js' %}"></script>
+  <script src="{% static 'accounts/auth.js' %}" defer></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="auth">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main" class="auth-wrap">
+    <div class="auth-card">
+      <p class="auth-brand"><a class="wordmark" href="/" aria-label="SHISO home"><img class="light" src="/shiso-wordmark.svg" alt="" width="102" height="32"><img class="dark" src="/shiso-wordmark-white.svg" alt="" width="102" height="32"></a></p>
+      {% block content %}{% endblock %}
+      {% if messages %}<ul class="messages" aria-label="Account messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+      <p class="auth-foot">Powered by SHISO</p>
+    </div>
+  </main>
+  {% block extra_body %}{% endblock %}
+</body>
+</html>

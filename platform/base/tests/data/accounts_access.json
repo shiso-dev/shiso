@@ -1,0 +1,673 @@
+{
+ "administrator": {
+  "accounts.ApiToken": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 204,
+    "detail": 200,
+    "edit": 405,
+    "list": 200
+   },
+   "visible": [
+    "?"
+   ]
+  },
+  "accounts.Grant": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 204,
+    "detail": 200,
+    "edit": 405,
+    "list": 200
+   },
+   "visible": [
+    "?",
+    "?",
+    "?",
+    "?",
+    "?"
+   ]
+  },
+  "accounts.Invitation": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "list": 200
+   },
+   "visible": [
+    "snap-invited"
+   ]
+  },
+  "accounts.Role": {
+   "actions": {},
+   "allows": {
+    "create": "This record is read only.",
+    "delete": "This record is read only.",
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 405,
+    "detail": 200,
+    "edit": 400,
+    "list": 200
+   },
+   "visible": [
+    "Administrator",
+    "Developer",
+    "Functional consultant",
+    "Operations staff"
+   ]
+  },
+  "accounts.SavedFilter": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 204,
+    "detail": 200,
+    "edit": 200,
+    "list": 200
+   },
+   "visible": [
+    "Admin private",
+    "Admin shared"
+   ]
+  },
+  "accounts.ServiceAccount": {
+   "actions": {
+    "deactivate": null
+   },
+   "allows": {
+    "create": null,
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 409,
+    "detail": 200,
+    "edit": 409,
+    "list": 200
+   },
+   "visible": [
+    "snap-svc",
+    "svc-snapsvc"
+   ]
+  },
+  "accounts.User": {
+   "actions": {
+    "clear_permission": null,
+    "deactivate": null,
+    "reactivate": null,
+    "send_invitation": null,
+    "send_invitation_again": null,
+    "set_permission": null
+   },
+   "allows": {
+    "create": null,
+    "delete": "This record is read only.",
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 405,
+    "detail": 200,
+    "edit": 200,
+    "list": 200
+   },
+   "visible": [
+    "snap-admin",
+    "snap-dev",
+    "snap-fc",
+    "snap-invited",
+    "snap-nobody",
+    "snap-target"
+   ]
+  }
+ },
+ "developer": {
+  "accounts.ApiToken": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Grant": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Invitation": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Role": {
+   "actions": {},
+   "allows": {
+    "create": "This record is read only.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.SavedFilter": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "Admin shared"
+   ]
+  },
+  "accounts.ServiceAccount": {
+   "actions": {
+    "deactivate": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.User": {
+   "actions": {
+    "clear_permission": "Only an administrator can make this change.",
+    "deactivate": "Only an administrator can make this change.",
+    "reactivate": "Only an administrator can make this change.",
+    "send_invitation": "Only an administrator can make this change.",
+    "send_invitation_again": "Only an administrator can make this change.",
+    "set_permission": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  }
+ },
+ "functional_consultant": {
+  "accounts.ApiToken": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Grant": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Invitation": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Role": {
+   "actions": {},
+   "allows": {
+    "create": "This record is read only.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.SavedFilter": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "Admin shared"
+   ]
+  },
+  "accounts.ServiceAccount": {
+   "actions": {
+    "deactivate": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.User": {
+   "actions": {
+    "clear_permission": "Only an administrator can make this change.",
+    "deactivate": "Only an administrator can make this change.",
+    "reactivate": "Only an administrator can make this change.",
+    "send_invitation": "Only an administrator can make this change.",
+    "send_invitation_again": "Only an administrator can make this change.",
+    "set_permission": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  }
+ },
+ "nobody": {
+  "accounts.ApiToken": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Grant": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Invitation": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Role": {
+   "actions": {},
+   "allows": {
+    "create": "This record is read only.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.SavedFilter": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "Admin shared"
+   ]
+  },
+  "accounts.ServiceAccount": {
+   "actions": {
+    "deactivate": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.User": {
+   "actions": {
+    "clear_permission": "Only an administrator can make this change.",
+    "deactivate": "Only an administrator can make this change.",
+    "reactivate": "Only an administrator can make this change.",
+    "send_invitation": "Only an administrator can make this change.",
+    "send_invitation_again": "Only an administrator can make this change.",
+    "set_permission": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  }
+ },
+ "service_account": {
+  "accounts.ApiToken": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Grant": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Invitation": {
+   "actions": {},
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.Role": {
+   "actions": {},
+   "allows": {
+    "create": "This record is read only.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.SavedFilter": {
+   "actions": {},
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "Admin shared"
+   ]
+  },
+  "accounts.ServiceAccount": {
+   "actions": {
+    "deactivate": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "This record is read only.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  },
+  "accounts.User": {
+   "actions": {
+    "clear_permission": "Only an administrator can make this change.",
+    "deactivate": "Only an administrator can make this change.",
+    "reactivate": "Only an administrator can make this change.",
+    "send_invitation": "Only an administrator can make this change.",
+    "send_invitation_again": "Only an administrator can make this change.",
+    "set_permission": "Only an administrator can make this change."
+   },
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "This record is read only.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
+   },
+   "visible": []
+  }
+ }
+}

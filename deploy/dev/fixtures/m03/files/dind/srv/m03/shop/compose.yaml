@@ -1,0 +1,22 @@
+# F3: one Compose project on the Enterprise 18 image. The image sets ODOO_VERSION=19.0; its name says 18.
+# Nothing is served: the entrypoint only waits. M03_SECRET is the planted secret (decision 0037).
+name: shop
+services:
+  odoo:
+    image: odoo-18-enterprise:latest
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      DB_PASSWORD: ${M03_SECRET}
+    volumes:
+      - /srv/m03/shop/odoo.conf:/etc/odoo/odoo.conf:ro
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.shop.rule: Host(`shop.example.test`)
+      traefik.http.routers.shop.entrypoints: websecure
+      traefik.http.routers.shop.tls.certresolver: letsencrypt
+      traefik.http.services.shop.loadbalancer.server.port: "8069"
+  db:
+    image: postgres:16
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]

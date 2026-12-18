@@ -1,0 +1,24 @@
+{
+ "views": {
+  "hosts.list": {
+   "client": "client_name",
+   "state": "state_label",
+   "heartbeat": "last_heartbeat",
+   "resources": "resource_count"
+  },
+  "hosts.form": {
+   "state": "state_label",
+   "client": "client_name",
+   "operations.recent": "id"
+  }
+ },
+ "menu": {
+  "servers": {
+   "key": "fleet.menu_servers",
+   "items": {
+    "hosts": "fleet.agents_host_menu",
+    "discovery": "discovery.discovery_candidate_menu"
+   }
+  }
+ }
+}

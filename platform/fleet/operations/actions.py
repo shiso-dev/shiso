@@ -1,0 +1,195 @@
+"""Registry of action types: version, validate(arguments) and plan(targets, arguments) each.
+
+`noop.echo` runs inside the worker; `agent.noop_marker` (A5) runs one `noop.marker` task on a
+host through its agent; `host.discover` (M03) scans a host with four read-only tasks. The host an
+action works on is its one `host` target (decision 0041), never an argument.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+
+from base.tenancy.models import Environment
+from fleet.service_control import planning as service_control
+
+Targets = list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class Action:
+    title: str
+    version: int
+    validate: Callable[[Any], dict[str, Any]]
+    plan: Callable[[Targets, dict[str, Any]], list[dict[str, Any]]]
+    requires_approval: bool  # True: waits for an explicit approval (fleet.operations.approvals)
+    # Which target types the action accepts; a host action takes exactly one host.
+    target_types: frozenset[str] = frozenset({"client", "project", "environment"})
+    workflow: str = "OperationWorkflow"  # the Temporal workflow type that runs it
+    client_title: str = ""
+    # The capability a person needs over every target (None: only the target scope applies).
+    capability: str | None = None
+    # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
+    # Decided per operation from its targets by `needs_approval`, never by the caller.
+    non_production_exempt: bool = False
+
+    # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
+    def heading(self, names: list[str], *, client: bool = False) -> str:
+        title = self.client_title if client and self.client_title else self.title
+        return f"{title} on {', '.join(names)}" if names else title
+
+
+def involves_production_targets(targets: Targets) -> bool:
+    """True when a target is a production environment, or a project or client that holds one."""
+    ids: dict[str, list[int]] = {"environment": [], "project": [], "client": []}
+    for target in targets:
+        ids.get(target["type"], []).append(target["id"])
+    return Environment.objects.filter(
+        models.Q(pk__in=ids["environment"])
+        | models.Q(project_id__in=ids["project"])
+        | models.Q(client_id__in=ids["client"]),
+        kind=Environment.Kind.PRODUCTION,
+    ).exists()
+
+
+def production_class(action_type: str, targets: Targets) -> bool:
+    """Production for the approval code and the capability level: a production target, or, for an
+    action that can be exempt, a server target (the service on it may serve production) or a
+    service whose isolation is not `own` (decision 0171 point 14), or any mix that holds one of
+    them (decision 0170, fail closed)."""
+    on_host = ACTIONS[action_type].non_production_exempt and any(
+        t["type"] == "host" for t in targets
+    )
+    shared = ACTIONS[action_type].non_production_exempt and service_control.not_own(targets)
+    return on_host or shared or involves_production_targets(targets)
+
+
+def needs_approval(action_type: str, targets: Targets) -> bool:
+    """Whether an operation waits for approval: the action's own rule, except that an action that
+    can be exempt is exempt when the operation is not production class."""
+    action = ACTIONS[action_type]
+    if not action.requires_approval:
+        return False
+    return not action.non_production_exempt or production_class(action_type, targets)
+
+
+def _validate_echo(arguments: Any) -> dict[str, Any]:
+    message = arguments.get("message") if isinstance(arguments, dict) else None
+    if (
+        not isinstance(arguments, dict)
+        or set(arguments) != {"message"}
+        or not isinstance(message, str)
+        or not 1 <= len(message) <= 500
+    ):
+        raise ValidationError({"arguments": ['Expected {"message": 1-500 characters}.']})
+    return {"message": message}
+
+
+MARKER_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}", re.ASCII)
+MAX_SLEEP_MS = 120_000
+
+
+def _validate_agent_marker(arguments: Any) -> dict[str, Any]:
+    """{"name": marker file name, "sleep_ms": 0..120000 (optional)}. The host is the operation's
+    target; its existence and its agent are checked when the step runs."""
+    ok = isinstance(arguments, dict) and set(arguments) <= {"name", "sleep_ms"}
+    ok = ok and isinstance(arguments.get("name"), str)
+    ok = ok and bool(MARKER_NAME.fullmatch(arguments["name"]))
+    ok = ok and (
+        "sleep_ms" not in arguments
+        or (type(arguments["sleep_ms"]) is int and 0 <= arguments["sleep_ms"] <= MAX_SLEEP_MS)
+    )
+    if not ok:
+        raise ValidationError(
+            {"arguments": ['Expected {"name": [a-z0-9_-]{1,32}, "sleep_ms"?: 0-120000}.']}
+        )
+    return dict(arguments)
+
+
+def _validate_no_arguments(arguments: Any) -> dict[str, Any]:
+    if arguments != {}:
+        raise ValidationError({"arguments": ["Expected {}."]})
+    return {}
+
+
+def agent_step(targets: Targets, arguments: dict[str, Any]) -> dict[str, Any]:
+    """The task an `agent.noop_marker` operation runs on its host: what `run_agent_task` is given.
+    The resource is the host, so the lease and the fencing generation are the host's."""
+    host_id: int = targets[0]["id"]
+    args: dict[str, Any] = {"name": arguments["name"]}
+    if "sleep_ms" in arguments:
+        args["sleep_ms"] = arguments["sleep_ms"]
+    return {
+        "step_id": "step-1",
+        "task_type": "noop.marker",
+        "args": args,
+        "resource": f"host:{host_id}",
+        "host_id": host_id,
+    }
+
+
+def _service_action(verb: str) -> Action:
+    return Action(
+        title=f"{verb.capitalize()} service",
+        version=1,
+        validate=service_control.validate,
+        plan=lambda targets, arguments: service_control.plan(verb, targets, arguments),
+        requires_approval=True,
+        non_production_exempt=True,
+        capability="restart_service",
+        target_types=frozenset({"environment", "host"}),
+    )
+
+
+ACTIONS: dict[str, Action] = {
+    "core.service.restart": _service_action("restart"),
+    "core.service.start": _service_action("start"),
+    "core.service.stop": _service_action("stop"),
+    # Read-only, so no approval (decision 0041); the four probes are issued by its own workflow.
+    "host.discover": Action(
+        title="Host scan",
+        version=1,
+        validate=_validate_no_arguments,
+        plan=lambda targets, arguments: [{"effect": "discover", "host": targets[0]["id"]}],
+        requires_approval=False,
+        target_types=frozenset({"host"}),
+        workflow="HostDiscoveryWorkflow",
+    ),
+}
+
+
+# Test-only actions: registered only when the settings set `SHISO_TEST_ACTIONS`.
+if getattr(settings, "SHISO_TEST_ACTIONS", False):
+    ACTIONS.update(
+        {
+            "noop.echo": Action(
+                title="Echo test",
+                client_title="Test request",
+                version=1,
+                validate=_validate_echo,
+                plan=lambda targets, arguments: [
+                    {"effect": "echo", "message": arguments["message"]}
+                ],
+                requires_approval=True,
+            ),
+            "agent.noop_marker": Action(
+                title="Agent test",
+                version=1,
+                validate=_validate_agent_marker,
+                plan=lambda targets, arguments: [
+                    {"effect": "agent_task", **agent_step(targets, arguments)}
+                ],
+                requires_approval=True,
+                target_types=frozenset({"host"}),
+            ),
+        }
+    )
+
+
+def action_choices() -> list[tuple[str, str]]:
+    """The `action_type` choices, read from the registry when asked (Odoo's dynamic selection)."""
+    return [(key, action.title) for key, action in ACTIONS.items()]

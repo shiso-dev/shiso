@@ -1,0 +1,16 @@
+.slot {
+  display: block;
+  flex: none;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+}
+.slot[data-loaded] {
+  background: transparent;
+}
+.slot img {
+  display: block;
+  opacity: 0;
+}
+.slot[data-loaded] img {
+  opacity: 1;
+}

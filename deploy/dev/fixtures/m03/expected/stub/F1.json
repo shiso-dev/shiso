@@ -1,0 +1,22 @@
+{
+  "fixture": "F1", "mode": "stub", "host": "debian",
+  "proves": "custom paths, addon order, duplicate report, version from release.py",
+  "runtime": {
+    "kind": "systemd", "identity": "host-debian/odoo18.service", "unit": "odoo18.service",
+    "active_state": "active", "sub_state": "running", "user": "odoo", "shared": false,
+    "interpreter_argv0": "/bin/sh", "interpreter_verified": false,
+    "config_path": "/opt/acme/odoo.conf", "config_readable_by_agent": false,
+    "addons_path": "/opt/acme/enterprise,/opt/acme/odoo/odoo/addons,/opt/acme/custom",
+    "data_dir": "/var/lib/odoo18", "db_host": "127.0.0.1", "db_port": "5432", "db_user": "acme18",
+    "db_name": "acme_prod", "http_port": "8069", "proxy_mode": "True",
+    "secret_keys_present": "admin_passwd,db_password",
+    "tree": "/opt/acme/odoo", "release_py": "/opt/acme/odoo/odoo/release.py",
+    "version": "18.0", "version_source": "release_py", "edition": "enterprise", "edition_source": "addon_paths"
+  },
+  "duplicate_modules": "account_accountant",
+  "duplicate_in_paths": "/opt/acme/enterprise,/opt/acme/custom",
+  "shadowed_path": "/opt/acme/custom",
+  "databases": "acme_prod", "databases_label": "unverified",
+  "filestores": "/var/lib/odoo18/filestore/acme_prod",
+  "missing_permissions": ""
+}

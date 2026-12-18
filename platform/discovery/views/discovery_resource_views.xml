@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources: the child list of a server's workspace and the page it shows (decision 0110). -->
+<odoo>
+  <record id="discovery_resource_view_card" model="ir.ui.view">
+    <field name="name">resources.card</field>
+    <field name="model">discovery.Resource</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="kind_label" statuses="state_label" status_label="Status"
+            icon="component"/>
+    </field>
+  </record>
+
+  <record id="discovery_resource_view_list" model="ir.ui.view">
+    <field name="name">resources.list</field>
+    <field name="model">discovery.Resource</field>
+    <field name="arch" type="xml">
+      <list name="resources.list" string="Resources">
+        <field name="name" string="Resource" ordering="name" weight="2"/>
+        <!-- weight: the longest kind, "PostgreSQL server", with its icon -->
+        <field name="kind_label" string="Kind" widget="kind" ordering="kind" weight="1.6"/>
+        <field name="host_name" string="Server" widget="reference" route="/hosts"
+               reference_id="host"/>
+        <field name="state_label" string="Status" ordering="state"/>
+        <field name="observation" string="Last checked" widget="observed" phone_priority="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="discovery_resource_view_form" model="ir.ui.view">
+    <field name="name">resources.form</field>
+    <field name="model">discovery.Resource</field>
+    <field name="arch" type="xml">
+      <form name="resources.form" string="Resource" title="name" activity="0">
+        <group name="details" string="Resource">
+          <field name="kind_label" readonly="1" string="Kind"/>
+          <field name="flavor" readonly="1" string="Flavor"/>
+          <field name="host_name" readonly="1" string="Server" widget="reference"
+                 route="/hosts" reference_id="host"/>
+          <field name="state_label" readonly="1" string="Status"/>
+          <field name="environment_link" readonly="1" string="Environment" widget="reference"/>
+          <field name="observation" readonly="1" string="Last checked" widget="observed"/>
+          <field name="isolation_label" readonly="1" string="Separation" widget="status"/>
+          <field name="members" readonly="1" string="Affected environments" widget="reference"/>
+        </group>
+        <notebook>
+          <page name="capabilities_tab" string="Capabilities">
+            <field name="capabilities" readonly="1" string="Capabilities"
+                   widget="capabilities" block="1"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="discovery_resource_view_search" model="ir.ui.view">
+    <field name="name">resources.filters</field>
+    <field name="model">discovery.Resource</field>
+    <field name="arch" type="xml">
+      <search name="resources.filters">
+        <field name="name"/>
+        <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="runtime" string="Odoo service" domain="[('kind', '=', 'runtime')]"/>
+        <filter name="postgres_server" string="PostgreSQL server"
+                domain="[('kind', '=', 'postgres_server')]"/>
+        <filter name="database" string="Database" domain="[('kind', '=', 'database')]"/>
+        <filter name="filestore" string="Filestore" domain="[('kind', '=', 'filestore')]"/>
+        <filter name="route" string="Web proxy route" domain="[('kind', '=', 'route')]"/>
+        <filter name="candidate" string="Not adopted" domain="[('state', '=', 'candidate')]"/>
+        <filter name="adopted" string="Adopted" domain="[('state', '=', 'adopted')]"/>
+        <filter name="rejected" string="Rejected" domain="[('state', '=', 'rejected')]"/>
+        <filter name="gone" string="Gone" domain="[('state', '=', 'gone')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="discovery_resource_action" model="ir.actions.act_window">
+    <field name="name">Resources</field>
+    <field name="res_model">discovery.Resource</field>
+    <field name="path">/resources</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

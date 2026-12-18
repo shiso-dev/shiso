@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Discovery: the fleet-wide list of what was found and not adopted (decision 0127). -->
+<odoo>
+  <record id="discovery_candidate_view_list" model="ir.ui.view">
+    <field name="name">discovery.list</field>
+    <field name="model">discovery.Candidate</field>
+    <field name="arch" type="xml">
+      <list name="discovery.list" string="Found items">
+        <header>
+          <button name="adopt" string="Adopt…" groups="adopt_inventory:assigned"/>
+        </header>
+        <field name="name" string="Name" ordering="name" weight="2"/>
+        <!-- weight: the longest kind, "PostgreSQL server", with its icon -->
+        <field name="kind_label" string="Kind" widget="kind" ordering="kind" weight="1.6"/>
+        <field name="host_name" string="Server" widget="reference" route="/hosts"
+               reference_id="host"/>
+        <field name="first_seen" string="First found" widget="time" ordering="first_seen"
+               phone_priority="3"/>
+        <field name="looks_like" string="Looks like" weight="1.6" phone_priority="2"/>
+        <field name="isolation_label" string="Separation" widget="status" phone_priority="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="discovery_candidate_view_form" model="ir.ui.view">
+    <field name="name">discovery.form</field>
+    <field name="model">discovery.Candidate</field>
+    <field name="arch" type="xml">
+      <form name="discovery.form" string="Found item" title="name" activity="0">
+        <group name="details" string="Found item">
+          <field name="kind_label" readonly="1" string="Kind"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="discovery_candidate_view_search" model="ir.ui.view">
+    <field name="name">discovery.filters</field>
+    <field name="model">discovery.Candidate</field>
+    <field name="arch" type="xml">
+      <search name="discovery.filters">
+        <field name="name"/>
+        <field name="host_name"/>
+        <filter name="host" string="Server" context="{'group_by': 'host'}"
+                label_field="host_name"/>
+        <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
+        <filter name="runtime" string="Odoo service" domain="[('kind', '=', 'runtime')]"/>
+        <filter name="postgres_server" string="PostgreSQL server"
+                domain="[('kind', '=', 'postgres_server')]"/>
+        <filter name="database" string="Database" domain="[('kind', '=', 'database')]"/>
+        <filter name="filestore" string="Filestore" domain="[('kind', '=', 'filestore')]"/>
+        <filter name="route" string="Web proxy route" domain="[('kind', '=', 'route')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="discovery_candidate_action" model="ir.actions.act_window">
+    <field name="name">Discovery</field>
+    <field name="res_model">discovery.Candidate</field>
+    <field name="path">/discovery</field>
+    <field name="view_mode">list,form</field>
+    <field name="opens_in">agents.Host</field>
+  </record>
+
+  <!-- The server's "View all" link (a smart-button-style link of its workspace). -->
+  <record id="discovery_candidate_action_found" model="ir.actions.act_window">
+    <field name="key">found</field>
+    <field name="name">Discovery</field>
+    <field name="res_model">discovery.Candidate</field>
+    <field name="path">/discovery</field>
+    <field name="view_mode">list</field>
+    <field name="context">{'host': '$id'}</field>
+  </record>
+
+  <!-- A project's "Add existing environment" opens the guided adoption dialog (decision 0128). -->
+  <record id="discovery_candidate_action_adopt" model="ir.actions.act_window">
+    <field name="key">project.adopt</field>
+    <field name="name">Discovery</field>
+    <field name="res_model">discovery.Candidate</field>
+    <field name="path">/discovery</field>
+    <field name="view_mode">adopt</field>
+  </record>
+</odoo>

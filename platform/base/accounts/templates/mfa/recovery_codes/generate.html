@@ -1,0 +1,7 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Generate recovery codes{% endblock %}
+{% block content %}
+<h1>Generate recovery codes</h1><p>Your old recovery codes will stop working. Save the new set somewhere safe.</p>
+<form method="post" action="{% url 'mfa_generate_recovery_codes' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Generate new codes</button></form>
+<a class="btn btn-secondary" href="{% url 'mfa_index' %}">Cancel</a>
+{% endblock %}

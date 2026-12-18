@@ -1,0 +1,162 @@
+import { expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClientProvider } from "@tanstack/react-query";
+import axe from "axe-core";
+import { startData } from "../../test-data";
+import { createServices, ServicesContext } from "../../lib/services";
+import PermissionsSection from "./PermissionsSection";
+
+// the server sends the first choice too: no override, the role's level applies
+const choices = [
+  {
+    value: "same",
+    label: "Same as role",
+    description: "Uses the level from this person's role.",
+  },
+  { value: "none", label: "None" },
+  { value: "assigned", label: "Assigned only" },
+  { value: "all", label: "All" },
+];
+function row(capability: string, label: string, over: string | null) {
+  return {
+    capability,
+    label,
+    help: `${label} help.`,
+    group: "Inventory and logs",
+    override: over,
+    differs: over !== null,
+    choices,
+    lines: [
+      {
+        grant: 7,
+        role: "Developer",
+        role_level: "assigned",
+        effective_level: over ?? "assigned",
+      },
+    ],
+  };
+}
+const permissions = [
+  row("view_inventory", "View inventory", null),
+  row("view_logs", "View logs", "all"),
+];
+const record = {
+  id: 3,
+  display_name: "Amina",
+  grants: [{ id: 7, role_name: "Developer", scope_label: "Acme Trading" }],
+  actions: { set_permission: { allowed: true } },
+};
+function mount(
+  rec: Record<string, unknown> = record,
+  rows: unknown[] = permissions,
+) {
+  const services = createServices(startData);
+  const write = vi.fn(async () => ({}));
+  services.data.write = write as never;
+  const view = render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <main>
+          <PermissionsSection
+            value={rows as never}
+            record={rec as never}
+            node={{} as never}
+          />
+        </main>
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  return { ...view, write, user: userEvent.setup() };
+}
+it("shows the role level per access line and marks a differing permission", () => {
+  mount();
+  expect(screen.getAllByText(/Developer on Acme Trading/)).toHaveLength(1);
+  expect(screen.getByText("From Developer on Acme Trading")).toBeTruthy();
+  expect(screen.getAllByText("Assigned only", { selector: "p" })).toHaveLength(
+    2,
+  );
+  expect(screen.getAllByText("Differs from role")).toHaveLength(1);
+  expect(screen.queryByText("assigned")).toBeNull();
+  const logs = screen.getByRole("button", { name: /^(?!Help: ).*View logs/ });
+  expect(logs.textContent).toContain("All");
+  expect(
+    screen.getByRole("button", { name: /^(?!Help: ).*View inventory/ })
+      .textContent,
+  ).toContain("Same as role");
+});
+it("names each role in a row when there are several access lines", () => {
+  const two = permissions.map((p) => ({
+    ...p,
+    lines: [
+      ...p.lines,
+      {
+        grant: 8,
+        role: "Auditor",
+        role_level: "none",
+        effective_level: "none",
+      },
+    ],
+  }));
+  mount(
+    {
+      ...record,
+      grants: [
+        ...record.grants,
+        { id: 8, role_name: "Auditor", scope_label: "Everything" },
+      ],
+    },
+    two,
+  );
+  expect(screen.queryByText(/^From /)).toBeNull();
+  expect(
+    screen.getAllByText("Developer: Assigned only · Auditor: None"),
+  ).toHaveLength(2);
+});
+it("raises by keyboard and clears back to Same as role", async () => {
+  const { user, write } = mount();
+  await user.tab(); // the permission's help icon
+  await user.tab();
+  await user.keyboard("{Enter}");
+  await user.click(await screen.findByRole("option", { name: "All" }));
+  await waitFor(() =>
+    expect(write).toHaveBeenCalledWith(
+      "/api/v1/models/accounts.user/3/actions/set_permission",
+      "POST",
+      { capability: "view_inventory", level: "all" },
+    ),
+  );
+  await user.click(
+    screen.getByRole("button", { name: /^(?!Help: ).*View logs/ }),
+  );
+  await user.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: "Same as role",
+    }),
+  );
+  await waitFor(() =>
+    expect(write).toHaveBeenCalledWith(
+      "/api/v1/models/accounts.user/3/actions/clear_permission",
+      "POST",
+      { capability: "view_logs" },
+    ),
+  );
+});
+it("says once why a refused person cannot be changed", () => {
+  mount({
+    ...record,
+    actions: {
+      set_permission: { allowed: false, reason: "An administrator is fixed." },
+    },
+  });
+  expect(screen.getAllByText("An administrator is fixed.")).toHaveLength(1);
+  expect(
+    screen
+      .getByRole("button", { name: /^(?!Help: ).*View logs/ })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+});
+it("has no accessibility violations", async () => {
+  const { container } = mount();
+  expect((await axe.run(container)).violations).toEqual([]);
+});

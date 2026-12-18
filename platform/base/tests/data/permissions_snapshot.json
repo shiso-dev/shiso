@@ -1,0 +1,1066 @@
+{
+ "CAPABILITY_HELP": {
+  "add_servers": "Connect a new server by installing the SHISO agent on it.",
+  "adopt_inventory": "Take databases and Odoo services a scan found under SHISO management.",
+  "approve_prod_change": "Approve or reject changes to production environments.",
+  "configure_access": "Manage people, roles and their access.",
+  "container_shell": "Open a command line inside an environment's container.",
+  "deploy_nonprod": "Deploy code to test and staging environments.",
+  "discover_hosts": "Scan servers for Odoo and see every scan, on every client.",
+  "download_prod_backup": "Download production backups, which contain real customer data.",
+  "host_terminal": "Open a command line on the server itself.",
+  "initiate_prod_deploy": "Start a deployment to production. It still needs an approval.",
+  "manage_source": "Change which code repository and branch an environment uses.",
+  "overwrite_prod": "Overwrite a production environment with a backup.",
+  "postgres_console": "Run queries directly on an environment's database.",
+  "receive_alerts": "Be told when an environment or server in scope has an incident.",
+  "record_staging_acceptance": "Mark a staging version as accepted and ready for production.",
+  "restart_service": "Restart an environment's Odoo service.",
+  "restore_new_nonprod": "Restore a backup into a new test or staging environment.",
+  "trigger_backup": "Start a backup of an environment's database and files.",
+  "view_inventory": "See clients, projects, environments and their servers.",
+  "view_logs": "Read logs from environments, servers and operations."
+ },
+ "CAPABILITY_LABELS": {
+  "add_servers": "Add servers",
+  "adopt_inventory": "Adopt databases",
+  "approve_prod_change": "Approve production",
+  "configure_access": "Configure access",
+  "container_shell": "Container shell",
+  "deploy_nonprod": "Deploy non-production",
+  "discover_hosts": "Run scans",
+  "download_prod_backup": "Download backups",
+  "host_terminal": "Host terminal",
+  "initiate_prod_deploy": "Deploy production",
+  "manage_source": "Manage source",
+  "overwrite_prod": "Replace production",
+  "postgres_console": "Database console",
+  "receive_alerts": "Receive alerts",
+  "record_staging_acceptance": "Record acceptance",
+  "restart_service": "Control services",
+  "restore_new_nonprod": "Restore a copy",
+  "trigger_backup": "Take backups",
+  "view_inventory": "View projects",
+  "view_logs": "View logs"
+ },
+ "GROUPS": {
+  "Administration": [
+   "configure_access",
+   "discover_hosts",
+   "adopt_inventory",
+   "add_servers"
+  ],
+  "Backups and servers": [
+   "trigger_backup",
+   "restore_new_nonprod",
+   "overwrite_prod",
+   "download_prod_backup",
+   "restart_service",
+   "container_shell",
+   "postgres_console",
+   "host_terminal"
+  ],
+  "Projects and deployments": [
+   "view_inventory",
+   "manage_source",
+   "deploy_nonprod",
+   "initiate_prod_deploy",
+   "approve_prod_change",
+   "record_staging_acceptance",
+   "view_logs",
+   "receive_alerts"
+  ]
+ },
+ "GROUP_OF": {
+  "add_servers": "Administration",
+  "adopt_inventory": "Administration",
+  "approve_prod_change": "Projects and deployments",
+  "configure_access": "Administration",
+  "container_shell": "Backups and servers",
+  "deploy_nonprod": "Projects and deployments",
+  "discover_hosts": "Administration",
+  "download_prod_backup": "Backups and servers",
+  "host_terminal": "Backups and servers",
+  "initiate_prod_deploy": "Projects and deployments",
+  "manage_source": "Projects and deployments",
+  "overwrite_prod": "Backups and servers",
+  "postgres_console": "Backups and servers",
+  "receive_alerts": "Projects and deployments",
+  "record_staging_acceptance": "Projects and deployments",
+  "restart_service": "Backups and servers",
+  "restore_new_nonprod": "Backups and servers",
+  "trigger_backup": "Backups and servers",
+  "view_inventory": "Projects and deployments",
+  "view_logs": "Projects and deployments"
+ },
+ "LEVELS": {
+  "add_servers": [
+   "all",
+   "none"
+  ],
+  "adopt_inventory": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "approve_prod_change": [
+   "all",
+   "none"
+  ],
+  "configure_access": [
+   "all",
+   "none"
+  ],
+  "container_shell": [
+   "all",
+   "assigned_nonprod",
+   "none"
+  ],
+  "deploy_nonprod": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "discover_hosts": [
+   "all",
+   "none"
+  ],
+  "download_prod_backup": [
+   "all",
+   "none"
+  ],
+  "host_terminal": [
+   "all",
+   "none"
+  ],
+  "initiate_prod_deploy": [
+   "all",
+   "assigned",
+   "none",
+   "request"
+  ],
+  "manage_source": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "overwrite_prod": [
+   "all",
+   "none",
+   "request"
+  ],
+  "postgres_console": [
+   "all",
+   "assigned_nonprod_readonly",
+   "assigned_readonly",
+   "none"
+  ],
+  "receive_alerts": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "record_staging_acceptance": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "restart_service": [
+   "all",
+   "assigned",
+   "assigned_nonprod",
+   "none",
+   "request"
+  ],
+  "restore_new_nonprod": [
+   "all",
+   "assigned",
+   "assigned_nonprod",
+   "none",
+   "request"
+  ],
+  "trigger_backup": [
+   "all",
+   "assigned",
+   "assigned_nonprod",
+   "none",
+   "request"
+  ],
+  "view_inventory": [
+   "all",
+   "assigned",
+   "none"
+  ],
+  "view_logs": [
+   "all",
+   "assigned",
+   "none",
+   "sanitized"
+  ]
+ },
+ "LEVEL_HELP": {
+  "all": "Everywhere, on every client.",
+  "assigned": "Only on the clients, projects and environments this person has access to.",
+  "assigned_nonprod": "Only on their test and staging environments, never production.",
+  "assigned_nonprod_readonly": "Only on their test and staging environments, and only reading.",
+  "assigned_readonly": "Only on their environments, and only reading.",
+  "none": "Not allowed.",
+  "request": "Can ask for it; someone allowed must approve.",
+  "sanitized": "Only summaries with sensitive details removed."
+ },
+ "LEVEL_LABELS": {
+  "all": "All",
+  "assigned": "Assigned only",
+  "assigned_nonprod": "Assigned non-production",
+  "assigned_nonprod_readonly": "Non-production, read-only",
+  "assigned_readonly": "Assigned, read-only",
+  "none": "None",
+  "request": "Can request",
+  "sanitized": "Sanitized summaries"
+ },
+ "SHOWN": [
+  "add_servers",
+  "adopt_inventory",
+  "approve_prod_change",
+  "discover_hosts",
+  "view_inventory",
+  "view_logs"
+ ],
+ "choices": {
+  "add_servers": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "adopt_inventory": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "approve_prod_change": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "configure_access": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "container_shell": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "deploy_nonprod": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "discover_hosts": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "download_prod_backup": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "host_terminal": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "initiate_prod_deploy": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "manage_source": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "overwrite_prod": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "postgres_console": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned_readonly",
+    "Assigned, read-only"
+   ],
+   [
+    "assigned_nonprod_readonly",
+    "Non-production, read-only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "receive_alerts": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "record_staging_acceptance": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "restart_service": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "restore_new_nonprod": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "trigger_backup": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "view_inventory": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "view_logs": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "sanitized",
+    "Sanitized summaries"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ]
+ },
+ "enums": {
+  "PermissionLevel1Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel2Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel3Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel4Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "sanitized",
+    "Sanitized summaries"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel5Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel6Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "request",
+    "Can request"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel7Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned_nonprod",
+    "Assigned non-production"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "PermissionLevel8Enum": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "assigned_readonly",
+    "Assigned, read-only"
+   ],
+   [
+    "assigned_nonprod_readonly",
+    "Non-production, read-only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ]
+ },
+ "person": [
+  {
+   "capability": "view_inventory",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "See clients, projects, environments and their servers.",
+   "label": "View projects",
+   "lines": [
+    {
+     "effective_level": "assigned",
+     "role": "Developer",
+     "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "approve_prod_change",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Approve or reject changes to production environments.",
+   "label": "Approve production",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "view_logs",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Only summaries with sensitive details removed.",
+     "label": "Sanitized summaries",
+     "value": "sanitized"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Read logs from environments, servers and operations.",
+   "label": "View logs",
+   "lines": [
+    {
+     "effective_level": "assigned",
+     "role": "Developer",
+     "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "discover_hosts",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Scan servers for Odoo and see every scan, on every client.",
+   "label": "Run scans",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "adopt_inventory",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Take databases and Odoo services a scan found under SHISO management.",
+   "label": "Adopt databases",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "add_servers",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Connect a new server by installing the SHISO agent on it.",
+   "label": "Add servers",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  }
+ ],
+ "roles": {
+  "administrator": {
+   "actions": {
+    "edit": {
+     "allowed": false,
+     "reason": "The Administrator role's permissions are fixed so that someone can always manage access."
+    }
+   },
+   "add_servers": "all",
+   "add_servers_label": "All",
+   "adopt_inventory": "all",
+   "adopt_inventory_label": "All",
+   "approve_prod_change": "all",
+   "approve_prod_change_label": "All",
+   "configure_access": "all",
+   "configure_access_label": "All",
+   "container_shell": "all",
+   "container_shell_label": "All",
+   "deploy_nonprod": "all",
+   "deploy_nonprod_label": "All",
+   "discover_hosts": "all",
+   "discover_hosts_label": "All",
+   "download_prod_backup": "all",
+   "download_prod_backup_label": "All",
+   "host_terminal": "all",
+   "host_terminal_label": "All",
+   "initiate_prod_deploy": "all",
+   "initiate_prod_deploy_label": "All",
+   "key": "administrator",
+   "manage_source": "all",
+   "manage_source_label": "All",
+   "name": "Administrator",
+   "overwrite_prod": "all",
+   "overwrite_prod_label": "All",
+   "postgres_console": "all",
+   "postgres_console_label": "All",
+   "receive_alerts": "all",
+   "receive_alerts_label": "All",
+   "record_staging_acceptance": "all",
+   "record_staging_acceptance_label": "All",
+   "restart_service": "all",
+   "restart_service_label": "All",
+   "restore_new_nonprod": "all",
+   "restore_new_nonprod_label": "All",
+   "trigger_backup": "all",
+   "trigger_backup_label": "All",
+   "view_inventory": "all",
+   "view_inventory_label": "All",
+   "view_logs": "all",
+   "view_logs_label": "All"
+  },
+  "developer": {
+   "actions": {
+    "edit": {
+     "allowed": true
+    }
+   },
+   "add_servers": "none",
+   "add_servers_label": "None",
+   "adopt_inventory": "none",
+   "adopt_inventory_label": "None",
+   "approve_prod_change": "none",
+   "approve_prod_change_label": "None",
+   "configure_access": "none",
+   "configure_access_label": "None",
+   "container_shell": "assigned_nonprod",
+   "container_shell_label": "Assigned non-production",
+   "deploy_nonprod": "assigned",
+   "deploy_nonprod_label": "Assigned only",
+   "discover_hosts": "none",
+   "discover_hosts_label": "None",
+   "download_prod_backup": "none",
+   "download_prod_backup_label": "None",
+   "host_terminal": "none",
+   "host_terminal_label": "None",
+   "initiate_prod_deploy": "request",
+   "initiate_prod_deploy_label": "Can request",
+   "key": "developer",
+   "manage_source": "assigned",
+   "manage_source_label": "Assigned only",
+   "name": "Developer",
+   "overwrite_prod": "request",
+   "overwrite_prod_label": "Can request",
+   "postgres_console": "assigned_nonprod_readonly",
+   "postgres_console_label": "Non-production, read-only",
+   "receive_alerts": "none",
+   "receive_alerts_label": "None",
+   "record_staging_acceptance": "assigned",
+   "record_staging_acceptance_label": "Assigned only",
+   "restart_service": "assigned_nonprod",
+   "restart_service_label": "Assigned non-production",
+   "restore_new_nonprod": "assigned_nonprod",
+   "restore_new_nonprod_label": "Assigned non-production",
+   "trigger_backup": "assigned_nonprod",
+   "trigger_backup_label": "Assigned non-production",
+   "view_inventory": "assigned",
+   "view_inventory_label": "Assigned only",
+   "view_logs": "assigned",
+   "view_logs_label": "Assigned only"
+  },
+  "functional_consultant": {
+   "actions": {
+    "edit": {
+     "allowed": true
+    }
+   },
+   "add_servers": "none",
+   "add_servers_label": "None",
+   "adopt_inventory": "none",
+   "adopt_inventory_label": "None",
+   "approve_prod_change": "none",
+   "approve_prod_change_label": "None",
+   "configure_access": "none",
+   "configure_access_label": "None",
+   "container_shell": "none",
+   "container_shell_label": "None",
+   "deploy_nonprod": "none",
+   "deploy_nonprod_label": "None",
+   "discover_hosts": "none",
+   "discover_hosts_label": "None",
+   "download_prod_backup": "none",
+   "download_prod_backup_label": "None",
+   "host_terminal": "none",
+   "host_terminal_label": "None",
+   "initiate_prod_deploy": "none",
+   "initiate_prod_deploy_label": "None",
+   "key": "functional_consultant",
+   "manage_source": "none",
+   "manage_source_label": "None",
+   "name": "Functional consultant",
+   "overwrite_prod": "none",
+   "overwrite_prod_label": "None",
+   "postgres_console": "none",
+   "postgres_console_label": "None",
+   "receive_alerts": "none",
+   "receive_alerts_label": "None",
+   "record_staging_acceptance": "assigned",
+   "record_staging_acceptance_label": "Assigned only",
+   "restart_service": "request",
+   "restart_service_label": "Can request",
+   "restore_new_nonprod": "request",
+   "restore_new_nonprod_label": "Can request",
+   "trigger_backup": "request",
+   "trigger_backup_label": "Can request",
+   "view_inventory": "assigned",
+   "view_inventory_label": "Assigned only",
+   "view_logs": "sanitized",
+   "view_logs_label": "Sanitized summaries"
+  },
+  "operations": {
+   "actions": {
+    "edit": {
+     "allowed": true
+    }
+   },
+   "add_servers": "none",
+   "add_servers_label": "None",
+   "adopt_inventory": "none",
+   "adopt_inventory_label": "None",
+   "approve_prod_change": "none",
+   "approve_prod_change_label": "None",
+   "configure_access": "none",
+   "configure_access_label": "None",
+   "container_shell": "assigned_nonprod",
+   "container_shell_label": "Assigned non-production",
+   "deploy_nonprod": "assigned",
+   "deploy_nonprod_label": "Assigned only",
+   "discover_hosts": "none",
+   "discover_hosts_label": "None",
+   "download_prod_backup": "none",
+   "download_prod_backup_label": "None",
+   "host_terminal": "none",
+   "host_terminal_label": "None",
+   "initiate_prod_deploy": "assigned",
+   "initiate_prod_deploy_label": "Assigned only",
+   "key": "operations",
+   "manage_source": "none",
+   "manage_source_label": "None",
+   "name": "Operations staff",
+   "overwrite_prod": "request",
+   "overwrite_prod_label": "Can request",
+   "postgres_console": "assigned_readonly",
+   "postgres_console_label": "Assigned, read-only",
+   "receive_alerts": "assigned",
+   "receive_alerts_label": "Assigned only",
+   "record_staging_acceptance": "assigned",
+   "record_staging_acceptance_label": "Assigned only",
+   "restart_service": "assigned",
+   "restart_service_label": "Assigned only",
+   "restore_new_nonprod": "assigned",
+   "restore_new_nonprod_label": "Assigned only",
+   "trigger_backup": "assigned",
+   "trigger_backup_label": "Assigned only",
+   "view_inventory": "assigned",
+   "view_inventory_label": "Assigned only",
+   "view_logs": "assigned",
+   "view_logs_label": "Assigned only"
+  }
+ }
+}

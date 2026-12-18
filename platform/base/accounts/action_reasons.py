@@ -1,0 +1,86 @@
+"""User-facing action reasons (spec-wording rule 10); never expose capability keys."""
+
+ADMINISTRATOR = "Only an administrator can make this change."
+REFERENCED = "This object is still referenced and cannot be deleted."
+
+
+class NotAllowed(str):
+    """A refusal made by `not_allowed`: the person's role does not allow it (403, not 409)."""
+
+
+VERBS = {"create": "adding", "write": "editing", "unlink": "deleting", "read": "viewing"}
+
+
+def not_allowed(operation: str, model: str) -> NotAllowed:
+    """The refusal for a permission row (decision 0161 point 23): verb from the access operation,
+    object from the model's `verbose_name_plural`."""
+    from django.apps import apps
+
+    plural = str(apps.get_model(model)._meta.verbose_name_plural).lower()
+    return NotAllowed(f"Your role does not allow {VERBS[operation]} {plural}.")
+
+
+def referenced(noun: str, count: int, singular: str, plural: str) -> str:
+    """The server names the protected child in words, including singular grammar."""
+    if singular == "operation target":
+        return (
+            f"This {noun} is used by {count} {'operation' if count == 1 else 'operations'}. "
+            "Its history must be kept."
+        )
+    if singular == "grant":
+        return (
+            f"This {noun} still has {count} access {'rule' if count == 1 else 'rules'}. "
+            f"Remove {'it' if count == 1 else 'them'} first."
+        )
+    return (
+        f"This {noun} still has {count} {singular if count == 1 else plural}. "
+        f"Delete or move {'it' if count == 1 else 'them'} first."
+    )
+
+
+LAST_ADMINISTRATOR = "You cannot remove the last administrator's access."
+SELF_DEACTIVATE = "You cannot deactivate yourself."
+LAST_ADMINISTRATOR_DEACTIVATE = "You cannot deactivate the last administrator."
+SERVICE_ACCOUNT = "This action requires a service account."
+HOST_REVOKED = "A revoked host cannot be enrolled."
+ADOPTION = "Your role does not allow adopting databases."
+HOST_RESOURCE = "Only an administrator can change host-level resources."
+OUTSIDE_SCOPE = "This object is outside your access for this action."
+RESOURCE_STATE = "This action is not available with the resource's current status."
+PROPOSAL_STATE = "Only an open suggested change on a managed resource can be resolved."
+PROPOSAL_STALE = "The resource changed since this suggestion was made; reject the suggestion."
+APPROVAL = "Your role does not allow approving changes over every target."
+OPERATION_STATE = "This operation cannot be approved with its current status."
+OPERATION_HISTORY = "Operations are kept as history and cannot be deleted."
+READ_ONLY = "This record is read only."
+SCAN_ROLE = "Your role does not allow scanning servers."
+HOST_NOT_ENROLLED = "Only an enrolled server can be scanned."
+HOST_ALREADY_REVOKED = "This server is already revoked."
+ROLE_PERMISSIONS = "Only an administrator can change role permissions."
+SHARED_FILTERS = "Only an administrator can change shared filters."
+ADMINISTRATOR_ROLE_REQUIRED = "Administrator role required."
+PLAN_PRINCIPAL = "Only the person who requested this operation can revise its plan."
+ADMINISTRATOR_ROLE_FIXED = (
+    "The Administrator role's permissions are fixed so that someone can always manage access."
+)
+OVERRIDE_ADMINISTRATOR = "An administrator's permissions are fixed. Change their access instead."
+OVERRIDE_SERVICE_ACCOUNT = "A service account takes its permissions from its role and its owner."
+OVERRIDE_ARCHIVED = "A former client user cannot be given permissions."
+REJECT_STATE = "Only an operation waiting for approval can be rejected."
+CANCEL_PRINCIPAL = "Only the person who asked for this operation can cancel it."
+CANCEL_STATE = "This operation can only be cancelled before its work starts."
+REVISE_STATE = "The plan of this operation can no longer be changed."
+PLAN_UNCHANGED = "Change the plan before sending it again."
+FAIL_STATE = "Only an operation that needs attention can be closed as failed."
+RETRY_STATE = "Only an operation that needs attention can be retried."
+RETRY_UNKNOWN = (
+    "The agent may already have done this step and cannot say, so it will not be run again. "
+    "Close the operation as failed, or reconcile the lease, once you know what happened."
+)
+RETRY_LEASE = (
+    "The lease this step was issued under has lapsed and nothing ran. "
+    "Close the operation as failed and ask again."
+)
+RETRY_BLOCKED = "A resource this step needs awaits reconciliation. Reconcile its lease first."
+RETRY_NO_STEP = "This operation has no step to run again."
+RECONCILE_NOTHING = "No resource of this operation awaits reconciliation."

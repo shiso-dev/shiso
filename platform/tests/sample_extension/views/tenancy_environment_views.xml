@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- An add-on changes the Environment screens in XML, as every add-on does (decision 0162). -->
+  <record id="tenancy_environment_view_form_inherit_sample" model="ir.ui.view">
+    <field name="name">environments.form.sample</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <data>
+        <xpath expr="//field[@name='name']" position="after">
+          <field name="project_name" readonly="1" string="Partner project" groups="administrator"/>
+        </xpath>
+        <xpath expr="//header" position="inside">
+          <button name="notebooks" string="Open notebooks" groups="administrator"/>
+        </xpath>
+        <xpath expr="//notebook" position="inside">
+          <page name="partner" string="Partner details" groups="administrator">
+            <field name="client" readonly="1" string="Partner client number"/>
+          </page>
+        </xpath>
+        <xpath expr="//form" position="inside">
+          <smart_button name="environment.notebooks" string="Notebooks" groups="administrator"/>
+        </xpath>
+      </data>
+    </field>
+  </record>
+
+  <record id="sample_extension_notebooks_action" model="ir.actions.act_window">
+    <field name="key">notebooks</field>
+    <field name="name">Notebooks</field>
+    <field name="res_model">sample_extension.Notebook</field>
+    <field name="path">/sample-notebooks</field>
+    <field name="view_mode">list</field>
+  </record>
+
+  <record id="sample_extension_environment_notebooks_action" model="ir.actions.act_window">
+    <field name="key">environment.notebooks</field>
+    <field name="name">Notebooks</field>
+    <field name="res_model">sample_extension.Notebook</field>
+    <field name="path">/sample-notebooks</field>
+    <field name="view_mode">list</field>
+  </record>
+</odoo>

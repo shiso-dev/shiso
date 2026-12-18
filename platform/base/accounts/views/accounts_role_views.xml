@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="accounts_role_view_card" model="ir.ui.view">
+    <field name="name">roles.card</field>
+    <field name="model">accounts.Role</field>
+    <field name="arch" type="xml">
+      <card title="name" icon="shield-check"/>
+    </field>
+  </record>
+
+  <record id="accounts_role_view_list" model="ir.ui.view">
+    <field name="name">roles.list</field>
+    <field name="model">accounts.Role</field>
+    <field name="arch" type="xml">
+      <list name="roles.list" string="Roles">
+        <field name="name" string="Role" ordering="name" weight="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="accounts_role_view_form" model="ir.ui.view">
+    <field name="name">roles.form</field>
+    <field name="model">accounts.Role</field>
+    <field name="arch" type="xml">
+      <form name="roles.form" string="Role" title="name" activity="0">
+        <header>
+          <button name="edit" string="Edit role" class="btn-primary"/>
+        </header>
+        <permissions/>
+      </form>
+    </field>
+  </record>
+
+  <record id="accounts_role_view_search" model="ir.ui.view">
+    <field name="name">roles.filters</field>
+    <field name="model">accounts.Role</field>
+    <field name="arch" type="xml">
+      <search name="roles.filters">
+        <field name="name"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="accounts_role_action" model="ir.actions.act_window">
+    <field name="name">Roles</field>
+    <field name="res_model">accounts.Role</field>
+    <field name="path">/roles</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

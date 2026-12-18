@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fleet</title>
+</head>
+<body>
+<h1>fleet</h1>
+<p>The servers SHISO manages and the work it runs on them.</p>
+<h2>Django apps</h2>
+<ul>
+<li><code>agents</code>: hosts, agent enrolment, the agent protocol and its tasks, and the install script.</li>
+<li><code>operations</code>: operations, their plan revisions and approvals, leases, and the outbox that hands work to Temporal.</li>
+</ul>
+<p>App labels, tables and model names are the same as before the move (<code>agents.host</code>, <code>operations.operation</code>).</p>
+<h2>Depends on</h2>
+<ul>
+<li><code>base</code></li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><code>SHISO_AGENT_DIST_DIR</code>: where the built agent binaries are served from.</li>
+<li><code>SHISO_AGENT_STALE_SECONDS</code>: when a silent agent counts as stale.</li>
+<li><code>SHISO_AGENT_TASK_TTL_SECONDS</code>: how long an unclaimed agent task lives.</li>
+<li><code>SHISO_LEASE_SWEEP_SCHEDULE</code>: how often expired leases are swept.</li>
+<li><code>SHISO_TASK_QUEUE</code>: the Temporal task queue.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fixture stand-in for odoo-bin: reads the configuration it is given and waits. It stays a shell
+# (not exec sleep) so that its own command line, with the -c option, is what /proc shows.
+while [ $# -gt 0 ]; do
+  case $1 in -c | --config) conf=$2; shift ;; esac
+  shift
+done
+[ -r "$conf" ] || { echo "odoo-stub: cannot read ${conf:-no configuration}" >&2; exit 1; }
+grep -c '=' "$conf" >/dev/null
+while :; do sleep 3600; done

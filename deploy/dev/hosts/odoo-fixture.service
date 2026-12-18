@@ -1,0 +1,9 @@
+[Unit]
+Description=Fixture stand-in for an Odoo service (A6 probes)
+
+[Service]
+ExecStart=/bin/sleep infinity
+Environment=ODOO_FIXTURE_SECRET=fixture-env-not-a-real-secret
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="tenancy_project_view_card" model="ir.ui.view">
+    <field name="name">projects.card</field>
+    <field name="model">tenancy.Project</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="client_name" statuses="environment_statuses"
+            count="environment_count" count_label="Environments"
+            count_label_singular="Environment" icon="folder-kanban"
+            status_label="Environment status"/>
+    </field>
+  </record>
+
+  <record id="tenancy_project_view_workspace" model="ir.ui.view">
+    <field name="name">projects.workspace</field>
+    <field name="model">tenancy.Project</field>
+    <field name="arch" type="xml">
+      <workspace model="tenancy.Environment" parent_filter="project" group_by="kind"
+                 show_empty_groups="1"
+                 create_in_group="1" item_icon="database">
+        <group_icon value="production" icon="globe"/>
+        <group_icon value="staging" icon="flask-conical"/>
+        <group_icon value="development" icon="code-xml"/>
+      </workspace>
+    </field>
+  </record>
+
+  <record id="tenancy_project_view_list" model="ir.ui.view">
+    <field name="name">projects.list</field>
+    <field name="model">tenancy.Project</field>
+    <field name="arch" type="xml">
+      <list name="projects.list" string="Projects">
+        <field name="name" string="Project" ordering="name" weight="2"/>
+        <field name="client_name" string="Client" widget="reference"
+               route="/clients" reference_id="client"/>
+        <field name="environment_count" string="Environments"
+               widget="number" phone_priority="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="tenancy_project_view_form" model="ir.ui.view">
+    <field name="name">projects.form</field>
+    <field name="model">tenancy.Project</field>
+    <field name="arch" type="xml">
+      <form name="projects.form" string="Project" title="name">
+        <header>
+          <button name="edit" string="Edit project" class="btn-primary"/>
+          <button name="delete" string="Delete project"/>
+        </header>
+        <smart_button name="project.environments" string="Environments"/>
+        <group name="details" string="Project">
+          <field name="name" string="Name"/>
+          <field name="client" string="Client" widget="reference" route="/clients"
+                 reference_id="client" display_field="client_name"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="tenancy_project_view_search" model="ir.ui.view">
+    <field name="name">projects.filters</field>
+    <field name="model">tenancy.Project</field>
+    <field name="arch" type="xml">
+      <search name="projects.filters">
+        <field name="name"/>
+        <filter name="client" string="Client" context="{'group_by': 'client'}"
+                label_field="client_name"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="tenancy_project_action" model="ir.actions.act_window">
+    <field name="name">Projects</field>
+    <field name="res_model">tenancy.Project</field>
+    <field name="path">/projects</field>
+    <field name="view_mode">card,list,workspace,form</field>
+  </record>
+
+  <record id="tenancy_project_action_new_for_client" model="ir.actions.act_window">
+    <field name="key">client.new_project</field>
+    <field name="name">New project</field>
+    <field name="res_model">tenancy.Project</field>
+    <field name="path">/projects</field>
+    <field name="view_mode">form</field>
+    <field name="context">{'client': '$id'}</field>
+  </record>
+
+  <record id="tenancy_project_action_for_client" model="ir.actions.act_window">
+    <field name="key">client.projects</field>
+    <field name="name">Projects</field>
+    <field name="res_model">tenancy.Project</field>
+    <field name="path">/projects</field>
+    <field name="view_mode">list</field>
+    <field name="context">{'client': '$id'}</field>
+  </record>
+</odoo>

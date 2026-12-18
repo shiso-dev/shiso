@@ -1,0 +1,20 @@
+.settings {
+  min-inline-size: 0;
+}
+/* The bar scrolls sideways at a phone, so its rule is drawn inside the box and the current tab's
+   line sits on it: nothing pokes out below, so it never scrolls up and down. */
+.tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-inline-size: 100%;
+  border-block-end: 0;
+  box-shadow: inset 0 calc(-1 * var(--line-width)) 0 var(--border);
+}
+.tabs > [aria-selected="true"]::after {
+  inset-block-end: 0;
+}
+.tabs > * {
+  flex: none;
+  white-space: nowrap;
+}

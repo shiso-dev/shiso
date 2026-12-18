@@ -1,0 +1,44 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_agent_enrolled" model="audit.AuditEventType">
+      <field name="action">agent.enrolled</field>
+      <field name="detail_keys" eval="['agent_id', 'agent_version', 'host_id']"/>
+    </record>
+    <record id="audit_auditeventtype_agent_enrollment_refused" model="audit.AuditEventType">
+      <field name="action">agent.enrollment_refused</field>
+      <field name="detail_keys" eval="['host_id', 'machine_id', 'token_id']"/>
+    </record>
+    <record id="audit_auditeventtype_agent_key_rotated" model="audit.AuditEventType">
+      <field name="action">agent.key_rotated</field>
+      <field name="detail_keys" eval="['agent_id', 'host_id']"/>
+    </record>
+    <record id="audit_auditeventtype_agent_reenrolled" model="audit.AuditEventType">
+      <field name="action">agent.reenrolled</field>
+      <field name="detail_keys" eval="['agent_id', 'agent_version', 'host_id', 'machine_id_changed', 'new_machine_id', 'old_agent_id', 'old_machine_id']"/>
+    </record>
+    <record id="audit_auditeventtype_agent_task_needs_attention" model="audit.AuditEventType">
+      <field name="action">agent_task.needs_attention</field>
+      <field name="detail_keys" eval="['agent_id', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_enrollment_token_issued" model="audit.AuditEventType">
+      <field name="action">enrollment_token.issued</field>
+      <field name="detail_keys" eval="['expires_at', 'host_id']"/>
+    </record>
+    <record id="audit_auditeventtype_host_created" model="audit.AuditEventType">
+      <field name="action">host.created</field>
+      <field name="detail_keys" eval="['name']"/>
+    </record>
+    <record id="audit_auditeventtype_host_revoked" model="audit.AuditEventType">
+      <field name="action">host.revoked</field>
+      <field name="detail_keys" eval="['agent_id']"/>
+    </record>
+    <record id="audit_auditeventtype_host_updated" model="audit.AuditEventType">
+      <field name="action">host.updated</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_task_outputs_pruned" model="audit.AuditEventType">
+      <field name="action">retention.task_outputs_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
+  </data>
+</odoo>

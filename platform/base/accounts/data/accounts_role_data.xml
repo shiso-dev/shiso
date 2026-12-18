@@ -1,0 +1,385 @@
+<odoo>
+  <!-- The four staff roles, in the order the old seed migration created them (decision 0161).
+       The role name is rewritten on every load. -->
+  <record id="accounts_role_administrator" model="accounts.Role">
+    <field name="key">administrator</field>
+    <field name="name">Administrator</field>
+  </record>
+  <record id="accounts_role_developer" model="accounts.Role">
+    <field name="key">developer</field>
+    <field name="name">Developer</field>
+  </record>
+  <record id="accounts_role_operations" model="accounts.Role">
+    <field name="key">operations</field>
+    <field name="name">Operations staff</field>
+  </record>
+  <record id="accounts_role_functional_consultant" model="accounts.Role">
+    <field name="key">functional_consultant</field>
+    <field name="name">Functional consultant</field>
+  </record>
+
+  <!-- What each role may do, as a level. noupdate: an administrator edits these in the browser,
+       and a later load must not undo it. -->
+  <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_view_inventory" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">view_inventory</field>
+      <field name="level">all</field>
+      <field name="note">All</field>
+    </record>
+    <record id="accounts_rolecapability_developer_view_inventory" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">view_inventory</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_operations_view_inventory" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">view_inventory</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_view_inventory" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">view_inventory</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_manage_source" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">manage_source</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_manage_source" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">manage_source</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_operations_manage_source" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">manage_source</field>
+      <field name="level">none</field>
+      <field name="note">No by default</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_manage_source" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">manage_source</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_deploy_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">deploy_nonprod</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_deploy_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">deploy_nonprod</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_operations_deploy_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">deploy_nonprod</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_deploy_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">deploy_nonprod</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_initiate_prod_deploy" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">initiate_prod_deploy</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_initiate_prod_deploy" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">initiate_prod_deploy</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_operations_initiate_prod_deploy" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">initiate_prod_deploy</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned, subject to approval policy</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_initiate_prod_deploy" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">initiate_prod_deploy</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_approve_prod_change" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">approve_prod_change</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_approve_prod_change" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">approve_prod_change</field>
+      <field name="level">none</field>
+      <field name="note">No by default</field>
+    </record>
+    <record id="accounts_rolecapability_operations_approve_prod_change" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">approve_prod_change</field>
+      <field name="level">none</field>
+      <field name="note">No by default</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_approve_prod_change" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">approve_prod_change</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_record_staging_acceptance" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">record_staging_acceptance</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_record_staging_acceptance" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">record_staging_acceptance</field>
+      <field name="level">assigned</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_operations_record_staging_acceptance" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">record_staging_acceptance</field>
+      <field name="level">assigned</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_record_staging_acceptance" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">record_staging_acceptance</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_trigger_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">trigger_backup</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_trigger_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">trigger_backup</field>
+      <field name="level">assigned_nonprod</field>
+      <field name="note">Non-production</field>
+    </record>
+    <record id="accounts_rolecapability_operations_trigger_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">trigger_backup</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_trigger_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">trigger_backup</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_restore_new_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">restore_new_nonprod</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_restore_new_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">restore_new_nonprod</field>
+      <field name="level">assigned_nonprod</field>
+      <field name="note">Assigned non-production sources</field>
+    </record>
+    <record id="accounts_rolecapability_operations_restore_new_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">restore_new_nonprod</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned, with production-data grant where needed</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_restore_new_nonprod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">restore_new_nonprod</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_overwrite_prod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">overwrite_prod</field>
+      <field name="level">all</field>
+      <field name="note">Yes, subject to operation gates</field>
+    </record>
+    <record id="accounts_rolecapability_developer_overwrite_prod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">overwrite_prod</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_operations_overwrite_prod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">overwrite_prod</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_overwrite_prod" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">overwrite_prod</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_download_prod_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">download_prod_backup</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_download_prod_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">download_prod_backup</field>
+      <field name="level">none</field>
+      <field name="note">No by default</field>
+    </record>
+    <record id="accounts_rolecapability_operations_download_prod_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">download_prod_backup</field>
+      <field name="level">none</field>
+      <field name="note">No by default</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_download_prod_backup" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">download_prod_backup</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_restart_service" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">restart_service</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_restart_service" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">restart_service</field>
+      <field name="level">assigned_nonprod</field>
+      <field name="note">Non-production</field>
+    </record>
+    <record id="accounts_rolecapability_operations_restart_service" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">restart_service</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned, subject to impact/maintenance rules</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_restart_service" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">restart_service</field>
+      <field name="level">request</field>
+      <field name="note">Request</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_container_shell" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">container_shell</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_container_shell" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">container_shell</field>
+      <field name="level">assigned_nonprod</field>
+      <field name="note">Assigned non-production</field>
+    </record>
+    <record id="accounts_rolecapability_operations_container_shell" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">container_shell</field>
+      <field name="level">assigned_nonprod</field>
+      <field name="note">Assigned non-production</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_container_shell" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">container_shell</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_postgres_console" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">postgres_console</field>
+      <field name="level">all</field>
+      <field name="note">Explicit selected DB identity</field>
+    </record>
+    <record id="accounts_rolecapability_developer_postgres_console" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">postgres_console</field>
+      <field name="level">assigned_nonprod_readonly</field>
+      <field name="note">Assigned non-production, read-only role by default</field>
+    </record>
+    <record id="accounts_rolecapability_operations_postgres_console" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">postgres_console</field>
+      <field name="level">assigned_readonly</field>
+      <field name="note">Assigned read-only database role by default</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_postgres_console" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">postgres_console</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_host_terminal" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">host_terminal</field>
+      <field name="level">all</field>
+      <field name="note">Administrator only</field>
+    </record>
+    <record id="accounts_rolecapability_developer_host_terminal" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">host_terminal</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_operations_host_terminal" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">host_terminal</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_host_terminal" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">host_terminal</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_configure_access" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_administrator"/>
+      <field name="capability">configure_access</field>
+      <field name="level">all</field>
+      <field name="note">Yes</field>
+    </record>
+    <record id="accounts_rolecapability_developer_configure_access" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_developer"/>
+      <field name="capability">configure_access</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_operations_configure_access" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_operations"/>
+      <field name="capability">configure_access</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_configure_access" model="accounts.RoleCapability">
+      <field name="role" ref="accounts_role_functional_consultant"/>
+      <field name="capability">configure_access</field>
+      <field name="level">none</field>
+      <field name="note">No</field>
+    </record>
+  </data>
+</odoo>

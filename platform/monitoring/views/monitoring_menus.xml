@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The top menu has no items yet (M06-3 adds Incidents). A menu with no item a person may open
+       is not shown, as in Odoo. -->
+  <menuitem id="menu_monitoring" name="Monitoring" sequence="40"/>
+</odoo>

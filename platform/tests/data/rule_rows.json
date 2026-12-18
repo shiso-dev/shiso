@@ -1,0 +1,310 @@
+{
+ "administrator": {
+  "accounts.ApiToken": [
+   "tok-aaaa"
+  ],
+  "accounts.Grant": [
+   "rule-admin:administrator",
+   "rule-dev:developer",
+   "rule-fc:functional_consultant",
+   "rule-finder:developer",
+   "rule-svc:developer"
+  ],
+  "accounts.Invitation": [
+   "rule-invited"
+  ],
+  "accounts.Role": [
+   "administrator",
+   "developer",
+   "functional_consultant",
+   "operations"
+  ],
+  "accounts.SavedFilter": [
+   "mine-admin",
+   "shared"
+  ],
+  "accounts.ServiceAccount": [
+   "rule-svc"
+  ],
+  "accounts.User": [
+   "rule-admin",
+   "rule-dev",
+   "rule-fc",
+   "rule-finder",
+   "rule-invited",
+   "rule-nobody",
+   "shiso-system"
+  ],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [
+   "candidate-away-b",
+   "candidate-free",
+   "candidate-toward-b"
+  ],
+  "discovery.DriftProposal": [
+   "db-a",
+   "db-b"
+  ],
+  "discovery.Relation": [
+   "candidate-toward-b>serves>db-b",
+   "db-a>stored_in>filestore-of-a",
+   "db-b>stored_in>candidate-away-b",
+   "runtime-serves-a>serves>db-a"
+  ],
+  "discovery.Resource": [
+   "candidate-away-b",
+   "candidate-free",
+   "candidate-toward-b",
+   "db-a",
+   "db-b",
+   "filestore-of-a",
+   "runtime-serves-a"
+  ],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [
+   "client-a",
+   "client-a-host",
+   "env-b",
+   "host",
+   "none",
+   "project-a-client-b"
+  ],
+  "tenancy.Client": [
+   "A",
+   "B"
+  ],
+  "tenancy.Environment": [
+   "A1-prod",
+   "A1-stg",
+   "A2-stg",
+   "B1-prod",
+   "B1-stg"
+  ],
+  "tenancy.Project": [
+   "A1",
+   "A2",
+   "B1"
+  ]
+ },
+ "developer": {
+  "accounts.ApiToken": [],
+  "accounts.Grant": [],
+  "accounts.Invitation": [],
+  "accounts.Role": [],
+  "accounts.SavedFilter": [
+   "mine-dev",
+   "shared"
+  ],
+  "accounts.ServiceAccount": [],
+  "accounts.User": [],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [],
+  "discovery.DriftProposal": [
+   "db-a"
+  ],
+  "discovery.Relation": [
+   "db-a>stored_in>filestore-of-a",
+   "runtime-serves-a>serves>db-a"
+  ],
+  "discovery.Resource": [
+   "db-a",
+   "filestore-of-a",
+   "runtime-serves-a"
+  ],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [
+   "client-a"
+  ],
+  "tenancy.Client": [
+   "A"
+  ],
+  "tenancy.Environment": [
+   "A1-prod",
+   "A1-stg",
+   "A2-stg"
+  ],
+  "tenancy.Project": [
+   "A1",
+   "A2"
+  ]
+ },
+ "discoverer": {
+  "accounts.ApiToken": [],
+  "accounts.Grant": [],
+  "accounts.Invitation": [],
+  "accounts.Role": [],
+  "accounts.SavedFilter": [
+   "shared"
+  ],
+  "accounts.ServiceAccount": [],
+  "accounts.User": [],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [
+   "candidate-free"
+  ],
+  "discovery.DriftProposal": [
+   "db-a"
+  ],
+  "discovery.Relation": [
+   "db-a>stored_in>filestore-of-a",
+   "runtime-serves-a>serves>db-a"
+  ],
+  "discovery.Resource": [
+   "candidate-free",
+   "db-a",
+   "filestore-of-a",
+   "runtime-serves-a"
+  ],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [
+   "client-a",
+   "client-a-host",
+   "host"
+  ],
+  "tenancy.Client": [
+   "A"
+  ],
+  "tenancy.Environment": [
+   "A1-prod",
+   "A1-stg",
+   "A2-stg"
+  ],
+  "tenancy.Project": [
+   "A1",
+   "A2"
+  ]
+ },
+ "functional_consultant": {
+  "accounts.ApiToken": [],
+  "accounts.Grant": [],
+  "accounts.Invitation": [],
+  "accounts.Role": [],
+  "accounts.SavedFilter": [
+   "shared"
+  ],
+  "accounts.ServiceAccount": [],
+  "accounts.User": [],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [],
+  "discovery.DriftProposal": [
+   "db-a"
+  ],
+  "discovery.Relation": [
+   "db-a>stored_in>filestore-of-a",
+   "runtime-serves-a>serves>db-a"
+  ],
+  "discovery.Resource": [
+   "db-a",
+   "filestore-of-a",
+   "runtime-serves-a"
+  ],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [
+   "client-a"
+  ],
+  "tenancy.Client": [
+   "A"
+  ],
+  "tenancy.Environment": [
+   "A1-prod",
+   "A1-stg",
+   "A2-stg"
+  ],
+  "tenancy.Project": [
+   "A1",
+   "A2"
+  ]
+ },
+ "nobody": {
+  "accounts.ApiToken": [],
+  "accounts.Grant": [],
+  "accounts.Invitation": [],
+  "accounts.Role": [],
+  "accounts.SavedFilter": [
+   "shared"
+  ],
+  "accounts.ServiceAccount": [],
+  "accounts.User": [],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [],
+  "discovery.DriftProposal": [],
+  "discovery.Relation": [],
+  "discovery.Resource": [],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [],
+  "tenancy.Client": [],
+  "tenancy.Environment": [],
+  "tenancy.Project": []
+ },
+ "service_account": {
+  "accounts.ApiToken": [],
+  "accounts.Grant": [],
+  "accounts.Invitation": [],
+  "accounts.Role": [],
+  "accounts.SavedFilter": [
+   "shared"
+  ],
+  "accounts.ServiceAccount": [],
+  "accounts.User": [],
+  "agents.Host": [
+   "h1",
+   "h2"
+  ],
+  "discovery.Candidate": [],
+  "discovery.DriftProposal": [
+   "db-a"
+  ],
+  "discovery.Relation": [
+   "db-a>stored_in>filestore-of-a",
+   "runtime-serves-a>serves>db-a"
+  ],
+  "discovery.Resource": [
+   "db-a",
+   "filestore-of-a",
+   "runtime-serves-a"
+  ],
+  "discovery.Scan": [
+   "host"
+  ],
+  "operations.Operation": [
+   "client-a"
+  ],
+  "tenancy.Client": [
+   "A"
+  ],
+  "tenancy.Environment": [
+   "A1-prod",
+   "A1-stg",
+   "A2-stg"
+  ],
+  "tenancy.Project": [
+   "A1",
+   "A2"
+  ]
+ }
+}

@@ -1,0 +1,85 @@
+.stack {
+  position: fixed;
+  inset-inline-end: max(var(--space-4), var(--safe-right));
+  inset-block-end: max(var(--space-4), var(--safe-bottom));
+  z-index: var(--layer-toast);
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(25rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toast {
+  position: relative;
+  touch-action: pan-y;
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  padding-block-end: calc(var(--space-4) + var(--toast-progress-size));
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+  animation: enter var(--motion-toast) var(--ease-out);
+}
+.toast > svg {
+  flex: none;
+  margin-block-start: 0.2rem;
+  color: var(--status-success-text);
+}
+.toast[data-kind="error"] > svg {
+  color: var(--status-danger-text);
+}
+.toast[data-kind="warning"] > svg {
+  color: var(--status-warning-text);
+}
+.toast > span:first-of-type {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.countdown {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--toast-progress-size);
+  background: var(--accent);
+  transform-origin: left;
+  animation: countdown var(--toast-duration) linear forwards;
+}
+.sr {
+  position: absolute;
+  inline-size: var(--line-width);
+  block-size: var(--line-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+.dismiss {
+  flex: none;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    calc(-1 * var(--space-2)) 0;
+}
+.undo {
+  flex: none;
+  align-self: center;
+  font-weight: var(--weight-semibold);
+}

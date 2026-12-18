@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:core-service-args",
+  "title": "core.service.restart | start | stop args (type_version 1)",
+  "description": "Exactly one of unit and container. The envelope's resource must be service:<host id>.<the unit or container ID>.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "unit": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9._-]+\\.service$",
+      "not": { "anyOf": [{ "pattern": "^-" }, { "pattern": "\\.\\." }] }
+    },
+    "container": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "wait_seconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 60 }
+  },
+  "oneOf": [{ "required": ["unit"] }, { "required": ["container"] }]
+}

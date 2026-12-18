@@ -1,0 +1,21 @@
+{
+  "fixture": "F2", "mode": "real", "host": "debian",
+  "proves": "a shared runtime and its affected scope; databases are separate from the runtime",
+  "runtime": {
+    "kind": "systemd", "identity": "host-debian/odoo19.service", "unit": "odoo19.service",
+    "active_state": "active", "sub_state": "running", "user": "odoo", "shared": true,
+    "interpreter_argv0": "/bin/sh", "interpreter_verified": false,
+    "config_path": "/opt/acme19/odoo.conf", "config_readable_by_agent": false,
+    "addons_path": "/opt/acme19/enterprise,/opt/acme19/odoo/odoo/addons",
+    "data_dir": "/var/lib/odoo19", "db_host": "127.0.0.1", "db_port": "5432", "db_user": "odoo19",
+    "dbfilter": "^(acme_.*|beta_.*)$", "list_db": "False", "http_port": "8071", "proxy_mode": "True",
+    "secret_keys_present": "admin_passwd,db_password", "cmdline_has_password_option": true,
+    "tree": "/opt/acme19/odoo", "release_py": "/opt/acme19/odoo/odoo/release.py",
+    "version": "19.0", "version_source": "release_py", "edition": "enterprise", "edition_source": "addon_paths"
+  },
+  "databases": "acme_main,acme_staging,beta_prod", "databases_label": "unverified",
+  "filestores": "/var/lib/odoo19/filestore/acme_main,/var/lib/odoo19/filestore/acme_staging,/var/lib/odoo19/filestore/beta_prod",
+  "clients_known_to_the_fixture_only": "acme=acme_main,acme_staging;beta=beta_prod",
+  "affected_scope": "acme_main,acme_staging,beta_prod",
+  "missing_permissions": ""
+}

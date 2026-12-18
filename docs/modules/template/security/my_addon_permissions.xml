@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- A permission this add-on declares (decision 0167). `shown` puts it on the role form. -->
+  <record id="shiso_permission_see_project_count" model="shiso.permission">
+    <field name="key">see_project_count</field>
+    <field name="name">See project counts</field>
+    <field name="help">Shows the number of projects on a client.</field>
+    <field name="group" ref="base.shiso_permission_group_projects"/>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+</odoo>

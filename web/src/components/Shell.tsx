@@ -1,0 +1,283 @@
+import { endPrefetching, usePrefetch } from "../lib/prefetch";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useServices, pollInterval } from "../lib/services";
+import {
+  OUTSIDE_THE_MENUS,
+  SETTINGS_GROUP,
+  type Crumb,
+} from "../lib/navigation";
+import styles from "./Shell.module.css";
+import { ConnectionBanner } from "./ConnectionBanner";
+import { Toasts } from "./Toasts";
+import { GlobalSearch } from "./GlobalSearch";
+import { ShortcutSheet, openShortcutSheet } from "./ShortcutSheet";
+import { PageFrame } from "./PageFrame";
+import { MenuDropdown } from "./MenuDropdown";
+import { SettingsSection } from "./SettingsSection";
+import { ImageSlot } from "./ui/ImageSlot";
+import { ThemeMenu, useThemeItems } from "./ThemeMenu";
+import { SessionTimeout } from "./SessionTimeout";
+import { Icon } from "./views/Icon";
+
+const initials = (name: string) =>
+  name
+    .split(/[s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+
+export function Shell() {
+  const { startData, navigation, data, queryClient } = useServices();
+  const prefetch = usePrefetch();
+  const location = useLocation();
+  const logout = useRef<HTMLFormElement>(null);
+  const themeItems = useThemeItems("theme");
+  const [phone, setPhone] = useState(
+    () => window.matchMedia("(max-width: 45rem)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 45rem)");
+    const update = () => setPhone(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const attention = useQuery({
+    queryKey: ["attention-count"],
+    queryFn: () =>
+      data.read<{ count: number }>("/api/v1/attention?page_size=1", true),
+    refetchInterval: () => pollInterval("overview"),
+  });
+  const items = navigation.apps.flatMap((app) => app.items);
+  const primaryApps = navigation.apps.filter(
+    (app) => !["more", "account", SETTINGS_GROUP].includes(app.key),
+  );
+  const primary = primaryApps.flatMap((app) => app.items);
+  const more = navigation.apps
+    .filter((app) => app.key === "more")
+    .flatMap((app) => app.items);
+  const account = navigation.apps
+    .filter((app) => app.key === "account")
+    .flatMap((app) => app.items);
+  const tabs = navigation.apps
+    .filter((app) => app.key === SETTINGS_GROUP)
+    .flatMap((app) => app.items);
+  const within = (route: string) =>
+    location.pathname === route ||
+    (route !== "/" && location.pathname.startsWith(route + "/"));
+  // A list that opens inside another item's workspace (Environments in Projects) marks that item.
+  const direct = items.find((item) => within(item.route));
+  const current =
+    direct ?? items.find((item) => item.action.child_routes?.some(within));
+  const defaultTrail: Crumb[] = current
+    ? [{ label: current.label, href: current.route }]
+    : (OUTSIDE_THE_MENUS[location.pathname] ?? []);
+  // The owner of a child list is known from the menu, so its crumb is there while the page loads
+  // and the title does not move when the page's own data arrives (feature 1).
+  if (
+    current &&
+    ((!direct && location.pathname !== current.route) ||
+      (location.pathname !== current.route && within(current.route)))
+  )
+    defaultTrail.push({
+      label: location.pathname.endsWith("/new") ? "New" : "Details",
+      href: location.href,
+    });
+  const trail = location.state.breadcrumbs ?? defaultTrail;
+  const menuItems = (entries: typeof items) =>
+    entries.map((item) => ({
+      key: item.key,
+      label: item.label,
+      href:
+        item.route +
+        (Object.keys(item.action.parameters).length
+          ? `?${new URLSearchParams(item.action.parameters)}`
+          : ""),
+      current: current?.key === item.key,
+    }));
+  const moreItems = menuItems([
+    ...(phone
+      ? primary.filter((item) => item.action?.tag !== "attention")
+      : []),
+    ...more,
+  ]);
+  const link = (item: (typeof items)[number]) => (
+    <Link
+      key={item.key}
+      to={item.route}
+      {...prefetch.onPath(item.route)}
+      search={() => item.action.parameters}
+      className={styles.navLink}
+      aria-current={current?.key === item.key ? "page" : undefined}
+      state={{
+        navigationKind: "menu",
+        pointer: false,
+        breadcrumbs: [{ label: item.label, href: item.route }],
+      }}
+    >
+      {item.icon && <Icon name={item.icon} />}
+      {item.label}
+      {item.action?.tag === "attention" &&
+        attention.data &&
+        attention.data.count > 0 && (
+          <span className={styles.count}>{attention.data.count}</span>
+        )}
+    </Link>
+  );
+  return (
+    <div className={styles.shell}>
+      <a className={styles.skip} href="#main">
+        Skip to content
+      </a>
+      <header className={styles.topbar}>
+        <Link
+          to="/"
+          className={styles.brand}
+          state={{ navigationKind: "menu" }}
+        >
+          <ImageSlot
+            className={styles.wordmarkLight}
+            src="/shiso-wordmark.svg"
+            alt="SHISO"
+            width={76}
+            height={24}
+          />
+          <ImageSlot
+            className={styles.wordmarkDark}
+            src="/shiso-wordmark-white.svg"
+            alt="SHISO"
+            width={76}
+            height={24}
+          />
+        </Link>
+        <nav aria-label="Main menu" className={styles.topMenu}>
+          {primaryApps.map((app) => (
+            <div
+              key={app.key}
+              className={
+                app.items[0].action?.tag === "attention"
+                  ? undefined
+                  : styles.desktopOnly
+              }
+            >
+              {app.items.length > 1 ? (
+                <MenuDropdown
+                  key={location.href}
+                  label={app.label}
+                  trigger={
+                    <>
+                      {app.icon && <Icon name={app.icon} />}
+                      {app.label}
+                      <Icon name="caret" />
+                    </>
+                  }
+                  triggerClass={styles.navLink}
+                  items={menuItems(app.items)}
+                  current={app.items.some((item) => item.key === current?.key)}
+                />
+              ) : (
+                link(app.items[0])
+              )}
+            </div>
+          ))}
+          {(more.length > 0 || phone) && (
+            <MenuDropdown
+              key={location.href}
+              label="More areas"
+              trigger="More"
+              triggerClass={styles.navLink}
+              items={moreItems}
+              current={moreItems.some((item) => item.current)}
+            />
+          )}
+        </nav>
+        <GlobalSearch />
+        <ShortcutSheet />
+        {!phone && <ThemeMenu />}
+        <MenuDropdown
+          key={`account:${location.href}`}
+          label="Account menu"
+          triggerClass={styles.userButton}
+          current={[...account, ...tabs].some(
+            (item) => item.key === current?.key,
+          )}
+          placement="bottom end"
+          header={
+            <>
+              <strong>{startData.user.display_name}</strong>
+              <small>{startData.user.role_name}</small>
+            </>
+          }
+          items={[
+            ...menuItems(account),
+            ...(tabs.length
+              ? [
+                  {
+                    key: "settings",
+                    label: "Settings",
+                    href: "/settings",
+                    current: tabs.some((tab) => tab.key === current?.key),
+                  },
+                ]
+              : []),
+            ...(phone ? themeItems : []),
+            {
+              key: "two-step",
+              label: "Two-step sign-in",
+              href: "/accounts/2fa/",
+            },
+            {
+              key: "shortcuts",
+              label: "Keyboard shortcuts",
+              shortcut: "sheet" as const,
+              onAction: openShortcutSheet,
+            },
+            {
+              key: "sign-out",
+              label: "Sign out",
+              separator: true,
+              onAction: () => logout.current?.requestSubmit(),
+            },
+          ]}
+          trigger={
+            <>
+              <span className={styles.userName}>
+                {startData.user.display_name}
+              </span>
+              <span className={styles.avatar} aria-hidden="true">
+                {initials(startData.user.display_name)}
+              </span>
+            </>
+          }
+        />
+        <form
+          hidden
+          ref={logout}
+          method="post"
+          action="/accounts/logout/"
+          onSubmit={() => endPrefetching(queryClient)}
+        >
+          <input
+            type="hidden"
+            name="csrfmiddlewaretoken"
+            value={startData.csrf_token}
+          />
+        </form>
+      </header>
+      <ConnectionBanner />
+      <main id="main" className={styles.content} tabIndex={-1}>
+        <PageFrame trail={trail}>
+          <div className={styles.pageBody}>
+            <SettingsSection>
+              <Outlet />
+            </SettingsSection>
+          </div>
+        </PageFrame>
+      </main>
+      <SessionTimeout signOut={() => logout.current?.requestSubmit()} />
+      <Toasts page={current ? `${current.label} page` : "Page"} />
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_scan_discoverer,Scans: whoever runs scans reads,discovery.model_discovery_scan,discover_hosts,all,1,0,0,0
+access_resource_everyone,Resources: everyone signed in reads and acts; adoption checks its own scope,discovery.model_discovery_resource,,,1,1,0,0
+access_relation_everyone,Relations: everyone signed in reads,discovery.model_discovery_relation,,,1,0,0,0
+access_driftproposal_everyone,Drift proposals: everyone signed in reads and acts; adoption checks its own scope,discovery.model_discovery_driftproposal,,,1,1,0,0
+access_candidate_discoverer,Discovery: whoever runs scans reads,discovery.model_discovery_candidate,discover_hosts,all,1,0,0,0

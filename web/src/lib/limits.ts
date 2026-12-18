@@ -1,0 +1,37 @@
+/** Named timings and limits the engine shares (U5q): one place to read or change each number. */
+
+export const MS_PER_MINUTE = 60_000;
+export const MINUTES_PER_HOUR = 60;
+export const MINUTES_PER_DAY = 1440;
+
+/** How long cached views stay fresh. */
+export const STALE_FRESH_MS = 30_000;
+export const STALE_SLOW_MS = MS_PER_MINUTE;
+
+/** How long the pointer or focus must rest on a link before its data is prefetched. The router
+ * uses the same delay for its own route preload, so a fast sweep over a list starts nothing. */
+export const PREFETCH_INTENT_MS = 50;
+
+/** Polling: the overview, and a running operation. */
+export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
+export const POLL_OPERATION_MS = 10_000;
+
+/** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */
+export const TOAST_MS = 4000;
+/** An undo toast waits this long before the change is sent. */
+export const UNDO_MS = 6000;
+/** A "done" button shows its past-tense label this long, then reverts. */
+export const DONE_MS = 2500;
+/** After this long a pending request offers a retry. */
+export const SLOW_REQUEST_MS = 10_000;
+export const GLOBAL_SEARCH_DEBOUNCE_MS = 200;
+export const PICKER_DEBOUNCE_MS = 250;
+
+export const DEFAULT_PAGE_SIZE = 25;
+export const MAX_PAGE_SIZE = 100;
+export const MAX_PINS = 20;
+export const MAX_FILTER_NAME = 100;
+export const MAX_DOMAIN_TOKENS = 100;
+export const MAX_DOMAIN_DEPTH = 30;
+/** Width weight of a number, status or type column against an ordinary one (1). */
+export const NARROW_COLUMN_WEIGHT = 0.65;

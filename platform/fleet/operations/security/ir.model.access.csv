@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_operation_everyone,Operations: everyone signed in reads asks and acts; each action checks its own scope,fleet.model_operations_operation,,,1,1,1,0

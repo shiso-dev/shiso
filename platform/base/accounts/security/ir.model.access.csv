@@ -1,0 +1,8 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_user_administrator,People: administrators read write and add,base.model_accounts_user,administrator,,1,1,1,0
+access_grant_administrator,Grants: administrators read add and revoke,base.model_accounts_grant,administrator,,1,0,1,1
+access_invitation_administrator,Invitations: administrators read and add,base.model_accounts_invitation,administrator,,1,0,1,0
+access_serviceaccount_administrator,Service accounts: administrators read change and add,base.model_accounts_serviceaccount,administrator,,1,1,1,1
+access_role_administrator,Roles: administrators read and edit,base.model_accounts_role,administrator,,1,1,0,0
+access_apitoken_administrator,API tokens: administrators read issue and revoke,base.model_accounts_apitoken,administrator,,1,0,1,1
+access_savedfilter_everyone,Saved filters: everyone signed in,base.model_accounts_savedfilter,,,1,1,1,1

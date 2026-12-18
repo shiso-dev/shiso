@@ -1,0 +1,14 @@
+# Everything is LF: the code runs in Linux containers.
+* text=auto eol=lf
+# Container scripts and configs must keep LF on Windows checkouts.
+*.sh    text eol=lf
+*.sql   text eol=lf
+Dockerfile text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.py    text eol=lf
+*.go    text eol=lf
+*.toml  text eol=lf
+*.json  text eol=lf
+LICENSE text eol=lf
+.env.example text eol=lf

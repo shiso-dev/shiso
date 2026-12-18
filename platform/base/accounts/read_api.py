@@ -1,0 +1,132 @@
+"""Administrator-only people and pending invitations, with no activation credentials."""
+
+from typing import Any
+
+from django.db.models import (
+    BooleanField,
+    Exists,
+    ExpressionWrapper,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+)
+from django.utils import timezone
+from rest_framework import serializers
+
+from base.accounts import action_checks, action_reasons, person_permissions, services
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.models import AccountToken, Grant, User
+
+
+def display_name(user: User) -> str:
+    return user.get_full_name() or user.username
+
+
+def scope_label(grant: Grant) -> str:
+    for kind in ("client", "project", "environment"):
+        if (scope := getattr(grant, kind)) is not None:
+            return f"{scope.name} ({kind})"
+    return "Everything"
+
+
+class UserSerializer(ActionSerializer[User]):
+    display_name = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    access = serializers.SerializerMethodField()
+    inactive = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
+            "is_archived", "is_service_account", "last_login", "actions",
+        ]  # fmt: skip
+        read_only_fields = fields
+
+    def get_display_name(self, obj: User) -> str:
+        return display_name(obj)
+
+    def get_inactive(self, obj: User) -> bool:
+        """Deactivated after signing in: what the Inactive filter selects."""
+        return not obj.is_active and obj.has_usable_password()
+
+    def get_status(self, obj: User) -> str:
+        if obj.is_active:
+            return "Active"
+        if self.get_inactive(obj):
+            return "Inactive"
+        return "Invited" if getattr(obj, "invited", False) else "Not invited"
+
+    def get_access(self, obj: User) -> str:
+        """Live roles and where they apply, for example "Developer on Acme (client)"."""
+        now = timezone.now()
+        parts = [
+            g.role.name
+            if (where := scope_label(g)) == "Everything"
+            else f"{g.role.name} on {where}"
+            for g in obj.grants.all()
+            if g.expires_at is None or g.expires_at > now
+        ]
+        return ", ".join(parts) or "No access"
+
+    def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
+        if obj.is_service_account:
+            return {}
+        edit = None if self.authority.is_administrator else action_reasons.ADMINISTRATOR
+        perm = person_permissions.check_set_override(self.authority, obj)
+        if obj.is_active:
+            return actions(
+                edit=edit,
+                set_permission=perm,
+                deactivate=action_checks.check_deactivate_person(self.authority, obj),
+            )
+        if obj.has_usable_password():
+            return actions(
+                edit=edit,
+                set_permission=perm,
+                reactivate=action_checks.check_reactivate_person(self.authority, obj),
+            )
+        verb = "send_invitation_again" if getattr(obj, "invited", False) else "send_invitation"
+        return actions(edit=edit, set_permission=perm, **{verb: edit})
+
+
+def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
+    """Staff people: the rows of `users` (default all) that are not service accounts, with what a
+    list shows. Archived people follow the generic `is_archived` convention."""
+    pending = AccountToken.objects.filter(
+        user=OuterRef("pk"),
+        purpose=AccountToken.Purpose.INVITE,
+        used_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    )
+    return (
+        services.with_administrator_flag(
+            (User.objects.all() if users is None else users).filter(is_service_account=False)
+        )
+        .annotate(
+            invited=Exists(pending),
+            # Deactivated after signing in: not active, and the password still works once back.
+            inactive=ExpressionWrapper(
+                Q(is_active=False) & ~Q(password__startswith="!"), output_field=BooleanField()
+            ),
+        )
+        .prefetch_related(
+            Prefetch(
+                "grants",
+                Grant.objects.select_related("role", "client", "project", "environment").order_by(
+                    "id"
+                ),
+            )
+        )
+    )
+
+
+class PendingInvitationSerializer(serializers.ModelSerializer[AccountToken]):
+    username = serializers.CharField(source="user.username", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+
+    class Meta:
+        model = AccountToken
+        fields = ["id", "user", "username", "email", "created_at", "expires_at"]
+        read_only_fields = fields

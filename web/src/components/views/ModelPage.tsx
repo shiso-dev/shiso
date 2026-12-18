@@ -1,0 +1,413 @@
+import { lazy, Suspense } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useServices } from "../../lib/services";
+import { listBreadcrumbs } from "../../lib/navigation";
+import {
+  listQuery,
+  groupsQuery,
+  columnsQuery,
+  loadViews,
+  pageAddress,
+} from "../../lib/view-data";
+import { usePrefetch } from "../../lib/prefetch";
+import type {
+  ModelConfig,
+  ListContext,
+  RecordData,
+  RecordTrail,
+} from "../../lib/view-types";
+import { ListToolbar } from "./ListToolbar";
+import { CollectionView, Workspace } from "./CollectionView";
+import { collectionViews, ViewSwitcher } from "./ViewSwitcher";
+import { SelectionBar, useSelection } from "./Selection";
+import { preferencesQuery } from "../../lib/interface-state";
+import { patchPreferences } from "../../lib/use-save-preferences";
+import { useModelBreadcrumbs } from "../../lib/use-model-breadcrumbs";
+import { useWorkspaceLanding } from "../../lib/use-workspace-landing";
+import { text } from "./Fields";
+import { LazyRecordPage } from "./LazyRecordPage";
+import { RecordPager } from "./RecordPager";
+import { errorTitle, RequestState } from "./RequestState";
+import { ListHeader } from "./ListHeader";
+import { ColumnOptions } from "./ColumnOptions";
+import { useFoldedTitle, useIsFolded } from "../PageFrame";
+import { notify } from "../Toasts";
+import { ErrorNotice } from "./ErrorNotice";
+import styles from "./Views.module.css";
+import { pageShape, Skeleton } from "./Skeleton";
+import { STALE_SLOW_MS } from "../../lib/limits";
+import { canCreate } from "./CreateButton";
+
+const GroupedList = lazy(() => import("./GroupedList"));
+export function ModelPage({ config }: { config: ModelConfig }) {
+  const services = useServices();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const matchesRoute =
+    location.pathname === config.route ||
+    location.pathname.startsWith(config.route + "/");
+  const id = matchesRoute
+    ? location.pathname.slice(config.route.length + 1)
+    : "";
+  const metadata = useQuery({
+    queryKey: ["views", config.model],
+    queryFn: () => loadViews(config.model, services.viewCache),
+    staleTime: STALE_SLOW_MS,
+  });
+  const params = new URLSearchParams(location.searchStr);
+  const selection = useSelection(metadata.data?.list.bulk?.key);
+  const folded = useIsFolded();
+  useModelBreadcrumbs(
+    config,
+    id,
+    Boolean(metadata.data) || Boolean(metadata.error),
+    // a refused list still shows a way back: the landing page is the parent
+    metadata.data?.workspace_parent ??
+      (metadata.error
+        ? { label: "Attention", route: "/attention" }
+        : undefined),
+  );
+  const landing = useWorkspaceLanding(
+    config.model,
+    id,
+    metadata.data?.workspace,
+    params.has("view"),
+  );
+  const offered = collectionViews(metadata.data?.view_mode);
+  const switchable = offered.length > 1;
+  const preferences = useQuery({
+    ...preferencesQuery,
+    enabled: switchable,
+  });
+  // The URL wins; the remembered choice for this action is only the default, then the first view.
+  const shown =
+    [params.get("view"), preferences.data?.action_views?.[config.route]].find(
+      (mode) => offered.some((view) => view === mode),
+    ) ?? offered[0];
+  const view = shown === "card" ? "card" : "list";
+  const card = view === "card" ? metadata.data?.card : undefined;
+  const columns = useQuery({
+    ...columnsQuery(config.model),
+    enabled: matchesRoute && !id && Boolean(metadata.data),
+  });
+  const listNode = metadata.data?.list;
+  const chosen = columns.data?.columns
+    .map((key) => listNode?.children?.find((column) => column.key === key))
+    .filter((column): column is import("../../lib/view-types").ViewNode =>
+      Boolean(column),
+    );
+  const list =
+    listNode && chosen?.length ? { ...listNode, children: chosen } : listNode;
+  const start = Math.max(0, Number(params.get("start") ?? 0) || 0);
+  const page = useQuery({
+    ...listQuery(config.endpoint, location.searchStr),
+    enabled:
+      matchesRoute && !id && Boolean(metadata.data) && !params.has("group_by"),
+  });
+  const groups = useQuery({
+    ...groupsQuery(config.endpoint, location.searchStr),
+    enabled:
+      matchesRoute && !id && Boolean(metadata.data) && params.has("group_by"),
+  });
+  const label =
+    services.navigation.apps
+      .flatMap((app) => app.items)
+      .find((item) => item.route === config.route)?.label ??
+    metadata.data?.resource?.label ??
+    config.label;
+  useFoldedTitle(matchesRoute && !id ? label : null);
+  function change(values: Record<string, string | undefined>) {
+    const next = new URLSearchParams(location.searchStr);
+    next.delete("cursor");
+    next.delete("start");
+    if (
+      Object.keys(values).some(
+        (key) =>
+          key !== "expanded" &&
+          !key.startsWith("group_cursor.") &&
+          !key.startsWith("group_start."),
+      )
+    ) {
+      for (const key of [...next.keys()]) {
+        if (key.startsWith("group_cursor.") || key.startsWith("group_start."))
+          next.delete(key);
+      }
+    }
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    void navigate({
+      to: config.route,
+      search: () => Object.fromEntries(next),
+      state: {
+        ...location.state,
+        navigationKind: "menu",
+        pointer: false,
+        recordTrail: undefined,
+      },
+    });
+  }
+  function open(record: RecordData, pointer: boolean, context?: ListContext) {
+    // A workspace child opens inside its parent's workspace, whichever list it was found in.
+    const parent = metadata.data?.workspace_parent;
+    if (parent && record[parent.parent_filter] != null) {
+      void navigate({
+        to: `${parent.route}/${text(record[parent.parent_filter])}`,
+        search: () => ({ view: "workspace", child: String(record.id) }),
+        state: { navigationKind: "drill-in", pointer },
+      });
+      return;
+    }
+    const active = (params.get("filter") ?? "").split(",").filter(Boolean);
+    const filterLabel = active
+      .map(
+        (key) =>
+          metadata.data?.filters.children?.find((node) => node.key === key)
+            ?.label,
+      )
+      .filter(Boolean)
+      .join(", ");
+    const trail: RecordTrail = {
+      ...config,
+      label,
+      listHref: location.href,
+      pageHref: context ? config.route + context.search : location.href,
+      start: context?.start ?? start,
+      index:
+        (context?.page ?? page.data)?.results.findIndex(
+          (row) => row.id === record.id,
+        ) ?? 0,
+    };
+    void navigate({
+      to: `${config.route}/${record.id}`,
+      search: () => (metadata.data?.workspace ? { view: "workspace" } : {}),
+      state: {
+        navigationKind: "drill-in",
+        pointer,
+        recordTrail: trail,
+        breadcrumbs: [
+          ...listBreadcrumbs(
+            location.state.breadcrumbs,
+            label,
+            config.route,
+            location.href,
+            filterLabel ||
+              (params.get("search") ? `Search: ${params.get("search")}` : ""),
+          ),
+          {
+            label: text(record[metadata.data?.form.title ?? "name"]),
+            href: `${config.route}/${record.id}`,
+          },
+        ],
+      },
+    });
+  }
+  const grouped = params.has("group_by");
+  const pending =
+    (grouped ? groups.isPending : page.isPending) ||
+    (switchable && preferences.isPending);
+  const error =
+    metadata.error ?? columns.error ?? (grouped ? groups.error : page.error);
+  const prefetchTarget = usePrefetch();
+  const prefetch = (record: RecordData) => {
+    if (metadata.data?.workspace_parent) return; // its rows open in their parent's workspace
+    prefetchTarget.record(config.endpoint, record.id);
+  };
+  if (!matchesRoute) return null;
+  if (!metadata.data)
+    return (
+      <section aria-busy={!error}>
+        {/* A loading record is named by its crumb; a heading would repeat the list's name. */}
+        {!folded && (!id || error) && (
+          <h1 className={styles.title}>{error ? errorTitle(error) : label}</h1>
+        )}
+        <RequestState
+          label={label.toLowerCase()}
+          error={error}
+          retry={() => void metadata.refetch()}
+          buttons={Boolean(id) && id !== "new"}
+          shape={pageShape(id, params.get("view"))}
+        />
+      </section>
+    );
+  if (id === "new")
+    return canCreate(metadata.data) ? (
+      <LazyRecordPage
+        config={{ ...config, label }}
+        id="new"
+        key="new"
+        metadata={metadata.data}
+      />
+    ) : (
+      <section>
+        <h1 className={styles.title}>
+          New {metadata.data.form.label.toLowerCase()}
+        </h1>
+        <p className={styles.notice} role="alert">
+          {metadata.data.create.reason ??
+            "A new record cannot be created here."}
+        </p>
+      </section>
+    );
+  if (landing) return <Skeleton shape="form" buttons />;
+  if (id)
+    return (
+      <>
+        <RecordPager titleField={metadata.data.form.title ?? "name"} />
+        {metadata.data.workspace && params.get("view") === "workspace" ? (
+          <Suspense fallback={<Skeleton shape="workspace" buttons />}>
+            <Workspace config={config} id={id} metadata={metadata.data} />
+          </Suspense>
+        ) : (
+          <LazyRecordPage
+            config={{ ...config, label }}
+            id={id}
+            metadata={metadata.data}
+            key={id}
+          />
+        )}
+      </>
+    );
+  return (
+    <section>
+      <ListHeader
+        config={config}
+        metadata={metadata.data}
+        label={label}
+        params={params}
+      />
+      {error && (
+        <ErrorNotice
+          error={error}
+          retry={() =>
+            void (columns.error
+              ? columns.refetch()
+              : grouped
+                ? groups.refetch()
+                : page.refetch())
+          }
+        />
+      )}
+      <div
+        className={styles.card}
+        data-bare={card ? "" : undefined}
+        aria-busy={pending}
+      >
+        <ListToolbar
+          viewChoice={
+            <ViewSwitcher
+              views={offered}
+              value={view}
+              change={(next) => {
+                change({ view: next });
+                void patchPreferences(services, {
+                  action_views: { [config.route]: next },
+                }).then((saved) => {
+                  // a refusal puts the old view back in the URL too
+                  if (!saved) change({ view });
+                });
+              }}
+            />
+          }
+          label={label}
+          filters={metadata.data.filters.children ?? []}
+          params={params}
+          page={page.data}
+          groups={metadata.data.list.group_by}
+          groupCount={groups.data?.count}
+          model={config.model}
+          node={metadata.data.list}
+          applySaved={(values, notice) => {
+            change(values);
+            if (notice) notify(notice, "warning");
+          }}
+          start={start}
+          change={change}
+          step={(link, at) => {
+            const next = pageAddress(link, config.route, at);
+            void navigate({
+              to: next.route,
+              search: () => next.search,
+              state: {
+                ...location.state,
+                pointer: false,
+                navigationKind: "menu",
+                recordTrail: undefined,
+              },
+            });
+          }}
+        />
+        <SelectionBar
+          selection={selection}
+          label={metadata.data.list.bulk?.label ?? ""}
+        />
+        {pending ? (
+          <RequestState
+            label={label.toLowerCase()}
+            retry={() => void (grouped ? groups.refetch() : page.refetch())}
+            shape={grouped ? "grouped" : card ? "cards" : "list"}
+          />
+        ) : grouped ? (
+          groups.data && (
+            <Suspense fallback={<Skeleton shape="grouped" />}>
+              <GroupedList
+                card={metadata.data.card}
+                view={view}
+                columnControl={
+                  (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                    <ColumnOptions
+                      model={config.model}
+                      columns={metadata.data.list.children ?? []}
+                      selected={
+                        list?.children?.map((column) => column.key) ?? []
+                      }
+                    />
+                  ) : undefined
+                }
+                recordField={metadata.data.list.children?.[0]?.field}
+                node={list!}
+                page={groups.data}
+                params={params}
+                route={config.route}
+                endpoint={config.endpoint}
+                change={change}
+                open={open}
+                prefetch={prefetch}
+                selection={selection}
+              />
+            </Suspense>
+          )
+        ) : (
+          <CollectionView
+            card={metadata.data.card}
+            view={view}
+            columnControl={
+              (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                <ColumnOptions
+                  model={config.model}
+                  columns={metadata.data.list.children ?? []}
+                  selected={list?.children?.map((column) => column.key) ?? []}
+                />
+              ) : undefined
+            }
+            recordField={metadata.data.list.children?.[0]?.field}
+            filtered={[...params.keys()].some(
+              (key) =>
+                !["ordering", "page_size", "cursor", "start"].includes(key),
+            )}
+            node={list!}
+            rows={page.data?.results ?? []}
+            route={config.route}
+            ordering={params.get("ordering") ?? ""}
+            sort={(ordering) => change({ ordering })}
+            open={open}
+            prefetch={prefetch}
+            selection={selection}
+          />
+        )}
+      </div>
+    </section>
+  );
+}

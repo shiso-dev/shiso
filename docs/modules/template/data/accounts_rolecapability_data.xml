@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Default levels of the permission above. noupdate: an administrator edits them in the browser. -->
+  <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_see_project_count" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">see_project_count</field>
+      <field name="level">all</field>
+      <field name="note">Administrator by default</field>
+    </record>
+  </data>
+</odoo>

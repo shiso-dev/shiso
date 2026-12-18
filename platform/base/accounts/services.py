@@ -1,0 +1,426 @@
+"""Invitations and role grants. Every mutation first requires an administrator.
+
+An administrator is a user with an active, unexpired, unscoped grant of the administrator role.
+`is_superuser` is never consulted.
+"""
+
+import secrets
+from datetime import datetime
+
+from allauth.mfa.models import Authenticator
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection, models, transaction
+from django.utils import timezone
+
+from base.accounts import action_reasons, trusted_browsers
+from base.accounts.models import (
+    ADMINISTRATOR,
+    API_TOKEN_MAX_LIFETIME,
+    INVITE_TOKEN_LIFETIME,
+    SETUP_TOKEN_LIFETIME,
+    AccountToken,
+    ApiToken,
+    ExternalId,
+    Grant,
+    Role,
+    User,
+    hash_token,
+)
+from base.audit import services as audit
+from base.tenancy.models import Client, Environment, Project
+
+Scope = Client | Project | Environment | None
+
+_ADMIN_GRANTS_LOCK = 0x5348495F4F02  # serialises revokes: concurrent ones cannot remove every admin
+
+
+def _live_grants() -> models.QuerySet[Grant]:
+    now = timezone.now()
+    return Grant.objects.filter(user__is_active=True).filter(
+        models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now)
+    )
+
+
+def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
+    """Grants of MFA-required roles count only while the user has a TOTP authenticator.
+
+    Evaluated on every call (the setting is read now), so resetting a user's MFA removes their
+    authority from sessions that already exist.
+    """
+    has_totp = models.Exists(
+        Authenticator.objects.filter(user=models.OuterRef("user"), type=Authenticator.Type.TOTP)
+    )
+    required = settings.SHISO_MFA_REQUIRED_ROLES
+    return grants.filter(~models.Q(role__key__in=required) | models.Q(has_totp))
+
+
+def active_grants(user: User) -> models.QuerySet[Grant]:
+    """Unexpired grants of an active user that MFA allows; the base of every access decision.
+
+    Service accounts are exempt from the MFA gate (a machine cannot enter a TOTP code). That is
+    safe only because `AuthorityContext.for_user` intersects their scope with the owner's, and
+    the owner's own grants stay MFA-gated; services also forbid them the administrator role.
+    """
+    grants = _live_grants().filter(user=user)
+    return grants if user.is_service_account else _mfa_enforced(grants)
+
+
+def _unscoped_administrator_grants() -> models.QuerySet[Grant]:
+    return _live_grants().filter(
+        role__key=ADMINISTRATOR, client=None, project=None, environment=None
+    )
+
+
+def administrator_grants() -> models.QuerySet[Grant]:
+    return _mfa_enforced(_unscoped_administrator_grants())
+
+
+SYSTEM_ACTOR_ID = "accounts_user_system"  # the external ID of the record in base's data file
+
+
+def system_actor() -> User:
+    """The actor scheduled work runs as (decision 0170): one record, made by a data file."""
+    ident = ExternalId.objects.get(module="base", name=SYSTEM_ACTOR_ID)
+    return User.objects.get(pk=ident.res_id)
+
+
+def is_system_actor(user: User) -> bool:
+    """True only for the record that data file named, so a person cannot take the power by name.
+    The archived flag keeps the lookup off the path of every other request."""
+    return (
+        user.is_archived
+        and ExternalId.objects.filter(
+            module="base", name=SYSTEM_ACTOR_ID, res_id=str(user.pk)
+        ).exists()
+    )
+
+
+def administrator_exists() -> bool:
+    """Any live administrator grant, enrolled in MFA or not (setup_admin must not run twice)."""
+    return _unscoped_administrator_grants().exists()
+
+
+def mfa_enrolment_required(user: User) -> bool:
+    """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
+    pending = _live_grants().filter(user=user, role__key__in=settings.SHISO_MFA_REQUIRED_ROLES)
+    totp = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP)
+    return pending.exists() and not totp.exists()
+
+
+def is_administrator(user: User) -> bool:
+    # A service account is never an administrator, whatever its rows say.
+    return (
+        user.is_authenticated
+        and not user.is_service_account
+        and administrator_grants().filter(user=user).exists()
+    )
+
+
+def _require_administrator(actor: User) -> None:
+    if not is_administrator(actor):
+        raise PermissionDenied(action_reasons.ADMINISTRATOR_ROLE_REQUIRED)
+
+
+def issue_token(user: User, purpose: AccountToken.Purpose) -> str:
+    """Store a hashed single-use token for `user` and return the raw token (shown once)."""
+    setup = purpose == AccountToken.Purpose.SETUP
+    lifetime = SETUP_TOKEN_LIFETIME if setup else INVITE_TOKEN_LIFETIME
+    raw = secrets.token_urlsafe(32)
+    AccountToken.objects.create(
+        user=user, token_hash=hash_token(raw), purpose=purpose, expires_at=timezone.now() + lifetime
+    )
+    return raw
+
+
+def _add_person(
+    actor: User, email: str, username: str, first_name: str = "", last_name: str = ""
+) -> User:
+    _require_administrator(actor)
+    user = User(
+        username=username, email=email, first_name=first_name, last_name=last_name, is_active=False
+    )
+    user.set_unusable_password()
+    try:
+        user.full_clean()
+    except ValidationError as exc:
+        raise ValidationError(exc.message_dict) from None
+    user.save()
+    audit.record(actor, "person.created", user, detail={"username": username})
+    return user
+
+
+def _invite(actor: User, user: User) -> str:
+    _require_administrator(actor)
+    if user.is_service_account or user.is_active or user.is_archived or user.has_usable_password():
+        raise ValidationError("Only a person who has not signed in yet can be invited.")
+    # A pending link is replaced: the old one stops working.
+    user.tokens.filter(purpose=AccountToken.Purpose.INVITE, used_at__isnull=True).delete()
+    audit.record(actor, "invitation.created", user, detail={"username": user.username})
+    return issue_token(user, AccountToken.Purpose.INVITE)
+
+
+def pending_invitation(user: User) -> bool:
+    return user.tokens.filter(
+        purpose=AccountToken.Purpose.INVITE, used_at__isnull=True, expires_at__gt=timezone.now()
+    ).exists()
+
+
+@audit.audit_denial("person.created", "accounts.user")
+@transaction.atomic
+def create_person(
+    actor: User, email: str, username: str, first_name: str = "", last_name: str = ""
+) -> User:
+    """A person who cannot sign in yet: not active, no password, no invitation."""
+    return _add_person(actor, email, username, first_name, last_name)
+
+
+@audit.audit_denial("person.updated", "accounts.user")
+@transaction.atomic
+def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
+    """Change a person's name, email or username (service accounts keep their fixed names)."""
+    _require_administrator(actor)
+    person = User.objects.select_for_update().get(pk=person.pk)
+    if person.is_service_account:
+        raise ValidationError({"username": "A service account keeps its name."})
+    previous = person.username
+    changed = sorted(name for name, value in changes.items() if getattr(person, name) != value)
+    for name in changed:
+        setattr(person, name, changes[name])
+    if not changed:
+        return person
+    try:  # only what changed is checked: the password is not this form's to judge
+        person.full_clean(exclude=[f.name for f in person._meta.fields if f.name not in changed])
+    except ValidationError as exc:
+        raise ValidationError(exc.message_dict) from None
+    person.save(update_fields=changed)
+    audit.record(
+        actor,
+        "person.updated",
+        person,
+        detail={
+            "username": person.username,
+            **({"previous_username": previous} if "username" in changed else {}),
+            "changed": ", ".join(changed),
+        },
+    )
+    return person
+
+
+@audit.audit_denial("invitation.created", "accounts.user")
+@transaction.atomic
+def invite_person(actor: User, user: User) -> str:
+    """Issue the one invitation link of a person; the raw token is returned once."""
+    return _invite(actor, user)
+
+
+@audit.audit_denial("invitation.created", "user")
+@transaction.atomic
+def create_invitation(actor: User, email: str, username: str) -> tuple[User, str]:
+    user = _add_person(actor, email, username)
+    return user, _invite(actor, user)
+
+
+def _set_person_active(actor: User, person: User, active: bool) -> None:
+    from base.accounts import action_checks
+    from base.accounts.authority import AuthorityContext
+
+    with connection.cursor() as cursor:  # two deactivations cannot together remove every admin
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_ADMIN_GRANTS_LOCK])
+    person = User.objects.get(pk=person.pk)
+    ctx = AuthorityContext.for_user(actor)
+    checks = action_checks
+    check = checks.check_reactivate_person if active else checks.check_deactivate_person
+    if reason := check(ctx, person):
+        if reason == action_reasons.ADMINISTRATOR:
+            raise PermissionDenied(reason)
+        raise ValidationError(reason)
+    person.is_active = active
+    person.mfa_trust_epoch += 1  # trusted browsers do not outlive a deactivation
+    person.save(update_fields=["is_active", "mfa_trust_epoch"])
+    trusted_browsers.clear(person)
+    verb = "reactivated" if active else "deactivated"
+    audit.record(actor, f"person.{verb}", person, detail={"username": person.username})
+
+
+@audit.audit_denial("person.deactivated", "accounts.user")
+@transaction.atomic
+def deactivate_person(actor: User, person: User) -> None:
+    """The person cannot sign in and their sessions end; their access lines are kept."""
+    _set_person_active(actor, person, False)
+
+
+@audit.audit_denial("person.reactivated", "accounts.user")
+@transaction.atomic
+def reactivate_person(actor: User, person: User) -> None:
+    _set_person_active(actor, person, True)
+
+
+@audit.audit_denial("grant.created", "accounts.grant")
+@transaction.atomic
+def create_grant(
+    actor: User, user: User, role: Role, scope: Scope = None, expires_at: datetime | None = None
+) -> Grant:
+    _require_administrator(actor)
+    if user.is_archived:
+        raise ValidationError("A former client user cannot be given access.")
+    if user.is_service_account:
+        _check_service_account_grant(user, role, scope)
+    if scope is None and role.key != ADMINISTRATOR:
+        raise ValidationError("Only the administrator role can be granted without a scope.")
+    if scope is not None and role.key == ADMINISTRATOR:
+        raise ValidationError("The administrator role is granted without a scope.")
+    if expires_at is not None and expires_at <= timezone.now():
+        raise ValidationError("expires_at must be in the future.")
+    scoped = {str(scope._meta.model_name): scope} if scope else {}  # client/project/environment
+    grant = Grant.objects.create(
+        user=user, role=role, expires_at=expires_at, created_by=actor, **scoped
+    )
+    audit.record(
+        actor,
+        "grant.created",
+        grant,
+        client=audit.client_of(scope),
+        detail={"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)},
+    )
+    return grant
+
+
+@audit.audit_denial("grant.revoked", "accounts.grant")
+@transaction.atomic
+def revoke_grant(actor: User, grant: Grant) -> None:
+    from base.accounts import action_checks
+    from base.accounts.authority import AuthorityContext
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_ADMIN_GRANTS_LOCK])
+    # Rebuild under the lock: the actor may just have been revoked.
+    grant = action_checks.with_revoke_state(Grant.objects.filter(pk=grant.pk)).get()
+    if reason := action_checks.check_delete_grant(AuthorityContext.for_user(actor), grant):
+        if reason == action_reasons.ADMINISTRATOR:
+            raise PermissionDenied(reason)
+        raise ValidationError(reason)
+    scope = grant.client or grant.project or grant.environment
+    audit.record(
+        actor,
+        "grant.revoked",
+        grant,
+        client=audit.client_of(scope),
+        detail={"role": grant.role.key, "user_id": grant.user_id, **audit.scope_detail(scope)},
+    )
+    grant.delete()
+
+
+def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
+    from base.accounts.authority import AuthorityContext  # deferred: authority imports this module
+
+    if role.key == ADMINISTRATOR:
+        raise ValidationError("A service account cannot hold the administrator role.")
+    owner = AuthorityContext.for_user(sa.service_account_owner)
+    visible: dict[type, frozenset[int]] = {
+        Client: owner.client_ids,
+        Project: owner.project_ids,
+        Environment: owner.environment_ids,
+    }
+    if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
+        raise ValidationError("A service account can only be granted scope its owner can see.")
+
+
+@audit.audit_denial("service_account.created", "accounts.user")
+@transaction.atomic
+def create_service_account(actor: User, owner: User, name: str) -> User:
+    _require_administrator(actor)
+    if owner.is_service_account or not owner.is_active:
+        raise ValidationError("The owner must be an active, non-service-account user.")
+    sa = User(username=f"svc-{name}", is_service_account=True, service_account_owner=owner)
+    sa.set_unusable_password()
+    try:
+        sa.full_clean()
+    except ValidationError as exc:
+        raise ValidationError(exc.message_dict) from None
+    sa.save()
+    audit.record(
+        actor,
+        "service_account.created",
+        sa,
+        detail={"username": sa.username, "owner_id": owner.pk},
+    )
+    return sa
+
+
+@audit.audit_denial("api_token.issued", "accounts.apitoken")
+@transaction.atomic
+def issue_api_token(
+    actor: User, sa: User, expires_at: datetime | None = None
+) -> tuple[ApiToken, str]:
+    """Create a token for `sa`; the raw value (`shiso_<prefix>_<secret>`) is returned only here."""
+    _require_administrator(actor)
+    if not sa.is_service_account or not sa.is_active:
+        raise ValidationError("Tokens can only be issued to an active service account.")
+    now = timezone.now()
+    if expires_at is not None and not now < expires_at <= now + API_TOKEN_MAX_LIFETIME:
+        raise ValidationError("expires_at must be in the future and within 365 days.")
+    prefix = secrets.token_hex(4)
+    while ApiToken.objects.filter(prefix=prefix).exists():
+        prefix = secrets.token_hex(4)
+    raw = f"shiso_{prefix}_{secrets.token_urlsafe(32)}"
+    fields = {"expires_at": expires_at} if expires_at else {}
+    token = ApiToken.objects.create(
+        service_account=sa, prefix=prefix, token_hash=hash_token(raw), created_by=actor, **fields
+    )
+    audit.record(
+        actor,
+        "api_token.issued",
+        token,
+        detail={
+            "service_account_id": sa.pk,
+            "prefix": prefix,
+            "expires_at": token.expires_at.isoformat(),
+        },
+    )
+    return token, raw
+
+
+@audit.audit_denial("api_token.revoked", "accounts.apitoken")
+@transaction.atomic
+def revoke_api_token(actor: User, token: ApiToken) -> None:
+    from base.accounts import action_checks
+    from base.accounts.authority import AuthorityContext
+
+    if reason := action_checks.check_revoke_token(AuthorityContext.for_user(actor), token):
+        raise PermissionDenied(reason)
+    if token.revoked_at is None:
+        token.revoked_at = timezone.now()
+        token.save(update_fields=["revoked_at"])
+        audit.record(
+            actor,
+            "api_token.revoked",
+            token,
+            detail={"service_account_id": token.service_account_id, "prefix": token.prefix},
+        )
+
+
+@audit.audit_denial("service_account.deactivated", "accounts.user")
+@transaction.atomic
+def deactivate_service_account(actor: User, sa: User) -> None:
+    from base.accounts import action_checks
+    from base.accounts.authority import AuthorityContext
+
+    if reason := action_checks.check_deactivate(AuthorityContext.for_user(actor), sa):
+        if reason == action_reasons.ADMINISTRATOR:
+            raise PermissionDenied(reason)
+        raise ValidationError(reason)
+    sa.is_active = False
+    sa.save(update_fields=["is_active"])
+    audit.record(
+        actor,
+        "service_account.deactivated",
+        sa,
+        detail={"username": sa.username, "owner_id": sa.service_account_owner_id},
+    )
+
+
+def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[User]:
+    """Annotate `holds_administrator`, so a list of people checks it without a query per row."""
+    held = _unscoped_administrator_grants().filter(user=models.OuterRef("pk"))
+    return users.annotate(holds_administrator=models.Exists(held))

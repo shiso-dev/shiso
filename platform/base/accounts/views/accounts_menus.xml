@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="accounts_action_service_accounts" model="ir.actions.client">
+    <field name="name">Service accounts</field>
+    <field name="tag">service_accounts</field>
+    <field name="path">/service-accounts</field>
+  </record>
+  <record id="accounts_action_security" model="ir.actions.client">
+    <field name="name">Security</field>
+    <field name="tag">security</field>
+    <field name="path">/security</field>
+  </record>
+
+  <menuitem id="menu_settings" name="Settings" sequence="105"/>
+  <menuitem id="accounts_user_menu" name="People and access" parent="menu_settings"
+            action="accounts_user_action" sequence="10"/>
+  <menuitem id="accounts_role_menu" name="Roles" parent="menu_settings"
+            action="accounts_role_action" sequence="20"/>
+  <!-- These two have no model of their own, so `groups` says who sees them. -->
+  <menuitem id="accounts_menu_service_accounts" name="Service accounts" parent="menu_settings"
+            action="accounts_action_service_accounts" sequence="30" groups="administrator"/>
+  <menuitem id="accounts_menu_security" name="Security" parent="menu_settings"
+            action="accounts_action_security" sequence="40" groups="administrator"/>
+</odoo>

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fixture stand-in for supervisord: starts the program of /etc/supervisor/conf.d/odoo.conf as its child.
+cmd=$(sed -n 's/^command=//p' /etc/supervisor/conf.d/odoo.conf)
+$cmd &
+wait

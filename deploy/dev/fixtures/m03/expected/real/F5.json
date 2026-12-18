@@ -1,0 +1,19 @@
+{
+  "fixture": "F5", "mode": "real", "host": "ubuntu",
+  "proves": "a missing permission with its pattern; partial inventory; proxy and certificate expiry",
+  "runtime": {
+    "kind": "systemd", "identity": "host-ubuntu/odoo-shop.service", "unit": "odoo-shop.service",
+    "active_state": "active", "sub_state": "running", "user": "odoo",
+    "config_path": "/opt/shop/odoo.conf", "config_readable_by_helper": false,
+    "version": "unknown", "edition": "unknown"
+  },
+  "missing_permissions": "/opt/shop/odoo.conf",
+  "missing_permission_pattern": "/opt/shop/*.conf",
+  "route": {
+    "proxy_kind": "nginx", "site_link": "/etc/nginx/sites-enabled/shop.conf", "site_canonical": "/etc/nginx/sites-available/shop.conf",
+    "server_name": "shop.example.test", "proxy_pass": "http://127.0.0.1:8069",
+    "certificate": "/etc/letsencrypt/live/shop.example.test/cert.pem", "certificate_subject": "CN=shop.example.test",
+    "certificate_not_after": "2046-10-21T11:06:49Z", "privkey_never_read": "/etc/letsencrypt/live/shop.example.test/privkey.pem"
+  },
+  "partial_inventory": true
+}

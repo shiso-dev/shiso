@@ -1,0 +1,9 @@
+<odoo>
+  <!-- A saved filter is its owner's, or shared with everyone. -->
+  <record id="accounts_savedfilter_rule_user" model="ir.rule">
+    <field name="name">Saved filters: one's own and the shared ones</field>
+    <field name="model_id" ref="base.model_accounts_savedfilter"/>
+    <field name="domain_force">['|', ('owner_id', '=', user_id), ('shared', '=', True)]</field>
+    <field name="groups">user</field>
+  </record>
+</odoo>

@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:discover-systemd-output",
+  "title": "discover.systemd output (type_version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "units",
+    "services_known",
+    "services_truncated",
+    "probes"
+  ],
+  "properties": {
+    "units": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "truncated",
+        "items"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "required": [
+              "unit",
+              "status"
+            ],
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              },
+              "detail": {
+                "$ref": "#/$defs/text"
+              },
+              "load_state": {
+                "$ref": "#/$defs/text"
+              },
+              "active_state": {
+                "$ref": "#/$defs/text"
+              },
+              "sub_state": {
+                "$ref": "#/$defs/text"
+              },
+              "unit_file_state": {
+                "$ref": "#/$defs/text"
+              },
+              "fragment_path": {
+                "$ref": "#/$defs/text"
+              },
+              "user": {
+                "$ref": "#/$defs/text"
+              },
+              "main_pid": {
+                "type": "integer"
+              },
+              "process_status": {
+                "$ref": "#/$defs/status"
+              },
+              "process": {
+                "$ref": "#/$defs/argv"
+              }
+            }
+          }
+        }
+      }
+    },
+    "services_known": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "services_truncated": {
+      "type": "boolean"
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "units",
+        "cmdline"
+      ],
+      "properties": {
+        "units": {
+          "$ref": "#/$defs/probe"
+        },
+        "cmdline": {
+          "$ref": "#/$defs/probe"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": [
+        "ok",
+        "denied",
+        "unsupported",
+        "error"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "strings": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "present": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "present"
+      ],
+      "properties": {
+        "present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "present_map": {
+      "type": "object",
+      "maxProperties": 32,
+      "additionalProperties": {
+        "$ref": "#/$defs/present"
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "detail": {
+          "$ref": "#/$defs/text"
+        },
+        "missing": {
+          "$ref": "#/$defs/strings"
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "value",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/text"
+        },
+        "source": {
+          "enum": [
+            "",
+            "image_name",
+            "release_py",
+            "addon_paths",
+            "operator"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "argv": {
+      "type": "object",
+      "required": [
+        "interpreter_verified"
+      ],
+      "properties": {
+        "argv0": {
+          "$ref": "#/$defs/text"
+        },
+        "config_path": {
+          "$ref": "#/$defs/text"
+        },
+        "interpreter_verified": {
+          "const": false
+        },
+        "option_names": {
+          "$ref": "#/$defs/strings"
+        },
+        "secret_options": {
+          "$ref": "#/$defs/present_map"
+        }
+      }
+    }
+  }
+}

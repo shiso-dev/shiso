@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The role list gets the column of the permission the agents app declares. -->
+  <record id="accounts_role_view_list_inherit_agents" model="ir.ui.view">
+    <field name="name">roles.list.agents</field>
+    <field name="model">accounts.Role</field>
+    <field name="inherit_id" ref="base.accounts_role_view_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='name']" position="after">
+        <field name="add_servers_label" string="Add servers"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_module_administrator,Modules: administrators read and request changes,base.model_modules_module,administrator,,1,1,0,0

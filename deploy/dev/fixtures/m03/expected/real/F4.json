@@ -1,0 +1,16 @@
+{
+  "fixture": "F4", "mode": "real", "host": "debian", "engine": "the dind sidecar, reached through the host's /var/run/docker.sock",
+  "proves": "a PostgreSQL server shared by two Compose projects; two Odoo versions on one host",
+  "runtime_erp18": {
+    "kind": "compose", "project": "erp18", "service": "odoo", "identity": "host-debian/erp18/odoo", "image": "odoo-18-enterprise:latest",
+    "version": "18", "version_source": "image_name", "edition": "enterprise", "edition_source": "image_name",
+    "db_host": "db", "db_name": "erp18"
+  },
+  "runtime_erp19": {
+    "kind": "compose", "project": "erp19", "service": "odoo", "identity": "host-debian/erp19/odoo", "image": "odoo-19-combine:latest",
+    "version": "19", "version_source": "image_name", "edition": "unknown", "edition_source": "",
+    "db_host": "db", "db_name": "erp19", "reaches_postgres_through_network": "erp18_default"
+  },
+  "postgres": {"identity": "host-debian/erp18/db", "image": "postgres:16", "shared_by": "erp18,erp19"},
+  "databases": "erp18,erp19", "databases_label": "unverified"
+}

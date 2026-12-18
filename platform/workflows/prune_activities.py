@@ -1,0 +1,95 @@
+"""The activities of PruneWorkflow: run one prune management command in a fresh process.
+
+Two activities carry the name `run_prune`, one per worker (decision 0171, point 6):
+- `run_plain_prune`, in the main worker, runs a job that needs no special role and refuses an
+  `as_owner` one. It also hides the owner credentials from the child, wherever they came from.
+- `run_prune`, in the prune worker only (`prune_worker.py`), also runs the `as_owner` jobs, whose
+  database role and password come from `prune_owner.py`, a module the main worker never loads.
+A run that fails for any reason is recorded as the audit event `retention.prune_failed`.
+"""
+
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
+
+from base.audit import services as audit
+from base.audit.models import AuditEvent
+from workflows.activities import _db, _non_retryable
+from workflows.prune import COMMAND_ERROR
+
+MANAGE = Path(__file__).resolve().parents[1] / "manage.py"
+TIMEOUT_SECONDS = 29 * 60
+OWNER_ENV_PREFIX = "SHISO_MIGRATE_"  # the schema owner's variables (`scripts/migrate.sh`)
+MAX_REASON = 500
+
+
+def _execute(command: str, env: dict[str, str]) -> str:
+    """Run `manage.py <command>` with `env`; no secret goes on the command line. Returns its last
+    line; a non-zero exit raises a non-retryable error."""
+    argv = [sys.executable, str(MANAGE), command]
+    try:
+        done = subprocess.run(
+            argv, env=env, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
+        )
+    except subprocess.TimeoutExpired as exc:  # a second try would hit the workflow timeout
+        raise ApplicationError(
+            f"{command} timed out", type=COMMAND_ERROR, non_retryable=True
+        ) from exc
+    if done.returncode:
+        reason = f"{command} failed: {done.stderr.strip()[-MAX_REASON:]}"
+        raise ApplicationError(reason, type=COMMAND_ERROR, non_retryable=True)
+    lines = done.stdout.strip().splitlines()
+    return lines[-1] if lines else ""
+
+
+def _recorded(command: str, run: Callable[[], str]) -> str:
+    """`run()`, and an audit event when it fails: a prune that stops working must not be silent."""
+    try:
+        return run()
+    except Exception as exc:
+        audit.record(
+            None, "retention.prune_failed", ("command", command),
+            outcome=AuditEvent.Outcome.FAILED, detail={"command": command, "reason": str(exc)},
+        )  # fmt: skip
+        raise
+
+
+def _plain_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith(OWNER_ENV_PREFIX)}
+
+
+@activity.defn(name="run_prune")
+@_db
+def run_plain_prune(command: str, as_owner: bool) -> str:
+    """The main worker's `run_prune`."""
+
+    def run() -> str:
+        if as_owner:
+            raise _non_retryable(f"{command} runs as the schema owner: only the prune worker may")
+        return _execute(command, _plain_env())
+
+    return _recorded(command, run)
+
+
+@activity.defn(name="run_prune")
+@_db
+def run_prune(command: str, as_owner: bool) -> str:
+    """The prune worker's `run_prune`: any job, an `as_owner` one with the owner role."""
+
+    def run() -> str:
+        if not as_owner:
+            return _execute(command, _plain_env())
+        from workflows import prune_owner  # not at the top: the main worker imports this module
+
+        return _execute(command, prune_owner.environment(command))
+
+    return _recorded(command, run)
+
+
+ALL: list[Callable[..., Any]] = [run_plain_prune]

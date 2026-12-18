@@ -1,0 +1,382 @@
+"""People, grants, invitations, roles, service accounts and API tokens on the generic model API.
+
+Every model here is administrator-only through its access rows (`security/ir.model.access.csv`):
+a person without read is refused with a 403 before any lookup (and a refused write is audited),
+then the record rules and the services decide the rest. The services keep refusing a state (last
+administrator, yourself, a revoked token) as a 400, as before, and write their own denial rows,
+so those actions run with `atomic=False`.
+
+A secret (a token or an invitation link) exists only in the response that creates it; the
+idempotency record keeps it encrypted, and no read serializer has a field for it.
+"""
+
+from typing import Any
+
+from django.conf import settings
+from django.db.models import Q, QuerySet
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from base.accounts import action_checks, person_permissions, services
+from base.accounts import action_reasons as reasons
+from base.accounts.api import (
+    ApiTokenCreateSerializer,
+    ApiTokenIssuedSerializer,
+    ApiTokenSerializer,
+    GrantSerializer,
+    InvitationSerializer,
+    PermissionLevelSerializer,
+    PersonSerializer,
+    ServiceAccountCreateSerializer,
+    ServiceAccountSerializer,
+    grant_queryset,
+)
+from base.accounts.authority import AuthorityContext
+from base.accounts.idempotency import idempotent
+from base.accounts.models import ApiToken, Grant, User
+from base.accounts.read_api import (
+    PendingInvitationSerializer,
+    UserSerializer,
+    people,
+)
+from base.accounts.role_settings import RoleSettingsSerializer
+from base.view_engine.model_api import DeclaredModelViewSet, ModelAction, ModelAPI, model_viewset
+
+
+def _service_account(pk: int) -> User:
+    return get_object_or_404(User, pk=pk, is_service_account=True)
+
+
+# --- people --------------------------------------------------------------------------------
+
+
+def person_data(request: Request, pk: int) -> dict[str, Any]:
+    return dict(PersonSerializer(people().get(pk=pk), context={"request": request}).data)
+
+
+def run_send_invitation(request: Request, person: User, data: dict[str, Any]) -> Response:
+    raw = services.invite_person(request.user, person)  # type: ignore[arg-type]
+    return Response(
+        {"user": person.pk, "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}"},
+        status=status.HTTP_201_CREATED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def run_deactivate(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
+    services.deactivate_person(request.user, person)  # type: ignore[arg-type]
+    return person_data(request, person.pk)
+
+
+def run_reactivate(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
+    services.reactivate_person(request.user, person)  # type: ignore[arg-type]
+    return person_data(request, person.pk)
+
+
+class SetPermissionArguments(PermissionLevelSerializer):
+    capability = serializers.SlugField()
+
+
+class ClearPermissionArguments(serializers.Serializer[Any]):
+    capability = serializers.SlugField()
+
+
+def run_set_permission(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
+    person_permissions.set_override(
+        request.user,  # type: ignore[arg-type]
+        person,
+        data["capability"],
+        data["level"],
+    )
+    return person_data(request, person.pk)
+
+
+def run_clear_permission(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
+    person_permissions.clear_override(request.user, person, data["capability"])  # type: ignore[arg-type]
+    return person_data(request, person.pk)
+
+
+def _person_action(key: str, run: Any, **extra: Any) -> ModelAction:
+    return ModelAction(key=key, run=run, atomic=False, **extra)
+
+
+USER_API = ModelAPI(
+    model="accounts.User",
+    prepare=lambda rows, ctx, action: people(rows),
+    list_serializer=UserSerializer,
+    detail_serializer=PersonSerializer,
+    patch_only=True,
+    grouped=False,
+    actions=(
+        _person_action("send_invitation", run_send_invitation),
+        _person_action("send_invitation_again", run_send_invitation),
+        _person_action("deactivate", run_deactivate),
+        _person_action("reactivate", run_reactivate),
+        _person_action("set_permission", run_set_permission, arguments=SetPermissionArguments),
+        _person_action(
+            "clear_permission", run_clear_permission, arguments=ClearPermissionArguments
+        ),
+    ),
+    filter_params={"is_active": "is_active", "inactive": "inactive", "is_archived": "is_archived"},
+    ordering_fields=("id", "username"),
+    search_fields=("username", "first_name", "last_name", "email"),
+)
+
+
+@extend_schema(request=PersonSerializer, responses={201: PersonSerializer})
+@idempotent()
+def create_person(self: Any, request: Request, **kwargs: Any) -> Response:
+    """Create a person who is not active and has no invitation yet."""
+    data = PersonSerializer(data=request.data, context={"request": request})
+    data.is_valid(raise_exception=True)
+    v = data.validated_data
+    user = services.create_person(
+        request.user,  # type: ignore[arg-type]
+        v["email"],
+        v["username"],
+        v.get("first_name", ""),
+        v.get("last_name", ""),
+    )
+    return Response(person_data(request, user.pk), status=status.HTTP_201_CREATED)
+
+
+def update_person(self: Any, serializer: Any) -> None:
+    person = services.update_person(
+        self.request.user, serializer.instance, dict(serializer.validated_data)
+    )
+    serializer.instance = people().get(pk=person.pk)
+
+
+def hide_inactive(self: Any, ctx: AuthorityContext) -> QuerySet[User]:
+    """Deactivated people are hidden from the list until the Inactive filter asks for them."""
+    queryset = DeclaredModelViewSet.scoped_queryset(self, ctx)
+    params = self.request.query_params
+    asked = "inactive" in params.get("filter", "").split(",") or "inactive" in params
+    if self.action != "list" or asked:
+        return queryset
+    return queryset.exclude(Q(is_active=False) & ~Q(password__startswith="!"))
+
+
+UserViewSet = model_viewset(
+    USER_API, create=create_person, perform_update=update_person, scoped_queryset=hide_inactive
+)
+
+
+# --- grants --------------------------------------------------------------------------------
+
+GRANT_API = ModelAPI(
+    model="accounts.Grant",
+    prepare=lambda rows, ctx, action: grant_queryset(rows),
+    list_serializer=GrantSerializer,
+    detail_serializer=GrantSerializer,
+    delete_only=True,
+    declared=False,
+    grouped=False,
+    filter_params={
+        "user": "user_id",
+        "client": "client_id",
+        "project": "project_id",
+        "environment": "environment_id",
+    },
+    ordering_fields=("id", "created_at", "user_id"),
+    search_fields=("role__key",),
+)
+
+
+@extend_schema(request=GrantSerializer, responses={201: GrantSerializer})
+@idempotent()
+def create_grant(self: Any, request: Request, **kwargs: Any) -> Response:
+    data = GrantSerializer(data=request.data, context={"request": request})
+    data.is_valid(raise_exception=True)
+    v = data.validated_data
+    grant = services.create_grant(
+        request.user,  # type: ignore[arg-type]
+        v["user"],
+        v["role"],
+        v.get("client") or v.get("project") or v.get("environment"),
+        v.get("expires_at"),
+    )
+    return Response(
+        GrantSerializer(grant, context={"request": request}).data, status=status.HTTP_201_CREATED
+    )
+
+
+def revoke_grant(self: Any, grant: Grant) -> None:
+    services.revoke_grant(self.request.user, grant)
+
+
+GrantViewSet = model_viewset(
+    GRANT_API, standalone=True, create=create_grant, perform_destroy=revoke_grant
+)
+
+
+# --- invitations (people who were invited and have not yet set a password) ---------------------
+
+INVITATION_API = ModelAPI(
+    model="accounts.Invitation",
+    list_serializer=PendingInvitationSerializer,
+    detail_serializer=PendingInvitationSerializer,
+    list_only=True,
+    declared=False,
+    grouped=False,
+    ordering_fields=("id", "created_at", "expires_at"),
+    search_fields=("user__username", "user__email"),
+)
+
+
+@extend_schema(
+    request=InvitationSerializer,
+    responses={
+        201: inline_serializer(
+            "InvitationCreated",
+            fields={
+                "user": serializers.IntegerField(),
+                "username": serializers.CharField(),
+                "activation_url": serializers.URLField(),
+            },
+        )
+    },
+)
+@idempotent()
+def create_invitation(self: Any, request: Request, **kwargs: Any) -> Response:
+    data = InvitationSerializer(data=request.data)
+    data.is_valid(raise_exception=True)
+    user, raw = services.create_invitation(
+        request.user,  # type: ignore[arg-type]
+        data.validated_data["email"],
+        data.validated_data["username"],
+    )
+    return Response(
+        {
+            "user": user.pk,
+            "username": user.username,
+            "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}",
+        },
+        status=status.HTTP_201_CREATED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+InvitationViewSet = model_viewset(INVITATION_API, standalone=True, create=create_invitation)
+
+
+# --- roles: the levels each role gives (the role settings) -------------------------------------
+
+ROLE_API = ModelAPI(
+    model="accounts.Role",
+    prepare=lambda rows, ctx, action: rows.prefetch_related("capabilities"),
+    list_serializer=RoleSettingsSerializer,
+    detail_serializer=RoleSettingsSerializer,
+    patch_only=True,
+    creates=False,
+    grouped=False,
+    ordering=("pk",),
+    ordering_fields=("key", "name"),
+    search_fields=("key", "name"),
+)
+RoleViewSet = model_viewset(ROLE_API)
+
+
+# --- service accounts -------------------------------------------------------------------------
+
+SERVICE_ACCOUNT_API = ModelAPI(
+    model="accounts.ServiceAccount",
+    # The rows grant write for the deactivate action; editing and deleting stay refused.
+    edit=lambda ctx, obj: reasons.READ_ONLY,
+    delete=lambda ctx, obj: reasons.READ_ONLY,
+    list_serializer=ServiceAccountSerializer,
+    detail_serializer=ServiceAccountSerializer,
+    declared=False,
+    grouped=False,
+    actions=(
+        ModelAction(
+            key="deactivate",
+            run=lambda request, sa, data: _deactivate_service_account(request, sa),
+            atomic=False,
+        ),
+    ),
+    filter_params={"owner": "service_account_owner_id"},
+    ordering_fields=("id", "username", "date_joined"),
+    search_fields=("username",),
+)
+
+
+def _deactivate_service_account(request: Request, sa: User) -> Response:
+    services.deactivate_service_account(request.user, sa)  # type: ignore[arg-type]
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(request=ServiceAccountCreateSerializer, responses={201: ServiceAccountSerializer})
+@idempotent()
+def create_service_account(self: Any, request: Request, **kwargs: Any) -> Response:
+    data = ServiceAccountCreateSerializer(data=request.data)
+    data.is_valid(raise_exception=True)
+    sa = services.create_service_account(
+        request.user,  # type: ignore[arg-type]
+        data.validated_data["owner"],
+        data.validated_data["name"],
+    )
+    return Response(
+        ServiceAccountSerializer(sa, context={"request": request}).data,
+        status=status.HTTP_201_CREATED,
+    )
+
+
+ServiceAccountViewSet = model_viewset(
+    SERVICE_ACCOUNT_API, standalone=True, create=create_service_account
+)
+
+
+# --- API tokens ---------------------------------------------------------------------------------
+
+API_TOKEN_API = ModelAPI(
+    model="accounts.ApiToken",
+    list_serializer=ApiTokenSerializer,
+    detail_serializer=ApiTokenSerializer,
+    delete=action_checks.check_revoke_token,
+    delete_only=True,
+    declared=False,
+    grouped=False,
+    filter_params={"service_account": "service_account_id", "created_by": "created_by_id"},
+    ordering_fields=("id", "prefix", "created_at", "expires_at"),
+    search_fields=("prefix",),
+)
+
+
+class IssueTokenSerializer(ApiTokenCreateSerializer):
+    service_account = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(is_service_account=True)
+    )
+
+
+@extend_schema(request=IssueTokenSerializer, responses={201: ApiTokenIssuedSerializer})
+@idempotent()
+def issue_token(self: Any, request: Request, **kwargs: Any) -> Response:
+    data = IssueTokenSerializer(data=request.data)
+    data.is_valid(raise_exception=True)
+    account = data.validated_data["service_account"]
+    token, raw = services.issue_api_token(
+        request.user,  # type: ignore[arg-type]
+        account,
+        data.validated_data.get("expires_at"),
+    )
+    return Response(
+        {**ApiTokenSerializer(token, context={"request": request}).data, "token": raw},
+        status=status.HTTP_201_CREATED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def revoke_token(self: Any, token: ApiToken) -> None:
+    services.revoke_api_token(self.request.user, token)
+
+
+ApiTokenViewSet = model_viewset(
+    API_TOKEN_API,
+    standalone=True,
+    create=issue_token,
+    perform_destroy=revoke_token,
+)

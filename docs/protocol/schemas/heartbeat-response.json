@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:heartbeat-response",
+  "title": "Heartbeat response (platform to agent). Only the optional fields this packet adds are strict; the agent ignores fields it does not know. A probe is named by its id alone: kind, target, method and the checked text live in the host's own file.",
+  "type": "object",
+  "required": ["server_time_ms"],
+  "properties": {
+    "interval_s": {"type": "integer", "minimum": 30, "maximum": 3600},
+    "probes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {"$ref": "#/$defs/probe"}
+    }
+  },
+  "$defs": {
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}
+      }
+    }
+  }
+}

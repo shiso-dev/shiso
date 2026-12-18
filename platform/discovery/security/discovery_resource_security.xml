@@ -1,0 +1,21 @@
+<odoo>
+  <!-- A resource shows to whoever reaches its environment, a runtime or filestore to whoever reaches a database it serves or holds, and, to a person who discovers servers, a candidate no other client's database is tied to. -->
+  <record id="discovery_resource_rule_user" model="ir.rule">
+    <field name="name">Resources: what a person's grants reach</field>
+    <field name="model_id" ref="discovery.model_discovery_resource"/>
+    <field name="domain_force">['|', '|', ('environment_id', 'in', environment_ids), '&amp;', ('kind', '=', 'runtime'), ('relations_out', 'any', [('kind', '=', 'serves'), ('target.environment_id', 'in', environment_ids)]), '&amp;', ('kind', '=', 'filestore'), ('relations_in', 'any', [('kind', '=', 'stored_in'), ('source.environment_id', 'in', environment_ids)])]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="discovery_resource_rule_discover_hosts" model="ir.rule">
+    <field name="name">Resources: discover_hosts</field>
+    <field name="model_id" ref="discovery.model_discovery_resource"/>
+    <field name="domain_force">[('environment_id', '=', None), ('relations_out', 'not any', [('target.environment_id', '!=', None), ('target.environment_id', 'not in', environment_ids)]), ('relations_in', 'not any', [('source.environment_id', '!=', None), ('source.environment_id', 'not in', environment_ids)])]</field>
+    <field name="groups">discover_hosts:all</field>
+  </record>
+  <record id="discovery_resource_rule_administrator" model="ir.rule">
+    <field name="name">Resources: administrators see all</field>
+    <field name="model_id" ref="discovery.model_discovery_resource"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

@@ -1,0 +1,117 @@
+import { useId } from "react";
+import type { RecordData, ViewNode } from "../../lib/view-types";
+import { registry } from "../../lib/registry";
+import type { Services } from "../../lib/services";
+import styles from "./Views.module.css";
+import { ApiError } from "../../api/client";
+
+/** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
+ * dialog, any other refusal shows these words in the plain one. */
+const refused = (status: number, body: unknown, words: string) =>
+  new ApiError(status, status >= 500 ? body : words);
+
+export const actions =
+  registry.category<(record: RecordData, services: Services) => Promise<void>>(
+    "button_actions",
+  );
+actions.add("retry", async (record, services) => {
+  const { response, error } = await services.api.POST(
+    "/api/v1/models/operations.operation/{id}/actions/{action}",
+    { params: { path: { id: String(record.id), action: "retry" } } },
+  );
+  if (!response.ok)
+    throw refused(
+      response.status,
+      error,
+      "Could not retry this operation. Refresh and try again.",
+    );
+});
+// A scan is an ordinary host.discover operation, the same one the 15-minute re-scan starts.
+actions.add("scan", async (record, services) => {
+  const { response, error } = await services.api.POST(
+    "/api/v1/models/operations.operation/",
+    {
+      params: { header: { "Idempotency-Key": crypto.randomUUID() } },
+      body: {
+        action_type: "host.discover",
+        action_version: 1,
+        targets: [{ type: "host", id: Number(record.id) }],
+        arguments: {},
+      },
+    },
+  );
+  if (!response.ok)
+    throw refused(
+      response.status,
+      error,
+      "Could not start the scan. Refresh and try again.",
+    );
+});
+
+for (const verb of ["deactivate", "reactivate"] as const)
+  actions.add(verb, async (record, services) => {
+    const { response, error } = await services.api.POST(
+      "/api/v1/models/accounts.user/{id}/actions/{action}",
+      { params: { path: { id: Number(record.id), action: verb } } },
+    );
+    if (!response.ok)
+      throw refused(
+        response.status,
+        error,
+        `Could not ${verb} this person. Refresh and try again.`,
+      );
+  });
+
+actions.add("cancel_change", async (record, services) => {
+  const { response, error } = await services.api.POST(
+    "/api/v1/models/modules.module/{id}/actions/{action}",
+    { params: { path: { id: Number(record.id), action: "cancel_change" } } },
+  );
+  if (!response.ok)
+    throw refused(
+      response.status,
+      error,
+      "Could not cancel this change. Refresh and try again.",
+    );
+});
+
+export function ActionButton({
+  node,
+  record,
+  run,
+}: {
+  node: ViewNode;
+  record: RecordData;
+  run: (verb: string) => void;
+}) {
+  const reasonId = useId();
+  const state = node.open_action
+    ? { allowed: true }
+    : record.actions?.[node.action ?? ""];
+  if (!state) return null;
+  const allowed = state.allowed;
+  return (
+    <div className={styles.action}>
+      <button
+        type="button"
+        className={styles.button}
+        data-kind={node.kind}
+        aria-disabled={!allowed}
+        aria-describedby={!allowed ? reasonId : undefined}
+        onClick={() => {
+          if (allowed) run(node.action ?? "");
+        }}
+      >
+        {!node.open_action &&
+        ["edit", "delete", "approve"].includes(node.action ?? "")
+          ? node.label.split(" ")[0]
+          : node.label}
+      </button>
+      {!allowed && (
+        <p className={styles.reason} id={reasonId} role="tooltip">
+          {state.reason ?? "This action is not available."}
+        </p>
+      )}
+    </div>
+  );
+}

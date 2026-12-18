@@ -1,0 +1,12 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_workflow_signal_rejected" model="audit.AuditEventType">
+      <field name="action">workflow.signal_rejected</field>
+      <field name="detail_keys" eval="['approval_id', 'event_id', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_prune_failed" model="audit.AuditEventType">
+      <field name="action">retention.prune_failed</field>
+      <field name="detail_keys" eval="['command', 'reason']"/>
+    </record>
+  </data>
+</odoo>

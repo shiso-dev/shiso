@@ -1,0 +1,47 @@
+{
+ "administrator": [
+  {
+   "items": [
+    {
+     "action": {
+      "child_routes": [
+       "/resources"
+      ],
+      "model": "agents.Host",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "card",
+       "list",
+       "workspace",
+       "form"
+      ]
+     },
+     "key": "hosts",
+     "label": "Servers",
+     "route": "/hosts"
+    },
+    {
+     "action": {
+      "model": "discovery.Candidate",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "form"
+      ]
+     },
+     "key": "discovery",
+     "label": "Discovery",
+     "route": "/discovery"
+    }
+   ],
+   "key": "servers",
+   "label": "Servers"
+  }
+ ],
+ "developer": [],
+ "functional_consultant": [],
+ "nobody": [],
+ "service_account": []
+}

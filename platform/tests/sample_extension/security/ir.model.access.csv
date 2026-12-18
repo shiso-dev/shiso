@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_notebook_administrator,Notebooks: administrators write,sample_extension.model_sample_extension_notebook,administrator,,1,1,1,1

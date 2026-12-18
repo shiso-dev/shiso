@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="tenancy_environment_view_card" model="ir.ui.view">
+    <field name="name">environments.card</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="project_name" icon="layers"/>
+    </field>
+  </record>
+
+  <record id="tenancy_environment_view_list" model="ir.ui.view">
+    <field name="name">environments.list</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="arch" type="xml">
+      <list name="environments.list" string="Environments">
+        <field name="name" string="Environment" ordering="name" context="project_name"
+               weight="2"/>
+        <field name="kind" string="Type" widget="environment_type" ordering="kind"/>
+        <field name="project_name" string="Project" widget="reference"
+               route="/projects" reference_id="project"/>
+        <field name="client_name" string="Client" widget="reference"
+               route="/clients" reference_id="client"/>
+        <field name="observation" string="Last checked" widget="observed"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="tenancy_environment_view_form" model="ir.ui.view">
+    <field name="name">environments.form</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="arch" type="xml">
+      <form name="environments.form" string="Environment" title="name"
+            title_context="project_name" title_placeholder="e.g. Staging 2">
+        <header>
+          <button name="edit" string="Edit environment" class="btn-primary"/>
+          <button name="delete" string="Delete environment"/>
+        </header>
+        <group name="details" string="Environment">
+          <field name="name" string="Name"/>
+          <field name="project" string="Project" widget="reference" route="/projects"
+                 reference_id="project" display_field="project_name"/>
+        </group>
+        <group name="state" string="Environment">
+          <field name="kind" string="Environment type" widget="environment_type"
+                 help="Whether this copy is the live Production system, a Staging copy for testing changes, or a Development copy."/>
+          <field name="client_name" readonly="1" string="Client" widget="reference"
+                 route="/clients" reference_id="client"/>
+          <field name="observation" readonly="1" string="Last checked" widget="observed"/>
+          <field name="runtime_sharing" readonly="1" string="Odoo service" widget="status"/>
+          <field name="server_sharing" readonly="1" string="PostgreSQL server" widget="status"/>
+          <field name="sharing_resources" readonly="1" string="Runs on" widget="reference"/>
+        </group>
+        <notebook>
+          <page name="summary_tab" string="Summary">
+            <field name="summary" readonly="1" string="Summary"
+                   widget="environment_summary" block="1"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="tenancy_environment_view_search" model="ir.ui.view">
+    <field name="name">environments.filters</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="arch" type="xml">
+      <search name="environments.filters">
+        <field name="name"/>
+        <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
+        <filter name="project" string="Project" context="{'group_by': 'project'}"
+                label_field="project_name"/>
+        <filter name="client" string="Client" context="{'group_by': 'client'}"
+                label_field="client_name"/>
+        <filter name="production" string="Production" domain="[('kind', '=', 'production')]"/>
+        <filter name="staging" string="Staging" domain="[('kind', '=', 'staging')]"/>
+        <filter name="development" string="Development" domain="[('kind', '=', 'development')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="tenancy_environment_action" model="ir.actions.act_window">
+    <field name="name">Environments</field>
+    <field name="res_model">tenancy.Environment</field>
+    <field name="path">/environments</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+
+  <record id="tenancy_environment_action_for_project" model="ir.actions.act_window">
+    <field name="key">project.environments</field>
+    <field name="name">Environments</field>
+    <field name="res_model">tenancy.Environment</field>
+    <field name="path">/environments</field>
+    <field name="view_mode">list</field>
+    <field name="context">{'project': '$id'}</field>
+  </record>
+</odoo>

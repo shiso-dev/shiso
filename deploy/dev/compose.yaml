@@ -1,0 +1,161 @@
+# Dev stack: PostgreSQL 16 + Temporal 1.32.1 (+ the dev container service).
+# Run from the repo root:  docker compose -f deploy/dev/compose.yaml up -d
+# Secrets come from the untracked ../../.env (copy .env.example).
+name: shiso-dev
+
+services:
+  postgres:
+    image: postgres:16.15-bookworm
+    # Many builders test at once in development: room for their connections.
+    command: ["postgres", "-c", "max_connections=300"]
+    env_file: ../../.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: create/upgrade Temporal schemas with temporal-sql-tool. Idempotent.
+  temporal-schema:
+    image: temporalio/admin-tools:1.32.1
+    env_file: ../../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export SQL_PASSWORD="$$TEMPORAL_DB_PASSWORD"
+        base="/etc/temporal/schema/postgresql/v12"
+        for pair in temporal:temporal temporal_visibility:visibility; do
+          db="$${pair%%:*}"; dir="$${pair##*:}"
+          tool="temporal-sql-tool --plugin postgres12 --endpoint postgres --port 5432 --user $$TEMPORAL_DB_USER --db $$db"
+          $$tool setup-schema -v 0.0
+          $$tool update-schema -d "$$base/$$dir/versioned"
+        done
+
+  temporal:
+    image: temporalio/server:1.32.1
+    env_file: ../../.env
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
+    environment:
+      BIND_ON_IP: 0.0.0.0 # entrypoint then derives TEMPORAL_BROADCAST_ADDRESS from the container IP
+      TEMPORAL_SERVER_CONFIG_FILE_PATH: /etc/temporal/config/config.yaml
+      TEMPORAL_ALLOW_NO_AUTH: "true"
+    volumes:
+      - ./temporal/config.yaml:/etc/temporal/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:7243/api/v1/system-info"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: ensure the `default` namespace exists (the server image does not create it).
+  temporal-namespace:
+    image: temporalio/admin-tools:1.32.1
+    depends_on:
+      temporal:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        temporal operator namespace describe -n default >/dev/null 2>&1 \
+          || temporal operator namespace create -n default --retention 3d
+
+  dev:
+    build:
+      context: ../..
+      dockerfile: .devcontainer/Dockerfile
+    image: shiso-dev:local
+    env_file: ../../.env
+    environment:
+      PGHOST: postgres
+      TEMPORAL_ADDRESS: temporal:7233
+      SHISO_LOG_FILE: /tmp/shiso.log
+    volumes:
+      - ../..:/workspaces/shiso:cached
+      - web-node-modules:/workspaces/shiso/web/node_modules
+    # Platform processes run through `docker compose exec`, whose output never reaches `docker logs`.
+    # They also log to SHISO_LOG_FILE, and the main process follows that file, so the Logs tab shows them.
+    # shortcut: the file is not rotated; it lives until the container is recreated.
+    command: ["sh", "-c", "touch /tmp/shiso.log && exec tail -F -n 0 /tmp/shiso.log"]
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+
+  # Docker-in-Docker for the helper's Docker probes (A6, decisions 0025 and 0032). A privileged
+  # daemon of its own, so the fixtures never see the real Docker socket. It listens on a unix socket
+  # in the named volume `dind-socket` and on NO tcp port; only the fixture hosts mount that volume,
+  # so nothing else on the dev network (dev, postgres, temporal) can reach the daemon. The fixtures
+  # see it as /var/run/docker.sock (a symlink made by fixture-docker.conf in hosts/). It publishes
+  # no ports. Started with the fixtures (profile hosts).
+  dind:
+    profiles: [hosts]
+    image: docker:29.8.1-dind
+    hostname: dind
+    privileged: true
+    command: ["dockerd", "--host=unix:///dind/docker.sock"] # not the image's default, which adds tcp://0.0.0.0:2375
+    volumes:
+      - dind-socket:/dind
+      - dind-data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "-H", "unix:///dind/docker.sock", "info"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # Fixture hosts for the agent (A4, decision 0025): a systemd-as-init Debian 12 and Ubuntu 24.04
+  # with sshd and curl. Not started by a plain `up`:
+  #   docker compose -f deploy/dev/compose.yaml --profile hosts up -d --build host-debian host-ubuntu
+  # systemd needs privileged mode (cgroups, mounts) and tmpfs on /run, and wants SIGRTMIN+3 to
+  # shut down. Their only volume is dind-socket, the Docker-in-Docker socket above (never the real
+  # Docker socket, never a host path); they publish no ports and sit on
+  # this project's network only; they reach the platform through `dev:8000`.
+  host-debian:
+    profiles: [hosts]
+    build:
+      context: ./hosts
+      args:
+        BASE_IMAGE: debian:12-slim
+    image: shiso-host-debian:local
+    hostname: host-debian
+    privileged: true
+    tmpfs: [/run, /run/lock, /tmp]
+    stop_signal: SIGRTMIN+3
+    volumes:
+      - dind-socket:/dind # the fixture Docker daemon (A6), never the real socket
+    depends_on:
+      dind:
+        condition: service_healthy
+
+  host-ubuntu:
+    profiles: [hosts]
+    build:
+      context: ./hosts
+      args:
+        BASE_IMAGE: ubuntu:24.04
+    image: shiso-host-ubuntu:local
+    hostname: host-ubuntu
+    privileged: true
+    tmpfs: [/run, /run/lock, /tmp]
+    stop_signal: SIGRTMIN+3
+    volumes:
+      - dind-socket:/dind # the fixture Docker daemon (A6), never the real socket
+    depends_on:
+      dind:
+        condition: service_healthy
+
+volumes:
+  web-node-modules:
+  pgdata:
+  dind-socket:
+  dind-data:

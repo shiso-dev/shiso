@@ -1,0 +1,286 @@
+import { reportError } from "../../lib/error-routing";
+import { useId, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { readJSON, writeJSON } from "../../api/client";
+import { useServices } from "../../lib/services";
+import { notify } from "../Toasts";
+import { undoable } from "../../lib/undo";
+import { ListPager } from "./ListPager";
+import { RequestState } from "./RequestState";
+import styles from "./Views.module.css";
+import { DEFAULT_PAGE_SIZE, MAX_FILTER_NAME } from "../../lib/limits";
+interface Saved {
+  id: number;
+  name: string;
+  shared: boolean;
+  can_edit: boolean;
+  presets: string[];
+  domain: unknown[];
+  search: string;
+  search_field: string;
+  ordering: string;
+  group_by: string;
+  notice: string;
+}
+export default function SavedFilters({
+  model,
+  params,
+  shared,
+  apply,
+}: {
+  model: string;
+  params: URLSearchParams;
+  shared: boolean;
+  apply: (values: Record<string, string | undefined>, notice: string) => void;
+}) {
+  const { startData, queryClient } = useServices();
+  const id = useId();
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<Saved>();
+  const [saving, setSaving] = useState(false);
+  const [share, setShare] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [address, setAddress] = useState("");
+  const [start, setStart] = useState(0);
+  const page = useQuery({
+    queryKey: ["saved-filters", model, address],
+    queryFn: () =>
+      readJSON<{
+        count: number;
+        next: string | null;
+        previous: string | null;
+        results: Saved[];
+      }>(
+        address ||
+          `/api/v1/models/accounts.savedfilter/?model=${encodeURIComponent(model)}`,
+      ),
+  });
+  // Deleting a favorite needs no confirmation: it goes at once and the request waits for the
+  // undo toast to end (lib/undo.ts).
+  async function remove(item: Saved) {
+    const key = ["saved-filters", model, address];
+    const sent = await undoable<{ count: number; results: Saved[] }, unknown>(
+      queryClient,
+      key,
+      {
+        message: `Favorite ${item.name} removed.`,
+        apply: (current) => ({
+          ...current,
+          count: current.count - 1,
+          results: current.results.filter((entry) => entry.id !== item.id),
+        }),
+        send: () =>
+          writeJSON(
+            `/api/v1/models/accounts.savedfilter/${item.id}`,
+            "DELETE",
+            startData.csrf_token,
+          ),
+      },
+    );
+    if (sent)
+      await queryClient.invalidateQueries({
+        queryKey: ["saved-filters", model],
+      });
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        document.getElementById(`${id}-save`)?.focus();
+    });
+  }
+  async function write(method: "POST" | "PATCH", target?: Saved) {
+    if (pending) return;
+    if (!name.trim()) {
+      document.getElementById(id)?.focus();
+      return;
+    }
+    setPending(true);
+    try {
+      await writeJSON(
+        `/api/v1/models/accounts.savedfilter/${target ? target.id : ""}`,
+        method,
+        startData.csrf_token,
+        target
+          ? { name: name.trim() }
+          : {
+              name: name.trim(),
+              model,
+              shared: share,
+              presets: (params.get("filter") ?? "").split(",").filter(Boolean),
+              domain: JSON.parse(params.get("domain") ?? "[]"),
+              search: params.get("search") ?? "",
+              search_field: params.get("search_field") ?? "",
+              ordering: params.get("ordering") ?? "",
+              group_by: params.get("group_by") ?? "",
+            },
+      );
+      setName("");
+      setEditing(undefined);
+      setSaving(false);
+      setAddress("");
+      setStart(0);
+      await queryClient.invalidateQueries({
+        queryKey: ["saved-filters", model],
+      });
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          document.getElementById(`${id}-save`)?.focus();
+      });
+      notify(target ? "Favorite renamed." : "Search saved.");
+    } catch (error) {
+      reportError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      {page.isPending || page.error ? (
+        <RequestState
+          label="favorites"
+          error={page.error}
+          retry={() => void page.refetch()}
+        />
+      ) : (
+        <>
+          {[false, true].map((sharedGroup) => {
+            const items =
+              page.data?.results.filter(
+                (item) => item.shared === sharedGroup,
+              ) ?? [];
+            return items.length ? (
+              <div key={String(sharedGroup)} className={styles.favoriteGroup}>
+                <h3>{sharedGroup ? "Shared" : "Personal"}</h3>
+                {items.map((item, index) => (
+                  <div key={item.id} className={styles.favorite}>
+                    <button
+                      data-panel-item
+                      tabIndex={index === 0 ? 0 : -1}
+                      className={styles.panelItem}
+                      onClick={() =>
+                        apply(
+                          {
+                            filter: item.presets.join(",") || undefined,
+                            domain: item.domain?.length
+                              ? JSON.stringify(item.domain)
+                              : undefined,
+                            search: item.search || undefined,
+                            search_field: item.search_field || undefined,
+                            ordering: item.ordering || undefined,
+                            group_by: item.group_by || undefined,
+                            expanded: undefined,
+                            favorite: item.name,
+                          },
+                          item.notice,
+                        )
+                      }
+                    >
+                      {item.name}
+                    </button>
+                    {item.can_edit && (
+                      <div className={styles.favoriteActions}>
+                        <button
+                          className={styles.textButton}
+                          aria-disabled={pending}
+                          aria-label={`Rename ${item.name}`}
+                          onClick={() => {
+                            if (!pending) {
+                              setEditing(item);
+                              setName(item.name);
+                              setSaving(true);
+                              requestAnimationFrame(() =>
+                                document.getElementById(id)?.focus(),
+                              );
+                            }
+                          }}
+                        >
+                          Rename
+                        </button>
+                        <button
+                          className={styles.textButton}
+                          aria-disabled={pending}
+                          aria-label={`Delete ${item.name}`}
+                          onClick={() => void remove(item)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null;
+          })}
+          {page.data?.count === 0 && (
+            <p className={styles.muted}>No saved searches yet.</p>
+          )}
+          {page.data && page.data.count > DEFAULT_PAGE_SIZE && (
+            <ListPager
+              page={{
+                ...page.data,
+                results: page.data.results.map((item) => ({ id: item.id })),
+              }}
+              size={DEFAULT_PAGE_SIZE}
+              start={start}
+              step={(link, start) => {
+                setAddress(link);
+                setStart(start);
+              }}
+            />
+          )}
+        </>
+      )}
+      <hr />
+      <button
+        id={`${id}-save`}
+        data-panel-item
+        tabIndex={page.data?.count ? -1 : 0}
+        className={styles.panelItem}
+        onClick={() => {
+          setSaving(!saving);
+          setEditing(undefined);
+          setName("");
+        }}
+      >
+        Save current search
+      </button>
+      {saving && (
+        <form
+          className={styles.builder}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void write(editing ? "PATCH" : "POST", editing);
+          }}
+        >
+          <label htmlFor={id}>
+            {editing ? "New favorite name" : "Favorite name"}
+          </label>
+          <input
+            id={id}
+            className={styles.toolInput}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={MAX_FILTER_NAME}
+            readOnly={pending}
+            required
+          />
+          {!editing && shared && (
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                checked={share}
+                onChange={(event) => setShare(event.target.checked)}
+              />
+              Share with everyone
+            </label>
+          )}
+          <button
+            type="submit"
+            className={styles.button}
+            aria-disabled={pending}
+          >
+            {editing ? "Rename" : "Save"}
+          </button>
+        </form>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,145 @@
+"""A stable JSON form of declarations and menus, for the 'same screens' snapshot (MOD2 part 1a)."""
+
+import dataclasses
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+DATA = Path(__file__).parent / "data"
+TENANCY_MODELS = ("tenancy.Client", "tenancy.Project", "tenancy.Environment")
+# Servers is `fleet`'s group now (part 2c-views); old menu snapshots rename it with this map.
+SERVERS_RENAMES = json.loads(
+    (DATA.parents[2] / "fleet" / "tests" / "data" / "agents_renames.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+def plain(value: Any) -> Any:
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {
+            "_type": type(value).__name__,
+            # `source` (path:line of the XML) is where a node came from, not what it declares.
+            **{
+                f.name: plain(getattr(value, f.name))
+                for f in dataclasses.fields(value)
+                if f.name != "source"
+            },
+        }
+    if isinstance(value, type):
+        return f"{value.__module__}.{value.__qualname__}"
+    if isinstance(value, dict):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain(v) for v in value]
+    if isinstance(value, float) and value.is_integer():
+        return int(value)  # `weight=2` and `weight=2.0` are the same declaration
+    return value
+
+
+def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
+    return {model: plain(declarations[model]) for model in TENANCY_MODELS}
+
+
+ADDED_MENU_ITEMS = {  # after the snapshot
+    "base.modules_module_menu",
+    "base.configuration_setting_menu",
+}
+
+
+def without_icons(apps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The menu as the snapshots knew it, before menu items carried an icon."""
+    return [
+        {
+            **{k: v for k, v in app.items() if k != "icon"},
+            "items": [{k: v for k, v in i.items() if k != "icon"} for i in app["items"]],
+        }
+        for app in apps
+    ]
+
+
+def without_added_items(trees: dict[str, Any]) -> dict[str, Any]:
+    """The menus as the snapshot knew them: items added by later parts are left out."""
+    return {
+        name: {
+            **{k: v for k, v in tree.items() if k != "hash"},  # the hash covers the added items
+            "apps": [
+                {**app, "items": [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS]}
+                for app in without_icons(tree["apps"])
+            ],
+        }
+        for name, tree in trees.items()
+    }
+
+
+def dump(value: Any) -> str:
+    return json.dumps(value, indent=1, sort_keys=True) + "\n"
+
+
+def groups_for_permission(node: Any) -> Any:
+    """A snapshot from before part 2c-views says `permission: may_adopt`; it is now `groups`."""
+    if isinstance(node, list):
+        return [groups_for_permission(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: groups_for_permission(v) for k, v in node.items()}
+    if "permission" in out:
+        out["groups"] = {"may_adopt": "adopt_inventory:assigned", "": ""}[out.pop("permission")]
+    return out
+
+
+def renamed(old: dict[str, Any], renames: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
+    """The part 1a view snapshot with its node keys renamed per view; also the entries used."""
+    used: set[str] = set()
+
+    def walk(node: Any, view: str, table: dict[str, str]) -> Any:
+        if isinstance(node, list):
+            return [walk(item, view, table) for item in node]
+        if not isinstance(node, dict):
+            return node
+        out = {k: walk(v, view, table) for k, v in node.items()}
+        if node.get("_type") not in (None, "GroupBy", "Filter") and node.get("key") in table:
+            used.add(f"{view}:{node['key']}")
+            out["key"] = table[node["key"]]
+        return out
+
+    result = {}
+    for model, declaration in groups_for_permission(old).items():
+        result[model] = dict(declaration)
+        for root in ("list", "form"):
+            view = declaration[root]["key"]
+            result[model][root] = walk(declaration[root], view, renames["views"].get(view, {}))
+    return result, used
+
+
+def renamed_menu(old: dict[str, Any], renames: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
+    used: set[str] = set()
+    result: dict[str, Any] = {}
+    for role, tree in old.items():
+        apps = []
+        for app in tree["apps"]:
+            entry = renames["menu"].get(app["key"])
+            if entry is not None:
+                used.add(app["key"])
+                items = []
+                for item in app["items"]:
+                    new = entry["items"].get(item["key"])
+                    if new:
+                        used.add(f"{app['key']}:{item['key']}")
+                    items.append({**item, "key": new or item["key"]})
+                app = {**app, "key": entry["key"], "items": items}
+            apps.append(app)
+        payload = {"version": 2, "apps": apps}  # the hash covers the keys, so it changes too
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        result[role] = {"hash": digest, **payload}
+    return result, used
+
+
+def entries(renames: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """Every entry of the map, as `view:old` and (for menus) `group` or `group:old`."""
+    views = {f"{view}:{old}" for view, table in renames["views"].items() for old in table}
+    menus = set(renames["menu"]) | {
+        f"{key}:{old}" for key, entry in renames["menu"].items() for old in entry["items"]
+    }
+    return views, menus

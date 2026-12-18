@@ -1,0 +1,52 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_approval_granted" model="audit.AuditEventType">
+      <field name="action">approval.granted</field>
+      <field name="detail_keys" eval="['plan_revision']"/>
+    </record>
+    <record id="audit_auditeventtype_approval_invalidated" model="audit.AuditEventType">
+      <field name="action">approval.invalidated</field>
+      <field name="detail_keys" eval="['plan_revision', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_lease_expired" model="audit.AuditEventType">
+      <field name="action">lease.expired</field>
+      <field name="detail_keys" eval="['generation', 'operation_id', 'resource']"/>
+    </record>
+    <record id="audit_auditeventtype_lease_reconciled" model="audit.AuditEventType">
+      <field name="action">lease.reconciled</field>
+      <field name="detail_keys" eval="['generation', 'note', 'resource']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_canceled" model="audit.AuditEventType">
+      <field name="action">operation.canceled</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_created" model="audit.AuditEventType">
+      <field name="action">operation.created</field>
+      <field name="detail_keys" eval="['action_type', 'action_version', 'approval', 'target_count']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_failed" model="audit.AuditEventType">
+      <field name="action">operation.failed</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_failed_by_hand" model="audit.AuditEventType">
+      <field name="action">operation.failed_by_hand</field>
+      <field name="detail_keys" eval="['note']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_plan_revised" model="audit.AuditEventType">
+      <field name="action">operation.plan_revised</field>
+      <field name="detail_keys" eval="['plan_revision']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_rejected" model="audit.AuditEventType">
+      <field name="action">operation.rejected</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_retried" model="audit.AuditEventType">
+      <field name="action">operation.retried</field>
+      <field name="detail_keys" eval="['approval_kept', 'attempt']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_operations_pruned" model="audit.AuditEventType">
+      <field name="action">retention.operations_pruned</field>
+      <field name="detail_keys" eval="['cutoff', 'days', 'operations']"/>
+    </record>
+  </data>
+</odoo>

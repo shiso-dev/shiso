@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A server's workspace: what runs on it, from what scans found (decision 0110). -->
+<odoo>
+  <record id="agents_host_view_workspace" model="ir.ui.view">
+    <field name="name">hosts.workspace</field>
+    <field name="model">agents.Host</field>
+    <field name="arch" type="xml">
+      <workspace model="discovery.Resource" parent_filter="host" group_by="workspace_group"
+                 rank="workspace_rank" item_icon="group" show_empty_groups="1"
+                 landing="/api/v1/models/discovery.scan/?state=succeeded&amp;ordering=id&amp;page_size=1"
+                 scan_group="Found but not adopted" scan_action="scan"
+                 scan_label="Scan this server" more_group="Found but not adopted"
+                 more_action="found" more_label="View all">
+        <group_icon value="Odoo services" icon="box"/>
+        <group_icon value="PostgreSQL" icon="cylinder"/>
+        <group_icon value="Web proxy" icon="network"/>
+        <group_icon value="Found but not adopted" icon="radar"/>
+      </workspace>
+    </field>
+  </record>
+</odoo>

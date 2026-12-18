@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:discover-compose-output",
+  "title": "discover.compose output (type_version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "containers",
+    "engine",
+    "probes"
+  ],
+  "properties": {
+    "containers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "truncated",
+        "items"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "image",
+              "state",
+              "project",
+              "service",
+              "inspected",
+              "ports",
+              "evidence"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "image": {
+                "$ref": "#/$defs/text"
+              },
+              "state": {
+                "$ref": "#/$defs/text"
+              },
+              "project": {
+                "type": "string"
+              },
+              "service": {
+                "type": "string"
+              },
+              "inspected": {
+                "type": "boolean"
+              },
+              "odoo": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "edition"
+                ],
+                "properties": {
+                  "version": {
+                    "$ref": "#/$defs/value"
+                  },
+                  "edition": {
+                    "$ref": "#/$defs/value"
+                  }
+                }
+              },
+              "ports": {
+                "type": "array",
+                "maxItems": 16
+              },
+              "networks": {
+                "type": "array",
+                "maxItems": 16,
+                "items": { "$ref": "#/$defs/text" }
+              },
+              "evidence": {
+                "type": "object",
+                "required": [
+                  "labels"
+                ],
+                "properties": {
+                  "labels": {
+                    "type": "object",
+                    "maxProperties": 32
+                  },
+                  "env_odoo_version": {
+                    "type": "string"
+                  },
+                  "env_odoo_rc": {
+                    "type": "string"
+                  }
+                }
+              },
+              "env_secret_keys": {
+                "$ref": "#/$defs/present_map"
+              },
+              "command": {
+                "$ref": "#/$defs/argv"
+              },
+              "mounts": {
+                "type": "array",
+                "maxItems": 32
+              },
+              "config": {
+                "type": "object",
+                "required": [
+                  "path_in_container",
+                  "path_on_host"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "engine": {
+      "enum": [
+        "docker",
+        "unavailable"
+      ]
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "docker"
+      ],
+      "properties": {
+        "docker": {
+          "$ref": "#/$defs/probe"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": [
+        "ok",
+        "denied",
+        "unsupported",
+        "error"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "strings": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "present": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "present"
+      ],
+      "properties": {
+        "present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "present_map": {
+      "type": "object",
+      "maxProperties": 32,
+      "additionalProperties": {
+        "$ref": "#/$defs/present"
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "detail": {
+          "$ref": "#/$defs/text"
+        },
+        "missing": {
+          "$ref": "#/$defs/strings"
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "value",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/text"
+        },
+        "source": {
+          "enum": [
+            "",
+            "image_name",
+            "release_py",
+            "addon_paths",
+            "operator"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "argv": {
+      "type": "object",
+      "required": [
+        "interpreter_verified"
+      ],
+      "properties": {
+        "argv0": {
+          "$ref": "#/$defs/text"
+        },
+        "config_path": {
+          "$ref": "#/$defs/text"
+        },
+        "interpreter_verified": {
+          "const": false
+        },
+        "option_names": {
+          "$ref": "#/$defs/strings"
+        },
+        "secret_options": {
+          "$ref": "#/$defs/present_map"
+        }
+      }
+    }
+  }
+}

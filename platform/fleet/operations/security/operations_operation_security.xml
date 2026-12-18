@@ -1,0 +1,21 @@
+<odoo>
+  <!-- An operation shows to whoever may see every one of its targets, and has at least one; a person who discovers servers also covers the server targets. -->
+  <record id="operations_operation_rule_user" model="ir.rule">
+    <field name="name">Operations: what a person's grants reach</field>
+    <field name="model_id" ref="fleet.model_operations_operation"/>
+    <field name="domain_force">[('target_rows', 'any', []), ('target_rows', 'not any', ['!', '|', '|', ('target_client_id', 'in', granted_client_ids), ('target_project_id', 'in', granted_project_ids), ('target_environment_id', 'in', environment_ids)])]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="operations_operation_rule_discover_hosts" model="ir.rule">
+    <field name="name">Operations: discover_hosts</field>
+    <field name="model_id" ref="fleet.model_operations_operation"/>
+    <field name="domain_force">[('target_rows', 'any', []), ('target_rows', 'not any', ['!', '|', '|', '|', ('target_client_id', 'in', granted_client_ids), ('target_project_id', 'in', granted_project_ids), ('target_environment_id', 'in', environment_ids), ('target_host_id', '!=', None)])]</field>
+    <field name="groups">discover_hosts:all</field>
+  </record>
+  <record id="operations_operation_rule_administrator" model="ir.rule">
+    <field name="name">Operations: administrators see all</field>
+    <field name="model_id" ref="fleet.model_operations_operation"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

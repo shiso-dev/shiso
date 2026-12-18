@@ -1,0 +1,173 @@
+import { useId, useRef, useState } from "react";
+import { WriteError, writeJSON } from "../api/client";
+import { formErrors, lineErrors } from "./form-errors";
+import { isNetworkError, plainError } from "../api/connection";
+import { createIntent } from "./intent";
+import { reportError } from "./error-routing";
+import { useServices } from "./services";
+import type {
+  ModelConfig,
+  RecordData,
+  ViewMetadata,
+  ViewNode,
+} from "./view-types";
+import { recordPath } from "../api/model-path";
+
+function inputs(node: ViewNode): ViewNode[] {
+  return [
+    ...(node.input ? [node] : []),
+    ...(node.children?.flatMap(inputs) ?? []),
+  ];
+}
+/** Every writable field of the declared form, once each, in declaration order. */
+export function formInputs(form: ViewNode) {
+  return inputs(form).filter(
+    (node, index, all) =>
+      all.findIndex((item) => item.field === node.field) === index,
+  );
+}
+
+/** The state of one editable record form: values, validation, saving. The declared form draws
+ * itself; this holds what it edits (decisions 0084, 0122). */
+export function useRecordForm({
+  config,
+  metadata,
+  record,
+  defaults = {},
+}: {
+  config: ModelConfig;
+  metadata: ViewMetadata;
+  record?: RecordData;
+  defaults?: Record<string, unknown>;
+}) {
+  const { queryClient, startData } = useServices();
+  const nodes = formInputs(metadata.form);
+  const [initial] = useState(() =>
+    Object.fromEntries(
+      nodes.map((node) => [
+        node.field!,
+        record?.[node.field!] ??
+          defaults[node.field!] ??
+          (node.input?.type === "checkbox"
+            ? false
+            : node.input?.type === "reference"
+              ? null
+              : node.input?.type === "lines"
+                ? []
+                : ""),
+      ]),
+    ),
+  );
+  const [values, setValues] = useState<Record<string, unknown>>(initial);
+  const [errors, setErrors] = useState<ReturnType<typeof formErrors>>({
+    fields: {},
+    alert: [],
+  });
+  const [rawErrors, setRawErrors] = useState<Record<string, unknown>>({});
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  /** The save kept while offline is the same intent when it is sent again (decision 0133). */
+  const intent = useRef(createIntent());
+  /** The last save got no answer: the changes are kept and saved when the connection is back. */
+  const waiting = useRef(false);
+  /** The last save was refused in the error dialog (not on the fields): nothing to review here. */
+  const reported = useRef(false);
+  const done = useRef(false);
+  const prefix = useId();
+  const dirty =
+    !done.current && JSON.stringify(values) !== JSON.stringify(initial);
+  // Navigation guards read the latest answers without being rebuilt on every keystroke.
+  const latest = useRef({ dirty, values });
+  latest.current = { dirty, values };
+  const allowed = record
+    ? record.actions?.edit?.allowed
+    : metadata.create.allowed;
+
+  /** Writes the record. Resolves to the saved record, or null when the server refused it. */
+  async function save(): Promise<RecordData | null> {
+    if (!allowed || busy.current) return null;
+    busy.current = true;
+    waiting.current = false;
+    reported.current = false;
+    setPending(true);
+    setErrors({ fields: {}, alert: [] });
+    setRawErrors({});
+    try {
+      const result = await writeJSON<RecordData>(
+        record ? recordPath(config.endpoint, record.id) : config.endpoint,
+        record ? "PATCH" : "POST",
+        startData.csrf_token,
+        latest.current.values,
+        intent.current.keyFor(latest.current.values),
+      );
+      intent.current.clear();
+      done.current = true;
+      latest.current.dirty = false;
+      queryClient.setQueryData(
+        ["record", config.endpoint, String(result.id)],
+        result,
+      );
+      await queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "views",
+      });
+      return result;
+    } catch (error) {
+      if (isNetworkError(error)) {
+        waiting.current = true;
+        return null;
+      }
+      intent.current.clear(); // refused: what is sent next is a new request
+      if (reportError(error, { fields: true }) !== "fields") {
+        reported.current = true;
+        return null;
+      }
+      const detail =
+        error instanceof WriteError
+          ? error.detail
+          : plainError(error, "Something went wrong while saving. Try again.");
+      setRawErrors(
+        detail && typeof detail === "object" && !Array.isArray(detail)
+          ? (detail as Record<string, unknown>)
+          : {},
+      );
+      const formatted = formErrors(
+        detail,
+        new Set(nodes.map((node) => node.field!)),
+      );
+      for (const node of nodes)
+        if (node.input?.type === "lines" && formatted.fields[node.field!])
+          formatted.fields[node.field!] = lineErrors(
+            (detail as Record<string, unknown>)[node.field!],
+            node.input.columns ?? [],
+          );
+      setErrors(formatted);
+      return null;
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  return {
+    nodes,
+    values,
+    set: (name: string, value: unknown) =>
+      setValues((current) => ({ ...current, [name]: value })),
+    errors,
+    rawErrors,
+    pending,
+    dirty,
+    allowed: Boolean(allowed),
+    prefix,
+    busy,
+    waiting,
+    reported,
+    latest,
+    save,
+    /** Marks the form as finished, so leaving it asks nothing. */
+    finish() {
+      done.current = true;
+      latest.current.dirty = false;
+    },
+  };
+}
+export type RecordForm = ReturnType<typeof useRecordForm>;

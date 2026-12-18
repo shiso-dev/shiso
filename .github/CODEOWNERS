@@ -1,0 +1,6 @@
+# Changes to tests need a code owner's review.
+/platform/**/tests/ @shiso-dev/maintainers
+/platform/tests/ @shiso-dev/maintainers
+/web/src/**/*.test.ts @shiso-dev/maintainers
+/web/src/**/*.test.tsx @shiso-dev/maintainers
+/scripts/check_locked_tests.py @shiso-dev/maintainers

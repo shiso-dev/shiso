@@ -1,0 +1,272 @@
+{
+ "containers": {
+  "count": 5,
+  "items": [
+   {
+    "command": {
+     "argv0": "sleep",
+     "interpreter_verified": false,
+     "option_names": [],
+     "secret_options": {}
+    },
+    "config": {
+     "path_in_container": "/etc/odoo/odoo.conf",
+     "path_on_host": "/srv/m03/erp19/odoo.conf"
+    },
+    "env_secret_keys": {
+     "DB_PASSWORD": {
+      "present": true
+     }
+    },
+    "evidence": {
+     "env_odoo_rc": "/etc/odoo/odoo.conf",
+     "env_odoo_version": "19.0",
+     "labels": {
+      "com.docker.compose.config-hash": "f161bcfd60b9b075fe05801fb110b0e8acadfc2e259bb70a6c73187f93e46de5",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:3790b3deb64d33eb17d9f9c082f23bddb07c9b6e82d43a037be958702636ad7e",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "erp19",
+      "com.docker.compose.project.config_files": "/srv/m03/erp19/compose.yaml",
+      "com.docker.compose.project.working_dir": "/srv/m03/erp19",
+      "com.docker.compose.replace": "odoo-1",
+      "com.docker.compose.service": "odoo",
+      "com.docker.compose.version": "5.5.1"
+     }
+    },
+    "image": "odoo-19-combine:latest",
+    "inspected": true,
+    "mounts": [
+     {
+      "destination": "/etc/odoo/odoo.conf",
+      "mode": "ro",
+      "rw": false,
+      "source": "/srv/m03/erp19/odoo.conf",
+      "type": "bind"
+     }
+    ],
+    "name": "erp19-odoo-1",
+    "networks": [
+     "erp18_default",
+     "erp19_default"
+    ],
+    "odoo": {
+     "edition": {
+      "source": "",
+      "value": "unknown"
+     },
+     "version": {
+      "source": "image_name",
+      "value": "19"
+     }
+    },
+    "ports": [],
+    "project": "erp19",
+    "service": "odoo",
+    "state": "running"
+   },
+   {
+    "command": {
+     "argv0": "sleep",
+     "interpreter_verified": false,
+     "option_names": [],
+     "secret_options": {}
+    },
+    "config": {
+     "path_in_container": "/etc/odoo/odoo.conf",
+     "path_on_host": "/srv/m03/erp18/odoo.conf"
+    },
+    "env_secret_keys": {
+     "DB_PASSWORD": {
+      "present": true
+     }
+    },
+    "evidence": {
+     "env_odoo_rc": "/etc/odoo/odoo.conf",
+     "env_odoo_version": "19.0",
+     "labels": {
+      "com.docker.compose.config-hash": "3a67fb0e456106105733c0928fb971fafe0916f18441168a6e641c32305f0914",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:3790b3deb64d33eb17d9f9c082f23bddb07c9b6e82d43a037be958702636ad7e",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "erp18",
+      "com.docker.compose.project.config_files": "/srv/m03/erp18/compose.yaml",
+      "com.docker.compose.project.working_dir": "/srv/m03/erp18",
+      "com.docker.compose.replace": "odoo-1",
+      "com.docker.compose.service": "odoo",
+      "com.docker.compose.version": "5.5.1"
+     }
+    },
+    "image": "odoo-18-enterprise:latest",
+    "inspected": true,
+    "mounts": [
+     {
+      "destination": "/etc/odoo/odoo.conf",
+      "mode": "ro",
+      "rw": false,
+      "source": "/srv/m03/erp18/odoo.conf",
+      "type": "bind"
+     }
+    ],
+    "name": "erp18-odoo-1",
+    "networks": [
+     "erp18_default"
+    ],
+    "odoo": {
+     "edition": {
+      "source": "image_name",
+      "value": "enterprise"
+     },
+     "version": {
+      "source": "image_name",
+      "value": "18"
+     }
+    },
+    "ports": [],
+    "project": "erp18",
+    "service": "odoo",
+    "state": "running"
+   },
+   {
+    "command": {
+     "argv0": "sleep",
+     "interpreter_verified": false,
+     "option_names": [],
+     "secret_options": {}
+    },
+    "config": {
+     "path_in_container": "/etc/odoo/odoo.conf",
+     "path_on_host": "/srv/m03/shop/odoo.conf"
+    },
+    "env_secret_keys": {
+     "DB_PASSWORD": {
+      "present": true
+     }
+    },
+    "evidence": {
+     "env_odoo_rc": "/etc/odoo/odoo.conf",
+     "env_odoo_version": "19.0",
+     "labels": {
+      "com.docker.compose.config-hash": "46aaf586d784a5f9741ffec2ce627978317d0823c8bc0698e22a5aa863137acf",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:3790b3deb64d33eb17d9f9c082f23bddb07c9b6e82d43a037be958702636ad7e",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "shop",
+      "com.docker.compose.project.config_files": "/srv/m03/shop/compose.yaml",
+      "com.docker.compose.project.working_dir": "/srv/m03/shop",
+      "com.docker.compose.replace": "odoo-1",
+      "com.docker.compose.service": "odoo",
+      "com.docker.compose.version": "5.5.1"
+     }
+    },
+    "image": "odoo-18-enterprise:latest",
+    "inspected": true,
+    "mounts": [
+     {
+      "destination": "/etc/odoo/odoo.conf",
+      "mode": "ro",
+      "rw": false,
+      "source": "/srv/m03/shop/odoo.conf",
+      "type": "bind"
+     }
+    ],
+    "name": "shop-odoo-1",
+    "networks": [
+     "shop_default"
+    ],
+    "odoo": {
+     "edition": {
+      "source": "image_name",
+      "value": "enterprise"
+     },
+     "version": {
+      "source": "image_name",
+      "value": "18"
+     }
+    },
+    "ports": [],
+    "project": "shop",
+    "service": "odoo",
+    "state": "running"
+   },
+   {
+    "command": {
+     "argv0": "sleep",
+     "interpreter_verified": false,
+     "option_names": [],
+     "secret_options": {}
+    },
+    "env_secret_keys": {},
+    "evidence": {
+     "labels": {
+      "com.docker.compose.config-hash": "f363a2c2b10ab55bc35f9dc87c4a1dc6b4ef0db462cbae07fb528b88cd493fef",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:042da0176e79036d2e19fba01a85f054ddec5377cb040a4a56193104db1e1775",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "erp18",
+      "com.docker.compose.project.config_files": "/srv/m03/erp18/compose.yaml",
+      "com.docker.compose.project.working_dir": "/srv/m03/erp18",
+      "com.docker.compose.service": "db",
+      "com.docker.compose.version": "5.5.1"
+     }
+    },
+    "image": "postgres:16",
+    "inspected": true,
+    "mounts": [],
+    "name": "erp18-db-1",
+    "networks": [
+     "erp18_default"
+    ],
+    "ports": [],
+    "project": "erp18",
+    "service": "db",
+    "state": "running"
+   },
+   {
+    "command": {
+     "argv0": "sleep",
+     "interpreter_verified": false,
+     "option_names": [],
+     "secret_options": {}
+    },
+    "env_secret_keys": {},
+    "evidence": {
+     "labels": {
+      "com.docker.compose.config-hash": "f363a2c2b10ab55bc35f9dc87c4a1dc6b4ef0db462cbae07fb528b88cd493fef",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:042da0176e79036d2e19fba01a85f054ddec5377cb040a4a56193104db1e1775",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "shop",
+      "com.docker.compose.project.config_files": "/srv/m03/shop/compose.yaml",
+      "com.docker.compose.project.working_dir": "/srv/m03/shop",
+      "com.docker.compose.service": "db",
+      "com.docker.compose.version": "5.5.1"
+     }
+    },
+    "image": "postgres:16",
+    "inspected": true,
+    "mounts": [],
+    "name": "shop-db-1",
+    "networks": [
+     "shop_default"
+    ],
+    "ports": [],
+    "project": "shop",
+    "service": "db",
+    "state": "running"
+   }
+  ],
+  "truncated": false
+ },
+ "engine": "docker",
+ "probes": {
+  "docker": {
+   "status": "ok"
+  }
+ }
+}

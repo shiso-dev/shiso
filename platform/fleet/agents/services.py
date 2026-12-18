@@ -1,0 +1,323 @@
+"""Hosts, enrolment tokens, enrolment, key rotation and heartbeats.
+
+Administrator operations take the actor first, re-check authority live and audit, like the
+`accounts` services. Operations done on behalf of an agent audit with no actor.
+"""
+
+import secrets
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from base.accounts import action_reasons as reasons
+from base.accounts.authority import AuthorityContext
+from base.accounts.models import User, hash_token
+from base.audit import services as audit
+from base.audit.models import AuditEvent
+from fleet.agents import action_checks
+from fleet.agents.access import may_add_servers
+from fleet.agents.models import Agent, EnrollmentToken, Host
+from fleet.agents.protocol import ProtocolError, unauthorized, valid_public_key
+from fleet.agents.release_keys import release_key_file_text
+from fleet.agents.release_keys import release_key_text as release_key_text  # the one parse rule
+
+
+def stale_after() -> timedelta:
+    return timedelta(seconds=settings.SHISO_AGENT_STALE_SECONDS)
+
+
+def is_live(last_seen: datetime | None, now: datetime | None = None) -> bool:
+    """Seen within the stale threshold (agent-v1.md section 6.2)."""
+    return last_seen is not None and (now or timezone.now()) - last_seen <= stale_after()
+
+
+def agent_status(agent: Agent) -> str:
+    if agent.revoked_at is not None:
+        return "revoked"
+    if agent.last_seen is None:
+        return "never_seen"
+    return "online" if is_live(agent.last_seen) else "stale"
+
+
+# --- administrator operations --------------------------------------------------------------------
+
+
+def _require_add_servers(actor: User, operation: str = "create") -> None:
+    if not may_add_servers(actor):
+        raise PermissionDenied(reasons.not_allowed(operation, "agents.Host"))
+
+
+@audit.audit_denial("host.created", "agents.host")
+@transaction.atomic
+def create_host(actor: User, name: str, location: str = "", provider: str = "") -> Host:
+    _require_add_servers(actor)
+    name = name.strip()
+    if not 1 <= len(name) <= 140:
+        raise ValidationError({"name": ["1 to 140 characters."]})
+    host = Host.objects.create(
+        name=name, location=location.strip(), provider=provider.strip(), created_by=actor
+    )
+    audit.record(actor, "host.created", host, detail={"name": name})
+    return host
+
+
+@audit.audit_denial("host.updated", "agents.host")
+@transaction.atomic
+def update_host(actor: User, host: Host, changes: dict[str, str]) -> Host:
+    """Name, location and provider only; the state moves through enrolment and revocation."""
+    _require_add_servers(actor, "write")
+    host = Host.objects.select_for_update().get(pk=host.pk)
+    for field, value in changes.items():
+        setattr(host, field, value.strip())
+    host.save(update_fields=list(changes))
+    audit.record(actor, "host.updated", host, detail={"fields": ",".join(sorted(changes))})
+    return host
+
+
+@audit.audit_denial("enrollment_token.issued", "agents.host")
+@transaction.atomic
+def issue_enrollment_token(actor: User, host: Host) -> tuple[EnrollmentToken, str]:
+    """A single-use token for `host`; the raw value is returned only here."""
+    host = Host.objects.select_for_update().get(pk=host.pk)
+    is_administrator = AuthorityContext.for_user(actor).is_administrator
+    if reason := action_checks.check_enroll(may_add_servers(actor), is_administrator, host):
+        if reason in (action_checks.ADD_SERVERS, reasons.ADMINISTRATOR):
+            raise PermissionDenied(reason)
+        raise ValidationError(reason)
+    raw = secrets.token_urlsafe(32)  # 43 URL-safe characters
+    token = EnrollmentToken.objects.create(host=host, token_hash=hash_token(raw), created_by=actor)
+    audit.record(
+        actor,
+        "enrollment_token.issued",
+        host,
+        detail={"host_id": host.pk, "expires_at": token.expires_at.isoformat()},
+    )
+    return token, raw
+
+
+@audit.audit_denial("host.revoked", "agents.host")
+@transaction.atomic
+def revoke_host(actor: User, host: Host) -> Host:
+    """Revoke the host and its active agent: the agent's next request is `agent_revoked`."""
+    host = Host.objects.select_for_update().get(pk=host.pk)
+    if reason := action_checks.check_revoke(AuthorityContext.for_user(actor), host):
+        if reason == reasons.ADMINISTRATOR:
+            raise PermissionDenied(reason)
+        raise ValidationError(reason)
+    now = timezone.now()
+    agent = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
+    if agent is not None:
+        Agent.objects.filter(pk=agent.pk).update(revoked_at=now)
+    host.state, host.revoked_at = Host.State.REVOKED, now
+    host.save(update_fields=["state", "revoked_at"])
+    audit.record(actor, "host.revoked", host, detail={"agent_id": str(agent.pk) if agent else ""})
+    return host
+
+
+# --- on behalf of an agent -----------------------------------------------------------------------
+
+
+def _check_range(body: dict[str, Any]) -> None:
+    if body["protocol"]["min"] > body["protocol"]["max"]:
+        raise ProtocolError("schema_invalid", "protocol.min must not exceed protocol.max.")
+
+
+def _invalid_token() -> ProtocolError:
+    return unauthorized("invalid_enrollment_token", "The enrolment token is not valid.")
+
+
+class _ReplacementRefused(Exception):
+    """Raised inside the enrol transaction; `enroll` audits it after the rollback."""
+
+    def __init__(self, token: EnrollmentToken, host: Host) -> None:
+        super().__init__()
+        self.token, self.host = token, host
+
+
+def enroll(body: dict[str, Any]) -> Agent:
+    """Spend the token and register the key (section 6.1). `body` passed the enroll schema.
+
+    Idempotent for the same (token, public_key, machine_id) while the token's 30 minutes last.
+    When the token's issuer is an administrator, a host that already has an active agent gets a
+    new one and the old one is revoked (the lost-key recovery of section 6.5): one active agent
+    per host. That path skips the wrong-host check by design, so it is audited as its own
+    action, `agent.reenrolled`. Any other issuer cannot replace a working agent: the attempt is
+    refused and audited as `agent.enrollment_refused`.
+    """
+    try:
+        return _spend_token(body)
+    except _ReplacementRefused as refused:  # the transaction is rolled back: audit outside it
+        audit.record(
+            refused.token.created_by,
+            "agent.enrollment_refused",
+            refused.host,
+            outcome=AuditEvent.Outcome.DENIED,
+            detail={
+                "host_id": refused.host.pk,
+                "token_id": refused.token.pk,
+                "machine_id": body["machine_id"],
+            },
+        )
+        # Spent: a repeat is plain `invalid_enrollment_token`, so one token writes one row.
+        EnrollmentToken.objects.filter(pk=refused.token.pk).update(expires_at=timezone.now())
+        raise _invalid_token() from None
+
+
+def _spend_token(body: dict[str, Any]) -> Agent:
+    _check_range(body)
+    now = timezone.now()
+    with transaction.atomic():
+        token = (
+            EnrollmentToken.objects.select_for_update(of=("self",))
+            .select_related("agent")
+            .filter(token_hash=hash_token(body["token"]))
+            .first()
+        )
+        if token is None or token.expires_at <= now:
+            raise _invalid_token()
+        if token.agent is not None:
+            if (token.public_key, token.machine_id) == (body["public_key"], body["machine_id"]):
+                return token.agent
+            raise _invalid_token()
+        host = Host.objects.select_for_update().get(pk=token.host_id)
+        if host.state == Host.State.REVOKED:
+            raise _invalid_token()
+        previous = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
+        # A token issued while the host was pending cannot replace the agent that enrolled since,
+        # unless its issuer is an administrator (the rule the issue route applies).
+        issuer = AuthorityContext.for_user(token.created_by)
+        if action_checks.check_replace_agent(issuer.is_administrator, previous is not None):
+            raise _ReplacementRefused(token, host)
+        previous_machine_id = host.machine_id
+        if previous is not None:
+            Agent.objects.filter(pk=previous.pk).update(revoked_at=now)
+        try:
+            with transaction.atomic():
+                agent = Agent.objects.create(
+                    host=host,
+                    public_key=body["public_key"],
+                    agent_version=body["agent_version"],
+                    protocol_min=body["protocol"]["min"],
+                    protocol_max=body["protocol"]["max"],
+                    last_seen=now,
+                )
+        except IntegrityError:  # the key is active for another agent
+            raise ProtocolError("bad_request", "This public key is already in use.") from None
+        token.used_at, token.agent = now, agent
+        token.public_key, token.machine_id = body["public_key"], body["machine_id"]
+        token.save(update_fields=["used_at", "agent", "public_key", "machine_id"])
+        host.machine_id, host.enrolled_at = body["machine_id"], now
+        host.state = Host.State.ENROLLED
+        host.save(update_fields=["machine_id", "enrolled_at", "state"])
+        detail = {
+            "host_id": host.pk,
+            "agent_id": str(agent.pk),
+            "agent_version": agent.agent_version,
+        }
+        if previous is None:
+            audit.record(None, "agent.enrolled", agent, detail=detail)
+        else:
+            # The lost-key path: a new token replaced a working agent, possibly on another machine
+            # ID. Only an administrator may replace a working agent: the token's creator is one.
+            audit.record(
+                token.created_by,
+                "agent.reenrolled",
+                agent,
+                detail={
+                    **detail,
+                    "old_agent_id": str(previous.pk),
+                    "old_machine_id": previous_machine_id,
+                    "new_machine_id": body["machine_id"],
+                    "machine_id_changed": previous_machine_id != body["machine_id"],
+                },
+            )
+    return agent
+
+
+def rotate_key(agent: Agent, body: Any) -> None:
+    """Replace the agent's key (section 6.5); the old key verifies nothing afterwards."""
+    if not (
+        isinstance(body, dict)
+        and set(body) == {"new_public_key"}
+        and valid_public_key(body["new_public_key"])
+    ):
+        raise ProtocolError("schema_invalid", "The body must be exactly {new_public_key}.")
+    new_key = body["new_public_key"]
+    with transaction.atomic():
+        current = Agent.objects.select_for_update().get(pk=agent.pk)
+        if current.revoked_at is not None:
+            raise unauthorized("agent_revoked", "This agent has been revoked.")
+        if new_key == current.public_key:
+            raise ProtocolError("bad_request", "The new key must differ from the current one.")
+        try:
+            with transaction.atomic():
+                Agent.objects.filter(pk=agent.pk).update(public_key=new_key)
+        except IntegrityError:
+            raise ProtocolError("bad_request", "This public key is already in use.") from None
+        audit.record(
+            None,
+            "agent.key_rotated",
+            agent,
+            detail={"host_id": agent.host_id, "agent_id": str(agent.pk)},
+        )
+
+
+def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
+    """Store version, protocol range, skew and the unfinished list, hand the samples on; True when
+    the machine id is the enrolled one. A mismatch flags the agent (section 8) until a heartbeat
+    matches."""
+    _check_range(body)
+    matches: bool = body["machine_id"] == agent.host.machine_id
+    Agent.objects.filter(pk=agent.pk).update(
+        agent_version=body["agent_version"],
+        protocol_min=body["protocol"]["min"],
+        protocol_max=body["protocol"]["max"],
+        clock_skew_ms=body["clock_skew_ms"],
+        unfinished=body["unfinished"],
+        wrong_host=not matches,
+    )
+    if body.get("samples"):
+        on_samples(agent, body["samples"], timezone.now())
+    return matches
+
+
+# --- samples ------------------------------------------------------------------------------------
+
+SAMPLE_SKEW_MS = 5 * 60 * 1000  # an agent time this far from ours is recorded, never hidden
+sample_counters: Counter[str] = Counter()
+
+
+def on_samples(agent: Agent, samples: list[dict[str, Any]], received_at: datetime) -> None:
+    """The samples of one heartbeat, already checked against sample.json. Storing them is M06-2;
+    until then it counts them, and the ones whose own time is far from `received_at`."""
+    received_ms = int(received_at.timestamp() * 1000)
+    sample_counters["samples"] += len(samples)
+    sample_counters["skewed"] += sum(
+        abs(s["at_ms"] - received_ms) > SAMPLE_SKEW_MS for s in samples
+    )
+
+
+# --- the release key the installer pins (OPS-6, REL-12) ---
+
+
+def pinned_release_key() -> str | None:
+    """The key a new install must be signed by: the one committed in agent/release-key.pub, never
+    one the dist directory names (that is what the signature protects). A `release-key.pub` there
+    that differs from the committed key, or a missing or malformed committed key, gives None and
+    no install line."""
+    try:
+        committed = release_key_file_text(
+            (settings.BASE_DIR.parent / "agent" / "release-key.pub").read_text(encoding="utf-8")
+        )
+        dist = Path(settings.SHISO_AGENT_DIST_DIR) / "release-key.pub"
+        if dist.exists() and release_key_file_text(dist.read_text(encoding="utf-8")) != committed:
+            return None
+    except OSError:
+        return None
+    return committed

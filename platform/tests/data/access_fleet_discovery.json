@@ -1,0 +1,2811 @@
+{
+ "adder": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 404,
+   "discovery.Candidate": 404,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "2be160bf9a026ba69863a150e8854fa714efd2377577de008128cf3be21ae9de",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": null,
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": null,
+     "delete": "This record is read only.",
+     "edit": null,
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "action:enrollment-tokens": 201,
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "name"
+      ]
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": 200,
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:unadopt": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:fail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revise": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "administrator": {
+  "may_open": {
+   "accounts.Role": 200,
+   "accounts.User": 200,
+   "agents.Host": 200,
+   "discovery.Candidate": 200,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/resources"
+        ],
+        "model": "agents.Host",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "hosts",
+       "label": "Servers",
+       "route": "/hosts"
+      },
+      {
+       "action": {
+        "model": "discovery.Candidate",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "discovery",
+       "label": "Discovery",
+       "route": "/discovery"
+      }
+     ],
+     "key": "servers",
+     "label": "Servers"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "accounts.User",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "base.accounts_user_menu",
+       "label": "People and access",
+       "route": "/access"
+      },
+      {
+       "action": {
+        "model": "accounts.Role",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "base.accounts_role_menu",
+       "label": "Roles",
+       "route": "/roles"
+      },
+      {
+       "action": {
+        "parameters": {},
+        "tag": "service_accounts",
+        "type": "client"
+       },
+       "key": "base.accounts_menu_service_accounts",
+       "label": "Service accounts",
+       "route": "/service-accounts"
+      },
+      {
+       "action": {
+        "parameters": {},
+        "tag": "security",
+        "type": "client"
+       },
+       "key": "base.accounts_menu_security",
+       "label": "Security",
+       "route": "/security"
+      }
+     ],
+     "key": "base.menu_settings",
+     "label": "Settings"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "267766ab44e722f7c84055d4756c3d55b9ffebfe63ed355b308e93d15b96e134",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": null,
+     "revoke": null
+    },
+    "allows": {
+     "create": null,
+     "delete": "This record is read only.",
+     "edit": null,
+     "read": null
+    },
+    "http": {
+     "action:enrollment-tokens": 201,
+     "action:revoke": 200,
+     "create": [
+      400,
+      [
+       "name"
+      ]
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": 200,
+     "list": 200
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": null,
+     "reject": null
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": 200,
+     "action:reject": 200,
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "This action is not available with the resource's current status.",
+     "adopt-many": null,
+     "adoption-preview": null,
+     "adoption-related": null,
+     "edit": null,
+     "reject": "This action is not available with the resource's current status.",
+     "unadopt": null
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      409,
+      "This action is not available with the resource's current status."
+     ],
+     "action:adopt-many": [
+      400,
+      [
+       "resources"
+      ]
+     ],
+     "action:adoption-preview": [
+      400,
+      [
+       "resources"
+      ]
+     ],
+     "action:adoption-related": 200,
+     "action:edit": 200,
+     "action:reject": [
+      409,
+      "This action is not available with the resource's current status."
+     ],
+     "action:unadopt": 200,
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "This operation can only be cancelled before its work starts.",
+     "fail": "Only an operation that needs attention can be closed as failed.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Only an operation that needs attention can be retried.",
+     "revise": null
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      409,
+      "This operation can only be cancelled before its work starts."
+     ],
+     "action:fail": [
+      409,
+      "Only an operation that needs attention can be closed as failed."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      409,
+      "Only an operation that needs attention can be retried."
+     ],
+     "action:revise": [
+      500,
+      "The server could not finish this request. Quote the error ID when you ask for help."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "developer": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 404,
+   "discovery.Candidate": 404,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "2be160bf9a026ba69863a150e8854fa714efd2377577de008128cf3be21ae9de",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": "Your role does not allow adding servers.",
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": "Your role does not allow adding servers.",
+     "delete": "This record is read only.",
+     "edit": "Your role does not allow editing servers.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "action:enrollment-tokens": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:unadopt": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:fail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revise": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "discoverer": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 200,
+   "discovery.Candidate": 200,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/resources"
+        ],
+        "model": "agents.Host",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "hosts",
+       "label": "Servers",
+       "route": "/hosts"
+      },
+      {
+       "action": {
+        "model": "discovery.Candidate",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "discovery",
+       "label": "Discovery",
+       "route": "/discovery"
+      }
+     ],
+     "key": "servers",
+     "label": "Servers"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "fb18c3e5c9888ad992f3740369034dfa2cfb24f5c8999dc4ca0d9612411f53dc",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": "Your role does not allow adding servers.",
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": "Your role does not allow adding servers.",
+     "delete": "This record is read only.",
+     "edit": "Your role does not allow editing servers.",
+     "read": null
+    },
+    "http": {
+     "action:enrollment-tokens": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:unadopt": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:fail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revise": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "functional_consultant": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 404,
+   "discovery.Candidate": 404,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "2be160bf9a026ba69863a150e8854fa714efd2377577de008128cf3be21ae9de",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": "Your role does not allow adding servers.",
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": "Your role does not allow adding servers.",
+     "delete": "This record is read only.",
+     "edit": "Your role does not allow editing servers.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "action:enrollment-tokens": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:unadopt": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:fail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revise": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "nobody": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 404,
+   "discovery.Candidate": 404,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "2be160bf9a026ba69863a150e8854fa714efd2377577de008128cf3be21ae9de",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": "Your role does not allow adding servers.",
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": "Your role does not allow adding servers.",
+     "delete": "This record is read only.",
+     "edit": "Your role does not allow editing servers.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "action:enrollment-tokens": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      404,
+      "No DriftProposal matches the given query."
+     ],
+     "action:reject": [
+      404,
+      "No DriftProposal matches the given query."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      404,
+      "No Resource matches the given query."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      404,
+      "No Resource matches the given query."
+     ],
+     "action:reject": [
+      404,
+      "No Resource matches the given query."
+     ],
+     "action:unadopt": [
+      404,
+      "No Resource matches the given query."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      404,
+      "No Resource matches the given query."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:cancel": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:fail": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:reject": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:retry": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:revise": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "detail": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ },
+ "service_account": {
+  "may_open": {
+   "accounts.Role": 404,
+   "accounts.User": 404,
+   "agents.Host": 404,
+   "discovery.Candidate": 404,
+   "discovery.Resource": 200,
+   "operations.Operation": 200,
+   "tenancy.Client": 200,
+   "tenancy.Environment": 200,
+   "tenancy.Project": 200
+  },
+  "menu": {
+   "apps": [
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "attention",
+        "type": "client"
+       },
+       "key": "attention",
+       "label": "Attention",
+       "route": "/attention"
+      }
+     ],
+     "key": "attention",
+     "label": "Attention"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "child_routes": [
+         "/environments",
+         "/clients"
+        ],
+        "model": "tenancy.Project",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "base.tenancy_project_menu",
+       "label": "Projects",
+       "route": "/projects"
+      }
+     ],
+     "key": "base.menu_projects",
+     "label": "Projects"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "model": "operations.Operation",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "list",
+         "form"
+        ]
+       },
+       "key": "fleet.operations_operation_menu",
+       "label": "Operations",
+       "route": "/operations"
+      }
+     ],
+     "key": "fleet.menu_operations",
+     "label": "Operations"
+    },
+    {
+     "items": [
+      {
+       "action": {
+        "parameters": {},
+        "tag": "preferences",
+        "type": "client"
+       },
+       "key": "preferences",
+       "label": "Preferences",
+       "route": "/preferences"
+      }
+     ],
+     "key": "account",
+     "label": "Account"
+    }
+   ],
+   "hash": "2be160bf9a026ba69863a150e8854fa714efd2377577de008128cf3be21ae9de",
+   "version": 2
+  },
+  "models": {
+   "agents.Host": {
+    "actions": {
+     "enrollment-tokens": "Your role does not allow adding servers.",
+     "revoke": "Only an administrator can make this change."
+    },
+    "allows": {
+     "create": "Your role does not allow adding servers.",
+     "delete": "This record is read only.",
+     "edit": "Your role does not allow editing servers.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "action:enrollment-tokens": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.Candidate": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "discovery.DriftProposal": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Relation": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      404,
+      []
+     ],
+     "detail": [
+      404,
+      []
+     ],
+     "edit": [
+      404,
+      []
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Resource": {
+    "actions": {
+     "accept": "Your role does not allow adopting databases.",
+     "adopt-many": "Your role does not allow adopting databases.",
+     "adoption-preview": "Your role does not allow adopting databases.",
+     "adoption-related": "Your role does not allow adopting databases.",
+     "edit": "Your role does not allow adopting databases.",
+     "reject": "Your role does not allow adopting databases.",
+     "unadopt": "Your role does not allow adopting databases."
+    },
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": null
+    },
+    "http": {
+     "action:accept": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adopt-many": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-preview": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:edit": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:unadopt": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   },
+   "discovery.Scan": {
+    "actions": {},
+    "allows": {
+     "create": "This record is read only.",
+     "delete": "This record is read only.",
+     "edit": "This record is read only.",
+     "read": "Your role does not allow viewing servers."
+    },
+    "http": {
+     "create": [
+      405,
+      "Method \"POST\" not allowed."
+     ],
+     "delete": [
+      405,
+      "Method \"DELETE\" not allowed."
+     ],
+     "detail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": [
+      403,
+      "You do not have permission to perform this action."
+     ]
+    }
+   },
+   "operations.Operation": {
+    "actions": {
+     "approve": "Your role does not allow approving changes over every target.",
+     "cancel": "Only the person who asked for this operation can cancel it.",
+     "fail": "Administrator role required.",
+     "reject": "Your role does not allow approving changes over every target.",
+     "retry": "Administrator role required.",
+     "revise": "Only the person who requested this operation can revise its plan."
+    },
+    "allows": {
+     "create": null,
+     "delete": "Operations are kept as history and cannot be deleted.",
+     "edit": "Operations are kept as history and cannot be deleted.",
+     "read": null
+    },
+    "http": {
+     "action:approve": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:fail": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:reject": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:retry": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:revise": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "create": [
+      400,
+      [
+       "idempotency_key"
+      ]
+     ],
+     "delete": [
+      405,
+      "Operations are kept as history and cannot be deleted."
+     ],
+     "detail": 200,
+     "edit": [
+      405,
+      "Method \"PATCH\" not allowed."
+     ],
+     "list": 200
+    }
+   }
+  }
+ }
+}

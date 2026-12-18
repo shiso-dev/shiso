@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:task-result",
+  "title": "Task result (agent to platform, body of POST /agent/v1/tasks/{id}/result)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "state", "output", "error_code", "journal_seq"],
+  "properties": {
+    "task_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "state": {"enum": ["accepted", "started", "succeeded", "failed", "rejected"]},
+    "output": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {"maxLength": 128},
+          "additionalProperties": {"$ref": "#/$defs/value"}
+        }
+      ]
+    },
+    "error_code": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "enum": [
+            "schema_invalid", "unsupported_protocol", "unsupported_type", "unsupported_type_version",
+            "args_invalid", "args_hash_mismatch", "task_id_conflict", "expired", "stale_fence",
+            "invalid_fence", "wrong_host", "wrong_agent", "lock_timeout",
+            "execution_error", "timeout", "interrupted"
+          ]
+        },
+        {"type": "string", "pattern": "^(host_facts|noop_marker)_[a-z0-9_]{1,40}$"}
+      ]
+    },
+    "journal_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"state": {"enum": ["accepted", "started"]}}},
+      "then": {"properties": {"output": {"type": "null"}, "error_code": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"state": {"const": "succeeded"}}},
+      "then": {"properties": {"output": {"type": "object"}, "error_code": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"state": {"const": "failed"}}},
+      "then": {"properties": {"error_code": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"state": {"const": "rejected"}}},
+      "then": {"properties": {"output": {"type": "null"}, "error_code": {"type": "string"}}}
+    }
+  ],
+  "$defs": {
+    "value": {
+      "anyOf": [
+        {"type": "null"},
+        {"type": "boolean"},
+        {"type": "string", "maxLength": 8192},
+        {"type": "number"},
+        {"type": "array", "maxItems": 1024, "items": {"$ref": "#/$defs/value"}},
+        {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {"maxLength": 128},
+          "additionalProperties": {"$ref": "#/$defs/value"}
+        }
+      ]
+    }
+  }
+}

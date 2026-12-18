@@ -1,0 +1,12 @@
+[Unit]
+Description=Dev only - forward 127.0.0.1:8000 to the platform in the dev container
+After=network.target
+
+[Service]
+# The agent accepts plain http only for localhost, and Django only for its ALLOWED_HOSTS; this keeps
+# both rules unchanged while the platform is the runserver of the dev container.
+ExecStart=/usr/bin/socat TCP-LISTEN:8000,bind=127.0.0.1,reuseaddr,fork TCP:dev:8000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

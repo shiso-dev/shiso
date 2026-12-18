@@ -1,0 +1,68 @@
+.stacked :global(.phone-label) {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .stacked table {
+    display: block;
+    inline-size: 100% !important;
+    min-inline-size: 0 !important;
+  }
+  .stacked thead {
+    display: none;
+  }
+  .stacked caption {
+    display: block;
+    inline-size: 100%;
+  }
+  .stacked tbody {
+    display: block;
+  }
+  .stacked tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-block-end: 1px solid var(--border);
+    padding: var(--space-3);
+  }
+  .stacked tbody td {
+    display: block;
+    inline-size: 100% !important;
+    min-inline-size: 0;
+    padding: var(--space-1);
+    border: 0;
+    block-size: auto;
+  }
+  .stacked tbody td:empty,
+  .stacked tbody td[data-empty] {
+    display: none;
+  }
+  .stacked tbody td[data-phone-priority="2"] {
+    order: 2;
+  }
+  .stacked tbody td[data-phone-priority="3"] {
+    order: 3;
+  }
+  .stacked td > div {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+  .stacked td > div > span {
+    flex-wrap: wrap;
+  }
+  .stacked td > div > *,
+  .stacked td > div a {
+    white-space: normal;
+  }
+  /* a cell that holds an input keeps its label above it */
+  .stacked tbody td:has(input) > :global(.phone-label) {
+    display: block;
+    margin-block-end: var(--space-half);
+  }
+  .stacked :global(.phone-label) {
+    display: inline;
+    color: var(--text-muted);
+    font-size: var(--text-12);
+    margin-inline-end: var(--space-2);
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "_comment": "Canonical JSON for args_sha256; see agent-v1.md. Generated; do not edit.",
+  "cases": [
+    {
+      "id": "empty-object",
+      "value": {},
+      "canonical": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "valid": true
+    },
+    {
+      "id": "sorted-keys",
+      "value": {
+        "b": 1,
+        "a": {
+          "d": [
+            3,
+            2,
+            1
+          ],
+          "c": null
+        }
+      },
+      "canonical": "{\"a\":{\"c\":null,\"d\":[3,2,1]},\"b\":1}",
+      "sha256": "99292fc65b1416433c73754bd2133c24f100c4da791e825377abb6756eeb69ae",
+      "valid": true
+    },
+    {
+      "id": "string-escapes",
+      "value": {
+        "s": "quote \" backslash \\ slash / tab \t nl \n cr \r bs \b ff \f"
+      },
+      "canonical": "{\"s\":\"quote \\\" backslash \\\\ slash / tab \\t nl \\n cr \\r bs \\b ff \\f\"}",
+      "sha256": "d4a3751ae862a7860797bf2175bfc7d7b4eae974c3453cc90279529e3d672373",
+      "valid": true
+    },
+    {
+      "id": "control-chars",
+      "value": {
+        "s": "\u0000\u0001\u001f\u007f"
+      },
+      "canonical": "{\"s\":\"\\u0000\\u0001\\u001f\u007f\"}",
+      "sha256": "5e4e783dcdc3498e5b1352bee46a94b8f06fff40d456c46f950d40765d7b79ba",
+      "valid": true
+    },
+    {
+      "id": "unicode-raw",
+      "value": {
+        "s": "caf\u00e9 \u65e5\u672c\u8a9e \ud83d\ude00"
+      },
+      "canonical": "{\"s\":\"caf\u00e9 \u65e5\u672c\u8a9e \ud83d\ude00\"}",
+      "sha256": "5a428b65a16281adeef09d2a87f36adbc7ada9ed4003b7c9137eec9d309ca587",
+      "valid": true
+    },
+    {
+      "id": "line-separators",
+      "value": {
+        "s": "a\u2028b\u2029c <tag> & done"
+      },
+      "canonical": "{\"s\":\"a\u2028b\u2029c <tag> & done\"}",
+      "sha256": "64a95f49016b82604cac664acfa0cfb1246372093fbedfcc5d0ff939c301957e",
+      "valid": true
+    },
+    {
+      "id": "key-order-code-point",
+      "value": {
+        "\ud83d\ude00": 1,
+        "\uffee": 2,
+        "z": 3,
+        "\u00e9": 4,
+        "Z": 5
+      },
+      "canonical": "{\"Z\":5,\"z\":3,\"\u00e9\":4,\"\uffee\":2,\"\ud83d\ude00\":1}",
+      "sha256": "e51e2fabda9b58c7e243d986e047b6dbd02e81817b2162e2abc1b62f108ca22d",
+      "valid": true
+    },
+    {
+      "id": "integers",
+      "value": {
+        "neg": -5,
+        "zero": 0,
+        "max": 9007199254740991,
+        "min": -9007199254740991
+      },
+      "canonical": "{\"max\":9007199254740991,\"min\":-9007199254740991,\"neg\":-5,\"zero\":0}",
+      "sha256": "ad7be264ab12ac63f507b7b1a534ec3afb487bd697246b16da8bc7446098e278",
+      "valid": true
+    },
+    {
+      "id": "booleans-null-arrays",
+      "value": {
+        "t": true,
+        "f": false,
+        "n": null,
+        "arr": [
+          {
+            "y": 1,
+            "x": 2
+          },
+          []
+        ]
+      },
+      "canonical": "{\"arr\":[{\"x\":2,\"y\":1},[]],\"f\":false,\"n\":null,\"t\":true}",
+      "sha256": "8165d1483be95da6e7ac637f166df3fa5b5915e5ba3d034b4d2caf8974e09cf4",
+      "valid": true
+    },
+    {
+      "id": "float",
+      "json_text": "{\"a\":1.5}",
+      "valid": false
+    },
+    {
+      "id": "float-integral",
+      "json_text": "{\"a\":1.0}",
+      "valid": false
+    },
+    {
+      "id": "exponent",
+      "json_text": "{\"a\":1e2}",
+      "valid": false
+    },
+    {
+      "id": "too-large",
+      "json_text": "{\"a\":9007199254740992}",
+      "valid": false
+    },
+    {
+      "id": "duplicate-key",
+      "json_text": "{\"a\":1,\"a\":2}",
+      "valid": false
+    }
+  ]
+}

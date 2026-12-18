@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:enroll-request",
+  "title": "Enrolment request (agent to platform, body of POST /agent/v1/enroll)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["token", "public_key", "machine_id", "agent_version", "protocol"],
+  "properties": {
+    "token": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+    "public_key": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"},
+    "machine_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "agent_version": {"type": "string", "maxLength": 64, "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]{1,32})?$"},
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "max": {"type": "integer", "minimum": 1, "maximum": 65535}
+      }
+    }
+  }
+}

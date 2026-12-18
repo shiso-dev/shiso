@@ -1,0 +1,3 @@
+86b780d023dfe227ff3962843f4f696b208511731eb89fbd2df0b86dc49cae31  agent/internal/taskrun/vector_test.go
+037f9b9e5b95f6ab1c3d478a7c363f14f9ca7312bf33ec05ab793de2b8e58cf6  platform/tests/test_startup_strictness.py
+8761bc5d0cb9ed817f594d4fd72b118ffaf54d2a4b1ec273ba4be214771aca8b  platform/tests/test_task_type_vector.py

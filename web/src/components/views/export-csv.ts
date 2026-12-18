@@ -1,0 +1,44 @@
+import { ApiError, endSessionOn } from "../../api/client";
+
+export async function exportCSV(model: string, params: URLSearchParams) {
+  const query = new URLSearchParams(params);
+  for (const key of [...query.keys()]) {
+    if (
+      ["cursor", "start", "expanded"].includes(key) ||
+      key.startsWith("group_cursor.") ||
+      key.startsWith("group_start.")
+    )
+      query.delete(key);
+  }
+  const response = await fetch(
+    `/api/v1/exports/${encodeURIComponent(model)}?${query}`,
+    {
+      credentials: "same-origin",
+      mode: "same-origin",
+    },
+  );
+  await endSessionOn(response);
+  if (!response.ok)
+    throw new ApiError(
+      response.status,
+      await response.json().catch(() => null),
+    );
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download =
+      response.headers
+        .get("Content-Disposition")
+        ?.match(/filename="([^"]+)"/)?.[1] ?? "export.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+  return response.headers.get("X-Export-Truncated") === "true"
+    ? "Export limited to 10,000 rows. Narrow the list to export more."
+    : "CSV export downloaded.";
+}

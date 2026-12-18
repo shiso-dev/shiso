@@ -1,0 +1,15 @@
+<odoo>
+  <!-- An administrator sees everything, anyone else what their grants reach. -->
+  <record id="tenancy_environment_rule_user" model="ir.rule">
+    <field name="name">Environments: what a person's grants reach</field>
+    <field name="model_id" ref="base.model_tenancy_environment"/>
+    <field name="domain_force">[('id', 'in', environment_ids)]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="tenancy_environment_rule_administrator" model="ir.rule">
+    <field name="name">Environments: administrators see all</field>
+    <field name="model_id" ref="base.model_tenancy_environment"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

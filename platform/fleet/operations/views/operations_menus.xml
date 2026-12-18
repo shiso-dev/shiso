@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <menuitem id="menu_operations" name="Operations" sequence="30" web_icon="activity"/>
+  <menuitem id="operations_operation_menu" name="Operations" parent="menu_operations"
+            action="operations_operation_action" sequence="10"/>
+</odoo>

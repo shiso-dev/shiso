@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Discovery sits under Servers (decision 0127). The resource list has no item: resources
+       live in server workspaces (decision 0110). -->
+  <menuitem id="discovery_candidate_menu" name="Discovery" parent="fleet.menu_servers"
+            action="discovery_candidate_action" sequence="20"/>
+</odoo>

@@ -1,0 +1,21 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load trusted_browsers %}
+{% block head_title %}Two-step sign-in{% endblock %}
+{% block content %}
+<h1>Two-step sign-in</h1>
+{% if authenticators.totp %}<p>Your authenticator app is active.</p>
+<a class="btn" href="{% url 'mfa_view_recovery_codes' %}">View recovery codes</a>
+<a class="btn btn-secondary" href="{% url 'mfa_deactivate_totp' %}">Deactivate authenticator app</a>
+{% trusted_browser_rows as browsers %}
+{% trusted_browser_days as days %}
+<h2>Trusted browsers</h2>
+<p>Browsers you trusted at the code step skip the code for {{ days }} days.</p>
+{% if browsers %}<ul>{% for b in browsers %}
+<li>{{ b.label }}{% if b.current %} (This browser){% endif %}: trusted {{ b.created_at|date:"j M Y" }}, last used {{ b.last_used_at|date:"j M Y" }}
+<form method="post" action="{% url 'forget-trusted-one' b.id %}" style="display:inline">{% csrf_token %}<button class="btn btn-secondary" type="submit">Forget</button></form></li>{% endfor %}</ul>
+<form method="post" action="{% url 'forget-trusted' %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Forget all</button></form>
+{% else %}<p>No trusted browsers. Tick Trust this browser when you enter your code to skip it on this browser.</p>{% endif %}
+{% else %}<p>Add an authenticator app to protect your account.</p>
+<a class="btn" href="{% url 'mfa_activate_totp' %}">Set up two-step sign-in</a>{% endif %}
+<a class="btn btn-secondary" href="/">Open SHISO</a>
+{% endblock %}

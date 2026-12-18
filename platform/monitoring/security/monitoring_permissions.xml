@@ -1,0 +1,20 @@
+<odoo>
+  <!-- What monitoring reads (decision 0170). `view_logs` moved here from base, with its stored
+       grants; `receive_alerts` is new and hidden from the role form until alerts exist (0148). -->
+  <record id="shiso_permission_view_logs" model="shiso.permission">
+    <field name="key">view_logs</field>
+    <field name="name">View logs</field>
+    <field name="group" ref="base.shiso_permission_group_projects"/>
+    <field name="help">Read logs from environments, servers and operations.</field>
+    <field name="levels" eval="['assigned', 'sanitized', 'all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+  <record id="shiso_permission_receive_alerts" model="shiso.permission">
+    <field name="key">receive_alerts</field>
+    <field name="name">Receive alerts</field>
+    <field name="group" ref="base.shiso_permission_group_projects"/>
+    <field name="help">Be told when an environment or server in scope has an incident.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+    <field name="shown" eval="False"/>
+  </record>
+</odoo>

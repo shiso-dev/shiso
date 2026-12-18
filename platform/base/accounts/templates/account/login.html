@@ -1,0 +1,7 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Sign in{% endblock %}
+{% block content %}
+<h1>Sign in to SHISO</h1>
+{% for line in signin_extras %}<p>{{ line }}</p>{% endfor %}
+<form method="post" action="{% url 'account_login' %}">{% csrf_token %}{% include "accounts/fields.html" %}{{ redirect_field }}<button class="btn" type="submit">Sign in</button></form>
+{% endblock %}

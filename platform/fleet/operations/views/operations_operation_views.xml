@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Operations: what staff request, approve and follow; the client status page trims the same
+     declaration (0083, 0161 point 25). -->
+<odoo>
+  <record id="operations_operation_view_card" model="ir.ui.view">
+    <field name="name">operations.card</field>
+    <field name="model">operations.Operation</field>
+    <field name="arch" type="xml">
+      <card title="summary" statuses="status" status_label="Status" time="created_at"
+            time_label="Requested" icon="list-checks"/>
+    </field>
+  </record>
+
+  <record id="operations_operation_view_list" model="ir.ui.view">
+    <field name="name">operations.list</field>
+    <field name="model">operations.Operation</field>
+    <field name="arch" type="xml">
+      <list name="operations.list" string="Operations">
+        <field name="summary" string="Operation"/>
+        <field name="status" string="Status" widget="status" ordering="state"/>
+        <field name="targets" string="Applies to" widget="reference"/>
+        <field name="created_at" string="Requested" widget="time" ordering="created_at"/>
+        <field name="requester" string="Requested by" widget="person"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="operations_operation_view_form" model="ir.ui.view">
+    <field name="name">operations.form</field>
+    <field name="model">operations.Operation</field>
+    <field name="arch" type="xml">
+      <form name="operations.form" string="Operation" title="title">
+        <header>
+          <button name="delete" string="Delete"/>
+          <button name="approve" string="Approve operation" class="btn-primary"
+                  invisible="[('state', 'not in', ['waiting_for_approval', 'queued'])]"/>
+          <button name="reject" string="Reject"
+                  invisible="[('state', '!=', 'waiting_for_approval')]"/>
+          <button name="revise" string="Revise" invisible="[('can_revise', '=', False)]"/>
+          <button name="cancel" string="Cancel operation" invisible="[('can_cancel', '=', False)]"/>
+          <button name="fail" string="Close as failed"
+                  invisible="[('state', '!=', 'needs_attention')]"/>
+          <button name="retry" string="Retry"
+                  invisible="[('state', '!=', 'needs_attention')]"/>
+          <field name="status" readonly="1" string="Progress" widget="statusbar"
+                 statusbar_visible="Requested Approval Running Finished"/>
+        </header>
+        <group name="details" string="Operation">
+          <field name="targets" readonly="1" string="Applies to" widget="reference"/>
+          <field name="requester" readonly="1" string="Requested by" widget="person"/>
+          <field name="created_at" readonly="1" string="Requested" widget="time"/>
+          <field name="updated_at" readonly="1" string="Updated" widget="time"/>
+          <field name="rejection_reason" readonly="1" string="Rejection reason"
+                 invisible="[('rejection_reason', '=', '')]"/>
+          <field name="blocked_resources" readonly="1" string="Blocked resources"
+                 widget="blocked_resources"
+                 invisible="[('has_blocked_resources', '=', False)]"/>
+        </group>
+        <notebook>
+          <page name="steps_tab" string="Steps">
+            <field name="steps" readonly="1" string="Steps" widget="timeline"/>
+          </page>
+          <page name="plan" string="Plan">
+            <field name="latest_plan" readonly="1" string="Latest plan" widget="json"/>
+          </page>
+          <page name="approvals_tab" string="Approvals">
+            <field name="approvals" readonly="1" string="Approvals" widget="timeline"/>
+          </page>
+          <page name="technical" string="Technical details">
+            <field name="result" readonly="1" string="Result" widget="json"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="operations_operation_view_search" model="ir.ui.view">
+    <field name="name">operations.filters</field>
+    <field name="model">operations.Operation</field>
+    <field name="arch" type="xml">
+      <search name="operations.filters">
+        <field name="targets"/>
+        <filter name="status" string="Status" context="{'group_by': 'status'}"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="action_type" string="Operation type" context="{'group_by': 'action_type'}"/>
+        <filter name="action_version" string="Version" context="{'group_by': 'action_version'}"/>
+        <filter name="created_at" string="Requested" context="{'group_by': 'created_at'}"/>
+        <filter name="updated_at" string="Updated" context="{'group_by': 'updated_at'}"/>
+        <filter name="queued" string="Queued"
+                domain="[('state', 'in', ['requested', 'planning', 'queued'])]"/>
+        <filter name="running" string="Running"
+                domain="[('state', 'in', ['running', 'verifying'])]"/>
+        <filter name="waiting_for_approval" string="Waiting for approval"
+                domain="[('state', 'in', ['waiting_for_approval'])]"/>
+        <filter name="rejected" string="Rejected" domain="[('state', 'in', ['rejected'])]"/>
+        <filter name="needs_attention" string="Needs attention"
+                domain="[('state', 'in', ['needs_attention'])]"/>
+        <filter name="failed" string="Failed" domain="[('state', 'in', ['failed'])]"/>
+        <filter name="canceled" string="Cancelled" domain="[('state', 'in', ['canceled'])]"/>
+        <filter name="succeeded" string="Succeeded" domain="[('state', 'in', ['succeeded'])]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="operations_operation_action" model="ir.actions.act_window">
+    <field name="name">Operations</field>
+    <field name="res_model">operations.Operation</field>
+    <field name="path">/operations</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

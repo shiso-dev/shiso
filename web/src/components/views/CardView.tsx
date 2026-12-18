@@ -1,0 +1,135 @@
+import { Link } from "@tanstack/react-router";
+import { Status, text, Time } from "./Fields";
+import type { CollectionProps } from "./CollectionView";
+import { Icon } from "./Icon";
+import { EmptyState } from "./EmptyState";
+import styles from "./Layouts.module.css";
+
+const words: Record<string, string> = {
+  fresh: "Up to date",
+  stale: "Out of date",
+  offline: "Offline",
+  unknown: "Not checked yet",
+  pending: "Waiting to enrol",
+  enrolled: "Enrolled",
+  revoked: "Revoked",
+};
+const icons: Record<string, string> = {
+  fresh: "check",
+  stale: "clock",
+  offline: "cross",
+  unknown: "unknown",
+  pending: "clock",
+  enrolled: "check",
+  revoked: "cross",
+};
+const COMPACT_OVER = 8;
+function statusIcons(statuses: string[]) {
+  // More than COMPACT_OVER entries: one icon per distinct status with its count.
+  const compact = statuses.length > COMPACT_OVER;
+  const counts = new Map<string, number>();
+  for (const s of statuses) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const entries: [string, number | null][] = compact
+    ? [...counts]
+    : statuses.map((s) => [s, null]);
+  return entries.map(([status, count], index) => {
+    const word = words[status] ?? status;
+    const label = count === null ? word : `${count} ${word.toLowerCase()}`;
+    return (
+      <span key={index} className={styles.dotGroup} data-status={status}>
+        <span
+          className={styles.statusIcon}
+          role="img"
+          aria-label={label}
+          title={label}
+        >
+          <Icon name={icons[status] ?? "unknown"} />
+        </span>
+        {count !== null && <span aria-hidden="true">{count}</span>}
+        {/* a lone icon also shows its word, so colour is never the only cue */}
+        {statuses.length === 1 && <span aria-hidden="true">{word}</span>}
+      </span>
+    );
+  });
+}
+export default function CardView({
+  rows,
+  card,
+  open,
+  prefetch,
+  node,
+  route,
+  filtered,
+}: CollectionProps) {
+  if (!card) return null;
+  return rows.length ? (
+    <ul className={styles.cards} aria-label={node.label} data-grid="cards">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <Link
+            to={`${route}/${row.id}`}
+            onPointerEnter={() => prefetch(row)}
+            onFocus={() => prefetch(row)}
+            onClick={(event) => {
+              if (
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.shiftKey &&
+                event.button === 0
+              ) {
+                event.preventDefault();
+                open(row, event.detail !== 0);
+              }
+            }}
+          >
+            <span className={styles.cardHead}>
+              {card.icon && (
+                <span className={styles.cardIcon}>
+                  <Icon name={card.icon} />
+                </span>
+              )}
+              <strong>{text(row[card.title])}</strong>
+            </span>
+            {card.secondary && <small>{text(row[card.secondary])}</small>}
+            {card.statuses && !!row[card.statuses] && (
+              <span
+                className={styles.dots}
+                aria-label={card.status_label ?? "Status"}
+              >
+                {Array.isArray(row[card.statuses]) ? (
+                  statusIcons(row[card.statuses] as string[])
+                ) : (
+                  <Status
+                    value={
+                      words[text(row[card.statuses])] ??
+                      text(row[card.statuses])
+                    }
+                  />
+                )}
+              </span>
+            )}
+            {card.time && (
+              <small>
+                {card.time_label}: <Time value={row[card.time]} />
+              </small>
+            )}
+            {card.count && (
+              <span className={styles.cardCount}>
+                {text(row[card.count])}{" "}
+                {(Number(row[card.count]) === 1
+                  ? (card.count_label_singular ?? card.count_label)
+                  : card.count_label
+                ).toLowerCase()}
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <EmptyState match={filtered}>
+      No {node.label.toLowerCase()}
+      {filtered ? " match these filters." : " yet."}
+    </EmptyState>
+  );
+}

@@ -1,0 +1,7 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_client_everyone,Clients: everyone signed in reads,base.model_tenancy_client,,,1,0,0,0
+access_client_administrator,Clients: administrators write,base.model_tenancy_client,administrator,,1,1,1,1
+access_project_everyone,Projects: everyone signed in reads,base.model_tenancy_project,,,1,0,0,0
+access_project_administrator,Projects: administrators write,base.model_tenancy_project,administrator,,1,1,1,1
+access_environment_everyone,Environments: everyone signed in reads,base.model_tenancy_environment,,,1,0,0,0
+access_environment_administrator,Environments: administrators write,base.model_tenancy_environment,administrator,,1,1,1,1

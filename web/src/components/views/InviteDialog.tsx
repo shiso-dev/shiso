@@ -1,0 +1,113 @@
+import { useRef, useState } from "react";
+import { Button } from "../ui/Button";
+import { writeJSON } from "../../api/client";
+import { reportError } from "../../lib/error-routing";
+import { useServices } from "../../lib/services";
+import type { ModelConfig, RecordData } from "../../lib/view-types";
+import { FieldGroup, FieldRow } from "./FieldInput";
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogShell,
+} from "./DialogFrame";
+import { text } from "./Fields";
+import { recordPath } from "../../api/model-path";
+
+/** Send invitation: issues the person's sign-up link. The link exists only in this dialog's
+ * state: it is shown once, never put in the query cache, and gone when the dialog closes. */
+export default function InviteDialog({
+  config,
+  record,
+  again,
+  close,
+}: {
+  config: ModelConfig;
+  record: RecordData;
+  again: boolean;
+  close: () => void;
+}) {
+  const { queryClient, startData } = useServices();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [link, setLink] = useState("");
+  const [copied, setCopied] = useState(false);
+  async function issue() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const result = await writeJSON<{ activation_url: string }>(
+        recordPath(config.endpoint, record.id, "send_invitation"),
+        "POST",
+        startData.csrf_token,
+      );
+      setLink(result.activation_url);
+      await queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "views",
+      });
+    } catch (failure) {
+      reportError(failure);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  const name = text(record.display_name);
+  return (
+    <DialogShell dismissable={!pending} close={close}>
+      <DialogHeader
+        title={again ? "Send invitation again" : "Send invitation"}
+        close={close}
+        disabled={pending}
+      />
+      <DialogBody>
+        {link ? (
+          <>
+            <p>
+              Send this link to {name}. It is shown only now; after you close
+              this window it cannot be shown again.
+            </p>
+            <FieldGroup>
+              <FieldRow label="Invitation link" htmlFor="invite-link">
+                <input
+                  id="invite-link"
+                  readOnly
+                  value={link}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </FieldRow>
+            </FieldGroup>
+          </>
+        ) : (
+          <p>
+            {again
+              ? `This makes a new link for ${name}. The link sent before stops working.`
+              : `This makes a link ${name} uses to set a password and sign in.`}
+          </p>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        {link ? (
+          <Button
+            kind="primary"
+            onPress={() => {
+              void navigator.clipboard.writeText(link).then(() => {
+                setCopied(true);
+              });
+            }}
+          >
+            {copied ? "Copied" : "Copy link"}
+          </Button>
+        ) : (
+          <Button kind="primary" loading={pending} onPress={() => void issue()}>
+            Create link
+          </Button>
+        )}
+        <Button onPress={close} isDisabled={pending}>
+          {link ? "Done" : "Cancel"}
+        </Button>
+      </DialogFooter>
+    </DialogShell>
+  );
+}

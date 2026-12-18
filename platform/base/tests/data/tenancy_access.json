@@ -1,0 +1,292 @@
+{
+ "administrator": {
+  "tenancy.Client": {
+   "allows": {
+    "create": null,
+    "delete": "This client still has 2 projects. Delete or move them first.",
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 409,
+    "detail": 200,
+    "edit": 200,
+    "list": 200
+   },
+   "visible": [
+    "A",
+    "B"
+   ]
+  },
+  "tenancy.Environment": {
+   "allows": {
+    "create": null,
+    "delete": null,
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 204,
+    "detail": 200,
+    "edit": 200,
+    "list": 200
+   },
+   "visible": [
+    "A1-prod",
+    "A1-stg",
+    "A2-stg",
+    "B1-prod",
+    "B1-stg"
+   ]
+  },
+  "tenancy.Project": {
+   "allows": {
+    "create": null,
+    "delete": "This project still has 2 environments. Delete or move them first.",
+    "edit": null,
+    "read": null
+   },
+   "http": {
+    "create": 400,
+    "delete": 409,
+    "detail": 200,
+    "edit": 200,
+    "list": 200
+   },
+   "visible": [
+    "A1",
+    "A2",
+    "B1"
+   ]
+  }
+ },
+ "developer": {
+  "tenancy.Client": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A"
+   ]
+  },
+  "tenancy.Environment": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1-prod",
+    "A1-stg",
+    "A2-stg"
+   ]
+  },
+  "tenancy.Project": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1",
+    "A2"
+   ]
+  }
+ },
+ "functional_consultant": {
+  "tenancy.Client": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A"
+   ]
+  },
+  "tenancy.Environment": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1-prod",
+    "A1-stg",
+    "A2-stg"
+   ]
+  },
+  "tenancy.Project": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1",
+    "A2"
+   ]
+  }
+ },
+ "nobody": {
+  "tenancy.Client": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 404,
+    "detail": 404,
+    "edit": 404,
+    "list": 200
+   },
+   "visible": []
+  },
+  "tenancy.Environment": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 404,
+    "detail": 404,
+    "edit": 404,
+    "list": 200
+   },
+   "visible": []
+  },
+  "tenancy.Project": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 404,
+    "detail": 404,
+    "edit": 404,
+    "list": 200
+   },
+   "visible": []
+  }
+ },
+ "service_account": {
+  "tenancy.Client": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A"
+   ]
+  },
+  "tenancy.Environment": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1-prod",
+    "A1-stg",
+    "A2-stg"
+   ]
+  },
+  "tenancy.Project": {
+   "allows": {
+    "create": "Only an administrator can make this change.",
+    "delete": "Only an administrator can make this change.",
+    "edit": "Only an administrator can make this change.",
+    "read": null
+   },
+   "http": {
+    "create": 403,
+    "delete": 403,
+    "detail": 200,
+    "edit": 403,
+    "list": 200
+   },
+   "visible": [
+    "A1",
+    "A2"
+   ]
+  }
+ }
+}

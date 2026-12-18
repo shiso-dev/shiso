@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Adds a line to the client form; `invisible` is a domain, as everywhere. -->
+  <record id="tenancy_client_view_form_inherit_my_addon" model="ir.ui.view">
+    <field name="name">clients.form.my_addon</field>
+    <field name="model">tenancy.Client</field>
+    <field name="inherit_id" ref="base.tenancy_client_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//group[@name='contact']" position="inside">
+        <field name="project_count" string="Projects" readonly="1" invisible="[('project_count', '=', 0)]"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

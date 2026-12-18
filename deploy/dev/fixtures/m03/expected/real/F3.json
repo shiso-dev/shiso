@@ -1,0 +1,19 @@
+{
+  "fixture": "F3", "mode": "real", "host": "debian", "engine": "the dind sidecar, reached through the host's /var/run/docker.sock",
+  "proves": "Compose identity, Traefik routes, version and edition from the image name and not from ODOO_VERSION=19.0",
+  "runtime": {
+    "kind": "compose", "project": "shop", "service": "odoo", "identity": "host-debian/shop/odoo",
+    "image": "odoo-18-enterprise:latest", "state": "running",
+    "version": "18", "version_source": "image_name", "edition": "enterprise", "edition_source": "image_name",
+    "misleading_env": "ODOO_VERSION=19.0", "env_secret_keys_present": "DB_PASSWORD",
+    "mount": "/srv/m03/shop/odoo.conf:/etc/odoo/odoo.conf:ro",
+    "config_path_in_container": "/etc/odoo/odoo.conf", "config_path_on_host": "/srv/m03/shop/odoo.conf",
+    "db_host": "db", "db_user": "shop", "db_name": "shop", "http_port": "8069"
+  },
+  "database_service": {"service": "db", "image": "postgres:16", "identity": "host-debian/shop/db"},
+  "route": {
+    "proxy_kind": "traefik", "router": "shop", "rule": "Host(`shop.example.test`)", "entrypoints": "websecure",
+    "cert_resolver": "letsencrypt", "service_port": "8069", "server_name": "shop.example.test"
+  },
+  "databases": "shop", "databases_label": "unverified"
+}

@@ -1,0 +1,168 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_api_denied" model="audit.AuditEventType">
+      <field name="action">api.denied</field>
+      <field name="detail_keys" eval="['method']"/>
+    </record>
+    <record id="audit_auditeventtype_api_token_issued" model="audit.AuditEventType">
+      <field name="action">api_token.issued</field>
+      <field name="detail_keys" eval="['expires_at', 'prefix', 'service_account_id']"/>
+    </record>
+    <record id="audit_auditeventtype_api_token_revoked" model="audit.AuditEventType">
+      <field name="action">api_token.revoked</field>
+      <field name="detail_keys" eval="['prefix', 'service_account_id']"/>
+    </record>
+    <record id="audit_auditeventtype_client_created" model="audit.AuditEventType">
+      <field name="action">client.created</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_client_updated" model="audit.AuditEventType">
+      <field name="action">client.updated</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_grant_created" model="audit.AuditEventType">
+      <field name="action">grant.created</field>
+      <field name="detail_keys" eval="['role', 'scope_id', 'scope_type', 'user_id']"/>
+    </record>
+    <record id="audit_auditeventtype_grant_revoked" model="audit.AuditEventType">
+      <field name="action">grant.revoked</field>
+      <field name="detail_keys" eval="['role', 'scope_id', 'scope_type', 'user_id']"/>
+    </record>
+    <record id="audit_auditeventtype_invitation_created" model="audit.AuditEventType">
+      <field name="action">invitation.created</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_list_exported" model="audit.AuditEventType">
+      <field name="action">list.exported</field>
+      <field name="detail_keys" eval="['columns', 'filters', 'model', 'row_count', 'truncated']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_added" model="audit.AuditEventType">
+      <field name="action">mfa.added</field>
+      <field name="detail_keys" eval="['type']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_failed" model="audit.AuditEventType">
+      <field name="action">mfa.failed</field>
+      <field name="detail_keys" eval="['type']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_removed" model="audit.AuditEventType">
+      <field name="action">mfa.removed</field>
+      <field name="detail_keys" eval="['type']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_reset" model="audit.AuditEventType">
+      <field name="action">mfa.reset</field>
+      <field name="detail_keys" eval="['type']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_trust_forgotten" model="audit.AuditEventType">
+      <field name="action">mfa.trust_forgotten</field>
+      <field name="detail_keys" eval="['label']"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_used" model="audit.AuditEventType">
+      <field name="action">mfa.used</field>
+      <field name="detail_keys" eval="['type']"/>
+    </record>
+    <record id="audit_auditeventtype_module_apply_failed" model="audit.AuditEventType">
+      <field name="action">module.apply_failed</field>
+      <field name="detail_keys" eval="['backup', 'modules', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_module_applied" model="audit.AuditEventType">
+      <field name="action">module.applied</field>
+      <field name="detail_keys" eval="['backup', 'modules']"/>
+    </record>
+    <record id="audit_auditeventtype_module_change_cancelled" model="audit.AuditEventType">
+      <field name="action">module.change_cancelled</field>
+      <field name="detail_keys" eval="['modules']"/>
+    </record>
+    <record id="audit_auditeventtype_module_delete_requested" model="audit.AuditEventType">
+      <field name="action">module.delete_requested</field>
+      <field name="detail_keys" eval="['tables']"/>
+    </record>
+    <record id="audit_auditeventtype_module_disable_requested" model="audit.AuditEventType">
+      <field name="action">module.disable_requested</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_module_install_requested" model="audit.AuditEventType">
+      <field name="action">module.install_requested</field>
+      <field name="detail_keys" eval="['modules']"/>
+    </record>
+    <record id="audit_auditeventtype_person_created" model="audit.AuditEventType">
+      <field name="action">person.created</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_deactivated" model="audit.AuditEventType">
+      <field name="action">person.deactivated</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_permission_changed" model="audit.AuditEventType">
+      <field name="action">person.permission_changed</field>
+      <field name="detail_keys" eval="['capability', 'level_after', 'level_before', 'username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_reactivated" model="audit.AuditEventType">
+      <field name="action">person.reactivated</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_updated" model="audit.AuditEventType">
+      <field name="action">person.updated</field>
+      <field name="detail_keys" eval="['changed', 'previous_username', 'username']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_account_tokens_pruned" model="audit.AuditEventType">
+      <field name="action">retention.account_tokens_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_api_tokens_pruned" model="audit.AuditEventType">
+      <field name="action">retention.api_tokens_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_server_errors_pruned" model="audit.AuditEventType">
+      <field name="action">retention.server_errors_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_audit_events_pruned" model="audit.AuditEventType">
+      <field name="action">retention.audit_events_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
+    <record id="audit_auditeventtype_role_capability_changed" model="audit.AuditEventType">
+      <field name="action">role.capability_changed</field>
+      <field name="detail_keys" eval="['capability', 'level_after', 'level_before', 'role']"/>
+    </record>
+    <record id="audit_auditeventtype_saved_filter_changed" model="audit.AuditEventType">
+      <field name="action">saved_filter.changed</field>
+      <field name="detail_keys" eval="['model', 'name']"/>
+    </record>
+    <record id="audit_auditeventtype_saved_filter_created" model="audit.AuditEventType">
+      <field name="action">saved_filter.created</field>
+      <field name="detail_keys" eval="['model', 'name']"/>
+    </record>
+    <record id="audit_auditeventtype_saved_filter_deleted" model="audit.AuditEventType">
+      <field name="action">saved_filter.deleted</field>
+      <field name="detail_keys" eval="['model', 'name']"/>
+    </record>
+    <record id="audit_auditeventtype_service_account_created" model="audit.AuditEventType">
+      <field name="action">service_account.created</field>
+      <field name="detail_keys" eval="['owner_id', 'username']"/>
+    </record>
+    <record id="audit_auditeventtype_service_account_deactivated" model="audit.AuditEventType">
+      <field name="action">service_account.deactivated</field>
+      <field name="detail_keys" eval="['owner_id', 'username']"/>
+    </record>
+    <record id="audit_auditeventtype_session_idle_expired" model="audit.AuditEventType">
+      <field name="action">session.idle_expired</field>
+      <field name="detail_keys" eval="['limit_seconds']"/>
+    </record>
+    <record id="audit_auditeventtype_session_max_expired" model="audit.AuditEventType">
+      <field name="action">session.max_expired</field>
+      <field name="detail_keys" eval="['limit_seconds']"/>
+    </record>
+    <record id="audit_auditeventtype_session_limits_changed" model="audit.AuditEventType">
+      <field name="action">session_limits.changed</field>
+      <field name="detail_keys" eval="['idle_minutes_after', 'idle_minutes_before', 'max_hours_after', 'max_hours_before']"/>
+    </record>
+    <record id="audit_auditeventtype_setting_changed" model="audit.AuditEventType">
+      <field name="action">setting.changed</field>
+      <field name="detail_keys" eval="['key', 'new', 'old']"/>
+    </record>
+    <record id="audit_auditeventtype_setup_admin_created" model="audit.AuditEventType">
+      <field name="action">setup_admin.created</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+  </data>
+</odoo>

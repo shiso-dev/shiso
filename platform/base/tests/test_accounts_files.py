@@ -1,0 +1,155 @@
+"""`base.accounts` and saved filters on files (MOD2 part 2a, decision 0161).
+
+(a) screens, menu and access equal the snapshots taken from the Python declarations, apart from
+the rename map and the approved message changes; (b) the files exist and the Python way is gone.
+"""
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from base.accounts import action_reasons as reasons
+from base.tests.access_snapshot import people
+from base.tests.accounts_snapshot import (
+    ACCESS_FILE,
+    MENU_FILE,
+    RENAMES_FILE,
+    VIEWS_FILE,
+    access_snapshot,
+    views_snapshot,
+)
+from base.tests.authority_helpers import world as world  # noqa: F401
+from base.tests.invitations_grants_helpers import api_as
+from base.tests.tenancy_snapshot import (
+    SERVERS_RENAMES,
+    dump,
+    entries,
+    renamed,
+    renamed_menu,
+    without_added_items,
+)
+from base.view_engine import access
+from base.view_engine.registry import declarations
+
+WRITE = bool(os.environ.get("SHISO_WRITE_SNAPSHOT"))
+RENAMES = json.loads(RENAMES_FILE.read_text(encoding="utf-8"))
+
+
+def _lists(node: Any) -> Any:
+    if isinstance(node, list):
+        yield node
+    for child in (
+        node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+    ):
+        yield from _lists(child)
+
+
+def test_the_views_equal_the_snapshot_after_the_rename_map():
+    old = json.loads(VIEWS_FILE.read_text(encoding="utf-8"))
+    expected, used = renamed(old, RENAMES)
+    # `verbs` is now read from the model API, which also has two person actions no button names.
+    expected["accounts.User"]["verbs"] += ["set_permission", "clear_permission"]
+    # The Archived search filter (the `is_archived` convention) is newer than the snapshot.
+    expected["accounts.User"]["filters"]["children"].append(
+        {
+            "_type": "Filter",
+            "domain": [["is_archived", "=", True]],
+            "key": "archived",
+            "label": "Archived",
+            "groups": "",
+            "visible": None,
+        }
+    )
+    # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "view_logs" in keys and "approve_prod_change" in keys:
+            logs = children.pop(keys.index("view_logs"))
+            children.insert([c.get("key") for c in children].index("approve_prod_change") + 1, logs)
+    assert dump(views_snapshot(declarations())) == dump(expected)
+    assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
+    accounts = Path(__file__).resolve().parents[1] / "accounts"
+    assert not (accounts / "views_ui.py").exists()
+    assert {p.name for p in (accounts / "views").glob("*.xml")} == {
+        "accounts_user_views.xml",
+        "accounts_role_views.xml",
+        "accounts_menus.xml",
+    }
+
+
+@pytest.mark.django_db
+def test_the_menu_equals_the_snapshot_after_the_rename_map_for_every_person(world):  # noqa: F811
+    old = json.loads(MENU_FILE.read_text(encoding="utf-8"))
+    expected, used = renamed_menu(old, RENAMES)
+    expected, _ = renamed_menu(expected, SERVERS_RENAMES)  # Servers moved in part 2c-views
+    trees = {
+        name: api_as(user).get("/api/v1/navigation?version=2").json()
+        for name, user in people(world).items()
+    }
+    assert dump(without_added_items(trees)) == dump(without_added_items(expected))
+    assert used == entries(RENAMES)[1]
+
+
+def test_the_settings_menu_is_xml_and_navigation_py_is_gone():
+    accounts = Path(__file__).resolve().parents[1] / "accounts"
+    assert not (accounts / "navigation.py").exists()
+    assert (accounts / "views" / "accounts_menus.xml").is_file()
+
+
+def test_invitations_and_service_accounts_are_proxy_models_with_their_own_rows():
+    from base.accounts.models import AccountToken, Invitation, ServiceAccount, User
+
+    # an invitation is a pending token (decision 0164, point 6), a service account a person row
+    for proxy, key, table in (
+        (Invitation, "invitation", AccountToken),
+        (ServiceAccount, "serviceaccount", User),
+    ):
+        assert proxy._meta.proxy and proxy._meta.concrete_model is table
+        model = f"accounts.{proxy.__name__}"
+        assert access.model_ids()[f"base.model_accounts_{key}"] == model
+        assert access.load().rows.get(model), f"no access row for {model}"
+
+
+def test_admin_only_is_gone_from_base_accounts():
+    accounts = Path(__file__).resolve().parents[1] / "accounts"
+    found = [p.name for p in accounts.glob("*.py") if "admin_only" in p.read_text("utf-8")]
+    assert not found
+
+
+# The differences: these models answered `read` with None because the gate refused first; the
+# table now answers it, with the text the gate gives (the route statuses are the same). A service
+# account's edit and delete were "read only" for everyone; the table now answers a non-administrator
+# first, with the administrator text (an administrator still gets "read only").
+ADMIN_ONLY_READ = (
+    "accounts.User",
+    "accounts.Grant",
+    "accounts.Invitation",
+    "accounts.Role",
+    "accounts.ServiceAccount",
+    "accounts.ApiToken",
+)
+
+
+def after_the_files(old: dict[str, Any]) -> dict[str, Any]:
+    new: dict[str, Any] = json.loads(json.dumps(old))
+    for person, models in new.items():
+        for model in ADMIN_ONLY_READ if person != "administrator" else ():
+            assert models[model]["allows"]["read"] is None
+            models[model]["allows"]["read"] = reasons.ADMINISTRATOR
+        if person != "administrator":
+            for operation in ("edit", "delete"):
+                models["accounts.ServiceAccount"]["allows"][operation] = reasons.ADMINISTRATOR
+    return new
+
+
+@pytest.mark.django_db
+def test_access_equals_the_snapshot(world):  # noqa: F811
+    taken = access_snapshot(world)
+    if WRITE:
+        ACCESS_FILE.write_text(dump(taken), encoding="utf-8")
+        return
+    old = json.loads(ACCESS_FILE.read_text(encoding="utf-8"))
+    assert json.loads(dump(taken)) == after_the_files(old)

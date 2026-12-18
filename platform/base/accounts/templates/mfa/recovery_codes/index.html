@@ -1,0 +1,10 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Recovery codes{% endblock %}
+{% block content %}
+<h1>Save your recovery codes</h1><p>Keep these somewhere safe. Each code works once if you lose access to your authenticator app.</p>
+<p>{{ unused_codes|length }} of {{ total_count }} codes are unused.</p>
+{% if can_view_codes %}<div class="field"><label for="recovery_codes">Unused recovery codes</label><textarea id="recovery_codes" readonly rows="10">{% for code in unused_codes %}{{ code }}&#10;{% endfor %}</textarea></div>{% endif %}
+{% if can_download_codes %}<a class="btn btn-secondary" href="{% url 'mfa_download_recovery_codes' %}">Download codes</a>{% endif %}
+{% if can_generate_codes %}<a class="btn btn-secondary" href="{% url 'mfa_generate_recovery_codes' %}">Generate new codes</a>{% endif %}
+<a class="btn" href="/">Open SHISO</a>
+{% endblock %}

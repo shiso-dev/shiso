@@ -1,0 +1,337 @@
+name: CI
+
+# CI runs on pushes to development, main and ci/<packet> branches, and on pull requests. A newer push to a
+# ci/ branch cancels the run before it. No path filter: tests read files under docs/.
+# A version tag (decision 0157: no `v` prefix) runs the same checks, then the release job.
+on:
+  push:
+    branches: [development, main, "ci/**"]
+    tags: ["[0-9]*.[0-9]*.[0-9]*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/ci/') }}
+
+env:
+  PYTHON_VERSION: "3.12"
+  UV_VERSION: "0.13.4" # matches THIRD_PARTY.md / the dev container
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - run: python3 scripts/check_locked_tests.py # locked tests unchanged (0171)
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run mypy platform/ # imports settings, hence the env above
+      - run: uv run lint-imports # contracts in pyproject.toml (G1)
+        env:
+          PYTHONPATH: platform # the root packages live in platform/
+      - run: uv run python scripts/check_openapi.py
+      - name: Exactly one tracked token file
+        run: test "$(git ls-files -- '**/tokens.css' 'tokens.css' | wc -l)" -eq 1
+      - run: bash deploy/dev/fixtures/m03/check-no-enterprise-tracked.sh # no Odoo Enterprise file in git (C1, decision 0048)
+
+  # The whole pytest suite, M02/M03/M04 gate suites and workflow replays included, split into shards by
+  # recorded file run time (platform/tests/shard.py, shard_weights.json; audit AR66, decision 0152).
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35 # one of 14 shards (about 13 min of tests on 2 workers) plus service and browser setup
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    env:
+      SHISO_SHARD: ${{ matrix.shard }}/14
+      TEMPORAL_CLI_VERSION: "1.9.1" # bundles Temporal server 1.32.0; compose runs 1.32.1
+      TEMPORAL_CLI_SHA256: 09a0326a51db84d02735e53542b9ebd8c4758daf47482a9ab0abce15844e60d5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Export .env.example (fake values) to the job environment
+        run: |
+          grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+          # later lines win: reach the services via localhost instead of the compose hostnames
+          {
+            echo "SHISO_DB_HOST=localhost"
+            echo "SHISO_TEMPORAL_ADDRESS=localhost:7233"
+          } >> "$GITHUB_ENV"
+      # The PostgreSQL image and the Temporal CLI, downloaded once per version (owner, 17 Dec: Docker Hub
+      # refused anonymous pulls on 16 Dec, run 49899935786).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ci-downloads
+          key: ci-downloads-postgres-16.15-bookworm-temporal-${{ env.TEMPORAL_CLI_VERSION }}
+      # Not a `services:` container: its superuser credentials must come from .env.example,
+      # which is only readable once the step above has run.
+      - name: Start PostgreSQL 16.15 and run the init scripts
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: ${{ env.POSTGRES_USER }}
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
+        run: |
+          # Probe over TCP: the image's temporary initdb server listens on the socket only, so a socket
+          # probe reported healthy just before that server restarted (run 39948260791).
+          image=postgres:16.15-bookworm saved=~/ci-downloads/postgres.tar
+          if [ -f "$saved" ]; then
+            docker load -q -i "$saved"
+          else
+            for try in 1 2 3; do docker pull -q "$image" && break; sleep 30; done
+            mkdir -p ~/ci-downloads && docker save -o "$saved" "$image"
+          fi
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_USER -e POSTGRES_PASSWORD \
+            --health-cmd "pg_isready -h 127.0.0.1 -U $POSTGRES_USER -d postgres" --health-interval 2s --health-retries 30 \
+            postgres:16.15-bookworm
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ]; do sleep 2; done
+          # psql for the init scripts; pg_dump and pg_restore must be 16, the server's version (test_modules_apply.py)
+          [ "$(pg_dump --version 2>/dev/null | grep -oE '[0-9]+' | head -1)" = 16 ] \
+            || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16; }
+          pg_dump --version
+          for script in deploy/dev/postgres-init/*.sh; do
+            echo "running $script"
+            bash "$script"
+          done
+      - name: Start Temporal dev server
+        run: |
+          base="https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}"
+          saved=~/ci-downloads/temporal.tar.gz
+          [ -f "$saved" ] || curl -fsSL --create-dirs -o "$saved" "$base/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
+          echo "$TEMPORAL_CLI_SHA256  $saved" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/temporal-cli" && tar -xzf "$saved" -C "$RUNNER_TEMP/temporal-cli" temporal
+          nohup "$RUNNER_TEMP/temporal-cli/temporal" server start-dev --headless --port 7233 \
+            > "$RUNNER_TEMP/temporal.log" 2>&1 &
+          timeout 60 bash -c 'until (echo > /dev/tcp/localhost/7233) 2>/dev/null; do sleep 1; done' \
+            || { cat "$RUNNER_TEMP/temporal.log"; exit 1; }
+      - run: uv sync --locked
+      - run: uv run python platform/manage.py makemigrations --check --dry-run
+      # The A5 tests build the agent and run it against the platform (platform/fleet/tests/a5_harness.py).
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.3" # matches THIRD_PARTY.md / the dev container
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24.22.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('uv.lock') }}
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest -n 2 --dist loadfile
+      # The sign-in add-on test loads tests/addons through SHISO_ADDONS_PATH (tests/signin_settings.py).
+      - if: matrix.shard == 1
+        run: uv run pytest --ds=tests.signin_settings platform/base/tests/test_signin_addon.py platform/base/tests/test_mfa.py platform/fleet/tests/test_mfa_trust.py platform/base/tests/test_trusted_browsers.py
+      # The add-on template test copies docs/modules/template to a folder named my_addon (tests/template_addon_settings.py).
+      - if: matrix.shard == 1
+        run: uv run pytest --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24.22.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run lint:tokens
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npm run api:check
+      - name: Known flaws in npm dependencies (report only)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history
+      # CLI binary, not gitleaks-action: the action needs a license key for organization repos.
+      - name: Scan full history with gitleaks
+        run: |
+          curl -fsSL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/gitleaks" && tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          # gitleaks defaults to `git log --all`; HEAD = full history of the pushed/checked-out ref only
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts=HEAD --redact --verbose --exit-code 1 .
+
+  licenses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --locked
+      - name: Known flaws in Python dependencies (report only)
+        run: |
+          uv export --locked --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+        continue-on-error: true
+      - run: uv run python scripts/check_licenses.py
+      - run: uv run python scripts/check_npm_licenses.py
+
+  # Go agent (A2): no database and no Temporal, only the toolchain.
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GO_VERSION: "1.27.3" # matches THIRD_PARTY.md / the dev container
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - run: go vet ./...
+        working-directory: agent
+      - run: go test -race ./...
+        working-directory: agent
+      - run: go vet -tags a7test ./... # the acceptance script's deliberately broken builds
+        working-directory: agent
+      # Part of the line above too (it is skipped only with -short); named here because it is the
+      # reproducibility claim of decision 0034: two builds, one with an empty build cache, same bytes.
+      - run: go test -count=1 -v -run TestTheBuildIsReproducible ./internal/release
+        working-directory: agent
+      - run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath ./cmd/shiso-agent
+        working-directory: agent
+      - run: go mod download
+        working-directory: agent
+      # Go modules against the same allowlist as the Python gate; system python3 is enough.
+      - run: python3 scripts/check_go_licenses.py --selftest
+      - run: python3 scripts/check_go_licenses.py
+      - name: Known flaws in Go dependencies (report only)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        working-directory: agent
+        continue-on-error: true
+
+  # Release build (A7, decisions 0033, 0034 and 0157): on a version tag only, after every check above
+  # passed (`ci-passed`). The tag must equal the version in pyproject.toml, and is the agent version.
+  # Builds the agent and the helper reproducibly, checks that the key compiled in is the committed
+  # agent/release-key.pub, signs the manifest with the secret SHISO_RELEASE_SIGNING_KEY, attests the
+  # build (GitHub provenance) and publishes a GitHub Release. The secret lives in the `release`
+  # environment (tags only, required reviewer: set in GitHub, see docs/agent-install.md). The files are
+  # also what an administrator places in SHISO_AGENT_DIST_DIR.
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: [ci-passed]
+    environment: release
+    permissions:
+      contents: write # create the GitHub Release
+      id-token: write # attestation signing certificate
+      attestations: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.3" # matches THIRD_PARTY.md / the dev container
+          cache: false
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - run: uv sync --locked
+      - name: The tag is the version in pyproject.toml
+        run: |
+          uv run python - <<'PY'
+          import os, tomllib
+          from packaging.version import Version
+          tag = os.environ["GITHUB_REF_NAME"]
+          with open("pyproject.toml", "rb") as f:
+              want = tomllib.load(f)["project"]["version"]
+          # the tag is SemVer (1.0.0-beta.1), pyproject.toml is PEP 440 (1.0.0b1): same version, two spellings
+          assert Version(tag) == Version(want), f"tag {tag} is not pyproject.toml version {want}"
+          PY
+      - name: Build the release twice and require identical bytes
+        run: |
+          version="${GITHUB_REF_NAME}"
+          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release
+          uv run python platform/manage.py build_agent_dist --agent-version "$version" --output release-again
+          (cd release && sha256sum * | tee ../release.sha256)
+          (cd release-again && sha256sum -c ../release.sha256)
+      - name: The compiled-in release key is the committed one
+        run: |
+          want=$(grep . agent/release-key.pub | paste -sd, -)
+          got=$(release/shiso-agent-linux-amd64 release-key)
+          echo "committed: $want"
+          echo "compiled:  $got"
+          test -n "$want" && test "$got" = "$want"
+      # The only step that receives the secret. sign_release.py never prints the key.
+      - name: Sign the manifest
+        env:
+          SHISO_RELEASE_SIGNING_KEY: ${{ secrets.SHISO_RELEASE_SIGNING_KEY }}
+        run: uv run python scripts/sign_release.py sign release/manifest.json --key-env SHISO_RELEASE_SIGNING_KEY
+      - name: The signature verifies with the committed public key
+        run: uv run python scripts/sign_release.py verify release/manifest.json release/manifest.json.sig agent/release-key.pub
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: shiso-agent-release-${{ github.run_number }}
+          path: release/
+          if-no-files-found: error
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          # The second channel for the key (OPS-6): the key file and its SHA-256 fingerprint go with the
+          # release, so an operator can compare them with what the platform's install command shows.
+          fingerprint=$(sha256sum agent/release-key.pub | cut -d' ' -f1)
+          printf 'Release key (agent/release-key.pub) SHA-256: `%s`\n\nCompare the `--release-key` in the install command with the attached release-key.pub before running it.\n' "$fingerprint" > release-notes.md
+          gh release create "$GITHUB_REF_NAME" release/* agent/release-key.pub --verify-tag --title "$GITHUB_REF_NAME" --generate-notes --notes-file release-notes.md $pre
+
+  # The one check `development` and `main` require (audit AR66): green only when every job above passed.
+  # The release job is left out: it runs after this one, on version tags only.
+  ci-passed:
+    if: always()
+    needs: [lint, test, web, secrets, licenses, agent]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: "! echo '${{ toJSON(needs.*.result) }}' | grep -qE 'failure|cancelled|skipped'"

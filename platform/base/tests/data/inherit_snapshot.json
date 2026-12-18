@@ -1,0 +1,1748 @@
+{
+ "audit_keys": {
+  "agent.enrolled": [
+   "agent_id",
+   "agent_version",
+   "host_id"
+  ],
+  "agent.enrollment_refused": [
+   "host_id",
+   "machine_id",
+   "token_id"
+  ],
+  "agent.key_rotated": [
+   "agent_id",
+   "host_id"
+  ],
+  "agent.reenrolled": [
+   "agent_id",
+   "agent_version",
+   "host_id",
+   "machine_id_changed",
+   "new_machine_id",
+   "old_agent_id",
+   "old_machine_id"
+  ],
+  "agent_task.needs_attention": [
+   "agent_id",
+   "reason"
+  ],
+  "api.denied": [
+   "method"
+  ],
+  "api_token.issued": [
+   "expires_at",
+   "prefix",
+   "service_account_id"
+  ],
+  "api_token.revoked": [
+   "prefix",
+   "service_account_id"
+  ],
+  "approval.granted": [
+   "plan_revision"
+  ],
+  "approval.invalidated": [
+   "plan_revision",
+   "reason"
+  ],
+  "client.created": "<time>",
+  "client.updated": [
+   "fields",
+   "lines"
+  ],
+  "discovery.proposal_accepted": [
+   "changes",
+   "kind",
+   "name",
+   "resource_id",
+   "resource_state_after"
+  ],
+  "discovery.proposal_rejected": [
+   "changes",
+   "kind",
+   "name",
+   "resource_id",
+   "resource_state_after"
+  ],
+  "discovery.resource_accepted": [
+   "corrections_after",
+   "corrections_before",
+   "environment_after",
+   "environment_before",
+   "kind",
+   "name",
+   "state_after",
+   "state_before"
+  ],
+  "discovery.resource_edited": [
+   "corrections_after",
+   "corrections_before",
+   "environment_after",
+   "environment_before",
+   "kind",
+   "name",
+   "state_after",
+   "state_before"
+  ],
+  "discovery.resource_rejected": [
+   "corrections_after",
+   "corrections_before",
+   "environment_after",
+   "environment_before",
+   "kind",
+   "name",
+   "state_after",
+   "state_before"
+  ],
+  "discovery.resource_unadopted": [
+   "corrections_after",
+   "corrections_before",
+   "environment_after",
+   "environment_before",
+   "kind",
+   "name",
+   "state_after",
+   "state_before"
+  ],
+  "discovery.scan_failed": [
+   "reason",
+   "scan_id"
+  ],
+  "discovery.scan_recorded": [
+   "partial",
+   "scan_id"
+  ],
+  "enrollment_token.issued": [
+   "expires_at",
+   "host_id"
+  ],
+  "grant.created": "<time>",
+  "grant.revoked": [
+   "role",
+   "scope_id",
+   "scope_type",
+   "user_id"
+  ],
+  "host.created": "<time>",
+  "host.revoked": [
+   "agent_id"
+  ],
+  "host.updated": [
+   "fields"
+  ],
+  "invitation.created": "<time>",
+  "lease.expired": [
+   "generation",
+   "operation_id",
+   "resource"
+  ],
+  "lease.reconciled": [
+   "generation",
+   "note",
+   "resource"
+  ],
+  "list.exported": [
+   "columns",
+   "filters",
+   "model",
+   "row_count",
+   "truncated"
+  ],
+  "mfa.added": [
+   "type"
+  ],
+  "mfa.failed": [
+   "type"
+  ],
+  "mfa.removed": [
+   "type"
+  ],
+  "mfa.reset": [
+   "type"
+  ],
+  "mfa.trust_forgotten": [
+   "label"
+  ],
+  "mfa.used": [
+   "type"
+  ],
+  "module.applied": [
+   "backup",
+   "modules"
+  ],
+  "module.apply_failed": [
+   "backup",
+   "modules",
+   "reason"
+  ],
+  "module.change_cancelled": [
+   "modules"
+  ],
+  "module.delete_requested": [
+   "tables"
+  ],
+  "module.disable_requested": [],
+  "module.install_requested": [
+   "modules"
+  ],
+  "operation.canceled": [
+   "reason"
+  ],
+  "operation.created": "<time>",
+  "operation.failed": [
+   "reason"
+  ],
+  "operation.failed_by_hand": [
+   "note"
+  ],
+  "operation.plan_revised": [
+   "plan_revision"
+  ],
+  "operation.rejected": [
+   "reason"
+  ],
+  "operation.retried": [
+   "approval_kept",
+   "attempt"
+  ],
+  "person.created": "<time>",
+  "person.deactivated": [
+   "username"
+  ],
+  "person.permission_changed": [
+   "capability",
+   "level_after",
+   "level_before",
+   "username"
+  ],
+  "person.reactivated": [
+   "username"
+  ],
+  "person.updated": [
+   "changed",
+   "previous_username",
+   "username"
+  ],
+  "rescan.host_failed": [
+   "reason"
+  ],
+  "retention.account_tokens_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.api_tokens_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.audit_events_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.operations_pruned": [
+   "cutoff",
+   "days",
+   "operations"
+  ],
+  "retention.prune_failed": [
+   "command",
+   "reason"
+  ],
+  "retention.rescans_pruned": [
+   "cutoff",
+   "days",
+   "operations"
+  ],
+  "retention.server_errors_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.task_outputs_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "role.capability_changed": [
+   "capability",
+   "level_after",
+   "level_before",
+   "role"
+  ],
+  "saved_filter.changed": [
+   "model",
+   "name"
+  ],
+  "saved_filter.created": "<time>",
+  "saved_filter.deleted": [
+   "model",
+   "name"
+  ],
+  "service_account.created": "<time>",
+  "service_account.deactivated": [
+   "owner_id",
+   "username"
+  ],
+  "session.idle_expired": [
+   "limit_seconds"
+  ],
+  "session.max_expired": [
+   "limit_seconds"
+  ],
+  "session_limits.changed": [
+   "idle_minutes_after",
+   "idle_minutes_before",
+   "max_hours_after",
+   "max_hours_before"
+  ],
+  "setting.changed": [
+   "key",
+   "new",
+   "old"
+  ],
+  "setup_admin.created": "<time>",
+  "workflow.signal_rejected": [
+   "approval_id",
+   "event_id",
+   "reason"
+  ]
+ },
+ "people": {
+  "administrator": {
+   "client_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "This client still has 1 project. Delete or move it first."
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "attention_count": 5,
+       "city": "",
+       "country": "",
+       "created_at": "<time>",
+       "email": "",
+       "environment_count": 2,
+       "id": 1,
+       "name": "alpha-TAG",
+       "phone": "",
+       "postal_code": "",
+       "project_count": 1,
+       "slug": "alpha-TAG",
+       "state": "",
+       "street": "",
+       "street2": "",
+       "tax_id": "",
+       "website": ""
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "This client still has 1 project. Delete or move it first."
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "attention_count": 5,
+       "city": "",
+       "country": "",
+       "created_at": "<time>",
+       "email": "",
+       "environment_count": 2,
+       "id": 2,
+       "name": "zzbravo-TAG",
+       "phone": "",
+       "postal_code": "",
+       "project_count": 1,
+       "slug": "zzbravo-TAG",
+       "state": "",
+       "street": "",
+       "street2": "",
+       "tax_id": "",
+       "website": ""
+      }
+     ]
+    },
+    "status": 200
+   },
+   "environment_a": {
+    "body": {
+     "actions": {
+      "delete": {
+       "allowed": false,
+       "reason": "This environment still has 2 resources. Delete or move them first."
+      },
+      "edit": {
+       "allowed": true
+      }
+     },
+     "client": 1,
+     "client_name": "alpha-TAG",
+     "id": 1,
+     "kind": "staging",
+     "name": "alpha-TAG-staging",
+     "observation": {
+      "complete": true,
+      "freshness": "offline",
+      "observed_at": "<time>"
+     },
+     "project": 1,
+     "project_name": "alpha-TAG-billing",
+     "runtime_sharing": "Needs separation",
+     "server_sharing": "Needs separation",
+     "sharing_resources": [
+      {
+       "host": 1,
+       "id": 1,
+       "name": "alpha-TAG-pg",
+       "type": "resource"
+      },
+      {
+       "host": 1,
+       "id": 2,
+       "name": "alpha-TAG-runtime",
+       "type": "resource"
+      }
+     ],
+     "summary": {
+      "databases": [
+       {
+        "host": 1,
+        "id": 1,
+        "name": "alpha-TAG-database"
+       }
+      ],
+      "latest_operation": {
+       "action_type": "noop.echo",
+       "action_version": 1,
+       "actions": {
+        "approve": {
+         "allowed": true
+        },
+        "cancel": {
+         "allowed": false,
+         "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "delete": {
+         "allowed": false,
+         "reason": "Operations are kept as history and cannot be deleted."
+        },
+        "fail": {
+         "allowed": false,
+         "reason": "Only an operation that needs attention can be closed as failed."
+        },
+        "reconcile": {
+         "allowed": false,
+         "reason": "No resource of this operation awaits reconciliation."
+        },
+        "reject": {
+         "allowed": true
+        },
+        "retry": {
+         "allowed": false,
+         "reason": "Only an operation that needs attention can be retried."
+        },
+        "revise": {
+         "allowed": false,
+         "reason": "Only the person who requested this operation can revise its plan."
+        }
+       },
+       "created_at": "<time>",
+       "id": "<uuid 1>",
+       "plan_revision": 1,
+       "requester": {
+        "display_name": "dev-alpha-TAG",
+        "id": 1
+       },
+       "state": "waiting_for_approval",
+       "status": "Waiting for approval",
+       "status_url": "/api/v1/models/operations.operation/<uuid 1>",
+       "summary": "Echo test on alpha-TAG-staging.",
+       "targets": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
+       "title": "Echo test on alpha-TAG-staging",
+       "updated_at": "<time>"
+      },
+      "observation": {
+       "complete": true,
+       "freshness": "offline",
+       "observed_at": "<time>"
+      },
+      "runtime": {
+       "edition": "unknown",
+       "host": 1,
+       "host_name": "alpha-TAG-host",
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "version": "unknown"
+      }
+     }
+    },
+    "status": 200
+   },
+   "environment_b": {
+    "body": {
+     "actions": {
+      "delete": {
+       "allowed": false,
+       "reason": "This environment still has 3 resources. Delete or move them first."
+      },
+      "edit": {
+       "allowed": true
+      }
+     },
+     "client": 2,
+     "client_name": "zzbravo-TAG",
+     "id": 1,
+     "kind": "staging",
+     "name": "zzbravo-TAG-staging",
+     "observation": {
+      "complete": true,
+      "freshness": "offline",
+      "observed_at": "<time>"
+     },
+     "project": 2,
+     "project_name": "zzbravo-TAG-billing",
+     "runtime_sharing": "Needs separation",
+     "server_sharing": "Needs separation",
+     "sharing_resources": [
+      {
+       "host": 1,
+       "id": 1,
+       "name": "alpha-TAG-pg",
+       "type": "resource"
+      },
+      {
+       "host": 1,
+       "id": 2,
+       "name": "alpha-TAG-runtime",
+       "type": "resource"
+      },
+      {
+       "host": 2,
+       "id": 3,
+       "name": "zzbravo-TAG-runtime",
+       "type": "resource"
+      }
+     ],
+     "summary": {
+      "databases": [
+       {
+        "host": 2,
+        "id": 1,
+        "name": "zzbravo-TAG-database"
+       },
+       {
+        "host": 1,
+        "id": 2,
+        "name": "zzbravo-TAG-legacy-db"
+       }
+      ],
+      "latest_operation": {
+       "action_type": "noop.echo",
+       "action_version": 1,
+       "actions": {
+        "approve": {
+         "allowed": true
+        },
+        "cancel": {
+         "allowed": false,
+         "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "delete": {
+         "allowed": false,
+         "reason": "Operations are kept as history and cannot be deleted."
+        },
+        "fail": {
+         "allowed": false,
+         "reason": "Only an operation that needs attention can be closed as failed."
+        },
+        "reconcile": {
+         "allowed": false,
+         "reason": "No resource of this operation awaits reconciliation."
+        },
+        "reject": {
+         "allowed": true
+        },
+        "retry": {
+         "allowed": false,
+         "reason": "Only an operation that needs attention can be retried."
+        },
+        "revise": {
+         "allowed": false,
+         "reason": "Only the person who requested this operation can revise its plan."
+        }
+       },
+       "created_at": "<time>",
+       "id": "<uuid 2>",
+       "plan_revision": 1,
+       "requester": {
+        "display_name": "dev-zzbravo-TAG",
+        "id": 1
+       },
+       "state": "waiting_for_approval",
+       "status": "Waiting for approval",
+       "status_url": "/api/v1/models/operations.operation/<uuid 2>",
+       "summary": "Echo test on zzbravo-TAG-staging.",
+       "targets": [
+        {
+         "id": 1,
+         "name": "zzbravo-TAG-staging",
+         "production": false,
+         "project": 2,
+         "type": "environment"
+        }
+       ],
+       "title": "Echo test on zzbravo-TAG-staging",
+       "updated_at": "<time>"
+      },
+      "observation": {
+       "complete": true,
+       "freshness": "offline",
+       "observed_at": "<time>"
+      },
+      "runtime": {
+       "edition": "unknown",
+       "host": 1,
+       "host_name": "alpha-TAG-host",
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "version": "unknown"
+      }
+     }
+    },
+    "status": 200
+   },
+   "environment_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": true
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 1,
+       "kind": "production",
+       "name": "alpha-TAG-production",
+       "observation": {
+        "complete": false,
+        "freshness": "unknown",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "This environment still has 2 resources. Delete or move them first."
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 2,
+       "kind": "staging",
+       "name": "alpha-TAG-staging",
+       "observation": {
+        "complete": true,
+        "freshness": "offline",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": true
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "client": 2,
+       "client_name": "zzbravo-TAG",
+       "id": 3,
+       "kind": "production",
+       "name": "zzbravo-TAG-production",
+       "observation": {
+        "complete": false,
+        "freshness": "unknown",
+        "observed_at": "<time>"
+       },
+       "project": 2,
+       "project_name": "zzbravo-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "This environment still has 3 resources. Delete or move them first."
+        },
+        "edit": {
+         "allowed": true
+        }
+       },
+       "client": 2,
+       "client_name": "zzbravo-TAG",
+       "id": 4,
+       "kind": "staging",
+       "name": "zzbravo-TAG-staging",
+       "observation": {
+        "complete": true,
+        "freshness": "offline",
+        "observed_at": "<time>"
+       },
+       "project": 2,
+       "project_name": "zzbravo-TAG-billing"
+      }
+     ]
+    },
+    "status": 200
+   },
+   "host_a": {
+    "body": {
+     "actions": {
+      "edit": {
+       "allowed": true
+      },
+      "enroll": {
+       "allowed": true
+      },
+      "revoke": {
+       "allowed": true
+      },
+      "scan": {
+       "allowed": false,
+       "reason": "Only an enrolled server can be scanned."
+      }
+     },
+     "agent": null,
+     "agent_version": "",
+     "card_status": [
+      "pending"
+     ],
+     "client": null,
+     "client_count": 2,
+     "client_name": "Several clients",
+     "created_at": "<time>",
+     "created_by": 2,
+     "enrolled_at": "<time>",
+     "id": 1,
+     "last_heartbeat": null,
+     "location": "",
+     "machine_id": "",
+     "name": "alpha-TAG-host",
+     "place": "",
+     "provider": "",
+     "resource_count": 3,
+     "revoked_at": "<time>",
+     "scanned": true,
+     "sole_client": null,
+     "state": "pending",
+     "state_label": "Pending"
+    },
+    "status": 200
+   },
+   "host_b": {
+    "body": {
+     "actions": {
+      "edit": {
+       "allowed": true
+      },
+      "enroll": {
+       "allowed": true
+      },
+      "revoke": {
+       "allowed": true
+      },
+      "scan": {
+       "allowed": false,
+       "reason": "Only an enrolled server can be scanned."
+      }
+     },
+     "agent": null,
+     "agent_version": "",
+     "card_status": [
+      "pending"
+     ],
+     "client": 2,
+     "client_count": 1,
+     "client_name": "zzbravo-TAG",
+     "created_at": "<time>",
+     "created_by": 2,
+     "enrolled_at": "<time>",
+     "id": 1,
+     "last_heartbeat": null,
+     "location": "",
+     "machine_id": "",
+     "name": "zzbravo-TAG-host",
+     "place": "",
+     "provider": "",
+     "resource_count": 2,
+     "revoked_at": "<time>",
+     "scanned": true,
+     "sole_client": 1,
+     "state": "pending",
+     "state_label": "Pending"
+    },
+    "status": 200
+   },
+   "host_group_client": {
+    "body": {
+     "groups": [
+      {
+       "count": 1,
+       "label": "Several clients",
+       "value": -1
+      },
+      {
+       "count": 1,
+       "label": "zzbravo-TAG",
+       "value": 2
+      }
+     ],
+     "has_more": false
+    },
+    "status": 200
+   },
+   "host_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "edit": {
+         "allowed": true
+        },
+        "enroll": {
+         "allowed": true
+        },
+        "revoke": {
+         "allowed": true
+        },
+        "scan": {
+         "allowed": false,
+         "reason": "Only an enrolled server can be scanned."
+        }
+       },
+       "agent": null,
+       "agent_version": "",
+       "card_status": [
+        "pending"
+       ],
+       "client": null,
+       "client_count": 2,
+       "client_name": "Several clients",
+       "created_at": "<time>",
+       "created_by": 2,
+       "enrolled_at": "<time>",
+       "id": 1,
+       "last_heartbeat": null,
+       "location": "",
+       "machine_id": "",
+       "name": "alpha-TAG-host",
+       "place": "",
+       "provider": "",
+       "resource_count": 3,
+       "revoked_at": "<time>",
+       "scanned": true,
+       "sole_client": null,
+       "state": "pending",
+       "state_label": "Pending"
+      },
+      {
+       "actions": {
+        "edit": {
+         "allowed": true
+        },
+        "enroll": {
+         "allowed": true
+        },
+        "revoke": {
+         "allowed": true
+        },
+        "scan": {
+         "allowed": false,
+         "reason": "Only an enrolled server can be scanned."
+        }
+       },
+       "agent": null,
+       "agent_version": "",
+       "card_status": [
+        "pending"
+       ],
+       "client": 2,
+       "client_count": 1,
+       "client_name": "zzbravo-TAG",
+       "created_at": "<time>",
+       "created_by": 2,
+       "enrolled_at": "<time>",
+       "id": 2,
+       "last_heartbeat": null,
+       "location": "",
+       "machine_id": "",
+       "name": "zzbravo-TAG-host",
+       "place": "",
+       "provider": "",
+       "resource_count": 2,
+       "revoked_at": "<time>",
+       "scanned": true,
+       "sole_client": 1,
+       "state": "pending",
+       "state_label": "Pending"
+      }
+     ]
+    },
+    "status": 200
+   },
+   "operation_audit": {
+    "body": {
+     "results": [
+      {
+       "action": "discovery.scan_recorded",
+       "actor_display_name": "System",
+       "detail": {
+        "partial": false,
+        "scan_id": 1
+       },
+       "id": 1,
+       "occurred_at": "<time>",
+       "outcome": "success"
+      },
+      {
+       "action": "operation.created",
+       "actor_display_name": "dev-alpha-TAG",
+       "detail": {
+        "action_type": "noop.echo",
+        "action_version": 1,
+        "target_count": 1
+       },
+       "id": 2,
+       "occurred_at": "<time>",
+       "outcome": "success"
+      }
+     ]
+    },
+    "status": 200
+   }
+  },
+  "developer": {
+   "client_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "attention_count": 4,
+       "city": "",
+       "country": "",
+       "created_at": "<time>",
+       "email": "",
+       "environment_count": 2,
+       "id": 1,
+       "name": "alpha-TAG",
+       "phone": "",
+       "postal_code": "",
+       "project_count": 1,
+       "slug": "alpha-TAG",
+       "state": "",
+       "street": "",
+       "street2": "",
+       "tax_id": "",
+       "website": ""
+      }
+     ]
+    },
+    "status": 200
+   },
+   "environment_a": {
+    "body": {
+     "actions": {
+      "delete": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      },
+      "edit": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      }
+     },
+     "client": 1,
+     "client_name": "alpha-TAG",
+     "id": 1,
+     "kind": "staging",
+     "name": "alpha-TAG-staging",
+     "observation": {
+      "complete": true,
+      "freshness": "offline",
+      "observed_at": "<time>"
+     },
+     "project": 1,
+     "project_name": "alpha-TAG-billing",
+     "runtime_sharing": "Needs separation",
+     "server_sharing": null,
+     "sharing_resources": [
+      {
+       "host": 1,
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "type": "resource"
+      }
+     ],
+     "summary": {
+      "databases": [
+       {
+        "id": 1,
+        "name": "alpha-TAG-database"
+       }
+      ],
+      "latest_operation": {
+       "action_type": "noop.echo",
+       "action_version": 1,
+       "actions": {
+        "approve": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "cancel": {
+         "allowed": false,
+         "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "delete": {
+         "allowed": false,
+         "reason": "Operations are kept as history and cannot be deleted."
+        },
+        "fail": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reconcile": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reject": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "retry": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "revise": {
+         "allowed": false,
+         "reason": "Only the person who requested this operation can revise its plan."
+        }
+       },
+       "created_at": "<time>",
+       "id": "<uuid 1>",
+       "plan_revision": 1,
+       "requester": {
+        "display_name": "dev-alpha-TAG",
+        "id": 1
+       },
+       "state": "waiting_for_approval",
+       "status": "Waiting for approval",
+       "status_url": "/api/v1/models/operations.operation/<uuid 1>",
+       "summary": "Echo test on alpha-TAG-staging.",
+       "targets": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
+       "title": "Echo test on alpha-TAG-staging",
+       "updated_at": "<time>"
+      },
+      "observation": {
+       "complete": true,
+       "freshness": "offline",
+       "observed_at": "<time>"
+      },
+      "runtime": {
+       "edition": "unknown",
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "version": "unknown"
+      }
+     }
+    },
+    "status": 200
+   },
+   "environment_b": {
+    "body": {
+     "detail": "No Environment matches the given query."
+    },
+    "status": 404
+   },
+   "environment_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 1,
+       "kind": "production",
+       "name": "alpha-TAG-production",
+       "observation": {
+        "complete": false,
+        "freshness": "unknown",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 2,
+       "kind": "staging",
+       "name": "alpha-TAG-staging",
+       "observation": {
+        "complete": true,
+        "freshness": "offline",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      }
+     ]
+    },
+    "status": 200
+   },
+   "host_a": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_b": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_group_client": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_list": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "operation_audit": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   }
+  },
+  "functional_consultant": {
+   "client_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "attention_count": 4,
+       "city": "",
+       "country": "",
+       "created_at": "<time>",
+       "email": "",
+       "environment_count": 2,
+       "id": 1,
+       "name": "alpha-TAG",
+       "phone": "",
+       "postal_code": "",
+       "project_count": 1,
+       "slug": "alpha-TAG",
+       "state": "",
+       "street": "",
+       "street2": "",
+       "tax_id": "",
+       "website": ""
+      }
+     ]
+    },
+    "status": 200
+   },
+   "environment_a": {
+    "body": {
+     "actions": {
+      "delete": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      },
+      "edit": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      }
+     },
+     "client": 1,
+     "client_name": "alpha-TAG",
+     "id": 1,
+     "kind": "staging",
+     "name": "alpha-TAG-staging",
+     "observation": {
+      "complete": true,
+      "freshness": "offline",
+      "observed_at": "<time>"
+     },
+     "project": 1,
+     "project_name": "alpha-TAG-billing",
+     "runtime_sharing": "Needs separation",
+     "server_sharing": null,
+     "sharing_resources": [
+      {
+       "host": 1,
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "type": "resource"
+      }
+     ],
+     "summary": {
+      "databases": [
+       {
+        "id": 1,
+        "name": "alpha-TAG-database"
+       }
+      ],
+      "latest_operation": {
+       "action_type": "noop.echo",
+       "action_version": 1,
+       "actions": {
+        "approve": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "cancel": {
+         "allowed": false,
+         "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "delete": {
+         "allowed": false,
+         "reason": "Operations are kept as history and cannot be deleted."
+        },
+        "fail": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reconcile": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reject": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "retry": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "revise": {
+         "allowed": false,
+         "reason": "Only the person who requested this operation can revise its plan."
+        }
+       },
+       "created_at": "<time>",
+       "id": "<uuid 1>",
+       "plan_revision": 1,
+       "requester": {
+        "display_name": "dev-alpha-TAG",
+        "id": 1
+       },
+       "state": "waiting_for_approval",
+       "status": "Waiting for approval",
+       "status_url": "/api/v1/models/operations.operation/<uuid 1>",
+       "summary": "Echo test on alpha-TAG-staging.",
+       "targets": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
+       "title": "Echo test on alpha-TAG-staging",
+       "updated_at": "<time>"
+      },
+      "observation": {
+       "complete": true,
+       "freshness": "offline",
+       "observed_at": "<time>"
+      },
+      "runtime": {
+       "edition": "unknown",
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "version": "unknown"
+      }
+     }
+    },
+    "status": 200
+   },
+   "environment_b": {
+    "body": {
+     "detail": "No Environment matches the given query."
+    },
+    "status": 404
+   },
+   "environment_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 1,
+       "kind": "production",
+       "name": "alpha-TAG-production",
+       "observation": {
+        "complete": false,
+        "freshness": "unknown",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 2,
+       "kind": "staging",
+       "name": "alpha-TAG-staging",
+       "observation": {
+        "complete": true,
+        "freshness": "offline",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      }
+     ]
+    },
+    "status": 200
+   },
+   "host_a": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_b": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_group_client": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_list": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "operation_audit": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   }
+  },
+  "nobody": {
+   "client_list": {
+    "body": {
+     "results": []
+    },
+    "status": 200
+   },
+   "environment_a": {
+    "body": {
+     "detail": "No Environment matches the given query."
+    },
+    "status": 404
+   },
+   "environment_b": {
+    "body": {
+     "detail": "No Environment matches the given query."
+    },
+    "status": 404
+   },
+   "environment_list": {
+    "body": {
+     "results": []
+    },
+    "status": 200
+   },
+   "host_a": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_b": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_group_client": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_list": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "operation_audit": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   }
+  },
+  "service_account": {
+   "client_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "attention_count": 4,
+       "city": "",
+       "country": "",
+       "created_at": "<time>",
+       "email": "",
+       "environment_count": 2,
+       "id": 1,
+       "name": "alpha-TAG",
+       "phone": "",
+       "postal_code": "",
+       "project_count": 1,
+       "slug": "alpha-TAG",
+       "state": "",
+       "street": "",
+       "street2": "",
+       "tax_id": "",
+       "website": ""
+      }
+     ]
+    },
+    "status": 200
+   },
+   "environment_a": {
+    "body": {
+     "actions": {
+      "delete": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      },
+      "edit": {
+       "allowed": false,
+       "reason": "Only an administrator can make this change."
+      }
+     },
+     "client": 1,
+     "client_name": "alpha-TAG",
+     "id": 1,
+     "kind": "staging",
+     "name": "alpha-TAG-staging",
+     "observation": {
+      "complete": true,
+      "freshness": "offline",
+      "observed_at": "<time>"
+     },
+     "project": 1,
+     "project_name": "alpha-TAG-billing",
+     "runtime_sharing": "Needs separation",
+     "server_sharing": null,
+     "sharing_resources": [
+      {
+       "host": 1,
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "type": "resource"
+      }
+     ],
+     "summary": {
+      "databases": [
+       {
+        "id": 1,
+        "name": "alpha-TAG-database"
+       }
+      ],
+      "latest_operation": {
+       "action_type": "noop.echo",
+       "action_version": 1,
+       "actions": {
+        "approve": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "cancel": {
+         "allowed": false,
+         "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "delete": {
+         "allowed": false,
+         "reason": "Operations are kept as history and cannot be deleted."
+        },
+        "fail": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reconcile": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "reject": {
+         "allowed": false,
+         "reason": "Your role does not allow approving changes over every target."
+        },
+        "retry": {
+         "allowed": false,
+         "reason": "Administrator role required."
+        },
+        "revise": {
+         "allowed": false,
+         "reason": "Only the person who requested this operation can revise its plan."
+        }
+       },
+       "created_at": "<time>",
+       "id": "<uuid 1>",
+       "plan_revision": 1,
+       "requester": {
+        "display_name": "dev-alpha-TAG",
+        "id": 1
+       },
+       "state": "waiting_for_approval",
+       "status": "Waiting for approval",
+       "status_url": "/api/v1/models/operations.operation/<uuid 1>",
+       "summary": "Echo test on alpha-TAG-staging.",
+       "targets": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
+       "title": "Echo test on alpha-TAG-staging",
+       "updated_at": "<time>"
+      },
+      "observation": {
+       "complete": true,
+       "freshness": "offline",
+       "observed_at": "<time>"
+      },
+      "runtime": {
+       "edition": "unknown",
+       "id": 1,
+       "name": "alpha-TAG-runtime",
+       "version": "unknown"
+      }
+     }
+    },
+    "status": 200
+   },
+   "environment_b": {
+    "body": {
+     "detail": "No Environment matches the given query."
+    },
+    "status": 404
+   },
+   "environment_list": {
+    "body": {
+     "results": [
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 1,
+       "kind": "production",
+       "name": "alpha-TAG-production",
+       "observation": {
+        "complete": false,
+        "freshness": "unknown",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      },
+      {
+       "actions": {
+        "delete": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        }
+       },
+       "client": 1,
+       "client_name": "alpha-TAG",
+       "id": 2,
+       "kind": "staging",
+       "name": "alpha-TAG-staging",
+       "observation": {
+        "complete": true,
+        "freshness": "offline",
+        "observed_at": "<time>"
+       },
+       "project": 1,
+       "project_name": "alpha-TAG-billing"
+      }
+     ]
+    },
+    "status": 200
+   },
+   "host_a": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_b": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_group_client": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "host_list": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   },
+   "operation_audit": {
+    "body": {
+     "detail": "You do not have permission to perform this action."
+    },
+    "status": 403
+   }
+  }
+ }
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="accounts_user_view_card" model="ir.ui.view">
+    <field name="name">people.card</field>
+    <field name="model">accounts.User</field>
+    <field name="arch" type="xml">
+      <card title="display_name" secondary="email" statuses="status" status_label="Status"
+            icon="users"/>
+    </field>
+  </record>
+
+  <record id="accounts_user_view_list" model="ir.ui.view">
+    <field name="name">people.list</field>
+    <field name="model">accounts.User</field>
+    <field name="arch" type="xml">
+      <list name="people.list" string="People and access">
+        <field name="display_name" string="Person" ordering="username" weight="3"/>
+        <field name="username" string="Username" ordering="username" phone_priority="3"/>
+        <field name="email" string="Email" phone_priority="3"/>
+        <field name="access" string="Access" weight="2"/>
+        <field name="status" string="Status" widget="status"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="accounts_user_view_form" model="ir.ui.view">
+    <field name="name">people.form</field>
+    <field name="model">accounts.User</field>
+    <field name="arch" type="xml">
+      <form name="people.form" string="Person" title="display_name" activity="0">
+        <header>
+          <button name="edit" string="Edit person" class="btn-primary"/>
+          <button name="send_invitation" string="Send invitation" class="btn-primary"/>
+          <button name="send_invitation_again" string="Send invitation again" class="btn-primary"/>
+          <button name="deactivate" string="Deactivate"/>
+          <button name="reactivate" string="Reactivate"/>
+        </header>
+        <group name="details" string="Person">
+          <field name="first_name" string="First name"/>
+          <field name="last_name" string="Last name"/>
+          <field name="username" string="Username"/>
+          <field name="email" string="Email"/>
+          <field name="status" readonly="1" string="Status" widget="status" start="Not invited"/>
+        </group>
+        <group name="access" string="Access">
+          <field name="grants" readonly="1" string="Access" widget="access" block="1"/>
+        </group>
+        <notebook>
+          <page name="permissions_tab" string="Permissions">
+            <field name="permissions" readonly="1" string="Permissions" widget="access" block="1"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="accounts_user_view_search" model="ir.ui.view">
+    <field name="name">people.filters</field>
+    <field name="model">accounts.User</field>
+    <field name="arch" type="xml">
+      <search name="people.filters">
+        <field name="username"/>
+        <field name="email"/>
+        <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
+        <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="accounts_user_action" model="ir.actions.act_window">
+    <field name="name">People and access</field>
+    <field name="res_model">accounts.User</field>
+    <field name="path">/access</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

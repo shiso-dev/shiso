@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="modules_module_view_card" model="ir.ui.view">
+    <field name="name">modules.card</field>
+    <field name="model">modules.Module</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="summary" statuses="state_label" status_label="State"
+            icon="package"/>
+    </field>
+  </record>
+
+  <record id="modules_module_view_list" model="ir.ui.view">
+    <field name="name">modules.list</field>
+    <field name="model">modules.Module</field>
+    <field name="arch" type="xml">
+      <list name="modules.list" string="Modules">
+        <field name="name" string="Module" ordering="name" weight="2"/>
+        <field name="summary" string="Summary" weight="3"/>
+        <field name="version" string="Version"/>
+        <field name="author" string="Author" weight="2"/>
+        <field name="origin" string="Origin" ordering="is_core"/>
+        <field name="state_label" string="State" ordering="state"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="modules_module_view_form" model="ir.ui.view">
+    <field name="name">modules.form</field>
+    <field name="model">modules.Module</field>
+    <field name="arch" type="xml">
+      <form name="modules.form" string="Module" title="name" activity="0">
+        <header>
+          <button name="install" string="Install" class="btn-primary"/>
+          <button name="cancel_change" string="Cancel change"/>
+          <button name="disable" string="Disable"/>
+          <button name="delete_data" string="Delete module and data" class="btn-menu"/>
+          <field name="summary" readonly="1" string="Summary" widget="module_header"/>
+        </header>
+        <notebook>
+          <page name="description_tab" string="Description">
+            <field name="description_url" readonly="1" string="Page" widget="module_description" block="1"/>
+          </page>
+          <page name="changes_tab" string="Changes">
+            <field name="security_changes" readonly="1" string="Needs your confirmation" widget="permission_chips" block="1"/>
+            <field name="changes" readonly="1" string="Elsewhere" widget="line_table" block="1"/>
+          </page>
+          <page name="technical_tab" string="Technical">
+            <field name="version" readonly="1" string="Version"/>
+            <field name="author" readonly="1" string="Author"/>
+            <field name="license" readonly="1" string="Licence"/>
+            <field name="origin" readonly="1" string="Origin"/>
+            <field name="depends" readonly="1" string="Depends on"/>
+            <field name="models" readonly="1" string="Models" widget="label_list" block="1"/>
+            <field name="menus" readonly="1" string="Menus" widget="label_list" block="1"/>
+            <field name="controllers" readonly="1" string="Controllers" widget="label_list" block="1"/>
+          </page>
+        </notebook>
+      </form>
+    </field>
+  </record>
+
+  <record id="modules_module_view_search" model="ir.ui.view">
+    <field name="name">modules.filters</field>
+    <field name="model">modules.Module</field>
+    <field name="arch" type="xml">
+      <search name="modules.filters">
+        <field name="name"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="installed" string="Installed" domain="[('state', '=', 'installed')]"/>
+        <filter name="available" string="Available" domain="[('state', '=', 'available')]"/>
+        <filter name="to_install" string="To Install" domain="[('state', '=', 'to_install')]"/>
+        <filter name="to_uninstall" string="To Uninstall" domain="[('state', '=', 'to_uninstall')]"/>
+        <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="modules_module_action" model="ir.actions.act_window">
+    <field name="name">Modules</field>
+    <field name="res_model">modules.Module</field>
+    <field name="path">/modules</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Environment page's Operations tab: the latest operations that target the environment. -->
+  <record id="tenancy_environment_view_form_inherit_fleet" model="ir.ui.view">
+    <field name="name">environments.form.operations</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page name="operations" string="Operations">
+          <field name="id" readonly="1" string="Operations" widget="recent_operations"
+                 route="/operations" target_filter="environment"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

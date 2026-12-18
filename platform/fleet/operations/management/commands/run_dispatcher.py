@@ -1,0 +1,33 @@
+import logging
+import os
+import sys
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandParser
+from django.db import connections
+
+
+class Command(BaseCommand):
+    help = (
+        "Deliver outbox events to Temporal (start workflows, send approval signals). Runs until "
+        "SIGTERM, or with --once until nothing is due. Ends with os._exit: temporalio's native "
+        "runtime can SIGSEGV during interpreter shutdown, so success is judged by the outbox, "
+        "never by this process's exit code. Use it from a subprocess, not call_command."
+    )
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument("--once", action="store_true", help="exit when no event is due")
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        from fleet.operations.dispatch import Dispatcher  # the only place temporalio is loaded
+
+        code = 0
+        try:
+            Dispatcher().run(once=options["once"])
+        except Exception:
+            logging.getLogger(__name__).exception("dispatcher stopped on an error")
+            code = 1
+        connections.close_all()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)

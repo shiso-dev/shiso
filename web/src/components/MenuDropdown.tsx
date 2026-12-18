@@ -1,0 +1,219 @@
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  RouterProvider,
+  Separator,
+  SubmenuTrigger,
+} from "react-aria-components";
+import { Popover } from "./ui/Popover";
+import { useOpenAction } from "../lib/open-action";
+import { inSafeTriangle, type Point } from "../lib/safe-triangle";
+import { Icon } from "./views/Icon";
+import { Kbd } from "./ui/Kbd";
+import type { ShortcutId } from "../lib/shortcuts";
+import styles from "./MenuDropdown.module.css";
+
+export interface DropdownItem {
+  key: string;
+  label: string;
+  href?: string;
+  current?: boolean;
+  onAction?: () => void;
+  separator?: boolean;
+  /** A registered shortcut that does the same: its keys show at the right of the item. */
+  shortcut?: ShortcutId;
+  /** Entries of a submenu that opens beside this item. */
+  children?: DropdownItem[];
+}
+
+/** While a submenu is open, a pointer heading diagonally toward it must not be taken by the items
+ * it crosses (they would close the submenu). One guard for every menu (feature 18). */
+function useSafeTriangle(menu: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    let last: Point | null = null;
+    let inside = false;
+    const submenu = () => {
+      const open = menu.current?.querySelector('[aria-expanded="true"]');
+      const id = open?.getAttribute("aria-controls");
+      return id ? document.getElementById(id)?.closest("[data-trigger]") : null;
+    };
+    const track = (event: PointerEvent) => {
+      const point = { x: event.clientX, y: event.clientY };
+      const box = submenu()?.getBoundingClientRect();
+      inside = Boolean(last && box && inSafeTriangle(point, last, box));
+      last = point;
+    };
+    const guard = (event: Event) => {
+      const target = event.target as Element | null;
+      const item = target?.closest?.('[role="menuitem"]');
+      if (
+        inside &&
+        item &&
+        menu.current?.contains(item) &&
+        !item.matches('[aria-expanded="true"]')
+      ) {
+        event.stopPropagation();
+      }
+    };
+    const types = [
+      "pointerover",
+      "pointerenter",
+      "pointermove",
+      "mouseover",
+      "mouseenter",
+      "mousemove",
+    ];
+    document.addEventListener("pointermove", track, true);
+    for (const type of types) document.addEventListener(type, guard, true);
+    return () => {
+      document.removeEventListener("pointermove", track, true);
+      for (const type of types) document.removeEventListener(type, guard, true);
+    };
+  }, [menu]);
+}
+
+export function MenuDropdown({
+  label,
+  trigger,
+  triggerClass,
+  items,
+  header,
+  placement = "bottom start",
+  current = false,
+}: {
+  label: string;
+  trigger: ReactNode;
+  triggerClass?: string;
+  items: DropdownItem[];
+  /** The page being shown is one of this menu's items, so the trigger says where the user is. */
+  current?: boolean;
+  header?: ReactNode;
+  placement?: "bottom start" | "bottom end";
+}) {
+  const keyboard = useRef(false);
+  return (
+    <MenuTrigger>
+      <Button
+        className={triggerClass}
+        aria-label={typeof trigger === "string" ? trigger : label}
+        aria-current={current ? "page" : undefined}
+        onPointerDownCapture={() => {
+          keyboard.current = false;
+        }}
+        onKeyDown={() => {
+          keyboard.current = true;
+        }}
+      >
+        {trigger}
+      </Button>
+      <Popover className={styles.popover} placement={placement}>
+        {header && <div className={styles.header}>{header}</div>}
+        <DropdownMenu label={label} items={items} keyboard={keyboard} />
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+function DropdownMenu({
+  label,
+  items,
+  keyboard,
+}: {
+  label: string;
+  items: DropdownItem[];
+  keyboard: React.RefObject<boolean>;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
+  const openAction = useOpenAction();
+  useSafeTriangle(menu);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const target = keyboard.current
+        ? (menu.current?.querySelector<HTMLElement>('[aria-current="page"]') ??
+          menu.current?.querySelector<HTMLElement>('[role="menuitem"]'))
+        : menu.current;
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <RouterProvider
+      navigate={(href) =>
+        href.startsWith("/accounts/")
+          ? window.location.assign(href)
+          : openAction(href)
+      }
+    >
+      <Menu
+        ref={menu}
+        autoFocus={false}
+        aria-label={label}
+        render={(props) => <div {...props} aria-labelledby={undefined} />}
+        className={styles.menu}
+      >
+        {items.map((item) => (
+          <Fragment key={item.key}>
+            {item.separator && <Separator className={styles.separator} />}
+            {item.children ? (
+              <SubmenuTrigger>
+                <MenuItem
+                  id={item.key}
+                  textValue={item.label}
+                  className={styles.item}
+                >
+                  {item.label}
+                  <Icon name="caret" />
+                </MenuItem>
+                <Popover
+                  className={styles.popover}
+                  data-trigger="SubmenuTrigger"
+                >
+                  <Menu className={styles.menu} aria-label={item.label}>
+                    {item.children.map((child) => (
+                      <MenuItem
+                        key={child.key}
+                        id={child.key}
+                        textValue={child.label}
+                        onAction={child.onAction}
+                        className={styles.item}
+                      >
+                        {child.label}
+                      </MenuItem>
+                    ))}
+                  </Menu>
+                </Popover>
+              </SubmenuTrigger>
+            ) : (
+              <MenuItem
+                id={item.key}
+                textValue={item.label}
+                href={item.href}
+                onAction={item.onAction}
+                render={(props) =>
+                  "href" in props ? (
+                    <a
+                      {...props}
+                      aria-current={item.current ? "page" : undefined}
+                    />
+                  ) : (
+                    <div
+                      {...props}
+                      aria-current={item.current ? "page" : undefined}
+                    />
+                  )
+                }
+                className={styles.item}
+              >
+                {item.label}
+                {item.shortcut && <Kbd id={item.shortcut} />}
+              </MenuItem>
+            )}
+          </Fragment>
+        ))}
+      </Menu>
+    </RouterProvider>
+  );
+}

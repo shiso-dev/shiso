@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-theme="{{ theme }}" data-theme-choice="{{ theme }}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>SHISO</title>
+    <link vite-ignore rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link vite-ignore rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link vite-ignore rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link vite-ignore rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#005f73" />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/src/tokens/fonts/ibm-plex-sans-latin-400-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/src/tokens/fonts/ibm-plex-sans-latin-500-normal.woff2"
+    />
+    <script vite-ignore src="/static/accounts/theme.js"></script>
+    <link
+      vite-ignore
+      id="react-aria-pressable-style"
+      rel="stylesheet"
+      href="/static/accounts/pressable.css"
+    />
+  </head>
+  <body>
+    {{ start_data|json_script:"start-data" }}
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

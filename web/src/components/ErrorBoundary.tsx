@@ -1,0 +1,49 @@
+import { Component, useEffect, type ReactNode } from "react";
+import type { ErrorComponentProps } from "@tanstack/react-router";
+import { reportError } from "../lib/error-routing";
+import { Button } from "./ui/Button";
+import styles from "./ErrorDialog.module.css";
+
+/** What the page shows when rendering it threw: never a blank page. The full error dialog (with
+ * the client stack) opens over it; this is what stays behind, with a way back. */
+export function CrashPanel({ retry }: { retry: () => void }) {
+  return (
+    <section className={styles.crash} role="alert">
+      <h1>This page did not load</h1>
+      <p>Drawing it failed. Try again, or go back to Overview.</p>
+      <div>
+        <Button kind="primary" onPress={retry}>
+          Try again
+        </Button>
+        <a href="/">Open Overview</a>
+      </div>
+    </section>
+  );
+}
+
+/** The router's `defaultErrorComponent`: a route that throws while rendering. */
+export function RouteError({ error, reset }: ErrorComponentProps) {
+  useEffect(() => void reportError(error), [error]);
+  return <CrashPanel retry={reset} />;
+}
+
+/** Around the whole routed app, for what the router's own boundary does not hold (the shell). */
+export class ErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: unknown; failed: boolean }
+> {
+  state = { error: null as unknown, failed: false };
+  static getDerivedStateFromError(error: unknown) {
+    return { error, failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    reportError(error);
+  }
+  render() {
+    return this.state.failed ? (
+      <CrashPanel retry={() => window.location.reload()} />
+    ) : (
+      this.props.children
+    );
+  }
+}

@@ -1,0 +1,7 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Enter your code{% endblock %}
+{% block content %}
+<h1>Enter your code</h1><p>Open your authenticator app and enter the code for SHISO. You can also use an unused recovery code in the same field.</p>
+<form method="post" action="{% url 'mfa_authenticate' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Verify code</button></form>
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'account_login' %}"><button class="btn btn-secondary" type="submit">Cancel sign-in</button></form>
+{% endblock %}

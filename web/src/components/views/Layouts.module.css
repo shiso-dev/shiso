@@ -1,0 +1,272 @@
+/* Decision 0122: cards sit on the page ground, each a white card, like Odoo's kanban. */
+/* Cards sit on the page grid (decision 0137): each spans --grid-card columns (3 of 12, 4 of 8, 4 of 4). */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
+  gap: var(--space-4) var(--grid-gutter);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  list-style: none;
+}
+.cards li {
+  grid-column: span var(--grid-card);
+  min-inline-size: 0;
+}
+.cards a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  block-size: 100%;
+}
+.cards a:hover {
+  box-shadow: var(--shadow-popover);
+}
+/* the title with its icon in the small sunken box the mock gives a name (discovery.html .kindicon) */
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.cardIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+.cards strong {
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+}
+.cards small,
+.cardCount {
+  font-size: var(--text-13);
+}
+.cards small {
+  color: var(--text-muted);
+}
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.dotGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-13);
+  color: var(--status-success-text);
+  background: var(--status-success-bg);
+}
+.dotGroup[data-status="stale"] {
+  color: var(--status-warning-text);
+  background: var(--status-warning-bg);
+}
+.dotGroup[data-status="revoked"],
+.dotGroup[data-status="offline"] {
+  color: var(--status-danger-text);
+  background: var(--status-danger-bg);
+}
+.dotGroup[data-status="pending"],
+.dotGroup[data-status="unknown"] {
+  color: var(--status-neutral-text);
+  background: var(--status-neutral-bg);
+}
+.statusIcon {
+  display: inline-flex;
+  flex: none;
+}
+.statusIcon svg {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: 50%;
+  background: currentColor;
+}
+.dot[data-status="stale"] {
+  background: linear-gradient(
+    90deg,
+    var(--status-warning-text) 50%,
+    var(--status-warning-bg) 50%
+  );
+  box-shadow: inset 0 0 0 var(--line-width) var(--status-warning-text);
+}
+.dot[data-status="revoked"],
+.dot[data-status="offline"] {
+  outline: var(--line-width) solid var(--status-danger-text);
+  outline-offset: var(--line-width);
+}
+.dot[data-status="pending"],
+.dot[data-status="unknown"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--line-width) var(--status-neutral-text);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: var(--workspace-pane) minmax(0, 1fr);
+  grid-template-areas: "pane content";
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.pane {
+  grid-area: pane;
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  min-inline-size: 0;
+  align-self: start;
+}
+.pane h1 {
+  margin: 0;
+  font-size: var(--text-16);
+}
+.paneFilter {
+  margin-block-start: var(--space-4);
+}
+.paneFilter input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.paneGroup {
+  position: relative;
+  margin-block-start: var(--space-4);
+}
+/* Decision 0120: a group's "+" sits at the end of its header, beside the folding summary. */
+.paneAdd {
+  flex: none;
+  white-space: nowrap;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+.pane summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+  cursor: pointer;
+  min-block-size: var(--control-height);
+  padding-inline-end: var(--control-height);
+  font-weight: var(--weight-semibold);
+}
+.pane summary::-webkit-details-marker {
+  display: none;
+}
+.pane summary svg {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform var(--motion-ui) var(--ease-out);
+}
+.pane details:not([open]) > summary > svg:first-child {
+  transform: rotate(-90deg);
+}
+.pane details > p {
+  margin-block: 0;
+}
+.pane summary span {
+  color: var(--text-muted);
+}
+/* The label wraps on whole words after the icon and the count sits right after it; the count never
+   shrinks or wraps. */
+.pane summary .paneLabel {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  color: var(--text);
+  overflow-wrap: normal;
+}
+.pane summary .paneCount {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pane summary > svg,
+.pane summary > .paneGroupIcon {
+  flex: none;
+}
+/* The group icon and the item icon are declared by the view (group_icons, item_icon). */
+.paneGroupIcon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.paneItemIcon {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+.paneItemIcon svg {
+  inline-size: var(--text-14);
+  block-size: var(--text-14);
+}
+.pane ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.pane li a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+  padding: var(--space-1) var(--space-2);
+  min-block-size: var(--control-height);
+  border-radius: var(--radius);
+}
+.pane li a {
+  white-space: nowrap;
+}
+.paneName {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane li a:hover {
+  background: var(--surface-hover);
+}
+.pane li a[aria-current] {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.workspaceContent {
+  grid-area: content;
+  min-inline-size: 0;
+}
+@media (max-width: 45rem) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "content" "pane";
+  }
+  .workspaceContent {
+    order: -1;
+  }
+}
+/* On a phone the pane sits below the content. While that content is still a skeleton its final
+ * height is unknown, so the pane stays hidden until it is known: it then appears without moving
+ * (feature 1: no layout shift). */
+@media (max-width: 45rem) {
+  .workspace:has([data-skeleton]) .pane {
+    visibility: hidden;
+  }
+}

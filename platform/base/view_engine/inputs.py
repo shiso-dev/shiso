@@ -1,0 +1,56 @@
+"""Public input descriptions derived only from the bound serializer fields."""
+
+from typing import Any, cast
+
+from rest_framework import serializers
+
+
+def input_schema(
+    field: serializers.Field[Any, Any, Any, Any], models: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    data: dict[str, Any] = {"required": field.required, "type": "text"}
+    if isinstance(field, serializers.ChoiceField):
+        descriptions: dict[str, str] = getattr(field, "choice_descriptions", {})
+        data.update(
+            type="select",
+            choices=[
+                {
+                    "value": key,
+                    "label": str(label),
+                    **({"description": d} if (d := descriptions.get(key)) else {}),
+                }
+                for key, label in field.choices.items()
+            ],
+        )
+    elif isinstance(field, serializers.PrimaryKeyRelatedField):
+        queryset = field.get_queryset()
+        target = (models or {}).get(queryset.model._meta.label) if queryset is not None else None
+        if target is None:
+            raise ValueError(f"No declared list for reference input {field.field_name}.")
+        data.update(type="reference", endpoint=target.endpoint)
+    elif isinstance(field, serializers.ListSerializer) or (
+        isinstance(field, serializers.ListField) and isinstance(field.child, serializers.Serializer)
+    ):
+        child = cast(serializers.Serializer[Any], field.child)
+        data.update(
+            type="lines",
+            **({} if getattr(field, "reorderable", True) else {"reorderable": False}),
+            columns=[
+                {
+                    "name": name,
+                    "label": str(item.label or name.replace("_", " ").capitalize()),
+                    "input": input_schema(item, models),
+                }
+                for name, item in child.fields.items()
+                if not item.read_only
+            ],
+        )
+    elif isinstance(field, serializers.BooleanField):
+        data["type"] = "checkbox"
+    elif isinstance(field, (serializers.IntegerField, serializers.FloatField)):
+        data["type"] = "number"
+    for name in ("max_length", "min_length", "min_value", "max_value", "help_text"):
+        value = getattr(field, name, None)
+        if value is not None and value != "":
+            data[name] = str(value) if name == "help_text" else value
+    return data

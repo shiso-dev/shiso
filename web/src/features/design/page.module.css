@@ -1,0 +1,109 @@
+/* The design components page (decision 0130): layout for the showcase only. Every control on it
+   is the real component, so its looks come from the shared rules and tokens. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+.page h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-16);
+}
+.grid {
+  display: grid;
+  grid-template-columns: 7.5rem repeat(6, minmax(8rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  padding: var(--space-4) var(--sheet-padding);
+  overflow-x: auto;
+}
+.head {
+  color: var(--text-faint);
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  padding: var(--space-4) var(--sheet-padding);
+}
+.case {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.case > small {
+  color: var(--text-faint);
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--sheet-padding);
+}
+.elevation {
+  display: grid;
+  place-items: center;
+  inline-size: 9.5rem;
+  block-size: 5.5rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-12);
+}
+.type {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--sheet-padding);
+}
+.pageTitle {
+  font-size: var(--text-20);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
+}
+.sectionTitle {
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+}
+@media (max-width: 45rem) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+}
+.cell {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+.stateName {
+  display: none;
+}
+/* On a phone each type is its own block and every cell names its own state. */
+@media (max-width: 45rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .colHead {
+    display: none;
+  }
+  .rowHead {
+    grid-column: 1 / -1;
+    padding-block-start: var(--space-2);
+  }
+  .stateName {
+    display: block;
+    color: var(--text-faint);
+    font-size: var(--text-12);
+  }
+}

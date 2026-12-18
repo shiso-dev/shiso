@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <menuitem id="menu_projects" name="Projects" sequence="10" web_icon="folder-kanban"/>
+  <menuitem id="tenancy_project_menu" name="Projects" parent="menu_projects"
+            action="tenancy_project_action" sequence="10" web_icon="folder-kanban"/>
+  <!-- Hidden: the Clients list has no entry of its own, but the Projects entry stays lit there. -->
+  <menuitem id="tenancy_client_menu" name="Clients"
+            parent="tenancy_project_menu" action="tenancy_client_action" active="False"/>
+</odoo>

@@ -1,0 +1,117 @@
+{
+ "administrator": [
+  {
+   "items": [
+    {
+     "action": {
+      "model": "operations.Operation",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "card",
+       "form"
+      ]
+     },
+     "key": "operations",
+     "label": "Operations",
+     "route": "/operations"
+    }
+   ],
+   "key": "operations",
+   "label": "Operations"
+  }
+ ],
+ "developer": [
+  {
+   "items": [
+    {
+     "action": {
+      "model": "operations.Operation",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "card",
+       "form"
+      ]
+     },
+     "key": "operations",
+     "label": "Operations",
+     "route": "/operations"
+    }
+   ],
+   "key": "operations",
+   "label": "Operations"
+  }
+ ],
+ "functional_consultant": [
+  {
+   "items": [
+    {
+     "action": {
+      "model": "operations.Operation",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "card",
+       "form"
+      ]
+     },
+     "key": "operations",
+     "label": "Operations",
+     "route": "/operations"
+    }
+   ],
+   "key": "operations",
+   "label": "Operations"
+  }
+ ],
+ "nobody": [
+  {
+   "items": [
+    {
+     "action": {
+      "model": "operations.Operation",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "card",
+       "form"
+      ]
+     },
+     "key": "operations",
+     "label": "Operations",
+     "route": "/operations"
+    }
+   ],
+   "key": "operations",
+   "label": "Operations"
+  }
+ ],
+ "service_account": [
+  {
+   "items": [
+    {
+     "action": {
+      "model": "operations.Operation",
+      "parameters": {},
+      "type": "window",
+      "views": [
+       "list",
+       "card",
+       "form"
+      ]
+     },
+     "key": "operations",
+     "label": "Operations",
+     "route": "/operations"
+    }
+   ],
+   "key": "operations",
+   "label": "Operations"
+  }
+ ]
+}

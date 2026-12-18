@@ -1,0 +1,2304 @@
+{
+ "agents.Host": {
+  "_type": "ModelViews",
+  "actions": [
+   {
+    "_type": "Action",
+    "key": "found",
+    "model": "discovery.Candidate",
+    "parameters": {
+     "host": "$id"
+    },
+    "route": "/discovery",
+    "view": "list"
+   }
+  ],
+  "card": {
+   "_type": "Card",
+   "count": "resource_count",
+   "count_label": "Adopted resources",
+   "count_label_singular": "Adopted resource",
+   "icon": "server",
+   "secondary": "place",
+   "status_label": "Server status",
+   "statuses": "card_status",
+   "time": "last_heartbeat",
+   "time_label": "Last heartbeat",
+   "title": "name"
+  },
+  "create_label": "Add server",
+  "detail_serializer": "fleet.agents.api.HostSerializer",
+  "endpoint": "/api/v1/models/agents.host/",
+  "filters": {
+   "_type": "Filters",
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "pending"
+      ]
+     ],
+     "key": "pending",
+     "label": "Pending",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "enrolled"
+      ]
+     ],
+     "key": "enrolled",
+     "label": "Enrolled",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "revoked"
+      ]
+     ],
+     "key": "revoked",
+     "label": "Revoked",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "hosts.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": true,
+   "children": [
+    {
+     "_type": "Header",
+     "children": [
+      {
+       "_type": "Button",
+       "action": "edit",
+       "key": "edit",
+       "kind": "primary",
+       "label": "Edit server",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "revoke",
+       "key": "revoke",
+       "kind": "menu",
+       "label": "Revoke server",
+       "permission": "",
+       "visible": [
+        "!",
+        [
+         "state",
+         "not in",
+         [
+          "enrolled",
+          "pending"
+         ]
+        ]
+       ]
+      }
+     ],
+     "key": "header",
+     "label": "",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "name",
+       "help": "",
+       "key": "name",
+       "label": "Name",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "location",
+       "help": "Where the server is, for example a city or data centre; used to group servers.",
+       "key": "location",
+       "label": "Location",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "provider",
+       "help": "Who hosts it, for example Hetzner or your own hardware.",
+       "key": "provider",
+       "label": "Provider",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "state_label",
+       "help": "",
+       "key": "state_label",
+       "label": "Status",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "status"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "client_name",
+       "help": "",
+       "key": "client_name",
+       "label": "Client",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "enrolled_at",
+       "help": "",
+       "key": "enrolled_at",
+       "label": "Enrolled",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "time"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "last_heartbeat",
+       "help": "",
+       "key": "last_heartbeat",
+       "label": "Last heartbeat",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "time"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "agent_version",
+       "help": "",
+       "key": "agent_version",
+       "label": "Agent version",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      }
+     ],
+     "key": "details",
+     "label": "Server",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "id",
+       "help": "",
+       "key": "id",
+       "label": "Operations",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "/operations",
+       "singular": "",
+       "start": "",
+       "target_filter": "host",
+       "visible": null,
+       "weight": null,
+       "widget": "recent_operations"
+      }
+     ],
+     "key": "operations",
+     "label": "Operations",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "hosts.form",
+   "label": "Server",
+   "permission": "",
+   "title": "name",
+   "title_context": "",
+   "title_placeholder": "",
+   "visible": null
+  },
+  "label": "Servers",
+  "list": {
+   "_type": "List",
+   "bulk": null,
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "name",
+     "help": "",
+     "key": "name",
+     "label": "Server",
+     "optional": false,
+     "ordering": "name",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 2,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "location",
+     "help": "",
+     "key": "location",
+     "label": "Location",
+     "optional": false,
+     "ordering": "location",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "provider",
+     "help": "",
+     "key": "provider",
+     "label": "Provider",
+     "optional": false,
+     "ordering": "provider",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "client_name",
+     "help": "",
+     "key": "client_name",
+     "label": "Client",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "state_label",
+     "help": "",
+     "key": "state_label",
+     "label": "Status",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 2,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "status"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "last_heartbeat",
+     "help": "",
+     "key": "last_heartbeat",
+     "label": "Last heartbeat",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 3,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "time"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "resource_count",
+     "help": "",
+     "key": "resource_count",
+     "label": "Adopted resources",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 3,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "number"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "location",
+     "key": "location",
+     "label": "Location",
+     "label_field": "",
+     "labels": {
+      "": "No location"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "provider",
+     "key": "provider",
+     "label": "Provider",
+     "label_field": "",
+     "labels": {
+      "": "No provider"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "client",
+     "key": "client",
+     "label": "Client",
+     "label_field": "client_name",
+     "labels": {}
+    }
+   ],
+   "key": "hosts.list",
+   "label": "Servers",
+   "permission": "",
+   "search": [
+    "name",
+    "location",
+    "provider"
+   ],
+   "visible": null
+  },
+  "list_serializer": "fleet.agents.api.HostSerializer",
+  "model": "agents.Host",
+  "opens_in": "",
+  "route": "/hosts",
+  "verbs": [
+   "edit",
+   "enrollment-tokens",
+   "revoke"
+  ],
+  "view": "base.view_engine.model_api.HostViewSet",
+  "view_mode": [
+   "card",
+   "list",
+   "workspace",
+   "form"
+  ],
+  "workspace": {
+   "_type": "Workspace",
+   "create_in_group": false,
+   "group_by": "workspace_group",
+   "group_icons": {
+    "Found but not adopted": "radar",
+    "Odoo services": "box",
+    "PostgreSQL": "cylinder",
+    "Web proxy": "network"
+   },
+   "groups": [
+    "Odoo services",
+    "PostgreSQL",
+    "Web proxy",
+    "Found but not adopted"
+   ],
+   "item_icon": "group",
+   "landing": "/api/v1/models/discovery.scan/?state=succeeded&ordering=id&page_size=1",
+   "model": "discovery.Resource",
+   "more_action": "found",
+   "more_after": 8,
+   "more_group": "Found but not adopted",
+   "more_label": "View all",
+   "parent_filter": "host",
+   "problem": "observation",
+   "rank": "workspace_rank",
+   "scan_action": "scan",
+   "scan_group": "Found but not adopted",
+   "scan_label": "Scan this server",
+   "show_empty_groups": true,
+   "title": "name"
+  }
+ },
+ "discovery.Candidate": {
+  "_type": "ModelViews",
+  "actions": [],
+  "card": null,
+  "create_label": "",
+  "detail_serializer": "discovery.api.ResourceSerializer",
+  "endpoint": "/api/v1/models/discovery.candidate/",
+  "filters": {
+   "_type": "Filters",
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "runtime"
+      ]
+     ],
+     "key": "runtime",
+     "label": "Odoo service",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "postgres_server"
+      ]
+     ],
+     "key": "postgres_server",
+     "label": "PostgreSQL server",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "database"
+      ]
+     ],
+     "key": "database",
+     "label": "Database",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "filestore"
+      ]
+     ],
+     "key": "filestore",
+     "label": "Filestore",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "route"
+      ]
+     ],
+     "key": "route",
+     "label": "Web proxy route",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "discovery.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": false,
+   "children": [
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "kind_label",
+       "help": "",
+       "key": "kind",
+       "label": "Kind",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      }
+     ],
+     "key": "details",
+     "label": "Found item",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "discovery.form",
+   "label": "Found item",
+   "permission": "",
+   "title": "name",
+   "title_context": "",
+   "title_placeholder": "",
+   "visible": null
+  },
+  "label": "Discovery",
+  "list": {
+   "_type": "List",
+   "bulk": {
+    "_type": "Bulk",
+    "key": "adopt",
+    "label": "Adopt…",
+    "permission": "may_adopt"
+   },
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "name",
+     "help": "",
+     "key": "name",
+     "label": "Name",
+     "optional": false,
+     "ordering": "name",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 2,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "kind_label",
+     "help": "",
+     "key": "kind",
+     "label": "Kind",
+     "optional": false,
+     "ordering": "kind",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 1.6,
+     "widget": "kind"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "host_name",
+     "help": "",
+     "key": "host",
+     "label": "Server",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "host",
+     "route": "/hosts",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "first_seen",
+     "help": "",
+     "key": "first_seen",
+     "label": "First found",
+     "optional": false,
+     "ordering": "first_seen",
+     "permission": "",
+     "phone_priority": 3,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "time"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "looks_like",
+     "help": "",
+     "key": "looks_like",
+     "label": "Looks like",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 2,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 1.6,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "isolation_label",
+     "help": "",
+     "key": "isolation",
+     "label": "Separation",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 2,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "status"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "host",
+     "key": "host",
+     "label": "Server",
+     "label_field": "host_name",
+     "labels": {}
+    },
+    {
+     "_type": "GroupBy",
+     "field": "kind",
+     "key": "kind",
+     "label": "Kind",
+     "label_field": "",
+     "labels": {
+      "database": "Database",
+      "filestore": "Filestore",
+      "postgres_server": "PostgreSQL server",
+      "route": "Web proxy route",
+      "runtime": "Odoo service"
+     }
+    }
+   ],
+   "key": "discovery.list",
+   "label": "Found items",
+   "permission": "",
+   "search": [
+    "name",
+    "host_name"
+   ],
+   "visible": null
+  },
+  "list_serializer": "discovery.api.ResourceSerializer",
+  "model": "discovery.Candidate",
+  "opens_in": "agents.Host",
+  "route": "/discovery",
+  "verbs": [],
+  "view": "base.view_engine.model_api.CandidateViewSet",
+  "view_mode": [
+   "list",
+   "form"
+  ],
+  "workspace": null
+ },
+ "discovery.Resource": {
+  "_type": "ModelViews",
+  "actions": [],
+  "card": {
+   "_type": "Card",
+   "count": "",
+   "count_label": "Items",
+   "count_label_singular": "Item",
+   "icon": "component",
+   "secondary": "kind_label",
+   "status_label": "Status",
+   "statuses": "state_label",
+   "time": "",
+   "time_label": "",
+   "title": "name"
+  },
+  "create_label": "",
+  "detail_serializer": "discovery.api.ResourceSerializer",
+  "endpoint": "/api/v1/models/discovery.resource/",
+  "filters": {
+   "_type": "Filters",
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "runtime"
+      ]
+     ],
+     "groups": "",
+     "key": "runtime",
+     "label": "Odoo service",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "postgres_server"
+      ]
+     ],
+     "groups": "",
+     "key": "postgres_server",
+     "label": "PostgreSQL server",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "database"
+      ]
+     ],
+     "groups": "",
+     "key": "database",
+     "label": "Database",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "filestore"
+      ]
+     ],
+     "groups": "",
+     "key": "filestore",
+     "label": "Filestore",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "route"
+      ]
+     ],
+     "groups": "",
+     "key": "route",
+     "label": "Web proxy route",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "candidate"
+      ]
+     ],
+     "groups": "",
+     "key": "candidate",
+     "label": "Not adopted",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "adopted"
+      ]
+     ],
+     "groups": "",
+     "key": "adopted",
+     "label": "Adopted",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "rejected"
+      ]
+     ],
+     "groups": "",
+     "key": "rejected",
+     "label": "Rejected",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "=",
+       "gone"
+      ]
+     ],
+     "groups": "",
+     "key": "gone",
+     "label": "Gone",
+     "visible": null
+    }
+   ],
+   "key": "resources.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": false,
+   "children": [
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "kind_label",
+       "help": "",
+       "key": "kind",
+       "label": "Kind",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "flavor",
+       "help": "",
+       "key": "flavor",
+       "label": "Flavor",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "host_name",
+       "help": "",
+       "key": "host",
+       "label": "Server",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "host",
+       "route": "/hosts",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "state_label",
+       "help": "",
+       "key": "state",
+       "label": "Status",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "environment_link",
+       "help": "",
+       "key": "environment",
+       "label": "Environment",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "observation",
+       "help": "",
+       "key": "observation",
+       "label": "Last checked",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "observed"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "isolation_label",
+       "help": "",
+       "key": "isolation",
+       "label": "Separation",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "status"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "members",
+       "help": "",
+       "key": "members",
+       "label": "Affected environments",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      }
+     ],
+     "key": "details",
+     "label": "Resource",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": true,
+       "context": "",
+       "display_field": "",
+       "field": "capabilities",
+       "help": "",
+       "key": "capabilities.value",
+       "label": "Capabilities",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "capabilities"
+      }
+     ],
+     "key": "capabilities",
+     "label": "Capabilities",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "resources.form",
+   "label": "Resource",
+   "permission": "",
+   "title": "name",
+   "title_context": "",
+   "title_placeholder": "",
+   "visible": null
+  },
+  "label": "Resources",
+  "list": {
+   "_type": "List",
+   "bulk": null,
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "name",
+     "help": "",
+     "key": "name",
+     "label": "Resource",
+     "optional": false,
+     "ordering": "name",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 2,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "kind_label",
+     "help": "",
+     "key": "kind",
+     "label": "Kind",
+     "optional": false,
+     "ordering": "kind",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 1.6,
+     "widget": "kind"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "host_name",
+     "help": "",
+     "key": "host",
+     "label": "Server",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "host",
+     "route": "/hosts",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "state_label",
+     "help": "",
+     "key": "state",
+     "label": "Status",
+     "optional": false,
+     "ordering": "state",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "observation",
+     "help": "",
+     "key": "observation",
+     "label": "Last checked",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 2,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "observed"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "kind",
+     "key": "kind",
+     "label": "Kind",
+     "label_field": "",
+     "labels": {
+      "database": "Database",
+      "filestore": "Filestore",
+      "postgres_server": "PostgreSQL server",
+      "route": "Web proxy route",
+      "runtime": "Odoo service"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "state",
+     "key": "state",
+     "label": "State",
+     "label_field": "",
+     "labels": {
+      "adopted": "Adopted",
+      "candidate": "Not adopted",
+      "gone": "Gone",
+      "rejected": "Rejected"
+     }
+    }
+   ],
+   "key": "resources.list",
+   "label": "Resources",
+   "permission": "",
+   "search": [
+    "name"
+   ],
+   "visible": null
+  },
+  "list_serializer": "discovery.api.ResourceSerializer",
+  "model": "discovery.Resource",
+  "opens_in": "",
+  "route": "/resources",
+  "verbs": [],
+  "view": "base.view_engine.model_api.ResourceViewSet",
+  "view_mode": [
+   "list",
+   "card",
+   "form"
+  ],
+  "workspace": null
+ },
+ "tenancy.Environment": {
+  "_type": "ModelViews",
+  "actions": [
+   {
+    "_type": "Action",
+    "key": "environment.operations",
+    "model": "operations.Operation",
+    "parameters": {
+     "environment": "$id"
+    },
+    "route": "/operations",
+    "view": "list"
+   }
+  ],
+  "card": {
+   "_type": "Card",
+   "count": "",
+   "count_label": "Items",
+   "count_label_singular": "Item",
+   "icon": "layers",
+   "secondary": "project_name",
+   "status_label": "Status",
+   "statuses": "",
+   "time": "",
+   "time_label": "",
+   "title": "name"
+  },
+  "create_label": "",
+  "detail_serializer": "base.tenancy.api.EnvironmentDetailSerializer",
+  "endpoint": "/api/v1/models/tenancy.environment/",
+  "filters": {
+   "_type": "Filters",
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "production"
+      ]
+     ],
+     "key": "production",
+     "label": "Production",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "staging"
+      ]
+     ],
+     "key": "staging",
+     "label": "Staging",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "kind",
+       "=",
+       "development"
+      ]
+     ],
+     "key": "development",
+     "label": "Development",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "environments.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": true,
+   "children": [
+    {
+     "_type": "Header",
+     "children": [
+      {
+       "_type": "Button",
+       "action": "edit",
+       "key": "edit",
+       "kind": "primary",
+       "label": "Edit environment",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "delete",
+       "key": "delete",
+       "kind": "secondary",
+       "label": "Delete environment",
+       "permission": "",
+       "visible": null
+      }
+     ],
+     "key": "header",
+     "label": "",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "name",
+       "help": "",
+       "key": "name",
+       "label": "Name",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "project_name",
+       "field": "project",
+       "help": "",
+       "key": "project",
+       "label": "Project",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "project",
+       "route": "/projects",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      }
+     ],
+     "key": "details",
+     "label": "Environment",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "kind",
+       "help": "Whether this copy is the live Production system, a Staging copy for testing changes, or a Development copy.",
+       "key": "kind",
+       "label": "Environment type",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "environment_type"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "client_name",
+       "help": "",
+       "key": "client_name",
+       "label": "Client",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "client",
+       "route": "/clients",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "observation",
+       "help": "",
+       "key": "observation",
+       "label": "Last checked",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "observed"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "runtime_sharing",
+       "help": "",
+       "key": "runtime_sharing",
+       "label": "Odoo service",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "status"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "server_sharing",
+       "help": "",
+       "key": "server_sharing",
+       "label": "PostgreSQL server",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "status"
+      },
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "sharing_resources",
+       "help": "",
+       "key": "sharing_resources",
+       "label": "Runs on",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      }
+     ],
+     "key": "state",
+     "label": "Environment",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": true,
+       "context": "",
+       "display_field": "",
+       "field": "summary",
+       "help": "",
+       "key": "summary",
+       "label": "Summary",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "environment_summary"
+      }
+     ],
+     "key": "summary_tab",
+     "label": "Summary",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Tab",
+     "children": [
+      {
+       "_type": "Field",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "id",
+       "help": "",
+       "key": "operations.recent",
+       "label": "Operations",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "/operations",
+       "singular": "",
+       "start": "",
+       "target_filter": "environment",
+       "visible": null,
+       "weight": null,
+       "widget": "recent_operations"
+      }
+     ],
+     "key": "operations",
+     "label": "Operations",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "environments.form",
+   "label": "Environment",
+   "permission": "",
+   "title": "name",
+   "title_context": "project_name",
+   "title_placeholder": "e.g. Staging 2",
+   "visible": null
+  },
+  "label": "Environments",
+  "list": {
+   "_type": "List",
+   "bulk": null,
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "project_name",
+     "display_field": "",
+     "field": "name",
+     "help": "",
+     "key": "name",
+     "label": "Environment",
+     "optional": false,
+     "ordering": "name",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 2,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "kind",
+     "help": "",
+     "key": "kind",
+     "label": "Type",
+     "optional": false,
+     "ordering": "kind",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "environment_type"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "project_name",
+     "help": "",
+     "key": "project_name",
+     "label": "Project",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "project",
+     "route": "/projects",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "client_name",
+     "help": "",
+     "key": "client_name",
+     "label": "Client",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "client",
+     "route": "/clients",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "observation",
+     "help": "",
+     "key": "observation",
+     "label": "Last checked",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "observed"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "kind",
+     "key": "kind",
+     "label": "Kind",
+     "label_field": "",
+     "labels": {
+      "development": "Development",
+      "production": "Production",
+      "staging": "Staging"
+     }
+    },
+    {
+     "_type": "GroupBy",
+     "field": "project",
+     "key": "project",
+     "label": "Project",
+     "label_field": "project_name",
+     "labels": {}
+    },
+    {
+     "_type": "GroupBy",
+     "field": "client",
+     "key": "client",
+     "label": "Client",
+     "label_field": "client_name",
+     "labels": {}
+    }
+   ],
+   "key": "environments.list",
+   "label": "Environments",
+   "permission": "",
+   "search": [
+    "name"
+   ],
+   "visible": null
+  },
+  "list_serializer": "base.tenancy.api.EnvironmentSerializer",
+  "model": "tenancy.Environment",
+  "opens_in": "",
+  "route": "/environments",
+  "verbs": [
+   "edit",
+   "delete"
+  ],
+  "view": "base.view_engine.model_api.EnvironmentViewSet",
+  "view_mode": [
+   "list",
+   "card",
+   "form"
+  ],
+  "workspace": null
+ },
+ "tenancy.Project": {
+  "_type": "ModelViews",
+  "actions": [
+   {
+    "_type": "Action",
+    "key": "project.environments",
+    "model": "tenancy.Environment",
+    "parameters": {
+     "project": "$id"
+    },
+    "route": "/environments",
+    "view": "list"
+   },
+   {
+    "_type": "Action",
+    "key": "project.adopt",
+    "model": "discovery.Candidate",
+    "parameters": {},
+    "route": "/discovery",
+    "view": "adopt"
+   }
+  ],
+  "card": {
+   "_type": "Card",
+   "count": "environment_count",
+   "count_label": "Environments",
+   "count_label_singular": "Environment",
+   "icon": "folder-kanban",
+   "secondary": "client_name",
+   "status_label": "Environment status",
+   "statuses": "environment_statuses",
+   "time": "",
+   "time_label": "",
+   "title": "name"
+  },
+  "create_label": "",
+  "detail_serializer": "base.tenancy.api.ProjectSerializer",
+  "endpoint": "/api/v1/models/tenancy.project/",
+  "filters": {
+   "_type": "Filters",
+   "children": [],
+   "key": "projects.filters",
+   "label": "",
+   "permission": "",
+   "visible": null
+  },
+  "form": {
+   "_type": "Form",
+   "activity": true,
+   "children": [
+    {
+     "_type": "Header",
+     "children": [
+      {
+       "_type": "Button",
+       "action": "edit",
+       "key": "edit",
+       "kind": "primary",
+       "label": "Edit project",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "project.adopt",
+       "key": "project.adopt",
+       "kind": "secondary",
+       "label": "Add existing environment",
+       "permission": "may_adopt",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "delete",
+       "key": "delete",
+       "kind": "secondary",
+       "label": "Delete project",
+       "permission": "",
+       "visible": null
+      }
+     ],
+     "key": "header",
+     "label": "",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "SmartButton",
+     "action": "project.environments",
+     "key": "project.environments",
+     "label": "Environments",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Group",
+     "children": [
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "",
+       "field": "name",
+       "help": "",
+       "key": "name",
+       "label": "Name",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "",
+       "route": "",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "text"
+      },
+      {
+       "_type": "Input",
+       "block": false,
+       "context": "",
+       "display_field": "client_name",
+       "field": "client",
+       "help": "",
+       "key": "client",
+       "label": "Client",
+       "optional": false,
+       "ordering": "",
+       "permission": "",
+       "phone_priority": 1,
+       "reference_id": "client",
+       "route": "/clients",
+       "singular": "",
+       "start": "",
+       "target_filter": "",
+       "visible": null,
+       "weight": null,
+       "widget": "reference"
+      }
+     ],
+     "key": "details",
+     "label": "Project",
+     "permission": "",
+     "visible": null
+    }
+   ],
+   "key": "projects.form",
+   "label": "Project",
+   "permission": "",
+   "title": "name",
+   "title_context": "",
+   "title_placeholder": "",
+   "visible": null
+  },
+  "label": "Projects",
+  "list": {
+   "_type": "List",
+   "bulk": null,
+   "children": [
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "name",
+     "help": "",
+     "key": "name",
+     "label": "Project",
+     "optional": false,
+     "ordering": "name",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": 2,
+     "widget": "text"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "client_name",
+     "help": "",
+     "key": "client_name",
+     "label": "Client",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 1,
+     "reference_id": "client",
+     "route": "/clients",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "reference"
+    },
+    {
+     "_type": "Field",
+     "block": false,
+     "context": "",
+     "display_field": "",
+     "field": "environment_count",
+     "help": "",
+     "key": "environment_count",
+     "label": "Environments",
+     "optional": false,
+     "ordering": "",
+     "permission": "",
+     "phone_priority": 2,
+     "reference_id": "",
+     "route": "",
+     "singular": "",
+     "start": "",
+     "target_filter": "",
+     "visible": null,
+     "weight": null,
+     "widget": "number"
+    }
+   ],
+   "group_by": [
+    {
+     "_type": "GroupBy",
+     "field": "client",
+     "key": "client",
+     "label": "Client",
+     "label_field": "client_name",
+     "labels": {}
+    }
+   ],
+   "key": "projects.list",
+   "label": "Projects",
+   "permission": "",
+   "search": [
+    "name"
+   ],
+   "visible": null
+  },
+  "list_serializer": "base.tenancy.api.ProjectSerializer",
+  "model": "tenancy.Project",
+  "opens_in": "",
+  "route": "/projects",
+  "verbs": [
+   "edit",
+   "delete"
+  ],
+  "view": "base.view_engine.model_api.ProjectViewSet",
+  "view_mode": [
+   "card",
+   "list",
+   "workspace",
+   "form"
+  ],
+  "workspace": {
+   "_type": "Workspace",
+   "create_in_group": true,
+   "group_by": "kind",
+   "group_icons": {
+    "development": "code-xml",
+    "production": "globe",
+    "staging": "flask-conical"
+   },
+   "groups": [
+    "production",
+    "staging",
+    "development"
+   ],
+   "item_icon": "database",
+   "landing": "",
+   "model": "tenancy.Environment",
+   "more_action": "",
+   "more_after": 8,
+   "more_group": "",
+   "more_label": "",
+   "parent_filter": "project",
+   "problem": "observation",
+   "rank": "",
+   "scan_action": "",
+   "scan_group": "",
+   "scan_label": "",
+   "show_empty_groups": true,
+   "title": "name"
+  }
+ }
+}

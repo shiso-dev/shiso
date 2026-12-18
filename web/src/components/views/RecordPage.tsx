@@ -1,0 +1,391 @@
+import { reportError } from "../../lib/error-routing";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { pollInterval, useServices } from "../../lib/services";
+import { recordQuery } from "../../lib/view-data";
+import { useOpenCreate } from "../../lib/use-open-create";
+import { usePageCommands } from "../../lib/commands";
+import { recordCommands } from "../../lib/record-commands";
+import type {
+  ModelConfig,
+  RecordData,
+  ViewMetadata,
+} from "../../lib/view-types";
+import { actions } from "./ActionButton";
+import { Form as FormView } from "./CollectionView";
+import { RecordNew } from "./CreateButton";
+import { text, views } from "./Fields";
+import styles from "./Views.module.css";
+import { ErrorNotice } from "./ErrorNotice";
+import { errorTitle, RequestState } from "./RequestState";
+import { Skeleton } from "./Skeleton";
+import { notify, notifyStatus } from "../Toasts";
+import { useRecentRecord } from "../../lib/use-recent-record";
+import { recordName } from "../../lib/record-name";
+
+const RecordFormHost = lazy(() =>
+  import("./RecordForm").then((module) => ({ default: module.RecordFormHost })),
+);
+const DeleteDialog = lazy(() => import("./DeleteDialog"));
+const RevokeDialog = lazy(() => import("./RevokeDialog"));
+const AdoptDialog = lazy(() => import("./AdoptDialog"));
+const InviteDialog = lazy(() => import("./InviteDialog"));
+const OperationDialog = lazy(() => import("./OperationDialogs"));
+const ModuleDialog = lazy(() => import("./ModuleDialog"));
+const DIALOG_VERBS = ["approve", "reject", "revise", "cancel", "fail"];
+const MODULE_VERBS = ["install", "disable", "delete_data"];
+
+export function RecordPage({
+  config,
+  id,
+  metadata,
+  compactTitle = false,
+  showNew = true,
+}: {
+  config: ModelConfig;
+  id: string;
+  metadata: ViewMetadata;
+  compactTitle?: boolean;
+  /** A workspace draws its own New (the workspace model's), not its selected child's. */
+  showNew?: boolean;
+}) {
+  const services = useServices();
+  const location = useLocation();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const openCreate = useOpenCreate();
+  // A new record is the same declared form, empty and editable, at the record route (0122).
+  const creating = id === "new";
+  const [editing, setEditing] = useState(creating);
+  const [dialog, setDialog] = useState<
+    "delete" | "revoke" | "adopt" | "invite" | "operation" | "module" | null
+  >(null);
+  const [operationVerb, setOperationVerb] = useState("");
+  // Set once the record is deleted, so leaving does not try to save it first.
+  const released = useRef(false);
+  const prefill = useMemo<RecordData>(
+    () =>
+      creating
+        ? {
+            id: "new",
+            ...Object.fromEntries(new URLSearchParams(location.searchStr)),
+            ...location.state.prefill,
+          }
+        : { id },
+    [creating, id, location.searchStr],
+  );
+  const pending = useRef(false);
+  const lastStatus = useRef("");
+  const record = useQuery({
+    ...recordQuery(config.endpoint, id),
+    enabled: !creating,
+    refetchInterval: (query) =>
+      config.model === "operations.Operation"
+        ? pollInterval("operation", text(query.state.data?.state))
+        : false,
+  });
+  const data = creating ? prefill : record.data;
+  // A workspace child's trail names its parent, so its own title drops the parent's name.
+  const parent = metadata.workspace_parent;
+  const short =
+    compactTitle ||
+    Boolean(parent && data && text(data[`${parent.parent_filter}_name`]));
+  useRecentRecord(config.route, id, Boolean(data) && !creating);
+  useEffect(() => {
+    if (
+      !data ||
+      creating ||
+      editing ||
+      !location.pathname.startsWith(config.route + "/")
+    )
+      return;
+    const title = recordName(
+      data,
+      metadata.form.title ?? "name",
+      metadata.form.title_context,
+      short,
+    );
+    const crumbs = location.state.breadcrumbs;
+    // A workspace child's default trail is parent-first: Projects / <project> / <environment>.
+    const parentName = parent ? text(data[`${parent.parent_filter}_name`]) : "";
+    if (parent && parentName && crumbs?.[0]?.href === config.route) {
+      const trail = [
+        { label: parent.label, href: parent.route },
+        {
+          label: parentName,
+          href: `${parent.route}/${text(data[parent.parent_filter])}?view=workspace`,
+        },
+        { label: title, href: location.pathname },
+      ];
+      if (JSON.stringify(trail) !== JSON.stringify(crumbs))
+        router.history.replace(location.href, {
+          ...location.state,
+          breadcrumbs: trail,
+        });
+    } else if (crumbs?.at(-1)?.label !== title)
+      router.history.replace(location.href, {
+        ...location.state,
+        breadcrumbs: [
+          ...(crumbs?.slice(0, -1) ?? [
+            { label: config.label, href: config.route },
+          ]),
+          { label: title, href: location.pathname },
+        ],
+      });
+    if (lastStatus.current && lastStatus.current !== data.status)
+      notifyStatus(`${title} is now ${text(data.status)}.`);
+    lastStatus.current = text(data.status);
+  }, [data, metadata.form.title, location.href, editing, short]);
+  async function run(verb: string) {
+    const openAction = metadata.actions.find((action) => action.key === verb);
+    if (data && openAction) {
+      if (openAction.view === "create") openCreate(openAction, data);
+      else if (openAction.view === "adopt") setDialog("adopt");
+      else
+        void navigate({
+          to: openAction.route,
+          search: () =>
+            Object.fromEntries(
+              Object.entries(openAction.parameters).map(([key, value]) => [
+                key,
+                value.startsWith("$") ? text(data[value.slice(1)]) : value,
+              ]),
+            ),
+          state: {
+            breadcrumbs: [
+              ...(location.state.breadcrumbs ?? []),
+              {
+                label: openAction.model.split(".").at(-1) ?? "Records",
+                href: openAction.route,
+              },
+            ],
+          },
+        });
+      return;
+    }
+    if (!data || !data.actions?.[verb]?.allowed || pending.current) return;
+    if (verb === "edit") {
+      setEditing(true);
+      return;
+    }
+    if (verb === "send_invitation" || verb === "send_invitation_again") {
+      setDialog("invite");
+      return;
+    }
+    if (MODULE_VERBS.includes(verb)) {
+      setOperationVerb(verb);
+      setDialog("module");
+      return;
+    }
+    if (DIALOG_VERBS.includes(verb)) {
+      setOperationVerb(verb);
+      setDialog("operation");
+      return;
+    }
+    if (verb === "delete" || verb === "revoke") {
+      setDialog(verb);
+      return;
+    }
+    const handler = actions.get(verb);
+    if (!handler) return;
+    pending.current = true;
+    try {
+      await handler(data, services);
+      notify(
+        verb === "deactivate" || verb === "reactivate"
+          ? `${text(data.display_name)} was ${verb}d.`
+          : verb === "retry"
+            ? "Started a new run."
+            : "Done.",
+      );
+      // Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does.
+      await services.queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "views",
+      });
+    } catch (error) {
+      reportError(error);
+    } finally {
+      pending.current = false;
+    }
+  }
+  function leave(href: string, state: Record<string, unknown>) {
+    const [path, query = ""] = href.split("?");
+    void navigate({
+      to: path,
+      search: () => Object.fromEntries(new URLSearchParams(query)),
+      replace: true,
+      state: { navigationKind: "breadcrumb", pointer: false, ...state },
+    });
+  }
+  function saved(result: RecordData) {
+    if (!creating) {
+      setEditing(false);
+      notify("Changes saved.");
+      return;
+    }
+    const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
+    const owner = parent && result[parent.parent_filter];
+    if (parent && owner != null)
+      leave(
+        `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`,
+        { breadcrumbs: crumbs },
+      );
+    else {
+      const href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
+      leave(href, {
+        breadcrumbs: [
+          ...(crumbs.length
+            ? crumbs
+            : [{ label: config.label, href: config.route }]),
+          { label: recordName(result, metadata.form.title ?? "name"), href },
+        ],
+      });
+    }
+    notify("Record created.");
+  }
+  function discard() {
+    if (!creating) {
+      setEditing(false);
+      return;
+    }
+    const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
+    leave(crumbs.at(-1)?.href ?? config.route, { breadcrumbs: crumbs });
+  }
+  usePageCommands(
+    data && !creating && !editing
+      ? recordCommands(metadata.form, data, (verb) => void run(verb))
+      : [],
+  );
+  if (!data)
+    return (
+      <section>
+        {record.error && (
+          <h1 className={styles.title}>{errorTitle(record.error)}</h1>
+        )}
+        <RequestState
+          label="details"
+          shape="form"
+          buttons
+          error={record.error}
+          retry={() => void record.refetch()}
+        />
+      </section>
+    );
+  const Override = views.get(config.model);
+  const formView = (state?: Parameters<typeof FormView>[0]["form"]) => (
+    <FormView
+      compactTitle={short}
+      node={metadata.form}
+      record={data}
+      declaredActions={metadata.actions}
+      run={(verb) => void run(verb)}
+      form={state}
+      creating={creating}
+    />
+  );
+  return (
+    <>
+      {showNew && !creating && (
+        <RecordNew config={config} metadata={metadata} />
+      )}
+      {dialog === "delete" && (
+        <Suspense fallback={<p role="status">Loading confirmation…</p>}>
+          <DeleteDialog
+            config={config}
+            record={data}
+            metadata={metadata}
+            close={() => setDialog(null)}
+            deleted={() => {
+              released.current = true;
+              void navigate({
+                to: config.route,
+                search: {},
+                state: {
+                  recordTrail: undefined,
+                  breadcrumbs: [{ label: config.label, href: config.route }],
+                },
+              });
+            }}
+          />
+        </Suspense>
+      )}
+      {dialog === "adopt" && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <AdoptDialog
+            project={{ id: Number(data.id) }}
+            close={() => setDialog(null)}
+            done={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "invite" && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <InviteDialog
+            config={config}
+            record={data}
+            again={Boolean(data.actions?.send_invitation_again)}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "module" && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <ModuleDialog
+            verb={operationVerb}
+            config={config}
+            record={data}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "operation" && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <OperationDialog
+            verb={operationVerb}
+            record={data}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "revoke" && (
+        <Suspense fallback={<p role="status">Loading confirmation…</p>}>
+          <RevokeDialog
+            config={config}
+            record={data}
+            metadata={metadata}
+            close={() => setDialog(null)}
+            revoked={() => {
+              setDialog(null);
+              notify(`${text(data.name)} was revoked.`);
+            }}
+          />
+        </Suspense>
+      )}
+      {record.isError && (
+        <ErrorNotice error={record.error} retry={() => void record.refetch()}>
+          Could not refresh. Your last data is still shown.
+        </ErrorNotice>
+      )}
+      <Suspense fallback={<Skeleton shape="form" buttons />}>
+        {editing ? (
+          <RecordFormHost
+            config={config}
+            metadata={metadata}
+            record={creating ? undefined : data}
+            defaults={prefill}
+            released={released}
+            saved={saved}
+            discard={discard}
+          >
+            {(state) => formView(state)}
+          </RecordFormHost>
+        ) : Override ? (
+          <Override metadata={metadata} record={data} />
+        ) : (
+          formView()
+        )}
+      </Suspense>
+    </>
+  );
+}

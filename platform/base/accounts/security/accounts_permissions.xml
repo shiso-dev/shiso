@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The levels a permission can take, declared once (decision 0167). `none` is always allowed. -->
+  <record id="shiso_permission_level_none" model="shiso.permission_level">
+    <field name="key">none</field>
+    <field name="name">None</field>
+    <field name="help">Not allowed.</field>
+  </record>
+  <record id="shiso_permission_level_request" model="shiso.permission_level">
+    <field name="key">request</field>
+    <field name="name">Can request</field>
+    <field name="help">Can ask for it; someone allowed must approve.</field>
+  </record>
+  <record id="shiso_permission_level_assigned" model="shiso.permission_level">
+    <field name="key">assigned</field>
+    <field name="name">Assigned only</field>
+    <field name="help">Only on the clients, projects and environments this person has access to.</field>
+  </record>
+  <record id="shiso_permission_level_assigned_nonprod" model="shiso.permission_level">
+    <field name="key">assigned_nonprod</field>
+    <field name="name">Assigned non-production</field>
+    <field name="help">Only on their test and staging environments, never production.</field>
+  </record>
+  <record id="shiso_permission_level_assigned_readonly" model="shiso.permission_level">
+    <field name="key">assigned_readonly</field>
+    <field name="name">Assigned, read-only</field>
+    <field name="help">Only on their environments, and only reading.</field>
+  </record>
+  <record id="shiso_permission_level_assigned_nonprod_readonly" model="shiso.permission_level">
+    <field name="key">assigned_nonprod_readonly</field>
+    <field name="name">Non-production, read-only</field>
+    <field name="help">Only on their test and staging environments, and only reading.</field>
+  </record>
+  <record id="shiso_permission_level_sanitized" model="shiso.permission_level">
+    <field name="key">sanitized</field>
+    <field name="name">Sanitized summaries</field>
+    <field name="help">Only summaries with sensitive details removed.</field>
+  </record>
+  <record id="shiso_permission_level_all" model="shiso.permission_level">
+    <field name="key">all</field>
+    <field name="name">All</field>
+    <field name="help">Everywhere, on every client.</field>
+  </record>
+
+  <!-- The headings of the role form, in this order. -->
+  <record id="shiso_permission_group_projects" model="shiso.permission_group">
+    <field name="name">Projects and deployments</field>
+    <field name="sequence" eval="10"/>
+  </record>
+  <record id="shiso_permission_group_backups" model="shiso.permission_group">
+    <field name="name">Backups and servers</field>
+    <field name="sequence" eval="20"/>
+  </record>
+  <record id="shiso_permission_group_administration" model="shiso.permission_group">
+    <field name="name">Administration</field>
+    <field name="sequence" eval="30"/>
+  </record>
+
+  <!-- The 19 permissions. `shown` marks the ones a built feature reads (decision 0148); the others stay stored and in the API. -->
+  <record id="shiso_permission_view_inventory" model="shiso.permission">
+    <field name="key">view_inventory</field>
+    <field name="name">View projects</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">See clients, projects, environments and their servers.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+  <record id="shiso_permission_manage_source" model="shiso.permission">
+    <field name="key">manage_source</field>
+    <field name="name">Manage source</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Change which code repository and branch an environment uses.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+  </record>
+  <record id="shiso_permission_deploy_nonprod" model="shiso.permission">
+    <field name="key">deploy_nonprod</field>
+    <field name="name">Deploy non-production</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Deploy code to test and staging environments.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+  </record>
+  <record id="shiso_permission_initiate_prod_deploy" model="shiso.permission">
+    <field name="key">initiate_prod_deploy</field>
+    <field name="name">Deploy production</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Start a deployment to production. It still needs an approval.</field>
+    <field name="levels" eval="['request', 'assigned', 'all']"/>
+  </record>
+  <record id="shiso_permission_approve_prod_change" model="shiso.permission">
+    <field name="key">approve_prod_change</field>
+    <field name="name">Approve production</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Approve or reject changes to production environments.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+  <record id="shiso_permission_record_staging_acceptance" model="shiso.permission">
+    <field name="key">record_staging_acceptance</field>
+    <field name="name">Record acceptance</field>
+    <field name="group" ref="shiso_permission_group_projects"/>
+    <field name="help">Mark a staging version as accepted and ready for production.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+  </record>
+  <record id="shiso_permission_trigger_backup" model="shiso.permission">
+    <field name="key">trigger_backup</field>
+    <field name="name">Take backups</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Start a backup of an environment's database and files.</field>
+    <field name="levels" eval="['request', 'assigned', 'assigned_nonprod', 'all']"/>
+  </record>
+  <record id="shiso_permission_restore_new_nonprod" model="shiso.permission">
+    <field name="key">restore_new_nonprod</field>
+    <field name="name">Restore a copy</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Restore a backup into a new test or staging environment.</field>
+    <field name="levels" eval="['request', 'assigned', 'assigned_nonprod', 'all']"/>
+  </record>
+  <record id="shiso_permission_overwrite_prod" model="shiso.permission">
+    <field name="key">overwrite_prod</field>
+    <field name="name">Replace production</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Overwrite a production environment with a backup.</field>
+    <field name="levels" eval="['request', 'all']"/>
+  </record>
+  <record id="shiso_permission_download_prod_backup" model="shiso.permission">
+    <field name="key">download_prod_backup</field>
+    <field name="name">Download backups</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Download production backups, which contain real customer data.</field>
+    <field name="levels" eval="['all']"/>
+  </record>
+  <record id="shiso_permission_restart_service" model="shiso.permission">
+    <field name="key">restart_service</field>
+    <field name="name">Control services</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Restart an environment's Odoo service.</field>
+    <field name="levels" eval="['request', 'assigned', 'assigned_nonprod', 'all']"/>
+  </record>
+  <record id="shiso_permission_container_shell" model="shiso.permission">
+    <field name="key">container_shell</field>
+    <field name="name">Container shell</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Open a command line inside an environment's container.</field>
+    <field name="levels" eval="['assigned_nonprod', 'all']"/>
+  </record>
+  <record id="shiso_permission_postgres_console" model="shiso.permission">
+    <field name="key">postgres_console</field>
+    <field name="name">Database console</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Run queries directly on an environment's database.</field>
+    <field name="levels" eval="['assigned_readonly', 'assigned_nonprod_readonly', 'all']"/>
+  </record>
+  <record id="shiso_permission_host_terminal" model="shiso.permission">
+    <field name="key">host_terminal</field>
+    <field name="name">Host terminal</field>
+    <field name="group" ref="shiso_permission_group_backups"/>
+    <field name="help">Open a command line on the server itself.</field>
+    <field name="levels" eval="['all']"/>
+  </record>
+  <record id="shiso_permission_configure_access" model="shiso.permission">
+    <field name="key">configure_access</field>
+    <field name="name">Configure access</field>
+    <field name="group" ref="shiso_permission_group_administration"/>
+    <field name="help">Manage people, roles and their access.</field>
+    <field name="levels" eval="['all']"/>
+  </record>
+</odoo>

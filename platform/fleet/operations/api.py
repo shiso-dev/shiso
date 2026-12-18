@@ -1,0 +1,250 @@
+"""Operations on the generic model API (decisions 0153, 0154).
+
+`OPERATION_API` declares the scope, the serializers and every action; the engine serves them at
+`/api/v1/models/operations.operation/`. Creating stays
+custom: it is idempotent by a required key and the target scope check lives in
+`services.create_operation`. There is no update or delete: an operation is history, so the model
+is append-only and its delete reason stays in the action menu of the record (`read_api`).
+
+Each action runs the existing service, which re-checks under a row lock and writes its own denial
+row, so the actions are `atomic=False` (the engine must not roll that row back).
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+from django.core.exceptions import ValidationError
+from django.db.models import Max, QuerySet
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from base.accounts import action_reasons as reasons
+from base.accounts.authority import AuthorityContext
+from base.accounts.idempotency import idempotent
+from base.accounts.models import User
+from base.accounts.scoping import Conflict
+from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from fleet.agents import operation_recovery as recovery
+from fleet.operations import approvals, decisions, services
+from fleet.operations.models import Operation
+from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
+from fleet.operations.read_api import OperationSerializer as OperationSerializer
+
+
+def with_plan_revision(qs: QuerySet[Operation]) -> QuerySet[Operation]:
+    return qs.select_related("principal").annotate(
+        latest_plan_revision=Max("plan_revisions__number")
+    )
+
+
+def prepare_operations(
+    qs: QuerySet[Operation], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Operation]:
+    qs = with_plan_revision(qs).order_by("-created_at", "-id")
+    if action == "list":
+        return qs.defer("result")
+    return qs.prefetch_related("approvals__approver", "approvals__plan_revision")
+
+
+def actor(ctx: AuthorityContext) -> User:
+    # shortcut: one extra query to hand the services their user; pass the user through the check
+    # signature if more models need it.
+    return User.objects.get(pk=str(ctx.user_id))
+
+
+def body(*names: str) -> type[serializers.Serializer[Any]]:
+    """Fields passed to the service as sent: the service owns the wording of its 400s."""
+    fields = {n: serializers.JSONField(required=False, allow_null=True) for n in names}
+    return type("ActionBody", (serializers.Serializer,), fields)
+
+
+def detail_body(request: Request, operation: Operation) -> dict[str, Any]:
+    ctx = AuthorityContext.for_user(request.user)
+    fresh = prepare_operations(services.visible_operations(ctx), ctx, "retrieve").get(
+        pk=str(operation.pk)
+    )
+    return dict(OperationDetailSerializer(fresh, context={"request": request}).data)
+
+
+def decided(
+    run: Callable[[User, Operation, dict[str, Any]], Any],
+) -> Callable[[Request, Any, dict[str, Any]], dict[str, Any]]:
+    """One service call, a refused state as 409, then the new detail."""
+
+    def go(request: Request, operation: Any, data: dict[str, Any]) -> dict[str, Any]:
+        try:
+            run(request.user, operation, data)  # type: ignore[arg-type]
+        except approvals.OperationConflict as exc:
+            raise Conflict(str(exc)) from None
+        return detail_body(request, operation)
+
+    return go
+
+
+def run_approve(request: Request, operation: Any, data: dict[str, Any]) -> dict[str, Any]:
+    try:
+        approvals.approve_operation(
+            request.user,  # type: ignore[arg-type]
+            operation,
+            data.get("plan_revision"),
+            data.get("code"),
+        )
+    except approvals.WrongCode as exc:
+        raise ValidationError({"code": [str(exc)]}) from None  # the denial row is its context
+    except approvals.OperationConflict as exc:
+        raise Conflict(str(exc)) from None
+    return detail_body(request, operation)
+
+
+OPERATION_API = ModelAPI(
+    model="operations.Operation",
+    prepare=prepare_operations,
+    list_serializer=OperationSerializer,
+    detail_serializer=OperationDetailSerializer,
+    edit=lambda ctx, obj: reasons.OPERATION_HISTORY,
+    delete=lambda ctx, obj: reasons.OPERATION_HISTORY,
+    append_only=True,
+    pk_type="uuid",
+    permission_reasons=frozenset(
+        {
+            reasons.ADMINISTRATOR,
+            reasons.APPROVAL,
+            reasons.CANCEL_PRINCIPAL,
+            reasons.PLAN_PRINCIPAL,
+            reasons.ADMINISTRATOR_ROLE_REQUIRED,
+        }
+    ),
+    actions=(
+        ModelAction(
+            key="approve",
+            check=lambda ctx, op: approvals.check_approve(
+                approvals.approval_context(actor(ctx)), op
+            ),
+            run=run_approve,
+            arguments=body("plan_revision", "code"),
+            atomic=False,
+            denial="approval.denied",
+        ),
+        ModelAction(
+            key="reject",
+            check=lambda ctx, op: approvals.check_reject(
+                approvals.approval_context(actor(ctx)), op
+            ),
+            run=decided(lambda user, op, data: decisions.reject(user, op, data.get("reason"))),
+            arguments=body("reason"),
+            atomic=False,
+            denial="operation.reject_denied",
+        ),
+        ModelAction(
+            key="revise",
+            check=lambda ctx, op: approvals.check_revise(actor(ctx), op, True),
+            run=decided(
+                lambda user, op, data: approvals.revise_plan(user, op, data.get("arguments"))
+            ),
+            arguments=body("arguments"),
+            atomic=False,
+        ),
+        ModelAction(
+            key="cancel",
+            check=lambda ctx, op: decisions.check_cancel(actor(ctx), op, True),
+            run=decided(lambda user, op, data: decisions.cancel(user, op, data.get("reason"))),
+            arguments=body("reason"),
+            atomic=False,
+            denial="operation.cancel_denied",
+        ),
+        ModelAction(
+            key="fail",
+            check=recovery.check_fail,
+            run=decided(lambda user, op, data: recovery.fail_by_hand(user, op, data.get("note"))),
+            arguments=body("note"),
+            atomic=False,
+            denial="operation.fail_denied",
+        ),
+        ModelAction(
+            key="retry",
+            check=recovery.check_retry,
+            run=decided(lambda user, op, data: recovery.retry_operation(user, op)),
+            atomic=False,
+            denial="operation.retry_denied",
+        ),
+    ),
+    filter_params={
+        "action_version": "action_version",
+        "environment": "target_rows__target_environment_id",
+        "project": "target_rows__target_project_id",
+        "client": "target_rows__target_client_id",
+        "host": "target_rows__target_host_id",
+    },
+    filter_text={
+        "state": "state",
+        "status": "status",
+        "action_type": "action_type",
+        "created_at": "created_at",
+        "updated_at": "updated_at",
+    },
+    ordering=("-created_at", "-id"),
+    ordering_fields=("id", "state", "action_type", "action_version", "created_at"),
+    search_fields=("targets",),
+)
+
+
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            "Idempotency-Key",
+            str,
+            OpenApiParameter.HEADER,
+            required=True,
+            description="1 to 200 characters; replay returns the existing operation.",
+        )
+    ],
+    request=inline_serializer(
+        "OperationCreate",
+        fields={
+            "action_type": serializers.CharField(),
+            "action_version": serializers.IntegerField(),
+            "targets": inline_serializer(
+                "OperationTarget",
+                fields={
+                    "type": serializers.ChoiceField(choices=services.TARGET_TYPES),
+                    "id": serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+                },
+                many=True,
+                min_length=1,
+                max_length=services.MAX_TARGETS,
+            ),
+            "arguments": serializers.DictField(),
+        },
+    ),
+    responses={200: OperationSerializer, 202: OperationSerializer},
+)
+@idempotent(required=True, canonical=services.canonical_request)
+def create_operation(self: Any, request: Request, **kwargs: Any) -> Response:
+    data: Any = request.data
+    if not isinstance(data, dict):
+        raise ValidationError("Expected a JSON object.")
+    try:
+        operation, created = services.create_operation(
+            request.user,  # type: ignore[arg-type]
+            action_type=data.get("action_type"),
+            action_version=data.get("action_version"),
+            targets=data.get("targets"),
+            arguments=data.get("arguments"),
+            idempotency_key=request.headers.get("Idempotency-Key", ""),
+        )
+    except services.IdempotencyConflict:
+        raise Conflict("This Idempotency-Key was used with a different request.") from None
+    payload = OperationSerializer(
+        with_plan_revision(Operation.objects.filter(pk=operation.pk)).get(),
+        context=self.get_serializer_context(),
+    ).data
+    return Response(
+        payload,
+        status=status.HTTP_202_ACCEPTED if created else status.HTTP_200_OK,
+        headers={"Location": payload["status_url"]},
+    )
+
+
+OperationViewSet = model_viewset(OPERATION_API, create=create_operation)

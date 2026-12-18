@@ -1,0 +1,10 @@
+[Unit]
+Description=Odoo 18 Enterprise (ACME, dedicated)
+
+[Service]
+User=odoo
+Group=odoo
+ExecStart=/bin/sh /usr/local/bin/odoo-stub -c /opt/acme/odoo.conf
+
+[Install]
+WantedBy=multi-user.target

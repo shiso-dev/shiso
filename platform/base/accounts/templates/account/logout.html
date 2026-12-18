@@ -1,0 +1,7 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% block head_title %}Sign out{% endblock %}
+{% block content %}
+<h1>Sign out of SHISO</h1><p>You can sign in again whenever you need to.</p>
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}{{ redirect_field }}<button class="btn" type="submit">Sign out</button></form>
+<a class="btn btn-secondary" href="/">Stay in SHISO</a>
+{% endblock %}
