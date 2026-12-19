@@ -33,7 +33,14 @@ const AdoptDialog = lazy(() => import("./AdoptDialog"));
 const InviteDialog = lazy(() => import("./InviteDialog"));
 const OperationDialog = lazy(() => import("./OperationDialogs"));
 const ModuleDialog = lazy(() => import("./ModuleDialog"));
-const DIALOG_VERBS = ["approve", "reject", "revise", "cancel", "fail"];
+const DIALOG_VERBS = [
+  "approve",
+  "reject",
+  "revise",
+  "cancel",
+  "fail",
+  "acknowledge",
+];
 const MODULE_VERBS = ["install", "disable", "delete_data"];
 
 export function RecordPage({
@@ -344,6 +351,7 @@ export function RecordPage({
           <OperationDialog
             verb={operationVerb}
             record={data}
+            endpoint={config.endpoint}
             close={() => setDialog(null)}
           />
         </Suspense>

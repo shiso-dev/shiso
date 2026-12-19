@@ -5,5 +5,33 @@
       <field name="action">monitoring.database_size_watch</field>
       <field name="detail_keys" eval="['bytes', 'limit', 'default_rows', 'largest']"/>
     </record>
+    <record id="audit_auditeventtype_monitoring_incident_acknowledged" model="audit.AuditEventType">
+      <field name="action">monitoring.incident_acknowledged</field>
+      <field name="detail_keys" eval="['event_type', 'subject']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_alert_rule_changed" model="audit.AuditEventType">
+      <field name="action">monitoring.alert_rule_changed</field>
+      <field name="detail_keys" eval="['event_type', 'fields']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_maintenance_window_created" model="audit.AuditEventType">
+      <field name="action">monitoring.maintenance_window_created</field>
+      <field name="detail_keys" eval="['scope', 'starts_at', 'ends_at', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_maintenance_window_edited" model="audit.AuditEventType">
+      <field name="action">monitoring.maintenance_window_edited</field>
+      <field name="detail_keys" eval="['scope', 'fields']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_maintenance_window_deleted" model="audit.AuditEventType">
+      <field name="action">monitoring.maintenance_window_deleted</field>
+      <field name="detail_keys" eval="['scope', 'starts_at', 'ends_at']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_alert_mute_set" model="audit.AuditEventType">
+      <field name="action">monitoring.alert_mute_set</field>
+      <field name="detail_keys" eval="['scope']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_incidents_pruned" model="audit.AuditEventType">
+      <field name="action">retention.incidents_pruned</field>
+      <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>
+    </record>
   </data>
 </odoo>

@@ -1,0 +1,349 @@
+"""What each alert rule reads: one verdict per complete minute for every subject it judges.
+
+A verdict is `failed`, `good` or `unknown`. A metric that is not measured (a NULL, a row that
+never carried it) is unknown: neither failed nor good for that rule. A minute with no row at all is
+failed for the liveness metrics (`LIVENESS`), so a silent agent cannot hide an outage; for any
+other metric it is unknown. Only the minute the platform received a sample counts, never the
+agent's own clock (decision 0171).
+
+Most rules read a catalogue metric (`probe.*`, `host.*`, `platform.*`) or a value derived from
+two of them (`DERIVED`). Four metrics are not rows: the runs a scheduled job has missed
+(DAT-4), the days until a disk is full at its recent rate (DAT-15), and whether an operation
+failed in the minute. An add-on's rule over a catalogue metric needs no code here.
+"""
+
+import math
+import operator
+import uuid
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from django.db import connection
+
+from base import scheduling
+from base.configuration.values import settings_value
+from base.tenancy.models import Environment
+from fleet.agents.models import Agent, Host
+from fleet.operations.models import Operation
+from monitoring import catalogue, schedule_runs
+from monitoring.ingest import environment_uuid
+from monitoring.models import AlertRule, ProbeSlot
+from monitoring.models.metric import SubjectKind
+
+FAILED, GOOD, UNKNOWN = "failed", "good", "unknown"
+COMPARE = {"gt": operator.gt, "ge": operator.ge, "lt": operator.lt, "le": operator.le}
+MINUTE = timedelta(minutes=1)
+LOOKBACK = timedelta(days=1)  # a subject unheard of for this long is not judged, unless it is open
+PLATFORM_HOLD = timedelta(hours=2)  # an hourly platform sample stands for the minutes after it
+FORECAST_SPAN = timedelta(days=1)  # the disk's recent rate: its last 24 hours
+FORECAST_MIN_SPAN = timedelta(hours=1)  # less than this is not a rate
+NIL = uuid.UUID(int=0)
+STALE_NAMES = 5  # job ids named in an incident's text
+# shortcut: the two metrics for which silence is failure are listed here, not in the rule record;
+# make it a field of the rule when an add-on needs another.
+LIVENESS = {"probe.state", "host.uptime_s"}
+
+Cells = dict[str, float | None]
+Judged = list[tuple["Subject", list[str]]]  # a subject and its verdicts, oldest minute first
+Memo = dict[Any, Any]  # what one evaluator pass fetched once for every rule
+
+
+@dataclass(frozen=True)
+class Subject:
+    """What an incident is about: an environment, a server, or neither (the platform)."""
+
+    name: str
+    environment: Environment | None = None
+    host: Host | None = None
+    ids: tuple[uuid.UUID, ...] = ()  # the sample rows' subject ids
+    slots: tuple[int, ...] = (0,)  # the probe slots of an environment
+    detail: str = ""
+
+    @property
+    def key(self) -> tuple[int | None, int | None]:
+        return (
+            self.environment.pk if self.environment else None,
+            self.host.pk if self.host else None,
+        )
+
+
+def percent(part: str, whole: str) -> Callable[[Cells], float | None]:
+    def value(cells: Cells) -> float | None:
+        used, total = cells.get(part), cells.get(whole)
+        return None if used is None or not total else used / total * 100
+
+    return value
+
+
+def database_limit_percent(cells: Cells) -> float | None:
+    size = cells.get("platform.database_bytes")
+    return (
+        None
+        if size is None
+        else size / (int(settings_value("monitoring.database_size_limit_mb")) * 1024 * 1024) * 100
+    )
+
+
+DERIVED: dict[str, Callable[[Cells], float | None]] = {
+    "host.disk_used_percent": percent("host.disk_used_bytes", "host.disk_total_bytes"),
+    "platform.database_limit_percent": database_limit_percent,
+}
+KINDS = {
+    "probe": SubjectKind.ENVIRONMENT,
+    "host": SubjectKind.HOST,
+    "platform": SubjectKind.PLATFORM,
+}
+
+
+def verdict(rule: AlertRule, value: float | None) -> str:
+    if value is None:
+        return UNKNOWN
+    return FAILED if COMPARE[rule.comparator](value, rule.threshold) else GOOD
+
+
+def combine(verdicts: Iterable[str]) -> str:
+    found = set(verdicts)
+    return FAILED if FAILED in found else GOOD if GOOD in found else UNKNOWN
+
+
+def value_of(metric: str, cells: Cells) -> float | None:
+    return DERIVED[metric](cells) if metric in DERIVED else cells.get(metric)
+
+
+def sampled_ids(kind: SubjectKind, last: datetime) -> set[uuid.UUID]:
+    """The subjects with a sample in the last day."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT DISTINCT subject_id FROM monitoring_sample "
+            "WHERE subject_kind = %s AND received_at > %s AND received_at <= %s",
+            [int(kind), last - LOOKBACK, last],
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
+def fetch_rows(
+    kind: SubjectKind, ids: Sequence[uuid.UUID], first: datetime, last: datetime
+) -> dict[uuid.UUID, dict[datetime, tuple[int, list[float | None]]]]:
+    rows: dict[uuid.UUID, dict[datetime, tuple[int, list[float | None]]]] = defaultdict(dict)
+    if ids:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT subject_id, received_at, layout, v FROM monitoring_sample "
+                "WHERE subject_kind = %s AND subject_id = ANY(%s) "
+                "AND received_at >= %s AND received_at <= %s",
+                [int(kind), list(ids), first, last],
+            )
+            for subject_id, received_at, layout, v in cursor.fetchall():
+                rows[subject_id][received_at] = (layout, v)
+    return rows
+
+
+def row_cells(
+    memo: Memo, kind: SubjectKind, layout: int, v: list[float | None], slot: int = 0
+) -> Cells:
+    """The catalogue key to value map of one row (one probe slot of an environment's row)."""
+    if (kind, layout) not in memo:
+        memo[kind, layout] = (catalogue.positions(kind, layout), catalogue.width(kind, layout))
+    positions, width = memo[kind, layout]
+    return {key: catalogue.at(v, slot * width + position) for key, position in positions.items()}
+
+
+def environments(memo: Memo, last: datetime, extra: Iterable[Environment]) -> list[Subject]:
+    if "environments" not in memo:
+        ids = {i.int: i for i in sampled_ids(SubjectKind.ENVIRONMENT, last)}
+        memo["environments"] = {e.pk: e for e in Environment.objects.filter(pk__in=ids)}
+    found = {**memo["environments"], **{e.pk: e for e in extra}}
+    slots: dict[int, list[int]] = defaultdict(list)
+    for environment_id, slot in ProbeSlot.objects.filter(environment_id__in=found).values_list(
+        "environment_id", "slot"
+    ):
+        slots[environment_id].append(slot)
+    return [
+        Subject(e.name, environment=e, ids=(environment_uuid(e.pk),), slots=tuple(slots[e.pk]))
+        for e in found.values()
+        if slots[e.pk]
+    ]
+
+
+def hosts(memo: Memo, last: datetime, extra: Iterable[Host]) -> list[Subject]:
+    if "hosts" not in memo:
+        memo["hosts"] = {
+            a.pk: a
+            for a in Agent.objects.filter(
+                pk__in=sampled_ids(SubjectKind.HOST, last), revoked_at__isnull=True
+            ).select_related("host")
+        }
+    agents = dict(memo["hosts"])
+    agents.update(
+        {
+            a.pk: a
+            for a in Agent.objects.filter(
+                host__in=list(extra), revoked_at__isnull=True
+            ).select_related("host")
+        }
+    )
+    by_host: dict[int, list[Agent]] = defaultdict(list)
+    for agent in agents.values():
+        by_host[agent.host_id].append(agent)
+    return [
+        Subject(group[0].host.name, host=group[0].host, ids=tuple(a.pk for a in group))
+        for group in by_host.values()
+    ]
+
+
+def judge_rows(
+    rule: AlertRule, kind: SubjectKind, subjects: list[Subject], minutes: list[datetime], memo: Memo
+) -> Judged:
+    """A rule over a catalogue metric: each minute's row (one per agent) of each subject."""
+    rows = fetch_rows(kind, [i for s in subjects for i in s.ids], minutes[0], minutes[-1])
+    silence = FAILED if rule.metric in LIVENESS else UNKNOWN
+    judged: Judged = []
+    for subject in subjects:
+        verdicts = []
+        for minute in minutes:
+            found = [rows[i][minute] for i in subject.ids if minute in rows[i]]
+            cells = [
+                row_cells(memo, kind, layout, v, slot)
+                for layout, v in found
+                for slot in subject.slots
+            ]
+            verdicts.append(
+                combine(verdict(rule, value_of(rule.metric, c)) for c in cells)
+                if cells
+                else silence
+            )
+        judged.append((subject, verdicts))
+    return judged
+
+
+def judge_platform(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Judged:
+    """The platform sample is hourly: each minute reads the newest sample before it, within two
+    hours; before any, it is unknown."""
+    rows = fetch_rows(SubjectKind.PLATFORM, [NIL], minutes[0] - PLATFORM_HOLD, minutes[-1]).get(
+        NIL, {}
+    )
+    verdicts = []
+    for minute in minutes:
+        stamps = [t for t in rows if minute - PLATFORM_HOLD <= t <= minute]
+        if not stamps:
+            verdicts.append(UNKNOWN)
+            continue
+        layout, v = rows[max(stamps)]
+        verdicts.append(
+            verdict(rule, value_of(rule.metric, row_cells(memo, SubjectKind.PLATFORM, layout, v)))
+        )
+    return [(Subject("Platform"), verdicts)]
+
+
+def judge_schedules(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Judged:
+    """Each minute reads the most runs any declared job had missed then: the age of its last good
+    run over its own interval (the one list of jobs, `base.scheduling.declared`)."""
+    every = {job.id: job.every.total_seconds() for job in scheduling.declared() if job.enabled}
+    known = {j: at for j in every if (at := schedule_runs.last_success(j)) is not None}
+
+    def missed(job: str, now: datetime) -> float:
+        return (now - known[job]).total_seconds() / every[job]
+
+    verdicts = [
+        verdict(rule, max(missed(job, minute) for job, at in known.items() if at <= minute))
+        if any(at <= minute for at in known.values())
+        else UNKNOWN
+        for minute in minutes
+    ]
+    stale = sorted(job for job in known if missed(job, minutes[-1]) > rule.threshold)
+    shown = ", ".join(stale[:STALE_NAMES]) + (
+        f" and {len(stale) - STALE_NAMES} more" if len(stale) > STALE_NAMES else ""
+    )
+    return [(Subject("Scheduled jobs", detail=shown), verdicts)]
+
+
+def days_to_full(points: list[tuple[datetime, float, float]]) -> float | None:
+    """From the disk's samples (time, used, total): days until full at the least-squares rate;
+    infinite when it does not grow; None when the samples span less than an hour."""
+    if len(points) < 2 or points[-1][0] - points[0][0] < FORECAST_MIN_SPAN:
+        return None
+    days = [(t - points[0][0]).total_seconds() / 86400 for t, _, _ in points]
+    used = [u for _, u, _ in points]
+    mean_x, mean_y = sum(days) / len(days), sum(used) / len(used)
+    spread = sum((x - mean_x) ** 2 for x in days)
+    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(days, used, strict=True)) / spread
+    _, now_used, total = points[-1]
+    return 0.0 if now_used >= total else (total - now_used) / slope if slope > 0 else math.inf
+
+
+def judge_forecast(
+    rule: AlertRule, subjects: list[Subject], minutes: list[datetime], memo: Memo
+) -> Judged:
+    rows = fetch_rows(
+        SubjectKind.HOST,
+        [i for s in subjects for i in s.ids],
+        minutes[0] - FORECAST_SPAN,
+        minutes[-1],
+    )
+    judged: Judged = []
+    for subject in subjects:
+        points = []
+        for i in subject.ids:
+            for t, (layout, v) in rows[i].items():
+                cells = row_cells(memo, SubjectKind.HOST, layout, v)
+                used, total = cells["host.disk_used_bytes"], cells["host.disk_total_bytes"]
+                if used is not None and total is not None:
+                    points.append((t, used, total))
+        points.sort()
+        verdicts = [
+            verdict(
+                rule, days_to_full([p for p in points if minute - FORECAST_SPAN < p[0] <= minute])
+            )
+            for minute in minutes
+        ]
+        judged.append((subject, verdicts))
+    return judged
+
+
+def judge_failed_operations(
+    rule: AlertRule, minutes: list[datetime], extra: Iterable[Environment]
+) -> Judged:
+    """An environment's minute fails when an operation that targeted it ended failed in it."""
+    failed: dict[int, set[datetime]] = defaultdict(set)
+    found = Operation.objects.filter(
+        state=Operation.State.FAILED,
+        updated_at__gte=minutes[0],
+        updated_at__lt=minutes[-1] + MINUTE,
+        target_rows__target_environment__isnull=False,
+    ).values_list("target_rows__target_environment_id", "updated_at")
+    for environment_id, at in found:
+        failed[environment_id].add(at.replace(second=0, microsecond=0))
+    environments = {e.pk: e for e in [*Environment.objects.filter(pk__in=failed), *extra]}
+    return [
+        (
+            Subject(e.name, environment=e),
+            [verdict(rule, float(minute in failed[e.pk])) for minute in minutes],
+        )
+        for e in environments.values()
+    ]
+
+
+def judge(rule: AlertRule, minutes: list[datetime], active: Sequence[Any], memo: Memo) -> Judged:
+    """The verdicts of `rule` for every subject it judges: those with recent samples, and those
+    with an incident still open (so a subject that went silent is still followed to recovery)."""
+    envs = [i.environment for i in active if i.environment]
+    host_list = [i.host for i in active if i.host]
+    match rule.metric:
+        case "schedule.missed_runs":
+            return judge_schedules(rule, minutes, memo)
+        case "operation.failed":
+            return judge_failed_operations(rule, minutes, envs)
+        case "host.disk_full_days":
+            return judge_forecast(rule, hosts(memo, minutes[-1], host_list), minutes, memo)
+    kind = KINDS[rule.metric.partition(".")[0]]
+    if kind == SubjectKind.PLATFORM:
+        return judge_platform(rule, minutes, memo)
+    subjects = (
+        environments(memo, minutes[-1], envs)
+        if kind == SubjectKind.ENVIRONMENT
+        else hosts(memo, minutes[-1], host_list)
+    )
+    return judge_rows(rule, kind, subjects, minutes, memo)

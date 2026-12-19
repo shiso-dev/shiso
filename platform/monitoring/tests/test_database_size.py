@@ -17,11 +17,7 @@ pytestmark = pytest.mark.django_db
 
 
 def watch() -> scheduling.ScheduledJob:
-    jobs = [
-        j
-        for j in scheduling.declared()
-        if j.owner_module == "monitoring" and j.command and j.command != "monitoring_partitions"
-    ]
+    jobs = [j for j in scheduling.declared() if j.id == "shiso-monitoring-database-size"]
     assert len(jobs) == 1 and jobs[0].every == timedelta(hours=1), jobs
     return jobs[0]
 

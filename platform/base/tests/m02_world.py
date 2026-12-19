@@ -83,6 +83,7 @@ class Side:
     scan_id: int = 0  # C3 inventory: a scan of the host, two adopted resources, a relation, drift
     resource_id: int = 0
     proposal_id: int = 0
+    incident_id: int = 0
     legacy_server_id: int = 0  # a PostgreSQL server holding two clients' databases
     saved_filter_id: int = 0
     navigation_entry_id: int = 0

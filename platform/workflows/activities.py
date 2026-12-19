@@ -27,6 +27,8 @@ from fleet.operations import approvals, leases, services
 from fleet.operations.actions import agent_step, needs_approval
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
+from fleet.schedules import LEASE_SWEEP
+from monitoring import schedule_runs
 from workflows.operation import MAX_ID, MAX_REASON, NON_RETRYABLE
 
 S = Operation.State
@@ -256,7 +258,9 @@ def run_agent_task(
 @_db
 def sweep_leases() -> int:
     """The scheduled lease sweep (decision 0026): returns how many leases it expired."""
-    return leases.expire_leases()
+    expired = leases.expire_leases()
+    schedule_runs.record(LEASE_SWEEP.id)  # DAT-4: the last good run
+    return expired
 
 
 ALL: list[Callable[..., Any]] = [

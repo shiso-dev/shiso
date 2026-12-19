@@ -33,6 +33,7 @@ from discovery.models import Resource
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.tests.agents_helpers import make_agent, make_host
+from monitoring.tests.alerts_helpers import make_incident
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
@@ -119,6 +120,7 @@ def gate_world(ui_world):
         "agents.Host": beta_host.pk,
         "discovery.Resource": resource.pk,
         "discovery.Candidate": resource.pk,
+        "monitoring.Incident": make_incident(environment=beta).pk,
     }
     return {**ui_world, "hidden": hidden}
 

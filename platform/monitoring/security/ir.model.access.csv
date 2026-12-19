@@ -1,0 +1,6 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_incident_reader,Incidents: whoever sees projects reads what their scope reaches,monitoring.model_monitoring_incident,view_inventory,assigned,1,0,0,0
+access_incident_receiver,Incidents: whoever receives alerts acknowledges,monitoring.model_monitoring_incident,receive_alerts,assigned,0,1,0,0
+access_alertrule_administrator,Alert rules: administrators read and change,monitoring.model_monitoring_alertrule,administrator,,1,1,0,0
+access_maintenancewindow_administrator,Maintenance windows: administrators make edit and delete,monitoring.model_monitoring_maintenancewindow,administrator,,1,1,1,1
+access_alertmute_everyone,Mutes: everyone signed in mutes for themselves,monitoring.model_monitoring_alertmute,,,1,0,1,1

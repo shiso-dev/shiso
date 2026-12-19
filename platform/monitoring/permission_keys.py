@@ -2,3 +2,4 @@
 `MonitoringConfig.ready` against the records."""
 
 VIEW_LOGS = "view_logs"
+RECEIVE_ALERTS = "receive_alerts"

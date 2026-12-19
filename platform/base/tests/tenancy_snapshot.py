@@ -63,6 +63,7 @@ def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
 ADDED_MENU_ITEMS = {  # after the snapshot
     "base.modules_module_menu",
     "base.configuration_setting_menu",
+    "monitoring.monitoring_incident_menu",
 }
 
 
@@ -82,9 +83,11 @@ def without_added_items(trees: dict[str, Any]) -> dict[str, Any]:
     return {
         name: {
             **{k: v for k, v in tree.items() if k != "hash"},  # the hash covers the added items
-            "apps": [
-                {**app, "items": [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS]}
+            "apps": [  # an app whose only items were added later is left out too
+                {**app, "items": kept}
                 for app in without_icons(tree["apps"])
+                if (kept := [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS])
+                or not app["items"]
             ],
         }
         for name, tree in trees.items()

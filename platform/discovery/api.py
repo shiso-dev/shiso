@@ -9,7 +9,7 @@ resource; accept or reject a drift proposal; the guided list-level actions) foll
 """
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 from django.db.models import Count, IntegerField, OuterRef, Prefetch, QuerySet, Subquery
 from django.db.models.functions import Coalesce
@@ -23,7 +23,6 @@ from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
-from base.accounts.models import User
 from base.accounts.scoping import authority_of
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from discovery import adoption, visibility
@@ -168,9 +167,7 @@ def adopt_authority(request: Request) -> AuthorityContext:
 
 
 def adopter(ctx: AuthorityContext) -> AuthorityContext:
-    # shortcut: one extra query to hand the adoption context its user; pass the user through the
-    # check signature if more models need it.
-    return adoption.adopt_context(User.objects.get(pk=cast(int, ctx.user_id)))
+    return adoption.adopt_context(ctx.user())
 
 
 def inventory_context(request: Request, ctx: AuthorityContext) -> dict[str, Any]:

@@ -1,0 +1,15 @@
+<odoo>
+  <!-- An incident shows to whoever reaches its environment. A server or platform incident has no environment: administrators only. -->
+  <record id="monitoring_incident_rule_user" model="ir.rule">
+    <field name="name">Incidents: what a person's grants reach</field>
+    <field name="model_id" ref="monitoring.model_monitoring_incident"/>
+    <field name="domain_force">[('environment_id', 'in', environment_ids)]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="monitoring_incident_rule_administrator" model="ir.rule">
+    <field name="name">Incidents: administrators see all</field>
+    <field name="model_id" ref="monitoring.model_monitoring_incident"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

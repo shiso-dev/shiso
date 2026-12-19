@@ -196,11 +196,32 @@
   "module.install_requested": [
    "modules"
   ],
+  "monitoring.alert_mute_set": [
+   "scope"
+  ],
+  "monitoring.alert_rule_changed": [
+   "event_type",
+   "fields"
+  ],
   "monitoring.database_size_watch": [
    "bytes",
    "default_rows",
    "largest",
    "limit"
+  ],
+  "monitoring.incident_acknowledged": [
+   "event_type",
+   "subject"
+  ],
+  "monitoring.maintenance_window_created": "<time>",
+  "monitoring.maintenance_window_deleted": [
+   "ends_at",
+   "scope",
+   "starts_at"
+  ],
+  "monitoring.maintenance_window_edited": [
+   "fields",
+   "scope"
   ],
   "operation.canceled": [
    "reason"
@@ -262,6 +283,11 @@
    "days"
   ],
   "retention.audit_events_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.incidents_pruned": [
    "count",
    "cutoff",
    "days"

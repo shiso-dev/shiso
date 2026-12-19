@@ -30,9 +30,16 @@ EVERY = {
     "shiso-prune-api-tokens": timedelta(days=1),
     "shiso-monitoring-partitions": timedelta(hours=1),
     "shiso-monitoring-database-size": timedelta(hours=1),
+    "shiso-monitoring-evaluate": timedelta(seconds=60),
+    "shiso-monitoring-prune-incidents": timedelta(days=1),
 }
 # Monitoring's jobs are commands too (M06-2): their names are not `prune_*`, so they are listed.
-MONITORING = {"monitoring_partitions": "monitoring", "monitoring_database_size": "monitoring"}
+MONITORING = {
+    "monitoring_partitions": "monitoring",
+    "monitoring_database_size": "monitoring",
+    "monitoring_evaluate": "monitoring",
+    "monitoring_prune_incidents": "monitoring",
+}
 
 
 def prune_commands() -> dict[str, str]:
@@ -105,4 +112,6 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "prune_api_tokens": False,
         "monitoring_partitions": True,
         "monitoring_database_size": False,
+        "monitoring_evaluate": False,
+        "monitoring_prune_incidents": False,
     }

@@ -39,9 +39,12 @@ DAYS = [
     "base.audit_retention_days", "base.error_retention_days", "base.token_retention_days",
     "fleet.operation_retention_days", "fleet.task_output_retention_days",
     "discovery.rescan_retention_days", "monitoring.raw_retention_days",
-    "monitoring.average_retention_days",
+    "monitoring.average_retention_days", "monitoring.incident_retention_days",
 ]  # fmt: skip
-HOURS = ["base.session_max_hours", "base.invite_link_hours", "fleet.approval_valid_hours"]
+HOURS = [
+    "base.session_max_hours", "base.invite_link_hours", "fleet.approval_valid_hours",
+    "monitoring.reminder_interval_hours",
+]  # fmt: skip
 MINUTES = [
     "base.session_idle_minutes", "fleet.enrollment_link_minutes",
     "discovery.rescan_interval_minutes",

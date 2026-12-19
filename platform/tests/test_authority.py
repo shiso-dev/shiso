@@ -131,8 +131,9 @@ def test_admin_without_mfa_gets_the_p08_403_through_a_real_session(users):
 def test_one_context_is_built_per_request(users, world, django_assert_num_queries):
     # U3c adds batched attention for client counts; the ordinary context is still built once.
     # U5c3b adds one query for the shared-service separations (decision 0128) to those counts.
+    # M06-3 adds one batched query for the open incidents of each client (attention).
     with (
-        django_assert_num_queries(16),
+        django_assert_num_queries(17),
         patch.object(AuthorityContext, "for_user", wraps=AuthorityContext.for_user) as context,
     ):
         assert api_as(users["client_a"]).get("/api/v1/models/tenancy.client/").status_code == 200

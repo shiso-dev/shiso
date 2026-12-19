@@ -1,0 +1,28 @@
+"""Incident history is kept `monitoring.incident_retention_days` (decision 0170, point 10.4), then
+pruned, whatever the state. Rules, windows and mutes are configuration and stay."""
+
+from datetime import datetime, timedelta
+
+from django.utils import timezone
+
+from base.accounts.services import system_actor
+from base.audit import services as audit
+from monitoring.models import Incident
+
+AUDIT_ACTION = "retention.incidents_pruned"
+
+
+def prune_incidents(days: int, *, dry_run: bool = False, now: datetime | None = None) -> int:
+    cutoff = (now or timezone.now()) - timedelta(days=days)
+    old = Incident.objects.filter(last_seen_at__lt=cutoff)
+    if dry_run:
+        return old.count()
+    count = old.delete()[0]
+    if count:
+        audit.record(
+            system_actor(),
+            AUDIT_ACTION,
+            ("incident", "prune"),
+            detail={"count": count, "days": days, "cutoff": cutoff.isoformat()},
+        )
+    return count

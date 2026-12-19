@@ -353,6 +353,7 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "NavigationKindEnum": "shiso.openapi.navigation_kinds",
+        "AlertSeverityEnum": "shiso.openapi.alert_severities",
         **enum_groups(
             permission_files.read(SHISO_MODULES)
         ),  # one enum per distinct permission level set

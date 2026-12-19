@@ -1,0 +1,130 @@
+"""Incidents on the generic model API: a read-only list, and one action, Acknowledge. Who sees an
+incident is the record rule of `security/monitoring_incident_security.xml`; who may acknowledge is
+the `receive_alerts` row of the access file."""
+
+from functools import cached_property
+from typing import Any
+
+from django.db.models import QuerySet
+from rest_framework import serializers
+from rest_framework.request import Request
+
+from base.accounts import action_reasons as reasons
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.authority import AuthorityContext
+from base.accounts.permission_keys import VIEW_INVENTORY
+from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from monitoring import incidents
+from monitoring.models import Incident
+from monitoring.permission_keys import RECEIVE_ALERTS
+
+NOTE: dict[str, Any] = {
+    "blank": "Write 1 to 500 characters.",
+    "max_length": "Write 1 to 500 characters.",
+}
+
+
+class AcknowledgeBody(serializers.Serializer[Any]):
+    note = serializers.CharField(max_length=500, error_messages=NOTE)
+
+
+def judge_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
+    """`ctx` is the person's `receive_alerts` authority: it must cover the incident's own client."""
+    if not (ctx.is_administrator or incident.environment_id in ctx.environment_ids):
+        return reasons.not_allowed("write", "monitoring.Incident")
+    return None if incident.state == Incident.State.OPEN else incidents.NOT_OPEN
+
+
+def receive_context(user: object) -> AuthorityContext:
+    return AuthorityContext.for_user(user, RECEIVE_ALERTS)
+
+
+def check_acknowledge(ctx: AuthorityContext, incident: Any) -> str | None:
+    return judge_acknowledge(receive_context(ctx.user()), incident)
+
+
+def run_acknowledge(request: Request, incident: Incident, data: dict[str, Any]) -> dict[str, Any]:
+    fresh = Incident.objects.select_for_update().select_related("rule").get(pk=incident.pk)
+    return {"state": incidents.acknowledge(request.user, fresh, data["note"]).state}  # type: ignore[arg-type]
+
+
+class IncidentSerializer(ActionSerializer[Incident]):
+    event_type = serializers.CharField(source="rule.event_type", read_only=True)
+    event_label = serializers.CharField(source="rule.label", read_only=True)
+    environment_name = serializers.CharField(
+        source="environment.name", read_only=True, allow_null=True
+    )
+    project = serializers.IntegerField(
+        source="environment.project_id", read_only=True, allow_null=True
+    )
+    project_name = serializers.CharField(
+        source="environment.project.name", read_only=True, allow_null=True
+    )
+    client = serializers.IntegerField(
+        source="environment.client_id", read_only=True, allow_null=True
+    )
+    client_name = serializers.CharField(
+        source="environment.client.name", read_only=True, allow_null=True
+    )
+    host_name = serializers.CharField(source="host.name", read_only=True, allow_null=True)
+    acknowledged_by_name = serializers.CharField(
+        source="acknowledged_by.username", read_only=True, allow_null=True
+    )
+
+    @cached_property
+    def receiving(self) -> AuthorityContext:
+        return receive_context(self.context["request"].user)
+
+    def get_actions(self, obj: Incident) -> dict[str, dict[str, Any]]:
+        return actions(acknowledge=judge_acknowledge(self.receiving, obj))
+
+    class Meta:
+        model = Incident
+        fields = [
+            "id", "event_type", "event_label", "state", "severity", "subject", "count",
+            "opened_at", "last_seen_at", "environment", "environment_name", "project",
+            "project_name", "client", "client_name", "host", "host_name", "acknowledged_by_name",
+            "acknowledged_at", "acknowledged_note", "recovered_at", "during_maintenance", "actions",
+        ]  # fmt: skip
+        read_only_fields = fields
+
+
+def prepare(
+    rows: QuerySet[Incident], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Incident]:
+    return rows.select_related(
+        "rule", "environment__project", "environment__client", "host", "acknowledged_by"
+    ).order_by("-last_seen_at", "-id")
+
+
+INCIDENT_API = ModelAPI(
+    model="monitoring.Incident",
+    prepare=prepare,
+    list_serializer=IncidentSerializer,
+    detail_serializer=IncidentSerializer,
+    read_only=True,
+    capability=VIEW_INVENTORY,
+    actions=(
+        ModelAction(
+            key="acknowledge",
+            check=check_acknowledge,
+            run=run_acknowledge,
+            arguments=AcknowledgeBody,
+        ),
+    ),
+    filter_params={
+        "environment": "environment_id",
+        "project": "environment__project_id",
+        "client": "environment__client_id",
+        "host": "host_id",
+    },
+    filter_text={
+        "state": "state",
+        "severity": "severity",
+        "event_type": "rule__event_type",
+    },
+    ordering=("-last_seen_at", "-id"),
+    ordering_fields=("id", "state", "severity", "count", "opened_at", "last_seen_at"),
+    search_fields=("subject", "rule__event_type"),
+)
+IncidentViewSet = model_viewset(INCIDENT_API)

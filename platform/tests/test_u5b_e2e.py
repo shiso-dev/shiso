@@ -21,6 +21,7 @@ from base.view_engine.menu import declared_groups
 from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
+from monitoring.tests.alerts_helpers import make_incident
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
@@ -85,8 +86,9 @@ def test_the_viewport_gate_allows_a_row_that_scrolls_inside_itself_but_not_a_loo
 
 def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     """Every declared list, form, card and workspace plus every client action and Settings."""
-    # The Servers and Resources declarations each need a row to open.
+    # The Servers, Resources and Incidents declarations each need a row to open.
     seed_resource(make_host("alpha-host"), "beta-service")
+    make_incident(environment=Environment.objects.first())
     routes = []
     for declaration in declarations().values():
         response = page.request.get(live_server.url + declaration.endpoint).json()

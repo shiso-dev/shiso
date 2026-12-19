@@ -128,7 +128,8 @@ def test_the_engine_audits_every_model_that_offers_a_write_or_it_is_listed_here(
         "accounts.User", "accounts.Grant", "accounts.Invitation", "accounts.SavedFilter",
         "accounts.Role", "accounts.ServiceAccount", "accounts.ApiToken",
         "configuration.Setting", "agents.Host", "modules.Module", "discovery.Resource",
-        "discovery.DriftProposal", "operations.Operation",
+        "discovery.DriftProposal", "operations.Operation", "monitoring.Incident",
+        "monitoring.AlertRule", "monitoring.AlertMute", "monitoring.MaintenanceWindow",
     }  # fmt: skip
     engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment"}
     writable = {

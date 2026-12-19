@@ -19,7 +19,6 @@ from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.idempotency import idempotent
-from base.accounts.models import User
 from base.accounts.scoping import authority_of
 from base.view_engine.model_api import Check, ModelAction, ModelAPI, model_viewset
 from fleet.agents import action_checks, protocol, services
@@ -144,9 +143,7 @@ def not_a_service_account(operation: str) -> Check:
     a service account never adds or edits servers (decision 0117)."""
 
     def check(ctx: AuthorityContext, host: Host | None) -> str | None:
-        # shortcut: one extra query to see the kind of account; add it to the context if more
-        # models need it.
-        if User.objects.get(pk=cast(int, ctx.user_id)).is_service_account:
+        if ctx.user().is_service_account:
             return reasons.not_allowed(operation, "agents.Host")
         return None
 

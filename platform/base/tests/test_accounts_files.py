@@ -69,6 +69,18 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
         if "view_logs" in keys and "approve_prod_change" in keys:
             logs = children.pop(keys.index("view_logs"))
             children.insert([c.get("key") for c in children].index("approve_prod_change") + 1, logs)
+    # `receive_alerts` (M06-3) is shown now that incidents read it; it follows `view_logs`.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "view_logs" in keys:
+            alerts = dict(children[keys.index("view_logs")])
+            alerts.update(
+                field="receive_alerts",
+                key="receive_alerts",
+                label="Receive alerts",
+                help="Be told when an environment or server in scope has an incident.",
+            )
+            children.insert(keys.index("view_logs") + 1, alerts)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

@@ -53,6 +53,12 @@ const VERBS: Record<
     done: "Operation cancelled.",
     danger: true,
   },
+  acknowledge: {
+    title: "Acknowledge incident",
+    button: "Acknowledge",
+    field: "note",
+    done: "Incident acknowledged.",
+  },
   fail: {
     title: "Close as failed",
     button: "Close as failed",
@@ -134,10 +140,13 @@ function Targets({ record }: { record: RecordData }) {
 export default function OperationDialog({
   verb,
   record,
+  endpoint = modelRoute("operations.operation"),
   close,
 }: {
   verb: string;
   record: RecordData;
+  /** The model's endpoint; operations unless the verb belongs to another model. */
+  endpoint?: string;
   close: () => void;
 }) {
   const config = VERBS[verb];
@@ -155,11 +164,7 @@ export default function OperationDialog({
     Array.isArray(record.targets) &&
     record.targets.some((item) => object(item).production === true);
   function submit() {
-    const path = recordPath(
-      modelRoute("operations.operation"),
-      text(record.id),
-      verb,
-    );
+    const path = recordPath(endpoint, text(record.id), verb);
     if (!config.field)
       return void write.send(path, {
         plan_revision: Number(record.plan_revision),
@@ -195,7 +200,7 @@ export default function OperationDialog({
         disabled={write.pending}
       />
       <DialogBody>
-        <Targets record={record} />
+        {Array.isArray(record.targets) && <Targets record={record} />}
         {config.field && (
           <FieldGroup>
             <FieldRow label={label} htmlFor={id} required>

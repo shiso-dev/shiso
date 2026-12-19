@@ -630,6 +630,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/monitoring.alertmute/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertmute_list"];
+        put?: never;
+        post: operations["models_monitoring.alertmute_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.alertmute/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertmute_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["models_monitoring.alertmute_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.alertrule/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertrule_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.alertrule/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertrule_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["models_monitoring.alertrule_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.incident/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.incident_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.incident/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.incident_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.incident/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_monitoring.incident_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.maintenancewindow/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.maintenancewindow_list"];
+        put?: never;
+        post: operations["models_monitoring.maintenancewindow_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.maintenancewindow/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.maintenancewindow_retrieve"];
+        put: operations["models_monitoring.maintenancewindow_update"];
+        post?: never;
+        delete: operations["models_monitoring.maintenancewindow_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_monitoring.maintenancewindow_partial_update"];
+        trace?: never;
+    };
     "/api/v1/models/operations.operation/": {
         parameters: {
             query?: never;
@@ -1114,6 +1258,38 @@ export interface components {
          * @enum {string}
          */
         AgentSummaryStatusEnum: "online" | "stale" | "revoked" | "never_seen";
+        AlertMute: {
+            readonly id: number;
+            environment?: number | null;
+            project?: number | null;
+        };
+        AlertMuteRequest: {
+            environment?: number | null;
+            project?: number | null;
+        };
+        AlertRule: {
+            readonly id: number;
+            readonly event_type: string;
+            readonly label: string;
+            readonly metric: string;
+            readonly comparator: components["schemas"]["ComparatorEnum"];
+            /** Format: double */
+            threshold?: number;
+            /** Format: double */
+            readonly default_threshold: number;
+            severity?: components["schemas"]["AlertSeverityEnum"];
+            readonly default_severity: components["schemas"]["AlertSeverityEnum"];
+            readonly failed_samples: number;
+            readonly good_samples: number;
+            readonly holdable: boolean;
+        };
+        /**
+         * @description * `info` - Info
+         *     * `warning` - Warning
+         *     * `critical` - Critical
+         * @enum {string}
+         */
+        AlertSeverityEnum: "info" | "warning" | "critical";
         ApiToken: {
             readonly id: number;
             readonly service_account: number;
@@ -1329,6 +1505,14 @@ export interface components {
         Columns: {
             columns: string[];
         };
+        /**
+         * @description * `gt` - above
+         *     * `ge` - at or above
+         *     * `lt` - below
+         *     * `le` - at or below
+         * @enum {string}
+         */
+        ComparatorEnum: "gt" | "ge" | "lt" | "le";
         Entry: {
             kind: components["schemas"]["NavigationKindEnum"];
             object_id: number;
@@ -1602,6 +1786,60 @@ export interface components {
          * @enum {string}
          */
         HostStateEnum: "pending" | "enrolled" | "revoked";
+        Incident: {
+            readonly id: number;
+            readonly event_type: string;
+            readonly event_label: string;
+            readonly state: components["schemas"]["IncidentStateEnum"];
+            readonly severity: components["schemas"]["AlertSeverityEnum"];
+            readonly subject: string;
+            readonly count: number;
+            /** Format: date-time */
+            readonly opened_at: string;
+            /** Format: date-time */
+            readonly last_seen_at: string;
+            readonly environment: number | null;
+            readonly environment_name: string | null;
+            readonly project: number | null;
+            readonly project_name: string | null;
+            readonly client: number | null;
+            readonly client_name: string | null;
+            readonly host: number | null;
+            readonly host_name: string | null;
+            readonly acknowledged_by_name: string | null;
+            /** Format: date-time */
+            readonly acknowledged_at: string | null;
+            readonly acknowledged_note: string;
+            /** Format: date-time */
+            readonly recovered_at: string | null;
+            readonly during_maintenance: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
+        IncidentPage: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["Incident"][];
+        };
+        /**
+         * @description * `open` - Open
+         *     * `acknowledged` - Acknowledged
+         *     * `recovered` - Recovered
+         * @enum {string}
+         */
+        IncidentStateEnum: "open" | "acknowledged" | "recovered";
         Interface: {
             start_page: components["schemas"]["StartPageEnum"];
             start_project: number | null;
@@ -1665,6 +1903,25 @@ export interface components {
             groups: components["schemas"]["ListGroup"][];
             count: number;
             has_more: boolean;
+        };
+        MaintenanceWindow: {
+            readonly id: number;
+            environment?: number | null;
+            project?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            reason: string;
+        };
+        MaintenanceWindowRequest: {
+            environment?: number | null;
+            project?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            reason: string;
         };
         MenuApp: {
             key: string;
@@ -1923,6 +2180,34 @@ export interface components {
          * @enum {string}
          */
         OutcomeEnum: "success" | "denied" | "failed";
+        PaginatedAlertMuteList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["AlertMute"][];
+        };
+        PaginatedAlertRuleList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["AlertRule"][];
+        };
         PaginatedApiTokenList: {
             count: number;
             /**
@@ -1964,6 +2249,20 @@ export interface components {
              */
             previous: string | null;
             results: components["schemas"]["Grant"][];
+        };
+        PaginatedMaintenanceWindowList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["MaintenanceWindow"][];
         };
         PaginatedModuleListList: {
             count: number;
@@ -2147,6 +2446,11 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["User"][];
         };
+        PatchedAlertRuleRequest: {
+            /** Format: double */
+            threshold?: number;
+            severity?: components["schemas"]["AlertSeverityEnum"];
+        };
         PatchedClientRequest: {
             name?: string;
             slug?: string;
@@ -2182,6 +2486,15 @@ export interface components {
                 [key: string]: string;
             };
             theme?: components["schemas"]["ThemeEnum"];
+        };
+        PatchedMaintenanceWindowRequest: {
+            environment?: number | null;
+            project?: number | null;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            reason?: string;
         };
         /** @description One person and their access: the record page of People and access. */
         PatchedPersonRequest: {
@@ -4665,6 +4978,432 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "models_monitoring.alertmute_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAlertMuteList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertmute_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AlertMuteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertMute"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertmute_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertMute"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertmute_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.alertrule_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAlertRuleList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrule_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrule_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAlertRuleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+        };
+    };
+    "models_monitoring.incident_list": {
+        parameters: {
+            query?: {
+                client?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                environment?: number;
+                event_type?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Group key; dates accept :day, :week, :month (default), :year. */
+                group_by?: string;
+                host?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                severity?: string;
+                state?: string;
+                /** @description IANA zone for date groups; defaults to the server time zone. */
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentListResponse"];
+                };
+            };
+        };
+    };
+    "models_monitoring.incident_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+        };
+    };
+    "models_monitoring.incident_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "acknowledge";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMaintenanceWindowList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
+                };
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
+                };
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
+                };
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.maintenancewindow_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMaintenanceWindowRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
+                };
             };
         };
     };

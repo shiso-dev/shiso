@@ -28,6 +28,7 @@ MODELS = {
     "saved-filters": "accounts.savedfilter",
     "modules": "modules.module",
     "configuration": "configuration.setting",
+    "incidents": "monitoring.incident",
 }
 
 

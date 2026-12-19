@@ -179,7 +179,7 @@ def test_clients_counts_are_constant_and_match_attention(world, django_assert_ma
             Environment.objects.create(
                 project=project, client=client, name=f"Count {index}", kind="staging"
             )
-        with django_assert_max_num_queries(12), CaptureQueriesContext(connection) as queries:
+        with django_assert_max_num_queries(13), CaptureQueriesContext(connection) as queries:
             response = api.get("/api/v1/models/tenancy.client/?page_size=100")
             assert response.status_code == 200
             rows = response.json()["results"]

@@ -39,5 +39,23 @@
       <field name="maximum">86400</field>
       <field name="ceiling">86400</field>
     </record>
+    <record id="configuration_setting_reminder_interval_hours" model="configuration.Setting">
+      <field name="key">monitoring.reminder_interval_hours</field>
+      <field name="label">Remind about an open incident every (hours)</field>
+      <field name="type">int</field>
+      <field name="default">4</field>
+      <field name="minimum">1</field>
+      <field name="maximum">168</field>
+      <field name="ceiling">876000</field>
+    </record>
+    <record id="configuration_setting_incident_retention_days" model="configuration.Setting">
+      <field name="key">monitoring.incident_retention_days</field>
+      <field name="label">Keep incident history for (days)</field>
+      <field name="type">int</field>
+      <field name="default">455</field>
+      <field name="minimum">365</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
   </data>
 </odoo>

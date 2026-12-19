@@ -74,7 +74,11 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         assert modules == (200 if person == "administrator" else 404), person
         settings = answers["may_open"].pop("configuration.Setting", None)
         assert settings == (200 if person == "administrator" else 404), person
-        answers["menu"] = _offered(answers["menu"], skip=("/modules", "/configuration"))
+        # Incidents (M06-3): open to the six people who see projects or receive alerts, not nobody.
+        incidents = answers["may_open"].pop("monitoring.Incident", None)
+        assert incidents == (404 if person == "nobody" else 200), person
+        skip = ("/modules", "/configuration", "/incidents")
+        answers["menu"] = _offered(answers["menu"], skip=skip)
         old[person]["menu"] = _offered(old[person]["menu"])
     assert taken == as_now(old)
 

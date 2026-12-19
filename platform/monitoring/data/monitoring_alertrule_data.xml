@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The kinds of alert (decision 0170, Q13). Each rule is two records of one row: the live
+       threshold and severity in noupdate, which an administrator changes and an upgrade leaves
+       (decision 0161, point 12), then the shipped definition and its `default_*` copies, which an
+       upgrade rewrites. An add-on adds a kind with the same two records. -->
+  <data noupdate="1">
+    <record id="monitoring_alertrule_service_down_live" model="monitoring.AlertRule">
+      <field name="event_type">service_down</field>
+      <field name="threshold">1</field>
+      <field name="severity">critical</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_service_down" model="monitoring.AlertRule">
+      <field name="event_type">service_down</field>
+      <field name="label">Service stopped</field>
+      <field name="metric">probe.state</field>
+      <field name="comparator">lt</field>
+      <field name="default_threshold">1</field>
+      <field name="default_severity">critical</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_endpoint_failing_live" model="monitoring.AlertRule">
+      <field name="event_type">endpoint_failing</field>
+      <field name="threshold">399</field>
+      <field name="severity">critical</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_endpoint_failing" model="monitoring.AlertRule">
+      <field name="event_type">endpoint_failing</field>
+      <field name="label">Endpoint failing</field>
+      <field name="metric">probe.http_status</field>
+      <field name="comparator">gt</field>
+      <field name="default_threshold">399</field>
+      <field name="default_severity">critical</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_business_check_failing_live" model="monitoring.AlertRule">
+      <field name="event_type">business_check_failing</field>
+      <field name="threshold">1</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_business_check_failing" model="monitoring.AlertRule">
+      <field name="event_type">business_check_failing</field>
+      <field name="label">Business check failing</field>
+      <field name="metric">probe.check_ok</field>
+      <field name="comparator">lt</field>
+      <field name="default_threshold">1</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_agent_offline_live" model="monitoring.AlertRule">
+      <field name="event_type">agent_offline</field>
+      <field name="threshold">0</field>
+      <field name="severity">critical</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_agent_offline" model="monitoring.AlertRule">
+      <field name="event_type">agent_offline</field>
+      <field name="label">Agent offline</field>
+      <field name="metric">host.uptime_s</field>
+      <field name="comparator">lt</field>
+      <field name="default_threshold">0</field>
+      <field name="default_severity">critical</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_disk_usage_high_live" model="monitoring.AlertRule">
+      <field name="event_type">disk_usage_high</field>
+      <field name="threshold">85</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_disk_usage_high" model="monitoring.AlertRule">
+      <field name="event_type">disk_usage_high</field>
+      <field name="label">Disk almost full</field>
+      <field name="metric">host.disk_used_percent</field>
+      <field name="comparator">gt</field>
+      <field name="default_threshold">85</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_database_size_high_live" model="monitoring.AlertRule">
+      <field name="event_type">database_size_high</field>
+      <field name="threshold">100</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_database_size_high" model="monitoring.AlertRule">
+      <field name="event_type">database_size_high</field>
+      <field name="label">Database size over the limit</field>
+      <field name="metric">platform.database_limit_percent</field>
+      <field name="comparator">gt</field>
+      <field name="default_threshold">100</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_operation_failed_live" model="monitoring.AlertRule">
+      <field name="event_type">operation_failed</field>
+      <field name="threshold">0</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_operation_failed" model="monitoring.AlertRule">
+      <field name="event_type">operation_failed</field>
+      <field name="label">Operation failed</field>
+      <field name="metric">operation.failed</field>
+      <field name="comparator">gt</field>
+      <field name="default_threshold">0</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">1</field>
+      <field name="good_samples">60</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_schedule_stale_live" model="monitoring.AlertRule">
+      <field name="event_type">schedule_stale</field>
+      <field name="threshold">3</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_schedule_stale" model="monitoring.AlertRule">
+      <field name="event_type">schedule_stale</field>
+      <field name="label">Job not run in time</field>
+      <field name="metric">schedule.missed_runs</field>
+      <field name="comparator">gt</field>
+      <field name="default_threshold">3</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">1</field>  <!-- the metric already counts missed runs in a row (Q-M06-3-a) -->
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+  <data noupdate="1">
+    <record id="monitoring_alertrule_disk_full_forecast_live" model="monitoring.AlertRule">
+      <field name="event_type">disk_full_forecast</field>
+      <field name="threshold">7</field>
+      <field name="severity">warning</field>
+    </record>
+  </data>
+  <data noupdate="0">
+    <record id="monitoring_alertrule_disk_full_forecast" model="monitoring.AlertRule">
+      <field name="event_type">disk_full_forecast</field>
+      <field name="label">Disk filling up</field>
+      <field name="metric">host.disk_full_days</field>
+      <field name="comparator">lt</field>
+      <field name="default_threshold">7</field>
+      <field name="default_severity">warning</field>
+      <field name="failed_samples">3</field>
+      <field name="good_samples">3</field>
+      <field name="holdable" eval="True"/>
+    </record>
+  </data>
+</odoo>
