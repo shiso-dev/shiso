@@ -55,7 +55,14 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
-  type: "text" | "number" | "checkbox" | "select" | "reference" | "lines";
+  type:
+    | "text"
+    | "password"
+    | "number"
+    | "checkbox"
+    | "select"
+    | "reference"
+    | "lines";
   required: boolean;
   max_length?: number;
   min_length?: number;

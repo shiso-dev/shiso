@@ -13,7 +13,8 @@ def scrub_secrets(text: str) -> str:
     secrets = (
         settings.SECRET_KEY,
         str(settings.DATABASES["default"]["PASSWORD"]),
-        settings.SHISO_MFA_ENCRYPTION_KEY,
+        *(key for keys in settings.SHISO_KEYS.values() for key in keys),
+        *settings.SECRET_KEY_FALLBACKS,
     )
     for secret in secrets:
         if secret:

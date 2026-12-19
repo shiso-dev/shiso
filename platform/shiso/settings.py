@@ -3,6 +3,7 @@
 A missing required variable raises ImproperlyConfigured naming the variable, never its value.
 """
 
+import itertools
 import os
 import sys
 import tomllib
@@ -201,16 +202,47 @@ MFA_TRUST_COOKIE_HTTPONLY = True
 MFA_TRUST_COOKIE_SAMESITE = "Lax"
 MFA_FORMS = {"authenticate": "base.accounts.forms.AuthenticateForm"}
 MFA_ADAPTER = "base.accounts.adapters.MFAAdapter"  # encrypts TOTP secrets at rest
-SHISO_MFA_ENCRYPTION_KEY = _env("SHISO_MFA_ENCRYPTION_KEY")  # Fernet key
-try:
-    Fernet(SHISO_MFA_ENCRYPTION_KEY)  # fail at startup, not at the first TOTP login
-except ValueError:
-    raise ImproperlyConfigured(
-        "SHISO_MFA_ENCRYPTION_KEY must be a Fernet key (32 url-safe base64-encoded bytes)"
-    ) from None
 
+
+def _fernet_keys(name: str) -> list[str]:
+    """Comma separated, newest first: during a rotation the old key follows the new one."""
+    keys = [k.strip() for k in _env(name).split(",") if k.strip()]
+    try:
+        if not keys:
+            raise ValueError(name)
+        for key in keys:
+            Fernet(key)  # fail at startup, not at the first use
+    except ValueError:
+        raise ImproperlyConfigured(
+            f"{name} must be Fernet keys (32 url-safe base64-encoded bytes, comma separated)"
+        ) from None
+    return keys
+
+
+# The one key ring (AR51, SEC-11): one list per purpose, so no purpose reuses another's key.
+# `base.vault.crypto` reads it; a rotation puts the new key first and keeps the old one until
+# `rotate_secret_keys` has re-encrypted every row.
+SHISO_KEYS = {
+    "mfa": _fernet_keys("SHISO_MFA_ENCRYPTION_KEY"),  # TOTP secrets and recovery-code seeds
+    "vault": _fernet_keys("SHISO_VAULT_KEYS"),
+    "idempotency": _fernet_keys("SHISO_IDEMPOTENCY_KEYS"),
+}
+# Old Django keys keep sessions and signed links valid while SHISO_SECRET_KEY changes.
+SECRET_KEY_FALLBACKS = [
+    k.strip() for k in _env("SHISO_SECRET_KEY_FALLBACKS", "").split(",") if k.strip()
+]
+_PURPOSE_KEYS = {purpose.upper(): set(keys) for purpose, keys in SHISO_KEYS.items()}
+for _a, _b in itertools.combinations(_PURPOSE_KEYS, 2):
+    if _PURPOSE_KEYS[_a] & _PURPOSE_KEYS[_b]:
+        raise ImproperlyConfigured(f"The {_a} and {_b} keys must not share a key")
+
+# The .env.example Fernet keys (all zeros, 2s and 3s).
+_PLACEHOLDER_FERNET_KEYS = {
+    "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+    "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=",
+    "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+}
 # Anything but a local debug run is a real deployment: refuse the .env.example placeholders there.
-_ZERO_FERNET_KEY = "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 _REAL_INSTALL = SHISO_BASE_URL.startswith("https://") or (
     not DEBUG
@@ -223,9 +255,12 @@ if _REAL_INSTALL:
     for _name, _value in (
         ("SHISO_SECRET_KEY", SECRET_KEY),
         ("SHISO_DB_PASSWORD", str(DATABASES["default"]["PASSWORD"])),
-        ("SHISO_MFA_ENCRYPTION_KEY", SHISO_MFA_ENCRYPTION_KEY),
+        *(("SHISO_MFA_ENCRYPTION_KEY", k) for k in SHISO_KEYS["mfa"]),
+        *(("SHISO_VAULT_KEYS", k) for k in SHISO_KEYS["vault"]),
+        *(("SHISO_IDEMPOTENCY_KEYS", k) for k in SHISO_KEYS["idempotency"]),
+        *(("SHISO_SECRET_KEY_FALLBACKS", k) for k in SECRET_KEY_FALLBACKS),
     ):
-        if _value.startswith("change-me") or _value == _ZERO_FERNET_KEY:
+        if _value.startswith("change-me") or _value in _PLACEHOLDER_FERNET_KEYS:
             raise ImproperlyConfigured(f"{_name} still has its .env.example placeholder value")
 
 # Shared by all workers: allauth's TOTP replay protection and rate limits live in the cache, so a

@@ -277,6 +277,8 @@ def test_an_administrator_sees_the_security_tab(clock):
         "base.accounts_menu_security",
         "base.modules_module_menu",
         "base.configuration_setting_menu",
+        "base.vault_secret_menu",
+        "base.audit_auditevent_menu",
     ]
     assert client.get("/api/v1/client-actions/security?route=/security").status_code == 200
 

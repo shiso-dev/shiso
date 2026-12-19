@@ -89,6 +89,7 @@ BOUNDED = {
     "tenancy_client", "tenancy_clientcontact",
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
+    "vault_secret",  # one row per named secret: replace overwrites it, delete removes it
 }  # fmt: skip
 
 # MW-19: tables no model owns (the cache table, Django's bookkeeping). A new one is noticed only

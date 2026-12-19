@@ -63,6 +63,8 @@ def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
 ADDED_MENU_ITEMS = {  # after the snapshot
     "base.modules_module_menu",
     "base.configuration_setting_menu",
+    "base.vault_secret_menu",
+    "base.audit_auditevent_menu",
     "monitoring.monitoring_incident_menu",
 }
 

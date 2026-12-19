@@ -27,6 +27,8 @@ MODELS = {
     "service-accounts": "accounts.serviceaccount",
     "saved-filters": "accounts.savedfilter",
     "modules": "modules.module",
+    "secrets": "vault.secret",
+    "audit-log": "audit.auditevent",
     "configuration": "configuration.setting",
     "incidents": "monitoring.incident",
 }

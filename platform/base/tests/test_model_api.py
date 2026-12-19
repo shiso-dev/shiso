@@ -111,7 +111,6 @@ def test_the_client_people_lines_are_still_writable_through_the_generic_route(us
 
 def test_only_declared_models_are_reachable(users):
     api = api_as(users["admin"])
-    assert api.get("/api/v1/models/audit.auditevent/").status_code == 404
     assert api.get("/api/v1/models/accounts.personcapability/").status_code == 404
 
 

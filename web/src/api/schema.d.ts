@@ -390,6 +390,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/audit.auditevent/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_audit.auditevent_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/audit.auditevent/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_audit.auditevent_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/configuration.setting/": {
         parameters: {
             query?: never;
@@ -934,6 +966,38 @@ export interface paths {
         patch: operations["models_tenancy.project_partial_update"];
         trace?: never;
     };
+    "/api/v1/models/vault.secret/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_vault.secret_list"];
+        put?: never;
+        post: operations["models_vault.secret_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/vault.secret/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_vault.secret_retrieve"];
+        put: operations["models_vault.secret_update"];
+        post?: never;
+        delete: operations["models_vault.secret_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_vault.secret_partial_update"];
+        trace?: never;
+    };
     "/api/v1/modules/{name}/description/": {
         parameters: {
             query?: never;
@@ -1382,6 +1446,29 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["Attention"][];
+        };
+        AuditEvent: {
+            readonly id: number;
+            /** Format: date-time */
+            readonly occurred_at: string;
+            readonly actor_name: string;
+            readonly action: string;
+            readonly target_type: string;
+            readonly target_id: string;
+            readonly outcome: components["schemas"]["OutcomeEnum"];
+            readonly correlation_id: string;
+            readonly policy_revision: string;
+            readonly detail: unknown;
+        };
+        AuditEventList: {
+            readonly id: number;
+            /** Format: date-time */
+            readonly occurred_at: string;
+            readonly actor_name: string;
+            readonly action: string;
+            readonly target_type: string;
+            readonly target_id: string;
+            readonly outcome: components["schemas"]["OutcomeEnum"];
         };
         CandidateListResponse: components["schemas"]["CandidatePage"] | components["schemas"]["ListGroups"];
         CandidatePage: {
@@ -2222,6 +2309,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["ApiToken"][];
         };
+        PaginatedAuditEventListList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["AuditEventList"][];
+        };
         PaginatedClientListList: {
             count: number;
             /**
@@ -2404,6 +2505,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Scan"][];
         };
+        PaginatedSecretList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Secret"][];
+        };
         PaginatedServiceAccountList: {
             count: number;
             /**
@@ -2551,6 +2666,12 @@ export interface components {
             group_by?: string;
             domain?: unknown[];
             search_field?: string;
+        };
+        PatchedSecretRequest: {
+            name?: string;
+            description?: string;
+            /** @description Write only: it can be replaced, never shown again. */
+            value?: string;
         };
         PatchedSessionLimitsRequest: {
             idle_minutes?: number;
@@ -3048,6 +3169,29 @@ export interface components {
         SearchHitKindEnum: "client" | "project" | "environment" | "host" | "resource" | "operation";
         SearchResponse: {
             results: components["schemas"]["SearchHit"][];
+        };
+        Secret: {
+            readonly id: number;
+            name: string;
+            description?: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        SecretRequest: {
+            name: string;
+            description?: string;
+            /** @description Write only: it can be replaced, never shown again. */
+            value: string;
         };
         SecurityRow: {
             /** Effect */
@@ -4385,6 +4529,67 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "models_audit.auditevent_list": {
+        parameters: {
+            query?: {
+                action?: string;
+                actor_name?: string;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                occurred_at?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                outcome?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                target_id?: string;
+                target_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAuditEventListList"];
+                };
+            };
+        };
+    };
+    "models_audit.auditevent_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEvent"];
+                };
             };
         };
     };
@@ -6089,6 +6294,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Project"];
+                };
+            };
+        };
+    };
+    "models_vault.secret_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSecretList"];
+                };
+            };
+        };
+    };
+    "models_vault.secret_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
+                };
+            };
+        };
+    };
+    "models_vault.secret_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
+                };
+            };
+        };
+    };
+    "models_vault.secret_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
+                };
+            };
+        };
+    };
+    "models_vault.secret_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_vault.secret_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSecretRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
                 };
             };
         };

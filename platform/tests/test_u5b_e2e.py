@@ -17,6 +17,7 @@ from playwright.sync_api import Page, expect
 from base.accounts.models import NavigationEntry
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
+from base.vault import services as vault
 from base.view_engine.menu import declared_groups
 from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
@@ -88,6 +89,7 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     """Every declared list, form, card and workspace plus every client action and Settings."""
     # The Servers, Resources and Incidents declarations each need a row to open.
     seed_resource(make_host("alpha-host"), "beta-service")
+    vault.store(None, "gate.token", "gate-value")  # the Secrets list needs a row to open
     make_incident(environment=Environment.objects.first())
     routes = []
     for declaration in declarations().values():

@@ -1,0 +1,16 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_secret_set" model="audit.AuditEventType">
+      <field name="action">secret.set</field>
+      <field name="detail_keys" eval="['name']"/>
+    </record>
+    <record id="audit_auditeventtype_secret_replaced" model="audit.AuditEventType">
+      <field name="action">secret.replaced</field>
+      <field name="detail_keys" eval="['name']"/>
+    </record>
+    <record id="audit_auditeventtype_secret_deleted" model="audit.AuditEventType">
+      <field name="action">secret.deleted</field>
+      <field name="detail_keys" eval="['name']"/>
+    </record>
+  </data>
+</odoo>

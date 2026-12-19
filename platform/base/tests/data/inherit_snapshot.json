@@ -332,6 +332,15 @@
    "model",
    "name"
   ],
+  "secret.deleted": [
+   "name"
+  ],
+  "secret.replaced": [
+   "name"
+  ],
+  "secret.set": [
+   "name"
+  ],
   "service_account.created": "<time>",
   "service_account.deactivated": [
    "owner_id",

@@ -1,0 +1,2 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_auditevent_administrator,Audit events: administrators read,base.model_audit_auditevent,administrator,,1,0,0,0

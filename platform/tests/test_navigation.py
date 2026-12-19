@@ -57,6 +57,8 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "base.tenancy_project_menu": "projects",
                 "fleet.operations_operation_menu": "operations",
                 "base.modules_module_menu": "modules",
+                "base.vault_secret_menu": "secrets",
+                "base.audit_auditevent_menu": "audit-log",
                 "base.configuration_setting_menu": "configuration",
                 "fleet.agents_host_menu": "hosts",
                 "discovery.discovery_candidate_menu": "discovery",
@@ -87,6 +89,8 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.accounts_menu_service_accounts",
             "base.accounts_menu_security",
             "base.modules_module_menu",
+            "base.vault_secret_menu",
+            "base.audit_auditevent_menu",
             "base.configuration_setting_menu",
         }
     assert set(items) == expected

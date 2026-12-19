@@ -10,6 +10,8 @@ docker compose -f deploy/dev/compose.yaml exec dev bash -lc \
   'for f in /workspaces/shiso/deploy/dev/postgres-init/*.sh; do sh "$f"; done'
 ```
 
+The platform refuses to start without `SHISO_MFA_ENCRYPTION_KEY`, `SHISO_VAULT_KEYS` and `SHISO_IDEMPOTENCY_KEYS` (one Fernet key each, never shared). An older `.env` that lacks the last two: copy those lines from `.env.example`, then `up -d` again. For a real deployment generate your own (command in `.env.example`); a https `SHISO_BASE_URL` refuses the placeholders.
+
 The scripts connect over TCP with the standard libpq variables: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`. Without `PGUSER` they use `POSTGRES_USER` (and `POSTGRES_PASSWORD`), which is the case inside the dev container and the postgres container.
 
 | Role | Purpose | Rights on database `shiso_app` |

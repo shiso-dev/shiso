@@ -64,7 +64,7 @@ def test_secure_defaults(run_python):
 def test_malformed_mfa_key_fails_at_startup(run_python):
     proc = run_python(LOAD, SHISO_MFA_ENCRYPTION_KEY="not-a-fernet-key")
     assert proc.returncode != 0
-    assert "SHISO_MFA_ENCRYPTION_KEY must be a Fernet key" in proc.stderr
+    assert "SHISO_MFA_ENCRYPTION_KEY must be Fernet keys" in proc.stderr
     assert "not-a-fernet-key" not in proc.stderr
 
 
@@ -74,6 +74,9 @@ def test_malformed_mfa_key_fails_at_startup(run_python):
         ("SHISO_SECRET_KEY", "change-me-django-secret-key-long-random-string"),
         ("SHISO_DB_PASSWORD", "change-me-app"),
         ("SHISO_MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="),
+        ("SHISO_VAULT_KEYS", "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI="),
+        ("SHISO_IDEMPOTENCY_KEYS", "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="),
+        ("SHISO_SECRET_KEY_FALLBACKS", "change-me-old-secret-key"),
     ],
 )
 def test_https_deployment_refuses_env_example_placeholders(run_python, name, placeholder):
@@ -88,3 +91,19 @@ def test_https_deployment_refuses_env_example_placeholders(run_python, name, pla
 def test_placeholders_stay_allowed_over_plain_http(run_python):
     proc = run_python(LOAD, SHISO_SECRET_KEY="change-me-for-dev", SHISO_BASE_URL="http://localhost")
     assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.parametrize("other", ["SHISO_VAULT_KEYS", "SHISO_IDEMPOTENCY_KEYS"])
+def test_a_key_of_one_purpose_is_never_the_key_of_another(run_python, other):
+    """AR51: the idempotency store once reused the MFA key; each purpose now has its own."""
+    proc = run_python(LOAD, **{other: FAKE_ENV["SHISO_MFA_ENCRYPTION_KEY"]})
+    assert proc.returncode != 0
+    assert "must not share a key" in proc.stderr
+    assert FAKE_ENV["SHISO_MFA_ENCRYPTION_KEY"] not in proc.stderr
+
+
+def test_a_malformed_vault_key_fails_at_startup_without_printing_it(run_python):
+    proc = run_python(LOAD, SHISO_VAULT_KEYS="not-a-fernet-key")
+    assert proc.returncode != 0
+    assert "SHISO_VAULT_KEYS must be Fernet keys" in proc.stderr
+    assert "not-a-fernet-key" not in proc.stderr

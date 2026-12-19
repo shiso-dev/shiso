@@ -185,6 +185,8 @@ def test_each_role_finds_an_instance_reads_its_environment_and_observation_and_o
 
 # Models whose records belong to no client, so there is no other client's record to guess.
 NOT_CLIENT_OWNED = {"accounts.User", "accounts.Role", "modules.Module", "configuration.Setting"}
+# Administrator-only, and an audit event or a secret belongs to no client
+NOT_CLIENT_OWNED |= {"vault.Secret", "audit.AuditEvent"}
 
 
 def hidden_urls(world: dict[str, Any]) -> list[tuple[str, str, int]]:

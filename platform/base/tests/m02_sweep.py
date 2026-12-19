@@ -45,6 +45,8 @@ SEGMENT_KIND = {
     "accounts.savedfilter": "saved_filter",
     "modules.module": "module",
     "configuration.setting": "setting",
+    "vault.secret": "secret",
+    "audit.auditevent": "audit_event",
     "modules": "module_name",  # the description page of a module
     "description": "module_file",  # an image or style sheet of that page
 }

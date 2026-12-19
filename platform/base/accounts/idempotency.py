@@ -13,8 +13,6 @@ from datetime import timedelta
 from functools import wraps
 from typing import Any
 
-from cryptography.fernet import Fernet
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -24,6 +22,7 @@ from rest_framework.response import Response
 
 from base import retention
 from base.accounts.models import IdempotencyRecord, User
+from base.vault.crypto import cipher
 
 MAX_KEY_LENGTH = 200
 RETENTION = timedelta(hours=24)
@@ -31,12 +30,8 @@ CONFLICT = "This Idempotency-Key was used with a different request."
 _SKIP_HEADERS = {"content-type", "content-length"}
 
 
-def _fernet() -> Fernet:
-    return Fernet(settings.SHISO_MFA_ENCRYPTION_KEY)
-
-
 def _replay(record: IdempotencyRecord) -> Response:
-    saved = json.loads(_fernet().decrypt(record.payload.encode()))
+    saved = json.loads(cipher("idempotency").decrypt(record.payload.encode()))
     response = Response(saved["body"], status=saved["status"], headers=saved["headers"])
     response["Idempotent-Replayed"] = "true"
     return response
@@ -76,7 +71,7 @@ def _remember(record: IdempotencyRecord, response: Response) -> None:
     body = json.loads(rendered) if rendered else None  # the wire form
     headers = {k: v for k, v in response.headers.items() if k.lower() not in _SKIP_HEADERS}
     saved = {"status": response.status_code, "body": body, "headers": headers}
-    record.payload = _fernet().encrypt(json.dumps(saved).encode()).decode()
+    record.payload = cipher("idempotency").encrypt(json.dumps(saved).encode()).decode()
     record.save(update_fields=["payload"])
 
 

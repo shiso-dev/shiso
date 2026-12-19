@@ -60,6 +60,7 @@ from base.tests.workflow_helpers import rejections as rejections
 from base.tests.workflow_helpers import start_worker as start_worker
 from base.tests.workflow_helpers import wait_phase as wait_phase
 from base.tests.workflow_helpers import wait_until as wait_until
+from base.vault.models import Secret
 from discovery.tests.m02_world import world as world
 from fleet.operations import approvals, leases
 from fleet.operations.models import Approval, Operation, OutboxEvent
@@ -145,6 +146,8 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "maintenance_window": 999_001,  # windows and mutes belong to no client: nothing to leak
         "alert_mute": 999_002,
         "module": ModuleRow.objects.get(name="base").pk,
+        "secret": Secret.objects.get_or_create(name="gate.secret")[0].pk,  # administrator only
+        "audit_event": AuditEvent.objects.values_list("pk", flat=True).earliest("pk"),
         "module_name": "base",
         "module_file": "icon.svg",
     }
