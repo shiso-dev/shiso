@@ -72,6 +72,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit client",
@@ -81,24 +84,33 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the client. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete client",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       },
       {
        "_type": "Button",
        "action": "deactivate",
+       "confirm": "This client and its people can no longer sign in. You can reactivate it later.",
+       "destructive": true,
+       "dialog": "",
        "groups": "",
        "key": "deactivate",
-       "kind": "secondary",
+       "kind": "menu",
        "label": "Deactivate",
        "visible": null
       },
       {
        "_type": "Button",
        "action": "reactivate",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "groups": "",
        "key": "reactivate",
        "kind": "secondary",
@@ -108,6 +120,9 @@
       {
        "_type": "Button",
        "action": "client.new_project",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "new_project",
        "kind": "secondary",
        "label": "New project",
@@ -709,6 +724,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit environment",
@@ -718,9 +736,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the environment. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete environment",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -1221,6 +1242,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit project",
@@ -1230,6 +1254,9 @@
       {
        "_type": "Button",
        "action": "project.adopt",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "adopt",
        "kind": "secondary",
        "label": "Add existing environment",
@@ -1239,9 +1266,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the project. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete project",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }

@@ -28,6 +28,11 @@ export interface ViewNode {
   kind?: string;
   stages?: string[];
   visible?: unknown[];
+  /** A destructive verb asks first with this sentence, and a toast names the record after. */
+  destructive?: boolean;
+  confirm?: string;
+  /** The dialog this button opens in place of acting at once ("operation", "module"). */
+  dialog?: "operation" | "module";
   activity?: boolean;
   input?: InputSchema;
   columns?: { name: string; label: string; input: InputSchema }[];

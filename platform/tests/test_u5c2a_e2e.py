@@ -115,9 +115,9 @@ def test_server_record_edit_and_revoke_in_the_gear_menu(page, live_server, ui_wo
     expect(page.get_by_text("Several clients")).to_have_count(0)
     expect(page.get_by_text("Acme Trading")).to_be_visible()
     page.get_by_role("button", name="Record actions").click()
-    page.get_by_role("menuitem", name="Revoke server").click()
+    page.get_by_role("menuitem", name="Revoke").click()
     dialog = page.get_by_role("dialog", name="Revoke muscat-1?")
-    dialog.get_by_role("button", name="Revoke server").click()
+    dialog.get_by_role("button", name="Revoke").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
     servers.refresh_from_db()
     assert servers.state == "revoked"

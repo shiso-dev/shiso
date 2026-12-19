@@ -73,6 +73,7 @@ const metadata: ViewMetadata = {
             key: "acknowledge",
             action: "acknowledge",
             label: "Acknowledge",
+            dialog: "operation", // as monitoring_incident_views.xml declares it (P8: the dialog comes from the XML)
           },
         ],
       },

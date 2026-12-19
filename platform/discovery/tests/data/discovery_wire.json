@@ -78,6 +78,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
@@ -85,9 +88,12 @@
        },
        {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -1681,6 +1687,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -1688,9 +1697,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -2247,6 +2259,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -2254,6 +2269,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -2262,9 +2280,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -2575,6 +2596,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
@@ -2582,9 +2606,12 @@
        },
        {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -4179,6 +4206,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -4186,9 +4216,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -4746,6 +4779,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -4753,6 +4789,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -4761,9 +4800,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -5074,6 +5116,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
@@ -5081,9 +5126,12 @@
        },
        {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -6678,6 +6726,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -6685,9 +6736,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -7245,6 +7299,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -7252,6 +7309,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -7260,9 +7320,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -8124,6 +8187,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -8131,9 +8197,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -8683,6 +8752,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -8690,9 +8762,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -9003,6 +9078,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
@@ -9010,9 +9088,12 @@
        },
        {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -10603,6 +10684,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -10610,9 +10694,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -11162,6 +11249,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -11169,9 +11259,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -12033,6 +12126,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -12040,9 +12136,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -12592,6 +12691,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -12599,9 +12701,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -13463,6 +13568,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -13470,9 +13578,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -14022,6 +14133,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -14029,9 +14143,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -14893,6 +15010,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -14900,9 +15020,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -15452,6 +15575,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -15459,9 +15585,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],

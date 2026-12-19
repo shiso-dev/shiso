@@ -109,8 +109,7 @@ export function ActionButton({
           if (allowed) run(node.action ?? "");
         }}
       >
-        {!node.open_action &&
-        ["edit", "delete", "approve"].includes(node.action ?? "")
+        {!node.open_action && ["edit", "approve"].includes(node.action ?? "")
           ? node.label.split(" ")[0]
           : node.label}
       </button>

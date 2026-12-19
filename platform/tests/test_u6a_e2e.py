@@ -96,7 +96,9 @@ def test_deactivate_keeps_access_and_reactivate_restores_it(page, live_server, u
     sign_in(page, live_server, ui_world)
     dev = ui_world["users"]["developer"]
     open_person(page, live_server, dev.pk)
-    page.get_by_role("button", name="Deactivate", exact=True).click()
+    page.get_by_role("button", name="Record actions").click()
+    page.get_by_role("menuitem", name="Deactivate").click()
+    page.get_by_role("dialog").get_by_role("button", name="Deactivate", exact=True).click()
     expect(page.get_by_role("button", name="Reactivate", exact=True)).to_be_visible()
     body = person(page, live_server, dev.pk)
     assert (body["status"], body["is_active"]) == ("Inactive", False)
@@ -112,7 +114,8 @@ def test_deactivate_keeps_access_and_reactivate_restores_it(page, live_server, u
     expect(page.get_by_role("link", name=dev.username, exact=True)).to_be_visible()
     open_person(page, live_server, dev.pk)
     page.get_by_role("button", name="Reactivate", exact=True).click()
-    expect(page.get_by_role("button", name="Deactivate", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Record actions").click()
+    expect(page.get_by_role("menuitem", name="Deactivate")).to_be_visible()
     body = person(page, live_server, dev.pk)
     assert (body["status"], body["is_active"]) == ("Active", True)
     assert body["access"] == "Developer on Acme Trading (client)"
@@ -122,7 +125,10 @@ def test_the_last_administrator_cannot_be_deactivated(page, live_server, ui_worl
     sign_in(page, live_server, ui_world)
     admin = ui_world["users"]["administrator"]
     open_person(page, live_server, admin.pk)
-    expect(page.get_by_role("button", name="Deactivate", exact=True)).to_be_disabled()
+    page.get_by_role("button", name="Record actions").click()
+    expect(page.get_by_role("menuitem", name="Deactivate")).to_have_attribute(
+        "aria-disabled", "true"
+    )
     assert User.objects.get(pk=admin.pk).is_active
 
 

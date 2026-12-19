@@ -49,6 +49,11 @@ class Input(Field):
 class Button(Node):
     action: str
     kind: str = "secondary"
+    # A destructive verb asks "<label> <name>?" first, showing `confirm`, and toasts afterwards.
+    destructive: bool = False
+    confirm: str = ""
+    # The dialog a click opens in place of acting at once: "operation" or "module".
+    dialog: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

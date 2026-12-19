@@ -36,7 +36,8 @@
       <form name="hosts.form" string="Server" title="name">
         <header>
           <button name="edit" string="Edit server" class="btn-primary"/>
-          <button name="revoke" string="Revoke server" class="btn-menu"
+          <button name="revoke" string="Revoke" class="btn-menu" destructive="1"
+                  confirm="Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install."
                   invisible="[('state', 'not in', ['enrolled', 'pending'])]"/>
         </header>
         <group name="details" string="Server">

@@ -142,7 +142,7 @@ function GroupFields({
 }
 /** Buttons shown in the record's gear menu: destructive or rarely used verbs. */
 function inMenu(node: ViewNode) {
-  return node.action === "delete" || node.kind === "menu";
+  return node.kind === "menu";
 }
 export function FormView({
   node,

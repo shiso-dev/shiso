@@ -12,6 +12,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { text } from "./Fields";
+import { notify } from "../Toasts";
 import { recordPath } from "../../api/model-path";
 
 const WORDS: Record<string, { title: string; button: string }> = {
@@ -26,11 +27,14 @@ const asList = (value: unknown): string[] =>
  * Nothing is applied here; the change waits for the apply step. */
 export default function ModuleDialog({
   verb,
+  sentence,
   config,
   record,
   close,
 }: {
   verb: string;
+  /** The button's declared `confirm` sentence, shown for the destructive verb. */
+  sentence: string;
   config: ModelConfig;
   record: RecordData;
   close: () => void;
@@ -60,6 +64,8 @@ export default function ModuleDialog({
         predicate: (query) =>
           query.queryKey[0] !== "views" && query.queryKey[0] !== "record",
       });
+      if (deleting)
+        notify(`${name} will be deleted when the change is applied.`);
       close();
     } catch (failure) {
       reportError(failure);
@@ -104,10 +110,7 @@ export default function ModuleDialog({
         )}
         {deleting && (
           <>
-            <p>
-              This permanently deletes the module and its data. These tables
-              would be deleted:
-            </p>
+            <p>{sentence} These tables would be deleted:</p>
             <ul aria-label="Tables to delete">
               {tables.map((item) => (
                 <li key={item.table}>{`${item.table}: ${item.rows} rows`}</li>

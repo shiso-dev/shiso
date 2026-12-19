@@ -90,6 +90,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit server",
@@ -99,9 +102,12 @@
       {
        "_type": "Button",
        "action": "revoke",
+       "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+       "destructive": true,
+       "dialog": "",
        "key": "revoke",
        "kind": "menu",
-       "label": "Revoke server",
+       "label": "Revoke",
        "permission": "",
        "visible": [
         "!",
@@ -1553,6 +1559,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit environment",
@@ -1562,9 +1571,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the environment. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete environment",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -2065,6 +2077,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit project",
@@ -2074,6 +2089,9 @@
       {
        "_type": "Button",
        "action": "project.adopt",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "project.adopt",
        "kind": "secondary",
        "label": "Add existing environment",
@@ -2083,9 +2101,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the project. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete project",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }

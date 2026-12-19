@@ -1,11 +1,14 @@
 {
  "form": {
-  "activity": false,
+  "activity": true,
   "children": [
    {
     "children": [
      {
       "action": "edit",
+      "confirm": "",
+      "destructive": false,
+      "dialog": "",
       "groups": "",
       "key": "edit",
       "kind": "primary",

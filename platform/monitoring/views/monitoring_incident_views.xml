@@ -22,7 +22,7 @@
     <field name="arch" type="xml">
       <form name="monitoring.incident.form" string="Incident" title="subject" activity="0">
         <header>
-          <button name="acknowledge" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
+          <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
         </header>
         <group name="details" string="Incident">
           <field name="state" readonly="1" string="State"/>

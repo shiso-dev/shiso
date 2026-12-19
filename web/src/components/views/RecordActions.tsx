@@ -43,7 +43,7 @@ export function RecordActions({
               <MenuItem
                 key={node.key}
                 id={node.action}
-                textValue={node.action === "delete" ? "Delete" : node.label}
+                textValue={node.label}
                 render={(props) =>
                   "href" in props ? (
                     <a {...props} aria-disabled={!state.allowed} />
@@ -54,9 +54,7 @@ export function RecordActions({
                 shouldCloseOnSelect={state.allowed}
                 className={styles.menuItem}
               >
-                <Text slot="label">
-                  {node.action === "delete" ? "Delete" : node.label}
-                </Text>
+                <Text slot="label">{node.label}</Text>
                 {!state.allowed && (
                   <Text
                     slot="description"

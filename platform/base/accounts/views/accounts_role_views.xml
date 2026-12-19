@@ -22,7 +22,7 @@
     <field name="name">roles.form</field>
     <field name="model">accounts.Role</field>
     <field name="arch" type="xml">
-      <form name="roles.form" string="Role" title="name" activity="0">
+      <form name="roles.form" string="Role" title="name">
         <header>
           <button name="edit" string="Edit role" class="btn-primary"/>
         </header>

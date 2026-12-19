@@ -168,8 +168,11 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the operation. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
+       "kind": "menu",
        "label": "Delete",
        "permission": "",
        "visible": null
@@ -177,6 +180,9 @@
       {
        "_type": "Button",
        "action": "approve",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "operation",
        "key": "approve",
        "kind": "primary",
        "label": "Approve operation",
@@ -186,6 +192,9 @@
       {
        "_type": "Button",
        "action": "reject",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "operation",
        "key": "reject",
        "kind": "secondary",
        "label": "Reject",
@@ -195,6 +204,9 @@
       {
        "_type": "Button",
        "action": "revise",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "operation",
        "key": "revise",
        "kind": "secondary",
        "label": "Revise",
@@ -204,6 +216,9 @@
       {
        "_type": "Button",
        "action": "cancel",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "operation",
        "key": "cancel",
        "kind": "secondary",
        "label": "Cancel operation",
@@ -213,6 +228,9 @@
       {
        "_type": "Button",
        "action": "fail",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "operation",
        "key": "fail",
        "kind": "secondary",
        "label": "Close as failed",
@@ -222,6 +240,9 @@
       {
        "_type": "Button",
        "action": "retry",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "retry",
        "kind": "secondary",
        "label": "Retry",

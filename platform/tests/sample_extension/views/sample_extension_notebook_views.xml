@@ -17,7 +17,8 @@
       <form name="notebooks.form" string="Notebook" title="name">
         <header>
           <button name="edit" string="Edit notebook" class="btn-primary"/>
-          <button name="delete" string="Delete notebook"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the notebook. It cannot be undone."/>
         </header>
         <group name="details" string="Notebook">
           <field name="name" string="Name"/>
