@@ -1,22 +1,10 @@
 <odoo>
   <!-- Default levels of the permissions this module declares. noupdate: an administrator edits them in the browser. -->
   <data noupdate="1">
-    <record id="accounts_rolecapability_administrator_discover_hosts" model="accounts.RoleCapability">
-      <field name="role" ref="base.accounts_role_administrator"/>
-      <field name="capability">discover_hosts</field>
-      <field name="level">all</field>
-      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
-    </record>
     <record id="accounts_rolecapability_administrator_adopt_inventory" model="accounts.RoleCapability">
       <field name="role" ref="base.accounts_role_administrator"/>
       <field name="capability">adopt_inventory</field>
       <field name="level">all</field>
-      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
-    </record>
-    <record id="accounts_rolecapability_developer_discover_hosts" model="accounts.RoleCapability">
-      <field name="role" ref="base.accounts_role_developer"/>
-      <field name="capability">discover_hosts</field>
-      <field name="level">none</field>
       <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
     </record>
     <record id="accounts_rolecapability_developer_adopt_inventory" model="accounts.RoleCapability">
@@ -25,21 +13,9 @@
       <field name="level">none</field>
       <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
     </record>
-    <record id="accounts_rolecapability_operations_discover_hosts" model="accounts.RoleCapability">
-      <field name="role" ref="base.accounts_role_operations"/>
-      <field name="capability">discover_hosts</field>
-      <field name="level">none</field>
-      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
-    </record>
     <record id="accounts_rolecapability_operations_adopt_inventory" model="accounts.RoleCapability">
       <field name="role" ref="base.accounts_role_operations"/>
       <field name="capability">adopt_inventory</field>
-      <field name="level">none</field>
-      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
-    </record>
-    <record id="accounts_rolecapability_functional_consultant_discover_hosts" model="accounts.RoleCapability">
-      <field name="role" ref="base.accounts_role_functional_consultant"/>
-      <field name="capability">discover_hosts</field>
       <field name="level">none</field>
       <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
     </record>

@@ -21,6 +21,7 @@ from base.tenancy.models import Client
 from fleet.operations import outbox
 from fleet.operations.actions import ACTIONS, needs_approval, production_class
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
+from fleet.permission_keys import DISCOVER_HOSTS
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
@@ -88,7 +89,7 @@ def _resolve_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> li
             .objects.filter(id__in=host_ids)
             .values_list("id", flat=True)
         )
-        if not ctx.holds("discover_hosts", "all") or found_hosts != set(host_ids):
+        if not ctx.holds(DISCOVER_HOSTS, "all") or found_hosts != set(host_ids):
             raise _unknown_target()
         rows += [OperationTarget(client=None, target_host_id=i) for i in host_ids]
     for kind, model in TARGET_MODELS.items():

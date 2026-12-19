@@ -30,8 +30,15 @@ def test_the_table_names_every_data_record_the_files_now_load():
         **moved,
         **import_module("base.accounts.migrations.0031_move_view_logs_external_ids").MOVED,
     }
+    # P6 (0034): permission records moved on to fleet
+    to_fleet = import_module("base.accounts.migrations.0034_move_permission_records_to_fleet").MOVED
+    moved = {**moved, **dict.fromkeys((n for n in to_fleet if n.startswith("accounts_")), "fleet")}
     table = {
-        m: {old: new for old, new in names.items() if not (m == "base" and new in moved)}
+        m: {
+            old: new
+            for old, new in names.items()
+            if new not in to_fleet and not (m == "base" and new in moved)
+        }
         for m, names in table.items()
     }
     # a record added after the rename (a new module's data) is not in the table of old names

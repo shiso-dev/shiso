@@ -3,6 +3,7 @@
 from base.accounts import action_reasons as reasons
 from base.accounts.authority import AuthorityContext
 from fleet.agents.models import Host
+from fleet.permission_keys import DISCOVER_HOSTS
 
 ADD_SERVERS = "Your role does not allow adding servers."
 
@@ -26,7 +27,7 @@ def check_enroll(may_add: bool, is_administrator: bool, host: Host) -> str | Non
 
 
 def check_scan(ctx: AuthorityContext, host: Host) -> str | None:
-    if not ctx.holds("discover_hosts", "all"):
+    if not ctx.holds(DISCOVER_HOSTS, "all"):
         return reasons.SCAN_ROLE
     return None if host.state == Host.State.ENROLLED else reasons.HOST_NOT_ENROLLED
 

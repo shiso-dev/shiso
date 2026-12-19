@@ -9,4 +9,4 @@ class MonitoringConfig(AppConfig):
         from base.accounts import permission_files
         from monitoring import alert_api, incident_api, permission_keys  # noqa: F401  (register the model APIs)
 
-        permission_files.require(permission_keys.VIEW_LOGS)
+        permission_files.require(permission_keys.RECEIVE_ALERTS)

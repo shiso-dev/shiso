@@ -38,8 +38,9 @@ def test_monitoring_loads_after_the_modules_it_depends_on():
     assert module.manifest["depends"] == ["base", "fleet", "discovery"]
 
 
-def test_monitoring_declares_exactly_two_permissions_and_base_no_longer_declares_view_logs():
-    assert declared_by("monitoring") == {"view_logs", "receive_alerts"}
+def test_monitoring_declares_receive_alerts_and_fleet_declares_view_logs():
+    assert declared_by("monitoring") == {"receive_alerts"}
+    assert "view_logs" in declared_by("fleet")
     assert "view_logs" not in declared_by("base")
     catalogue = permission_files.catalogue().permissions
     assert {"view_logs", "receive_alerts"} <= set(catalogue)
@@ -96,13 +97,13 @@ def test_loading_after_the_move_keeps_stored_grants_and_makes_no_duplicates():
             name__startswith="accounts_rolecapability_", name__endswith="_view_logs"
         ).values_list("module", flat=True)
     )
-    assert owners == {"monitoring"}
+    assert owners == {"fleet"}
 
 
 def test_the_migration_names_every_view_logs_default_the_module_ships():
     table = import_module(MIGRATION).MOVED
-    module = next(m for m in settings.SHISO_MODULES if m.name == "monitoring")
-    text = (module.path / "data" / "accounts_rolecapability_data.xml").read_text("utf-8")
+    module = next(m for m in settings.SHISO_MODULES if m.name == "fleet")
+    text = (module.path / "agents" / "data" / "accounts_rolecapability_data.xml").read_text("utf-8")
     shipped = {r for r in re.findall(r'<record id="(\w+)"', text) if r.endswith("_view_logs")}
     assert set(table) == shipped
 

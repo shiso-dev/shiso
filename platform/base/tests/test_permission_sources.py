@@ -35,9 +35,9 @@ LAYOUT = Path(__file__).parent / "data" / "role_views_snapshot.json"
 WRITE = bool(os.environ.get("SHISO_WRITE_SNAPSHOT"))
 ROLE_VIEWS = Path(__file__).parents[1] / "accounts" / "views" / "accounts_role_views.xml"
 MOVED = {
-    "discovery": {"discover_hosts", "adopt_inventory"},
-    "fleet": {"add_servers"},
-    "monitoring": {"view_logs", "receive_alerts"},  # view_logs moved, receive_alerts is new (0170)
+    "discovery": {"adopt_inventory"},
+    "fleet": {"add_servers", "discover_hosts", "view_logs"},  # P6: fleet reads hosts and logs
+    "monitoring": {"receive_alerts"},  # receive_alerts is new (0170)
 }
 
 
@@ -164,6 +164,7 @@ def test_a_missing_level_the_code_needs_stops_the_start(tmp_path):
 # (d) Permissions live in the module that reads them -----------------------------------------------
 
 MIGRATION = "base.accounts.migrations.0029_move_permission_external_ids"
+MOVE_TO_FLEET = "base.accounts.migrations.0034_move_permission_records_to_fleet"
 BEFORE = [("accounts", "0028_rename_discovery_keys")]
 AFTER = [("accounts", "0029_move_permission_external_ids")]
 
@@ -252,7 +253,10 @@ def test_loading_after_the_move_keeps_stored_grants_and_makes_no_duplicates():
 
 
 def test_the_migration_names_every_default_level_record_the_modules_now_ship():
-    table = import_module(MIGRATION).MOVED
+    table = {
+        **import_module(MIGRATION).MOVED,  # later moved to fleet by 0034
+        **{n: "fleet" for n in import_module(MOVE_TO_FLEET).MOVED if "rolecapability" in n},
+    }
     shipped = {}
     for module in settings.SHISO_MODULES:
         for rel in module.manifest.get("data", ()):

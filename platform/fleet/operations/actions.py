@@ -1,8 +1,9 @@
 """Registry of action types: version, validate(arguments) and plan(targets, arguments) each.
 
 `noop.echo` runs inside the worker; `agent.noop_marker` (A5) runs one `noop.marker` task on a
-host through its agent; `host.discover` (M03) scans a host with four read-only tasks. The host an
-action works on is its one `host` target (decision 0041), never an argument.
+host through its agent. A module above fleet adds its own actions to `ACTIONS` in `ready()`
+(discovery adds `host.discover`). The host an action works on is its one `host` target
+(decision 0041), never an argument.
 """
 
 import re
@@ -14,6 +15,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from base.accounts import permission_keys
 from base.tenancy.models import Environment
 from fleet.service_control import planning as service_control
 
@@ -110,7 +112,7 @@ def _validate_agent_marker(arguments: Any) -> dict[str, Any]:
     return dict(arguments)
 
 
-def _validate_no_arguments(arguments: Any) -> dict[str, Any]:
+def validate_no_arguments(arguments: Any) -> dict[str, Any]:
     if arguments != {}:
         raise ValidationError({"arguments": ["Expected {}."]})
     return {}
@@ -140,7 +142,7 @@ def _service_action(verb: str) -> Action:
         plan=lambda targets, arguments: service_control.plan(verb, targets, arguments),
         requires_approval=True,
         non_production_exempt=True,
-        capability="restart_service",
+        capability=permission_keys.RESTART_SERVICE,
         target_types=frozenset({"environment", "host"}),
     )
 
@@ -149,16 +151,6 @@ ACTIONS: dict[str, Action] = {
     "core.service.restart": _service_action("restart"),
     "core.service.start": _service_action("start"),
     "core.service.stop": _service_action("stop"),
-    # Read-only, so no approval (decision 0041); the four probes are issued by its own workflow.
-    "host.discover": Action(
-        title="Host scan",
-        version=1,
-        validate=_validate_no_arguments,
-        plan=lambda targets, arguments: [{"effect": "discover", "host": targets[0]["id"]}],
-        requires_approval=False,
-        target_types=frozenset({"host"}),
-        workflow="HostDiscoveryWorkflow",
-    ),
 }
 
 

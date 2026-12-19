@@ -24,6 +24,7 @@ from fleet.agents.api import HostViewSet
 from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import OperationTarget
+from fleet.permission_keys import DISCOVER_HOSTS
 
 KINDS = (
     "waiting_for_approval",
@@ -254,7 +255,7 @@ def resource_route(ctx: Any, resource: Any) -> str:
     """The server workspace with the resource selected, else the address that finds it."""
     env = resource.environment if resource.environment_id else None
     route = workspace.resource_route(
-        resource, servers=ctx.holds("discover_hosts", "all"), project=env and env.project_id
+        resource, servers=ctx.holds(DISCOVER_HOSTS, "all"), project=env and env.project_id
     )
     return route or f"/resources/{resource.pk}"
 

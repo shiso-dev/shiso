@@ -23,11 +23,9 @@ from fleet.operations.models import Operation
 REOFFER_AFTER = timedelta(seconds=30)  # section 6.3
 MAX_TASK_LIFETIME = timedelta(hours=24)
 # Whether a type mutates is decided here, never by the envelope (section 11). Anything not listed
-# is treated as a mutation, which fails closed. v1: host.facts and the four read-only discover.*
-# types (decision 0038) observe, noop.marker mutates.
-OBSERVATION_TYPES = frozenset(
-    {"host.facts", "discover.systemd", "discover.compose", "discover.odoo_files", "discover.edge"}
-)
+# is treated as a mutation, which fails closed. v1: host.facts observes, noop.marker mutates. A
+# module above fleet adds its read-only task types in `ready()` (discovery adds its `discover.*`).
+OBSERVATION_TYPES: set[str] = {"host.facts"}
 # state reported -> the states that may follow it (section 10.1); "pending" is "nothing reported"
 SUCCESSORS = {
     AgentTask.State.PENDING: {"accepted", "rejected"},

@@ -22,14 +22,13 @@ from base.accounts.authority import (
 )
 from base.accounts.scoping import authority_of
 from base.audit.redaction import scrub_document, scrub_secrets
+from fleet import permission_keys
 from fleet.agents import operation_recovery as recovery
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions
 from fleet.operations.actions import ACTIONS
 from fleet.operations.models import Approval, Operation
-
-# `view_logs` is declared by `monitoring`, which depends on fleet, so fleet names it by key only.
-VIEW_LOGS = "view_logs"
+from fleet.permission_keys import DISCOVER_HOSTS
 
 
 class OperationSerializer(ActionSerializer[Operation]):
@@ -107,9 +106,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             "client": visible_clients(ctx),
             "project": visible_projects(ctx),
             "environment": visible_environments(ctx),
-            "host": Host.objects.all()
-            if ctx.holds("discover_hosts", "all")
-            else Host.objects.none(),
+            "host": Host.objects.all() if ctx.holds(DISCOVER_HOSTS, "all") else Host.objects.none(),
         }
         return {
             (kind, pk): name
@@ -221,9 +218,11 @@ class OperationDetailSerializer(OperationSerializer):
     @cached_property
     def log_contexts(self) -> tuple[AuthorityContext, AuthorityContext]:
         user = self.context["request"].user
-        full = AuthorityContext.for_user(user, VIEW_LOGS, frozenset({"all", "assigned"}))
+        full = AuthorityContext.for_user(
+            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned"})
+        )
         sanitized = AuthorityContext.for_user(
-            user, VIEW_LOGS, frozenset({"all", "assigned", "sanitized"})
+            user, permission_keys.VIEW_LOGS, frozenset({"all", "assigned", "sanitized"})
         )
         return full, sanitized
 

@@ -1,5 +1,16 @@
 <odoo>
-  <!-- What the agents app reads: its permission sits under the Administration heading of the role form. -->
+  <!-- What fleet reads on a host: scans, logs and adding servers. Discovery and monitoring depend
+       on fleet, so the keys live here and their modules import them (decision 0159, audit R1).
+       The permissions sit under the Administration or Projects heading of the role form. -->
+  <record id="shiso_permission_discover_hosts" model="shiso.permission">
+    <field name="key">discover_hosts</field>
+    <field name="name">Run scans</field>
+    <field name="group" ref="base.shiso_permission_group_administration"/>
+    <field name="sequence" eval="10"/>
+    <field name="help">Scan servers for Odoo and see every scan, on every client.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
   <record id="shiso_permission_add_servers" model="shiso.permission">
     <field name="key">add_servers</field>
     <field name="name">Add servers</field>
@@ -7,6 +18,14 @@
     <field name="sequence" eval="30"/>
     <field name="help">Connect a new server by installing the SHISO agent on it.</field>
     <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+  <record id="shiso_permission_view_logs" model="shiso.permission">
+    <field name="key">view_logs</field>
+    <field name="name">View logs</field>
+    <field name="group" ref="base.shiso_permission_group_projects"/>
+    <field name="help">Read logs from environments, servers and operations.</field>
+    <field name="levels" eval="['assigned', 'sanitized', 'all']"/>
     <field name="shown" eval="True"/>
   </record>
 </odoo>
