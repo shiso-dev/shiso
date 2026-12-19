@@ -2,6 +2,8 @@
 (decision 0174, point 5): each adapter asks at the moment of use, so a change applies without a
 restart. Nothing else in the code base reads these values."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -27,6 +29,14 @@ class SettingsMinimumLengthValidator(MinimumLengthValidator):
 
 class StoreMFASettings(mfa_settings.AppSettings):  # type: ignore[misc]
     """The trusted-browser switch and period (the cookie's age is the period)."""
+
+    registering_urls = False
+
+    @property
+    def _TRUST_STAGE_ENABLED(self) -> bool:  # noqa: N802 (allauth's own name)
+        """allauth adds the trust route once, while its URLs load. The switch is live, so the route
+        must exist whatever it holds then: the stage and the view still ask the switch."""
+        return True if self.registering_urls else super()._TRUST_STAGE_ENABLED
 
     def _setting(self, name: str, dflt: Any) -> Any:
         if name == "TRUST_ENABLED":
@@ -62,3 +72,14 @@ def install() -> None:
     module-level instance, so replacing it changes what all of allauth sees."""
     mfa_settings._app_settings = StoreMFASettings("MFA_")
     account_settings._app_settings = StoreAccountSettings("ACCOUNT_")
+
+
+@contextmanager
+def registering_urls() -> Iterator[None]:
+    """Wrap the import of allauth's URLs (`shiso/urls.py`): the trust route is added whatever the
+    switch holds at that moment."""
+    mfa_settings._app_settings.registering_urls = True
+    try:
+        yield
+    finally:
+        mfa_settings._app_settings.registering_urls = False

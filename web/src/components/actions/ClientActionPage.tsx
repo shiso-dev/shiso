@@ -1,5 +1,4 @@
-import { Suspense, useRef } from "react";
-import { Skeleton } from "../views/Skeleton";
+import { useRef } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { clientActions } from "./registry";
@@ -7,6 +6,7 @@ import { useServices } from "../../lib/services";
 import { NotFound } from "../NotFound";
 import { RequestState } from "../views/RequestState";
 import { useFoldedTitle } from "../PageFrame";
+import { clientActionQuery, clientModuleQuery } from "../../lib/view-data";
 
 export default function ClientActionPage() {
   const services = useServices();
@@ -24,43 +24,28 @@ export default function ClientActionPage() {
   const tag = item?.action?.tag;
   // A client page's name is its one-row title, never repeated beneath it (decision 0122).
   useFoldedTitle(item?.label ?? null);
+  const registered = Boolean(tag && clientActions.get(tag));
   const allowed = useQuery({
-    queryKey: ["client-action", tag, item?.route],
-    queryFn: () =>
-      services.data.read<{
-        type: string;
-        tag: string;
-        parameters: Record<string, string>;
-      }>(
-        `/api/v1/client-actions/${encodeURIComponent(tag!)}?${new URLSearchParams({ route: item!.route })}`,
-      ),
-    enabled: Boolean(tag && clientActions.get(tag)),
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
+    ...clientActionQuery(services, tag ?? "", item?.route ?? ""),
+    enabled: registered,
+    // The loader already tried the check; a refusal is shown, not read again on mount.
+    retryOnMount: false,
   });
-  const Component =
-    tag &&
-    allowed.isSuccess &&
-    !allowed.isFetching &&
-    allowed.isFetchedAfterMount &&
-    allowed.data?.tag === tag
-      ? clientActions.get(tag)
-      : undefined;
-  if (!tag || !clientActions.get(tag)) return <NotFound />;
-  const shape = tag === "attention" ? "attention" : "form";
+  // A refetch keeps the allowed page drawn: blanking it while the check is read again is what 0175 forbids.
+  const permitted = allowed.isSuccess && allowed.data?.tag === tag;
+  // The route loader ensures the module once the check allows it; this covers a retry after a refusal.
+  const module = useQuery({
+    ...clientModuleQuery(tag ?? ""),
+    enabled: registered && permitted,
+  });
+  const Component = permitted ? module.data?.default : undefined;
+  if (!registered) return <NotFound />;
   if (!Component)
     return (
       <RequestState
-        label={item?.label ?? "page"}
-        shape={shape}
         error={allowed.error}
         retry={() => void allowed.refetch()}
       />
     );
-  return (
-    <Suspense fallback={<Skeleton shape={shape} />}>
-      <Component parameters={allowed.data!.parameters} />
-    </Suspense>
-  );
+  return <Component parameters={allowed.data!.parameters} />;
 }

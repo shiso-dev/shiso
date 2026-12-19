@@ -38,7 +38,7 @@ export function CreateButton({
         {label}
       </button>
       {adding && Creator && (
-        <Suspense fallback={<p role="status">Loading form…</p>}>
+        <Suspense fallback={null}>
           <Creator
             config={config}
             metadata={metadata}

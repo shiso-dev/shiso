@@ -180,6 +180,8 @@ def test_environment_list_roles(page, live_server, ui_world, role):
 
 @pytest.mark.parametrize("role", ["administrator", "developer", "functional_consultant"])
 def test_operation_list_and_status_roles(page, live_server, ui_world, role):
+    from .test_u5b_e2e import settled  # deferred: u5b imports this module
+
     authenticate(page, live_server, ui_world["users"][role])
     page.goto(f"{live_server.url}/operations")
     expect(page.get_by_role("heading", name="Operations", exact=True)).to_be_visible()
@@ -193,6 +195,7 @@ def test_operation_list_and_status_roles(page, live_server, ui_world, role):
     page.get_by_role("button", name="Waiting for approval", exact=True).click()
     page.keyboard.press("Escape")
     page.get_by_role("columnheader", name=re.compile("^Status")).click()
+    settled(page)
     page.locator("tbody tr").first.get_by_role("link").first.focus()
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", level=1)).to_contain_text("on Acme ERP / Staging 00")

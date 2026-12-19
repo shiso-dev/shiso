@@ -76,7 +76,7 @@ export function CustomFilter({
       />
       <label htmlFor={`${id}-value`}>{multiple ? "Values" : "Value"}</label>
       {field.endpoint ? (
-        <Suspense fallback={<p>Loading choices…</p>}>
+        <Suspense fallback={null}>
           <ReferencePicker
             id={`${id}-value`}
             label={multiple ? "Values" : "Value"}

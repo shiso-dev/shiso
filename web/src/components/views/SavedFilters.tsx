@@ -134,11 +134,7 @@ export default function SavedFilters({
   return (
     <>
       {page.isPending || page.error ? (
-        <RequestState
-          label="favorites"
-          error={page.error}
-          retry={() => void page.refetch()}
-        />
+        <RequestState error={page.error} retry={() => void page.refetch()} />
       ) : (
         <>
           {[false, true].map((sharedGroup) => {

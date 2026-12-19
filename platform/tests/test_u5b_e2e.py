@@ -174,7 +174,7 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
                 page.keyboard.press("Escape")
         sizes[name] = sum(
             len(gzip.compress(page.request.get(url).body(), compresslevel=6, mtime=0))
-            for url in scripts
+            for url in list(scripts)  # a late chunk may still arrive while this runs
         )
         assert sizes[name] < FIRST_SCREEN_JS_MAX, (name, sizes[name])
     assert failures == [], "\n".join(failures)

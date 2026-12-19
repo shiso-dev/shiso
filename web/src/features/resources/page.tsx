@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { NotFound } from "../../components/NotFound";
-import { RequestState } from "../../components/views/RequestState";
 import { recordQuery } from "../../lib/view-data";
 import { modelRoute } from "../../api/model-path";
 
@@ -29,7 +28,5 @@ function Resource({ id }: { id: string }) {
     });
   }, [route]);
   if (route === null || resource.error) return <NotFound />;
-  return (
-    <RequestState label="resource" retry={() => void resource.refetch()} />
-  );
+  return null;
 }

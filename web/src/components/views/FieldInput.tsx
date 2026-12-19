@@ -98,7 +98,7 @@ export function FieldInput({
               text(value)}
           </div>
         ) : spec.type === "reference" ? (
-          <Suspense fallback={<p role="status">Loading picker…</p>}>
+          <Suspense fallback={null}>
             <ReferencePicker
               id={id}
               label={inputLabel(node)}
@@ -113,7 +113,7 @@ export function FieldInput({
             />
           </Suspense>
         ) : spec.type === "lines" ? (
-          <Suspense fallback={<p role="status">Loading rows…</p>}>
+          <Suspense fallback={null}>
             <LineTable
               id={id}
               label={node.label}

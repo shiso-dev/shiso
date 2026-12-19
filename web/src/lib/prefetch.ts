@@ -1,8 +1,18 @@
 import { useMemo, type PointerEvent } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { useServices, type Services } from "./services";
-import { PREFETCH_INTENT_MS, STALE_SLOW_MS } from "./limits";
-import { loadViews, recordQuery } from "./view-data";
+import { PREFETCH_INTENT_MS } from "./limits";
+import {
+  columnsQuery,
+  groupsQuery,
+  clientActionQuery,
+  clientModuleQuery,
+  listQuery,
+  recordQuery,
+  viewsQuery,
+  workspaceQueries,
+} from "./view-data";
+import type { ModelConfig, ViewMetadata } from "./view-types";
 
 const ended = new WeakSet<QueryClient>();
 /** Sign out has started: stop reads that would reach the server after the session is gone. */
@@ -16,13 +26,10 @@ export function endPrefetching(queryClient: QueryClient) {
  * (each call replaces the pending one), reads are `background` requests (they are not the person
  * being active), and a fresh query is not read again (prefetchQuery honours staleTime). */
 export function createPrefetch(
-  {
-    queryClient,
-    viewCache,
-    navigation,
-  }: Pick<Services, "queryClient" | "viewCache" | "navigation">,
+  services: Pick<Services, "queryClient" | "viewCache" | "navigation" | "data">,
   delay = PREFETCH_INTENT_MS,
 ) {
+  const { queryClient, viewCache, navigation, data } = services;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = (run: (client: QueryClient) => unknown) => {
     clearTimeout(timer);
@@ -30,13 +37,66 @@ export function createPrefetch(
       if (!ended.has(queryClient)) void run(queryClient);
     }, delay);
   };
-  const views = (slug: string) =>
-    queryClient.prefetchQuery({
-      queryKey: ["views", slug],
-      queryFn: () => loadViews(slug, viewCache, true),
-      staleTime: STALE_SLOW_MS,
-      retry: false,
-    });
+  /** A model page's reads: its view metadata, then its record, or its list. `search` (a loader
+   * passes it) asks for the list too. Never throws: the page shows its own errors. */
+  const warm = async (
+    client: QueryClient,
+    slug: string,
+    id: string | undefined,
+    background: boolean,
+    config?: ModelConfig,
+    search?: string,
+  ) => {
+    await client.prefetchQuery(viewsQuery(slug, viewCache, background));
+    const page =
+      config ?? client.getQueryData<ViewMetadata>(["views", slug])?.resource;
+    if (!page || id === "new") return;
+    if (id) {
+      const meta = client.getQueryData<ViewMetadata>(["views", slug]);
+      const spec = meta?.workspace;
+      const reads: Promise<unknown>[] = [
+        client.prefetchQuery(recordQuery(page.endpoint, id, background)),
+      ];
+      // A workspace opens with its children and their metadata: the loader holds the screen for
+      // those too, so no blank frame shows between the pages.
+      if (
+        spec &&
+        search &&
+        new URLSearchParams(search).get("view") === "workspace"
+      ) {
+        const [children, views] = workspaceQueries(
+          services,
+          spec,
+          page.model,
+          id,
+        );
+        reads.push(client.prefetchQuery(children), client.prefetchQuery(views));
+        // The chosen item draws beside them, so its record is part of the same step.
+        const child = new URLSearchParams(search).get("child");
+        if (child)
+          reads.push(
+            client.prefetchQuery(
+              recordQuery(spec.resource.endpoint, child, background),
+            ),
+          );
+      }
+      return Promise.all(reads);
+    }
+    if (search === undefined) return;
+    await Promise.all([
+      client.prefetchQuery(columnsQuery(page.model)),
+      new URLSearchParams(search).has("group_by")
+        ? client.prefetchQuery(groupsQuery(page.endpoint, search))
+        : client.prefetchQuery(listQuery(page.endpoint, search)),
+    ]);
+  };
+  const loadClient = async (tag: string, route: string) => {
+    const check = clientActionQuery({ data }, tag, route);
+    await queryClient.prefetchQuery({ ...check, staleTime: 0 });
+    if (queryClient.getQueryState(check.queryKey)?.status !== "success") return;
+    const module = await queryClient.ensureQueryData(clientModuleQuery(tag));
+    await Promise.all(module?.queries?.({ data }, queryClient) ?? []);
+  };
   return {
     /** A record whose endpoint is known (a list row, a card, the record pager). */
     record: (endpoint: string, id: string | number) =>
@@ -53,23 +113,36 @@ export function createPrefetch(
             (item) =>
               item.route === `/${slug}` && item.action.type !== "client",
           );
-        if (!slug || !known) return;
-        await views(slug);
-        const endpoint = client.getQueryData<{
-          resource?: { endpoint: string };
-        }>(["views", slug])?.resource?.endpoint;
-        if (id && id !== "new" && endpoint)
-          await client.prefetchQuery(recordQuery(endpoint, id, true));
+        if (slug && known) await warm(client, slug, id, true);
       }),
+    /** The route loader (decision 0175): the same reads, awaited, so the router keeps the screen
+     * until the next one has its data. `config` is the page's own; a generic page has none. */
+    load: (pathname: string, search: string, config?: ModelConfig) => {
+      // A client page has no view metadata: its first read is the permission check, taken fresh
+      // here; once allowed, the reads its module names (`queries`) are awaited too.
+      const client = navigation.apps
+        .flatMap((app) => app.items)
+        .find(
+          (item) => item.route === pathname && item.action.type === "client",
+        );
+      if (client) return loadClient(client.action.tag!, client.route);
+      const [, slug, id] = pathname.split("/");
+      return warm(queryClient, slug, id, false, config, search);
+    },
   };
 }
 
 /** The helper bound to the app's services, plus props for a link: pointer enter (not a touch,
  * which the router already preloads on touchstart) and focus. */
 export function usePrefetch() {
-  const { queryClient, viewCache, navigation } = useServices();
+  const { queryClient, viewCache, navigation, data } = useServices();
   return useMemo(() => {
-    const prefetch = createPrefetch({ queryClient, viewCache, navigation });
+    const prefetch = createPrefetch({
+      queryClient,
+      viewCache,
+      navigation,
+      data,
+    });
     const on = (start: () => void) => ({
       onPointerEnter: (event: PointerEvent) => {
         if (event.pointerType !== "touch") start();
@@ -80,5 +153,5 @@ export function usePrefetch() {
       ...prefetch,
       onPath: (href: string) => on(() => prefetch.path(href)),
     };
-  }, [queryClient, viewCache, navigation]);
+  }, [queryClient, viewCache, navigation, data]);
 }

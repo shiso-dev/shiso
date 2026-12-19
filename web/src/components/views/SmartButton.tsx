@@ -1,5 +1,6 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
 import { listQuery } from "../../lib/view-data";
 import { text } from "./Fields";
@@ -15,7 +16,7 @@ export function SmartButton({
   record: RecordData;
   action: ViewAction;
 }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const parameters = Object.fromEntries(
     Object.entries(action.parameters).map(([key, value]) => [
       key,

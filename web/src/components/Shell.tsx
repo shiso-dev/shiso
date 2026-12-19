@@ -10,6 +10,8 @@ import {
 } from "../lib/navigation";
 import styles from "./Shell.module.css";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { PageLocationProvider } from "../lib/use-page-location";
+import { LoadingIndicator, useLoading } from "./LoadingIndicator";
 import { Toasts } from "./Toasts";
 import { GlobalSearch } from "./GlobalSearch";
 import { ShortcutSheet, openShortcutSheet } from "./ShortcutSheet";
@@ -32,6 +34,7 @@ const initials = (name: string) =>
 export function Shell() {
   const { startData, navigation, data, queryClient } = useServices();
   const prefetch = usePrefetch();
+  const loading = useLoading();
   const location = useLocation();
   const logout = useRef<HTMLFormElement>(null);
   const themeItems = useThemeItems("theme");
@@ -269,13 +272,20 @@ export function Shell() {
       <ConnectionBanner />
       <main id="main" className={styles.content} tabIndex={-1}>
         <PageFrame trail={trail}>
-          <div className={styles.pageBody}>
-            <SettingsSection>
-              <Outlet />
-            </SettingsSection>
+          {/* The page being replaced is what is busy (0175), inside the main landmark. */}
+          <div
+            className={styles.pageBody}
+            aria-busy={loading.busy || undefined}
+          >
+            <PageLocationProvider>
+              <SettingsSection>
+                <Outlet />
+              </SettingsSection>
+            </PageLocationProvider>
           </div>
         </PageFrame>
       </main>
+      <LoadingIndicator loading={loading} />
       <SessionTimeout signOut={() => logout.current?.requestSubmit()} />
       <Toasts page={current ? `${current.label} page` : "Page"} />
     </div>

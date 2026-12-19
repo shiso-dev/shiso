@@ -60,7 +60,6 @@ export function PickStep({
           {error.join(" ")}
         </FieldHelp>
       )}
-      {found.isPending && <p role="status">Looking for found databases…</p>}
       {found.isError && (
         <p role="alert" className={styles.notice}>
           Could not load the found databases. Try again.

@@ -1,12 +1,17 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
 import { FieldHelp } from "../ui/FieldHelp";
 import { WriteError } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
 import { formErrors } from "../../lib/form-errors";
-import { useServices } from "../../lib/services";
+import { useServices, type Services } from "../../lib/services";
 import { notify } from "../Toasts";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 import {
@@ -255,8 +260,6 @@ function Tokens({
         )
       ) : (
         <RequestState
-          shape="form"
-          label="tokens"
           error={tokens.error}
           retry={() => void tokens.refetch()}
         />
@@ -378,23 +381,36 @@ function CreateAccount({
   );
 }
 
+const accountsQuery = ({ data }: Pick<Services, "data">) =>
+  queryOptions({
+    queryKey: ["service-accounts", "list"],
+    queryFn: () =>
+      data.read<unknown>(`${modelRoute("accounts.serviceaccount")}?${PAGE}`),
+    staleTime: 0,
+  });
+const ownersQuery = ({ data }: Pick<Services, "data">) =>
+  queryOptions({
+    queryKey: ["service-accounts", "owners"],
+    queryFn: () =>
+      data.read<unknown>(`${modelRoute("accounts.user")}?is_active=1&${PAGE}`),
+  });
+/** The reads the route loader makes before this page replaces the screen. */
+export const queries = (
+  services: Pick<Services, "data">,
+  queryClient: QueryClient,
+) => [
+  queryClient.prefetchQuery(accountsQuery(services)),
+  queryClient.prefetchQuery(ownersQuery(services)),
+];
+
 /** Settings, Service accounts (administrators only): machine accounts and their tokens. */
 export default function ServiceAccounts() {
   const { data } = useServices();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const accounts = useQuery({
-    queryKey: ["service-accounts", "list"],
-    queryFn: () =>
-      data.read<unknown>(`${modelRoute("accounts.serviceaccount")}?${PAGE}`),
-    staleTime: 0,
-  });
-  const people = useQuery({
-    queryKey: ["service-accounts", "owners"],
-    queryFn: () =>
-      data.read<unknown>(`${modelRoute("accounts.user")}?is_active=1&${PAGE}`),
-  });
+  const accounts = useQuery(accountsQuery({ data }));
+  const people = useQuery(ownersQuery({ data }));
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["service-accounts"] });
   const owners = rows(people.data).map((row) => ({
@@ -408,8 +424,6 @@ export default function ServiceAccounts() {
       <section>
         <div className={styles.sheet}>
           <RequestState
-            shape="form"
-            label="service accounts"
             error={accounts.error}
             retry={() => void accounts.refetch()}
           />

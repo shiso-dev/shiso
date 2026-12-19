@@ -53,7 +53,7 @@ function Chart({
       ),
     retry: false,
   });
-  if (query.isPending) return <p role="status">Loading the chart…</p>;
+  if (query.isPending) return null;
   if (!query.data)
     return <p role="alert">Could not load {text(chart.label)}.</p>;
   return (
@@ -142,7 +142,7 @@ function HealthPanel({ value }: FieldProps) {
               </button>
             ))}
           </div>
-          <Suspense fallback={<p role="status">Loading the charts…</p>}>
+          <Suspense fallback={null}>
             {charts.map((chart) => (
               <Chart
                 key={`${text(chart.subject)}${text(chart.metric)}`}

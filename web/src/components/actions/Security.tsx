@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { Button } from "react-aria-components";
 import { readJSON, WriteError } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
@@ -60,14 +65,26 @@ interface TrustedBrowser {
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
 
+const limitsQuery = queryOptions({
+  queryKey: ["session-limits"],
+  queryFn: () => readJSON<Limits>("/api/v1/session-limits"),
+  staleTime: 0,
+});
+const browsersQuery = queryOptions({
+  queryKey: BROWSERS_KEY,
+  queryFn: () => readJSON<TrustedBrowsers>("/api/v1/session/trusted-browsers"),
+  staleTime: 0,
+});
+/** The reads the route loader makes before this page replaces the screen. */
+export const queries = (_: unknown, queryClient: QueryClient) => [
+  queryClient.prefetchQuery(limitsQuery),
+  queryClient.prefetchQuery(browsersQuery),
+];
+
 /** Settings, Security (administrators only): when a browser session ends by itself (0123). */
 export default function Security() {
   const services = useServices();
-  const limits = useQuery({
-    queryKey: ["session-limits"],
-    queryFn: () => readJSON<Limits>("/api/v1/session-limits"),
-    staleTime: 0,
-  });
+  const limits = useQuery(limitsQuery);
   const [idle, setIdle] = useState("");
   const [hours, setHours] = useState("");
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -108,12 +125,7 @@ export default function Security() {
       }
     }
   }
-  const browsers = useQuery({
-    queryKey: BROWSERS_KEY,
-    queryFn: () =>
-      readJSON<TrustedBrowsers>("/api/v1/session/trusted-browsers"),
-    staleTime: 0,
-  });
+  const browsers = useQuery(browsersQuery);
   const queryClient = useQueryClient();
   async function forget(row?: TrustedBrowser) {
     try {
@@ -146,8 +158,6 @@ export default function Security() {
       <section>
         <div className={styles.sheet}>
           <RequestState
-            shape="form"
-            label="security settings"
             error={limits.error}
             retry={() => void limits.refetch()}
           />

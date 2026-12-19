@@ -1,0 +1,17 @@
+/* Decision 0175: a small badge at the top centre, as in Odoo. It never takes layout space. */
+.badge {
+  position: fixed;
+  inset-block-start: var(--space-2);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: var(--layer-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+}

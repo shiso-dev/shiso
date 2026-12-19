@@ -1,9 +1,10 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { reportError } from "../../lib/error-routing";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { usePrefetch } from "../../lib/prefetch";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { listQuery } from "../../lib/view-data";
 import { useServices } from "../../lib/services";
 import { Icon } from "./Icon";
@@ -12,7 +13,7 @@ import styles from "./Views.module.css";
 import { useRecordFrameHost } from "../PageFrame";
 
 export function RecordPager({ titleField }: { titleField: string }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
   const { queryClient, startData } = useServices();
   const prefetch = usePrefetch();

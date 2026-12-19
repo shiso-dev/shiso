@@ -8,7 +8,6 @@ interface RelatedProps {
   related: Related[];
   checked: Set<number>;
   toggle: (id: number) => void;
-  loading: boolean;
   failed: boolean;
 }
 export function FoundStep({
@@ -39,12 +38,10 @@ export function RelatedItems({
   related,
   checked,
   toggle,
-  loading,
   failed,
 }: RelatedProps) {
   return (
     <>
-      {loading && <p role="status">Looking for related items…</p>}
       {failed && (
         <p role="alert" className={styles.notice}>
           Could not look for related items. You can still continue.

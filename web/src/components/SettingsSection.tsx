@@ -29,8 +29,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
         state: { navigationKind: "menu", pointer: false },
       });
   }, [path]);
-  if (path === "/settings")
-    return tabs.length ? <p role="status">Opening Settings…</p> : <NotFound />;
+  if (path === "/settings") return tabs.length ? null : <NotFound />;
   if (!selected) return children;
   return (
     <TitleOwned.Provider value>
