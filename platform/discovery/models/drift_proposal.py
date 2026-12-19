@@ -11,7 +11,8 @@ class DriftProposal(models.Model):
         REJECTED = "rejected"
 
     resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="proposals")
-    scan = models.ForeignKey(Scan, on_delete=models.PROTECT, related_name="+")
+    # None once the proposal is settled and its scan has been pruned (0178 point 3)
+    scan = models.ForeignKey(Scan, null=True, on_delete=models.PROTECT, related_name="+")
     changes = models.JSONField()  # {"<attribute>": {"from": old, "to": new}}
     state = models.CharField(max_length=10, choices=State.choices, default=State.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)

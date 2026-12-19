@@ -18,7 +18,7 @@ from base.tenancy.models import Client, Environment
 from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
 from discovery.host_clients import with_client_summary
-from discovery.models import Resource, Scan
+from discovery.models import DriftProposal, Resource, Scan
 from discovery.read_serializers import ObservationSerializer
 from fleet.agents.models import Host
 from fleet.operations.models import Operation
@@ -209,8 +209,11 @@ class OperationDiscovery(Extends):
 
     @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
-        """Also their scans."""
+        """Also their scans; a settled proposal lets go of its scan first and keeps its summary."""
         counts: Counter[str] = super().delete_children(ids)  # type: ignore[misc]
+        DriftProposal.objects.filter(scan__operation_id__in=ids).exclude(
+            state=DriftProposal.State.OPEN
+        ).update(scan=None)
         counts["scans"] = Scan.objects.filter(operation_id__in=ids).delete()[0]
         return counts
 

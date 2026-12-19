@@ -20,6 +20,8 @@ class AccountToken(models.Model):
     at the other.
     """
 
+    pruned_when_unusable = True  # `prune_expired_rows` deletes it 30 days after it stops (0178)
+
     class Purpose(models.TextChoices):
         SETUP = "setup"
         INVITE = "invite"

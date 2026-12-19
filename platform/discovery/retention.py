@@ -7,22 +7,27 @@ names the re-scan key, and the scans an operation carries (`extensions.py`).
 
 Only an operation that is a scheduled re-scan (idempotency key `rescan:`), in a terminal state and
 older than the cutoff goes. Never one whose scan is still referenced by inventory (a resource's
-first or last scan, a relation's last scan, a drift proposal): that is the evidence for what the
-platform shows today. Manual scans have other keys. Audit rows are not touched (their retention is
-separate); the key `rescan:<host>:<slot>` names a past 15-minute slot, so no later request repeats
-it and deleting the operation frees nothing that matters.
+first or last scan, a relation's last scan, an open drift proposal): that is the evidence for what
+the platform shows today. A settled proposal lets go of its scan (it keeps its summary, and goes
+itself after `fleet.operation_retention_days`: `prune_drift_proposals`). Manual scans have other
+keys. The audit rows of a pruned re-scan go with it (machine work: about 190 a host a day); the key
+`rescan:<host>:<slot>` names a past 15-minute slot, so no later request repeats it and deleting
+the operation frees nothing that matters.
 """
 
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import models
+from django.utils import timezone
 
+from base import retention
 from discovery.models import DriftProposal, Relation, Resource, Scan
-from fleet.operations import retention
+from fleet.operations import retention as fleet_retention
 
 PREFIX = "rescan:"
 AUDIT_ACTION = "retention.rescans_pruned"
+PROPOSALS_ACTION = "retention.drift_proposals_pruned"
 
 
 def referenced_scans() -> models.QuerySet[Scan]:
@@ -31,18 +36,46 @@ def referenced_scans() -> models.QuerySet[Scan]:
         models.Q(pk__in=Resource.objects.values("first_scan_id"))
         | models.Q(pk__in=Resource.objects.values("last_scan_id"))
         | models.Q(pk__in=Relation.objects.values("last_scan_id"))
-        | models.Q(pk__in=DriftProposal.objects.values("scan_id"))
+        | models.Q(
+            pk__in=DriftProposal.objects.filter(state=DriftProposal.State.OPEN).values("scan_id")
+        )
     )
 
 
 def prune_rescans(
-    days: int, *, batch_size: int = 500, dry_run: bool = False, now: datetime | None = None
+    days: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+    now: datetime | None = None,
 ) -> Counter[str]:
-    return retention.prune_operations(
+    return fleet_retention.prune_operations(
         days,
         key_prefix=PREFIX,
         action=AUDIT_ACTION,
+        audit_rows=True,
         batch_size=batch_size,
         dry_run=dry_run,
         now=now,
     )
+
+
+def prune_drift_proposals(
+    days: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+    now: datetime | None = None,
+) -> int:
+    """Delete proposals settled more than `days` ago; an open one never goes."""
+    cutoff = (now or timezone.now()) - timedelta(days=days)
+    old = DriftProposal.objects.exclude(state=DriftProposal.State.OPEN).filter(
+        resolved_at__lt=cutoff
+    )
+    if dry_run:
+        return old.count()
+    count = retention.delete_in_batches(old, batch_size)
+    if count:
+        detail = {"count": count, "days": days, "cutoff": cutoff.isoformat()}
+        retention.record(PROPOSALS_ACTION, "drift_proposal", detail)
+    return count

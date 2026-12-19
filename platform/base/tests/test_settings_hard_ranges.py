@@ -36,7 +36,8 @@ COUNT_MAX = 1_000_000
 # every whole-number setting, by what it measures: the hard ceiling follows from the unit
 DAYS = [
     "base.mfa_trust_days", "base.api_token_default_days", "base.api_token_max_days",
-    "base.audit_retention_days", "base.error_retention_days", "base.token_retention_days",
+    "base.audit_retention_days", "base.system_audit_retention_days",
+    "base.error_retention_days", "base.token_retention_days",
     "fleet.operation_retention_days", "fleet.task_output_retention_days",
     "discovery.rescan_retention_days", "monitoring.raw_retention_days",
     "monitoring.average_retention_days", "monitoring.incident_retention_days",

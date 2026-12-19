@@ -148,13 +148,9 @@
       <field name="action">person.updated</field>
       <field name="detail_keys" eval="['changed', 'previous_username', 'username']"/>
     </record>
-    <record id="audit_auditeventtype_retention_account_tokens_pruned" model="audit.AuditEventType">
-      <field name="action">retention.account_tokens_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
-    </record>
-    <record id="audit_auditeventtype_retention_api_tokens_pruned" model="audit.AuditEventType">
-      <field name="action">retention.api_tokens_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    <record id="audit_auditeventtype_retention_expired_rows_pruned" model="audit.AuditEventType">
+      <field name="action">retention.expired_rows_pruned</field>
+      <field name="detail_keys" eval="['cutoff', 'days', 'tables']"/>
     </record>
     <record id="audit_auditeventtype_retention_server_errors_pruned" model="audit.AuditEventType">
       <field name="action">retention.server_errors_pruned</field>
@@ -162,7 +158,7 @@
     </record>
     <record id="audit_auditeventtype_retention_audit_events_pruned" model="audit.AuditEventType">
       <field name="action">retention.audit_events_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days', 'system_days']"/>
     </record>
     <record id="audit_auditeventtype_role_capability_changed" model="audit.AuditEventType">
       <field name="action">role.capability_changed</field>

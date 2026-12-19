@@ -20,6 +20,8 @@ SECRET_LOOKING = re.compile(
     re.I,
 )
 
+NOT_A_SECRET = {"base.token_retention_days"}  # a period, not a token
+
 
 def test_a_declared_setting_reads_its_default_typed():
     assert settings_value(KEY) == 30
@@ -67,10 +69,8 @@ def test_only_an_administrator_changes_it_through_the_api():
 
 def test_no_declared_key_looks_like_a_secret():
     """Secrets belong in the vault, never in a setting (the screen would show them)."""
-    keys = [s.key for s in Setting.objects.all() if not s.key.endswith("_retention_days")]
-    assert [
-        key for key in keys if SECRET_LOOKING.search(key)
-    ] == []  # a retention period is no secret
+    keys = [s.key for s in Setting.objects.all() if s.key not in NOT_A_SECRET]
+    assert [key for key in keys if SECRET_LOOKING.search(key)] == []
 
 
 def test_the_prune_command_default_comes_from_the_setting(capsys):

@@ -24,6 +24,8 @@ class ApiToken(models.Model):
     Only the SHA-256 of the whole token is stored; `prefix` (public) finds the row.
     """
 
+    pruned_when_unusable = True  # `prune_expired_rows` deletes it 30 days after it stops (0178)
+
     service_account = models.ForeignKey(User, on_delete=models.CASCADE, related_name="api_tokens")
     prefix = models.CharField(max_length=8, unique=True)
     token_hash = models.CharField(max_length=64, unique=True)

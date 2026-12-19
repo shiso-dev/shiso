@@ -146,7 +146,7 @@ def test_a_record_of_another_user_is_not_enough(person):
     assert asks_for_code(sign_in(browser, user))
 
 
-def test_an_expired_record_asks_for_the_code_and_is_cleaned_up_on_read(person):
+def test_an_expired_record_asks_for_the_code_and_is_hidden_on_read(person):
     user, secret = person
     browser = trusted(user, secret, 1)
     TrustedBrowser.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
@@ -154,7 +154,7 @@ def test_an_expired_record_asks_for_the_code_and_is_cleaned_up_on_read(person):
     enter_code(browser, secret, 2, trust=True)
     TrustedBrowser.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
     assert browser.get(LIST).json()["browsers"] == []
-    assert not TrustedBrowser.objects.exists()
+    assert TrustedBrowser.objects.exists()  # only the prune deletes, 30 days after expiry
 
 
 def test_the_list_never_shows_another_persons_browsers(person):

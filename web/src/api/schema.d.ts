@@ -2738,7 +2738,7 @@ export interface components {
         Proposal: {
             readonly id: number;
             readonly resource: number;
-            readonly scan: number;
+            readonly scan: number | null;
             readonly changes: unknown;
             readonly state: components["schemas"]["ProposalStateEnum"];
             /** Format: date-time */

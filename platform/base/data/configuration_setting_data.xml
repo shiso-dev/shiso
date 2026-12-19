@@ -139,12 +139,21 @@
       <field name="key">base.audit_retention_days</field>
       <field name="label">Keep audit events for (days)</field>
       <field name="type">int</field>
-      <field name="default">365</field>
+      <field name="default">455</field>
       <field name="minimum">365</field>
       <field name="maximum">3650</field>
       <field name="floor">365</field>
       <field name="ceiling">36500</field>
       <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_system_audit_retention_days" model="configuration.Setting">
+      <field name="key">base.system_audit_retention_days</field>
+      <field name="label">Keep routine system audit events for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">7</field>
+      <field name="maximum">365</field>
+      <field name="ceiling">36500</field>
     </record>
     <record id="configuration_setting_error_retention_days" model="configuration.Setting">
       <field name="key">base.error_retention_days</field>

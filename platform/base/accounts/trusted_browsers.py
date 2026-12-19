@@ -97,8 +97,7 @@ def accept(request: HttpRequest, user: User) -> bool:
 
 
 def listing(request: HttpRequest, user: User) -> list[dict[str, Any]]:
-    """The person's own browsers, newest first; expired rows are removed here."""
-    TrustedBrowser.objects.filter(user=user, expires_at__lte=timezone.now()).delete()
+    """The person's own browsers, newest first; expired ones are hidden, never deleted here."""
     mine = _token_hash(request)
     return [
         {
@@ -109,7 +108,7 @@ def listing(request: HttpRequest, user: User) -> list[dict[str, Any]]:
             "expires_at": row.expires_at,
             "current": row.token_hash == mine,
         }
-        for row in TrustedBrowser.objects.filter(user=user).order_by("-created_at", "-pk")
+        for row in _live(user).order_by("-created_at", "-pk")
     ]
 
 

@@ -11907,7 +11907,8 @@
                     },
                     "scan": {
                         "type": "integer",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "changes": {
                         "readOnly": true

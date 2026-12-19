@@ -19,3 +19,4 @@ Nothing. Every other module depends on this one.
 
 - `SHISO_MFA_ENCRYPTION_KEY`: key that encrypts TOTP secrets at rest.
 - Server errors are kept for the setting `base.error_retention_days` (Settings screen).
+- Retention (decision 0178), all Settings: people's audit events `base.audit_retention_days` (455, never below 365), routine events of the system actor `base.system_audit_retention_days` (30; its failures and `retention.*` rows keep the long period), and `base.token_retention_days` (30): `prune_expired_rows` deletes every token, link, email confirmation and trusted browser that long after it expired, was used or was revoked.

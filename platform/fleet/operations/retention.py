@@ -11,14 +11,16 @@ so this module never names it. A re-scan is an operation too: discovery prunes t
 starts `rescan:` sooner, through `key_prefix`.
 """
 
+import uuid
 from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from django.db import models, transaction
+from django.db import models
 from django.utils import timezone
 
-from base.accounts.services import system_actor
-from base.audit import services as audit
+from base import retention
+from base.audit.models import AuditEvent
 from fleet.operations.models import Operation
 from fleet.operations.services import TERMINAL
 
@@ -34,36 +36,46 @@ def candidates(cutoff: datetime, key_prefix: str = "") -> models.QuerySet[Operat
     return old.exclude(approvals__isnull=False) if key_prefix else old
 
 
+def delete_audit_rows(ids: Sequence[uuid.UUID]) -> int:
+    """The audit events about these operations and what hangs off them (`audit_targets`)."""
+    count = 0
+    for operation in Operation.objects.filter(pk__in=ids):
+        for target_type, target_ids in operation.audit_targets():
+            events = AuditEvent.objects.filter(target_type=target_type, target_id__in=target_ids)
+            count += events.delete()[0]
+    return count
+
+
 def prune_operations(
     days: int,
     *,
     key_prefix: str = "",
     action: str = AUDIT_ACTION,
-    batch_size: int = 500,
+    audit_rows: bool = False,
+    batch_size: int = retention.BATCH_SIZE,
     dry_run: bool = False,
     now: datetime | None = None,
 ) -> Counter[str]:
     """Delete finished operations older than `days`, `batch_size` operations per transaction (so a
     large first run neither holds long locks nor loses its progress if interrupted). With
-    `dry_run`, only count the operations. Writes one audit event, named `action`, when anything
-    was deleted."""
+    `dry_run`, only count the operations. With `audit_rows`, the audit events about them go too
+    (a re-scan's: machine work nobody reads after the retention). Writes one audit event, named
+    `action`, when anything was deleted."""
     cutoff = (now or timezone.now()) - timedelta(days=days)
+    old = candidates(cutoff, key_prefix)
     if dry_run:
-        return Counter(operations=candidates(cutoff, key_prefix).count())
+        return Counter(operations=old.count())
     total: Counter[str] = Counter()
-    while True:
-        with transaction.atomic():
-            ordered = candidates(cutoff, key_prefix).order_by("updated_at", "pk")
-            ids = list(ordered.values_list("pk", flat=True)[:batch_size])
-            if not ids:
-                break
-            total.update(Operation.delete_children(ids))
-            total["operations"] += Operation.objects.filter(pk__in=ids).delete()[0]
+
+    def delete(ids: list[uuid.UUID]) -> int:
+        if audit_rows:  # first: `audit_targets` reads the rows the next lines delete
+            total["audit_events"] += delete_audit_rows(ids)
+        total.update(Operation.delete_children(ids))
+        total["operations"] += Operation.objects.filter(pk__in=ids).delete()[0]
+        return len(ids)
+
+    retention.in_batches(old, batch_size, delete)
     if total["operations"]:
-        audit.record(
-            system_actor(),
-            action,
-            ("operation", "prune"),
-            detail={"operations": total["operations"], "days": days, "cutoff": cutoff.isoformat()},
-        )
+        detail = {"operations": total["operations"], "days": days, "cutoff": cutoff.isoformat()}
+        retention.record(action, "operation", detail)
     return total

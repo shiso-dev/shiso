@@ -22,6 +22,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from base import retention
 from base.accounts.models import IdempotencyRecord, User
 
 MAX_KEY_LENGTH = 200
@@ -135,8 +136,8 @@ def idempotent(
     return decorate
 
 
-def prune(*, dry_run: bool = False, now: Any = None) -> int:
+def prune(*, batch_size: int = retention.BATCH_SIZE, dry_run: bool = False, now: Any = None) -> int:
     """Delete records older than RETENTION (with `dry_run` only count them). Returns how many."""
     cutoff = (now or timezone.now()) - RETENTION
     old = IdempotencyRecord.objects.filter(created_at__lt=cutoff)
-    return old.count() if dry_run else old.delete()[0]
+    return old.count() if dry_run else retention.delete_in_batches(old, batch_size)

@@ -1,4 +1,5 @@
-"""What discovery schedules (decision 0170): the re-scan, and the prune of old scheduled scans."""
+"""What discovery schedules (decision 0170): the re-scan, and the prunes of old scheduled scans and
+settled drift proposals."""
 
 from datetime import timedelta
 
@@ -15,4 +16,5 @@ RESCAN = ScheduledJob(
 SCHEDULES = [
     RESCAN,
     prune("prune_rescans", timedelta(days=1), as_owner=True),  # decision 0059
+    prune("prune_drift_proposals", timedelta(days=1)),  # decision 0178
 ]

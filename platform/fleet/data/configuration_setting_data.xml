@@ -7,8 +7,8 @@
       <field name="key">fleet.operation_retention_days</field>
       <field name="label">Keep finished operations for (days)</field>
       <field name="type">int</field>
-      <field name="default">365</field>
-      <field name="minimum">90</field>
+      <field name="default">455</field>
+      <field name="minimum">365</field>
       <field name="maximum">3650</field>
       <field name="ceiling">36500</field>
     </record>

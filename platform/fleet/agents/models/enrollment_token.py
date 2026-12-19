@@ -17,6 +17,8 @@ class EnrollmentToken(models.Model):
     """Single use, bound to one host. `public_key` and `machine_id` record what
     consumed it, so a repeat of the identical enrolment (lost response) can be answered again."""
 
+    pruned_when_unusable = True  # `prune_expired_rows` deletes it 30 days after it stops (0178)
+
     host = models.ForeignKey(Host, on_delete=models.PROTECT, related_name="tokens")
     token_hash = models.CharField(max_length=64, unique=True)
     created_by = models.ForeignKey(
