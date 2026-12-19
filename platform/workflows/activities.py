@@ -214,9 +214,10 @@ def run_agent_task(
     """Run one step on a host's agent and wait for its word (decision 0019: through the database,
     with Temporal heartbeats; nothing here is called from the web process).
 
-    Leases the resource, creates the step's task once (a retry finds it), then polls until the
-    task is terminal, flagged, or past its deadline. Returns {"outcome": succeeded | failed |
-    needs_attention, "reason"}. A result that is stale or whose outcome is unknown becomes
+    Leases the resource (a mutation only; an observation takes no lease), creates the step's task
+    once (a retry finds it), then polls until the task is terminal, flagged, or past its deadline.
+    Returns {"outcome": succeeded | failed | needs_attention, "reason"}. A result that is stale or
+    whose outcome is unknown becomes
     needs_attention, never success; only a succeeded, current result stores `Operation.result`.
     """
     operation = Operation.objects.get(pk=operation_id)

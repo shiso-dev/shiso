@@ -11,7 +11,7 @@ class AgentTask(models.Model):
 
     `state` is the latest state the agent reported (`pending` until it acknowledges). The
     platform's verdict is `status`: a result whose fence was stale at acceptance, or an
-    interrupted effect, makes it `needs_attention`, never a plain success (section 11).
+    interrupted mutation, makes it `needs_attention`, never a plain success (section 11).
     """
 
     class State(models.TextChoices):

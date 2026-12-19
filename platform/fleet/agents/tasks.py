@@ -1,7 +1,7 @@
 """Issuing tasks to an agent, offering them, accepting results (agent-v1.md sections 6.3, 6.4, 11).
 
 The platform decides; this module never executes anything. A result is stored exactly as reported;
-a stale fence or an interrupted effect makes the task `needs_attention`, never a plain success.
+a stale fence or an interrupted mutation makes the task `needs_attention`, never a plain success.
 """
 
 import hashlib
@@ -159,8 +159,12 @@ def _attention_reason(agent: Agent, task: AgentTask, fence: Any, body: dict[str,
         return "agent_protocol_unsupported"  # stored as reported, never a success (section 3)
     if fence == AgentTaskResult.Fence.STALE:
         return "stale_fence"
-    if body["state"] == "failed" and body["error_code"] == "interrupted":
-        return "interrupted"  # outcome unknown (section 10.3)
+    if (
+        body["state"] == "failed"
+        and body["error_code"] == "interrupted"
+        and task.type not in OBSERVATION_TYPES  # nothing to be unsure of: a plain failure
+    ):
+        return "interrupted"  # a mutation's outcome is unknown (section 10.3)
     return ""
 
 

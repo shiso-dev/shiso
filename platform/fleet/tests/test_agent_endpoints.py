@@ -498,7 +498,8 @@ def test_rejected_and_failed_carry_their_error_code():
 
 def test_an_interrupted_effect_needs_attention_not_a_plain_failure():
     agent, client = make_agent()
-    task = make_task(agent)
+    operation, generation = lease_for()  # a mutation: an interrupted observation is a plain failure
+    task = make_task(agent, type="noop.marker", generation=generation, operation=operation)
     report(client, task, "accepted", 1)
     report(client, task, "started", 2)
     assert report(client, task, "failed", 3, error_code="interrupted").status_code == 200

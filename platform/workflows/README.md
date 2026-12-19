@@ -16,3 +16,4 @@ This module is one app, `workflows`.
 
 - `SHISO_TEMPORAL_ADDRESS` and `SHISO_TEMPORAL_NAMESPACE`: the Temporal server.
 - `SHISO_TASK_QUEUE`: the task queue the worker listens on.
+- `SHISO_WORKER_ACTIVITY_SLOTS`: activity slots of the main worker (each may hold a database connection).

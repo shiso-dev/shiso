@@ -149,7 +149,7 @@ def test_scans_of_the_debian_and_ubuntu_fixtures_give_the_expected_candidates_wi
 ):
     w, (deb, ubu) = world, hosts
     make_worker()
-    leases_before = ResourceLease.objects.count()  # the scans lease their host (one task at a time)
+    leases_before = ResourceLease.objects.count()  # a scan observes only: it leases nothing (MR6)
     with (
         answering(deb, recorded("debian", "odoo_files-mirrored")),
         answering(ubu, recorded("ubuntu")),
@@ -171,7 +171,7 @@ def test_scans_of_the_debian_and_ubuntu_fixtures_give_the_expected_candidates_wi
     tasks = AgentTask.objects.filter(operation__in=[first.operation, second.operation])
     assert tasks.count() == 8 and set(tasks.values_list("type", flat=True)) <= OBSERVATION_TYPES
     held = ResourceLease.objects.filter(released_at__isnull=True)
-    assert not held.exists() and ResourceLease.objects.count() - leases_before == 8
+    assert not held.exists() and ResourceLease.objects.count() == leases_before
     assert not Approval.objects.filter(operation__in=[first.operation, second.operation]).exists()
 
     # partial and unsupported stay usable inventory

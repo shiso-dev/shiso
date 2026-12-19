@@ -34,7 +34,6 @@ from workflows.prune import PruneWorkflow
 from workflows.rescan import RescanWorkflow
 from workflows.sweep import LeaseSweepWorkflow
 
-ACTIVITY_THREADS = 8
 GRACEFUL_SHUTDOWN = timedelta(seconds=15)
 SCHEDULE_PREFIX = schedule_id("")  # the ids of this installation's schedules
 WORKFLOWS = [
@@ -118,14 +117,14 @@ async def serve() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    with ThreadPoolExecutor(max_workers=ACTIVITY_THREADS) as pool:
+    with ThreadPoolExecutor(max_workers=settings.SHISO_WORKER_ACTIVITY_SLOTS) as pool:
         async with Worker(
             client,
             task_queue=TASK_QUEUE,
             workflows=WORKFLOWS,
             activities=ACTIVITIES,
             activity_executor=pool,
-            max_concurrent_activities=ACTIVITY_THREADS,
+            max_concurrent_activities=settings.SHISO_WORKER_ACTIVITY_SLOTS,
             graceful_shutdown_timeout=GRACEFUL_SHUTDOWN,
         ):
             print(f"worker polling {TASK_QUEUE}", flush=True)

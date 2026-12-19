@@ -4,9 +4,9 @@ The workflow activity `run_agent_task` (workflows/activities.py) calls these; th
 decisions in the agents layer and read the database only, never Temporal (decision 0019).
 
 A step issues at most one task (`agenttask_one_per_step`), under the lease the operation holds on
-the task's resource, so a retried activity finds its task instead of making another. The verdict
-reads `AgentTask.status`, never `state`, so a stale fence or an interrupted effect can never
-present as success (agent-v1.md section 11).
+the task's resource (a mutation; an observation takes no lease), so a retried activity finds its
+task instead of making another. The verdict reads `AgentTask.status`, never `state`, so a stale
+fence or an interrupted mutation can never present as success (agent-v1.md section 11).
 """
 
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from fleet.agents.models import Agent, AgentTask, Host
-from fleet.agents.tasks import issue_task
+from fleet.agents.tasks import OBSERVATION_TYPES, issue_task
 from fleet.operations import leases
 from fleet.operations.actions import needs_approval
 from fleet.operations.models import Approval, Operation
@@ -73,7 +73,11 @@ def ensure_task(
     ttl = task_ttl()
     try:
         with transaction.atomic():
-            generation = leases.acquire(operation, [resource], ttl + LEASE_GRACE)[resource]
+            # An observation changes nothing, so it takes no lease and is not fenced (generation 0):
+            # a lost scan then cannot block its host (agent-v1.md section 11).
+            generation = 0
+            if task_type not in OBSERVATION_TYPES:
+                generation = leases.acquire(operation, [resource], ttl + LEASE_GRACE)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
                 args=args, resource=resource, fencing_generation=generation,

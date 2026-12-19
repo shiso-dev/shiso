@@ -291,6 +291,11 @@ if not (
 # `manage.py build_agent_dist`. The default is the gitignored dist/ at the repo root.
 SHISO_AGENT_DIST_DIR = Path(_env("SHISO_AGENT_DIST_DIR", str(BASE_DIR.parent / "dist")))
 
+# Activity slots of the main Temporal worker (a free value). Each
+# slot is a thread that may hold one Django DB connection, so keep slots well below the database's
+# max_connections (the dev stack allows 300). Prunes have their own small worker.
+SHISO_WORKER_ACTIVITY_SLOTS = _env_int("SHISO_WORKER_ACTIVITY_SLOTS", 32)
+
 # Whether the worker creates the Temporal Schedule that sweeps expired leases every minute
 # (decision 0026). The tests switch the schedule off for every worker but their own, because it
 # sweeps whatever database the worker uses.

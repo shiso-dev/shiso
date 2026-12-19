@@ -19,8 +19,10 @@ from fleet.operations.dispatch import CONNECT_TIMEOUT
 from workflows import prune_activities, prune_owner
 from workflows.prune import TASK_QUEUE as TASK_QUEUE
 from workflows.prune import PruneWorkflow
-from workflows.worker import ACTIVITY_THREADS, GRACEFUL_SHUTDOWN
+from workflows.worker import GRACEFUL_SHUTDOWN
 
+# Prunes are rare and owner-role: not sized by SHISO_WORKER_ACTIVITY_SLOTS.
+PRUNE_ACTIVITY_THREADS = 8
 WORKFLOWS = [PruneWorkflow]
 ACTIVITIES = [prune_activities.run_prune]
 
@@ -45,14 +47,14 @@ async def serve() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    with ThreadPoolExecutor(max_workers=ACTIVITY_THREADS) as pool:
+    with ThreadPoolExecutor(max_workers=PRUNE_ACTIVITY_THREADS) as pool:
         async with Worker(
             client,
             task_queue=TASK_QUEUE,
             workflows=WORKFLOWS,
             activities=ACTIVITIES,
             activity_executor=pool,
-            max_concurrent_activities=ACTIVITY_THREADS,
+            max_concurrent_activities=PRUNE_ACTIVITY_THREADS,
             graceful_shutdown_timeout=GRACEFUL_SHUTDOWN,
         ):
             print(f"prune worker polling {TASK_QUEUE}", flush=True)
