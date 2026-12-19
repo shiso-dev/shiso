@@ -822,6 +822,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitoring/series/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["monitoring_series_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation": {
         parameters: {
             query?: never;
@@ -1393,6 +1409,40 @@ export interface components {
                 name: string;
                 host: number;
             }[] | null;
+            readonly probed: boolean;
+            readonly health: {
+                /** @enum {string} */
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                agent: {
+                    connected: boolean;
+                    /** Format: date-time */
+                    last_seen?: string | null;
+                };
+                layers: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    state: "ok" | "failed" | "unknown" | "off";
+                }[];
+                values: {
+                    key: string;
+                    label: string;
+                    unit: string;
+                    value: number;
+                }[];
+                /** Format: date-time */
+                sampled_at?: string | null;
+                /** Format: date-time */
+                probe_at?: string | null;
+                clock_skew_seconds?: number | null;
+                clock_skewed?: boolean;
+                charts: {
+                    subject: string;
+                    metric: string;
+                    label: string;
+                    unit: string;
+                }[];
+            };
         };
         /**
          * @description * `production` - Production
@@ -1495,6 +1545,39 @@ export interface components {
             readonly sole_client: number | null;
             readonly client_count: number;
             readonly scanned: boolean;
+            readonly health: {
+                /** @enum {string} */
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                agent: {
+                    connected: boolean;
+                    /** Format: date-time */
+                    last_seen?: string | null;
+                };
+                layers: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    state: "ok" | "failed" | "unknown" | "off";
+                }[];
+                values: {
+                    key: string;
+                    label: string;
+                    unit: string;
+                    value: number;
+                }[];
+                /** Format: date-time */
+                sampled_at?: string | null;
+                /** Format: date-time */
+                probe_at?: string | null;
+                clock_skew_seconds?: number | null;
+                clock_skewed?: boolean;
+                charts: {
+                    subject: string;
+                    metric: string;
+                    label: string;
+                    unit: string;
+                }[];
+            };
         };
         HostCreateRequest: {
             name: string;
@@ -2657,6 +2740,15 @@ export interface components {
             /** Effect */
             change: string;
             group: string;
+        };
+        Series: {
+            points: components["schemas"]["SeriesPoint"][];
+        };
+        SeriesPoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            value: number | null;
         };
         /** @description The 500 body, and the lookup response. Only `error_id` and `detail` are always present. */
         ServerError: {
@@ -5301,6 +5393,31 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    monitoring_series_retrieve: {
+        parameters: {
+            query?: {
+                /** @description `<probe id>.<name>` or `host.<name>` */
+                metric?: string;
+                range?: "24h" | "6h" | "7d" | "90d";
+                /** @description `environment:<id>` or `host:<id>` */
+                subject?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
                 };
             };
         };

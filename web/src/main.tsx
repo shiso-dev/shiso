@@ -5,6 +5,7 @@ import "./tokens/tokens.css";
 import "./transitions.css";
 import { parseStartData } from "./api/start-data";
 import { installErrorHandlers } from "./lib/error-routing";
+import "./features/monitoring/HealthPanel"; // registers the health_panel field widget
 
 installErrorHandlers();
 const root = document.getElementById("root");

@@ -45,10 +45,12 @@ def test_monitoring_declares_exactly_two_permissions_and_base_no_longer_declares
     assert {"view_logs", "receive_alerts"} <= set(catalogue)
 
 
-def test_monitoring_has_no_models():
+def test_monitoring_has_only_the_catalogue_the_slots_and_the_two_sample_tables():
+    """M06-0 had none; M06-2 adds these four and no other."""
     from django.apps import apps
 
-    assert list(apps.get_app_config("monitoring").get_models()) == []
+    names = {m.__name__ for m in apps.get_app_config("monitoring").get_models()}
+    assert names == {"Metric", "ProbeSlot", "Sample", "SampleAverage"}
 
 
 @pytest.mark.django_db(transaction=True)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_monitoring_database_size_watch" model="audit.AuditEventType">
+      <field name="action">monitoring.database_size_watch</field>
+      <field name="detail_keys" eval="['bytes', 'limit', 'default_rows', 'largest']"/>
+    </record>
+  </data>
+</odoo>

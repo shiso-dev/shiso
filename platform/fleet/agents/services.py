@@ -285,7 +285,7 @@ def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
         wrong_host=not matches,
     )
     if body.get("samples"):
-        on_samples(agent, body["samples"], timezone.now())
+        agent.on_samples(body["samples"], timezone.now())
     return matches
 
 
@@ -295,9 +295,9 @@ SAMPLE_SKEW_MS = 5 * 60 * 1000  # an agent time this far from ours is recorded, 
 sample_counters: Counter[str] = Counter()
 
 
-def on_samples(agent: Agent, samples: list[dict[str, Any]], received_at: datetime) -> None:
-    """The samples of one heartbeat, already checked against sample.json. Storing them is M06-2;
-    until then it counts them, and the ones whose own time is far from `received_at`."""
+def count_samples(samples: list[dict[str, Any]], received_at: datetime) -> None:
+    """Count the samples of a heartbeat, and the ones whose own time is far from `received_at`
+    (`Agent.on_samples`; `monitoring` stores them)."""
     received_ms = int(received_at.timestamp() * 1000)
     sample_counters["samples"] += len(samples)
     sample_counters["skewed"] += sum(

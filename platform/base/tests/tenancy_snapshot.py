@@ -38,8 +38,26 @@ def plain(value: Any) -> Any:
     return value
 
 
+def without_added_tabs(node: Any) -> Any:
+    """The screens as the snapshots knew them: the Health tab `monitoring` adds is left out."""
+    if isinstance(node, list):
+        return [without_added_tabs(n) for n in node if not is_added_tab(n)]
+    if isinstance(node, dict):
+        return {k: without_added_tabs(v) for k, v in node.items()}
+    return node
+
+
+def is_added_tab(node: Any) -> bool:
+    # a declaration says `_type`, the wire says `type`
+    return (
+        isinstance(node, dict)
+        and (node.get("_type") == "Tab" or node.get("type") == "tab")
+        and node.get("key") == "health_tab"
+    )
+
+
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {model: plain(declarations[model]) for model in TENANCY_MODELS}
+    return {model: without_added_tabs(plain(declarations[model])) for model in TENANCY_MODELS}
 
 
 ADDED_MENU_ITEMS = {  # after the snapshot

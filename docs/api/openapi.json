@@ -4982,6 +4982,65 @@
                 }
             }
         },
+        "/api/v1/monitoring/series/": {
+            "get": {
+                "operationId": "monitoring_series_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "metric",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "`<probe id>.<name>` or `host.<name>`"
+                    },
+                    {
+                        "in": "query",
+                        "name": "range",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "24h",
+                                "6h",
+                                "7d",
+                                "90d"
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "subject",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "`environment:<id>` or `host:<id>`"
+                    }
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Series"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/navigation": {
             "get": {
                 "operationId": "navigation_retrieve",
@@ -7039,15 +7098,158 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "probed": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "health": {
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "agent",
+                            "layers",
+                            "values",
+                            "charts"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "healthy",
+                                    "service_stopped",
+                                    "odoo_hung",
+                                    "business_failed",
+                                    "agent_gone",
+                                    "unknown"
+                                ]
+                            },
+                            "agent": {
+                                "type": "object",
+                                "required": [
+                                    "connected"
+                                ],
+                                "properties": {
+                                    "connected": {
+                                        "type": "boolean"
+                                    },
+                                    "last_seen": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    }
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "state"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "failed",
+                                                "unknown",
+                                                "off"
+                                            ]
+                                        }
+                                    }
+                                }
+                            },
+                            "values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    }
+                                }
+                            },
+                            "sampled_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "probe_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "clock_skew_seconds": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "clock_skewed": {
+                                "type": "boolean"
+                            },
+                            "charts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "subject",
+                                        "metric",
+                                        "label",
+                                        "unit"
+                                    ],
+                                    "properties": {
+                                        "subject": {
+                                            "type": "string"
+                                        },
+                                        "metric": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "client",
+                    "health",
                     "id",
                     "kind",
                     "name",
                     "observation",
+                    "probed",
                     "project",
                     "runtime_sharing",
                     "server_sharing",
@@ -7429,6 +7631,143 @@
                     "scanned": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "health": {
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "agent",
+                            "layers",
+                            "values",
+                            "charts"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "healthy",
+                                    "service_stopped",
+                                    "odoo_hung",
+                                    "business_failed",
+                                    "agent_gone",
+                                    "unknown"
+                                ]
+                            },
+                            "agent": {
+                                "type": "object",
+                                "required": [
+                                    "connected"
+                                ],
+                                "properties": {
+                                    "connected": {
+                                        "type": "boolean"
+                                    },
+                                    "last_seen": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    }
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "state"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "failed",
+                                                "unknown",
+                                                "off"
+                                            ]
+                                        }
+                                    }
+                                }
+                            },
+                            "values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    }
+                                }
+                            },
+                            "sampled_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "probe_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "clock_skew_seconds": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "clock_skewed": {
+                                "type": "boolean"
+                            },
+                            "charts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "subject",
+                                        "metric",
+                                        "label",
+                                        "unit"
+                                    ],
+                                    "properties": {
+                                        "subject": {
+                                            "type": "string"
+                                        },
+                                        "metric": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -7442,6 +7781,7 @@
                     "created_at",
                     "created_by",
                     "enrolled_at",
+                    "health",
                     "id",
                     "last_heartbeat",
                     "machine_id",
@@ -11320,6 +11660,38 @@
                 "required": [
                     "change",
                     "group"
+                ]
+            },
+            "Series": {
+                "type": "object",
+                "properties": {
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SeriesPoint"
+                        }
+                    }
+                },
+                "required": [
+                    "points"
+                ]
+            },
+            "SeriesPoint": {
+                "type": "object",
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "value": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "at",
+                    "value"
                 ]
             },
             "ServerError": {

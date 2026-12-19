@@ -38,7 +38,8 @@ DAYS = [
     "base.mfa_trust_days", "base.api_token_default_days", "base.api_token_max_days",
     "base.audit_retention_days", "base.error_retention_days", "base.token_retention_days",
     "fleet.operation_retention_days", "fleet.task_output_retention_days",
-    "discovery.rescan_retention_days",
+    "discovery.rescan_retention_days", "monitoring.raw_retention_days",
+    "monitoring.average_retention_days",
 ]  # fmt: skip
 HOURS = ["base.session_max_hours", "base.invite_link_hours", "fleet.approval_valid_hours"]
 MINUTES = [
@@ -47,11 +48,12 @@ MINUTES = [
 ]  # fmt: skip
 SECONDS = [
     "base.login_failed_window_seconds", "fleet.agent_stale_seconds", "fleet.task_ttl_seconds",
-    "fleet.sample_interval_seconds",
+    "fleet.sample_interval_seconds", "monitoring.clock_skew_seconds",
 ]  # fmt: skip
 COUNTS = [
     "base.password_min_length", "base.login_failed_attempts", "base.search_rate_per_minute",
     "base.list_page_size", "base.export_row_limit", "fleet.max_targets_per_operation",
+    "monitoring.database_size_limit_mb",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},

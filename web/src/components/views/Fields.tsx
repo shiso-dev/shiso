@@ -91,6 +91,10 @@ const status: Record<string, [string, string]> = {
   "Needs separation": ["danger", "cross"],
   "Same project and host, not approved": ["warning", "warning"],
   "Not known yet": ["neutral", "unknown"],
+  OK: ["success", "check"],
+  Failing: ["danger", "cross"],
+  Unknown: ["neutral", "unknown"],
+  Off: ["neutral", "cross"],
 };
 export function Status({ value }: Pick<FieldProps, "value">) {
   const word = text(value);

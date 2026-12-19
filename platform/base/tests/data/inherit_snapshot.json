@@ -196,6 +196,12 @@
   "module.install_requested": [
    "modules"
   ],
+  "monitoring.database_size_watch": [
+   "bytes",
+   "default_rows",
+   "largest",
+   "limit"
+  ],
   "operation.canceled": [
    "reason"
   ],
@@ -423,6 +429,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -431,6 +467,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -545,6 +582,36 @@
      },
      "client": 2,
      "client_name": "zzbravo-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "zzbravo-TAG-staging",
@@ -553,6 +620,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 2,
      "project_name": "zzbravo-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -790,6 +858,32 @@
      "created_at": "<time>",
      "created_by": 2,
      "enrolled_at": "<time>",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [
+       {
+        "label": "CPU load",
+        "metric": "host.cpu_permille",
+        "subject": "host:1",
+        "unit": "\u2030"
+       },
+       {
+        "label": "Memory, used",
+        "metric": "host.mem_used_bytes",
+        "subject": "host:1",
+        "unit": "bytes"
+       }
+      ],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [],
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "last_heartbeat": null,
      "location": "",
@@ -834,6 +928,32 @@
      "created_at": "<time>",
      "created_by": 2,
      "enrolled_at": "<time>",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [
+       {
+        "label": "CPU load",
+        "metric": "host.cpu_permille",
+        "subject": "host:2",
+        "unit": "\u2030"
+       },
+       {
+        "label": "Memory, used",
+        "metric": "host.mem_used_bytes",
+        "subject": "host:2",
+        "unit": "bytes"
+       }
+      ],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [],
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "last_heartbeat": null,
      "location": "",
@@ -898,6 +1018,32 @@
        "created_at": "<time>",
        "created_by": 2,
        "enrolled_at": "<time>",
+       "health": {
+        "agent": {
+         "connected": false,
+         "last_seen": "<time>"
+        },
+        "charts": [
+         {
+          "label": "CPU load",
+          "metric": "host.cpu_permille",
+          "subject": "host:1",
+          "unit": "\u2030"
+         },
+         {
+          "label": "Memory, used",
+          "metric": "host.mem_used_bytes",
+          "subject": "host:1",
+          "unit": "bytes"
+         }
+        ],
+        "clock_skew_seconds": null,
+        "clock_skewed": false,
+        "layers": [],
+        "sampled_at": "<time>",
+        "status": "agent_gone",
+        "values": []
+       },
        "id": 1,
        "last_heartbeat": null,
        "location": "",
@@ -939,6 +1085,32 @@
        "created_at": "<time>",
        "created_by": 2,
        "enrolled_at": "<time>",
+       "health": {
+        "agent": {
+         "connected": false,
+         "last_seen": "<time>"
+        },
+        "charts": [
+         {
+          "label": "CPU load",
+          "metric": "host.cpu_permille",
+          "subject": "host:2",
+          "unit": "\u2030"
+         },
+         {
+          "label": "Memory, used",
+          "metric": "host.mem_used_bytes",
+          "subject": "host:2",
+          "unit": "bytes"
+         }
+        ],
+        "clock_skew_seconds": null,
+        "clock_skewed": false,
+        "layers": [],
+        "sampled_at": "<time>",
+        "status": "agent_gone",
+        "values": []
+       },
        "id": 2,
        "last_heartbeat": null,
        "location": "",
@@ -1048,6 +1220,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1056,6 +1258,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -1302,6 +1505,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1310,6 +1543,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -1612,6 +1846,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1620,6 +1884,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",

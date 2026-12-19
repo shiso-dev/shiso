@@ -6,6 +6,7 @@
     "capabilities",
     "environment_summary",
     "environment_type",
+    "health_panel",
     "json",
     "kind",
     "label_list",

@@ -14,7 +14,7 @@ from typing import Any
 from base.accounts.models import Grant, Role, RoleCapability, User
 from base.tests.access_snapshot import people as usual_people
 from base.tests.invitations_grants_helpers import api_as, make_user
-from base.tests.tenancy_snapshot import plain, without_icons
+from base.tests.tenancy_snapshot import plain, without_added_tabs, without_icons
 
 DATA = Path(__file__).parent / "data"
 VIEWS_FILE = DATA / "discovery_views.json"
@@ -54,7 +54,7 @@ def people(world: Any) -> dict[str, User]:
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {model: plain(declarations[model]) for model in MODELS}
+    return {model: without_added_tabs(plain(declarations[model])) for model in MODELS}
 
 
 def wire_snapshot(everyone: dict[str, User]) -> dict[str, Any]:
@@ -67,7 +67,7 @@ def wire_snapshot(everyone: dict[str, User]) -> dict[str, Any]:
             response = api.get(f"/api/v1/views/{model}")
             body = response.json() if response.status_code == 200 else {}
             body.pop("hash", None)
-            out[model] = {"status": response.status_code, **body}
+            out[model] = {"status": response.status_code, **without_added_tabs(body)}
         result[name] = out
     return result
 

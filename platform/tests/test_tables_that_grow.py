@@ -61,6 +61,9 @@ GROWS: dict[str, tuple[str, str]] = {
     "operations_resourcelease": ("prune_operations", "fleet.operation_retention_days"),
     "operations_approval": ("prune_operations", "fleet.operation_retention_days"),
     "discovery_scan": ("prune_rescans", "discovery.rescan_retention_days"),
+    # M06-2: partitioned; the prune drops whole day and month partitions, after the roll-up.
+    "monitoring_sample": ("monitoring_partitions", "monitoring.raw_retention_days"),
+    "monitoring_sample_average": ("monitoring_partitions", "monitoring.average_retention_days"),
     # BASE-18: a token row is kept for the retention period after it is used, revoked or expires.
     "accounts_accounttoken": ("prune_account_tokens", "base.token_retention_days"),
     "accounts_apitoken": ("prune_api_tokens", "base.token_retention_days"),
@@ -78,7 +81,8 @@ BOUNDED = {
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
     "discovery_driftproposal",
     "discovery_relation", "discovery_resource", "django_content_type", "mfa_authenticator",
-    "modules_module", "operations_resourcefence", "tenancy_client", "tenancy_clientcontact",
+    "modules_module", "monitoring_metric", "monitoring_probeslot", "operations_resourcefence",
+    "tenancy_client", "tenancy_clientcontact",
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
 }  # fmt: skip
@@ -101,9 +105,10 @@ def tables() -> set[str]:
 
 def database_tables() -> set[str]:
     with connection.cursor() as cursor:
+        # A partition belongs to the table it partitions, not a table of its own.
         cursor.execute(
-            "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
         )
         return {name for (name,) in cursor.fetchall()}
 
@@ -320,6 +325,11 @@ SEEDERS = {
 }
 
 
+# M06-2: a partitioned table loses whole partitions, not rows; monitoring/tests/test_partitions.py
+# runs the same old-goes, young-stays check on partitions, after their roll-up.
+PARTITIONED = {"monitoring_sample", "monitoring_sample_average"}
+
+
 def retention_ages(table: str) -> tuple[timedelta, timedelta]:
     if table in FIXED_AGES:
         return FIXED_AGES[table]
@@ -335,11 +345,11 @@ def alive(rows: QuerySet[Any]) -> bool:
 
 
 def test_every_growing_table_has_a_seeder():
-    assert set(SEEDERS) == set(GROWS), "add a seeder for each growing table"
+    assert set(SEEDERS) == set(GROWS) - PARTITIONED, "add a seeder for each growing table"
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("table", sorted(GROWS))
+@pytest.mark.parametrize("table", sorted(set(GROWS) - PARTITIONED))
 def test_a_row_older_than_its_retention_is_pruned_and_a_younger_one_kept(table):
     command, _ = GROWS[table]
     old_age, fresh_age = retention_ages(table)
@@ -443,3 +453,20 @@ def test_a_token_used_or_revoked_inside_the_grace_period_is_kept():
 
     assert AccountToken.objects.filter(pk=used.pk).exists()
     assert ApiToken.objects.filter(pk=revoked.pk).exists()
+
+
+@pytest.mark.django_db
+def test_the_monitoring_tables_fail_the_check_when_their_prune_is_not_scheduled(monkeypatch):
+    """M06-2 (g): proof that the scheduled-prune check reads the new tables: without the job
+    `monitoring_partitions` it fails, with it it passes."""
+    every_job = scheduling.prune_jobs()
+    assert {"monitoring_sample", "monitoring_sample_average"} <= set(GROWS)
+    assert "monitoring_partitions" in {job.command for job in every_job}
+    test_every_growing_table_has_a_scheduled_prune_and_a_retention_period()
+    monkeypatch.setattr(
+        scheduling,
+        "prune_jobs",
+        lambda: [j for j in every_job if j.command != "monitoring_partitions"],
+    )
+    with pytest.raises(AssertionError, match="monitoring_partitions is not scheduled"):
+        test_every_growing_table_has_a_scheduled_prune_and_a_retention_period()

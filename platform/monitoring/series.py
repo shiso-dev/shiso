@@ -1,0 +1,83 @@
+"""One metric over time for one subject, for the charts of the Health tabs.
+
+Raw one-minute rows up to the raw retention, five-minute averages before it. The server buckets the
+answer to at most `MAX_POINTS`, and an empty bucket is a point with no value: a gap, never a zero.
+"""
+
+import math
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from django.db import connection
+
+from base.configuration.values import settings_value
+from monitoring import catalogue
+from monitoring.models.metric import SubjectKind
+
+MAX_POINTS = 300
+ORIGIN = "2000-01-01 00:00+00"
+RANGES = {
+    "6h": timedelta(hours=6),
+    "24h": timedelta(hours=24),
+    "7d": timedelta(days=7),
+    "90d": timedelta(days=90),
+}
+QUERY = f"""
+WITH picked AS (
+    SELECT date_bin(%(bucket)s, received_at, TIMESTAMPTZ '{ORIGIN}') AS t, avg(v[%(at)s]) AS value
+    FROM monitoring_sample
+    WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
+      AND received_at >= %(raw_from)s AND received_at < %(end)s
+    GROUP BY 1
+    UNION ALL
+    SELECT date_bin(%(bucket)s, bucket_at, TIMESTAMPTZ '{ORIGIN}'),
+           sum(avg[%(at)s] * n[%(at)s]) / NULLIF(sum(n[%(at)s]), 0)
+    FROM monitoring_sample_average
+    WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
+      AND bucket_at >= %(start)s AND bucket_at < %(raw_from)s
+    GROUP BY 1
+)
+SELECT g.t, avg(p.value)
+FROM generate_series(
+    date_bin(%(bucket)s, %(start)s, TIMESTAMPTZ '{ORIGIN}'), %(end)s, %(bucket)s
+) g(t)
+LEFT JOIN picked p ON p.t = g.t
+GROUP BY g.t ORDER BY g.t
+"""
+
+
+@dataclass(frozen=True)
+class Target:
+    kind: SubjectKind
+    ids: list[Any]  # the subject ids (a server has one per agent it ever had)
+    position: int  # in the array, 0-based
+
+
+def bucket_for(span: timedelta) -> timedelta:
+    """The bucket that keeps the answer within `MAX_POINTS`, in whole minutes."""
+    minutes = math.ceil(span.total_seconds() / (MAX_POINTS - 2) / 60)
+    return timedelta(minutes=max(1, minutes))
+
+
+def points(target: Target, span: timedelta, now: datetime) -> list[dict[str, Any]]:
+    start = now - span
+    raw_from = max(
+        start, now - timedelta(days=int(settings_value("monitoring.raw_retention_days")))
+    )
+    parameters: dict[str, Any] = {
+        "bucket": bucket_for(span),
+        "at": target.position + 1,  # PostgreSQL arrays count from 1
+        "kind": int(target.kind),
+        "ids": target.ids,
+        "layout": catalogue.LAYOUT,  # shortcut: layout 1 only, until a layout 2 exists
+        "raw_from": raw_from,
+        "start": start,
+        "end": now,
+    }
+    with connection.cursor() as cursor:
+        cursor.execute(QUERY, parameters)
+        return [
+            {"at": moment.isoformat(), "value": None if value is None else float(value)}
+            for moment, value in cursor.fetchall()
+        ]

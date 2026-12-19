@@ -18,7 +18,7 @@ from discovery import adoption, workspace
 from discovery.api import ProposalViewSet, ResourceViewSet
 from discovery.attention import separations
 from discovery.models import Resource
-from discovery.observation import environment_resources, observation
+from discovery.observation import environment_resources, observation, sampled_for
 from fleet.agents import services as agent_services
 from fleet.agents.api import HostViewSet
 from fleet.operations import decisions
@@ -151,8 +151,9 @@ def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
     environments = list(view.get_queryset())
     grouped = environment_resources([env.pk for env in environments])
+    sampled = sampled_for([r for rows in grouped.values() for r in rows])
     for env in environments:
-        obs = observation(grouped[env.pk])
+        obs = observation(grouped[env.pk], sampled=sampled)
         if obs["freshness"] in ("stale", "unknown"):
             route = f"/projects/{env.project_id}?view=workspace&child={env.pk}"
             items.append(

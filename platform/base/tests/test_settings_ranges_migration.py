@@ -7,6 +7,8 @@ holds the key, the old and the new value. Values that were fine, and values neve
 touched and write no event.
 """
 
+from importlib import import_module
+
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -17,6 +19,7 @@ from base.configuration.values import forget, settings_value
 from base.tests.m02_world import ensure_roles
 
 BEFORE = [("configuration", "0003_rescan_key_moves_to_discovery")]
+FROZEN = import_module("base.configuration.migrations.0004_hard_ranges_and_clamp")
 
 # key -> (stored before the upgrade, what the upgrade must leave)
 CLAMPED = {
@@ -31,8 +34,11 @@ UNTOUCHED = {"base.list_page_size": "50", "base.error_retention_days": "45"}
 
 
 def as_installed_before() -> None:
-    """The rows as an earlier release left them: floor 1, no ceiling."""
-    Setting.objects.update(floor=1, ceiling=None)
+    """The rows as an earlier release left them: floor 1, no ceiling.
+
+    Only the rows that release had; a setting added later arrives with its range from its data file.
+    """
+    Setting.objects.filter(key__in=FROZEN.RANGES).update(floor=1, ceiling=None)
 
 
 @pytest.mark.django_db(transaction=True)

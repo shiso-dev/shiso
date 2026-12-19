@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Server page's Health tab: the agent connection, the server's values, its clock and
+       small charts. -->
+  <record id="agents_host_view_form_inherit_monitoring" model="ir.ui.view">
+    <field name="name">hosts.form.health</field>
+    <field name="model">agents.Host</field>
+    <field name="inherit_id" ref="fleet.agents_host_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='operations']" position="before">
+        <page name="health_tab" string="Health">
+          <field name="health" readonly="1" string="Health" widget="health_panel" block="1"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

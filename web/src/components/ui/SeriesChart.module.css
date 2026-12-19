@@ -1,0 +1,50 @@
+.chart {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.latest {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+}
+
+.plot {
+  inline-size: 100%;
+  block-size: calc(var(--control-height) * 2);
+  overflow: visible;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: var(--line-width);
+  vector-effect: non-scaling-stroke;
+}
+
+.dot {
+  fill: var(--accent);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-faint);
+  font-size: var(--text-11);
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Read by assistive technology, not drawn. */
+.hidden {
+  position: absolute;
+  inline-size: var(--line-width);
+  block-size: var(--line-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

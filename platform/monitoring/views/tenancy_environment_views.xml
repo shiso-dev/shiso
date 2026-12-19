@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Environment page's Health tab: process, endpoint and business layers, the server's
+       values, the last probe time and small charts. It comes before Operations (the last tab)
+       and shows once a probe reports for the environment. -->
+  <record id="tenancy_environment_view_form_inherit_monitoring" model="ir.ui.view">
+    <field name="name">environments.form.health</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='operations']" position="before">
+        <page name="health_tab" string="Health" invisible="[('probed', '=', False)]">
+          <field name="health" readonly="1" string="Health" widget="health_panel" block="1"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>
