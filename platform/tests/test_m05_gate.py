@@ -168,12 +168,16 @@ def test_each_role_finds_an_instance_reads_its_environment_and_observation_and_o
     if role != "administrator":
         assert "Beta" not in page.locator("main").inner_text()
     page.keyboard.press("Control+k")
-    page.get_by_role("combobox", name="Search projects, servers and everything else").fill("Beta")
+    # wait for the search answer, not a fixed sleep: its time varies under load
+    with page.expect_response(lambda r: "/api/v1/search?q=Beta" in r.url):
+        page.get_by_role("combobox", name="Search projects, servers and everything else").fill(
+            "Beta"
+        )
     beta = page.get_by_role("option").filter(has_text="Beta")
     if role == "administrator":
-        expect(beta.first).to_be_visible()  # waits for the search, unlike a fixed sleep
+        expect(beta.first).to_be_visible()  # the answer is rendered
     else:
-        page.wait_for_timeout(600)
+        expect(page.get_by_text("Nothing matches this search.")).to_be_visible()
         assert beta.count() == 0
 
 

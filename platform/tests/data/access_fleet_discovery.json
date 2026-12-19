@@ -3,7 +3,7 @@
   "may_open": {
    "accounts.Role": 404,
    "accounts.User": 404,
-   "agents.Host": 404,
+   "agents.Host": 200,
    "discovery.Candidate": 404,
    "discovery.Resource": 200,
    "operations.Operation": 200,
@@ -59,6 +59,31 @@
      "items": [
       {
        "action": {
+        "child_routes": [
+         "/resources"
+        ],
+        "model": "agents.Host",
+        "parameters": {},
+        "type": "window",
+        "views": [
+         "card",
+         "list",
+         "workspace",
+         "form"
+        ]
+       },
+       "key": "hosts",
+       "label": "Servers",
+       "route": "/hosts"
+      }
+     ],
+     "key": "servers",
+     "label": "Servers"
+    },
+    {
+     "items": [
+      {
+       "action": {
         "model": "operations.Operation",
         "parameters": {},
         "type": "window",
@@ -105,7 +130,7 @@
      "create": null,
      "delete": "This record is read only.",
      "edit": null,
-     "read": "Your role does not allow viewing servers."
+     "read": null
     },
     "http": {
      "action:enrollment-tokens": 201,
@@ -123,15 +148,9 @@
       405,
       "Method \"DELETE\" not allowed."
      ],
-     "detail": [
-      403,
-      "You do not have permission to perform this action."
-     ],
+     "detail": 200,
      "edit": 200,
-     "list": [
-      403,
-      "You do not have permission to perform this action."
-     ]
+     "list": 200
     }
    },
    "discovery.Candidate": {

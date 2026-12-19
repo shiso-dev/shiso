@@ -49,6 +49,8 @@ def as_now(old: dict[str, Any]) -> dict[str, Any]:
             for (name, group, key), (before, after) in TEXTS.items():
                 if name == model and answers[group].get(key) == before:
                     answers[group][key] = after
+            if model == "operations.Operation":  # append-only: the model offers no delete check
+                answers["allows"]["delete"] = "This record is read only."
             if answers["allows"]["read"]:  # may not read: refused before the method is looked at
                 for key in ("create", "edit", "delete"):
                     if answers["http"][key] == [

@@ -175,11 +175,12 @@ class ModelAPI:
     # is a state refusal (409).
     permission_reasons: frozenset[str] = frozenset({reasons.ADMINISTRATOR})
     actions: tuple[ModelAction, ...] = ()
+    # The reason a record cannot be deleted; set, the model is append-only (DELETE answers 405).
+    append_only: str = ""
     # The rules that retire a row; the list hides such rows until its own domain asks. A `list_only`
     # rule leaves them reachable by id (a client is deactivated and reactivated; an archived person
     # is gone).
     retired: tuple[RetiredRule, ...] = (RetiredRule("is_archived"),)
-    append_only: bool = False
     grouped: bool = True
     pk_type: str = "int"
     filter_params: Mapping[str, str] = data_field(default_factory=dict)
@@ -457,8 +458,8 @@ class DeclaredModelViewSet(ScopedModelViewSet):
     @idempotent()
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         if self.api.append_only:
-            obj = self.get_object()  # scoped: another client's record is a 404 first
-            raise MethodNotAllowed("DELETE", detail=self.api.delete(self.authority, obj))
+            self.get_object()  # scoped: another client's record is a 404 first
+            raise MethodNotAllowed("DELETE", detail=self.api.append_only)
         return super().destroy(request, *args, **kwargs)
 
     # `action` only marks the methods for the schema generator; the routes are built by hand.

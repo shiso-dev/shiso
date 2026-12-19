@@ -66,6 +66,11 @@ class ScanSerializer(ActionSerializer[Scan]):
 
 
 class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
+    def visible_fields(self) -> set[str]:
+        # Server names are the discoverers': search and grouping read this, not only the row.
+        fields = super().visible_fields()
+        return fields if self.authority.holds("discover_hosts", "all") else fields - {"host_name"}
+
     def get_actions(self, obj: Resource) -> dict[str, dict[str, Any]]:
         ctx = self.context["adopt_ctx"]
         return actions(
@@ -107,8 +112,6 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
     def to_representation(self, instance: Resource) -> dict[str, Any]:
         data = super().to_representation(instance)
         ctx = self.context["ctx"]
-        if not ctx.holds("discover_hosts", "all"):
-            data.pop("host_name", None)
         if instance.kind == Resource.Kind.RUNTIME and not ctx.is_administrator:
             data["also_serves_outside_scope"] = any(
                 entry["environment"] not in ctx.environment_ids

@@ -1,9 +1,9 @@
 """Who sees inventory (decision 0049): the record rules in `discovery/security/` (decision 0164),
 read through `access.load().scoped`. Administrators see everything. Anyone else sees resources
-linked to an environment their `view_inventory` grants reach, and, when a role of theirs also has
-`discover_hosts`, the candidates nobody has linked yet, except those tied to another client's
-database. What stays here is what a resource shows of itself: a runtime shows only the databases
-of the caller's environments in its derived data (`derived_for`)."""
+linked to an environment their `view_inventory` grants reach, and the candidates nobody has
+linked yet that the rules show them (not on a server two clients share). What stays here is what a
+resource shows of itself: a runtime shows only the databases of the caller's environments in its
+derived data (`derived_for`)."""
 
 from typing import Any
 
@@ -40,6 +40,14 @@ def attributes_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
 
 
 def derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
+    """`_derived_for`, computed once per loaded row: a serializer asks from several fields."""
+    cached = resource.__dict__.get("_scoped_derived")
+    if cached is None or cached[0] is not ctx:
+        cached = resource.__dict__["_scoped_derived"] = (ctx, _derived_for(ctx, resource))
+    return cached[1]
+
+
+def _derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     """`resource.derived` as this caller may see it: a runtime lists only the databases and
     `members` of the caller's environments, and a PostgreSQL server only its `members` and the
     runtimes (`shared_by`) the caller could open (decision 0095). `shared` and `isolation` are not
@@ -64,13 +72,20 @@ def derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
         }  # fmt: skip
     if resource.kind != Resource.Kind.RUNTIME:
         return derived
+    unlinked = set(  # what this runtime serves: a same-named database elsewhere is another one
+        visible_resources(ctx)
+        .filter(
+            environment=None,
+            relations_in__kind=Relation.Kind.SERVES,
+            relations_in__source=resource,
+        )
+        .values_list("name", flat=True)
+    )
     scope = [
         e
         for e in derived.get("scope", [])  # no scope yet: show nothing
         if e["environment"] in ctx.environment_ids
-        or (
-            e["environment"] is None and ctx.holds("discover_hosts", "all")
-        )  # a candidate they may see
+        or (e["environment"] is None and e["database"] in unlinked)  # a candidate the rules show
     ]
     names = [e["database"] for e in scope]
     return {

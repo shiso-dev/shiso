@@ -1,4 +1,4 @@
 id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
 access_host_discoverer,Servers: whoever runs scans reads,fleet.model_agents_host,discover_hosts,all,1,0,0,0
-access_host_adder,Servers: whoever adds servers adds and edits,fleet.model_agents_host,add_servers,all,0,1,1,0
+access_host_adder,Servers: whoever adds servers adds and edits,fleet.model_agents_host,add_servers,all,1,1,1,0
 access_host_administrator,Servers: administrators add edit and revoke,fleet.model_agents_host,administrator,,0,1,1,1

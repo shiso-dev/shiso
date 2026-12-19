@@ -104,8 +104,7 @@ OPERATION_API = ModelAPI(
     list_serializer=OperationSerializer,
     detail_serializer=OperationDetailSerializer,
     edit=lambda ctx, obj: reasons.OPERATION_HISTORY,
-    delete=lambda ctx, obj: reasons.OPERATION_HISTORY,
-    append_only=True,
+    append_only=reasons.OPERATION_HISTORY,
     pk_type="uuid",
     permission_reasons=frozenset(
         {
