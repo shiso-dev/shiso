@@ -14,9 +14,10 @@ from base.audit.models import AuditEvent
 from .mfa_flow_helpers import make_user
 from .mfa_helpers import add_totp
 from .mfa_trust_helpers import asks_for_code, enter_code, sign_in
+from .mfa_trust_helpers import trust_route as trust_route
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("trust_route")]
 
 LIST = "/api/v1/session/trusted-browsers"
 CHROME = (

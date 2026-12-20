@@ -112,7 +112,10 @@ def test_client_deactivate_and_reactivate_act_on_the_client(page, live_server, u
     expect(
         page.get_by_role("status").filter(has_text="Acme Trading was deactivated")
     ).to_be_visible()
-    settled(page)  # the verb refreshes the record; let that finish before leaving the page
+    # The dialog closes after the verb and its refresh, then pops its history entry
+    # (history.go(-1)); a goto before that is aborted (net::ERR_ABORTED).
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    settled(page)
     acme.refresh_from_db()
     assert not acme.is_active
     assert not User.objects.filter(is_active=False).exists()

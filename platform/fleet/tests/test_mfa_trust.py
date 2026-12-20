@@ -17,11 +17,12 @@ from base.tests.authority_helpers import world as world
 from base.tests.mfa_flow_helpers import AUTHENTICATE, logged_in, make_user
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.mfa_trust_helpers import asks_for_code, enter_code, sign_in
+from base.tests.mfa_trust_helpers import trust_route as trust_route
 from base.tests.operations_helpers import body, client_target, post
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 from fleet.operations.models import Operation
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("trust_route")]
 
 TRUST_COOKIE = "mfa_trusted"
 
