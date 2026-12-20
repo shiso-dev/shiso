@@ -1,6 +1,7 @@
+import { usePageLocation } from "./use-page-location";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useServices } from "./services";
 import type { ListPage, ViewMetadata } from "./view-types";
 
@@ -15,7 +16,7 @@ export function useWorkspaceLanding(
   explicitView: boolean,
 ) {
   const services = useServices();
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
   const enabled = Boolean(spec?.landing && id && id !== "new" && !explicitView);
   const landing = useQuery({

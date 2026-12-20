@@ -1,12 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { focusManager } from "@tanstack/react-query";
@@ -16,7 +9,6 @@ import { makeRouter } from "../../router";
 import { startData, warmViews } from "../../test-data";
 import type { ViewMetadata } from "../../lib/view-types";
 import { fields, Time } from "./Fields";
-import { RequestState } from "./RequestState";
 import { ProgressTracker } from "./ProgressTracker";
 
 const metadata: ViewMetadata = {
@@ -157,19 +149,6 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
-it("offers retry after a slow first load", async () => {
-  vi.useFakeTimers();
-  try {
-    const retry = vi.fn();
-    render(<RequestState label="environments" retry={retry} />);
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(10_000));
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(retry).toHaveBeenCalledOnce();
-  } finally {
-    vi.useRealTimers();
-  }
-});
 it("evaluates declared display conditions on header open-actions", async () => {
   const original = metadata.form.children![0].children!;
   metadata.form.children![0].children = [
@@ -273,7 +252,12 @@ it("renders a keyboard-accessible list, sort and server filters without axe viol
       })
     ).violations,
   ).toEqual([]);
-  screen.getByRole("link", { name: "Environment 1" }).focus();
+  const row = screen.getByRole("link", { name: "Environment 1" });
+  // the closing filter menu may still hold focus for a moment
+  await waitFor(() => {
+    row.focus();
+    expect(document.activeElement).toBe(row);
+  });
   await user.keyboard("{Enter}");
   await screen.findByRole("heading", { name: "Environment 1", level: 1 });
   expect(history.location.state.pointer).toBe(false);

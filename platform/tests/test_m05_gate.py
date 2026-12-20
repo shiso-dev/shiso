@@ -454,7 +454,8 @@ def test_every_menu_item_opens_and_no_page_the_role_may_open_is_missing_from_the
             # a page the server itself refuses is a plain 404 with no app around it
             page.wait_for_function(
                 "() => /\\w/.test(document.body.innerText) &&"
-                " !/Loading|Opening/.test(document.body.innerText)"
+                " !/Loading|Opening/.test(document.body.innerText) &&"
+                " !document.querySelector('[aria-busy=true]')"
             )
             text = page.locator("body").inner_text()
             opens = not re.search(r"Not [Ff]ound|Not allowed|cannot find that|Could not load", text)
@@ -471,6 +472,7 @@ def test_the_record_pager_follows_the_filtered_list_and_a_breadcrumb_returns_to_
     page.get_by_role("button", name="Waiting for approval", exact=True).click()
     page.keyboard.press("Escape")
     page.get_by_role("columnheader", name=re.compile("^Status")).click()
+    settled(page)
     total = 4 if role == "administrator" else 3  # the administrator also sees the other client's
     expect(page.get_by_text(f"1–{total} of {total}", exact=True)).to_be_visible()
     listed = page.url

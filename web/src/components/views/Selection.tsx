@@ -1,3 +1,4 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import {
   lazy,
   Suspense,
@@ -6,7 +7,6 @@ import {
   type ComponentType,
   type LazyExoticComponent,
 } from "react";
-import { useLocation } from "@tanstack/react-router";
 import { registry } from "../../lib/registry";
 import type { RecordData } from "../../lib/view-types";
 import styles from "./Views.module.css";
@@ -20,7 +20,7 @@ export interface Selection {
 }
 export function useSelection(action = ""): Selection | undefined {
   const [rows, set] = useState(new Map<string, RecordData>());
-  const { searchStr } = useLocation();
+  const { searchStr } = usePageLocation();
   // A new search, filter, sort or grouping starts again.
   useEffect(() => set(new Map()), [searchStr]);
   return action ? { rows, set, action } : undefined;
@@ -67,7 +67,7 @@ export function SelectionBar({
         </button>
       </div>
       {open && Dialog && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <Dialog
             rows={rows}
             close={() => setOpen(false)}

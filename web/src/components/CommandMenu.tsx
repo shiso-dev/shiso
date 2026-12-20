@@ -299,7 +299,7 @@ export default function CommandMenu({
                     ? "Could not search. Try again."
                     : "Nothing matches this search."
               : entries.isPending
-                ? "Loading recent items…"
+                ? ""
                 : entries.error
                   ? "Could not load pinned and recent items."
                   : "Open a project or server to find it here."}

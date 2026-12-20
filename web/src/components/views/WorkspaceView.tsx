@@ -1,12 +1,13 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { reportError } from "../../lib/error-routing";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { lastInputWasPointer } from "../../lib/input-modality";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { refetching } from "../../lib/background";
 import { useServices } from "../../lib/services";
 import { useOpenCreate } from "../../lib/use-open-create";
-import { loadViews, listQuery, recordQuery } from "../../lib/view-data";
+import { recordQuery, workspaceQueries } from "../../lib/view-data";
 import type {
   ListPage,
   ModelConfig,
@@ -17,15 +18,15 @@ import { RecordNew } from "./CreateButton";
 import { actions } from "./ActionButton";
 import { notify } from "../Toasts";
 import { RecordPage } from "./RecordPage";
+import { RecordPager } from "./RecordPager";
 import { WorkspacePane } from "./WorkspacePane";
 import { RequestState } from "./RequestState";
-import { Skeleton } from "./Skeleton";
 import { text } from "./Fields";
 import { recordName } from "../../lib/record-name";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { useFramePlacement } from "../PageFrame";
 import styles from "./Layouts.module.css";
-import { POLL_OPERATION_MS, STALE_SLOW_MS } from "../../lib/limits";
+import { POLL_OPERATION_MS } from "../../lib/limits";
 import { modelRoute } from "../../api/model-path";
 
 function urgency(row: RecordData, field: string) {
@@ -49,7 +50,7 @@ export default function WorkspaceView({
 }) {
   const services = useServices();
   const openCreate = useOpenCreate();
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
   const router = useRouter();
   const [filter, setFilter] = useState("");
@@ -58,33 +59,13 @@ export default function WorkspaceView({
   const params = new URLSearchParams(location.searchStr);
   const parent = useQuery(recordQuery(config.endpoint, id));
   useRecentRecord(config.route, id, Boolean(parent.data));
-  const children = useQuery({
-    ...listQuery(
-      spec.resource.endpoint,
-      `?${new URLSearchParams({ [spec.parent_filter]: id, page_size: "100" })}`,
-    ),
-    queryKey: [
-      "list",
-      spec.resource.endpoint,
-      "workspace",
-      config.model,
-      spec.parent_filter,
-      id,
-    ],
-    queryFn: async (context) => {
-      // Follow scoped cursor pages; keep aggregates separate from ordinary page caches.
-      let url: string | null =
-        `${spec.resource.endpoint}?${new URLSearchParams({ [spec.parent_filter]: id, page_size: "100" })}`;
-      const rows: RecordData[] = [];
-      while (url) {
-        const page: import("../../lib/view-types").ListPage =
-          await services.data.read(url, refetching(context));
-        rows.push(...page.results);
-        url = page.next;
-      }
-      return { count: rows.length, next: null, previous: null, results: rows };
-    },
-  });
+  const [childrenQuery, childViewsQuery] = workspaceQueries(
+    services,
+    spec,
+    config.model,
+    id,
+  );
+  const children = useQuery(childrenQuery);
   // Whether a discovery scan of this server is waiting or running, read from its operations so
   // it survives a reload (decision 0127). A finished scan refreshes the workspace.
   const scanning = useQuery({
@@ -111,11 +92,7 @@ export default function WorkspaceView({
     }
     wasScanning.current = Boolean(scanning.data);
   }, [scanning.data]);
-  const childMetadata = useQuery({
-    queryKey: ["views", spec.model],
-    queryFn: () => loadViews(spec.model, services.viewCache),
-    staleTime: STALE_SLOW_MS,
-  });
+  const childMetadata = useQuery(childViewsQuery);
   // A declared group list is the whole pane. Problems come first: the declared rank field, else
   // the freshness of the problem field.
   const rank = (row: RecordData) =>
@@ -205,9 +182,6 @@ export default function WorkspaceView({
   if (!parent.data || !children.data || !childMetadata.data)
     return (
       <RequestState
-        label="workspace"
-        shape="workspace"
-        buttons
         error={error}
         retry={() => {
           void parent.refetch();
@@ -281,9 +255,10 @@ export default function WorkspaceView({
     <section className={styles.workspace} aria-label={`${title} workspace`}>
       <div className={styles.workspaceContent} data-workspace-content>
         <div ref={placeFrame} />
+        <RecordPager titleField={metadata.form.title ?? "name"} />
         <RecordNew config={config} metadata={metadata} />
         {selected ? (
-          <Suspense fallback={<Skeleton shape="form" />}>
+          <Suspense fallback={null}>
             <RecordPage
               compactTitle
               showNew={false}
@@ -296,7 +271,7 @@ export default function WorkspaceView({
         ) : requested ? (
           <p role="status">This item is unavailable in this workspace.</p>
         ) : (
-          <Suspense fallback={<Skeleton shape="form" />}>
+          <Suspense fallback={null}>
             <RecordPage
               compactTitle
               showNew={false}

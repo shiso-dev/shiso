@@ -165,16 +165,10 @@ it("shows a throwing child as the boundary, never a blank page, and opens the di
 
 it("names the error ID of a crash shown inline, and nothing for a refusal", () => {
   const { rerender } = render(
-    <RequestState
-      label="clients"
-      retry={() => {}}
-      error={new ApiError(500, full)}
-    />,
+    <RequestState retry={() => {}} error={new ApiError(500, full)} />,
   );
   expect(screen.getByRole("alert").textContent).toContain("Error ID abc123");
-  rerender(
-    <RequestState label="clients" retry={() => {}} error={new ApiError(403)} />,
-  );
+  rerender(<RequestState retry={() => {}} error={new ApiError(403)} />);
   expect(screen.getByRole("alert").textContent).not.toContain("Error ID");
 });
 

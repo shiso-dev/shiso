@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import styles from "./Views.module.css";
 import { isNetworkError } from "../../api/connection";
-import { SLOW_REQUEST_MS } from "../../lib/limits";
 import { Button } from "../ui/Button";
-import { Skeleton, type SkeletonShape } from "./Skeleton";
 import { serverErrorBody } from "../../lib/error-routing";
 
 /** A crash shown inline (a query block) still names its error ID (decision 0132). */
@@ -25,48 +22,29 @@ export function errorTitle(error: Error) {
       ? "Not allowed"
       : "Could not load this page";
 }
+/** A block that could not load. While it is still loading it shows nothing: the shell's
+ * loading indicator speaks for every load (decision 0175). */
 export function RequestState({
   error,
-  label,
   retry,
-  shape = "list",
-  buttons = false,
 }: {
   error?: Error | null;
-  label: string;
   retry: () => void;
-  /** The loading skeleton: the view type that is coming (feature 1). */
-  shape?: SkeletonShape;
-  /** A record page: hold the frame's buttons row (Skeleton). */
-  buttons?: boolean;
 }) {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), SLOW_REQUEST_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
+  if (!error) return null;
   // A lost connection is the shell banner's to report: this block just waits for it.
-  const waiting = isNetworkError(error);
+  if (isNetworkError(error))
+    return <p role="status">Waiting for the connection…</p>;
   // A refusal (not found, not allowed) is not cured by asking again: the way back is the breadcrumb.
   const refused =
     error instanceof ApiError && (error.status === 404 || error.status === 403);
   return (
-    <div
-      aria-busy={!error || waiting}
-      className={error && !waiting ? styles.empty : undefined}
-    >
-      <p
-        role={error && !waiting ? "alert" : "status"}
-        className={!error && !slow ? styles.sr : undefined}
-      >
-        {waiting
-          ? "Waiting for the connection…"
-          : (error?.message ??
-            (slow ? "This is taking longer than usual." : `Loading ${label}`))}
-        {!waiting && <ErrorId error={error} />}
+    <div className={styles.empty}>
+      <p role="alert">
+        {error.message}
+        <ErrorId error={error} />
       </p>
-      {(!error || waiting) && <Skeleton shape={shape} buttons={buttons} />}
-      {(error || slow) && !waiting && !refused && (
+      {!refused && (
         <Button icon="refresh-cw" onPress={retry}>
           Try again
         </Button>

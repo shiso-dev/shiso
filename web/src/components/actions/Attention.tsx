@@ -1,5 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { useServices, pollInterval } from "../../lib/services";
+import {
+  queryOptions,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useServices, pollInterval, type Services } from "../../lib/services";
 import { usePrefetch } from "../../lib/prefetch";
 import { refetching } from "../../lib/background";
 import { useOpenAction } from "../../lib/open-action";
@@ -50,18 +54,27 @@ function AttentionState({ record }: FieldProps) {
 }
 fields.add("attention_state", AttentionState);
 
+const FIRST_PAGE = "/api/v1/attention?ordering=urgency";
+function attentionQuery({ data }: Pick<Services, "data">, address: string) {
+  return queryOptions({
+    queryKey: ["attention", address],
+    queryFn: (context) => data.read<ListPage>(address, refetching(context)),
+    refetchInterval: () => pollInterval("overview"),
+  });
+}
+/** The first page of the table, read by the route loader before this page replaces the screen. */
+export const queries = (
+  services: Pick<Services, "data">,
+  queryClient: QueryClient,
+) => [queryClient.prefetchQuery(attentionQuery(services, FIRST_PAGE))];
+
 export default function Attention() {
   const services = useServices();
   const prefetch = usePrefetch();
   const open = useOpenAction();
-  const [address, setAddress] = useState("/api/v1/attention?ordering=urgency");
+  const [address, setAddress] = useState(FIRST_PAGE);
   const [start, setStart] = useState(0);
-  const page = useQuery({
-    queryKey: ["attention", address],
-    queryFn: (context) =>
-      services.data.read<ListPage>(address, refetching(context)),
-    refetchInterval: () => pollInterval("overview"),
-  });
+  const page = useQuery(attentionQuery(services, address));
   const pager = page.data && (
     <div className={styles.toolbar}>
       <ListPager
@@ -132,12 +145,7 @@ export default function Attention() {
             prefetch={(row) => prefetch.path(String(row.route))}
           />
         ) : (
-          <RequestState
-            shape="attention"
-            label="attention items"
-            error={page.error}
-            retry={() => void page.refetch()}
-          />
+          <RequestState error={page.error} retry={() => void page.refetch()} />
         )}
       </div>
     </section>

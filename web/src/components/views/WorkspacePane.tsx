@@ -1,4 +1,5 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { usePageLocation } from "../../lib/use-page-location";
+import { Link } from "@tanstack/react-router";
 import type { Crumb } from "../../lib/navigation";
 import type { RecordData, ViewMetadata } from "../../lib/view-types";
 import { recordName } from "../../lib/record-name";
@@ -59,7 +60,7 @@ export function WorkspacePane({
     crumb: Crumb;
   };
 }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const fixed = spec.groups.length > 0;
   const named = (row: RecordData) => recordName(row, spec.title, context, true);
   const groups = fixed

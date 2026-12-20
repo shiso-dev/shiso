@@ -1,15 +1,10 @@
-import { lazy, Suspense, type ComponentProps } from "react";
-import { Skeleton } from "./Skeleton";
+import { Suspense, type ComponentProps } from "react";
+import { LazyRecord } from "./CollectionView";
 
-// Only a record needs the record page: a list route does not pay for it (U5b size gate).
-const RecordPage = lazy(() =>
-  import("./RecordPage").then((module) => ({ default: module.RecordPage })),
-);
-
-export function LazyRecordPage(props: ComponentProps<typeof RecordPage>) {
+export function LazyRecordPage(props: ComponentProps<typeof LazyRecord>) {
   return (
-    <Suspense fallback={<Skeleton shape="form" buttons />}>
-      <RecordPage {...props} />
+    <Suspense fallback={null}>
+      <LazyRecord {...props} />
     </Suspense>
   );
 }

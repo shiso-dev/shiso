@@ -1,7 +1,8 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { reportError } from "../../lib/error-routing";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { pollInterval, useServices } from "../../lib/services";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
@@ -20,7 +21,6 @@ import { text, views } from "./Fields";
 import styles from "./Views.module.css";
 import { ErrorNotice } from "./ErrorNotice";
 import { errorTitle, RequestState } from "./RequestState";
-import { Skeleton } from "./Skeleton";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
 import { useRecentRecord } from "../../lib/use-recent-record";
@@ -61,7 +61,7 @@ export function RecordPage({
   showNew?: boolean;
 }) {
   const services = useServices();
-  const location = useLocation();
+  const location = usePageLocation();
   const router = useRouter();
   const navigate = useNavigate();
   const openCreate = useOpenCreate();
@@ -76,6 +76,19 @@ export function RecordPage({
   const [operationVerb, setOperationVerb] = useState("");
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
+  // A deleted record stays drawn while the list loads, so it is not read again (it would be a 404);
+  // its cache entry goes once the page has gone.
+  const [gone, setGone] = useState(false);
+  const { queryClient } = services;
+  useEffect(
+    () => () => {
+      if (released.current)
+        queryClient.removeQueries({
+          queryKey: ["record", config.endpoint, String(id)],
+        });
+    },
+    [queryClient, config.endpoint, id],
+  );
   const prefill = useMemo<RecordData>(
     () =>
       creating
@@ -91,7 +104,7 @@ export function RecordPage({
   const lastStatus = useRef("");
   const record = useQuery({
     ...recordQuery(config.endpoint, id),
-    enabled: !creating,
+    enabled: !creating && !gone,
     refetchInterval: (query) =>
       config.model === "operations.Operation"
         ? pollInterval("operation", text(query.state.data?.state))
@@ -148,7 +161,14 @@ export function RecordPage({
     if (lastStatus.current && lastStatus.current !== data.status)
       notifyStatus(`${title} is now ${text(data.status)}.`);
     lastStatus.current = text(data.status);
-  }, [data, metadata.form.title, location.href, editing, short]);
+  }, [
+    data,
+    metadata.form.title,
+    location.href,
+    location.state.breadcrumbs,
+    editing,
+    short,
+  ]);
   async function run(verb: string) {
     const openAction = metadata.actions.find((action) => action.key === verb);
     if (data && openAction) {
@@ -240,7 +260,7 @@ export function RecordPage({
     lastStatus.current = "";
     const message = `${name} was ${verb}d.`;
     if (verb === "delete") {
-      services.queryClient.removeQueries({ queryKey: here });
+      setGone(true); // the unmount effect removes its cache entry (0175: it stays drawn till then)
       released.current = true;
       void navigate({
         to: config.route,
@@ -327,9 +347,6 @@ export function RecordPage({
           <h1 className={styles.title}>{errorTitle(record.error)}</h1>
         )}
         <RequestState
-          label="details"
-          shape="form"
-          buttons
           error={record.error}
           retry={() => void record.refetch()}
         />
@@ -358,7 +375,7 @@ export function RecordPage({
         <RecordNew config={config} metadata={metadata} />
       )}
       {dialog === "confirm" && confirming && (
-        <Suspense fallback={<p role="status">Loading confirmation…</p>}>
+        <Suspense fallback={null}>
           <ConfirmDialog
             label={confirming.label}
             name={name}
@@ -369,7 +386,7 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "adopt" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <AdoptDialog
             project={{ id: Number(data.id) }}
             close={() => setDialog(null)}
@@ -378,7 +395,7 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "invite" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <InviteDialog
             config={config}
             record={data}
@@ -388,7 +405,7 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "module" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <ModuleDialog
             verb={operationVerb}
             sentence={confirming?.confirm ?? ""}
@@ -399,7 +416,7 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "operation" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <OperationDialog
             verb={operationVerb}
             record={data}
@@ -413,7 +430,7 @@ export function RecordPage({
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
       )}
-      <Suspense fallback={<Skeleton shape="form" buttons />}>
+      <Suspense fallback={null}>
         {editing ? (
           <RecordFormHost
             config={config}

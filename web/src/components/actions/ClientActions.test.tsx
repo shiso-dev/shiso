@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -14,7 +13,7 @@ const load = vi.fn(async () => ({
     <h1>Restricted action {parameters.message}</h1>
   ),
 }));
-clientActions.add("test_restricted", lazy(load));
+clientActions.add("test_restricted", load);
 function mount(tag = "test_restricted") {
   const data = {
     ...startData,

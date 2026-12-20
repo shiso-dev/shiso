@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useServices } from "../../lib/services";
 import { entriesQuery, preferencesQuery } from "../../lib/interface-state";
 import type { ThemeChoice } from "../../lib/theme";
@@ -8,6 +8,12 @@ import { Select } from "../ui/Select";
 import { RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
+
+/** The reads the route loader makes before this page replaces the screen. */
+export const queries = (_: unknown, queryClient: QueryClient) => [
+  queryClient.prefetchQuery(preferencesQuery),
+  queryClient.prefetchQuery(entriesQuery),
+];
 
 export default function Preferences() {
   const services = useServices();
@@ -35,8 +41,6 @@ export default function Preferences() {
       <div className={styles.sheet}>
         {!preferences.data ? (
           <RequestState
-            shape="form"
-            label="preferences"
             error={preferences.error}
             retry={() => void preferences.refetch()}
           />

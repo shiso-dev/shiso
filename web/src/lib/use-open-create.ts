@@ -1,11 +1,12 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { usePageLocation } from "./use-page-location";
+import { useNavigate } from "@tanstack/react-router";
 import type { RecordData, ViewAction } from "./view-types";
 
 /** Opens the model's own form, empty and editable, at its `new` route (decision 0122). The
  * action's parameters preset fields in the address; names for presets travel in route state. */
 export function useOpenCreate() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = usePageLocation();
   return (
     action: Pick<ViewAction, "route" | "parameters">,
     parent: RecordData,

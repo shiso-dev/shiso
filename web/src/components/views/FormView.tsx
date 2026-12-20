@@ -1,8 +1,9 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { Fragment } from "react";
 import { lastInputWasPointer } from "../../lib/input-modality";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
@@ -162,7 +163,7 @@ export function FormView({
   form?: RecordForm;
   creating?: boolean;
 }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
   const children = (node.children ?? []).filter(
     (child) =>

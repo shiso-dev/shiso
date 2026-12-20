@@ -1,5 +1,6 @@
+import { usePageLocation } from "./use-page-location";
 import { useEffect } from "react";
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import type { ModelConfig } from "./view-types";
 export function useModelBreadcrumbs(
   config: ModelConfig,
@@ -7,10 +8,15 @@ export function useModelBreadcrumbs(
   ready: boolean,
   parent?: { label: string; route: string },
 ) {
-  const location = useLocation();
+  const location = usePageLocation();
   const router = useRouter();
   useEffect(() => {
-    if (!ready || location.state.breadcrumbs?.length) return;
+    // A page drawn with its data at once (0175) writes its own trail in this same commit, and a
+    // child's effect runs first: read the history, not this render's location, so it is kept.
+    const now = router.history.location;
+    // The address has moved on (a page is loading): writing the shown one back would cancel it.
+    if (!ready || now.href !== location.href || now.state.breadcrumbs?.length)
+      return;
     // A page leaving for another route still renders once with the new location.
     if (
       location.pathname !== config.route &&

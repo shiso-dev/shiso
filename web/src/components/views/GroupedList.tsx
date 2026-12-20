@@ -14,7 +14,6 @@ import type { ViewMetadata } from "../../lib/view-types";
 import { ListPager } from "./ListPager";
 import type { Selection } from "./Selection";
 import { ErrorNotice } from "./ErrorNotice";
-import { RequestState } from "./RequestState";
 import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import styles from "./Views.module.css";
@@ -114,55 +113,49 @@ function Group({
           {page.error && (
             <ErrorNotice error={page.error} retry={() => void page.refetch()} />
           )}
-          {page.isPending ? (
-            <RequestState
-              shape="grouped"
-              label={group.label}
-              retry={() => void page.refetch()}
-            />
-          ) : (
-            page.data && (
-              <>
-                <div className={styles.toolbar}>
-                  <ListPager
-                    page={page.data}
-                    start={start}
-                    size={Number(
-                      params.get("page_size") ?? startData.page_size,
-                    )}
-                    label={`${group.label} pages`}
-                    step={(link, nextStart) =>
-                      change({
-                        [`group_cursor.${value}`]:
-                          new URL(
-                            link,
-                            window.location.origin,
-                          ).searchParams.get("cursor") ?? undefined,
-                        [`group_start.${value}`]: String(nextStart),
-                      })
+          {page.isPending
+            ? null
+            : page.data && (
+                <>
+                  <div className={styles.toolbar}>
+                    <ListPager
+                      page={page.data}
+                      start={start}
+                      size={Number(
+                        params.get("page_size") ?? startData.page_size,
+                      )}
+                      label={`${group.label} pages`}
+                      step={(link, nextStart) =>
+                        change({
+                          [`group_cursor.${value}`]:
+                            new URL(
+                              link,
+                              window.location.origin,
+                            ).searchParams.get("cursor") ?? undefined,
+                          [`group_start.${value}`]: String(nextStart),
+                        })
+                      }
+                    />
+                  </div>
+                  <CollectionView
+                    card={props.card}
+                    view={props.view}
+                    columnControl={columnControl}
+                    recordField={recordField}
+                    node={{ ...node, label: `${node.label}: ${group.label}` }}
+                    rows={page.data.results}
+                    route={route}
+                    ordering={params.get("ordering") ?? ""}
+                    sort={(ordering) => change({ ordering })}
+                    open={(record, pointer) =>
+                      open(record, pointer, { page: page.data!, search, start })
                     }
+                    prefetch={prefetch}
+                    selection={props.selection}
+                    filtered
                   />
-                </div>
-                <CollectionView
-                  card={props.card}
-                  view={props.view}
-                  columnControl={columnControl}
-                  recordField={recordField}
-                  node={{ ...node, label: `${node.label}: ${group.label}` }}
-                  rows={page.data.results}
-                  route={route}
-                  ordering={params.get("ordering") ?? ""}
-                  sort={(ordering) => change({ ordering })}
-                  open={(record, pointer) =>
-                    open(record, pointer, { page: page.data!, search, start })
-                  }
-                  prefetch={prefetch}
-                  selection={props.selection}
-                  filtered
-                />
-              </>
-            )
-          )}
+                </>
+              )}
         </div>
       )}
     </section>
