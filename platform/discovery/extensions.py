@@ -22,6 +22,7 @@ from discovery.models import DriftProposal, Resource, Scan
 from discovery.read_serializers import ObservationSerializer
 from fleet.agents.models import Host
 from fleet.operations.models import Operation
+from fleet.permission_keys import DISCOVER_HOSTS
 
 SUMMARY = {
     "type": "object",
@@ -157,13 +158,13 @@ class EnvironmentDiscovery(Extends):
                 "edition": capabilities.effective_value(resource, "edition"),
             }
             runtime.update(id=resource.pk, name=resource.name)
-            if ctx.holds("discover_hosts", "all"):
+            if ctx.holds(DISCOVER_HOSTS, "all"):
                 runtime.update(host=resource.host_id, host_name=resource.host.name)
         databases = [
             {
                 "id": r.pk,
                 "name": r.name,
-                **({"host": r.host_id} if ctx.holds("discover_hosts", "all") else {}),
+                **({"host": r.host_id} if ctx.holds(DISCOVER_HOSTS, "all") else {}),
             }
             for r in sorted(resources, key=lambda r: r.pk)  # a stable order, not the query's
             if r.kind == "database" and r.pk in permitted

@@ -37,6 +37,7 @@ from discovery.read_serializers import (
     resource_status,
 )
 from discovery.resource_fields import ResourceListSerializer, ResourceWorkspaceFields
+from fleet.permission_keys import DISCOVER_HOSTS
 
 
 class ScanSerializer(ActionSerializer[Scan]):
@@ -69,7 +70,7 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
     def visible_fields(self) -> set[str]:
         # Server names are the discoverers': search and grouping read this, not only the row.
         fields = super().visible_fields()
-        return fields if self.authority.holds("discover_hosts", "all") else fields - {"host_name"}
+        return fields if self.authority.holds(DISCOVER_HOSTS, "all") else fields - {"host_name"}
 
     def get_actions(self, obj: Resource) -> dict[str, dict[str, Any]]:
         ctx = self.context["adopt_ctx"]

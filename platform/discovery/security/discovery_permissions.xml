@@ -1,14 +1,6 @@
 <odoo>
-  <!-- What discovery reads: its permissions sit under the Administration heading of the role form. -->
-  <record id="shiso_permission_discover_hosts" model="shiso.permission">
-    <field name="key">discover_hosts</field>
-    <field name="name">Run scans</field>
-    <field name="group" ref="base.shiso_permission_group_administration"/>
-    <field name="sequence" eval="10"/>
-    <field name="help">Scan servers for Odoo and see every scan, on every client.</field>
-    <field name="levels" eval="['all']"/>
-    <field name="shown" eval="True"/>
-  </record>
+  <!-- What discovery reads: its permission sits under the Administration heading of the role form.
+       `discover_hosts` is declared by fleet, which scans the hosts. -->
   <record id="shiso_permission_adopt_inventory" model="shiso.permission">
     <field name="key">adopt_inventory</field>
     <field name="name">Adopt databases</field>

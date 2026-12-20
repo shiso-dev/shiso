@@ -14,6 +14,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from base.accounts import permission_keys
 from base.tenancy.models import Environment
 from fleet.service_control import planning as service_control
 
@@ -140,7 +141,7 @@ def _service_action(verb: str) -> Action:
         plan=lambda targets, arguments: service_control.plan(verb, targets, arguments),
         requires_approval=True,
         non_production_exempt=True,
-        capability="restart_service",
+        capability=permission_keys.RESTART_SERVICE,
         target_types=frozenset({"environment", "host"}),
     )
 

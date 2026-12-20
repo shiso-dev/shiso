@@ -238,6 +238,7 @@ def test_core_add_ons_change_no_access_of_another_module_and_add_their_permissio
         ("permission", "discover_hosts"),
         ("permission", "adopt_inventory"),
         ("permission", "add_servers"),
+        ("permission", "view_logs"),
     }
 
 
@@ -246,7 +247,7 @@ def test_base_adds_its_computed_field_and_its_permissions():
     (fields,) = of(changes, "model_fields")
     assert (fields.target, fields.detail) == ("tenancy.Client", ("attention_count",))
     assert {c.target for c in of(changes, "permission")} >= {"view_inventory", "configure_access"}
-    # discover_hosts moved to discovery
+    # discover_hosts moved to fleet
     assert "discover_hosts" not in {c.target for c in of(changes, "permission")}
 
 
@@ -269,7 +270,6 @@ def test_the_detail_shows_changes_and_security_changes_apart(users):  # noqa: F8
     rows = [row["change"] for row in detail["changes"]]
     assert any(row.startswith("adds 3 fields to Servers") for row in rows)  # one row per change
     assert [row["change"] for row in detail["security_changes"]] == [
-        "Run scans",
         "Adopt databases",
     ]
     base = Module.objects.get(name="base")
