@@ -10,10 +10,10 @@ import { Shell } from "./components/Shell";
 import { NotFound } from "./components/NotFound";
 import { RouteError } from "./components/ErrorBoundary";
 import { PREFETCH_INTENT_MS } from "./lib/limits";
+import { trackArrival } from "./lib/navigation";
 import type { createPrefetch } from "./lib/prefetch";
 import { loadViews } from "./components/views/CollectionView";
 import type { ModelConfig } from "./lib/view-types";
-import { installPageTransition } from "./lib/use-page-transition";
 
 declare global {
   interface Window {
@@ -49,12 +49,13 @@ export function makeRouter(history?: RouterHistory) {
       component: lazyRouteComponent(module),
       loaderDeps: ({ search }) => search,
       loader: async ({ context, location }) => {
-        // The view chunks load with the page's data, so the swap is one step.
+        // The view chunks, the page chunk and the page's reads all start at once, so the swap
+        // is one step and nothing waits on another.
         await Promise.all([
           context.load?.(
             location.pathname,
             location.searchStr,
-            (await module()).config,
+            module().then((loaded) => loaded.config),
           ),
           ...loadViews(location.pathname, location.searchStr),
         ]);
@@ -160,6 +161,6 @@ export function makeRouter(history?: RouterHistory) {
     router.update({ defaultPendingMs: Infinity });
     stopFirstLoad();
   });
-  installPageTransition(router);
+  trackArrival(router.history);
   return router;
 }

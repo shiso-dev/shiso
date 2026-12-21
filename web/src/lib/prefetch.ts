@@ -50,12 +50,15 @@ export function createPrefetch(
     slug: string,
     id: string | undefined,
     background: boolean,
-    config?: ModelConfig,
+    config?: ModelConfig | Promise<ModelConfig | undefined>,
     search?: string,
   ) => {
-    await client.prefetchQuery(viewsQuery(slug, viewCache, background));
+    const [, loaded] = await Promise.all([
+      client.prefetchQuery(viewsQuery(slug, viewCache, background)),
+      config,
+    ]);
     const page =
-      config ?? client.getQueryData<ViewMetadata>(["views", slug])?.resource;
+      loaded ?? client.getQueryData<ViewMetadata>(["views", slug])?.resource;
     if (!page || id === "new") return;
     if (id) {
       const meta = client.getQueryData<ViewMetadata>(["views", slug]);
@@ -162,7 +165,11 @@ export function createPrefetch(
       }),
     /** The route loader (decision 0175): the same reads, awaited, so the router keeps the screen
      * until the next one has its data. `config` is the page's own; a generic page has none. */
-    load: (pathname: string, search: string, config?: ModelConfig) => {
+    load: (
+      pathname: string,
+      search: string,
+      config?: ModelConfig | Promise<ModelConfig | undefined>,
+    ) => {
       // A client page has no view metadata: its first read is the permission check, taken fresh
       // here; once allowed, the reads its module names (`queries`) are awaited too.
       const client = navigation.apps

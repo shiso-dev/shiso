@@ -32,10 +32,13 @@
   background: transparent;
   box-shadow: none;
 }
-/* The toolbar sits inside the list card (the mock): one row, the card's left inset, its search on
-   the sunken ground with no border, and the pager and view switch at the end. */
+/* On a model page the bar sits on the page in every view, at the same place. */
+.card[data-bare] > .toolbar {
+  padding-inline: 0;
+  border-block-end: 0;
+}
+/* One row: the search, then the pager and view switch at the end, all white with the light border. */
 .toolbar {
-  --control-ground: var(--surface-sunken);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -43,9 +46,6 @@
   min-block-size: calc(var(--row-height) + var(--space-3));
   padding: var(--space-2) var(--space-3) var(--space-2) var(--sheet-padding);
   border-block-end: 1px solid var(--border);
-}
-.toolbar .searchBox {
-  box-shadow: none;
 }
 .toolbar .searchBox:has(input:focus) {
   background: var(--surface-selected);

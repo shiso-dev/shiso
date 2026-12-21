@@ -212,7 +212,10 @@
 /* Decision 0119: the Odoo-style control panel. A record has two rows, a list has its title row. */
 .controlPanel {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
+  /* One height for a list and a record, so the body below never moves between them. */
+  min-block-size: calc(2 * var(--control-height) + var(--space-2));
   margin-block-end: var(--space-4);
   min-inline-size: 0;
 }
@@ -335,16 +338,15 @@
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
-  min-block-size: var(--control-height);
+  min-block-size: calc(2 * var(--control-height) + var(--space-2));
 }
+/* The New button keeps its place on a list without one, so the title starts at the same x. */
 .titleButtons {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex: none;
-}
-.titleButtons:empty {
-  display: none;
+  min-inline-size: var(--create-slot);
 }
 /* Search, pager and view switch share the title row; below the basis they wrap to a line. */
 .crumbTitle {
@@ -420,9 +422,10 @@
 .skip:focus {
   transform: none;
 }
-/* The page the View Transition (transitions.css) fades in; the shell is outside it. */
+/* The page being replaced has no box of its own: a record's frame lives inside it and a list's
+   outside, and a box that changes place counts as a layout shift. */
 .pageBody {
-  view-transition-name: page;
+  display: contents;
 }
 @media (max-width: 60rem) {
   .userName,
@@ -431,6 +434,9 @@
   }
 }
 @media (max-width: 45rem) {
+  .titleButtons:empty {
+    display: none;
+  }
   .topbar {
     flex-wrap: wrap;
     gap: var(--space-2);

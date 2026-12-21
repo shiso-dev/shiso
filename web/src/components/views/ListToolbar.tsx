@@ -6,6 +6,7 @@ import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
 import { useShortcut } from "../../lib/shortcuts";
 import { useServices } from "../../lib/services";
+import { arrivedByReturn } from "../../lib/navigation";
 
 const SearchPanel = lazy(() => import("./SearchPanel"));
 interface Props {
@@ -48,6 +49,11 @@ export function ListToolbar({
   const input = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
+  useEffect(() => {
+    if (arrivedByReturn(window.history.state?.navigationKind))
+      input.current?.focus({ preventScroll: true });
+    // only when the page first shows
+  }, []);
   // The one focus return for every way the panel closes: a second, earlier one would fire after
   // the person (or a test) has already moved focus on.
   useEffect(() => {

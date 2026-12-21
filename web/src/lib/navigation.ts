@@ -51,3 +51,18 @@ export function listBreadcrumbs(
     ? [...base, { label: filterLabel, href }]
     : [...base.slice(0, -1), { label, href }];
 }
+
+let lastAction = "";
+/** Remembers how the page now showing was reached (history action). Call once per router. */
+export function trackArrival(history: {
+  subscribe: (cb: (event: { action: { type: string } }) => void) => unknown;
+}) {
+  history.subscribe(({ action }) => (lastAction = action.type));
+}
+/** Back, Forward and a breadcrumb put the person where they were: focus belongs in the page's
+ * search box (as in Odoo), not on the control they used. */
+export function arrivedByReturn(kind: NavigationKind | undefined) {
+  return (
+    kind === "breadcrumb" || ["POP", "BACK", "FORWARD"].includes(lastAction)
+  );
+}

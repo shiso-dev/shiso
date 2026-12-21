@@ -299,11 +299,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           }
         />
       )}
-      <div
-        className={styles.card}
-        data-bare={card ? "" : undefined}
-        aria-busy={pending}
-      >
+      <div className={styles.card} data-bare="" aria-busy={pending}>
         <ListToolbar
           viewChoice={
             <ViewSwitcher
@@ -352,64 +348,67 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           selection={selection}
           label={metadata.data.list.bulk?.label ?? ""}
         />
-        {pending ? null : grouped ? (
-          groups.data && (
-            <Suspense fallback={null}>
-              <GroupedList
-                card={metadata.data.card}
-                view={view}
-                columnControl={
-                  (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                    <ColumnOptions
-                      model={config.model}
-                      columns={metadata.data.list.children ?? []}
-                      selected={
-                        list?.children?.map((column) => column.key) ?? []
-                      }
-                    />
-                  ) : undefined
-                }
-                recordField={metadata.data.list.children?.[0]?.field}
-                node={list!}
-                page={groups.data}
-                params={params}
-                route={config.route}
-                endpoint={config.endpoint}
-                change={change}
-                open={open}
-                prefetch={prefetch}
-                selection={selection}
-              />
-            </Suspense>
-          )
-        ) : (
-          <CollectionView
-            card={metadata.data.card}
-            view={view}
-            columnControl={
-              (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                <ColumnOptions
-                  model={config.model}
-                  columns={metadata.data.list.children ?? []}
-                  selected={list?.children?.map((column) => column.key) ?? []}
+        {/* A list is its own white card below the bar; cards sit on the page. */}
+        <div className={card ? undefined : styles.card}>
+          {pending ? null : grouped ? (
+            groups.data && (
+              <Suspense fallback={null}>
+                <GroupedList
+                  card={metadata.data.card}
+                  view={view}
+                  columnControl={
+                    (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                      <ColumnOptions
+                        model={config.model}
+                        columns={metadata.data.list.children ?? []}
+                        selected={
+                          list?.children?.map((column) => column.key) ?? []
+                        }
+                      />
+                    ) : undefined
+                  }
+                  recordField={metadata.data.list.children?.[0]?.field}
+                  node={list!}
+                  page={groups.data}
+                  params={params}
+                  route={config.route}
+                  endpoint={config.endpoint}
+                  change={change}
+                  open={open}
+                  prefetch={prefetch}
+                  selection={selection}
                 />
-              ) : undefined
-            }
-            recordField={metadata.data.list.children?.[0]?.field}
-            filtered={[...params.keys()].some(
-              (key) =>
-                !["ordering", "page_size", "cursor", "start"].includes(key),
-            )}
-            node={list!}
-            rows={page.data?.results ?? []}
-            route={config.route}
-            ordering={params.get("ordering") ?? ""}
-            sort={(ordering) => change({ ordering })}
-            open={open}
-            prefetch={prefetch}
-            selection={selection}
-          />
-        )}
+              </Suspense>
+            )
+          ) : (
+            <CollectionView
+              card={metadata.data.card}
+              view={view}
+              columnControl={
+                (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                  <ColumnOptions
+                    model={config.model}
+                    columns={metadata.data.list.children ?? []}
+                    selected={list?.children?.map((column) => column.key) ?? []}
+                  />
+                ) : undefined
+              }
+              recordField={metadata.data.list.children?.[0]?.field}
+              filtered={[...params.keys()].some(
+                (key) =>
+                  !["ordering", "page_size", "cursor", "start"].includes(key),
+              )}
+              node={list!}
+              rows={page.data?.results ?? []}
+              route={config.route}
+              ordering={params.get("ordering") ?? ""}
+              sort={(ordering) => change({ ordering })}
+              open={open}
+              prefetch={prefetch}
+              selection={selection}
+            />
+          )}
+        </div>
       </div>
     </section>
   );

@@ -1,7 +1,6 @@
 import { usePageLocation } from "../../lib/use-page-location";
 import { reportError } from "../../lib/error-routing";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { lastInputWasPointer } from "../../lib/input-modality";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { refetching } from "../../lib/background";
@@ -165,7 +164,6 @@ export default function WorkspaceView({
         ...location.state,
         recordTrail: undefined,
         navigationKind: "context",
-        pointer: lastInputWasPointer(),
       },
     });
   }

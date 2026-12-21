@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Cell,
@@ -57,15 +57,20 @@ export function ListView({
   selection?: Selection;
 }) {
   const columns = node.children ?? [];
-  const sizes = lengthTokens([
-    "--column-min",
-    "--column-max",
-    "--column-initial",
-    "--column-last-min",
-    "--column-status-min",
-    "--space-8",
-    "--space-12",
-  ]);
+  // Tokens do not change while the list is shown: read them once, not on every render.
+  const sizes = useMemo(
+    () =>
+      lengthTokens([
+        "--column-min",
+        "--column-max",
+        "--column-initial",
+        "--column-last-min",
+        "--column-status-min",
+        "--space-8",
+        "--space-12",
+      ]),
+    [],
+  );
   const labelField = recordField ?? columns[0]?.field ?? "";
   const weight = (col: ViewNode) =>
     col.weight ??
@@ -95,6 +100,40 @@ export function ListView({
     });
     setLastWidth((previous) => Math.max(previous, natural));
   }, [rows, columns.length, columns.at(-1)?.key]);
+  // The first paint is already the final layout: the columns share the width by weight here,
+  // before paint, so the table does not wait for the resize observer to lay itself out again.
+  useLayoutEffect(() => {
+    if (widths.size || !columns.length) return;
+    const fixed =
+      sizes["--space-12"] * ((selection ? 1 : 0) + (columnControl ? 1 : 0));
+    const available = (frame.current?.clientWidth ?? 0) - fixed;
+    if (available <= 0) return;
+    const total = columns.reduce((sum, col) => sum + weight(col), 0);
+    const clamp = (col: ViewNode, value: number) =>
+      Math.min(
+        sizes["--column-max"],
+        Math.max(
+          col.widget === "status"
+            ? sizes["--column-status-min"]
+            : sizes["--column-min"],
+          Math.round(value),
+        ),
+      );
+    const shares = columns
+      .slice(0, -1)
+      .map(
+        (col) =>
+          [col.key, clamp(col, (available * weight(col)) / total)] as const,
+      );
+    const used = shares.reduce((sum, [, width]) => sum + width, 0);
+    setWidths(
+      new Map([
+        ...shares,
+        [columns.at(-1)!.key, Math.max(lastWidth, available - used)],
+      ]),
+    );
+    // once, for the first paint: later widths come from the person resizing
+  }, []);
   const key = (row: RecordData) => String(row.id);
   const blocked = (row: RecordData) =>
     selection ? row.actions?.[selection.action]?.allowed === false : false;
@@ -114,6 +153,79 @@ export function ListView({
         ? Math.max(lastWidth, widths.get(col.key) ?? 0)
         : (widths.get(col.key) ?? sizes["--column-initial"])),
     0,
+  );
+  // The rows are built once per data, so the second render that sets the column widths reuses
+  // them instead of building every cell again.
+  const rowElements = useMemo(
+    () =>
+      rows.map((row) => (
+        <Row
+          key={row.id}
+          id={String(row.id)}
+          textValue={text(row[labelField])}
+          onHoverStart={() => prefetch(row)}
+        >
+          {selection && (
+            <Cell>
+              <Checkbox slot="selection" className={styles.selectBox}>
+                <span className={styles.checkbox} aria-hidden="true" />
+              </Checkbox>
+            </Cell>
+          )}
+          {columns.map((col) => (
+            <Cell
+              key={col.key}
+              data-phone-priority={col.phone_priority ?? 1}
+              data-empty={blank(row[col.field ?? ""]) || undefined}
+            >
+              <div
+                className={`${styles.cell}${col.widget === "number" ? ` ${styles.number}` : ""}`}
+              >
+                <span className="phone-label">{col.label}</span>
+                {col.field === labelField &&
+                (!col.widget || col.widget === "text") ? (
+                  <Link
+                    to={
+                      (routeField
+                        ? text(row[routeField])
+                        : `${route}/${row.id}`
+                      ).split("?")[0]
+                    }
+                    search={() =>
+                      Object.fromEntries(
+                        new URLSearchParams(
+                          (routeField ? text(row[routeField]) : "").split(
+                            "?",
+                          )[1] ?? "",
+                        ),
+                      )
+                    }
+                    onFocus={() => prefetch(row)}
+                    onClick={(event) => {
+                      if (
+                        event.button === 0 &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.shiftKey
+                      ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        open(row, event.detail !== 0);
+                      }
+                    }}
+                  >
+                    {recordName(row, col.field ?? "", col.context)}
+                  </Link>
+                ) : (
+                  <FieldValue node={col} record={row} />
+                )}
+              </div>
+            </Cell>
+          ))}
+          {columnControl && <Cell />}
+        </Row>
+      )),
+    [rows, columns, labelField, route, routeField, selection, prefetch, open],
   );
   return (
     <div
@@ -266,73 +378,7 @@ export function ListView({
               </EmptyState>
             )}
           >
-            {rows.map((row) => (
-              <Row
-                key={row.id}
-                id={String(row.id)}
-                textValue={text(row[labelField])}
-                onHoverStart={() => prefetch(row)}
-              >
-                {selection && (
-                  <Cell>
-                    <Checkbox slot="selection" className={styles.selectBox}>
-                      <span className={styles.checkbox} aria-hidden="true" />
-                    </Checkbox>
-                  </Cell>
-                )}
-                {columns.map((col) => (
-                  <Cell
-                    key={col.key}
-                    data-phone-priority={col.phone_priority ?? 1}
-                    data-empty={blank(row[col.field ?? ""]) || undefined}
-                  >
-                    <div
-                      className={`${styles.cell}${col.widget === "number" ? ` ${styles.number}` : ""}`}
-                    >
-                      <span className="phone-label">{col.label}</span>
-                      {col.field === labelField &&
-                      (!col.widget || col.widget === "text") ? (
-                        <Link
-                          to={
-                            (routeField
-                              ? text(row[routeField])
-                              : `${route}/${row.id}`
-                            ).split("?")[0]
-                          }
-                          search={() =>
-                            Object.fromEntries(
-                              new URLSearchParams(
-                                (routeField ? text(row[routeField]) : "").split(
-                                  "?",
-                                )[1] ?? "",
-                              ),
-                            )
-                          }
-                          onFocus={() => prefetch(row)}
-                          onClick={(event) => {
-                            if (
-                              event.button === 0 &&
-                              !event.ctrlKey &&
-                              !event.metaKey &&
-                              !event.shiftKey
-                            ) {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              open(row, event.detail !== 0);
-                            }
-                          }}
-                        >
-                          {recordName(row, col.field ?? "", col.context)}
-                        </Link>
-                      ) : (
-                        <FieldValue node={col} record={row} />
-                      )}
-                    </div>
-                  </Cell>
-                ))}
-                {columnControl && <Cell />}
-              </Row>
-            ))}
+            {rowElements}
           </TableBody>
         </Table>
       </ResizableTableContainer>

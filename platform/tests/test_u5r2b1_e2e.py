@@ -105,7 +105,7 @@ def test_the_label_colour_gate_fails_on_a_muted_label(page, live_server, ui_worl
     assert any(x.startswith("label colour:") for x in failures_of(page, LABEL_COLOUR_JS))
 
 
-# --- feature 9: page transitions follow decision 0131 -------------------------------------------
+# --- feature 9: page changes are not faded (decision 0175) -------------------------------------------
 
 COUNT_TRANSITIONS = """() => {
   window.__fades = 0;
@@ -125,41 +125,21 @@ def open_list(page: Page, live_server, route: str = "/clients?view=list") -> Non
     page.evaluate(COUNT_TRANSITIONS)  # counted from here: the page's own load is not a navigation
 
 
-def test_a_pointer_drill_in_fades_and_keyboard_pager_breadcrumb_and_back_do_not(
-    page, live_server, ui_world
-):
+def test_no_page_change_runs_a_view_transition(page, live_server, ui_world):
+    """Decision 0175 (21 Dec 2026): the new page replaces the old one in a single paint, as in Odoo."""
     authenticate(page, live_server, ui_world["users"]["administrator"])
     look(page, "light", 1280)
     open_list(page, live_server)
     page.get_by_role("link", name="Acme Trading").first.click()  # a mouse click
     page.wait_for_url("**/clients/*")
     settled(page)
-    assert fades(page) == 1
-    page.get_by_role("button", name="Next record").click()  # record paging stays instant
+    page.get_by_role("button", name="Next record").click()
     page.wait_for_url("**/clients/*")
     settled(page)
-    assert fades(page) == 1
-    page.go_back()  # history traversal stays instant
+    page.go_back()
     settled(page)
-    assert fades(page) == 1
     page.get_by_role("navigation", name="Breadcrumb").get_by_role("link").first.click()
     page.wait_for_url("**/clients*")
-    settled(page)
-    assert fades(page) == 1, "a breadcrumb click must stay instant"
-    page.get_by_role("link", name="Acme Trading").first.focus()
-    page.keyboard.press("Enter")  # keyboard drill-in stays instant
-    page.wait_for_url("**/clients/*")
-    settled(page)
-    assert fades(page) == 1, "Enter on a row must stay instant"
-
-
-def test_reduced_motion_never_fades(page, live_server, ui_world):
-    authenticate(page, live_server, ui_world["users"]["administrator"])
-    look(page, "light", 1280)
-    page.emulate_media(reduced_motion="reduce")
-    open_list(page, live_server)
-    page.get_by_role("link", name="Acme Trading").first.click()
-    page.wait_for_url("**/clients/*")
     settled(page)
     assert fades(page) == 0
 

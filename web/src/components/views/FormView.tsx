@@ -1,6 +1,5 @@
 import { usePageLocation } from "../../lib/use-page-location";
 import { Fragment } from "react";
-import { lastInputWasPointer } from "../../lib/input-modality";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { useNavigate } from "@tanstack/react-router";
@@ -421,7 +420,6 @@ export function FormView({
                   replace: true,
                   state: (previous) => ({
                     ...previous,
-                    pointer: lastInputWasPointer(),
                     navigationKind: "context",
                   }),
                 });

@@ -1,7 +1,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -162,7 +162,8 @@ export const TitleOwned = createContext(false);
 export function useFoldedTitle(title: string | null) {
   const fold = useContext(FrameContext)?.fold;
   const owned = useContext(TitleOwned);
-  useEffect(() => {
+  // Before paint: the control panel changes shape with the title, so it must not do it afterwards.
+  useLayoutEffect(() => {
     if (!fold || title === null || owned) return;
     fold(title);
     return () => fold(null);
