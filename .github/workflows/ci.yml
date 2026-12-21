@@ -2,7 +2,7 @@ name: CI
 
 # CI runs on pushes to development, main and ci/<packet> branches, and on pull requests. A newer push to a
 # ci/ branch cancels the run before it. No path filter: tests read files under docs/.
-# A version tag (decision 0157: no `v` prefix) runs the same checks, then the release job.
+# A version tag (decision 0157: no `v` prefix) runs the same checks, then the release jobs.
 on:
   push:
     branches: [development, main, "ci/**"]
@@ -245,25 +245,27 @@ jobs:
         working-directory: agent
         continue-on-error: true
 
-  # Release build (A7, decisions 0033, 0034 and 0157): on a version tag only, after every check above
-  # passed (`ci-passed`). The tag must equal the version in pyproject.toml, and is the agent version.
-  # Builds the agent and the helper reproducibly, checks that the key compiled in is the committed
-  # agent/release-key.pub, signs the manifest with the secret SHISO_RELEASE_SIGNING_KEY, attests the
-  # build (GitHub provenance) and publishes a GitHub Release. The secret lives in the `release`
-  # environment (tags only, required reviewer: set in GitHub, see docs/agent-install.md). The files are
-  # also what an administrator places in SHISO_AGENT_DIST_DIR.
-  release:
+  # Release (A7, decisions 0033, 0034 and 0157; audit F06): on a version tag only, after every check above
+  # passed (`ci-passed`), in three jobs so that no job both runs the repository's code and holds a power:
+  #   release-build    runs repo code (uv, go) with no secret and a read-only token; uploads the files.
+  #   release-sign     the only job with the signing secret (environment `release`: tags only, required
+  #                    reviewer, see docs/agent-install.md). No checkout, no repo code: it reads the artifact
+  #                    and signs manifest.json with `openssl` (Ed25519 over the raw bytes, Base64 of the 64 bytes).
+  #   release-publish  has `contents: write` and the attestation token and no secret. It re-verifies the
+  #                    signature with the committed agent/release-key.pub, attests and publishes.
+  # The tag must equal the version in pyproject.toml, and is the agent version. The files are also what an
+  # administrator places in SHISO_AGENT_DIST_DIR.
+  release-build:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: [ci-passed]
-    environment: release
     permissions:
-      contents: write # create the GitHub Release
-      id-token: write # attestation signing certificate
-      attestations: write
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -300,18 +302,71 @@ jobs:
           echo "committed: $want"
           echo "compiled:  $got"
           test -n "$want" && test "$got" = "$want"
-      # The only step that receives the secret. sign_release.py never prints the key.
-      - name: Sign the manifest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-unsigned
+          path: release/
+          if-no-files-found: error
+
+  release-sign:
+    needs: [release-build]
+    environment: release
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-unsigned
+          path: release
+      # The only step that receives the secret. The key is Base64 of the 32-byte Ed25519 seed; PKCS#8 wraps
+      # it in a fixed 16-byte prefix. It goes to a private file, is never printed, and is removed.
+      - name: Sign the manifest with openssl
         env:
           SHISO_RELEASE_SIGNING_KEY: ${{ secrets.SHISO_RELEASE_SIGNING_KEY }}
-        run: uv run python scripts/sign_release.py sign release/manifest.json --key-env SHISO_RELEASE_SIGNING_KEY
-      - name: The signature verifies with the committed public key
-        run: uv run python scripts/sign_release.py verify release/manifest.json release/manifest.json.sig agent/release-key.pub
+        run: |
+          set -eu
+          test -n "$SHISO_RELEASE_SIGNING_KEY"
+          umask 077
+          key="$RUNNER_TEMP/release-key.pem"
+          { printf -- '-----BEGIN %s-----\n' 'PRIVATE KEY'
+            { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'
+              printf '%s' "$SHISO_RELEASE_SIGNING_KEY" | base64 -d; } | base64
+            printf -- '-----END %s-----\n' 'PRIVATE KEY'; } > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in release/manifest.json -out "$RUNNER_TEMP/manifest.sig"
+          rm -f "$key"
+          test "$(wc -c < "$RUNNER_TEMP/manifest.sig")" -eq 64
+          base64 -w0 "$RUNNER_TEMP/manifest.sig" > release/manifest.json.sig
+          echo >> release/manifest.json.sig
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shiso-agent-release-${{ github.run_number }}
           path: release/
           if-no-files-found: error
+
+  release-publish:
+    needs: [release-sign]
+    permissions:
+      contents: write # create the GitHub Release
+      id-token: write # attestation signing certificate
+      attestations: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shiso-agent-release-${{ github.run_number }}
+          path: release
+      - run: uv sync --locked
+      - name: The signature verifies with the committed public key
+        run: uv run python scripts/sign_release.py verify release/manifest.json release/manifest.json.sig agent/release-key.pub
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: release/*
@@ -326,11 +381,35 @@ jobs:
           printf 'Release key (agent/release-key.pub) SHA-256: `%s`\n\nCompare the `--release-key` in the install command with the attached release-key.pub before running it.\n' "$fingerprint" > release-notes.md
           gh release create "$GITHUB_REF_NAME" release/* agent/release-key.pub --verify-tag --title "$GITHUB_REF_NAME" --generate-notes --notes-file release-notes.md $pre
 
+  # Developer Certificate of Origin (audit F08, CONTRIBUTING.md): a pull request fails when any of its
+  # commits lacks `Signed-off-by: Name <email>`. On pushes the job runs and passes, so `ci-passed` can need it.
+  dco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit of the pull request is signed off
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            git show -s --format=%B "$c" | grep -qE '^Signed-off-by: .+ <.+@.+>$' \
+              || { echo "::error::commit $c has no Signed-off-by line (git commit -s; see CONTRIBUTING.md)"; missing=1; }
+          done
+          exit $missing
+
   # The one check `development` and `main` require (audit AR66): green only when every job above passed.
-  # The release job is left out: it runs after this one, on version tags only.
+  # The release jobs are left out: they run after this one, on version tags only.
   ci-passed:
     if: always()
-    needs: [lint, test, web, secrets, licenses, agent]
+    needs: [lint, test, web, secrets, licenses, agent, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

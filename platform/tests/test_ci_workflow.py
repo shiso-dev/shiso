@@ -1,18 +1,27 @@
-"""MR2 (REL-1, REL-2, REL-6, REL-7): the CI workflow keeps its release rules. The release job runs
-on version tags only, from a protected environment, checks the tag against pyproject.toml, and
-publishes a GitHub Release with a build attestation. CI never runs on every push."""
+"""MR2 (REL-1, REL-2, REL-6, REL-7), audit F06: the CI workflow keeps its release rules. The
+release runs on version tags only, in three jobs: build (no secret, read-only), sign (the protected
+environment and the only secret) and publish (write access, attestation). It checks the tag against
+pyproject.toml and publishes a GitHub Release with a build attestation. CI never runs on every
+push."""
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())
 TRIGGERS = WORKFLOW[True]  # YAML 1.1 reads the key `on` as the boolean True
-RELEASE = WORKFLOW["jobs"]["release"]
-RELEASE_TEXT = "\n".join(
-    str(step.get("run", "")) + str(step.get("uses", "")) for step in RELEASE["steps"]
-)
+BUILD = WORKFLOW["jobs"]["release-build"]
+SIGN = WORKFLOW["jobs"]["release-sign"]
+PUBLISH = WORKFLOW["jobs"]["release-publish"]
+
+
+def _text(job: dict[str, Any]) -> str:
+    return "\n".join(str(step.get("run", "")) + str(step.get("uses", "")) for step in job["steps"])
+
+
+RELEASE_TEXT = _text(BUILD) + _text(PUBLISH)
 
 
 def test_ci_runs_on_development_main_ci_branches_pull_requests_and_tags_only():
@@ -28,19 +37,34 @@ def test_no_path_filter_skips_ci():
 
 
 def test_release_runs_on_tags_after_every_check_in_a_protected_environment():
-    assert "refs/tags/" in RELEASE["if"]
-    assert "refs/heads/main" not in RELEASE["if"]
-    assert RELEASE["needs"] == ["ci-passed"]
-    assert RELEASE["environment"] == "release"
+    assert "refs/tags/" in BUILD["if"]
+    assert "refs/heads/main" not in BUILD["if"]
+    assert BUILD["needs"] == ["ci-passed"]
+    assert SIGN["needs"] == ["release-build"]
+    assert SIGN["environment"] == "release"
+    assert PUBLISH["needs"] == ["release-sign"]
 
 
-def test_release_permissions_are_the_three_it_needs():
-    assert RELEASE["permissions"] == {
+def test_each_release_job_has_only_the_power_it_needs():
+    assert BUILD["permissions"] == {"contents": "read"}
+    assert SIGN["permissions"] == {}
+    assert PUBLISH["permissions"] == {
         "contents": "write",
         "id-token": "write",
         "attestations": "write",
     }
     assert WORKFLOW["permissions"] == {"contents": "read"}
+
+
+def test_the_signing_secret_reaches_only_the_sign_job_which_runs_no_repository_code():
+    text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    assert text.count("secrets.SHISO_RELEASE_SIGNING_KEY") == 1
+    assert "SHISO_RELEASE_SIGNING_KEY" not in _text(BUILD) + _text(PUBLISH)
+    assert "openssl pkeyutl -sign" in _text(SIGN)
+    assert not any("checkout" in str(s.get("uses", "")) for s in SIGN["steps"])
+    for job in (BUILD, PUBLISH):
+        checkout = next(s for s in job["steps"] if "checkout" in str(s.get("uses", "")))
+        assert checkout["with"]["persist-credentials"] is False
 
 
 def test_release_uses_the_tag_as_the_version_and_checks_it_against_pyproject():
