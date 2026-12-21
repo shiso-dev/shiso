@@ -7708,10 +7708,11 @@
                     "open_proposal",
                     "unassigned_database",
                     "needs_separation",
-                    "same_project_not_approved"
+                    "same_project_not_approved",
+                    "open_incident"
                 ],
                 "type": "string",
-                "description": "* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved"
+                "description": "* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident"
             },
             "AttentionPage": {
                 "type": "object",

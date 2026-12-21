@@ -18,6 +18,7 @@ from discovery.tests.m02_world import world as world
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.operations_helpers import set_state
+from monitoring.tests.alerts_helpers import make_incident
 
 pytestmark = pytest.mark.django_db
 
@@ -144,6 +145,7 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world):
         }
         shared.derived = {"isolation": isolation, "members": [member]}
         shared.save()
+    make_incident(environment=staging)
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)
     assert all(row["label"] and row["raised_at"] and row["route"].startswith("/") for row in rows)

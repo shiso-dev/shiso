@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   unassigned_database: "Not adopted",
   needs_separation: "Needs separation",
   same_project_not_approved: "Same project and host, not approved",
+  open_incident: "Open incident",
 };
 function AttentionState({ record }: FieldProps) {
   const kind = String(record.kind);

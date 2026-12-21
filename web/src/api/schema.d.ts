@@ -1468,9 +1468,10 @@ export interface components {
          *     * `unassigned_database` - unassigned_database
          *     * `needs_separation` - needs_separation
          *     * `same_project_not_approved` - same_project_not_approved
+         *     * `open_incident` - open_incident
          * @enum {string}
          */
-        AttentionKindEnum: "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved";
+        AttentionKindEnum: "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident";
         AttentionPage: {
             count: number;
             /** Format: uri */

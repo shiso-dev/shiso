@@ -25,6 +25,7 @@ from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import OperationTarget
 from fleet.permission_keys import DISCOVER_HOSTS
+from monitoring.incident_api import IncidentViewSet
 
 KINDS = (
     "waiting_for_approval",
@@ -38,6 +39,7 @@ KINDS = (
     "unassigned_database",
     "needs_separation",
     "same_project_not_approved",
+    "open_incident",
 )
 
 
@@ -47,6 +49,7 @@ _URGENT = {
     "offline_host",
     "operation_needs_attention",
     "needs_separation",
+    "open_incident",
 }
 _SOON = {
     "waiting_for_approval",
@@ -217,12 +220,29 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    """Open incidents only; the client counts come from `monitoring.extensions`."""
+    return [
+        _item(
+            "open_incident",
+            incident,
+            incident.subject,
+            incident.opened_at,
+            f"/incidents/{incident.pk}",
+            {incident.environment.client_id} if incident.environment else set(),
+            incident.environment is not None and incident.environment.kind == "production",
+        )
+        for incident in view.get_queryset().filter(state="open").select_related("environment")
+    ]
+
+
 _SOURCES = (
     (OperationViewSet, _operation_items),
     (HostViewSet, _host_items),
     (EnvironmentViewSet, _environment_items),
     (ProposalViewSet, _proposal_items),
     (ResourceViewSet, _resource_items),
+    (IncidentViewSet, _incident_items),
 )
 
 
