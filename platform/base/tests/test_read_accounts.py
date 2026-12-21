@@ -71,6 +71,11 @@ def test_people_and_pending_invitations_are_administrator_only():
                 "reason": "An administrator's permissions are fixed. Change their access instead.",
             },
             "deactivate": {"allowed": False, "reason": "You cannot deactivate yourself."},
+            "reset_sign_in": {
+                "allowed": False,
+                "reason": "You cannot reset your own sign-in. Ask another administrator.",
+            },
+            "sign_out_everywhere": {"allowed": True},
         },
     }
     for user in (None, make_user("outsider")):

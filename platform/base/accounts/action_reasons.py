@@ -46,6 +46,7 @@ def referenced(noun: str, count: int, singular: str, plural: str) -> str:
 LAST_ADMINISTRATOR = "You cannot remove the last administrator's access."
 SELF_DEACTIVATE = "You cannot deactivate yourself."
 LAST_ADMINISTRATOR_DEACTIVATE = "You cannot deactivate the last administrator."
+SELF_RESET = "You cannot reset your own sign-in. Ask another administrator."
 SERVICE_ACCOUNT = "This action requires a service account."
 HOST_REVOKED = "A revoked host cannot be enrolled."
 ADOPTION = "Your role does not allow adopting databases."

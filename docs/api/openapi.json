@@ -1859,9 +1859,11 @@
                                 "clear_permission",
                                 "deactivate",
                                 "reactivate",
+                                "reset_sign_in",
                                 "send_invitation",
                                 "send_invitation_again",
-                                "set_permission"
+                                "set_permission",
+                                "sign_out_everywhere"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -6927,6 +6929,65 @@
                 }
             }
         },
+        "/api/v1/session/sessions": {
+            "get": {
+                "operationId": "session_sessions_retrieve",
+                "tags": [
+                    "session"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OwnSessions"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/session/sessions/{id}": {
+            "delete": {
+                "operationId": "session_sessions_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "session"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/session/trusted-browsers": {
             "get": {
                 "operationId": "session_trusted_browsers_retrieve",
@@ -10956,6 +11017,53 @@
                 ],
                 "type": "string",
                 "description": "* `success` - Success\n* `denied` - Denied\n* `failed` - Failed"
+            },
+            "OwnSession": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "ip": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "current": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "current",
+                    "id",
+                    "ip",
+                    "label",
+                    "last_seen_at"
+                ]
+            },
+            "OwnSessions": {
+                "type": "object",
+                "properties": {
+                    "sessions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OwnSession"
+                        }
+                    }
+                },
+                "required": [
+                    "sessions"
+                ]
             },
             "PaginatedAlertMuteList": {
                 "type": "object",

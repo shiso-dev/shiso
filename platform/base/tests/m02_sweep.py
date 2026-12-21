@@ -23,6 +23,7 @@ SEGMENT_KIND = {
     "operations": "operation",  # the audit-events route (0154, point 6)
     "navigation-entries": "navigation_entry",
     "trusted-browsers": "trusted_browser",
+    "sessions": "user_session",  # a person's own signed-in sessions (SEC-13)
     "errors": "server_error",
     # the generic model routes (decision 0153): /api/v1/models/<model>/<id>
     "tenancy.client": "client",

@@ -25,6 +25,7 @@ ADDED = (
     "api/v1/models/tenancy.client/<int:pk>/actions/",  # client deactivate and reactivate (P4)
     "api/v1/models/audit.auditevent/",  # the Audit log screen (M06-4)
     "api/v1/models/vault.secret/",  # the Secrets screen (M06-4)
+    "api/v1/session/sessions",  # the sessions of the signed-in person (SEC-13)
 )
 
 

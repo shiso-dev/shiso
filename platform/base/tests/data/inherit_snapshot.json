@@ -259,6 +259,12 @@
   "person.reactivated": [
    "username"
   ],
+  "person.sign_in_reset": [
+   "username"
+  ],
+  "person.signed_out_everywhere": [
+   "username"
+  ],
   "person.updated": [
    "changed",
    "previous_username",

@@ -1,6 +1,7 @@
 """Retention of the account tables that grow with use (decisions 0170 point 10, 0178 point 2).
 
-Sessions go when they expire; each run is frequent, so it writes no audit row.
+Sessions go when they expire, with allauth's list of them (`UserSession`); each run is frequent, so
+it writes no audit row.
 
 Every other row that can expire, be used or be revoked goes `base.token_retention_days` (30) after
 it stops being usable, by one rule over every model that declares `pruned_when_unusable = True`
@@ -15,6 +16,7 @@ from datetime import datetime, timedelta
 
 from allauth.account import app_settings as allauth_settings
 from allauth.account.models import EmailConfirmation
+from allauth.usersessions.models import UserSession
 from django.apps import apps
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ImproperlyConfigured
@@ -31,7 +33,13 @@ def prune_sessions(
     *, batch_size: int = retention.BATCH_SIZE, dry_run: bool = False, now: datetime | None = None
 ) -> int:
     old = Session.objects.filter(expire_date__lt=now or timezone.now())
-    return old.count() if dry_run else retention.delete_in_batches(old, batch_size)
+    if dry_run:
+        return old.count()
+    count = retention.delete_in_batches(old, batch_size)
+    # allauth's list rows (`UserSession`) go with their session
+    live = Session.objects.filter(session_key=models.OuterRef("session_key"))
+    UserSession.objects.filter(~models.Exists(live)).delete()
+    return count
 
 
 def expired_rows(cutoff: datetime) -> dict[str, models.QuerySet[models.Model]]:

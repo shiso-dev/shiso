@@ -1215,6 +1215,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/session/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["session_sessions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["session_sessions_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session/trusted-browsers": {
         parameters: {
             query?: never;
@@ -2267,6 +2299,19 @@ export interface components {
          * @enum {string}
          */
         OutcomeEnum: "success" | "denied" | "failed";
+        OwnSession: {
+            id: number;
+            label: string;
+            ip: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            current: boolean;
+        };
+        OwnSessions: {
+            sessions: components["schemas"]["OwnSession"][];
+        };
         PaginatedAlertMuteList: {
             count: number;
             /**
@@ -4322,7 +4367,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_permission" | "deactivate" | "reactivate" | "send_invitation" | "send_invitation_again" | "set_permission";
+                action: "clear_permission" | "deactivate" | "reactivate" | "reset_sign_in" | "send_invitation" | "send_invitation_again" | "set_permission" | "sign_out_everywhere";
                 id: number;
             };
             cookie?: never;
@@ -6818,6 +6863,45 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    session_sessions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSessions"];
+                };
+            };
+        };
+    };
+    session_sessions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;

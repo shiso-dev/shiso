@@ -127,9 +127,11 @@
     "clear_permission": null,
     "deactivate": null,
     "reactivate": null,
+    "reset_sign_in": null,
     "send_invitation": null,
     "send_invitation_again": null,
-    "set_permission": null
+    "set_permission": null,
+    "sign_out_everywhere": null
    },
    "allows": {
     "create": null,
@@ -263,9 +265,11 @@
     "clear_permission": "Only an administrator can make this change.",
     "deactivate": "Only an administrator can make this change.",
     "reactivate": "Only an administrator can make this change.",
+    "reset_sign_in": "Only an administrator can make this change.",
     "send_invitation": "Only an administrator can make this change.",
     "send_invitation_again": "Only an administrator can make this change.",
-    "set_permission": "Only an administrator can make this change."
+    "set_permission": "Only an administrator can make this change.",
+    "sign_out_everywhere": "Only an administrator can make this change."
    },
    "allows": {
     "create": "Only an administrator can make this change.",
@@ -392,9 +396,11 @@
     "clear_permission": "Only an administrator can make this change.",
     "deactivate": "Only an administrator can make this change.",
     "reactivate": "Only an administrator can make this change.",
+    "reset_sign_in": "Only an administrator can make this change.",
     "send_invitation": "Only an administrator can make this change.",
     "send_invitation_again": "Only an administrator can make this change.",
-    "set_permission": "Only an administrator can make this change."
+    "set_permission": "Only an administrator can make this change.",
+    "sign_out_everywhere": "Only an administrator can make this change."
    },
    "allows": {
     "create": "Only an administrator can make this change.",
@@ -521,9 +527,11 @@
     "clear_permission": "Only an administrator can make this change.",
     "deactivate": "Only an administrator can make this change.",
     "reactivate": "Only an administrator can make this change.",
+    "reset_sign_in": "Only an administrator can make this change.",
     "send_invitation": "Only an administrator can make this change.",
     "send_invitation_again": "Only an administrator can make this change.",
-    "set_permission": "Only an administrator can make this change."
+    "set_permission": "Only an administrator can make this change.",
+    "sign_out_everywhere": "Only an administrator can make this change."
    },
    "allows": {
     "create": "Only an administrator can make this change.",
@@ -650,9 +658,11 @@
     "clear_permission": "Only an administrator can make this change.",
     "deactivate": "Only an administrator can make this change.",
     "reactivate": "Only an administrator can make this change.",
+    "reset_sign_in": "Only an administrator can make this change.",
     "send_invitation": "Only an administrator can make this change.",
     "send_invitation_again": "Only an administrator can make this change.",
-    "set_permission": "Only an administrator can make this change."
+    "set_permission": "Only an administrator can make this change.",
+    "sign_out_everywhere": "Only an administrator can make this change."
    },
    "allows": {
     "create": "Only an administrator can make this change.",

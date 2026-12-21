@@ -6,7 +6,15 @@ archive and delete_data."""
 from base.view_engine.declarations import Button, walk
 from base.view_engine.registry import declarations
 
-DESTRUCTIVE = {"delete", "revoke", "deactivate", "archive", "delete_data"}
+DESTRUCTIVE = {
+    "delete",
+    "revoke",
+    "deactivate",
+    "archive",
+    "delete_data",
+    "reset_sign_in",
+    "sign_out_everywhere",
+}
 
 
 def form_buttons() -> list[tuple[str, Button]]:

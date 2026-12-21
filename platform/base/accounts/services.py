@@ -8,6 +8,9 @@ import secrets
 from datetime import datetime, timedelta
 
 from allauth.mfa.models import Authenticator
+from allauth.usersessions.models import UserSession
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, models, transaction
 from django.utils import timezone
@@ -446,3 +449,49 @@ def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[Use
     """Annotate `holds_administrator`, so a list of people checks it without a query per row."""
     held = _unscoped_administrator_grants().filter(user=models.OuterRef("pk"))
     return users.annotate(holds_administrator=models.Exists(held))
+
+
+def end_sessions(person: User) -> None:
+    """Sign a person out everywhere: their session rows go, and allauth's list of them."""
+    # shortcut: scans every session, because Django keeps no user column; index it if they grow.
+    keys = [
+        s.session_key
+        for s in Session.objects.iterator()
+        if s.get_decoded().get(SESSION_KEY) == str(person.pk)
+    ]
+    Session.objects.filter(session_key__in=keys).delete()
+    UserSession.objects.filter(user=person).delete()
+
+
+@audit.audit_denial("person.sign_in_reset", "accounts.user")
+@transaction.atomic
+def reset_sign_in(actor: User, person: User) -> str:
+    """Account recovery: remove the password, the authenticators, trusted browsers and sessions,
+    and issue a new invitation link. The person stays active; the raw token is returned once."""
+    from base.accounts import action_checks
+
+    if not is_system_actor(actor):  # the command acts for the last administrator
+        _require_administrator(actor)
+    person = User.objects.select_for_update().get(pk=person.pk)
+    if reason := action_checks.reset_refusal(person, actor.pk):
+        raise ValidationError(reason)
+    person.set_unusable_password()
+    person.mfa_trust_epoch += 1
+    person.save(update_fields=["password", "mfa_trust_epoch"])
+    Authenticator.objects.filter(user=person).delete()
+    trusted_browsers.clear(person)
+    end_sessions(person)
+    person.tokens.filter(purpose=AccountToken.Purpose.INVITE, used_at__isnull=True).delete()
+    audit.record(actor, "person.sign_in_reset", person, detail={"username": person.username})
+    return issue_token(person, AccountToken.Purpose.INVITE)
+
+
+@audit.audit_denial("person.signed_out_everywhere", "accounts.user")
+@transaction.atomic
+def sign_out_everywhere(actor: User, person: User) -> None:
+    """Every session of the person ends; the password and authenticators stay."""
+    _require_administrator(actor)
+    end_sessions(person)
+    audit.record(
+        actor, "person.signed_out_everywhere", person, detail={"username": person.username}
+    )

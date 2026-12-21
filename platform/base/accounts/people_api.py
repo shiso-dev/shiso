@@ -64,6 +64,20 @@ def run_send_invitation(request: Request, person: User, data: dict[str, Any]) ->
     )
 
 
+def run_reset_sign_in(request: Request, person: User, data: dict[str, Any]) -> Response:
+    raw = services.reset_sign_in(request.user, person)  # type: ignore[arg-type]
+    return Response(
+        {"user": person.pk, "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}"},
+        status=status.HTTP_201_CREATED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def run_sign_out_everywhere(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
+    services.sign_out_everywhere(request.user, person)  # type: ignore[arg-type]
+    return person_data(request, person.pk)
+
+
 def run_deactivate(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:
     services.deactivate_person(request.user, person)  # type: ignore[arg-type]
     return person_data(request, person.pk)
@@ -114,6 +128,8 @@ USER_API = ModelAPI(
         _person_action("send_invitation", run_send_invitation),
         _person_action("send_invitation_again", run_send_invitation),
         _person_action("deactivate", run_deactivate),
+        _person_action("reset_sign_in", run_reset_sign_in),
+        _person_action("sign_out_everywhere", run_sign_out_everywhere),
         _person_action("reactivate", run_reactivate),
         _person_action("set_permission", run_set_permission, arguments=SetPermissionArguments),
         _person_action(

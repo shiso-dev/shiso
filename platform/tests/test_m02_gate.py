@@ -24,6 +24,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from allauth.usersessions.models import UserSession
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.utils import timezone
@@ -140,6 +141,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
         "trusted_browser": side.trusted_browser_id,
+        "user_session": side.user_session_id,
         "server_error": side.server_error_id,
         "setting": Setting.objects.values_list("pk", flat=True).earliest("pk"),
         "alert_rule": AlertRule.objects.values_list("pk", flat=True).earliest("pk"),
@@ -289,6 +291,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
             token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
             label="Chrome on Windows",
             expires_at=timezone.now() + timedelta(days=30),
+        ).pk
+        side.user_session_id = UserSession.objects.create(
+            user=side.dev, session_key=uuid.uuid4().hex, ip="127.0.0.1"
         ).pk
         side.server_error_id = ServerError.objects.create(
             error_id=uuid.uuid4().hex, user=side.dev, method="GET", path="/api/v1/x", version="1",

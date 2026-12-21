@@ -69,6 +69,7 @@ GROWS: dict[str, tuple[str, str]] = {
     "accounts_accounttoken": ("prune_expired_rows", "base.token_retention_days"),
     "accounts_apitoken": ("prune_expired_rows", "base.token_retention_days"),
     "accounts_trustedbrowser": ("prune_expired_rows", "base.token_retention_days"),
+    "usersessions_usersession": ("prune_sessions", "fixed: goes with its session"),
     "agents_enrollmenttoken": ("prune_expired_rows", "base.token_retention_days"),
     "account_emailconfirmation": ("prune_expired_rows", "base.token_retention_days"),
     # 0178 point 3: a settled proposal lets go of its scan and goes after the operation retention.
@@ -223,6 +224,7 @@ NO_AUDIT_ROW = {"prune_agent_nonces", "prune_sessions", "prune_idempotency_keys"
 FIXED_AGES = {  # table -> (old, fresh): how long ago the row was written, or expired
     "accounts_idempotencyrecord": (timedelta(hours=25), timedelta(hours=23)),
     "django_session": (timedelta(hours=1), -timedelta(hours=1)),
+    "usersessions_usersession": (timedelta(hours=1), -timedelta(hours=1)),
     "agents_agentnonce": (
         timedelta(seconds=protocol.NONCE_RETENTION_SECONDS + 60),
         timedelta(seconds=1),
@@ -336,6 +338,10 @@ SEEDERS = {
         AccountToken, token_hash=uuid.uuid4().hex, user=user(), expires_at=ago(age)
     ),
     "accounts_apitoken": api_token,
+    "usersessions_usersession": lambda age: (
+        one(Session, session_key=(key := uuid.uuid4().hex), session_data="", expire_date=ago(age)),
+        one(apps.get_model("usersessions", "UserSession"), user=user(), session_key=key, ip="::1"),
+    )[1],
     "accounts_trustedbrowser": lambda age: one(
         TrustedBrowser, user=user(), token_hash=uuid.uuid4().hex, label="b", expires_at=ago(age)
     ),

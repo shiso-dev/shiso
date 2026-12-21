@@ -80,6 +80,8 @@ class UserSerializer(ActionSerializer[User]):
                 edit=edit,
                 set_permission=perm,
                 deactivate=action_checks.check_deactivate_person(self.authority, obj),
+                reset_sign_in=action_checks.check_reset_sign_in(self.authority, obj),
+                sign_out_everywhere=action_checks.check_sign_out_everywhere(self.authority, obj),
             )
         if obj.has_usable_password():
             return actions(

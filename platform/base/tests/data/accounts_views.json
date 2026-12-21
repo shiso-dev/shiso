@@ -436,6 +436,30 @@
        "label": "Reactivate",
        "permission": "",
        "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "reset_sign_in",
+       "confirm": "This removes their password and two-step codes and signs them out. They get a new link to set a password.",
+       "destructive": true,
+       "dialog": "",
+       "key": "reset_sign_in",
+       "kind": "menu",
+       "label": "Reset sign-in",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "sign_out_everywhere",
+       "confirm": "Every browser this person is signed in on is signed out. Their password is kept.",
+       "destructive": true,
+       "dialog": "",
+       "key": "sign_out_everywhere",
+       "kind": "menu",
+       "label": "Sign out everywhere",
+       "permission": "",
+       "visible": null
       }
      ],
      "key": "header",
@@ -768,6 +792,8 @@
    "send_invitation",
    "send_invitation_again",
    "deactivate",
+   "reset_sign_in",
+   "sign_out_everywhere",
    "reactivate"
   ],
   "view": "base.view_engine.model_api.UserViewSet",

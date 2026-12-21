@@ -46,6 +46,23 @@ def check_deactivate_person(ctx: AuthorityContext, person: User) -> str | None:
     return None
 
 
+def reset_refusal(person: User, actor_id: int | None) -> str | None:
+    """Why a person's sign-in cannot be reset: only an active person, never yourself."""
+    if not person.is_active or person.is_service_account or person.is_archived:
+        return reasons.RESOURCE_STATE
+    return reasons.SELF_RESET if person.pk == actor_id else None
+
+
+def check_reset_sign_in(ctx: AuthorityContext, person: User) -> str | None:
+    if not ctx.is_administrator:
+        return reasons.ADMINISTRATOR
+    return reset_refusal(person, ctx.user_id)
+
+
+def check_sign_out_everywhere(ctx: AuthorityContext, person: User) -> str | None:
+    return None if ctx.is_administrator else reasons.ADMINISTRATOR
+
+
 def check_reactivate_person(ctx: AuthorityContext, person: User) -> str | None:
     if not ctx.is_administrator:
         return reasons.ADMINISTRATOR

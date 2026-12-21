@@ -88,6 +88,7 @@ class Side:
     saved_filter_id: int = 0
     navigation_entry_id: int = 0
     trusted_browser_id: int = 0
+    user_session_id: int = 0
     server_error_id: str = ""
     grant_ids: list[int] = field(default_factory=list)  # the developer's and the service account's
 

@@ -144,6 +144,14 @@
       <field name="action">person.reactivated</field>
       <field name="detail_keys" eval="['username']"/>
     </record>
+    <record id="audit_auditeventtype_person_sign_in_reset" model="audit.AuditEventType">
+      <field name="action">person.sign_in_reset</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_signed_out_everywhere" model="audit.AuditEventType">
+      <field name="action">person.signed_out_everywhere</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
     <record id="audit_auditeventtype_person_updated" model="audit.AuditEventType">
       <field name="action">person.updated</field>
       <field name="detail_keys" eval="['changed', 'previous_username', 'username']"/>

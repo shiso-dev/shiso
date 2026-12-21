@@ -49,6 +49,18 @@ function outsideSuggestion(value: string, range?: Range) {
 }
 const FIELDS = new Set(["idle_minutes", "max_hours"]);
 const BROWSERS_KEY = ["trusted-browsers"];
+const SESSIONS_KEY = ["own-sessions"];
+interface OwnSession {
+  id: number;
+  label: string;
+  ip: string;
+  created_at: string;
+  last_seen_at: string;
+  current: boolean;
+}
+interface OwnSessions {
+  sessions: OwnSession[];
+}
 
 interface TrustedBrowsers {
   days: number;
@@ -127,6 +139,20 @@ export default function Security() {
   }
   const browsers = useQuery(browsersQuery);
   const queryClient = useQueryClient();
+  const sessions = useQuery({
+    queryKey: SESSIONS_KEY,
+    queryFn: () => readJSON<OwnSessions>("/api/v1/session/sessions"),
+    staleTime: 0,
+  });
+  async function signOut(row: OwnSession) {
+    try {
+      await services.data.write(`/api/v1/session/sessions/${row.id}`, "DELETE");
+      services.notifications.notify(`${row.label} signed out.`);
+      await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
+    } catch (error) {
+      reportError(error);
+    }
+  }
   async function forget(row?: TrustedBrowser) {
     try {
       if (row)
@@ -244,6 +270,63 @@ export default function Security() {
         </section>
       </form>
       <div className={styles.sheet}>
+        <section aria-labelledby="own-sessions">
+          <h2 id="own-sessions">Sessions</h2>
+          {(sessions.data?.sessions ?? []).length === 0 ? (
+            <p className={styles.muted}>No signed-in sessions.</p>
+          ) : (
+            <div
+              className={`${styles.frame} ${layout.stacked}`}
+              role="region"
+              aria-label="Sessions list"
+              tabIndex={0}
+            >
+              <table className={`${styles.table} ${styles.lineTable}`}>
+                <caption className={styles.sr}>Sessions list</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Browser</th>
+                    <th scope="col">Address</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">
+                      <span className={styles.sr}>Sign out</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(sessions.data?.sessions ?? []).map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <span className="phone-label">Browser</span>
+                        {row.label}
+                        {row.current && (
+                          <span className={styles.muted}> This session</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className="phone-label">Address</span>
+                        {row.ip}
+                      </td>
+                      <td>
+                        <span className="phone-label">Last seen</span>
+                        {day(row.last_seen_at)}
+                      </td>
+                      <td>
+                        <Button
+                          className={styles.button}
+                          aria-label={`Sign out ${row.label}`}
+                          onPress={() => void signOut(row)}
+                        >
+                          Sign out
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
         <section aria-labelledby="trusted-browsers">
           <h2 id="trusted-browsers">Trusted browsers</h2>
           {browsers.data && (

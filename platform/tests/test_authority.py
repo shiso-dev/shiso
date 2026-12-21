@@ -16,6 +16,7 @@ from base.accounts.authority import (
     visible_projects,
 )
 from base.accounts.models import Grant
+from base.accounts.own_sessions import OwnSessionsView, OwnSessionView
 from base.accounts.scoping import ScopedViewSet
 from base.accounts.session_api import SessionActivityView, SessionLimitsView
 from base.accounts.trust_views import (
@@ -313,6 +314,8 @@ ALLOWLIST = {
     SessionActivityView: "no data and no input: answers 204 to any signed-in session (0123)",
     ForgetTrustedBrowsersView: "no input: ends only the caller's own trusted browsers (0138)",
     TrustedBrowsersView: "lists only the caller's own trusted browsers, filtered by user (0138)",
+    OwnSessionsView: "lists only the caller's own sessions, filtered by user (SEC-13)",
+    OwnSessionView: "ends only the caller's own session; another person's id is 404 (SEC-13)",
     TrustedBrowserView: (
         "deletes only the caller's own trusted browser; another person's id is 404 (0138)"
     ),
