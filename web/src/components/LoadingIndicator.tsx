@@ -33,7 +33,7 @@ export function useLoading() {
   };
 }
 
-/** A small "Loading…" badge at the top centre, after a short delay; Try again once it is slow. */
+/** A small "Loading…" badge in the bottom right corner, after a short delay; Try again once it is slow. */
 export function LoadingIndicator({
   loading,
 }: {
