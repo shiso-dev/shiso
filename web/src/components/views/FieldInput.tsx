@@ -144,6 +144,8 @@ export function FieldInput({
             {...props}
             placeholder={placeholder}
             type={spec.type}
+            // a record form is never a login: browsers must not fill saved logins into it
+            autoComplete={spec.type === "password" ? "new-password" : "off"}
             value={
               spec.type === "checkbox"
                 ? undefined

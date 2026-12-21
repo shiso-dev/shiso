@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { RecordLink } from "./RecordLink";
 import { fields, object, Status, text, type FieldProps } from "./Fields";
 import styles from "./Views.module.css";
 
@@ -13,12 +13,10 @@ function ResourceLink({
   return resource.host == null ? (
     children
   ) : (
-    <Link
-      to={`/hosts/${text(resource.host)}`}
-      search={{ view: "workspace", child: text(resource.id) }}
-    >
-      {children}
-    </Link>
+    <RecordLink
+      to={`/hosts/${text(resource.host)}?view=workspace&child=${text(resource.id)}`}
+      label={children}
+    />
   );
 }
 function EnvironmentSummary({ value }: FieldProps) {
@@ -37,29 +35,13 @@ function EnvironmentSummary({ value }: FieldProps) {
       <dd>
         {runtime.version ? (
           <>
-            {runtime.id ? (
-              <ResourceLink resource={runtime}>
-                {text(runtime.name)}
-              </ResourceLink>
-            ) : (
-              "Odoo"
-            )}{" "}
-            · {known || "No version yet"}
+            {runtime.id ? text(runtime.name) : "Odoo"} ·{" "}
+            {known || "No version yet"}
           </>
         ) : (
           "Not managed yet"
         )}
       </dd>
-      {runtime.host_name != null && (
-        <>
-          <dt>Host</dt>
-          <dd>
-            <Link to={`/hosts/${text(runtime.host)}`}>
-              {text(runtime.host_name)}
-            </Link>
-          </dd>
-        </>
-      )}
       {databases.length > 0 && (
         <>
           <dt>Databases</dt>
@@ -82,9 +64,10 @@ function EnvironmentSummary({ value }: FieldProps) {
       <dd>
         {operation.id ? (
           <>
-            <Link to={`/operations/${text(operation.id)}`}>
-              {text(operation.summary)}
-            </Link>{" "}
+            <RecordLink
+              to={`/operations/${text(operation.id)}`}
+              label={text(operation.summary)}
+            />{" "}
             <Status value={operation.status} />
           </>
         ) : (

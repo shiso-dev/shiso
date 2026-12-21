@@ -8,3 +8,20 @@
 .levels {
   margin: 0;
 }
+/* The role's level per scope, under the Select: a table as wide as its text, never the full row. */
+.levelTable {
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-block-start: var(--space-2);
+  border-collapse: collapse;
+  font-size: var(--text-13);
+}
+.levelTable th {
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+  text-align: start;
+}
+.levelTable th,
+.levelTable td {
+  padding: var(--space-half) var(--space-3) var(--space-half) 0;
+}

@@ -1508,6 +1508,10 @@
   font-weight: var(--title-weight);
   letter-spacing: var(--tracking-heading);
 }
+/* The title is as wide as its text: its error mark sits just after the input, never over the text. */
+.titleField .fieldEnd {
+  inset-inline-end: calc(-1 * var(--space-6));
+}
 .titleField input::placeholder {
   color: var(--text-muted);
   font-weight: normal;

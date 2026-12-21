@@ -3,9 +3,12 @@ import { render, screen } from "@testing-library/react";
 import { fields } from "./Fields";
 import "./EnvironmentSummary";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: unknown }) => (
-    <a href="/">{children as never}</a>
+// Every record link goes through the shared RecordLink, which carries the breadcrumb trail.
+vi.mock("./RecordLink", () => ({
+  RecordLink: ({ to, label }: { to: string; label: string }) => (
+    <a href={to} data-record-link>
+      {label}
+    </a>
   ),
 }));
 
@@ -28,4 +31,40 @@ it("shows only the known part of the version and edition", () => {
   show({ version: "18.0", edition: "unknown", id: 1, name: "odoo-main" });
   expect(document.body.textContent).toContain("odoo-main · 18.0");
   expect(document.body.textContent).not.toMatch(/unknown|not known/i);
+});
+it("opens the latest operation and the databases through the shared record link", () => {
+  const Summary = fields.get("environment_summary")!;
+  render(
+    <Summary
+      value={{
+        runtime: {
+          version: "18.0",
+          id: 1,
+          name: "odoo-main",
+          host: 5,
+          host_name: "srv",
+        },
+        databases: [{ id: 2, name: "main", host: 5 }],
+        latest_operation: { id: 9, summary: "Backup", status: "succeeded" },
+      }}
+      node={{} as never}
+      record={{ id: 1 }}
+    />,
+  );
+  const links = [...document.querySelectorAll("[data-record-link]")];
+  expect(links.map((a) => a.getAttribute("href"))).toEqual([
+    "/hosts/5?view=workspace&child=2",
+    "/operations/9",
+  ]);
+});
+it("names the server and the runtime once: no Host row, no runtime link (Runs on has it)", () => {
+  show({
+    version: "18.0",
+    id: 1,
+    name: "odoo-main",
+    host: 5,
+    host_name: "srv",
+  });
+  expect(screen.queryByText("Host")).toBeNull();
+  expect(document.querySelector("[data-record-link]")).toBeNull();
 });
