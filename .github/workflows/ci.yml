@@ -134,6 +134,23 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npm run build
         working-directory: web
+      # Django's deployment checks against production-shaped settings (audit F12): an https base URL, one
+      # trusted proxy and real (random, not placeholder) secrets. Any other warning fails the job.
+      - name: manage.py check --deploy
+        if: matrix.shard == 1
+        env:
+          SHISO_BASE_URL: https://shiso.example
+          SHISO_ALLOWED_HOSTS: shiso.example
+          SHISO_TRUSTED_PROXY_COUNT: "1"
+        run: |
+          fernet() { openssl rand -base64 32 | tr '+/' '-_'; }
+          export SHISO_SECRET_KEY="$(openssl rand -hex 40)" SHISO_DB_PASSWORD="$(openssl rand -hex 16)"
+          export SHISO_MFA_ENCRYPTION_KEY="$(fernet)" SHISO_VAULT_KEYS="$(fernet)" SHISO_IDEMPOTENCY_KEYS="$(fernet)"
+          # Ignored: W005 and W021 (HSTS includeSubDomains and preload would bind the partner's whole
+          # domain, which SHISO does not own); W008 (the HTTPS redirect is the reverse proxy's job).
+          set -o pipefail
+          uv run python platform/manage.py check --deploy 2>&1 | tee deploy-check.txt
+          ! grep -E "\([a-z_]+\.[EW][0-9]+\)" deploy-check.txt | grep -vE "W005|W008|W021"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright

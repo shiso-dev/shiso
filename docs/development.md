@@ -44,7 +44,9 @@ Every unhandled 500 is recorded with a random error ID (decision 0132). `shiso_a
 
 Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.
 
-`/readyz` checks the platform database, applied migrations and Temporal. It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
+`/readyz` checks the platform database, applied migrations (not Temporal: the web tier only writes to the outbox). It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
+
+Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a reverse proxy; set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and `SHISO_DB_POOL_MAX_SIZE` (see `.env.example`).
 
 Tests and checks (they need the compose PostgreSQL and Temporal services running):
 

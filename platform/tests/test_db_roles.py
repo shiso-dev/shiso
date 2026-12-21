@@ -103,3 +103,15 @@ def test_migration_check_fails_when_a_model_changes_without_a_migration(tmp_path
     )
     assert proc.returncode != 0
     assert "Create model Thing" in proc.stdout
+
+
+def test_runtime_role_has_query_and_idle_transaction_limits(app_conn):
+    # DAT-6 (re-run deploy/dev/postgres-init/02-shiso-roles.sh on an existing server)
+    assert app_conn.execute("SHOW statement_timeout").fetchone() == ("30s",)
+    assert app_conn.execute("SHOW idle_in_transaction_session_timeout").fetchone() == ("1min",)
+
+
+def test_migrate_role_has_a_lock_timeout_but_no_query_limit(migrate_conn):
+    # DAT-16: a migration waits at most 5 s for a lock, but may run long
+    assert migrate_conn.execute("SHOW lock_timeout").fetchone() == ("5s",)
+    assert migrate_conn.execute("SHOW statement_timeout").fetchone() == ("0",)

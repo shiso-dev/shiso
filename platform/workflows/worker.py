@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import connections
 from temporalio.client import (
     Client,
     Schedule,
@@ -108,6 +109,11 @@ async def reconcile_schedules(client: Client) -> None:
 
 async def serve() -> None:
     """Poll until SIGTERM/SIGINT, then let running activities finish (up to GRACEFUL_SHUTDOWN)."""
+    # A polling activity keeps its connection while it sleeps, so every slot may hold one: the pool
+    # must reach slots + 1, whatever SHISO_DB_POOL_MAX_SIZE says (it is read at the first query).
+    pool = connections["default"].settings_dict["OPTIONS"].get("pool")
+    if isinstance(pool, dict):
+        pool["max_size"] = max(pool["max_size"], settings.SHISO_WORKER_ACTIVITY_SLOTS + 1)
     client = await asyncio.wait_for(
         Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
         CONNECT_TIMEOUT,

@@ -48,6 +48,13 @@ def _env_int(name: str, default: int) -> int:
         raise ImproperlyConfigured(f"Environment variable {name} must be an integer") from None
 
 
+def _env_min_int(name: str, default: int, minimum: int) -> int:
+    value = _env_int(name, default)
+    if value < minimum:
+        raise ImproperlyConfigured(f"Environment variable {name} must be at least {minimum}")
+    return value
+
+
 def _env_range(name: str, default: tuple[int, int]) -> tuple[int, int]:
     value = _env(name, f"{default[0]}-{default[1]}")
     try:
@@ -78,7 +85,20 @@ DATABASES = {
         "NAME": _env("SHISO_DB_NAME"),
         "USER": _env("SHISO_DB_USER"),
         "PASSWORD": _env("SHISO_DB_PASSWORD"),
-        "OPTIONS": {"connect_timeout": 2},  # readiness must answer fast when PostgreSQL is down
+        # connect_timeout and the pool's timeout: readiness must answer fast when PostgreSQL is down
+        # (the pool alone would wait 30 s). The pool is Django's own (it cannot be combined with
+        # CONN_MAX_AGE, which stays 0). Every SHISO process (web, worker, prune worker, dispatcher)
+        # holds up to SHISO_DB_POOL_MAX_SIZE connections: all of them x that value, plus Temporal's
+        # own, < max_connections. The main worker raises its own pool to SHISO_WORKER_ACTIVITY_SLOTS
+        # + 1 when this value is lower (workflows/worker.py), so count it as that many.
+        "OPTIONS": {
+            "connect_timeout": 2,
+            "pool": {
+                "min_size": 1,
+                "max_size": _env_min_int("SHISO_DB_POOL_MAX_SIZE", 10, 1),
+                "timeout": 2,
+            },
+        },
     }
 }
 
@@ -86,8 +106,16 @@ TEMPORAL_ADDRESS = _env("SHISO_TEMPORAL_ADDRESS")
 TEMPORAL_NAMESPACE = _env("SHISO_TEMPORAL_NAMESPACE", "default")
 
 SHISO_BASE_URL = _env("SHISO_BASE_URL", "http://localhost:8000").rstrip("/")
+# Proxies in front of SHISO that append to X-Forwarded-For. allauth's rate limits then count the
+# real client address and ignore entries a client forged. 0 trusts no header.
+ALLAUTH_TRUSTED_PROXY_COUNT = _env_min_int("SHISO_TRUSTED_PROXY_COUNT", 0, 0)
 # Cookies are Secure only when the public URL is https, so plain-http dev still works.
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SHISO_BASE_URL.startswith("https://")
+if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminating proxy
+    CSRF_TRUSTED_ORIGINS = [SHISO_BASE_URL]
+    SECURE_HSTS_SECONDS = 31536000
+    if ALLAUTH_TRUSTED_PROXY_COUNT > 0:  # trust the scheme header only when a proxy is declared
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Core modules come from platform/, add-ons from the folders in SHISO_ADDONS_PATH (os.pathsep
 # separated; empty by default). An add-on loads only when its `Module` row in the database says

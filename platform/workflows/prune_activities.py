@@ -36,6 +36,8 @@ def _execute(command: str, env: dict[str, str]) -> str:
     """Run `manage.py <command>` with `env`; no secret goes on the command line. Returns its last
     line; a non-zero exit raises a non-retryable error."""
     argv = [sys.executable, str(MANAGE), command]
+    # A backlog may need more than the runtime role's 30 s statement limit; PGOPTIONS overrides it.
+    env = env | {"PGOPTIONS": "-c statement_timeout=0"}
     try:
         done = subprocess.run(
             argv, env=env, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
