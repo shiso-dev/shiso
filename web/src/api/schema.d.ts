@@ -1320,11 +1320,14 @@ export interface components {
             type: components["schemas"]["ActionTypeEnum"];
             model?: string;
             views?: string[];
+            creates?: boolean;
+            create_label?: string;
             tag?: string;
             parameters: {
                 [key: string]: string;
             };
             child_routes?: string[];
+            child_lists?: components["schemas"]["ChildList"][];
         };
         /**
          * @description * `window` - window
@@ -1452,6 +1455,7 @@ export interface components {
             kind: components["schemas"]["AttentionKindEnum"];
             id: string;
             label: string;
+            readonly status: string;
             /** Format: date-time */
             raised_at: string;
             route: string;
@@ -1515,6 +1519,13 @@ export interface components {
         ChangeRow: {
             /** Effect */
             change: string;
+        };
+        ChildList: {
+            route: string;
+            label: string;
+            creates: boolean;
+            create_label: string;
+            nested: boolean;
         };
         Client: {
             readonly id: number;
@@ -3444,6 +3455,7 @@ export interface operations {
                 cursor?: string;
                 ordering?: "urgency";
                 page_size?: number;
+                search?: string;
             };
             header?: never;
             path?: never;

@@ -9,6 +9,7 @@ import Attention from "./Attention";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useLocation: () => ({ pathname: "/attention", searchStr: "", state: {} }),
   Link: ({
     to,
     children,
@@ -32,6 +33,7 @@ const ROW = {
   kind: "open_incident",
   id: "9",
   label: "Service down on A1 production",
+  status: "Open incident",
   raised_at: "2026-12-20T10:00:00Z",
   route: "/incidents/9",
 };
@@ -70,4 +72,17 @@ it("labels an open incident and its row opens the incident", async () => {
   expect(navigate).toHaveBeenCalledWith(
     expect.objectContaining({ to: "/incidents/9" }),
   );
+});
+
+it("has the list search bar, and a search goes into the address", async () => {
+  show();
+  await screen.findByText("Open incident");
+  await userEvent.type(
+    screen.getByRole("combobox", { name: "Search this list" }),
+    "down{Enter}",
+  );
+  const { search } = navigate.mock.calls.at(-1)![0] as {
+    search: () => Record<string, string>;
+  };
+  expect(search()).toEqual({ search: "down" });
 });

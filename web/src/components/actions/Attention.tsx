@@ -1,34 +1,23 @@
 import {
+  keepPreviousData,
   queryOptions,
   useQuery,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { usePageLocation } from "../../lib/use-page-location";
 import { useServices, pollInterval, type Services } from "../../lib/services";
 import { usePrefetch } from "../../lib/prefetch";
 import { refetching } from "../../lib/background";
 import { useOpenAction } from "../../lib/open-action";
 import { ListView } from "../views/ListView";
-import { ListPager } from "../views/ListPager";
+import { ListToolbar } from "../views/ListToolbar";
 import { RequestState } from "../views/RequestState";
 import { useState } from "react";
 import type { ListPage } from "../../lib/view-types";
 import styles from "../views/Views.module.css";
 import { fields, FieldValue, Status, type FieldProps } from "../views/Fields";
 
-const labels: Record<string, string> = {
-  waiting_for_approval: "Waiting for approval",
-  failed_operation: "Failed",
-  operation_needs_attention: "Needs attention",
-  rejected_operation: "Rejected",
-  offline_host: "Offline",
-  stale_environment: "Out of date",
-  unknown_environment: "Not checked yet",
-  open_proposal: "Suggested change",
-  unassigned_database: "Not adopted",
-  needs_separation: "Needs separation",
-  same_project_not_approved: "Same project and host, not approved",
-  open_incident: "Open incident",
-};
 function AttentionState({ record }: FieldProps) {
   const kind = String(record.kind);
   const freshness = (
@@ -50,7 +39,7 @@ function AttentionState({ record }: FieldProps) {
       record={{ ...record, observation: { freshness } }}
     />
   ) : (
-    <Status value={labels[kind] ?? "Needs attention"} />
+    <Status value={String(record.status ?? "Needs attention")} />
   );
 }
 fields.add("attention_state", AttentionState);
@@ -60,6 +49,8 @@ function attentionQuery({ data }: Pick<Services, "data">, address: string) {
   return queryOptions({
     queryKey: ["attention", address],
     queryFn: (context) => data.read<ListPage>(address, refetching(context)),
+    // A new search keeps the rows on view until its own arrive.
+    placeholderData: keepPreviousData,
     refetchInterval: () => pollInterval("overview"),
   });
 }
@@ -73,24 +64,21 @@ export default function Attention() {
   const services = useServices();
   const prefetch = usePrefetch();
   const open = useOpenAction();
-  const [address, setAddress] = useState(FIRST_PAGE);
-  const [start, setStart] = useState(0);
+  const location = usePageLocation();
+  const navigate = useNavigate();
+  // The same bar as every list: the search and the page size live in the address.
+  const params = new URLSearchParams(location.searchStr);
+  const [stepped, setStepped] = useState({ key: "", address: "", start: 0 });
+  const here = stepped.key === params.toString();
+  const address =
+    (here && stepped.address) ||
+    FIRST_PAGE +
+      ["search", "page_size"]
+        .filter((key) => params.get(key))
+        .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
+        .join("");
+  const start = here ? stepped.start : 0;
   const page = useQuery(attentionQuery(services, address));
-  const pager = page.data && (
-    <div className={styles.toolbar}>
-      <ListPager
-        page={page.data}
-        start={start}
-        size={services.startData.page_size}
-        label="Attention pages"
-        step={(link, at) => {
-          const url = new URL(link, window.location.origin);
-          setAddress(url.pathname + url.search);
-          setStart(at);
-        }}
-      />
-    </div>
-  );
   return (
     <section>
       <p id="attention-order" className={styles.sr}>
@@ -98,8 +86,38 @@ export default function Attention() {
         approval, out-of-date data and found items. Oldest first within each
         group.
       </p>
+      <ListToolbar
+        label="Attention"
+        filters={[]}
+        params={params}
+        page={page.data}
+        start={start}
+        change={(values) => {
+          const next = new URLSearchParams(params);
+          for (const [key, value] of Object.entries(values)) {
+            if (value) next.set(key, value);
+            else next.delete(key);
+          }
+          void navigate({
+            to: location.pathname,
+            search: () => Object.fromEntries(next),
+            state: {
+              ...location.state,
+              navigationKind: "menu",
+              pointer: false,
+            },
+          });
+        }}
+        step={(link, at) => {
+          const url = new URL(link, window.location.origin);
+          setStepped({
+            key: params.toString(),
+            address: url.pathname + url.search,
+            start: at,
+          });
+        }}
+      />
       <div className={styles.card}>
-        {pager}
         {page.data ? (
           <ListView
             routeField="route"
@@ -139,6 +157,7 @@ export default function Attention() {
               ...row,
               id: `${row.kind}:${row.id}`,
             }))}
+            filtered={params.has("search")}
             route=""
             ordering=""
             sort={() => {}}

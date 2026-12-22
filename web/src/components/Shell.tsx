@@ -6,6 +6,7 @@ import { useServices, pollInterval } from "../lib/services";
 import {
   OUTSIDE_THE_MENUS,
   SETTINGS_GROUP,
+  showsList,
   type Crumb,
 } from "../lib/navigation";
 import styles from "./Shell.module.css";
@@ -86,13 +87,34 @@ function ShellFrame() {
   const direct = items.find((item) => within(item.route));
   const current =
     direct ?? items.find((item) => item.action.child_routes?.some(within));
+  // A list reached through a menu item without a menu item of its own (Clients, Environments):
+  // the menu declares its title and trail, so its first frame is the final one.
+  const child = current?.action.child_lists?.find(
+    (list) => list.route === location.pathname,
+  );
+  // A record's New is on the control panel's first row: its place is kept from the first frame.
+  const recordCreates = items.some(
+    (item) =>
+      (within(item.route) && item.action.creates) ||
+      item.action.child_lists?.some(
+        (list) => within(list.route) && list.creates,
+      ),
+  );
   const defaultTrail: Crumb[] = current
     ? [{ label: current.label, href: current.route }]
     : (OUTSIDE_THE_MENUS[location.pathname] ?? []);
+  if (current && child)
+    defaultTrail.splice(
+      0,
+      1,
+      ...(child.nested ? [{ label: current.label, href: current.route }] : []),
+      { label: child.label, href: child.route },
+    );
   // The owner of a child list is known from the menu, so its crumb is there while the page loads
   // and the title does not move when the page's own data arrives (feature 1).
   if (
     current &&
+    !child &&
     ((!direct && location.pathname !== current.route) ||
       (location.pathname !== current.route && within(current.route)))
   )
@@ -101,6 +123,31 @@ function ShellFrame() {
       href: location.href,
     });
   const trail = location.state.breadcrumbs ?? defaultTrail;
+  // A menu page's own address is a list: its title, and New's place when its model offers New,
+  // are known now, so the first frame is already the final one.
+  const listing = child
+    ? {
+        title: child.label,
+        creates: child.creates,
+        newLabel: child.creates ? child.create_label : undefined,
+        list: true,
+      }
+    : trail.length === 1 && current && location.pathname === current.route
+      ? {
+          title: tabs.some((tab) => tab.key === current.key)
+            ? "Settings"
+            : current.label,
+          creates: current.action.creates ?? false,
+          newLabel: current.action.creates
+            ? current.action.create_label
+            : undefined,
+          list: showsList(current),
+        }
+      : undefined;
+  const inSettings = Boolean(
+    current && tabs.some((tab) => tab.key === current.key) && !child,
+  );
+  const heading = listing?.title ?? null;
   const menuItems = (entries: typeof items) =>
     entries.map((item) => ({
       key: item.key,
@@ -135,10 +182,15 @@ function ShellFrame() {
       {item.icon && <Icon name={item.icon} />}
       {item.label}
       {item.action?.tag === "attention" &&
-        attention.data &&
-        attention.data.count > 0 && (
-          <span className={styles.count}>{attention.data.count}</span>
-        )}
+        (attention.data ? (
+          attention.data.count > 0 && (
+            <span className={styles.count}>{attention.data.count}</span>
+          )
+        ) : (
+          <span className={styles.count} data-pending="" aria-hidden="true">
+            00
+          </span>
+        ))}
     </Link>
   );
   return (
@@ -283,7 +335,14 @@ function ShellFrame() {
       </header>
       <ConnectionBanner />
       <main id="main" className={styles.content} tabIndex={-1}>
-        <PageFrame trail={trail}>
+        <PageFrame
+          trail={trail}
+          heading={heading}
+          creates={listing?.creates ?? recordCreates}
+          newLabel={listing?.newLabel}
+          ghostBar={listing?.list ?? false}
+          barRow={!inSettings}
+        >
           {/* The page being replaced is what is busy (0175), inside the main landmark. */}
           <div
             className={styles.pageBody}

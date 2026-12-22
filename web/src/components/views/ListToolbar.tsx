@@ -7,6 +7,8 @@ import styles from "./Views.module.css";
 import { useShortcut } from "../../lib/shortcuts";
 import { useServices } from "../../lib/services";
 import { arrivedByReturn } from "../../lib/navigation";
+import { createPortal } from "react-dom";
+import { useRecordFrameHost } from "../PageFrame";
 
 const SearchPanel = lazy(() => import("./SearchPanel"));
 interface Props {
@@ -43,6 +45,7 @@ export function ListToolbar({
   viewChoice,
 }: Props) {
   const { startData } = useServices();
+  const host = useRecordFrameHost("bar");
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [search, setSearch] = useState(params.get("search") ?? "");
@@ -52,8 +55,8 @@ export function ListToolbar({
   useEffect(() => {
     if (arrivedByReturn(window.history.state?.navigationKind))
       input.current?.focus({ preventScroll: true });
-    // only when the page first shows
-  }, []);
+    // when the page first shows, and again if the bar moves into the control panel's row
+  }, [host]);
   // The one focus return for every way the panel closes: a second, earlier one would fire after
   // the person (or a test) has already moved focus on.
   useEffect(() => {
@@ -242,6 +245,6 @@ export function ListToolbar({
       {viewChoice}
     </div>
   );
-  // The search, pager and view switch sit inside the list card (the mock, 4 November).
-  return bar;
+  // The search, pager and view switch sit in the control panel's second row, on the page.
+  return host ? createPortal(bar, host) : bar;
 }

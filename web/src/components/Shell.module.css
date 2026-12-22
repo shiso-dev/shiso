@@ -119,11 +119,17 @@
   box-shadow: inset 0 0 0 var(--line-width) var(--border);
 }
 .count {
+  min-inline-size: var(--count-width);
+  text-align: center;
   padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--status-warning-bg);
   color: var(--status-warning-text);
   font-size: var(--text-12);
+}
+/* Before the count is read, its place is kept, so the menu does not move when it arrives. */
+.count[data-pending] {
+  visibility: hidden;
 }
 .search {
   position: relative;
@@ -219,6 +225,9 @@
   margin-block-end: var(--space-4);
   min-inline-size: 0;
 }
+.controlPanel[data-single-row] {
+  min-block-size: var(--control-height);
+}
 .panelTop,
 .panelBottom {
   display: flex;
@@ -231,7 +240,7 @@
 .panelBottom > * {
   flex: none;
 }
-.panelTop > div:empty,
+.panelTop > div:empty:not([data-new]),
 .panelBottom > div:empty {
   display: none;
 }
@@ -258,18 +267,21 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-/* Two lines exactly as tall as the New button: parent crumbs above, the record name below. */
+/* One line: the earlier steps as links, then the record's name and the gear. */
 .crumbs {
-  display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-template-columns: minmax(0, auto) auto;
-  column-gap: var(--space-2);
+  display: flex;
+  align-items: center;
   block-size: var(--control-height);
+  gap: var(--space-2);
   line-height: var(--line-height-compact);
+  font-size: var(--text-14);
   min-inline-size: 0;
 }
+.crumbs > svg {
+  flex: none;
+  color: var(--text-faint);
+}
 .parents {
-  grid-column: 1;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -297,27 +309,28 @@
   white-space: nowrap;
   max-inline-size: var(--breadcrumb-width);
 }
-/* The gear sits beside the two lines, not under a crumb: its tap box would overlap the small
-   crumb link and fail the 24px target-size rule. */
+.crumbs .parents {
+  font-size: var(--text-14);
+}
 .current {
-  display: contents;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--space-6);
   font-size: var(--text-14);
   font-weight: var(--weight-semibold);
 }
 .current [aria-current] {
-  grid-column: 1;
-  grid-row: 2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-inline-size: var(--breadcrumb-width);
 }
 .crumbActions {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  align-self: center;
+  display: flex;
+  align-items: center;
 }
-/* The gear keeps its tap size and overflows the two lines evenly. */
 .current button {
   flex: none;
   min-inline-size: var(--space-6);
@@ -338,15 +351,55 @@
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
-  min-block-size: calc(2 * var(--control-height) + var(--space-2));
+  min-block-size: var(--control-height);
 }
-/* The New button keeps its place on a list without one, so the title starts at the same x. */
+/* A list's second row, under its title row: the search, pager and view switch, on the page.
+   Until they arrive it holds the search box's own shape, so nothing moves when they do. */
+/* The first load's empty list card: the shape the rows arrive into. */
+.firstCard {
+  min-block-size: var(--row-height);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.panelBar {
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+}
+.panelBar[data-ghost]:empty::before {
+  content: "";
+  display: block;
+  block-size: var(--control-height);
+  border-radius: var(--button-radius);
+  background: var(--control-ground, var(--surface));
+  box-shadow: 0 0 0 var(--line-width) var(--border);
+}
+/* A model that offers New keeps its place, shown or hidden, so the title starts at the same x
+   on every list of such a model; a page that never has New starts at the page edge. */
 .titleButtons {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex: none;
-  min-inline-size: var(--create-slot);
+}
+.titleButtons:not([data-new]):empty {
+  display: none;
+}
+/* Until the button arrives, an invisible one of the same wording holds its width. */
+.titleButtons[data-new]:empty::before,
+.recordCreate[data-new]:empty::before {
+  content: attr(data-new);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  block-size: var(--control-height);
+  min-inline-size: var(--button-min-width);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  visibility: hidden;
 }
 /* Search, pager and view switch share the title row; below the basis they wrap to a line. */
 .crumbTitle {
@@ -465,12 +518,6 @@
   }
   .content {
     padding-block: var(--space-4);
-  }
-  .crumbs {
-    block-size: auto;
-    min-block-size: var(--control-height);
-    grid-template-rows: auto auto;
-    line-height: var(--line-height);
   }
   .parents a {
     line-height: var(--space-6);

@@ -17,6 +17,11 @@ declare module "@tanstack/history" {
   }
 }
 
+/** A menu item whose page is a list: a model's window, or Attention (a client action that lists). */
+export const showsList = (item: {
+  action: { type: string; tag?: string };
+}): boolean => item.action.type === "window" || item.action.tag === "attention";
+
 /** Pages that are in no menu keep a way back (the walk forbids a dead end). */
 export const OUTSIDE_THE_MENUS: Record<string, Crumb[]> = {
   "/design/components": [

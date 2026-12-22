@@ -11,6 +11,10 @@
   border-block-end: 0;
   box-shadow: inset 0 calc(-1 * var(--line-width)) 0 var(--border);
 }
+/* The section's list bar, below the tabs, as it is below the title on every other list. */
+.listBar:not(:empty) {
+  margin-block-end: var(--space-4);
+}
 .tabs > [aria-selected="true"]::after {
   inset-block-end: 0;
 }

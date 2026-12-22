@@ -43,6 +43,22 @@ KINDS = (
 )
 
 
+# The wording of each kind in the Status column; the search box matches it too.
+STATUS = {
+    "waiting_for_approval": "Waiting for approval",
+    "failed_operation": "Failed",
+    "operation_needs_attention": "Needs attention",
+    "rejected_operation": "Rejected",
+    "offline_host": "Offline",
+    "stale_environment": "Out of date",
+    "unknown_environment": "Not checked yet",
+    "open_proposal": "Suggested change",
+    "unassigned_database": "Not adopted",
+    "needs_separation": "Needs separation",
+    "same_project_not_approved": "Same project and host, not approved",
+    "open_incident": "Open incident",
+}
+
 _URGENT = {
     "failed_operation",
     "rejected_operation",
@@ -284,8 +300,12 @@ class AttentionSerializer(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=KINDS)
     id = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
+    status = serializers.SerializerMethodField()
     raised_at = serializers.DateTimeField()
     route = serializers.CharField()
+
+    def get_status(self, row: dict[str, Any]) -> str:
+        return STATUS[row["kind"]]
 
 
 class AttentionPagination(ListPagination):
@@ -340,6 +360,7 @@ class AttentionView(APIView):
             OpenApiParameter("cursor", str),
             OpenApiParameter("page_size", {"type": "integer", "minimum": 1, "maximum": 100}),
             OpenApiParameter("client", int),
+            OpenApiParameter("search", str),
             OpenApiParameter("ordering", str, enum=["urgency"]),
         ],
         responses=inline_serializer(
@@ -362,6 +383,12 @@ class AttentionView(APIView):
             except ValueError:
                 raise ValidationError({"client": "Must be an integer."}) from None
             rows = [row for row in rows if client in row["clients"]]
+        if needle := request.query_params.get("search", "").strip().lower():
+            rows = [
+                row
+                for row in rows
+                if needle in row["label"].lower() or needle in STATUS[row["kind"]].lower()
+            ]
         paginator = AttentionPagination()
         page = paginator.paginate_queryset(rows, request, self)
         return paginator.get_paginated_response(AttentionSerializer(page, many=True).data)

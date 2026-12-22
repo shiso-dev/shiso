@@ -41,6 +41,13 @@
                             "minimum": 1,
                             "maximum": 100
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "tags": [
@@ -7226,6 +7233,12 @@
                             "type": "string"
                         }
                     },
+                    "creates": {
+                        "type": "boolean"
+                    },
+                    "create_label": {
+                        "type": "string"
+                    },
                     "tag": {
                         "type": "string"
                     },
@@ -7239,6 +7252,12 @@
                         "type": "array",
                         "items": {
                             "type": "string"
+                        }
+                    },
+                    "child_lists": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChildList"
                         }
                     }
                 },
@@ -7680,6 +7699,10 @@
                     "label": {
                         "type": "string"
                     },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "raised_at": {
                         "type": "string",
                         "format": "date-time"
@@ -7693,7 +7716,8 @@
                     "kind",
                     "label",
                     "raised_at",
-                    "route"
+                    "route",
+                    "status"
                 ]
             },
             "AttentionKindEnum": {
@@ -7906,6 +7930,33 @@
                 },
                 "required": [
                     "change"
+                ]
+            },
+            "ChildList": {
+                "type": "object",
+                "properties": {
+                    "route": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "creates": {
+                        "type": "boolean"
+                    },
+                    "create_label": {
+                        "type": "string"
+                    },
+                    "nested": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "create_label",
+                    "creates",
+                    "label",
+                    "nested",
+                    "route"
                 ]
             },
             "Client": {

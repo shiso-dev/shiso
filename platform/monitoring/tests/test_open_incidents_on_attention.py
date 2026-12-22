@@ -193,3 +193,14 @@ def test_paging_with_incidents_mixed_in_is_stable_and_complete(world):
         walked += [(row["kind"], row["id"]) for row in page["results"]]
         address = page["next"]
     assert walked == full and len(set(walked)) == len(walked)
+
+
+def test_the_search_matches_the_item_name_and_the_status_wording(world):
+    make_incident(environment=world.envs["A1-stg"], subject="Billing down")
+    make_incident(environment=world.envs["A2-stg"], subject="Mail down")
+    boss = make_admin("boss")
+    assert [row["label"] for row in rows(boss, "&search=billing")] == ["Billing down"]
+    by_status = rows(boss, "&search=OPEN INCIDENT")
+    assert {row["label"] for row in by_status} == {"Billing down", "Mail down"}
+    assert {row["status"] for row in by_status} == {"Open incident"}
+    assert rows(boss, "&search=no-such-item") == []

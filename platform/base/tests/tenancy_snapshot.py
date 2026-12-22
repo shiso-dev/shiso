@@ -70,11 +70,23 @@ ADDED_MENU_ITEMS = {  # after the snapshot
 
 
 def without_icons(apps: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The menu as the snapshots knew it, before menu items carried an icon."""
+    """The menu as the snapshots knew it, before menu items carried an icon and a window
+    action said whether its model offers New (`creates`, `create_label`, `child_lists`)."""
+
+    def action(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            k: v
+            for k, v in item["action"].items()
+            if k not in ("creates", "create_label", "child_lists")
+        }
+
     return [
         {
             **{k: v for k, v in app.items() if k != "icon"},
-            "items": [{k: v for k, v in i.items() if k != "icon"} for i in app["items"]],
+            "items": [
+                {k: (action(i) if k == "action" else v) for k, v in i.items() if k != "icon"}
+                for i in app["items"]
+            ],
         }
         for app in apps
     ]

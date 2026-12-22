@@ -7,6 +7,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { Shell } from "./components/Shell";
+import { FirstFrame } from "./components/FirstFrame";
 import { NotFound } from "./components/NotFound";
 import { RouteError } from "./components/ErrorBoundary";
 import { PREFETCH_INTENT_MS } from "./lib/limits";
@@ -151,11 +152,11 @@ export function makeRouter(history?: RouterHistory) {
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
     defaultErrorComponent: RouteError,
-    // Decision 0175: only the first load shows a (blank) pending page, so the app frame appears at
+    // Decision 0175: only the first load shows a pending page, so the app frame appears at
     // once. Once the first page is in, a load keeps the current screen: the shell's indicator
     // speaks for it.
     defaultPendingMs: 0,
-    defaultPendingComponent: () => null,
+    defaultPendingComponent: FirstFrame,
   });
   const stopFirstLoad = router.subscribe("onResolved", () => {
     router.update({ defaultPendingMs: Infinity });

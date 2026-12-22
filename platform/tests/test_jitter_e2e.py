@@ -35,13 +35,16 @@ def open_page(page: Page, live_server, ui_world, route: str) -> None:
     settled(page)
 
 
-def test_the_title_starts_at_the_same_x_on_a_list_with_new_and_one_without(
+def test_the_title_starts_at_the_same_x_whether_or_not_the_person_may_use_new(
     page, live_server, ui_world
 ):
+    # A model that declares New keeps its place when the role cannot create (JITFIX-2: Operations
+    # declares none, since its form has nothing to fill, so its title starts at the page edge).
     open_page(page, live_server, ui_world, "/projects?view=list")
     assert page.get_by_role("button", name=re.compile("^New")).count() >= 1
     with_new = box(page, "main h1")
-    page.goto(f"{live_server.url}/operations?view=list")
+    authenticate(page, live_server, ui_world["users"]["functional_consultant"])
+    page.goto(f"{live_server.url}/projects?view=list")
     settled(page)
     assert page.get_by_role("button", name=re.compile("^New")).count() == 0
     assert box(page, "main h1")[0] == with_new[0]

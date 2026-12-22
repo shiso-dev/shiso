@@ -13,6 +13,26 @@ from rest_framework.request import Request
 from base.accounts.scoping import authority_of
 
 
+def offers_new(declaration: Any) -> bool:
+    """The list shows New, whoever may use it (the page keeps its place): the API creates and the
+    form has an input to fill. Operations are requested from an environment or a host, so their
+    form has none and their list has no New, though the API can create one."""
+    from base.view_engine.declarations import Input, walk
+
+    api = getattr(getattr(declaration, "view", None), "api", None)
+    return bool(
+        api
+        and api.creates
+        and not api.read_only
+        and any(isinstance(node, Input) for node in walk(declaration.form))
+    )
+
+
+def new_label(declaration: Any) -> str:
+    """The list's primary button, as the list page words it."""
+    return declaration.create_label or f"New {declaration.form.label.lower()}"
+
+
 @dataclass(frozen=True)
 class Item:
     key: str
@@ -38,20 +58,40 @@ class Item:
         declarations_ = declarations()
         declaration = next((d for d in declarations_.values() if d.route == self.route), None)
         workspace = declaration.workspace if declaration else None
+        routes = [
+            *([declarations_[workspace.model].route] if workspace else []),
+            *self.child_routes,
+        ]
         return {
             "type": "window",
             "model": declaration.model if declaration else self.model,
             "views": list(declaration.view_mode) if declaration else ["list", "form"],
+            "creates": offers_new(declaration),
+            **({"create_label": new_label(declaration)} if offers_new(declaration) else {}),
             "parameters": dict(self.parameters),
             # Lists that open inside this item's workspace belong to this menu item.
+            **({"child_routes": routes} if routes else {}),
+            # What their first frame needs before any data arrives: the title, New's place.
             **(
                 {
-                    "child_routes": [
-                        *([declarations_[workspace.model].route] if workspace else []),
-                        *self.child_routes,
+                    "child_lists": [
+                        {
+                            "route": d.route,
+                            "label": d.label,
+                            "creates": offers_new(d),
+                            "create_label": new_label(d) if offers_new(d) else "",
+                            # Opens inside this item's workspace: its title has the item above it.
+                            "nested": bool(
+                                workspace and d.route == declarations_[workspace.model].route
+                            ),
+                        }
+                        for route in routes
+                        if (
+                            d := next((d for d in declarations_.values() if d.route == route), None)
+                        )
                     ]
                 }
-                if workspace or self.child_routes
+                if routes
                 else {}
             ),
         }

@@ -100,40 +100,136 @@ export function ListView({
     });
     setLastWidth((previous) => Math.max(previous, natural));
   }, [rows, columns.length, columns.at(-1)?.key]);
-  // The first paint is already the final layout: the columns share the width by weight here,
-  // before paint, so the table does not wait for the resize observer to lay itself out again.
+  // Nothing is cut off: each column is at least as wide as its own heading and its widest
+  // visible value, up to the column maximum. Where the minimums do not fit the card the list
+  // scrolls sideways, as Odoo's does, rather than cut a value.
+  const [heads, setHeads] = useState<Map<string, number>>(new Map());
   useLayoutEffect(() => {
-    if (widths.size || !columns.length) return;
+    const measure = () => {
+      const next = new Map<string, number>();
+      const padding = new Map<string, number>();
+      // The text is measured, not the box the column gave it: titles and cells are blocks.
+      const grow = (element: HTMLElement | null, owner: HTMLElement | null) => {
+        const key = owner?.dataset.column;
+        if (!element || !owner || !key) return;
+        if (!padding.has(key)) {
+          const style = getComputedStyle(owner);
+          padding.set(
+            key,
+            parseFloat(style.paddingInlineStart) +
+              parseFloat(style.paddingInlineEnd),
+          );
+        }
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        // jsdom ranges have no layout; there the column keeps its stylesheet width.
+        if (typeof text.getBoundingClientRect !== "function") return;
+        next.set(
+          key,
+          Math.max(
+            next.get(key) ?? 0,
+            Math.ceil(text.getBoundingClientRect().width + padding.get(key)!),
+          ),
+        );
+      };
+      frame.current
+        ?.querySelectorAll<HTMLElement>("thead th")
+        .forEach((th) =>
+          grow(th.querySelector<HTMLElement>("." + styles.columnTitle), th),
+        );
+      frame.current
+        ?.querySelectorAll<HTMLElement>("tbody td[data-column]")
+        .forEach((td) =>
+          grow(td.querySelector<HTMLElement>("." + styles.cell), td),
+        );
+      setHeads((previous) =>
+        previous.size === next.size &&
+        [...next].every(([key, width]) => previous.get(key) === width)
+          ? previous
+          : next,
+      );
+    };
+    measure();
+  }, [columns, rows]);
+  // The first paint is already the final layout: the columns share the card's width by weight
+  // here, before paint, and again whenever that width changes (a scrollbar appears, the window
+  // resizes), until the person drags a column edge. Each column keeps its own minimum and
+  // maximum, and the last one takes what is left, so the table always fills the card.
+  const manual = useRef(false);
+  const fit = () => {
     const fixed =
       sizes["--space-12"] * ((selection ? 1 : 0) + (columnControl ? 1 : 0));
     const available = (frame.current?.clientWidth ?? 0) - fixed;
-    if (available <= 0) return;
-    const total = columns.reduce((sum, col) => sum + weight(col), 0);
-    const clamp = (col: ViewNode, value: number) =>
-      Math.min(
-        sizes["--column-max"],
-        Math.max(
-          col.widget === "status"
+    if (available <= 0 || !columns.length) return;
+    const last = columns.length - 1;
+    const bounds = columns.map((col, index) => {
+      const max = index === last ? Infinity : sizes["--column-max"];
+      const base =
+        index === last
+          ? lastWidth
+          : col.widget === "status"
             ? sizes["--column-status-min"]
-            : sizes["--column-min"],
-          Math.round(value),
-        ),
-      );
-    const shares = columns
-      .slice(0, -1)
-      .map(
-        (col) =>
-          [col.key, clamp(col, (available * weight(col)) / total)] as const,
-      );
-    const used = shares.reduce((sum, [, width]) => sum + width, 0);
-    setWidths(
-      new Map([
-        ...shares,
-        [columns.at(-1)!.key, Math.max(lastWidth, available - used)],
+            : sizes["--column-min"];
+      return {
+        min: Math.min(max, Math.max(base, heads.get(col.key) ?? 0)),
+        max,
+      };
+    });
+    const result = columns.map(() => 0);
+    let open = columns.map((_, index) => index);
+    let room = available;
+    // The browser's own flex rule: share by weight, freeze what hits a bound, share the rest.
+    while (open.length) {
+      const total = open.reduce((sum, i) => sum + weight(columns[i]), 0);
+      const clamped = open.filter((i) => {
+        const share = (room * weight(columns[i])) / total;
+        return share < bounds[i].min || share > bounds[i].max;
+      });
+      if (!clamped.length) {
+        open.forEach(
+          (i) => (result[i] = Math.floor((room * weight(columns[i])) / total)),
+        );
+        break;
+      }
+      clamped.forEach((i) => {
+        const share = (room * weight(columns[i])) / total;
+        result[i] = Math.min(bounds[i].max, Math.max(bounds[i].min, share));
+        room -= result[i];
+      });
+      open = open.filter((i) => !clamped.includes(i));
+    }
+    // Rounding leaves the last column the remainder, so the edge is exact.
+    const rest = result
+      .slice(0, last)
+      .reduce((sum, w) => sum + Math.round(w), 0);
+    const next = new Map(
+      columns.map((col, i) => [
+        col.key,
+        i === last
+          ? Math.max(lastWidth, available - rest)
+          : Math.round(result[i]),
       ]),
     );
-    // once, for the first paint: later widths come from the person resizing
-  }, []);
+    setWidths((previous) =>
+      previous.size === next.size &&
+      [...next].every(([key, width]) => previous.get(key) === width)
+        ? previous
+        : next,
+    );
+  };
+  const refit = useRef(fit);
+  refit.current = fit;
+  const shape = `${columns.map((col) => col.key)}|${selection ? 1 : 0}${columnControl ? 1 : 0}|${lastWidth}|${[...heads.values()]}`;
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element || manual.current) return;
+    refit.current();
+    const watch = new ResizeObserver(() => {
+      if (!manual.current) refit.current();
+    });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [shape]);
   const key = (row: RecordData) => String(row.id);
   const blocked = (row: RecordData) =>
     selection ? row.actions?.[selection.action]?.allowed === false : false;
@@ -175,6 +271,7 @@ export function ListView({
           {columns.map((col) => (
             <Cell
               key={col.key}
+              data-column={col.key}
               data-phone-priority={col.phone_priority ?? 1}
               data-empty={blank(row[col.field ?? ""]) || undefined}
             >
@@ -247,6 +344,9 @@ export function ListView({
       )}
       <ResizableTableContainer
         aria-label={node.label}
+        onResizeStart={() => {
+          manual.current = true;
+        }}
         onResize={(sizes) =>
           setWidths(
             new Map(
@@ -315,6 +415,8 @@ export function ListView({
                 key={col.key}
                 id={col.key}
                 isRowHeader={index === 0}
+                data-number={col.widget === "number" || undefined}
+                data-column={col.key}
                 allowsSorting={Boolean(col.ordering)}
                 width={
                   widths.size
