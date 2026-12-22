@@ -84,7 +84,7 @@ def test_a_module_may_import_what_its_dependencies_depend_on(tmp_path: Path) -> 
                     "version": "0.0.1.0.0",
                     "summary": name,
                     "author": "x",
-                    "license": "AGPL-3.0-only",
+                    "license": "LGPL-3.0-only",
                     "depends": depends,
                     "contract": 1,
                 }
@@ -107,7 +107,7 @@ def test_the_check_refuses_a_lower_module_importing_a_higher_one(tmp_path: Path)
                     "version": "0.0.1.0.0",
                     "summary": name,
                     "author": "x",
-                    "license": "AGPL-3.0-only",
+                    "license": "LGPL-3.0-only",
                     "depends": depends,
                     "contract": 1,
                 }
@@ -134,7 +134,7 @@ def test_a_module_file_may_not_import_the_whole_platform_tests(tmp_path: Path) -
                 "version": "0.0.1.0.0",
                 "summary": "low",
                 "author": "x",
-                "license": "AGPL-3.0-only",
+                "license": "LGPL-3.0-only",
                 "depends": [],
                 "contract": 1,
             }

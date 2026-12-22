@@ -31,7 +31,7 @@ def make_module(root: Path, name: str, apps: list[str] | None = None, **manifest
         "version": "0.0.1.0.0",
         "summary": f"{name} for tests",
         "author": "The SHISO Authors",
-        "license": "AGPL-3.0-only",
+        "license": "LGPL-3.0-only",
         "depends": [],
         "contract": 1,
     }
