@@ -6,6 +6,6 @@ Operating the host agent: [agent-install.md](agent-install.md): enrolment, the i
 
 The root read-only helper and its wire format: [helper.md](helper.md).
 
-Product API contract: [api/README.md](api/README.md).
+Product API contract: [api/openapi.json](api/openapi.json).
 
 Writing a module: [modules/write-your-first-module.md](modules/write-your-first-module.md). Coding rules: [coding-guidelines.md](coding-guidelines.md).

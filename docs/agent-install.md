@@ -49,7 +49,7 @@ The script contains no secret: the same file is served to everyone. The token is
 
 `POST /api/v1/models/agents.host/<id>/actions/revoke` revokes the host and its agent. The agent's next request, within seconds, is answered `401 agent_revoked`; the agent logs why, stops without touching its key or state, and exits 3. systemd leaves the unit stopped. To use the host again, an administrator creates a new host and enrols it (a revoked host takes no new tokens).
 
-What the agent does on revocation (the declared safe stop, tested in `test_m04_gate.py` and on the fixtures by `scripts/acceptance/m04_gate.sh`): it takes no new task and polls no more; a task that is running keeps its effect for at most 30 s (it finishes and is journalled, or is abandoned and journalled `interrupted` at the next start; its result is never accepted); the journal and state directory are kept; the process exits 3 and systemd does not restart it. Details: [protocol/agent-v1.md](protocol/agent-v1.md) section 9.2.
+What the agent does on revocation (the declared safe stop, tested in `test_m04_gate.py` and on the fixtures by `scripts/acceptance/m04_gate.sh`): it takes no new task and polls no more; a task that is running keeps its effect for at most the shutdown grace (150 s today: the longest task timeout, `shutdownGrace` in `agent/internal/agentcmd/agentcmd.go`; it finishes and is journalled, or is abandoned and journalled `interrupted` at the next start; its result is never accepted); the journal and state directory are kept; the process exits 3 and systemd does not restart it. Details: [protocol/agent-v1.md](protocol/agent-v1.md) section 9.2.
 
 ## Re-enrol a lost key or a replaced agent
 
