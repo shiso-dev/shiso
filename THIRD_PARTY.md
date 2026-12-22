@@ -98,7 +98,7 @@ the v3 lockfile, including optional packages for other platforms.
 
 The three gates (`scripts/check_licenses.py`, `scripts/check_npm_licenses.py` and
 `scripts/check_go_licenses.py`) read one allowlist, `scripts/allowed_licenses.py`: MIT, 0BSD,
-BSD-2/3/4-Clause, Apache-2.0, ISC, PSF-2.0, Python-2.0, LGPL-2.1/3.0, MPL-2.0, AGPL-3.0, Unlicense
+BSD-2/3/4-Clause, Apache-2.0, ISC, PSF-2.0, Python-2.0, LGPL-2.1/3.0, MPL-2.0, Unlicense
 and BlueOak-1.0.0. All three reuse this package-specific exception table; an unknown licence fails.
 
 | package | license | reviewed on and reason |

@@ -3,7 +3,7 @@
     "version": "0.0.1.0.0",
     "summary": "Clients, projects, people and access, the audit trail and the view engine",
     "author": "The SHISO Authors",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": [],
     "apps": ["tenancy", "accounts", "audit", "view_engine", "modules", "configuration", "vault"],
     "data": [

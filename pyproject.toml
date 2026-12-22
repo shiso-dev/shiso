@@ -3,7 +3,7 @@ name = "shiso"
 version = "0.0.0"
 description = "Self-hosted infrastructure software for Odoo"
 requires-python = ">=3.12,<3.13"
-license = "AGPL-3.0-only"
+license = "LGPL-3.0-only"
 dependencies = [
     "cryptography>=46",
     "Django>=5.2,<5.3",

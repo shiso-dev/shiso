@@ -72,7 +72,7 @@ The manifest of the template:
     "version": "0.0.1.0.0",
     "summary": "One line that says what this add-on does",
     "author": "Your name",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": ["base"],
     "data": [
         "security/my_addon_permissions.xml",

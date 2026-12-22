@@ -3,7 +3,7 @@
     "version": "0.0.1.0.0",
     "summary": "Servers, agents and the operations they run",
     "author": "The SHISO Authors",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": ["base"],
     "apps": ["agents", "operations"],
     "data": [

@@ -3,7 +3,7 @@
     "version": "0.0.1.0.0",
     "summary": "Scans, resources and adoption of what runs on a server",
     "author": "The SHISO Authors",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": ["base", "fleet"],
     "data": [
         "security/ir.model.access.csv",

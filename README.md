@@ -111,7 +111,7 @@ Ideas and bugs go in [issues](https://github.com/shiso-dev/shiso/issues). Before
 
 ## Licence
 
-SHISO is free software under the [GNU Affero General Public License v3](LICENSE). Before the first beta the core moves to the LGPL-3.0, so partners can build their own modules on it, closed or open.
+SHISO is free software under the [GNU Lesser General Public License v3](LICENSE) (LGPL-3.0-only), so partners can build their own modules on it, closed or open.
 
 <p align="center">
   <sub>"SHISO" and its logo are trademarks of the SHISO project.</sub>

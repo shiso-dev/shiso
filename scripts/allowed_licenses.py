@@ -5,6 +5,9 @@ Read by scripts/check_licenses.py (Python), check_npm_licenses.py (npm) and chec
 acceptable is decided here. Standard library only: the Go gate runs under a plain `python3`.
 """
 
+# AGPL is not allowed: a library loaded in-process would pull the core under AGPL (DECISIONS s3).
+# Exception by design, not listed here: Loki (AGPL) runs as a separate, unmodified container. The
+# gates scan only Python, npm and Go packages, never container images, so it needs no entry.
 ALLOWED_SPDX = frozenset(
     {
         "MIT",
@@ -21,8 +24,6 @@ ALLOWED_SPDX = frozenset(
         "LGPL-3.0-only",
         "LGPL-3.0-or-later",
         "MPL-2.0",
-        "AGPL-3.0-only",
-        "AGPL-3.0-or-later",
         "Unlicense",
         "BlueOak-1.0.0",  # owner, 18 Dec 2026: permissive, with a patent grant
     }

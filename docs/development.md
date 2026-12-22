@@ -143,7 +143,7 @@ See `CONTRIBUTING.md` for how to send a change and `SECURITY.md` for how to repo
 
 ## License
 
-AGPL-3.0-only. See `LICENSE` and `NOTICE`.
+LGPL-3.0-only. See `LICENSE` and `NOTICE`.
 
 ## Host agent: install, revoke, rotate
 
