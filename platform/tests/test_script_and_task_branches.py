@@ -206,3 +206,19 @@ def test_an_operation_that_targets_production_comes_first_by_urgency():
     rows = api.get("/api/v1/attention?ordering=urgency&page_size=100").json()["results"]
     ids = [row["id"] for row in rows if row["kind"] == "waiting_for_approval"]
     assert ids.index(str(production.pk)) < ids.index(str(staging.pk))
+
+
+@pytest.mark.django_db
+def test_failures_come_before_a_production_environment_nobody_checked_yet():
+    client = Client.objects.create(name="Q3", slug="q3")
+    project = Project.objects.create(client=client, name="p")
+    Environment.objects.create(project=project, client=client, name="live", kind="production")
+    failed = make_operation()
+    Operation.objects.filter(pk=failed.pk).update(state="failed")
+    api, walked = api_as(make_admin("q3-attention")), []
+    address = "/api/v1/attention?ordering=urgency&page_size=1"  # the order holds across pages
+    while address:
+        page = api.get(address).json()
+        walked += [row["kind"] for row in page["results"]]
+        address = page["next"]
+    assert walked == ["failed_operation", "unknown_environment"]

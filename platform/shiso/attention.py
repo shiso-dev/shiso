@@ -81,11 +81,9 @@ _OPERATION_KINDS = {
 
 
 def _priority(kind: str, production: bool) -> int:
-    if production:
-        return 0
-    if kind in _URGENT:
-        return 1
-    return 2 if kind in _SOON else 3
+    """Incidents and failures first, then what can wait; production first within each."""
+    rank = 0 if kind in _URGENT else 1 if kind in _SOON else 2
+    return rank * 2 + (not production)
 
 
 def _item(
