@@ -1,6 +1,6 @@
 # SHISO trademark policy
 
-SHISO™, the name `shiso` and the lowercase shiso wordmark are trademarks of The SHISO Authors. They aren't registered. The marks are claimed through use, and we keep dated records of that use.
+SHISO™, the name `shiso` and the lowercase shiso wordmark are trademarks of Umar Shahzad, SHISO's author and sole owner. They aren't registered. The marks are claimed through use, and we keep dated records of that use.
 
 ## The code and the name are separate
 
