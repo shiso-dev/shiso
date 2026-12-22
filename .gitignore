@@ -34,50 +34,9 @@ Thumbs.db
 # M03 fixtures: the planted secret of the last build
 deploy/dev/fixtures/m03/.state/
 
-# Generated U2 browser review captures
-/.tmp/u2/
-
-# Generated U4a review captures and local mutation logs
-/.tmp/u4a/
-
-# Generated U4b review captures and local verification logs
-/.tmp/u4b/
-
-# Generated U4c captures, exports and verification logs
-/.tmp/u4c/
-
-# Generated U5a captures and verification logs
-/.tmp/u5a/
-
-# Generated U5b captures, comparisons and verification logs
-/.tmp/u5b/
-
-# Generated density-pass captures and mutation logs
-/.tmp/density/
-
-# Generated U5c1 logs and mutation evidence
-/.tmp/u5c1/
-
-# Generated U5c2a captures and verification logs
-/.tmp/u5c2a/
-/.tmp/u5c2b/
-/.tmp/u5c2c/
-
-# U5q
-/.tmp/u5q/
-/.tmp/u5c2d/
-/.tmp/u5c3a/
-/.tmp/u5c3b/
-
 # Claude Code worktrees are local
 .claude/worktrees/
-/.tmp/u5r1/
-.tmp/u5r2a/
-/.tmp/u5r2b1/
-/.tmp/u5r2b2/
 
-# local test map (like graphify-out/)
-.tmp/test-map/
 /web/.shiso/
 
 # Scratch output of builders and overseer reviews; never committed.
