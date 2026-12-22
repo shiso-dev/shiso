@@ -296,7 +296,7 @@ def test_build_agent_dist_builds_static_linux_binaries_for_amd64_and_arm64_and_w
         ldflags = call["argv"][call["argv"].index("-ldflags") + 1]
         assert "-buildid= -X main.version=1.2.3 -X " in ldflags and call["cwd"].name == "agent"
         committed = (Path(__file__).resolve().parents[3] / "agent" / "release-key.pub").read_text()
-        assert ldflags.endswith(f"release.PublicKey={committed.strip()}")
+        assert ldflags.endswith(f"release.PublicKey={','.join(committed.split())}")
         assert {k: call["env"][k] for k in ("CGO_ENABLED", "GOOS")} == {
             "CGO_ENABLED": "0", "GOOS": "linux",
         }  # fmt: skip
