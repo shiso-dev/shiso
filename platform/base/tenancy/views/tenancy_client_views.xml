@@ -34,7 +34,7 @@
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
                   confirm="This permanently deletes the client. It cannot be undone."/>
           <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
-                  confirm="This client and its people can no longer sign in. You can reactivate it later."/>
+                  confirm="The client leaves the lists and gets no new projects or environments. Its data stays, and you can reactivate it later."/>
           <button name="reactivate" string="Reactivate"/>
           <button name="client.new_project" string="New project"/>
         </header>

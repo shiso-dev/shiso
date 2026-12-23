@@ -61,3 +61,21 @@ it("shows the server's status wording and has the list search bar, whose term go
   };
   expect(search()).toEqual({ search: "down" });
 });
+
+it("tells a screen reader the order the rows really come in", () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  const services = createServices(startData);
+  const { container } = render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <Attention />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  expect(container.querySelector("#attention-order")?.textContent).toBe(
+    "Incidents and failures first, then what can wait, such as approvals and out-of-date data, then the rest. Within each group, production comes first, then the oldest.",
+  );
+});

@@ -70,9 +70,9 @@ export default function Attention() {
   return (
     <section>
       <p id="attention-order" className={styles.sr}>
-        Production first, then failed and offline items, requests waiting for
-        approval, out-of-date data and found items. Oldest first within each
-        group.
+        Incidents and failures first, then what can wait, such as approvals and
+        out-of-date data, then the rest. Within each group, production comes
+        first, then the oldest.
       </p>
       <ListToolbar
         label="Attention"

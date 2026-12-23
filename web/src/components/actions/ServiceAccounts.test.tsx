@@ -71,3 +71,16 @@ it("has no accessibility violations", async () => {
   await screen.findByRole("region", { name: "Tokens" });
   expect((await axe.run(container)).violations).toEqual([]);
 });
+it("marks Name and Owner as required", async () => {
+  const { user } = mount([]);
+  await user.click(
+    await screen.findByRole("button", { name: "New service account" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  for (const label of ["Name", "Owner"]) {
+    const term = [...dialog.querySelectorAll("dt")].find((dt) =>
+      dt.textContent?.startsWith(label),
+    );
+    expect(term?.textContent).toContain("*");
+  }
+});

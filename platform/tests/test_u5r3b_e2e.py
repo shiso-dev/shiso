@@ -104,7 +104,7 @@ def test_undo_puts_a_favorite_back_without_a_request(page, live_server, ui_world
     page.get_by_role("button", name="Search options", exact=True).click()
     page.get_by_role("button", name="Delete Undo me", exact=True).click()
     expect(page.get_by_role("button", name="Undo me", exact=True)).to_have_count(0)
-    toast = page.get_by_role("list", name="Notifications").get_by_text("Favorite Undo me removed.")
+    toast = page.get_by_role("list", name="Notifications").get_by_text("Favourite Undo me removed.")
     expect(toast).to_be_visible()
     page.get_by_role("button", name="Undo", exact=True).click()
     page.wait_for_timeout(7000)
@@ -124,7 +124,7 @@ def test_the_request_is_sent_when_the_toast_runs_out(page, live_server, ui_world
     page.get_by_role("button", name="Delete Let it go", exact=True).click()
     assert SavedFilter.objects.filter(name="Let it go").count() == 1  # nothing sent yet
     toast = page.get_by_role("list", name="Notifications").get_by_text(
-        "Favorite Let it go removed."
+        "Favourite Let it go removed."
     )
     expect(toast).to_be_visible()
     expect(toast).to_have_count(0, timeout=9000)

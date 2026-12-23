@@ -30,14 +30,15 @@ def change(actor: AbstractBaseUser, setting: Setting, raw: str) -> Setting:
     outside the suggested range is kept, and the event says so."""
     check(setting, raw)
     old = setting.current
+    if raw == old:  # the form sends the value in use: saving it unchanged is not a choice
+        return setting
     with transaction.atomic():
         setting.value = raw
         setting.save(update_fields=["value"])
-        if raw != old:
-            detail: dict[str, object] = {"key": setting.key, "old": old, "new": raw}
-            if setting.outside_range(raw):
-                detail["out_of_range"] = True
-            audit.record(actor, "setting.changed", setting, detail=detail)
+        detail: dict[str, object] = {"key": setting.key, "old": old, "new": raw}
+        if setting.outside_range(raw):
+            detail["out_of_range"] = True
+        audit.record(actor, "setting.changed", setting, detail=detail)
     return setting
 
 

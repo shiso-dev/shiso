@@ -33,7 +33,7 @@
       <form name="resources.form" string="Resource" title="name" activity="0">
         <group name="details" string="Resource">
           <field name="kind_label" readonly="1" string="Kind"/>
-          <field name="flavor" readonly="1" string="Flavor"/>
+          <field name="flavor" readonly="1" string="Flavour"/>
           <field name="host_name" readonly="1" string="Server" widget="reference"
                  route="/hosts" reference_id="host"/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>

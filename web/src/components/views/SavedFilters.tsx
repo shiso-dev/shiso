@@ -63,7 +63,7 @@ export default function SavedFilters({
       queryClient,
       key,
       {
-        message: `Favorite ${item.name} removed.`,
+        message: `Favourite ${item.name} removed.`,
         apply: (current) => ({
           ...current,
           count: current.count - 1,
@@ -124,7 +124,7 @@ export default function SavedFilters({
         if (document.activeElement === document.body)
           document.getElementById(`${id}-save`)?.focus();
       });
-      notify(target ? "Favorite renamed." : "Search saved.");
+      notify(target ? "Favourite renamed." : "Search saved.");
     } catch (error) {
       reportError(error);
     } finally {
@@ -247,7 +247,7 @@ export default function SavedFilters({
           }}
         >
           <label htmlFor={id}>
-            {editing ? "New favorite name" : "Favorite name"}
+            {editing ? "New favourite name" : "Favourite name"}
           </label>
           <input
             id={id}

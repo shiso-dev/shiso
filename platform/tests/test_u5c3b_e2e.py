@@ -205,7 +205,9 @@ def test_adding_an_existing_environment_from_a_project(page, live_server, world,
     box = open_dialog(page, live_server, found, width)
     expect(box.get_by_text("Project", exact=True)).to_have_count(0)  # its step is skipped
     step_checks(page, "add-existing-1-pick", width)
-    box.get_by_role("button", name="Next", exact=True).click()
+    forward = box.get_by_role("button", name="Next", exact=True)
+    expect(forward).to_be_disabled()
+    forward.focus()
     expect(box.get_by_text("Choose at least one found database.")).to_be_visible()
     search = box.get_by_role("searchbox", name="Search found databases")
     search.fill("alpha-host")  # by server

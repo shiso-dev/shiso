@@ -331,10 +331,11 @@ function CreateAccount({
       />
       <DialogBody>
         <FieldGroup>
-          <FieldRow label="Name" htmlFor="sa-name">
+          <FieldRow label="Name" htmlFor="sa-name" required>
             <input
               id="sa-name"
               value={name}
+              required
               aria-invalid={Boolean(errors.name) || undefined}
               onChange={(event) => setName(event.target.value)}
             />
@@ -344,10 +345,11 @@ function CreateAccount({
               </FieldHelp>
             )}
           </FieldRow>
-          <FieldRow label="Owner" htmlFor="sa-owner">
+          <FieldRow label="Owner" htmlFor="sa-owner" required>
             <Select
               id="sa-owner"
               label="Owner"
+              required
               value={owner}
               onChange={setOwner}
               options={owners}

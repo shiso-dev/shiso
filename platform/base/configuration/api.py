@@ -7,6 +7,7 @@ from rest_framework import serializers
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.configuration import services
 from base.configuration.models import Setting
+from base.configuration.models.setting import BOOL, FALSE_WORDS, TRUE_WORDS
 from base.view_engine.model_api import ModelAPI, model_viewset
 
 
@@ -19,7 +20,9 @@ class SettingListSerializer(ActionSerializer[Setting]):
     current = serializers.SerializerMethodField()
 
     def get_current(self, obj: Setting) -> str:
-        return obj.current
+        # Words for a yes/no value; a broken one reads as stored, so it can be seen and repaired.
+        words = {**dict.fromkeys(TRUE_WORDS, "Yes"), **dict.fromkeys(FALSE_WORDS, "No")}
+        return words.get(obj.current.lower(), obj.current) if obj.type == BOOL else obj.current
 
     def get_actions(self, obj: Setting) -> dict[str, dict[str, Any]]:
         return actions(edit=SETTING_API.edit(self.authority, obj))
@@ -43,6 +46,10 @@ class SettingSerializer(SettingListSerializer):
             "value",
         ]
         read_only_fields = [f for f in fields if f != "value"]
+
+    def to_representation(self, instance: Setting) -> dict[str, Any]:
+        # The form shows the value in use; the stored column is empty until somebody changes it.
+        return {**super().to_representation(instance), "value": instance.current}
 
     def validate_value(self, value: str) -> str:
         row = cast(Setting, self.instance)

@@ -5,14 +5,13 @@
 <title>fleet</title>
 </head>
 <body>
-<h1>fleet</h1>
 <p>The servers SHISO manages and the work it runs on them.</p>
 <h2>Django apps</h2>
 <ul>
 <li><code>agents</code>: hosts, agent enrolment, the agent protocol and its tasks, and the install script.</li>
 <li><code>operations</code>: operations, their plan revisions and approvals, leases, and the outbox that hands work to Temporal.</li>
 </ul>
-<p>App labels, tables and model names are the same as before the move (<code>agents.host</code>, <code>operations.operation</code>).</p>
+<p>In code, a model is named after its app: <code>agents.host</code>, <code>operations.operation</code>.</p>
 <h2>Depends on</h2>
 <ul>
 <li><code>base</code></li>

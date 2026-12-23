@@ -1,5 +1,5 @@
 import { reportError } from "../../lib/error-routing";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { WriteError } from "../../api/client";
@@ -28,6 +28,7 @@ import {
 } from "./DialogFrame";
 import { FoundStep, RelatedItems, SeparationStep } from "./AdoptReview";
 import { PickStep } from "./AdoptPick";
+import { FieldHelp } from "../ui/FieldHelp";
 import { text } from "./Fields";
 import { EnvironmentStep, ProjectStep } from "./AdoptSteps";
 import { ProgressTracker } from "./ProgressTracker";
@@ -57,6 +58,7 @@ export default function AdoptDialog({
   const services = useServices();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const reasonId = useId();
   const [picked, setPicked] = useState(new Map<number, RecordData>());
   const rows = fixed ? [...picked.values()] : given;
   const [project, setProject] = useState<ProjectChoice>({
@@ -174,11 +176,10 @@ export default function AdoptDialog({
   });
   const changeEnvironment = change(setEnvironment);
 
+  const nothingChosen = Boolean(fixed) && step === 0 && selected.length === 0;
+
   function next() {
-    const problems =
-      fixed && step === 0 && selected.length === 0
-        ? { resources: ["Choose at least one found database."] }
-        : missing(step, project, environment);
+    const problems = missing(step, project, environment);
     if (Object.keys(problems).length) {
       setErrors(problems);
       return;
@@ -269,6 +270,11 @@ export default function AdoptDialog({
               })}
               failed={related.isError}
             />
+            {nothingChosen && (
+              <FieldHelp id={reasonId}>
+                Choose at least one found database.
+              </FieldHelp>
+            )}
           </>
         )}
         {step === 0 && !fixed && (
@@ -330,7 +336,11 @@ export default function AdoptDialog({
             className={styles.button}
             data-kind="primary"
             disabled={related.isPending && selected.length > 0}
-            onClick={next}
+            aria-disabled={nothingChosen || undefined}
+            aria-describedby={nothingChosen ? reasonId : undefined}
+            onClick={() => {
+              if (!nothingChosen) next();
+            }}
           >
             Next
           </button>

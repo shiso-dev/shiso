@@ -100,7 +100,7 @@ def test_every_declared_list_tools_and_panel_geometry(page, live_server, ui_worl
             panel = page.get_by_role("dialog", name="Search options", exact=True)
             expect(panel).to_be_visible()
             expect(search).to_be_focused()
-            expect(panel.get_by_role("region", name="Favorites", exact=True)).to_be_visible()
+            expect(panel.get_by_role("region", name="Favourites", exact=True)).to_be_visible()
             expect(
                 panel.get_by_role("button", name="Save current search", exact=True)
             ).to_be_visible()
@@ -128,7 +128,7 @@ def test_client_favorites_and_requested_month(page, live_server, ui_world):
     page.goto(f"{live_server.url}/clients")
     page.get_by_role("button", name="Search options", exact=True).click()
     page.get_by_role("button", name="Save current search", exact=True).click()
-    page.get_by_label("Favorite name", exact=True).fill("Client review")
+    page.get_by_label("Favourite name", exact=True).fill("Client review")
     page.get_by_label("Share with everyone").check()
     capture(page, "favorites-clients")
     page.get_by_role("button", name="Save", exact=True).click()

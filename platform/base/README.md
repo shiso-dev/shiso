@@ -9,7 +9,7 @@ The core of SHISO: who is who, who may do what, what was done, and how lists and
 - `audit`: the append-only audit trail and the server error log.
 - `view_engine`: the declarations behind lists, forms and filters, and the generic model API.
 
-App labels, tables and model names are the same as before the move (`accounts.User`, `tenancy.environment`).
+In code, a model is named after its app: `accounts.User`, `tenancy.environment`.
 
 ## Depends on
 

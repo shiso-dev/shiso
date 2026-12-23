@@ -61,7 +61,7 @@ def test_custom_search_panel_and_facets(page, live_server, ui_world, role):
     screenshot(page, f"pager-middle-{role}")
     page.get_by_role("button", name="Search options", exact=True).click()
     panel = page.get_by_role("dialog", name="Search options", exact=True)
-    for column in ("Filters", "Group by", "Favorites"):
+    for column in ("Filters", "Group by", "Favourites"):
         expect(panel.get_by_role("region", name=column, exact=True)).to_be_visible()
     staging = panel.get_by_role("button", name="Staging", exact=True)
     panel.get_by_role("button", name="Production", exact=True).focus()

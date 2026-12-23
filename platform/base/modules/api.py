@@ -54,14 +54,16 @@ def changes_of(name: str) -> dict[str, list[dict[str, str]]]:
         return {"models": [], "menus": [], "controllers": []}
     prefix = f"{name}."
     groups = xml_views.load().groups
-    menus = {
-        key: label
+    # One line per label: a group and its own item share theirs, and the item (last) is kept.
+    by_label = {
+        label: key
         for key, label in [
             *((g.key, g.label) for g in groups),
             *((i.key, i.label) for g in groups for i in g.items),
         ]
         if key.startswith(prefix)
     }
+    menus = {key: label for label, key in by_label.items()}
     models = {
         model._meta.label: str(model._meta.verbose_name).capitalize()
         for app in apps.get_app_configs()

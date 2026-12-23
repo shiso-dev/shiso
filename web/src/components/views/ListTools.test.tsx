@@ -140,9 +140,9 @@ it("saves personal and shared URL choices, renames and deletes with keyboard and
   await user.click(
     await screen.findByRole("button", { name: "Save current search" }),
   );
-  await screen.findByLabelText("Favorite name");
+  await screen.findByLabelText("Favourite name");
   expect((await axe.run(document.body)).violations).toEqual([]);
-  await user.type(screen.getByLabelText("Favorite name"), "My staging work");
+  await user.type(screen.getByLabelText("Favourite name"), "My staging work");
   const save = screen.getByRole("button", { name: "Save" });
   save.focus();
   await user.keyboard("{Enter}");
@@ -165,7 +165,7 @@ it("saves personal and shared URL choices, renames and deletes with keyboard and
   await user.click(
     screen.getByRole("button", { name: "Rename My staging work" }),
   );
-  const name = screen.getByLabelText("New favorite name");
+  const name = screen.getByLabelText("New favourite name");
   await user.clear(name);
   await user.type(name, "Renamed work");
   await user.click(screen.getByRole("button", { name: "Rename" }));
@@ -178,14 +178,14 @@ it("saves personal and shared URL choices, renames and deletes with keyboard and
   expect(saved.some((item) => item.name === "Renamed work")).toBe(true);
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Dismiss: Favorite Renamed work removed.",
+      name: "Dismiss: Favourite Renamed work removed.",
     }),
   );
   await waitFor(() =>
     expect(saved.some((item) => item.name === "Renamed work")).toBe(false),
   );
   await user.click(screen.getByRole("button", { name: "Save current search" }));
-  await user.type(screen.getByLabelText("Favorite name"), "Everyone's work");
+  await user.type(screen.getByLabelText("Favourite name"), "Everyone's work");
   await user.click(screen.getByLabelText("Share with everyone"));
   await user.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("button", { name: "Everyone's work" });
@@ -248,14 +248,14 @@ it("keeps server write errors visible without losing the entered name", async ()
     await screen.findByRole("button", { name: "Save current search" }),
   );
   await user.type(
-    await screen.findByLabelText("Favorite name"),
+    await screen.findByLabelText("Favourite name"),
     "Keep this name",
   );
   await user.click(screen.getByRole("button", { name: "Save" }));
   const refusal = await screen.findByRole("dialog", { name: "Not allowed" });
   expect(refusal.textContent).toContain("You cannot change this filter.");
   expect(
-    (screen.getByLabelText("Favorite name") as HTMLInputElement).value,
+    (screen.getByLabelText("Favourite name") as HTMLInputElement).value,
   ).toBe("Keep this name");
 });
 it("hides and resets columns in declared order by keyboard with axe and focus return", async () => {

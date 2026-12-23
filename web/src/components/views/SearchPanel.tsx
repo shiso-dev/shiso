@@ -242,7 +242,7 @@ export default function SearchPanel({
               </PanelColumn>
             )}
             {model && node && applySaved && (
-              <PanelColumn label="Favorites">
+              <PanelColumn label="Favourites">
                 <SavedFilters
                   model={model}
                   params={params}
