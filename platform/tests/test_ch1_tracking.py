@@ -1,5 +1,5 @@
 # mypy: allow-untyped-calls
-"""CH1: tracked field changes written into the chatter's own tables (brief-CH1, rules 1 to 12).
+"""Tracked field changes written into the chatter's own tables.
 
 Written before building. Every test imports `mail` inside its body, so each rule fails on its own
 with a readable reason and none dies at collection. The tests assert outcomes only (who authored

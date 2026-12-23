@@ -402,6 +402,18 @@ def add_fields(api: Any, registry: Any = apps) -> None:
                 cls.Meta = type("Meta", (meta,), {"fields": [*meta.fields, name]})
 
 
+def extension_actions(label: str, registry: Any = apps) -> list[Any]:
+    """The record actions (`ModelAction`) that the extensions of a model declare in
+    `record_actions`."""
+    try:
+        model = registry.get_model(label)
+    except LookupError:
+        return []  # a declared pseudo-model has no Django model to extend
+    if model._meta.proxy:
+        return []  # another screen on the same rows (service accounts); nobody extended it
+    return [a for cls in model.__mro__ for a in vars(cls).get("record_actions", ())]
+
+
 def _extensions_of(module: Any) -> list[type]:
     """The extension classes defined in `<module>.extensions`, in the order they are written."""
     name = f"{module.name}.extensions"
@@ -417,6 +429,7 @@ def _extensions_of(module: Any) -> list[type]:
 
 def load(modules: Iterable[Any]) -> None:
     """At app ready: extend the models, then show the new fields in the APIs built so far."""
+    from base.view_engine.model_api import add_actions
     from base.view_engine.registry import VIEWSETS
 
     modules = list(modules)
@@ -426,3 +439,4 @@ def load(modules: Iterable[Any]) -> None:
     apply([ext for module in modules for ext in _extensions_of(module)], modules)
     for viewset in VIEWSETS.values():
         add_fields(viewset.api)
+        add_actions(viewset)

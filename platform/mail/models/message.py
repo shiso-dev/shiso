@@ -4,8 +4,8 @@ from django.utils import timezone
 
 
 class Message(models.Model):
-    """One entry of a record's chatter. CH1 writes only `tracking` ones; it lives as long as the
-    record (deleted with it) and is never pruned by age (decision 0205, C9)."""
+    """One entry of a record's chatter: a message, a note or a tracked change. It lives as long
+    as the record (deleted with it) and is never pruned by age (decision 0205)."""
 
     class Kind(models.TextChoices):
         MESSAGE = "message"
@@ -18,6 +18,10 @@ class Message(models.Model):
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # What followers choose to be told about; none for a note and a change nobody follows.
+    subtype = models.ForeignKey(
+        "mail.Subtype", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     body = models.TextField(blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     edited_at = models.DateTimeField(null=True, blank=True)

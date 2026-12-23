@@ -72,7 +72,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -755,7 +754,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -1177,7 +1175,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -1727,7 +1724,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -2299,7 +2295,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -2634,7 +2629,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -3317,7 +3311,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -3739,7 +3732,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -4290,7 +4282,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -4863,7 +4854,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -5198,7 +5188,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -5881,7 +5870,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -6303,7 +6291,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -6854,7 +6841,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -7427,7 +7413,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -7828,7 +7813,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -8313,7 +8297,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -8878,7 +8861,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -9202,7 +9184,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -9885,7 +9866,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -10303,7 +10283,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -10854,7 +10833,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -11419,7 +11397,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -11809,7 +11786,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -12294,7 +12270,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -12859,7 +12834,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -13249,7 +13223,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -13734,7 +13707,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -14299,7 +14271,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -14689,7 +14660,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": false,
     "children": [
      {
       "children": [
@@ -15174,7 +15144,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [
@@ -15739,7 +15708,6 @@
     "type": "filters"
    },
    "form": {
-    "activity": true,
     "children": [
      {
       "children": [

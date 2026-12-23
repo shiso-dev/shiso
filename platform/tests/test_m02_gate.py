@@ -26,6 +26,7 @@ import psycopg
 import pytest
 from allauth.usersessions.models import UserSession
 from django.core.exceptions import PermissionDenied
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -144,6 +145,8 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "trusted_browser": side.trusted_browser_id,
         "user_session": side.user_session_id,
         "server_error": side.server_error_id,
+        "chatter_message": side.chatter_message_id,
+        "chatter_file": side.chatter_file_id,
         "setting": Setting.objects.values_list("pk", flat=True).earliest("pk"),
         "alert_rule": AlertRule.objects.values_list("pk", flat=True).earliest("pk"),
         "maintenance_window": 999_001,  # windows and mutes belong to no client: nothing to leak
@@ -295,9 +298,10 @@ def world_snapshot(w: World) -> dict[str, Any]:
 
 @rolled_back
 @pytest.mark.smoke
-def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
+def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, settings, tmp_path):
     """Every route under /api/, every method, three client-A principals, client B's objects."""
     w = world
+    settings.MEDIA_ROOT = str(tmp_path / "filestore")
     for side in (w.a, w.b):
         side.saved_filter_id = SavedFilter.objects.create(
             owner=side.dev,
@@ -320,6 +324,20 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
         side.user_session_id = UserSession.objects.create(
             user=side.dev, session_key=uuid.uuid4().hex, ip="127.0.0.1"
         ).pk
+        posted = ok(
+            side.dev_api.post(
+                f"/api/v1/mail/threads/tenancy.project/{side.project['id']}/messages/",
+                {
+                    "kind": "message",
+                    "body": f"{side.client['name']} private message",
+                    "files": [SimpleUploadedFile("private.txt", side.client["name"].encode())],
+                },
+                format="multipart",
+            ),
+            201,
+        )
+        side.chatter_message_id = posted["id"]
+        side.chatter_file_id = posted["attachments"][0]["id"]
         side.server_error_id = ServerError.objects.create(
             error_id=uuid.uuid4().hex, user=side.dev, method="GET", path="/api/v1/x", version="1",
             exception_type="builtins.X", message="m", traceback="tb",

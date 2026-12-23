@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from base.tests.invitations_grants_helpers import api_as
-from base.tests.tenancy_snapshot import plain, without_icons
+from base.tests.tenancy_snapshot import plain, without_added_parts, without_icons
 
 DATA = Path(__file__).parent / "data"
 VIEWS_FILE = DATA / "operations_views.json"
@@ -20,7 +20,7 @@ GROUPS = ("operations", "fleet.menu_operations")  # the key before and after the
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {MODEL: plain(declarations[MODEL])}
+    return {MODEL: without_added_parts(plain(declarations[MODEL]))}
 
 
 def menu_snapshot(people: dict[str, Any]) -> dict[str, Any]:

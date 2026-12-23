@@ -20,9 +20,9 @@ export interface FieldProps {
 }
 export const fields = registry.category<ComponentType<FieldProps>>("fields");
 export const view_widgets =
-  registry.category<ComponentType<{ node: ViewNode; record: RecordData }>>(
-    "view_widgets",
-  );
+  registry.category<
+    ComponentType<{ node: ViewNode; record: RecordData; model?: string }>
+  >("view_widgets");
 export const views =
   registry.category<ComponentType<{ metadata: unknown; record: RecordData }>>(
     "views",

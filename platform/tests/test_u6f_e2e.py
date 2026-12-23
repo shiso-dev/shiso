@@ -241,7 +241,7 @@ def test_the_people_lines_stack_as_cards_at_375_with_no_sideways_scroll(
     )
     assert result["scrolls"] is False and result["page"] is False, result
     assert result["outside"] == 0 and result["header"] == "none", result
-    text = page.locator("main article").inner_text()
+    text = page.locator("main article").first.inner_text()
     assert "Finance lead" in text or editing
     if editing:
         assert (

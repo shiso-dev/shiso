@@ -54,7 +54,7 @@ MATRIX_MD = """
 
 
 M03_ADDED = ["discover_hosts", "adopt_inventory", "add_servers"]  # not in the matrix (0049, 0117)
-M06_ADDED = ["receive_alerts"]  # decision 0170: not in the approved matrix
+M06_ADDED = ["receive_alerts", "mail_clear_history"]  # later: not in the approved matrix
 
 
 def matrix_rows() -> list[list[str]]:
@@ -81,6 +81,20 @@ def test_seeded_role_capabilities_match_the_approved_matrix_row_for_row():
             expected[(key, capability)] = (level, cell)
     assert len(expected) == 64
     assert seeded == expected  # same 64 cells: no missing, no extra, no changed one
+
+
+def test_clear_history_defaults_to_administrators_only():
+    levels = dict(
+        RoleCapability.objects.filter(capability="mail_clear_history").values_list(
+            "role__key", "level"
+        )
+    )
+    assert levels == {
+        "administrator": "all",
+        "developer": "none",
+        "operations": "none",
+        "functional_consultant": "none",
+    }
 
 
 def test_receive_alerts_defaults_to_administrators_and_assigned_operations():

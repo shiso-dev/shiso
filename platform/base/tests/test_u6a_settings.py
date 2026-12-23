@@ -176,7 +176,7 @@ def test_send_invitation_shows_the_link_once_and_again_replaces_it(world):
     person.save()
     page = api.get(f"/api/v1/models/accounts.user/{person.pk}").json()
     assert (
-        set(page["actions"]) == {"edit", "set_permission", "send_invitation"}
+        set(page["actions"]) == {"clear_history", "edit", "set_permission", "send_invitation"}
         and page["status"] == "Not invited"
     )
     first = api.post(f"/api/v1/models/accounts.user/{person.pk}/actions/send_invitation")
@@ -184,7 +184,7 @@ def test_send_invitation_shows_the_link_once_and_again_replaces_it(world):
     url = first.json()["activation_url"]
     page = api.get(f"/api/v1/models/accounts.user/{person.pk}").json()
     assert (
-        set(page["actions"]) == {"edit", "set_permission", "send_invitation_again"}
+        set(page["actions"]) == {"clear_history", "edit", "set_permission", "send_invitation_again"}
         and page["status"] == "Invited"
     )
     assert url not in str(page) and "activation_url" not in str(page)
@@ -201,6 +201,7 @@ def test_send_invitation_shows_the_link_once_and_again_replaces_it(world):
         == 400
     )
     assert set(api.get(f"/api/v1/models/accounts.user/{person.pk}").json()["actions"]) == {
+        "clear_history",
         "edit",
         "set_permission",
         "deactivate",
@@ -259,6 +260,7 @@ def test_deactivate_and_reactivate_keep_access_audit_and_end_the_session(world):
     api = api_as(admin)
     row = api.get(f"/api/v1/models/accounts.user/{person.pk}").json()
     assert row["status"] == "Active" and set(row["actions"]) == {
+        "clear_history",
         "edit",
         "set_permission",
         "deactivate",
@@ -273,6 +275,7 @@ def test_deactivate_and_reactivate_keep_access_audit_and_end_the_session(world):
     assert web.get("/api/v1/navigation").status_code in (401, 403)  # the old session is dead
     row = api.get(f"/api/v1/models/accounts.user/{person.pk}").json()
     assert row["status"] == "Inactive" and set(row["actions"]) == {
+        "clear_history",
         "edit",
         "set_permission",
         "reactivate",
@@ -356,6 +359,7 @@ def test_four_statuses_and_the_inactive_filter(world):
     assert statuses("?filter=inactive") == {"off-one": "Inactive"}
     assert api.get(f"/api/v1/models/accounts.user/{off.pk}").json()["status"] == "Inactive"
     assert api.get(f"/api/v1/models/accounts.user/{off.pk}").json()["actions"].keys() == {
+        "clear_history",
         "edit",
         "set_permission",
         "reactivate",

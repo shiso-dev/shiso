@@ -1,6 +1,5 @@
 {
  "form": {
-  "activity": true,
   "children": [
    {
     "children": [
@@ -13,6 +12,17 @@
       "key": "edit",
       "kind": "primary",
       "label": "Edit role",
+      "visible": null
+     },
+     {
+      "action": "clear_history",
+      "confirm": "This covers messages, notes and tracked changes. It cannot be undone.",
+      "destructive": true,
+      "dialog": "history",
+      "groups": "",
+      "key": "clear_history",
+      "kind": "menu",
+      "label": "Clear history",
       "visible": null
      }
     ],
@@ -198,11 +208,41 @@
       "visible": null,
       "weight": null,
       "widget": "text"
+     },
+     {
+      "block": false,
+      "context": "",
+      "display_field": "",
+      "field": "mail_clear_history",
+      "groups": "",
+      "help": "Delete all messages, notes, tracked changes and files of a record. A server needs the level All.",
+      "hide": "",
+      "key": "mail_clear_history",
+      "label": "Clear history",
+      "labels": {},
+      "looks": {},
+      "optional": false,
+      "ordering": "",
+      "phone_priority": 1,
+      "reference_id": "",
+      "route": "",
+      "singular": "",
+      "start": "",
+      "target_filter": "",
+      "visible": null,
+      "weight": null,
+      "widget": "text"
      }
     ],
     "groups": "",
     "key": "levels.1",
     "label": "Administration",
+    "visible": null
+   },
+   {
+    "groups": "",
+    "key": "chatter",
+    "label": "",
     "visible": null
    }
   ],

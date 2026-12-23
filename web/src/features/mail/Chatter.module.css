@@ -1,0 +1,145 @@
+.chatter {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  padding: var(--sheet-padding);
+}
+.chatter > * {
+  max-inline-size: 100%;
+}
+.top,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.chatter > p {
+  margin: 0;
+}
+.day {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
+}
+.day > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+}
+.day > h2::after {
+  content: "";
+  flex: 1;
+  border-block-start: var(--line-width) solid var(--border);
+}
+.entry {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.entry[data-kind="note"] {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--status-warning-bg);
+}
+.entry p,
+.composer p {
+  margin: 0;
+}
+.entry > header {
+  min-block-size: var(--control-height);
+}
+.tools {
+  display: flex;
+  margin-inline-start: auto;
+}
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.changes,
+.files,
+.people {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changes li {
+  overflow-wrap: anywhere;
+}
+.files img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 12rem;
+  border-radius: var(--radius-small);
+}
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  min-block-size: var(--control-height);
+}
+.file > span,
+.name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.file > svg {
+  flex: none;
+}
+.composer {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.composer[data-kind="note"] {
+  background: var(--status-warning-bg);
+}
+.composer textarea {
+  inline-size: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-block-end: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+  resize: vertical;
+}
+.composer textarea:focus {
+  outline: 0;
+  background: var(--surface-selected);
+}
+.composer .problem {
+  color: var(--status-danger-text);
+}
+.people {
+  max-block-size: 16rem;
+  min-inline-size: 14rem;
+  overflow-y: auto;
+}
+.people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.hint > span {
+  margin: 0;
+}
+@media (hover: none) {
+  .hint {
+    display: none;
+  }
+}

@@ -13,6 +13,7 @@ from django.conf import settings
 from base.audit.services import _redact
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.view_engine.declarations import Tab
 from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
@@ -102,7 +103,7 @@ def test_view_parts_come_from_discovery_and_fleet():
         "project.environments",
     ]
     env = views["tenancy.Environment"]
-    assert [tab.key for tab in env.form.children][-1] == "operations"
+    assert [tab.key for tab in env.form.children if isinstance(tab, Tab)][-1] == "operations"
 
 
 def test_attention_count_comes_from_base_fleet_and_discovery(world):

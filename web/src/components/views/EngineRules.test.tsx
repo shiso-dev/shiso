@@ -62,7 +62,6 @@ it.each([true, false])(
         key: "form",
         label: "Client",
         title: "name",
-        activity: true,
         children: [
           {
             type: "tab",
@@ -127,9 +126,7 @@ it.each([true, false])(
     expect(screen.getByText("client-one")).toBeTruthy();
     expect(screen.queryByText("Summary") === null).toBe(block);
     expect(screen.queryByText("hidden-value")).toBeNull();
-    expect(
-      screen.getByRole("region", { name: "Activity" }).className,
-    ).toContain("card");
+    expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
   },
 );
 it.each([0, 1, 20])("renders the count %s as a number", (count) => {

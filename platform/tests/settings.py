@@ -5,6 +5,8 @@ role (shiso_app, from SHISO_DB_PASSWORD) has neither. The role tests reach shiso
 """
 
 import os
+import tempfile
+from pathlib import Path
 
 from shiso.settings import *  # noqa: F403
 from shiso.settings import DATABASES
@@ -17,6 +19,8 @@ if _PRUNE := os.environ.pop("SHISO_PRUNE_DB_PASSWORD", ""):
     os.environ["SHISO_TEST_PRUNE_DB_PASSWORD"] = _PRUNE
 DATABASES["default"]["USER"] = "shiso_migrate"
 DATABASES["default"]["PASSWORD"] = os.environ["SHISO_MIGRATE_DB_PASSWORD"]
+
+MEDIA_ROOT = str(Path(tempfile.gettempdir()) / "shiso-test-filestore")
 
 SHISO_TEST_ACTIONS = (
     True  # registers `noop.echo` and `agent.noop_marker` (fleet.operations.actions)

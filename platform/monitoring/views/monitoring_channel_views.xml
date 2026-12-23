@@ -18,7 +18,7 @@
     <field name="name">channels.form</field>
     <field name="model">monitoring.Channel</field>
     <field name="arch" type="xml">
-      <form name="channels.form" string="Alert channel" title="name" title_placeholder="e.g. Partner hook" activity="0">
+      <form name="channels.form" string="Alert channel" title="name" title_placeholder="e.g. Partner hook">
         <header>
           <button name="edit" string="Edit channel" class="btn-primary"/>
           <button name="remove_next_secret" string="Remove next secret" class="btn-menu" destructive="1"

@@ -1,0 +1,29 @@
+<odoo>
+  <!-- Default levels of the permission this module declares. noupdate: an administrator edits them in the browser. -->
+  <data noupdate="1">
+    <record id="accounts_rolecapability_administrator_mail_clear_history" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">mail_clear_history</field>
+      <field name="level">all</field>
+      <field name="note">Administrators only by default; an administrator can change it</field>
+    </record>
+    <record id="accounts_rolecapability_developer_mail_clear_history" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">mail_clear_history</field>
+      <field name="level">none</field>
+      <field name="note">Administrators only by default; an administrator can change it</field>
+    </record>
+    <record id="accounts_rolecapability_operations_mail_clear_history" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">mail_clear_history</field>
+      <field name="level">none</field>
+      <field name="note">Administrators only by default; an administrator can change it</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_mail_clear_history" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">mail_clear_history</field>
+      <field name="level">none</field>
+      <field name="note">Administrators only by default; an administrator can change it</field>
+    </record>
+  </data>
+</odoo>

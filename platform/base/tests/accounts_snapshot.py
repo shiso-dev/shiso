@@ -15,7 +15,7 @@ from base.view_engine.registry import VIEWSETS, declarations
 
 from .access_snapshot import people
 from .invitations_grants_helpers import api_as
-from .tenancy_snapshot import DATA, plain
+from .tenancy_snapshot import DATA, plain, without_added_parts
 
 VIEWS_FILE = DATA / "accounts_views.json"
 MENU_FILE = DATA / "accounts_menu.json"
@@ -35,7 +35,7 @@ LABEL_KEYS = ("username", "name", "key")  # a token or a grant has no stable nam
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {model: plain(declarations[model]) for model in VIEW_MODELS}
+    return {model: without_added_parts(plain(declarations[model])) for model in VIEW_MODELS}
 
 
 def objects(world: Any, admin: User) -> dict[str, Any]:
@@ -108,4 +108,4 @@ def access_snapshot(world: Any) -> dict[str, Any]:
         transaction.set_rollback(True)
         savepoint.__exit__(None, None, None)
         result[name] = models
-    return result
+    return dict(without_added_parts(result))

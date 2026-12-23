@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="0">
+    <record id="mail_subtype_agents_host_state" model="mail.Subtype">
+      <field name="key">agents.host.state</field>
+      <field name="name">State changed</field>
+      <field name="model">agents.host</field>
+      <field name="default" eval="True"/>
+    </record>
+  </data>
+</odoo>

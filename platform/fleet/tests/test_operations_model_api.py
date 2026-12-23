@@ -36,7 +36,7 @@ def denied(action: str) -> int:
 
 
 def test_every_operation_action_is_declared_once():
-    assert [a.key for a in OPERATION_API.actions] == list(VERBS)
+    assert [a.key for a in OPERATION_API.actions] == [*VERBS, "clear_history"]
 
 
 def test_an_operation_has_no_write_route_but_create(world):

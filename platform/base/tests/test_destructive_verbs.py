@@ -1,7 +1,7 @@
 """Decision 0176, Q8: a destructive verb is declared as one in the XML. Its button is marked
 `destructive="1"`, sits in the gear (`class="btn-menu"`) and carries a `confirm` sentence the
 dialog shows under "<Verb> <name>?". The set of verbs is the audit's: delete, revoke, deactivate,
-archive and delete_data."""
+archive and delete_data; Clear history is the chatter's."""
 
 from base.view_engine.declarations import Button, walk
 from base.view_engine.registry import declarations
@@ -14,6 +14,7 @@ DESTRUCTIVE = {
     "delete_data",
     "reset_sign_in",
     "sign_out_everywhere",
+    "clear_history",
     "remove_password",
     "remove_next_secret",
 }

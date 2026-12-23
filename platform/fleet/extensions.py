@@ -8,6 +8,7 @@ from rest_framework.request import Request
 
 from base.inheritance import Extends, computed
 from base.tenancy.models import Client
+from mail import followers
 from mail.thread import MailThread
 
 
@@ -46,3 +47,21 @@ class OperationFleet(Extends):
 class HostThread(MailThread):
     _inherit = "agents.Host"
     tracked_fields = ("name", "location", "provider", "state")
+
+    def track_subtype(self, changed: set[str]) -> str:
+        return "agents.host.state" if "state" in changed else super().track_subtype(changed)
+
+
+class OperationThread(MailThread):
+    """People post on an operation; its own steps are the one record of its progress, so it
+    writes no automatic rows (decision 0205, amended 22 December 2026). Whoever asks for one
+    follows it; one that SHISO makes itself has no follower."""
+
+    _inherit = "operations.Operation"
+    automatic = False
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        if adding:
+            followers.follow("operations.operation", str(self.pk), self.principal)  # type: ignore[attr-defined]

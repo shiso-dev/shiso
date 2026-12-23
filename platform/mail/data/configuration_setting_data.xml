@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Read again at every upgrade; a value an administrator chose stays, because no file names one. -->
+  <data noupdate="0">
+    <record id="configuration_setting_attachment_max_mb" model="configuration.Setting">
+      <field name="key">mail.attachment_max_mb</field>
+      <field name="label">All files of one message together, at most (MB)</field>
+      <field name="help">Counts for all files of one message or note together. What goes above it is refused. Higher needs more disk space for SHISO; files that are already there stay.</field>
+      <field name="type">int</field>
+      <field name="default">25</field>
+      <field name="minimum">1</field>
+      <field name="maximum">1024</field>
+      <field name="ceiling">1000000</field>
+    </record>
+    <record id="configuration_setting_notification_retention_days" model="configuration.Setting">
+      <field name="key">mail.notification_retention_days</field>
+      <field name="label">Keep read notifications for (days)</field>
+      <field name="help">Counted from the moment you read a notification; one you have not read is never deleted. The message itself stays with its record. The clean-up runs once a day.</field>
+      <field name="type">int</field>
+      <field name="default">180</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+  </data>
+</odoo>

@@ -26,6 +26,10 @@ ADDED = (
     "api/v1/models/tenancy.client/<int:pk>/actions/",  # client deactivate and reactivate (P4)
     "api/v1/models/audit.auditevent/",  # the Audit log screen (M06-4)
     "api/v1/models/vault.secret/",  # the Secrets screen (M06-4)
+    "api/v1/mail/",  # the chatter
+    "api/v1/models/accounts.role/<int:pk>/actions/",  # Clear history, on models that had no action
+    "api/v1/models/tenancy.project/<int:pk>/actions/",
+    "api/v1/models/tenancy.environment/<int:pk>/actions/",
     "api/v1/models/mail_server.mailserver/",  # the Outgoing mail screen (M06-5)
     "api/v1/session/sessions",  # the sessions of the signed-in person (SEC-13)
 )

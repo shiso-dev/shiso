@@ -344,6 +344,591 @@
                 }
             }
         },
+        "/api/v1/mail/attachments/{id}/download": {
+            "get": {
+                "operationId": "mail_attachments_download_retrieve",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/attachments/{id}/preview": {
+            "get": {
+                "operationId": "mail_attachments_preview_retrieve",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/messages/{id}/": {
+            "patch": {
+                "operationId": "mail_messages_partial_update",
+                "description": "One message by its id; the record it is on decides who finds it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEditBodyRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "mail_messages_destroy",
+                "description": "One message by its id; the record it is on decides who finds it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
+            "get": {
+                "operationId": "mail_threads_attachments_list",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Attachment"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/threads/{model}/{record_id}/followers/": {
+            "get": {
+                "operationId": "mail_followers_list",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Followers"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "mail_threads_followers_create",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FollowBodyRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Follower"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/threads/{model}/{record_id}/followers/{person}/": {
+            "patch": {
+                "operationId": "mail_threads_followers_partial_update",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "person",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedSubtypesBodyRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Follower"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "mail_threads_followers_destroy",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "person",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/threads/{model}/{record_id}/mentions/": {
+            "get": {
+                "operationId": "mail_threads_mentions_list",
+                "description": "The people a post on this record can mention.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ChatterPerson"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/mail/threads/{model}/{record_id}/messages/": {
+            "get": {
+                "operationId": "mail_messages_list",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Page"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "mail_threads_messages_create",
+                "description": "A view about one record; `self.record` is set only for whoever can read it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "model",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "record_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PostBodyRequest"
+                            }
+                        },
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PostBodyRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "413": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/accounts.apitoken/": {
             "get": {
                 "operationId": "models_accounts.apitoken_list",
@@ -1016,6 +1601,76 @@
                             }
                         },
                         "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/accounts.role/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_accounts.role_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "clear_history"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "description": "No response body"
                     }
                 }
             }
@@ -1863,6 +2518,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "clear_history",
                                 "clear_permission",
                                 "deactivate",
                                 "reactivate",
@@ -2209,6 +2865,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "clear_history",
                                 "enrollment-tokens",
                                 "revoke",
                                 "scan"
@@ -5486,7 +6143,8 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "acknowledge"
+                                "acknowledge",
+                                "clear_history"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -6177,6 +6835,7 @@
                             "enum": [
                                 "approve",
                                 "cancel",
+                                "clear_history",
                                 "fail",
                                 "reject",
                                 "retry",
@@ -6557,6 +7216,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "clear_history",
                                 "deactivate",
                                 "reactivate"
                             ]
@@ -6954,6 +7614,76 @@
                 }
             }
         },
+        "/api/v1/models/tenancy.environment/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_tenancy.environment_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "clear_history"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/tenancy.project/": {
             "get": {
                 "operationId": "models_tenancy.project_list",
@@ -7262,6 +7992,76 @@
                 ],
                 "responses": {
                     "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/tenancy.project/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_tenancy.project_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "clear_history"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
                         "description": "No response body"
                     }
                 }
@@ -9376,6 +10176,39 @@
                     "valid"
                 ]
             },
+            "Attachment": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "size": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "previewable": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "name",
+                    "previewable",
+                    "size"
+                ]
+            },
             "Attention": {
                 "type": "object",
                 "properties": {
@@ -9619,6 +10452,25 @@
                     "results"
                 ]
             },
+            "Change": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "old": {
+                        "type": "string"
+                    },
+                    "new": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "label",
+                    "new",
+                    "old"
+                ]
+            },
             "ChangeRow": {
                 "type": "object",
                 "properties": {
@@ -9816,6 +10668,35 @@
                     "name"
                 ]
             },
+            "ChatterEntryKindEnum": {
+                "enum": [
+                    "message",
+                    "note",
+                    "tracking"
+                ],
+                "type": "string",
+                "description": "* `message` - Message\n* `note` - Note\n* `tracking` - Tracking"
+            },
+            "ChatterPerson": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "username": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "username"
+                ]
+            },
             "ChildList": {
                 "type": "object",
                 "properties": {
@@ -9987,6 +10868,10 @@
                     "attention_count": {
                         "type": "integer",
                         "readOnly": true
+                    },
+                    "has_chatter": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -9994,6 +10879,7 @@
                     "attention_count",
                     "created_at",
                     "environment_count",
+                    "has_chatter",
                     "id",
                     "is_active",
                     "name",
@@ -11062,6 +11948,72 @@
                     "kind",
                     "name",
                     "project"
+                ]
+            },
+            "FollowBodyRequest": {
+                "type": "object",
+                "properties": {
+                    "person": {
+                        "type": "integer",
+                        "description": "Default: yourself"
+                    }
+                }
+            },
+            "Follower": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "username": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "subtypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "subtypes",
+                    "username"
+                ]
+            },
+            "Followers": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Follower"
+                        }
+                    },
+                    "subtypes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Subtype"
+                        }
+                    },
+                    "following": {
+                        "type": "boolean"
+                    },
+                    "can_manage": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_manage",
+                    "following",
+                    "results",
+                    "subtypes"
                 ]
             },
             "FreshnessEnum": {
@@ -12596,6 +13548,88 @@
                     "label"
                 ]
             },
+            "Message": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "kind": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ChatterEntryKindEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "author": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ChatterPerson"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "body": {
+                        "type": "string",
+                        "description": "A tracking message's own text holds raw field names; `changes` says it in words.",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "edited_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "created": {
+                        "type": "boolean",
+                        "description": "The record's \"Created\" entry: a tracking message with no changed value.",
+                        "readOnly": true
+                    },
+                    "changes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Change"
+                        },
+                        "readOnly": true
+                    },
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                        },
+                        "readOnly": true
+                    },
+                    "can_edit": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_delete": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "attachments",
+                    "author",
+                    "body",
+                    "can_delete",
+                    "can_edit",
+                    "changes",
+                    "created",
+                    "created_at",
+                    "edited_at",
+                    "id",
+                    "kind"
+                ]
+            },
             "MessageKindEnum": {
                 "enum": [
                     "opened",
@@ -13627,6 +14661,35 @@
                     "sessions"
                 ]
             },
+            "Page": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "description": "Every entry: the number Clear history confirms"
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Message"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ]
+            },
             "PaginatedAlertMuteList": {
                 "type": "object",
                 "required": [
@@ -14609,6 +15672,15 @@
                     }
                 }
             },
+            "PatchedEditBodyRequest": {
+                "type": "object",
+                "properties": {
+                    "body": {
+                        "type": "string",
+                        "maxLength": 65536
+                    }
+                }
+            },
             "PatchedEnvironmentRequest": {
                 "type": "object",
                 "properties": {
@@ -14864,6 +15936,9 @@
                     },
                     "add_servers": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "mail_clear_history": {
+                        "$ref": "#/components/schemas/PermissionLevel1Enum"
                     }
                 }
             },
@@ -14954,6 +16029,18 @@
                     "value": {
                         "type": "string",
                         "maxLength": 500
+                    }
+                }
+            },
+            "PatchedSubtypesBodyRequest": {
+                "type": "object",
+                "properties": {
+                    "subtypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
                     }
                 }
             },
@@ -15330,6 +16417,43 @@
                     "username"
                 ]
             },
+            "PostBodyKindEnum": {
+                "enum": [
+                    "message",
+                    "note"
+                ],
+                "type": "string",
+                "description": "* `message` - message\n* `note` - note"
+            },
+            "PostBodyRequest": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/PostBodyKindEnum"
+                    },
+                    "body": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 65536
+                    },
+                    "mentions": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "binary"
+                        }
+                    }
+                },
+                "required": [
+                    "kind"
+                ]
+            },
             "Project": {
                 "type": "object",
                 "properties": {
@@ -15400,6 +16524,10 @@
                             "type": "string"
                         },
                         "readOnly": true
+                    },
+                    "has_chatter": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -15407,6 +16535,7 @@
                     "client",
                     "environment_count",
                     "environment_statuses",
+                    "has_chatter",
                     "id",
                     "name"
                 ]
@@ -16305,6 +17434,13 @@
                     "add_servers_label": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "mail_clear_history": {
+                        "$ref": "#/components/schemas/PermissionLevel1Enum"
+                    },
+                    "mail_clear_history_label": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -16321,6 +17457,7 @@
                     "id",
                     "initiate_prod_deploy_label",
                     "key",
+                    "mail_clear_history_label",
                     "manage_source_label",
                     "name",
                     "overwrite_prod_label",
@@ -17200,6 +18337,23 @@
                 ],
                 "type": "string",
                 "description": "* `attention` - attention\n* `projects` - projects\n* `project` - project"
+            },
+            "Subtype": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "key",
+                    "name"
+                ]
             },
             "TableCount": {
                 "type": "object",

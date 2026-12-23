@@ -149,7 +149,7 @@ def _mail_is_loaded() -> bool:
 
 @pytest.fixture(autouse=True)
 def _no_unclaimed_tracked_change() -> Iterator[None]:
-    """CH1: a create or a tracked change that no write path claimed with `track(instance, actor)`
+    """A create or a tracked change that no write path claimed with `track(instance, actor)`
     would be written by the system actor at commit with a `mail.no_actor` warning; here it fails the
     test, so every write path the suite covers is proven to name its person. A create made by test
     code itself is set-up, not a write path, and passes."""
@@ -163,7 +163,7 @@ def _no_unclaimed_tracked_change() -> Iterator[None]:
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
-    """CH1: the chatter's tables go into the lists of the locked growth test (see
+    """The chatter's tables go into the lists of the locked growth test (see
     `tests/ch1_growth.py`)."""
     if not _mail_is_loaded():
         return

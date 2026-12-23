@@ -101,6 +101,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail/attachments/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        get: operations["mail_attachments_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/attachments/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        get: operations["mail_attachments_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description One message by its id; the record it is on decides who finds it. */
+        delete: operations["mail_messages_destroy"];
+        options?: never;
+        head?: never;
+        /** @description One message by its id; the record it is on decides who finds it. */
+        patch: operations["mail_messages_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        get: operations["mail_threads_attachments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/threads/{model}/{record_id}/followers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        get: operations["mail_followers_list"];
+        put?: never;
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        post: operations["mail_threads_followers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/threads/{model}/{record_id}/followers/{person}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        delete: operations["mail_threads_followers_destroy"];
+        options?: never;
+        head?: never;
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        patch: operations["mail_threads_followers_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/mail/threads/{model}/{record_id}/mentions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The people a post on this record can mention. */
+        get: operations["mail_threads_mentions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/threads/{model}/{record_id}/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        get: operations["mail_messages_list"];
+        put?: never;
+        /** @description A view about one record; `self.record` is set only for whoever can read it. */
+        post: operations["mail_threads_messages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/accounts.apitoken/": {
         parameters: {
             query?: never;
@@ -211,6 +351,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["models_accounts.role_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/accounts.role/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_accounts.role_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/models/accounts.savedfilter/": {
@@ -1094,6 +1250,22 @@ export interface paths {
         patch: operations["models_tenancy.environment_partial_update"];
         trace?: never;
     };
+    "/api/v1/models/tenancy.environment/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_tenancy.environment_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/tenancy.project/": {
         parameters: {
             query?: never;
@@ -1124,6 +1296,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["models_tenancy.project_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/tenancy.project/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_tenancy.project_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/models/vault.secret/": {
@@ -1733,6 +1921,14 @@ export interface components {
             readonly valid: boolean;
             readonly approver_display_name?: string;
         };
+        Attachment: {
+            readonly id: number;
+            readonly name: string;
+            readonly size: number;
+            readonly previewable: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         Attention: {
             kind: components["schemas"]["AttentionKindEnum"];
             id: string;
@@ -1800,6 +1996,11 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Resource"][];
         };
+        Change: {
+            label: string;
+            old: string;
+            new: string;
+        };
         ChangeRow: {
             /** Effect */
             change: string;
@@ -1848,6 +2049,18 @@ export interface components {
             signing_secret_next?: string;
             headers?: components["schemas"]["HeaderLineRequest"][];
         };
+        /**
+         * @description * `message` - Message
+         *     * `note` - Note
+         *     * `tracking` - Tracking
+         * @enum {string}
+         */
+        ChatterEntryKindEnum: "message" | "note" | "tracking";
+        ChatterPerson: {
+            id: number;
+            username: string;
+            readonly name: string;
+        };
         ChildList: {
             route: string;
             label: string;
@@ -1888,6 +2101,7 @@ export interface components {
             /** @default 0 */
             readonly environment_count: number;
             readonly attention_count: number;
+            readonly has_chatter: boolean;
         };
         /**
          * @description One person line. `id` is read-only so it is not a column; a saved person keeps their
@@ -2152,6 +2366,22 @@ export interface components {
             project: number;
             name: string;
             kind: components["schemas"]["EnvironmentKindEnum"];
+        };
+        FollowBodyRequest: {
+            /** @description Default: yourself */
+            person?: number;
+        };
+        Follower: {
+            id: number;
+            username: string;
+            readonly name: string;
+            readonly subtypes: string[];
+        };
+        Followers: {
+            results: components["schemas"]["Follower"][];
+            subtypes: components["schemas"]["Subtype"][];
+            following: boolean;
+            can_manage: boolean;
         };
         /**
          * @description * `fresh` - fresh
@@ -2542,6 +2772,23 @@ export interface components {
             key: string;
             label: string;
         };
+        Message: {
+            readonly id: number;
+            readonly kind: components["schemas"]["ChatterEntryKindEnum"];
+            readonly author: components["schemas"]["ChatterPerson"] | null;
+            /** @description A tracking message's own text holds raw field names; `changes` says it in words. */
+            readonly body: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly edited_at: string | null;
+            /** @description The record's "Created" entry: a tracking message with no changed value. */
+            readonly created: boolean;
+            readonly changes: components["schemas"]["Change"][];
+            readonly attachments: components["schemas"]["Attachment"][];
+            readonly can_edit: boolean;
+            readonly can_delete: boolean;
+        };
         /**
          * @description * `opened` - Opened
          *     * `reminder` - Reminder
@@ -2813,6 +3060,13 @@ export interface components {
         };
         OwnSessions: {
             sessions: components["schemas"]["OwnSession"][];
+        };
+        Page: {
+            /** @description Every entry: the number Clear history confirms */
+            count: number;
+            next: string | null;
+            previous: string | null;
+            results: components["schemas"]["Message"][];
         };
         PaginatedAlertMuteList: {
             count: number;
@@ -3191,6 +3445,9 @@ export interface components {
         PatchedColumnsRequest: {
             columns?: string[];
         };
+        PatchedEditBodyRequest: {
+            body?: string;
+        };
         PatchedEnvironmentRequest: {
             project?: number;
             name?: string;
@@ -3276,6 +3533,7 @@ export interface components {
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
+            mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
         };
         PatchedSavedFilterRequest: {
             name?: string;
@@ -3300,6 +3558,9 @@ export interface components {
         };
         PatchedSettingRequest: {
             value?: string;
+        };
+        PatchedSubtypesBodyRequest: {
+            subtypes?: string[];
         };
         PendingInvitation: {
             readonly id: number;
@@ -3446,6 +3707,19 @@ export interface components {
             first_name?: string;
             last_name?: string;
         };
+        /**
+         * @description * `message` - message
+         *     * `note` - note
+         * @enum {string}
+         */
+        PostBodyKindEnum: "message" | "note";
+        PostBodyRequest: {
+            kind: components["schemas"]["PostBodyKindEnum"];
+            /** @default  */
+            body: string;
+            mentions?: number[];
+            files?: string[];
+        };
         Project: {
             readonly id: number;
             client: number;
@@ -3463,6 +3737,7 @@ export interface components {
             };
             readonly environment_count: number;
             readonly environment_statuses: string[];
+            readonly has_chatter: boolean;
         };
         ProjectListResponse: components["schemas"]["ProjectPage"] | components["schemas"]["ListGroups"];
         ProjectPage: {
@@ -3710,6 +3985,8 @@ export interface components {
             readonly adopt_inventory_label: string;
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
             readonly add_servers_label: string;
+            mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
+            readonly mail_clear_history_label: string;
         };
         SavedFilter: {
             readonly id: number;
@@ -3950,6 +4227,10 @@ export interface components {
          * @enum {string}
          */
         StartPageEnum: "attention" | "projects" | "project";
+        Subtype: {
+            key: string;
+            name: string;
+        };
         TableCount: {
             table: string;
             rows: number;
@@ -4201,6 +4482,304 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaseReconciled"];
                 };
+            };
+        };
+    };
+    mail_attachments_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mail_attachments_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mail_messages_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mail_messages_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedEditBodyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    mail_threads_attachments_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"][];
+                };
+            };
+        };
+    };
+    mail_followers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Followers"];
+                };
+            };
+        };
+    };
+    mail_threads_followers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FollowBodyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follower"];
+                };
+            };
+        };
+    };
+    mail_threads_followers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                person: number;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mail_threads_followers_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                person: number;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSubtypesBodyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follower"];
+                };
+            };
+        };
+    };
+    mail_threads_mentions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatterPerson"][];
+                };
+            };
+        };
+    };
+    mail_messages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+        };
+    };
+    mail_threads_messages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PostBodyRequest"];
+                "application/json": components["schemas"]["PostBodyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description No response body */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4522,6 +5101,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleSettings"];
                 };
+            };
+        };
+    };
+    "models_accounts.role_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "clear_history";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4967,7 +5598,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_permission" | "deactivate" | "reactivate" | "reset_sign_in" | "send_invitation" | "send_invitation_again" | "set_permission" | "sign_out_everywhere";
+                action: "clear_history" | "clear_permission" | "deactivate" | "reactivate" | "reset_sign_in" | "send_invitation" | "send_invitation_again" | "set_permission" | "sign_out_everywhere";
                 id: number;
             };
             cookie?: never;
@@ -5131,7 +5762,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "enrollment-tokens" | "revoke" | "scan";
+                action: "clear_history" | "enrollment-tokens" | "revoke" | "scan";
                 id: number;
             };
             cookie?: never;
@@ -6693,7 +7324,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "acknowledge";
+                action: "acknowledge" | "clear_history";
                 id: number;
             };
             cookie?: never;
@@ -7018,7 +7649,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "approve" | "cancel" | "fail" | "reject" | "retry" | "revise";
+                action: "approve" | "cancel" | "clear_history" | "fail" | "reject" | "retry" | "revise";
                 id: string;
             };
             cookie?: never;
@@ -7220,7 +7851,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "deactivate" | "reactivate";
+                action: "clear_history" | "deactivate" | "reactivate";
                 id: number;
             };
             cookie?: never;
@@ -7422,6 +8053,58 @@ export interface operations {
             };
         };
     };
+    "models_tenancy.environment_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "clear_history";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "models_tenancy.project_list": {
         parameters: {
             query?: {
@@ -7572,6 +8255,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Project"];
                 };
+            };
+        };
+    };
+    "models_tenancy.project_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "clear_history";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

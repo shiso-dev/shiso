@@ -41,6 +41,7 @@ DAYS = [
     "fleet.operation_retention_days", "fleet.task_output_retention_days",
     "discovery.rescan_retention_days", "monitoring.raw_retention_days",
     "monitoring.average_retention_days", "monitoring.incident_retention_days",
+    "mail.notification_retention_days",
     "monitoring.delivery_retention_days",
 ]  # fmt: skip
 HOURS = [
@@ -59,6 +60,7 @@ COUNTS = [
     "base.password_min_length", "base.login_failed_attempts", "base.search_rate_per_minute",
     "base.list_page_size", "base.export_row_limit", "fleet.max_targets_per_operation",
     "monitoring.database_size_limit_mb", "monitoring.delivery_max_attempts",
+    "mail.attachment_max_mb",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},

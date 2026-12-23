@@ -139,6 +139,7 @@
   ); /* Odoo 20 $o-horizontal-padding: label cell to field cell, in read, edit and new */
   --help-gap: var(--space-1); /* a label's last word to its "?" icon */
   --sheet-max: 87.5rem; /* Odoo 20 $o-form-view-sheet-max-width: 1400px */
+  --chatter-min: 28rem; /* the chatter beside the sheet; it takes what a sheet at its widest leaves */
   --scrim-blur: 3px;
   --measure: 40rem; /* reading width for prose and forms */
   --motion-ui: 120ms; /* hover, focus and tint changes */

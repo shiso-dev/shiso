@@ -34,6 +34,9 @@ Thumbs.db
 # M03 fixtures: the planted secret of the last build
 deploy/dev/fixtures/m03/.state/
 
+# Files attached to messages (SHISO_FILESTORE_DIR)
+/filestore/
+
 # Claude Code worktrees are local
 .claude/worktrees/
 

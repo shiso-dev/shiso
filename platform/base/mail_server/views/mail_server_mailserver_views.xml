@@ -19,7 +19,7 @@
     <field name="name">mail_servers.form</field>
     <field name="model">mail_server.MailServer</field>
     <field name="arch" type="xml">
-      <form name="mail_servers.form" string="Outgoing mail server" title="name" title_placeholder="e.g. Company SMTP" activity="0">
+      <form name="mail_servers.form" string="Outgoing mail server" title="name" title_placeholder="e.g. Company SMTP">
         <header>
           <button name="edit" string="Edit server" class="btn-primary"/>
           <button name="send_test" string="Send test email"/>

@@ -18,7 +18,7 @@
     <field name="name">recipients.form</field>
     <field name="model">monitoring.AlertRecipient</field>
     <field name="arch" type="xml">
-      <form name="recipients.form" string="Alert recipient" title="address" title_placeholder="e.g. ops@example.com" activity="0">
+      <form name="recipients.form" string="Alert recipient" title="address" title_placeholder="e.g. ops@example.com">
         <header>
           <button name="edit" string="Edit recipient" class="btn-primary"/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"

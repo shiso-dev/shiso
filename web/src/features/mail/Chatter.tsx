@@ -1,0 +1,154 @@
+import { useRef, useState, type DragEvent } from "react";
+import { ApiError } from "../../api/client";
+import { threadPath } from "../../api/model-path";
+import { Button } from "../../components/ui/Button";
+import { ErrorNotice } from "../../components/views/ErrorNotice";
+import views from "../../components/views/Views.module.css";
+import type { RecordData, ViewNode } from "../../lib/view-types";
+import { createIntent } from "../../lib/intent";
+import { Composer, type Draft } from "./Composer";
+import { EntryItem } from "./EntryItem";
+import {
+  dayOf,
+  useDraft,
+  useThread,
+  type Entry,
+  type PostKind,
+} from "./thread";
+import styles from "./Chatter.module.css";
+
+let files = 0;
+
+/** The messages, notes and tracked changes of one record, with the box to add to them. */
+export default function Chatter({
+  record,
+  model = "",
+}: {
+  node: ViewNode;
+  record: RecordData;
+  model?: string;
+}) {
+  const path = threadPath(model, record.id);
+  const thread = useThread(path);
+  const [draft, setDraft] = useDraft<Draft>(path);
+  const [focus, setFocus] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const writing = draft?.open ? draft.kind : null;
+  // The rights went, or the record: what was read before does not stay on the screen.
+  const gone = thread.error instanceof ApiError && thread.error.status === 404;
+  const data = gone ? undefined : thread.data;
+  const pages = data?.pages ?? [];
+  const days: { day: string; entries: Entry[] }[] = [];
+  for (const entry of pages.flatMap((page) => page.results)) {
+    const day = dayOf(entry.created_at);
+    if (days.at(-1)?.day !== day) days.push({ day, entries: [] });
+    days.at(-1)!.entries.push(entry);
+  }
+  const started = (): Draft =>
+    draft ?? {
+      kind: "message",
+      open: false,
+      body: "",
+      files: [],
+      people: [],
+      intent: createIntent(),
+    };
+  // What had the focus is gone: it goes to the button that opens the box.
+  const refocus = (index: number) =>
+    requestAnimationFrame(() =>
+      top.current?.querySelectorAll("button")[index].focus(),
+    );
+  const write = (kind: PostKind) => {
+    setFocus(true);
+    // its own button closes the box again; what was written stays for the next time
+    const open = !(draft?.open && draft.kind === kind);
+    setDraft({ ...started(), kind, open });
+  };
+  const drop = (event: DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    if (event.type !== "drop") return;
+    attach([...event.dataTransfer.files]);
+  };
+  const attach = (added: File[]) =>
+    setDraft({
+      ...started(),
+      open: true,
+      files: [
+        ...(draft?.files ?? []),
+        ...added.map((file) => ({ id: ++files, file })),
+      ],
+    });
+  return (
+    <section
+      className={`${views.card} ${styles.chatter}`}
+      aria-label="Record history"
+      onDragOver={drop}
+      onDrop={drop}
+    >
+      <div className={styles.top} ref={top}>
+        <Button
+          kind={writing === "note" ? "secondary" : "primary"}
+          aria-expanded={writing === "message"}
+          onPress={() => write("message")}
+        >
+          Send message
+        </Button>
+        <Button
+          kind={writing === "note" ? "primary" : "secondary"}
+          aria-expanded={writing === "note"}
+          onPress={() => write("note")}
+        >
+          Log note
+        </Button>
+      </div>
+      {draft?.open && (
+        <Composer
+          path={path}
+          draft={draft}
+          setDraft={setDraft}
+          attach={attach}
+          autoFocus={focus}
+          sent={() => refocus(draft.kind === "note" ? 1 : 0)}
+        />
+      )}
+      {thread.error && !data && (
+        <ErrorNotice error={thread.error} retry={() => void thread.refetch()}>
+          Could not load the history.
+        </ErrorNotice>
+      )}
+      {data && !days.length && (
+        <p className={views.muted}>Nobody has posted here yet.</p>
+      )}
+      {days.map(({ day, entries }) => (
+        <div key={day} className={styles.day}>
+          <h2>{day}</h2>
+          {entries.map((entry) => (
+            <EntryItem
+              key={entry.id}
+              entry={entry}
+              path={path}
+              deleted={() => refocus(0)}
+            />
+          ))}
+        </div>
+      ))}
+      {data && thread.hasNextPage && (
+        <Button
+          loading={thread.isFetchingNextPage}
+          onPress={() => void thread.fetchNextPage()}
+        >
+          Load older
+        </Button>
+      )}
+      {data && thread.isFetchNextPageError && (
+        <ErrorNotice
+          error={thread.error!}
+          retry={() => void thread.fetchNextPage()}
+        >
+          Could not load older entries.
+        </ErrorNotice>
+      )}
+    </section>
+  );
+}

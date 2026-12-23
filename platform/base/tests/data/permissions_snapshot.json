@@ -10,6 +10,7 @@
   "download_prod_backup": "Download production backups, which contain real customer data.",
   "host_terminal": "Open a command line on the server itself.",
   "initiate_prod_deploy": "Start a deployment to production. It still needs an approval.",
+  "mail_clear_history": "Delete all messages, notes, tracked changes and files of a record. A server needs the level All.",
   "manage_source": "Change which code repository and branch an environment uses.",
   "overwrite_prod": "Overwrite a production environment with a backup.",
   "postgres_console": "Run queries directly on an environment's database.",
@@ -32,6 +33,7 @@
   "download_prod_backup": "Download backups",
   "host_terminal": "Host terminal",
   "initiate_prod_deploy": "Deploy production",
+  "mail_clear_history": "Clear history",
   "manage_source": "Manage source",
   "overwrite_prod": "Replace production",
   "postgres_console": "Database console",
@@ -48,7 +50,8 @@
    "configure_access",
    "discover_hosts",
    "adopt_inventory",
-   "add_servers"
+   "add_servers",
+   "mail_clear_history"
   ],
   "Backups and servers": [
    "trigger_backup",
@@ -82,6 +85,7 @@
   "download_prod_backup": "Backups and servers",
   "host_terminal": "Backups and servers",
   "initiate_prod_deploy": "Projects and deployments",
+  "mail_clear_history": "Administration",
   "manage_source": "Projects and deployments",
   "overwrite_prod": "Backups and servers",
   "postgres_console": "Backups and servers",
@@ -138,6 +142,11 @@
    "assigned",
    "none",
    "request"
+  ],
+  "mail_clear_history": [
+   "all",
+   "assigned",
+   "none"
   ],
   "manage_source": [
    "all",
@@ -223,6 +232,7 @@
   "adopt_inventory",
   "approve_prod_change",
   "discover_hosts",
+  "mail_clear_history",
   "receive_alerts",
   "view_inventory",
   "view_logs"
@@ -338,6 +348,20 @@
    [
     "request",
     "Can request"
+   ],
+   [
+    "assigned",
+    "Assigned only"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "mail_clear_history": [
+   [
+    "none",
+    "None"
    ],
    [
     "assigned",
@@ -900,11 +924,51 @@
     }
    ],
    "override": null
+  },
+  {
+   "capability": "mail_clear_history",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Delete all messages, notes, tracked changes and files of a record. A server needs the level All.",
+   "label": "Clear history",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
   }
  ],
  "roles": {
   "administrator": {
    "actions": {
+    "clear_history": {
+     "allowed": true
+    },
     "edit": {
      "allowed": false,
      "reason": "The Administrator role's permissions are fixed so that someone can always manage access."
@@ -931,6 +995,8 @@
    "initiate_prod_deploy": "all",
    "initiate_prod_deploy_label": "All",
    "key": "administrator",
+   "mail_clear_history": "all",
+   "mail_clear_history_label": "All",
    "manage_source": "all",
    "manage_source_label": "All",
    "name": "Administrator",
@@ -955,6 +1021,9 @@
   },
   "developer": {
    "actions": {
+    "clear_history": {
+     "allowed": true
+    },
     "edit": {
      "allowed": true
     }
@@ -980,6 +1049,8 @@
    "initiate_prod_deploy": "request",
    "initiate_prod_deploy_label": "Can request",
    "key": "developer",
+   "mail_clear_history": "none",
+   "mail_clear_history_label": "None",
    "manage_source": "assigned",
    "manage_source_label": "Assigned only",
    "name": "Developer",
@@ -1004,6 +1075,9 @@
   },
   "functional_consultant": {
    "actions": {
+    "clear_history": {
+     "allowed": true
+    },
     "edit": {
      "allowed": true
     }
@@ -1029,6 +1103,8 @@
    "initiate_prod_deploy": "none",
    "initiate_prod_deploy_label": "None",
    "key": "functional_consultant",
+   "mail_clear_history": "none",
+   "mail_clear_history_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Functional consultant",
@@ -1053,6 +1129,9 @@
   },
   "operations": {
    "actions": {
+    "clear_history": {
+     "allowed": true
+    },
     "edit": {
      "allowed": true
     }
@@ -1078,6 +1157,8 @@
    "initiate_prod_deploy": "assigned",
    "initiate_prod_deploy_label": "Assigned only",
    "key": "operations",
+   "mail_clear_history": "none",
+   "mail_clear_history_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Operations staff",

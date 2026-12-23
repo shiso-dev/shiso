@@ -45,6 +45,8 @@
                   invisible="[('state', '!=', 'needs_attention')]"/>
           <field name="status" readonly="1" string="Progress" widget="statusbar"
                  statusbar_visible="Requested Approval Running Finished"/>
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
         <group name="details" string="Operation">
           <field name="targets" readonly="1" string="Applies to" widget="reference"/>
@@ -74,6 +76,7 @@
             <field name="result" readonly="1" string="Result" widget="detail_rows"/>
           </page>
         </notebook>
+        <chatter/>
       </form>
     </field>
   </record>

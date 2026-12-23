@@ -23,9 +23,9 @@
   box-shadow: var(--shadow-card);
   min-inline-size: 0;
 }
-/* A record's sheet and its activity card are at most the sheet width (Odoo 20: 1400px). */
+/* A record's sheet and its chatter below it are at most the sheet width (Odoo 20: 1400px). */
 .sheet,
-.activity {
+.withChatter > .card {
   max-inline-size: var(--sheet-max);
 }
 .card[data-bare] {
@@ -1073,8 +1073,7 @@
   cursor: default;
   color: var(--text-muted);
 }
-.sheet h2,
-.activity h2 {
+.sheet h2 {
   font-size: var(--text-16);
   margin-block: 0 var(--space-3);
 }
@@ -1266,12 +1265,45 @@
 .timeline p {
   margin-block: var(--space-1) 0;
 }
-.activity {
-  padding: var(--sheet-padding);
-}
-/* Cards stacked on one page (a record and its activity, settings sections) never touch. */
+/* Cards stacked on one page (a record and its chatter, settings sections) never touch. */
 :is(.sheet, .card) + :is(.sheet, .card) {
   margin-block-start: var(--space-6);
+}
+/* The chatter sits beside the form from 1534px, the one width that decides it, and stays in view
+   while a long form scrolls. In a workspace it is always below: the pane has taken the room. The
+   sheet stays wider than 56rem here, so its groups keep their two columns. */
+@media (min-width: 95.875rem) {
+  .withChatter:not([data-workspace-content] *) {
+    display: grid;
+    grid-template-columns: minmax(0, var(--sheet-max)) minmax(
+        var(--chatter-min),
+        1fr
+      );
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+  .withChatter:not([data-workspace-content] *) > * {
+    grid-column: 1 / -1;
+  }
+  .withChatter:not([data-workspace-content] *) > .sheet {
+    grid-column: 1;
+  }
+  .withChatter:not([data-workspace-content] *) > .sheet + .card {
+    grid-column: 2;
+    position: sticky;
+    inset-block-start: calc(var(--topbar-height) + var(--space-4));
+    margin-block-start: 0;
+    max-inline-size: var(--measure);
+    max-block-size: calc(100dvh - var(--topbar-height) - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+  /* The control panel still ends where the sheet ends (Shell.module.css). */
+  main:has(.withChatter) [data-page-frame]:not([data-workspace-content] *) {
+    max-inline-size: min(
+      var(--sheet-max),
+      100% - var(--chatter-min) - var(--space-6)
+    );
+  }
 }
 .tracker {
   display: flex;

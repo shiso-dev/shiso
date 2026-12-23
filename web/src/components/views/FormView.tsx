@@ -1,5 +1,5 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { Fragment } from "react";
+import { Fragment, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,7 +7,7 @@ import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
 import { ActionButton } from "./ActionButton";
-import { FieldValue, Time, view_widgets } from "./Fields";
+import { FieldValue, view_widgets } from "./Fields";
 import {
   FieldInput,
   InputLabel,
@@ -169,6 +169,7 @@ export function FormView({
   compactTitle = false,
   form,
   creating = false,
+  model = "",
 }: {
   node: ViewNode;
   record: RecordData;
@@ -178,6 +179,8 @@ export function FormView({
   /** Present while the form is being edited: writable fields become inputs in place. */
   form?: RecordForm;
   creating?: boolean;
+  /** The record's model, which its chatter is read by. */
+  model?: string;
 }) {
   const location = usePageLocation();
   const navigate = useNavigate();
@@ -192,6 +195,9 @@ export function FormView({
         child.children?.every((field) => field.widget === "recent_operations")
       ),
   );
+  const chatter = children.find((child) => child.type === "chatter");
+  // A record that is not saved yet has no history.
+  const Chatter = chatter && !creating && view_widgets.get("chatter");
   const header = children.find((child) => child.type === "header");
   const headerActions =
     header?.children?.filter(
@@ -272,7 +278,7 @@ export function FormView({
     "tab",
   );
   return (
-    <article>
+    <article className={Chatter ? styles.withChatter : undefined}>
       {menuActions.length > 0 && (
         <RecordActions nodes={menuActions} record={record} run={run} />
       )}
@@ -470,30 +476,15 @@ export function FormView({
           </section>
         )}
       </div>
-      {node.activity && !creating && (
-        <section
-          className={`${styles.card} ${styles.activity}`}
-          aria-label="Activity"
-        >
-          <h2>Activity</h2>
-          {record.created_at ? (
-            <ol className={styles.timeline}>
-              <li>
-                <Time value={record.created_at} detail />
-                <span>Request recorded.</span>
-              </li>
-              {Boolean(record.updated_at) &&
-                record.updated_at !== record.created_at && (
-                  <li>
-                    <Time value={record.updated_at} detail />
-                    <span>Last updated.</span>
-                  </li>
-                )}
-            </ol>
-          ) : (
-            <p className={styles.muted}>No activity recorded.</p>
-          )}
-        </section>
+      {Chatter && (
+        <Suspense fallback={null}>
+          <Chatter
+            key={`${model}/${record.id}`}
+            node={chatter!}
+            record={record}
+            model={model}
+          />
+        </Suspense>
       )}
     </article>
   );

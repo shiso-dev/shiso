@@ -24,7 +24,8 @@ from django.db.models.signals import post_delete, pre_delete
 from base.accounts.models import ExternalId
 from base.audit.redaction import scrub_error_text
 from base.inheritance import Extends
-from mail.models import Message, TrackingValue
+from mail import clear_history, followers, routing
+from mail.models import Follower, Message, Subtype, TrackingValue
 
 log = logging.getLogger("mail")
 SECRET_WORDS = ("password", "secret", "token", "key", "private", "authorization")
@@ -46,6 +47,10 @@ class Open:
     def claim(self, actor: Any) -> None:
         self.claimed = True
         Message.objects.filter(pk__in=self.ids).update(author=actor)
+        if self.adding:
+            followers.follow(_label(apps.get_model(self.label)), str(self.pk), actor)
+        for message in Message.objects.filter(pk__in=self.ids, subtype__isnull=False):
+            routing.notify(message)
 
     def settle(self) -> None:
         if not self.claimed:
@@ -133,15 +138,19 @@ def _clean(value: Any) -> Any:
 
 
 def purge(label: str, ids: Any) -> None:
-    """Delete the history of the records `ids` of model `label` (one bulk delete)."""
-    Message.objects.filter(model=label, record_id__in=[str(pk) for pk in ids]).delete()
+    """Delete the chatter of the records `ids` of model `label`, followers included."""
+    keys = [str(pk) for pk in ids]
+    Message.objects.filter(model=label, record_id__in=keys).delete()
+    Follower.objects.filter(model=label, record_id__in=keys).delete()
 
 
 def purge_queryset(queryset: Any) -> None:
-    """Delete the history of every row of `queryset`, before the rows themselves go, without
+    """Delete the chatter of every row of `queryset`, before the rows themselves go, without
     loading them."""
     keys = queryset.order_by().annotate(_key=Cast("pk", models.CharField())).values("_key")
-    Message.objects.filter(model=_label(queryset.model), record_id__in=keys).delete()
+    label = _label(queryset.model)
+    Message.objects.filter(model=label, record_id__in=keys).delete()
+    Follower.objects.filter(model=label, record_id__in=keys).delete()
 
 
 def _deleting(sender: Any, instance: Any, origin: Any = None, **kwargs: Any) -> None:
@@ -158,16 +167,35 @@ def _deleted(sender: Any, origin: Any = None, **kwargs: Any) -> None:
     getattr(origin, "__dict__", {}).pop("_history_purged", None)  # it may delete again
 
 
+def listen(label: str) -> None:
+    """A queryset delete and a cascade reach the history through the signals, not `delete()`."""
+    pre_delete.connect(_deleting, sender=label, dispatch_uid=label)
+    post_delete.connect(_deleted, sender=label, dispatch_uid=label)
+
+
+def listen_to_proxies() -> None:
+    """A delete through a proxy (a service account) signals the proxy, not its real model."""
+    for model in apps.get_models():
+        if model._meta.proxy and hasattr(model, "track_changes"):
+            listen(model._meta.label)
+
+
 class MailThread(Extends):
     tracked_fields: ClassVar[tuple[str, ...]] = ()
+    # False: the record writes no "Created" and no tracked change of its own; people still post.
+    automatic: ClassVar[bool] = True
+    record_actions: ClassVar[tuple[Any, ...]] = (clear_history.ACTION,)
+
+    def track_subtype(self, changed: set[str]) -> str:
+        """The key of the subtype whose followers are told about these changed fields; blank:
+        nobody (Odoo's `_track_subtype`)."""
+        return ""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if "_inherit" in cls.__dict__:
             validate_tracked(cls._inherit.lower(), cls.tracked_fields)
-            # a queryset delete and a cascade reach the history through the signals, not `delete()`
-            pre_delete.connect(_deleting, sender=cls._inherit, dispatch_uid=cls._inherit)
-            post_delete.connect(_deleted, sender=cls._inherit, dispatch_uid=cls._inherit)
+            listen(cls._inherit)
 
     def _tracked(self, only: Any) -> list[Any]:
         fields: list[Any] = [self._meta.get_field(name) for name in self.tracked_fields]
@@ -177,6 +205,8 @@ class MailThread(Extends):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         kwargs.update(zip(SAVE_ARGS, args, strict=False))  # Model.save takes them by position too
+        if not self.automatic:
+            return super().save(**kwargs)
         adding = self._state.adding
         fields = [] if adding else self._tracked(kwargs.get("update_fields"))
         stored: dict[str, Any] = {}
@@ -197,7 +227,8 @@ class MailThread(Extends):
         if not adding and not changed:
             return
         body = "Created" if adding else "Changed: " + ", ".join(f.name for f in changed)
-        message = self._write(body)
+        key = self.track_subtype({f.name for f in changed}) if changed else ""
+        message = self._write(body, Subtype.objects.filter(key=key).first() if key else None)
         TrackingValue.objects.bulk_create(
             self._value(message, f, old, new) for f, (old, new) in changed.items()
         )
@@ -214,12 +245,13 @@ class MailThread(Extends):
             # until `track` does.
             Message.objects.filter(pk=message.pk).update(author=_system_actor())
 
-    def _write(self, body: str) -> Message:
+    def _write(self, body: str, subtype: Subtype | None) -> Message:
         return Message.objects.create(
             model=_label(self),
             record_id=str(self.pk),
             kind=Message.Kind.TRACKING,
             body=body,
+            subtype=subtype,
         )
 
     @staticmethod

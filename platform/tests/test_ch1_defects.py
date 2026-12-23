@@ -1,5 +1,5 @@
 # mypy: allow-untyped-calls
-"""CH1 defects found by the independent check: rollbacks, positional update_fields, save then track
+"""Tracking at its edges: rollbacks, positional update_fields, save then track
 outside a transaction, queryset deletes, creates without an author, vault and write-only fields."""
 
 import logging

@@ -277,5 +277,35 @@
   "timeout": 2400.0,
   "enabled_by": "SHISO_PRUNE_SCHEDULES",
   "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-mail-prune-notifications",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "mail_prune_notifications",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "mail"
+ },
+ {
+  "id": "<queue>:shiso-mail-prune-leftovers",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "mail_prune_leftovers",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "mail"
  }
 ]

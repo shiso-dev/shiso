@@ -1,0 +1,75 @@
+"""Clear history: the record action that deletes a record's whole chatter (decision 0205).
+
+Followers stay. One audit event names who, when, which record and the counts, never the content."""
+
+from collections import Counter
+from dataclasses import replace
+from typing import Any
+
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from base.accounts import action_reasons as reasons
+from base.accounts.authority import AuthorityContext
+from base.audit import services as audit
+from base.view_engine import access
+from base.view_engine.model_api import ModelAction
+from mail import permission_keys
+from mail.access import covered
+from mail.models import Attachment, Message
+
+REFUSED = reasons.NotAllowed("Your role does not allow clearing the history of this record.")
+SERVICE_ACCOUNT = reasons.NotAllowed("A service account cannot clear a history.")
+CHANGED = "The history changed since you confirmed. Check the new number and confirm again."
+
+
+class ClearHistoryBody(serializers.Serializer[Any]):
+    count = serializers.IntegerField(min_value=0)  # the entries the person confirmed
+
+
+def check(ctx: AuthorityContext, record: Any) -> str | None:
+    """The permission counts only where a grant that holds it covers this record: holding it for
+    one client opens no other client's history. A model without a record rule belongs to no client
+    (a server), so it takes the level `all`."""
+    if ctx.is_administrator:
+        return None
+    level = "assigned" if access.load().rules.get(record._meta.label) else "all"
+    if not ctx.holds(permission_keys.MAIL_CLEAR_HISTORY, level):
+        return REFUSED
+    person = ctx.user()
+    if person.is_service_account:
+        return SERVICE_ACCOUNT
+    held = AuthorityContext.for_user(person, permission_keys.MAIL_CLEAR_HISTORY)
+    if not held.holds(permission_keys.MAIL_CLEAR_HISTORY, level):
+        return REFUSED
+    if not held.holds(permission_keys.MAIL_CLEAR_HISTORY, "all"):
+        held = replace(held, ranks={})  # no other permission (to see servers) widens this one
+    return None if covered(held, record) else REFUSED
+
+
+def run(request: Request, record: Any, data: dict[str, Any]) -> Response:
+    # The ids are locked and only they are deleted: a post that arrives meanwhile stays.
+    entries = dict(
+        Message.objects.select_for_update()
+        .filter(model=record._meta.label_lower, record_id=str(record.pk))
+        .values_list("pk", "kind")
+    )
+    if len(entries) != data["count"]:
+        return Response({"detail": CHANGED, "count": len(entries)}, status=409)
+    kinds = Counter(entries.values())
+    detail = {
+        "messages": kinds[Message.Kind.MESSAGE],
+        "notes": kinds[Message.Kind.NOTE],
+        "changes": kinds[Message.Kind.TRACKING],
+        "attachments": Attachment.objects.filter(message__in=entries).count(),
+    }
+    Message.objects.filter(pk__in=entries).delete()
+    audit.record(request.user, "mail.history_cleared", record, detail=detail)  # type: ignore[arg-type]
+    return Response({"count": len(entries)})
+
+
+# `read`: the permission decides, not the model's write row.
+ACTION = ModelAction(
+    key="clear_history", check=check, run=run, arguments=ClearHistoryBody, operation="read"
+)

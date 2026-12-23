@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- What a follower can choose on every record. A note is never one: it reaches its mentions. -->
+  <data noupdate="0">
+    <record id="mail_subtype_discussions" model="mail.Subtype">
+      <field name="key">discussions</field>
+      <field name="name">Discussions</field>
+      <field name="default" eval="True"/>
+    </record>
+    <record id="mail_subtype_activities" model="mail.Subtype">
+      <field name="key">activities</field>
+      <field name="name">Activities</field>
+      <field name="default" eval="False"/>
+    </record>
+  </data>
+</odoo>

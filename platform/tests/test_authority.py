@@ -33,6 +33,15 @@ from base.view_engine.api import ViewsView
 from base.view_engine.csv_export import CsvExportView
 from base.view_engine.preferences import ColumnPreferencesView
 from base.view_engine.saved_filters import SavedFilterViewSet
+from mail.thread_api import (
+    AttachmentsView,
+    FileView,
+    FollowersView,
+    FollowerView,
+    MentionsView,
+    MessagesView,
+    MessageView,
+)
 from monitoring.logs_api import ContextView, ExportView, LogsView, SourcesView
 from shiso.attention import AttentionView
 from shiso.client_actions import ClientActionView
@@ -335,6 +344,15 @@ ALLOWLIST = {
         "one recorded 500 by its random ID; allows(user, error) gives an administrator any and a "
         "person their own, everyone else the same 404 as an unknown ID; writes nothing (0132)"
     ),
+    # The chatter: every view finds its record through that model's own scope first (`mail.access`);
+    # another client's record, message or file is a 404 (test_chatter_security).
+    MessagesView: "one record's thread, scoped as the record; whoever reads it may post",
+    MessageView: "one message through its record; only its author edits, an administrator deletes",
+    FollowersView: "one record's followers, scoped as the record; others need write access to it",
+    FollowerView: "one follower through the record; another person's needs write access to it",
+    MentionsView: "the people who can read this one record, for whoever can read it",
+    AttachmentsView: "one record's files, scoped as the record",
+    FileView: "one file through its message's record; read access is asked at each download",
 }
 
 

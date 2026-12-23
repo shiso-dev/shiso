@@ -130,14 +130,19 @@ export async function writeJSON<T>(
       credentials: "same-origin",
       mode: "same-origin",
       headers: {
-        "Content-Type": "application/json",
+        // a form with files gets its own type, with the boundary, from the browser
+        ...(body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         "X-CSRFToken": token,
         "Idempotency-Key": key,
       },
       // A deferred delete (lib/undo.ts) can be the last request of a closing page: keepalive lets
       // it finish. Only body-less writes, since keepalive bodies are capped at 64 KB.
       keepalive: body === undefined,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
     }),
   );
   await endSessionOn(response);

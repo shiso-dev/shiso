@@ -2,7 +2,6 @@
  "platform/base/tests/test_access_files.py": 11.1,
  "platform/base/tests/test_accounts_files.py": 7.4,
  "platform/base/tests/test_accounts_model_api.py": 10.6,
- "platform/base/tests/test_activity_on_forms.py": 0.5,
  "platform/base/tests/test_agent_install.py": 4.0,
  "platform/base/tests/test_audit.py": 6.6,
  "platform/base/tests/test_audit_event_types.py": 0.0,

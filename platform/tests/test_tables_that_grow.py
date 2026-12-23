@@ -51,6 +51,8 @@ GROWS: dict[str, tuple[str, str]] = {
     "accounts_idempotencyrecord": ("prune_idempotency_keys", "fixed: 24 hours (decision 0133)"),
     "django_session": ("prune_sessions", "fixed: each row's own expiry"),
     "audit_servererror": ("prune_server_errors", "base.error_retention_days"),
+    # One row per person told about a message; a read one is pruned by age.
+    "mail_notification": ("mail_prune_notifications", "mail.notification_retention_days"),
     "audit_auditevent": ("prune_audit_events", "base.audit_retention_days"),
     "agents_agentnonce": ("prune_agent_nonces", "fixed: protocol.NONCE_RETENTION_SECONDS"),
     "agents_agenttask": ("prune_operations", "fleet.operation_retention_days"),
@@ -97,6 +99,11 @@ BOUNDED = {
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
     "server_config_lastnumber",  # one row per environment: signing an order overwrites it
     "vault_secret",  # one row per named secret: replace overwrites it, delete removes it
+    "mail_attachment",  # one row per file of a message, deleted with it, kept for good otherwise
+    "mail_follower",  # one row per person and record they follow, deleted with the record
+    "mail_follower_subtypes",  # the few subtypes a follower chose, deleted with the follower
+    "mail_subtype",  # one row per subtype a module declares
+    "mail_personsettings",  # one row per person
 }  # fmt: skip
 
 # MW-19: tables no model owns (the cache table, Django's bookkeeping). A new one is noticed only
@@ -323,6 +330,15 @@ def one(model: type[Model], **fields: Any) -> QuerySet[Any]:
     return model._default_manager.filter(pk=model._default_manager.create(**fields).pk)
 
 
+def read_notification(age: timedelta) -> QuerySet[Any]:
+    """A notification read `age` ago, on a message of its own."""
+    message = apps.get_model("mail", "Message").objects.create(
+        model="tenancy.client", record_id="0", kind="note", body="x"
+    )
+    return one(apps.get_model("mail", "Notification"), message=message, person=user(),
+               channel="bell", read_at=ago(age))  # fmt: skip
+
+
 def delivery_row(age: timedelta) -> QuerySet[Any]:
     from base.tenancy.models import Client, Environment, Project
     from monitoring.models import Channel, Delivery
@@ -342,6 +358,7 @@ def delivery_row(age: timedelta) -> QuerySet[Any]:
 
 
 SEEDERS = {
+    "mail_notification": read_notification,  # every GROWS table needs a seeder
     "accounts_idempotencyrecord": idempotency_record,
     "django_session": lambda age: one(
         Session, session_key=uuid.uuid4().hex, session_data="", expire_date=ago(age)

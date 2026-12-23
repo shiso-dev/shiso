@@ -19,7 +19,7 @@
     <field name="name">maintenance_windows.form</field>
     <field name="model">monitoring.MaintenanceWindow</field>
     <field name="arch" type="xml">
-      <form name="maintenance_windows.form" string="Maintenance window" title="reason" title_placeholder="e.g. Database upgrade" activity="0">
+      <form name="maintenance_windows.form" string="Maintenance window" title="reason" title_placeholder="e.g. Database upgrade">
         <header>
           <button name="edit" string="Edit window" class="btn-primary"/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"

@@ -50,7 +50,6 @@ const metadata: ViewMetadata = {
     key: "form",
     label: "Environment",
     title: "name",
-    activity: true,
     children: [
       {
         type: "header",

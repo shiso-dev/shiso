@@ -161,3 +161,8 @@ class HostLogs(Extends):
 class IncidentThread(MailThread):
     _inherit = "monitoring.Incident"
     tracked_fields = ("state", "severity", "acknowledged_by", "acknowledged_note")
+
+    def track_subtype(self, changed: set[str]) -> str:
+        if "state" in changed:
+            return "monitoring.incident.state"
+        return super().track_subtype(changed)

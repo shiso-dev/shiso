@@ -158,6 +158,26 @@
    "row_count",
    "truncated"
   ],
+  "mail.follower_changed": [
+   "person"
+  ],
+  "mail.follower_removed": [
+   "person"
+  ],
+  "mail.history_cleared": [
+   "attachments",
+   "changes",
+   "messages",
+   "notes"
+  ],
+  "mail.message_deleted": [
+   "attachments",
+   "author",
+   "message"
+  ],
+  "mail.message_edited": [
+   "message"
+  ],
   "mailserver.created": "<time>",
   "mailserver.deactivated": [],
   "mailserver.deleted": [],
@@ -344,6 +364,11 @@
    "days",
    "system_days"
   ],
+  "retention.chatter_leftovers_pruned": [
+   "files",
+   "followers",
+   "messages"
+  ],
   "retention.deliveries_pruned": [
    "count",
    "cutoff",
@@ -360,6 +385,11 @@
    "tables"
   ],
   "retention.incidents_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.notifications_pruned": [
    "count",
    "cutoff",
    "days"
@@ -539,6 +569,9 @@
    "environment_a": {
     "body": {
      "actions": {
+      "clear_history": {
+       "allowed": true
+      },
       "delete": {
        "allowed": false,
        "reason": "This environment still has 2 resources. Delete or move them first."
@@ -652,6 +685,9 @@
          "allowed": false,
          "reason": "Only the person who asked for this operation can cancel it."
         },
+        "clear_history": {
+         "allowed": true
+        },
         "delete": {
          "allowed": false,
          "reason": "Operations are kept as history and cannot be deleted."
@@ -724,6 +760,9 @@
    "environment_b": {
     "body": {
      "actions": {
+      "clear_history": {
+       "allowed": true
+      },
       "delete": {
        "allowed": false,
        "reason": "This environment still has 3 resources. Delete or move them first."
@@ -847,6 +886,9 @@
         "cancel": {
          "allowed": false,
          "reason": "Only the person who asked for this operation can cancel it."
+        },
+        "clear_history": {
+         "allowed": true
         },
         "delete": {
          "allowed": false,
@@ -1017,6 +1059,9 @@
    "host_a": {
     "body": {
      "actions": {
+      "clear_history": {
+       "allowed": true
+      },
       "edit": {
        "allowed": true
       },
@@ -1103,6 +1148,9 @@
    "host_b": {
     "body": {
      "actions": {
+      "clear_history": {
+       "allowed": true
+      },
       "edit": {
        "allowed": true
       },

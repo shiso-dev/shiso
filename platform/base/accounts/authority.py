@@ -11,6 +11,7 @@ Visibility (the approved matrix: non-administrators see only assigned scope):
 - environment grant: the environment, its parent project and client (read-only context).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
@@ -105,31 +106,50 @@ class AuthorityContext:
         )
 
     @classmethod
+    def for_people(
+        cls, people: Iterable[User], capability: str | None = None
+    ) -> "dict[int, AuthorityContext]":
+        """`for_user` of many people by their ID, in the same 3 queries. Only for people: a service
+        account, which its owner limits, and the system actor get nothing here."""
+        ids = [person.pk for person in people]
+        live_grants = services.active_grants_of_people(ids)
+        if capability is not None:
+            live_grants = capable_grants(live_grants, capability)
+        return cls._of_each(ids, live_grants)
+
+    @classmethod
     def _from_grants(
         cls, user: User, live_grants: QuerySet[Grant] | None = None
     ) -> "AuthorityContext":
         """From `live_grants` (default: all of the user's active grants)."""
         if live_grants is None:
             live_grants = services.active_grants(user)
+        return cls._of_each([user.pk], live_grants)[user.pk]
+
+    @classmethod
+    def _of_each(
+        cls, ids: Iterable[int], live_grants: QuerySet[Grant]
+    ) -> "dict[int, AuthorityContext]":
+        """The context of each person of `ids`, from the grants of all of them."""
         keys = list(permission_files.catalogue().permissions)
         order = list(permission_files.catalogue().level_labels)
         rows = list(
             live_grants.annotate(**{f"lv{n}": effective_level(k) for n, k in enumerate(keys)})
-            .values_list("role__key", "client_id", "project_id", "environment_id",
+            .values_list("user_id", "role__key", "client_id", "project_id", "environment_id",
                          *(f"lv{n}" for n in range(len(keys))))
         )  # fmt: skip
-        grants = [row[:4] for row in rows]
-        ranks = {
-            k: max((order.index(row[4 + n]) for row in rows if row[4 + n] in order), default=-1)
-            for n, k in enumerate(keys)
-        }
-        if any(role == ADMINISTRATOR and not (c or p or e) for role, c, p, e in grants):
-            return cls(user_id=user.pk, is_administrator=True)
-        if not grants:
-            return cls(user_id=user.pk)
-        cids = {c for _, c, _, _ in grants if c}
-        pids = {p for _, _, p, _ in grants if p}
-        eids = {e for _, _, _, e in grants if e}
+        found = {pk: cls(user_id=pk) for pk in ids}
+        scoped: dict[int, list[Any]] = {}
+        for pk, *grant in rows:
+            scoped.setdefault(pk, []).append(grant)
+        for pk, grants in list(scoped.items()):
+            if any(role == ADMINISTRATOR and not (c or p or e) for role, c, p, e, *_ in grants):
+                found[pk] = cls(user_id=pk, is_administrator=True)
+                del scoped[pk]
+        if not scoped:
+            return found
+        every = [grant for grants in scoped.values() for grant in grants]
+        cids, pids, eids = ({grant[n] for grant in every if grant[n]} for n in (1, 2, 3))
         project_rows = list(
             Project.objects.filter(Q(client_id__in=cids) | Q(id__in=pids)).values_list(
                 "id", "client_id"
@@ -140,8 +160,24 @@ class AuthorityContext:
                 Q(client_id__in=cids) | Q(project_id__in=pids) | Q(id__in=eids)
             ).values_list("id", "project_id", "client_id")
         )
+        for pk, grants in scoped.items():
+            ranks = {
+                k: max((order.index(g[4 + n]) for g in grants if g[4 + n] in order), default=-1)
+                for n, k in enumerate(keys)
+            }
+            found[pk] = cls._reaching(pk, grants, project_rows, env_rows, ranks)
+        return found
+
+    @classmethod
+    def _reaching(
+        cls, pk: int, grants: list[Any], projects: list[Any], envs: list[Any], ranks: dict[str, int]
+    ) -> "AuthorityContext":
+        """What one person's grants reach among the projects and environments read for everybody."""
+        cids, pids, eids = ({grant[n] for grant in grants if grant[n]} for n in (1, 2, 3))
+        project_rows = [(p, c) for p, c in projects if c in cids or p in pids]
+        env_rows = [(e, p, c) for e, p, c in envs if c in cids or p in pids or e in eids]
         return cls(
-            user_id=user.pk,
+            user_id=pk,
             client_ids=frozenset(cids | {c for _, c in project_rows} | {c for _, _, c in env_rows}),
             project_ids=frozenset({p for p, _ in project_rows} | {p for _, p, _ in env_rows}),
             environment_ids=frozenset(e for e, _, _ in env_rows),

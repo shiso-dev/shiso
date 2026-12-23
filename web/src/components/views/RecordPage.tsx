@@ -38,6 +38,7 @@ const AdoptDialog = lazy(() => import("./AdoptDialog"));
 const InviteDialog = lazy(() => import("./InviteDialog"));
 const OperationDialog = lazy(() => import("./OperationDialogs"));
 const ModuleDialog = lazy(() => import("./ModuleDialog"));
+const HistoryDialog = lazy(() => import("./HistoryDialog"));
 
 /** The form's button for a verb, wherever the XML put it. */
 function buttonFor(node: ViewNode, verb: string): ViewNode | undefined {
@@ -74,7 +75,7 @@ export function RecordPage({
   const creating = id === "new";
   const [editing, setEditing] = useState(creating);
   const [dialog, setDialog] = useState<
-    "confirm" | "adopt" | "invite" | "operation" | "module" | null
+    "confirm" | "adopt" | "invite" | "operation" | "module" | "history" | null
   >(null);
   // The destructive button waiting for its confirmation (decision 0176, Q8).
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
@@ -260,12 +261,17 @@ export function RecordPage({
       pending.current = false;
     }
   }
-  /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. */
-  function refresh(skip?: string[]) {
+  /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
+   * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
+  function refresh(deleted?: string[]) {
     return services.queryClient.invalidateQueries({
-      predicate: (query) =>
-        query.queryKey[0] !== "views" &&
-        !skip?.every((part, i) => query.queryKey[i] === part),
+      predicate: ({ queryKey }) =>
+        queryKey[0] !== "views" &&
+        !(
+          deleted &&
+          (String(queryKey[0]).startsWith("chatter") ||
+            deleted.every((part, i) => queryKey[i] === part))
+        ),
     });
   }
   /** A confirmed destructive verb: send it, refresh, and name the record in a toast. Only a
@@ -391,6 +397,7 @@ export function RecordPage({
       run={(verb) => void run(verb)}
       form={state}
       creating={creating}
+      model={config.model}
     />
   );
   return (
@@ -437,6 +444,17 @@ export function RecordPage({
             sentence={confirming?.confirm ?? ""}
             config={config}
             record={data}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "history" && (
+        <Suspense fallback={null}>
+          <HistoryDialog
+            sentence={confirming?.confirm ?? ""}
+            config={config}
+            record={data}
+            name={name}
             close={() => setDialog(null)}
           />
         </Suspense>

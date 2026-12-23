@@ -20,7 +20,7 @@
     <field name="name">deliveries.form</field>
     <field name="model">monitoring.Delivery</field>
     <field name="arch" type="xml">
-      <form name="deliveries.form" string="Delivery" title="subject" activity="0">
+      <form name="deliveries.form" string="Delivery" title="subject">
         <group name="delivery" string="Delivery">
           <field name="state" readonly="1" string="State" widget="status"/>
           <field name="channel_name" readonly="1" string="Channel"/>

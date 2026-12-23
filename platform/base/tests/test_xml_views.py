@@ -28,7 +28,7 @@ from base.tests.tenancy_snapshot import (
     views_snapshot,
     without_added_items,
 )
-from base.view_engine.declarations import walk
+from base.view_engine.declarations import Chatter, walk
 from base.view_engine.registry import declarations
 
 PLATFORM = Path(__file__).resolve().parents[2]
@@ -112,6 +112,15 @@ def test_hooks_of_other_apps_apply_on_top_of_the_xml_screens():
     assert project.workspace is not None
     assert {"project.environments", "project.adopt"} <= {a.key for a in project.actions}
     assert "tenancy.Environment" in declarations()
+
+
+def test_base_alone_loads_the_person_and_role_forms_without_a_chatter():
+    models = build().models
+    for model in ("accounts.User", "accounts.Role"):
+        nodes = list(walk(models[model].form))
+        assert nodes
+        assert not [n for n in nodes if isinstance(n, Chatter)]
+        assert "clear_history" not in {getattr(n, "action", "") for n in nodes}
 
 
 # Helpers for add-ons --------------------------------------------------------------------------
@@ -263,6 +272,7 @@ DUP = """<odoo>
 </odoo>
 """
 CONTACT = '<xpath expr="//group[@name=\'contact\']" position="inside">{}</xpath>'
+IN_FORM = '<xpath expr="/form" position="inside">{}</xpath>'
 # case -> (file text, text on the line the message must name)
 ERRORS = {
     "unknown tag": (inherit(CONTACT.format("\n<bogus name='x'/>")), "<bogus"),
@@ -302,6 +312,11 @@ ERRORS = {
         ),
         "<option",
     ),
+    "chatter in a group": (inherit(CONTACT.format("\n<chatter/>")), "<chatter/>"),
+    "chatter with an attribute": (
+        inherit(IN_FORM.format('\n<chatter name="x"/>')),
+        "<chatter",
+    ),
     "duplicate id": (DUP, None),
     "missing inherit_id": (inherit("<data/>", view="base.nothing"), 'ref="base.nothing"'),
     "menu action missing": (
@@ -327,6 +342,20 @@ def test_startup_refuses_and_names_path_and_line(tmp_path, case):
     else:
         line = next(i for i, t in enumerate(lines, 1) if marker in t)
     assert f"bad/views/bad.xml:{line}" in str(caught.value).replace("\\", "/"), case
+
+
+def test_a_form_refuses_the_old_activity_attribute(tmp_path):
+    old = '<attribute name="activity">0</attribute>'
+    text = inherit(f'<xpath expr="/form" position="attributes">{old}</xpath>')
+    with pytest.raises(ImproperlyConfigured, match="unknown attribute 'activity' on <form>"):
+        build(addon(tmp_path, "bad", {"v.xml": text}))
+
+
+def test_the_chatter_stays_last_when_an_add_on_appends_to_the_form(tmp_path):
+    more = '<chatter/><group name="more" string="More"><field name="project_count"/></group>'
+    module = addon(tmp_path, "ext", {"v.xml": inherit(IN_FORM.format(more))})
+    children = build(module).models["tenancy.Client"].form.children
+    assert [n.key for n in children][-2:] == ["more", "chatter"]
 
 
 # (d) Safe parsing -----------------------------------------------------------------------------

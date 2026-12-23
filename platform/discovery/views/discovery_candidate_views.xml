@@ -26,7 +26,7 @@
     <field name="name">discovery.form</field>
     <field name="model">discovery.Candidate</field>
     <field name="arch" type="xml">
-      <form name="discovery.form" string="Found item" title="name" activity="0">
+      <form name="discovery.form" string="Found item" title="name">
         <group name="details" string="Found item">
           <field name="kind_label" readonly="1" string="Kind"/>
         </group>

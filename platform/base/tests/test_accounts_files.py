@@ -81,6 +81,19 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Be told when an environment or server in scope has an incident.",
             )
             children.insert(keys.index("view_logs") + 1, alerts)
+    # `mail_clear_history` is new with the chatter; it comes last under Administration.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "add_servers" in keys:
+            clear = dict(children[keys.index("add_servers")])
+            clear.update(
+                field="mail_clear_history",
+                key="mail_clear_history",
+                label="Clear history",
+                help="Delete all messages, notes, tracked changes and files of a record. "
+                "A server needs the level All.",
+            )
+            children.insert(keys.index("add_servers") + 1, clear)
     expected["accounts.User"]["list"]["items"] = "people"  # the word of the empty list
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"

@@ -46,7 +46,7 @@ from base.accounts.scoping import (
 )
 from base.audit import services as audit
 from base.audit.models import AuditEvent
-from base.inheritance import add_fields
+from base.inheritance import add_fields, extension_actions
 from base.tracking import Trackable, track
 from base.view_engine import access
 from base.view_engine.domains import leaves
@@ -130,6 +130,18 @@ class ModelAction:
     method: str = "post"
     # The audit action written after `run` succeeds (decision 0176 R3); empty: `run` audits itself.
     audit: str = ""
+
+
+def with_row(model: str, action: ModelAction) -> ModelAction:
+    """The action behind the access row of its operation, then its own check."""
+    own = action.check
+
+    def check(ctx: AuthorityContext, obj: Any) -> str | None:
+        return access.load().refusal(model, action.operation, ctx) or (
+            own(ctx, obj) if own else None
+        )
+
+    return replace(action, check=check)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -225,16 +237,7 @@ class ModelAPI:
             if offered[name]:
                 object.__setattr__(self, name, checked(operation, name))
         # An action is a change to a record or the list: the `write` row, then its own check.
-
-        def with_row(own: Check | None, operation: str) -> Check:
-            def check(ctx: AuthorityContext, obj: Any) -> str | None:
-                return access.load().refusal(model, operation, ctx) or (
-                    own(ctx, obj) if own else None
-                )
-
-            return check
-
-        actions = tuple(replace(a, check=with_row(a.check, a.operation)) for a in self.actions)
+        actions = tuple(with_row(model, action) for action in self.actions)
         object.__setattr__(self, "actions", actions)
 
     def rows(self, ctx: AuthorityContext, action: str | None = None) -> QuerySet[Any]:
@@ -555,36 +558,45 @@ def model_viewset(
         )(view)
     VIEWSETS.setdefault(api.model, view)
     add_fields(api)  # what extensions added to the model; `load` repeats it for earlier APIs
-    if api.actions:
-
-        def action_schema(detail: bool, **extra: Any) -> Any:
-            return extend_schema(
-                **extra,
-                parameters=[
-                    OpenApiParameter(
-                        "action",
-                        str,
-                        OpenApiParameter.PATH,
-                        enum=[a.key for a in api.actions if a.detail == detail] or None,
-                        description="A declared action of this model.",
-                    )
-                ],
-                request=OpenApiTypes.OBJECT,
-                responses={200: OpenApiTypes.OBJECT, 403: None, 404: None, 409: None},
-            )
-
-        view = extend_schema_view(
-            run_action=action_schema(True),
-        )(view)
-        for method in sorted({a.method for a in api.actions if not a.detail}):  # distinct ids
-            view = extend_schema_view(
-                run_list_action=action_schema(
-                    False,
-                    methods=[method.upper()],
-                    operation_id=f"models_{api.slug}_list_actions_{method}",
-                )
-            )(view)
+    add_actions(view)
     return view
+
+
+def add_actions(view: type[DeclaredModelViewSet]) -> None:
+    """Give the API the record actions that extensions of its model declare (`record_actions`,
+    decision 0163), then describe the action routes; idempotent, as `inheritance.add_fields` is."""
+    api = view.api
+    known = {a.key for a in api.actions}
+    fresh = [with_row(api.model, a) for a in extension_actions(api.model) if a.key not in known]
+    object.__setattr__(api, "actions", (*api.actions, *fresh))
+    if not api.actions:
+        return
+
+    def action_schema(detail: bool, **extra: Any) -> Any:
+        return extend_schema(
+            **extra,
+            parameters=[
+                OpenApiParameter(
+                    "action",
+                    str,
+                    OpenApiParameter.PATH,
+                    enum=[a.key for a in api.actions if a.detail == detail] or None,
+                    description="A declared action of this model.",
+                )
+            ],
+            request=OpenApiTypes.OBJECT,
+            responses={200: OpenApiTypes.OBJECT, 403: None, 404: None, 409: None},
+        )
+
+    extend_schema_view(run_action=action_schema(True))(view)
+    for method in sorted({a.method for a in api.actions if not a.detail}):  # distinct ids
+        extend_schema_view(
+            run_list_action=action_schema(
+                False,
+                methods=[method.upper()],
+                operation_id=f"models_{api.slug}_list_actions_{method}",
+            )
+        )(view)
 
 
 def _writes(api: ModelAPI) -> dict[str, str]:

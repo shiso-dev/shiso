@@ -220,6 +220,6 @@ def test_the_a01_sweep_reaches_declared_and_undeclared_action_routes(users, worl
                 ),
                 world.b1.pk,
             )
-            | {"service_account": world.b1.pk}
+            | {"service_account": world.b1.pk, "environment": world.envs["B1-prod"].pk}
         )
         assert api.post(url, {"name": "x"}).status_code in (403, 404, 405), url  # 405: a read

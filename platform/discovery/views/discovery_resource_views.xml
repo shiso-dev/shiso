@@ -30,7 +30,7 @@
     <field name="name">resources.form</field>
     <field name="model">discovery.Resource</field>
     <field name="arch" type="xml">
-      <form name="resources.form" string="Resource" title="name" activity="0">
+      <form name="resources.form" string="Resource" title="name">
         <group name="details" string="Resource">
           <field name="kind_label" readonly="1" string="Kind"/>
           <field name="flavor" readonly="1" string="Flavour"/>

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from django.urls import NoReverseMatch, URLPattern, URLResolver, get_resolver, resolve, reverse
 
+from base.view_engine.declarations import Chatter
 from base.view_engine.menu import declared_groups
 from base.view_engine.registry import declarations
 
@@ -52,6 +53,9 @@ SEGMENT_KIND = {
     "configuration.setting": "setting",
     "vault.secret": "secret",
     "audit.auditevent": "audit_event",
+    "messages": "chatter_message",
+    "attachments": "chatter_file",
+    "followers": "user",
     "modules": "module_name",  # the description page of a module
     "description": "module_file",  # an image or style sheet of that page
 }
@@ -123,6 +127,21 @@ def discover() -> tuple[list[Route], list[str]]:
                     (("model", model),),
                 )
                 for model in (*declarations(), "missing.Model")
+            )
+            continue
+        if params[:2] == ("model", "record_id"):
+            # The chatter of a record: attack it on every model whose form has one.
+            last = pattern.strip("/").rsplit("/", 1)[-1]
+            routes.extend(
+                Route(
+                    name,
+                    params[1:],
+                    (SEGMENT_KIND[model.lower()], *("user" for _ in params[2:])),
+                    "followers" if params[2:] else last,
+                    (("model", model.lower()),),
+                )
+                for model, found in declarations().items()
+                if any(isinstance(node, Chatter) for node in found.form.children)
             )
             continue
         if name.startswith("model-") and "action" in params:

@@ -44,26 +44,27 @@ def plain(value: Any) -> Any:
 ADDED_TABS = ("health_tab", "logs_tab")  # the tabs `monitoring` adds
 
 
-def without_added_tabs(node: Any) -> Any:
-    """The screens as the snapshots knew them: the tabs `monitoring` adds are left out."""
+def without_added_parts(node: Any) -> Any:
+    """The screens as the snapshots knew them: without the tabs `monitoring` adds, and
+    without the chatter and its Clear history action, which `test_chatter.py` checks."""
     if isinstance(node, list):
-        return [without_added_tabs(n) for n in node if not is_added_tab(n)]
+        return [without_added_parts(n) for n in node if not is_added(n)]
     if isinstance(node, dict):
-        return {k: without_added_tabs(v) for k, v in node.items()}
+        return {k: without_added_parts(v) for k, v in node.items() if k != "clear_history"}
     return node
 
 
-def is_added_tab(node: Any) -> bool:
-    # a declaration says `_type`, the wire says `type`
-    return (
-        isinstance(node, dict)
-        and (node.get("_type") == "Tab" or node.get("type") == "tab")
-        and node.get("key") in ADDED_TABS
-    )
+def is_added(node: Any) -> bool:
+    if not isinstance(node, dict):
+        return bool(node == "clear_history")
+    kind = str(node.get("_type") or node.get("type")).lower()  # a declaration, or the wire
+    if kind == "tab":
+        return node.get("key") in ADDED_TABS
+    return kind == "chatter" or node.get("key") == "clear_history"
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {model: without_added_tabs(plain(declarations[model])) for model in TENANCY_MODELS}
+    return {model: without_added_parts(plain(declarations[model])) for model in TENANCY_MODELS}
 
 
 ADDED_MENU_ITEMS = {  # after the snapshot

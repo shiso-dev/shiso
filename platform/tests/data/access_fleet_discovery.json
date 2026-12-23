@@ -123,6 +123,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "enrollment-tokens": null,
      "revoke": "Only an administrator can make this change.",
      "scan": "Your role does not allow scanning servers."
@@ -134,6 +135,10 @@
      "read": null
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": 201,
      "action:revoke": [
       403,
@@ -352,6 +357,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -369,6 +375,10 @@
       "You do not have permission to perform this action."
      ],
      "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -600,6 +610,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": null,
      "enrollment-tokens": null,
      "revoke": null,
      "scan": "Only an enrolled server can be scanned."
@@ -611,6 +622,12 @@
      "read": null
     },
     "http": {
+     "action:clear_history": [
+      400,
+      [
+       "count"
+      ]
+     ],
      "action:enrollment-tokens": 201,
      "action:revoke": 200,
      "action:scan": [
@@ -806,6 +823,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "This operation can only be cancelled before its work starts.",
+     "clear_history": null,
      "fail": "Only an operation that needs attention can be closed as failed.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Only an operation that needs attention can be retried.",
@@ -825,6 +843,12 @@
      "action:cancel": [
       409,
       "This operation can only be cancelled before its work starts."
+     ],
+     "action:clear_history": [
+      400,
+      [
+       "count"
+      ]
      ],
      "action:fail": [
       409,
@@ -961,6 +985,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow viewing servers.",
      "enrollment-tokens": "Your role does not allow adding servers.",
      "revoke": "Only an administrator can make this change.",
      "scan": "Your role does not allow viewing servers."
@@ -972,6 +997,10 @@
      "read": "Your role does not allow viewing servers."
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": [
       403,
       "You do not have permission to perform this action."
@@ -1200,6 +1229,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -1217,6 +1247,10 @@
       "You do not have permission to perform this action."
      ],
      "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -1394,6 +1428,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "enrollment-tokens": "Your role does not allow adding servers.",
      "revoke": "Only an administrator can make this change.",
      "scan": "Only an enrolled server can be scanned."
@@ -1405,6 +1440,10 @@
      "read": null
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": [
       403,
       "You do not have permission to perform this action."
@@ -1618,6 +1657,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -1635,6 +1675,10 @@
       "You do not have permission to perform this action."
      ],
      "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -1773,6 +1817,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow viewing servers.",
      "enrollment-tokens": "Your role does not allow adding servers.",
      "revoke": "Only an administrator can make this change.",
      "scan": "Your role does not allow viewing servers."
@@ -1784,6 +1829,10 @@
      "read": "Your role does not allow viewing servers."
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": [
       403,
       "You do not have permission to perform this action."
@@ -2012,6 +2061,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -2029,6 +2079,10 @@
       "You do not have permission to perform this action."
      ],
      "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -2167,6 +2221,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow viewing servers.",
      "enrollment-tokens": "Your role does not allow adding servers.",
      "revoke": "Only an administrator can make this change.",
      "scan": "Your role does not allow viewing servers."
@@ -2178,6 +2233,10 @@
      "read": "Your role does not allow viewing servers."
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": [
       403,
       "You do not have permission to perform this action."
@@ -2409,6 +2468,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -2426,6 +2486,10 @@
       "No Operation matches the given query."
      ],
      "action:cancel": [
+      404,
+      "No Operation matches the given query."
+     ],
+     "action:clear_history": [
       404,
       "No Operation matches the given query."
      ],
@@ -2567,6 +2631,7 @@
   "models": {
    "agents.Host": {
     "actions": {
+     "clear_history": "Your role does not allow viewing servers.",
      "enrollment-tokens": "Your role does not allow adding servers.",
      "revoke": "Only an administrator can make this change.",
      "scan": "Your role does not allow viewing servers."
@@ -2578,6 +2643,10 @@
      "read": "Your role does not allow viewing servers."
     },
     "http": {
+     "action:clear_history": [
+      403,
+      "You do not have permission to perform this action."
+     ],
      "action:enrollment-tokens": [
       403,
       "You do not have permission to perform this action."
@@ -2806,6 +2875,7 @@
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
      "cancel": "Only the person who asked for this operation can cancel it.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
      "retry": "Administrator role required.",
@@ -2823,6 +2893,10 @@
       "You do not have permission to perform this action."
      ],
      "action:cancel": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],

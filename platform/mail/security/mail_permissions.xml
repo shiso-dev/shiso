@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="shiso_permission_mail_clear_history" model="shiso.permission">
+    <field name="key">mail_clear_history</field>
+    <field name="name">Clear history</field>
+    <field name="group" ref="base.shiso_permission_group_administration"/>
+    <field name="sequence" eval="40"/>
+    <field name="help">Delete all messages, notes, tracked changes and files of a record. A server needs the level All.</field>
+    <field name="levels" eval="['assigned', 'all']"/>
+    <field name="shown" eval="True"/>
+  </record>
+</odoo>

@@ -1,4 +1,4 @@
 045862b23bc98925d33f958f56be965deacece7c301e59de045bbf4eb65e553a  platform/base/tests/test_module_form.py
 d0bf2d059d3c09bff4f545b2c8daca3a6cf6bc0e8d6377c53ded16a64877cdfc  platform/tests/test_module_form_e2e.py
 df2b21d1b33c79983a999f90c88be09c73fe04e1e3ae9e2d815cd4604f072bc0  web/src/components/views/ModuleForm.test.tsx
-e98700c6723592452ac44033f3d414dbd8417178da9625fc4d363490ab30f4cc  web/src/components/views/Renderers.test.tsx
+5aa0abc102654d16605e88c22987e23795ce16d00977a0893fcb53abb05527dd  web/src/components/views/Renderers.test.tsx

@@ -11,6 +11,10 @@ export const recordPath = (
   action?: string,
 ) => `${base(endpoint)}${id}${action ? `/actions/${action}` : ""}`;
 
+/** The chatter of one record (`platform/mail/controllers/mail.py`). */
+export const threadPath = (model: string, id: string | number) =>
+  `/api/v1/mail/threads/${model.toLowerCase()}/${id}/`;
+
 /** A list-level action: `<endpoint>actions/<action>`. */
 export const listActionPath = (endpoint: string, action: string) =>
   `${base(endpoint)}actions/${action}`;

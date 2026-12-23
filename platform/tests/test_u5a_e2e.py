@@ -176,8 +176,8 @@ def test_environment_frame_create_and_prototype(page, live_server, ui_world):
     # an environment" is a labelled field; mock-b/form.html has it as the Stage field).
     type_term = page.locator("dt", has_text="Environment type")
     expect(type_term.locator("xpath=following-sibling::dd[1]")).to_have_text("Staging")
-    activity = page.get_by_role("region", name="Activity", exact=True)
-    assert activity.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+    history = page.get_by_role("region", name="Record history", exact=True)
+    assert history.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
     capture(page, "environment-form")
     page.set_viewport_size({"width": 320, "height": 900})
     assert title.locator("..").bounding_box()["width"] >= 250

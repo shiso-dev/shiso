@@ -82,7 +82,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": true,
    "children": [
     {
      "_type": "Header",
@@ -737,7 +736,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": false,
    "children": [
     {
      "_type": "Group",
@@ -1123,7 +1121,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": false,
    "children": [
     {
      "_type": "Group",
@@ -1599,7 +1596,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": true,
    "children": [
     {
      "_type": "Header",
@@ -2117,7 +2113,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": true,
    "children": [
     {
      "_type": "Header",

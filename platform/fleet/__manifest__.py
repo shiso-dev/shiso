@@ -14,6 +14,7 @@
         "data/configuration_setting_data.xml",
         "agents/data/audit_auditeventtype_data.xml",
         "agents/data/accounts_rolecapability_data.xml",
+        "agents/data/mail_subtype_data.xml",
         "operations/data/audit_auditeventtype_data.xml",
         "agents/views/accounts_role_views.xml",
         "agents/views/agents_host_views.xml",

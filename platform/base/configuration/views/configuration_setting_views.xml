@@ -17,7 +17,7 @@
     <field name="name">settings.form</field>
     <field name="model">configuration.Setting</field>
     <field name="arch" type="xml">
-      <form name="settings.form" string="Configuration value" title="label" activity="0">
+      <form name="settings.form" string="Configuration value" title="label">
         <header>
           <button name="edit" string="Edit setting" class="btn-primary"/>
         </header>

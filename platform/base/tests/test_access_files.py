@@ -243,8 +243,8 @@ def test_the_seeded_roles_have_external_ids_and_equal_the_snapshot_taken_first()
     assert ids.filter(model="accounts.Role").count() == 4
     assert (
         ids.filter(model="accounts.RoleCapability").count() == 60
-    )  # discovery and fleet own 12, monitoring 4
-    assert ExternalId.objects.filter(model="accounts.RoleCapability").count() == 80
+    )  # discovery and fleet own 12, monitoring 4, mail 4
+    assert ExternalId.objects.filter(model="accounts.RoleCapability").count() == 84
     assert ExternalId.objects.get(module="base", name="accounts_role_administrator").res_id == (
         str(Role.objects.get(key="administrator").pk)
     )
@@ -265,7 +265,7 @@ def test_a_database_that_has_the_rows_gets_external_ids_by_natural_key_and_no_co
     reload()
     assert roles_snapshot() == before
     assert dict(Role.objects.values_list("key", "pk")) == pks
-    assert RoleCapability.objects.count() == 80
+    assert RoleCapability.objects.count() == 84
     assert ExternalId.objects.filter(module="base", model="accounts.RoleCapability").count() == 60
 
 
@@ -362,4 +362,4 @@ def test_data_loads_right_after_migrate_and_not_when_the_app_starts(monkeypatch)
     django_apps.get_app_config("view_engine").ready()  # an app start
     assert not calls and not Role.objects.exists()
     call_command("migrate", verbosity=0)  # post_migrate
-    assert calls and Role.objects.count() == 4 and RoleCapability.objects.count() == 80
+    assert calls and Role.objects.count() == 4 and RoleCapability.objects.count() == 84

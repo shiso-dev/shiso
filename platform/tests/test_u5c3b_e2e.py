@@ -169,7 +169,7 @@ def test_an_environment_named_production_says_production_once_per_place(
     go(page, live_server, f"/projects/{project.pk}?view=workspace&child={env.pk}", width)
     capture(page, "landing", width)
     gates(page, "environment", "/projects", width)
-    article = page.locator("main article")
+    article = page.locator("main article").first  # the sheet; history entries follow it
     # no banner starting with the stage, and no stage badge repeating the title
     banner = article.locator("p").filter(has_text="Changes to this environment")
     expect(banner).to_have_text("Changes to this environment affect live work.")
@@ -189,7 +189,7 @@ def test_an_environment_named_production_says_production_once_per_place(
 def test_the_runtime_line_says_what_is_known(page, live_server, world, width):
     authenticate(page, live_server, world.users["administrator"])
     go(page, live_server, f"/environments/{world.found.acme_prod.pk}", width)
-    summary = page.locator("main article")
+    summary = page.locator("main article").first
     expect(summary).to_contain_text("odoo-shared")
     assert "unknown unknown" not in summary.inner_text().lower()
     expect(summary.get_by_text("No version yet")).to_be_visible()

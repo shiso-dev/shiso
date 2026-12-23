@@ -28,6 +28,7 @@ from base.view_engine.declarations import (
     Bulk,
     Button,
     Card,
+    Chatter,
     Field,
     Filter,
     Filters,
@@ -501,6 +502,17 @@ def smart_button_node(el: etree._Element, ctx: Context) -> SmartButton:
     return SmartButton(key=claim(el, ctx, attrs["action"]), **attrs)
 
 
+def chatter_node(el: etree._Element, ctx: Context) -> Chatter:
+    parent = el.getparent()
+    if len(el) or set(el.attrib) - {SRC, "invisible"}:
+        raise fail(el, "<chatter/> takes no attribute but invisible, and no children")
+    if parent is None or parent.tag != "form":
+        raise fail(el, "<chatter/> is a child of <form>")
+    hidden = el.get("invisible")
+    visible = None if hidden is None else invisible(el, hidden)
+    return Chatter(key=claim(el, ctx, "chatter"), visible=visible, source=where(el))
+
+
 def permission_nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
     """`<permissions/>`: one group per heading, in heading order, with one input per shown
     permission some loaded module declares (decision 0167)."""
@@ -535,6 +547,8 @@ def nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
         yield button_node(el, ctx)
     elif tag == "smart_button" and ctx.in_form:
         yield smart_button_node(el, ctx)
+    elif tag == "chatter" and ctx.in_form:
+        yield chatter_node(el, ctx)
     else:
         raise fail(el, f"unknown tag <{tag}>")
 
@@ -722,6 +736,8 @@ def list_and_form(
         if "key" not in attrs:
             raise fail(root, f"<{root.tag}> needs a name")
     form_children = tuple(n for child in form_el for n in nodes(child, ctx))
+    # The chatter comes last, whatever an add-on appended to the form after it.
+    form_children = tuple(sorted(form_children, key=lambda node: isinstance(node, Chatter)))
     return list_attrs, list_children, form_attrs, form_children
 
 

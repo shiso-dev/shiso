@@ -20,9 +20,11 @@
     <field name="name">monitoring.incident.form</field>
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
-      <form name="monitoring.incident.form" string="Incident" title="subject" activity="0">
+      <form name="monitoring.incident.form" string="Incident" title="subject">
         <header>
           <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
         <group name="details" string="Incident">
           <field name="state" readonly="1" string="State" widget="status"/>
@@ -48,6 +50,7 @@
           <field name="acknowledged_note" readonly="1" string="Note"
                  invisible="[('acknowledged_note', '=', '')]"/>
         </group>
+        <chatter/>
       </form>
     </field>
   </record>

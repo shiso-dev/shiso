@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Counts and ids only: no audit event ever holds what was written. -->
+  <data noupdate="0">
+    <record id="audit_auditeventtype_mail_message_edited" model="audit.AuditEventType">
+      <field name="action">mail.message_edited</field>
+      <field name="detail_keys" eval="['message']"/>
+    </record>
+    <record id="audit_auditeventtype_mail_message_deleted" model="audit.AuditEventType">
+      <field name="action">mail.message_deleted</field>
+      <field name="detail_keys" eval="['message', 'author', 'attachments']"/>
+    </record>
+    <record id="audit_auditeventtype_mail_history_cleared" model="audit.AuditEventType">
+      <field name="action">mail.history_cleared</field>
+      <field name="detail_keys" eval="['messages', 'notes', 'changes', 'attachments']"/>
+    </record>
+    <record id="audit_auditeventtype_mail_follower_changed" model="audit.AuditEventType">
+      <field name="action">mail.follower_changed</field>
+      <field name="detail_keys" eval="['person']"/>
+    </record>
+    <record id="audit_auditeventtype_mail_follower_removed" model="audit.AuditEventType">
+      <field name="action">mail.follower_removed</field>
+      <field name="detail_keys" eval="['person']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_notifications_pruned" model="audit.AuditEventType">
+      <field name="action">retention.notifications_pruned</field>
+      <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>
+    </record>
+    <record id="audit_auditeventtype_retention_chatter_leftovers_pruned" model="audit.AuditEventType">
+      <field name="action">retention.chatter_leftovers_pruned</field>
+      <field name="detail_keys" eval="['messages', 'followers', 'files']"/>
+    </record>
+  </data>
+</odoo>

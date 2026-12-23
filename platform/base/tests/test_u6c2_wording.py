@@ -24,9 +24,9 @@ def walk(node: Any) -> Iterator[Any]:
 def test_every_permission_has_one_sentence_case_label_in_one_group():
     grouped = [c for caps in level_sets.GROUPS.values() for c in caps]
     assert sorted(grouped) == sorted(level_sets.LEVELS)
-    assert len(grouped) == len(level_sets.LEVELS) == 20
+    assert len(grouped) == len(level_sets.LEVELS) == 21
     labels = level_sets.CAPABILITY_LABELS
-    assert len(set(labels.values())) == 20
+    assert len(set(labels.values())) == 21
     for label in labels.values():
         assert label[0].isupper() and not re.search(r"\s[A-Z]", label), label
         assert "_" not in label

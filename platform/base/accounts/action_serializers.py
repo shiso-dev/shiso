@@ -72,6 +72,18 @@ class ActionSerializer[M: Model](serializers.ModelSerializer[M]):
         return fields
 
     def to_representation(self, instance: M) -> dict[str, Any]:
+        from base.inheritance import extension_actions
+
         data = super().to_representation(instance)
+        if self.parent is None and "actions" in data:  # the record page, never a list row
+            data["actions"].update(
+                actions(
+                    **{
+                        action.key: None
+                        for action in extension_actions(instance._meta.label)
+                        if action.check(self.authority, instance) is None
+                    }
+                )
+            )
         visible = self.visible_fields()
         return {key: value for key, value in data.items() if key in visible}

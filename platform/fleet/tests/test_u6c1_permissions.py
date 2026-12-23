@@ -58,7 +58,7 @@ def view(user: User, capability: str = "approve_prod_change") -> AuthorityContex
 
 
 def test_levels_cover_every_capability_and_every_seeded_level():
-    assert set(role_levels.LEVELS) == set(CAPS) and len(CAPS) == 20
+    assert set(role_levels.LEVELS) == set(CAPS) and len(CAPS) == 21
     for row in RoleCapability.objects.all():
         assert row.level in role_levels.LEVELS[row.capability], (row.capability, row.level)
     assert all("none" in levels for levels in role_levels.LEVELS.values())

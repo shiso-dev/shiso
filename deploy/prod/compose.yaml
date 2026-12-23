@@ -29,6 +29,8 @@ services:
     command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000", "--threads", "10", "--timeout", "60"]
     ports:
       - "127.0.0.1:8000:8000" # the proxy on this host connects here
+    volumes:
+      - filestore:/workspaces/shiso/filestore # the default of SHISO_FILESTORE_DIR: files attached to messages; back it up with the database
     restart: unless-stopped
 
   # The async process: it holds the agents' long polls so
@@ -45,3 +47,6 @@ services:
     ports:
       - "127.0.0.1:8001:8001" # the proxy on this host connects here
     restart: unless-stopped
+
+volumes:
+  filestore:

@@ -19,7 +19,7 @@
     <field name="name">audit_events.form</field>
     <field name="model">audit.AuditEvent</field>
     <field name="arch" type="xml">
-      <form name="audit_events.form" string="Audit event" title="action" activity="0">
+      <form name="audit_events.form" string="Audit event" title="action">
         <group name="event" string="Event">
           <field name="occurred_at" readonly="1" string="When" widget="time"/>
           <field name="actor_name" readonly="1" string="Who"/>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="accounts_user_view_form_inherit_mail" model="ir.ui.view">
+    <field name="name">people.form.mail</field>
+    <field name="model">accounts.User</field>
+    <field name="inherit_id" ref="base.accounts_user_view_form"/>
+    <field name="arch" type="xml">
+      <data>
+        <xpath expr="//header" position="inside">
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
+        </xpath>
+        <xpath expr="/form" position="inside">
+          <chatter/>
+        </xpath>
+      </data>
+    </field>
+  </record>
+</odoo>

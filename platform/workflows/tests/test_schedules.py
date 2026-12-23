@@ -31,16 +31,20 @@ EVERY = {
     "shiso-monitoring-database-size": timedelta(hours=1),
     "shiso-monitoring-evaluate": timedelta(seconds=60),
     "shiso-monitoring-prune-incidents": timedelta(days=1),
+    "shiso-mail-prune-notifications": timedelta(days=1),
+    "shiso-mail-prune-leftovers": timedelta(days=1),
     "shiso-monitoring-send-due": timedelta(seconds=60),
     "shiso-monitoring-heartbeat": timedelta(minutes=5),
     "shiso-monitoring-prune-deliveries": timedelta(days=1),
 }
-# Monitoring's jobs are commands too (M06-2): their names are not `prune_*`, so they are listed.
-MONITORING = {
+# Jobs of an app whose command names carry the app's own prefix, not `prune_*`: listed here.
+PREFIXED = {
     "monitoring_partitions": "monitoring",
     "monitoring_database_size": "monitoring",
     "monitoring_evaluate": "monitoring",
     "monitoring_prune_incidents": "monitoring",
+    "mail_prune_notifications": "mail",
+    "mail_prune_leftovers": "mail",
     "monitoring_send_due": "monitoring",
     "monitoring_heartbeat": "monitoring",
     "monitoring_prune_deliveries": "monitoring",
@@ -63,7 +67,7 @@ PRUNES = {
 
 def test_every_prune_has_a_schedule_in_its_own_module():
     declared = {job.command: job.owner_module for job in schedules.prune_jobs()}
-    assert declared == {**PRUNES, **MONITORING}
+    assert declared == {**PRUNES, **PREFIXED}
     for job in schedules.prune_jobs():
         if job.command in PRUNES:  # `manage.py prune <command>` runs it, from its own module
             assert job.run.startswith(f"{job.owner_module}."), job.command
@@ -112,6 +116,8 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "monitoring_database_size": False,
         "monitoring_evaluate": False,
         "monitoring_prune_incidents": False,
+        "mail_prune_notifications": False,
+        "mail_prune_leftovers": False,
         "monitoring_send_due": False,
         "monitoring_heartbeat": False,
         "monitoring_prune_deliveries": True,

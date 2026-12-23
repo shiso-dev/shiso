@@ -47,18 +47,19 @@ def test_deactivate_on_a_person_asks_first_then_toasts_and_shows_inactive(
     dialog = open_verb(page, "Deactivate", name)
     dialog.get_by_role("button", name="Deactivate").click()
     expect(page.get_by_role("status").filter(has_text=f"{name} was deactivated")).to_be_visible()
-    expect(page.locator("main")).not_to_contain_text("Active")
+    # The history says "Active: Yes → No"; the record itself no longer says Active.
+    expect(page.locator("main [class*=sheet]").first).not_to_contain_text("Active")
     person.refresh_from_db()
     assert not person.is_active
 
 
-def test_people_and_roles_have_the_gear_and_the_activity_section(page, live_server, ui_world):
+def test_people_and_roles_have_the_gear_and_their_history(page, live_server, ui_world):
     authenticate(page, live_server, ui_world["users"]["administrator"])
     person = User.objects.get(username="u4a-developer")
     for route, pk in (("/access", person.pk), ("/roles", Role.objects.get(key="developer").pk)):
         page.goto(f"{live_server.url}{route}/{pk}")
         settled(page)
-        expect(page.get_by_role("heading", name="Activity")).to_be_visible()
+        expect(page.get_by_role("region", name="Record history", exact=True)).to_be_visible()
     # Roles carry no destructive verb today, so the gear is only required where a verb exists.
     page.goto(f"{live_server.url}/access/{person.pk}")
     settled(page)

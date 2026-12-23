@@ -194,6 +194,9 @@ def test_views_and_data_agree_in_both_directions(world, read_operation, role):
             for button in buttons:
                 if button.action in {action.key for action in declaration.actions}:
                     continue
+                if button.action == "clear_history":  # sent only to who may run it
+                    assert (button.action in data["actions"]) == (role == "administrator")
+                    continue
                 assert button.action in data["actions"]
 
 

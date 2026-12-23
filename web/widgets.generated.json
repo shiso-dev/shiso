@@ -26,7 +26,9 @@
     "time",
     "timeline"
   ],
-  "view_widgets": [],
+  "view_widgets": [
+    "chatter"
+  ],
   "icons": [
     "activity",
     "approval",
@@ -67,6 +69,8 @@
     "network",
     "next",
     "package",
+    "paperclip",
+    "pencil",
     "plus",
     "previous",
     "radar",

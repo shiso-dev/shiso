@@ -5,6 +5,7 @@ An administrator is a user with an active, unexpired, unscoped grant of the admi
 """
 
 import secrets
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from allauth.mfa.models import Authenticator
@@ -87,6 +88,12 @@ def active_grants(user: User) -> models.QuerySet[Grant]:
     """
     grants = _live_grants().filter(user=user)
     return grants if user.is_service_account else _mfa_enforced(grants)
+
+
+def active_grants_of_people(ids: Iterable[int]) -> models.QuerySet[Grant]:
+    """`active_grants` of many people in one query; a service account has none here, because its
+    owner limits what its own grants give."""
+    return _mfa_enforced(_live_grants().filter(user__in=ids, user__is_service_account=False))
 
 
 def _unscoped_administrator_grants() -> models.QuerySet[Grant]:

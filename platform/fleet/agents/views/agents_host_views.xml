@@ -39,6 +39,8 @@
           <button name="revoke" string="Revoke" class="btn-menu" destructive="1"
                   confirm="Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install."
                   invisible="[('state', 'not in', ['enrolled', 'pending'])]"/>
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
         <group name="details" string="Server">
           <field name="name" string="Name"/>
@@ -58,6 +60,7 @@
                    route="/operations" target_filter="host"/>
           </page>
         </notebook>
+        <chatter/>
       </form>
     </field>
   </record>

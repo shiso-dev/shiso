@@ -1,4 +1,4 @@
-"""CH1b: the real retention prunes delete the history in bulk, not one query per row."""
+"""The real retention prunes delete the history in bulk, not one query per row."""
 
 from datetime import timedelta
 

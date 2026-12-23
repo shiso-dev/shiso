@@ -13,6 +13,7 @@
         "data/accounts_rolecapability_data.xml",
         "data/audit_auditeventtype_data.xml",
         "data/configuration_setting_data.xml",
+        "data/mail_subtype_data.xml",
         "data/monitoring_metric_data.xml",
         "data/monitoring_alertrule_data.xml",
         "data/monitoring_channel_data.xml",

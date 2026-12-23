@@ -57,7 +57,7 @@ class Button(Node):
     # A destructive verb asks "<label> <name>?" first, showing `confirm`, and toasts afterwards.
     destructive: bool = False
     confirm: str = ""
-    # The dialog a click opens in place of acting at once: "operation" or "module".
+    # The dialog a click opens in place of acting at once: "operation", "module" or "history".
     dialog: str = ""
 
 
@@ -96,6 +96,11 @@ class Header(Group):
 
 
 @dataclass(frozen=True, kw_only=True)
+class Chatter(Node):
+    """`<chatter/>`: the record's messages, notes and tracked changes, last in the form."""
+
+
+@dataclass(frozen=True, kw_only=True)
 class GroupBy:
     key: str
     label: str
@@ -130,7 +135,6 @@ class Form(Group):
     title_context: str = ""
     # The muted example in an empty title input of a new record ("e.g. Staging 2").
     title_placeholder: str = ""
-    activity: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)

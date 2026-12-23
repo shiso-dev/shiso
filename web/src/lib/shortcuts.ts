@@ -38,6 +38,13 @@ export const SHORTCUTS = {
     scope: "record",
     allowInField: true,
   },
+  send: {
+    keys: ["mod+Enter"],
+    label: "Send what you wrote in the history",
+    scope: "record",
+    allowInField: true,
+    button: true,
+  },
   closeSearch: {
     keys: ["Escape"],
     label: "Close the search panel",

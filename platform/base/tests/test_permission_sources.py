@@ -38,6 +38,7 @@ MOVED = {
     "discovery": {"adopt_inventory"},
     "fleet": {"add_servers", "discover_hosts", "view_logs"},  # P6: fleet reads hosts and logs
     "monitoring": {"receive_alerts"},  # receive_alerts is new (0170)
+    "mail": {"mail_clear_history"},  # new with the chatter
 }
 
 
@@ -196,13 +197,19 @@ def test_the_default_levels_of_a_moved_permission_are_in_its_own_module():
 
 def test_the_loaded_catalogue_is_unchanged_by_the_move():
     # the snapshot of part 1 (test_permission_files) holds the whole table; here the order of
-    # the Administration heading, which now spans three modules
+    # the Administration heading, which now spans four modules
     group = [
         k
         for k, p in permission_files.catalogue().permissions.items()
         if p.group == "Administration"
     ]
-    assert group == ["configure_access", "discover_hosts", "adopt_inventory", "add_servers"]
+    assert group == [
+        "configure_access",
+        "discover_hosts",
+        "adopt_inventory",
+        "add_servers",
+        "mail_clear_history",
+    ]
 
 
 @pytest.mark.django_db(transaction=True)

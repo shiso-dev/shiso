@@ -62,6 +62,12 @@
   ],
   [
    "administrator",
+   "mail_clear_history",
+   "all",
+   "Administrators only by default; an administrator can change it"
+  ],
+  [
+   "administrator",
    "manage_source",
    "all",
    "Yes"
@@ -179,6 +185,12 @@
    "initiate_prod_deploy",
    "request",
    "Request"
+  ],
+  [
+   "developer",
+   "mail_clear_history",
+   "none",
+   "Administrators only by default; an administrator can change it"
   ],
   [
    "developer",
@@ -302,6 +314,12 @@
   ],
   [
    "functional_consultant",
+   "mail_clear_history",
+   "none",
+   "Administrators only by default; an administrator can change it"
+  ],
+  [
+   "functional_consultant",
    "manage_source",
    "none",
    "No"
@@ -419,6 +437,12 @@
    "initiate_prod_deploy",
    "assigned",
    "Assigned, subject to approval policy"
+  ],
+  [
+   "operations",
+   "mail_clear_history",
+   "none",
+   "Administrators only by default; an administrator can change it"
   ],
   [
    "operations",

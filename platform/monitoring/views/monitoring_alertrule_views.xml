@@ -19,7 +19,7 @@
     <field name="name">alert_rules.form</field>
     <field name="model">monitoring.AlertRule</field>
     <field name="arch" type="xml">
-      <form name="alert_rules.form" string="Alert rule" title="label" activity="0">
+      <form name="alert_rules.form" string="Alert rule" title="label">
         <header>
           <button name="edit" string="Edit rule" class="btn-primary"/>
         </header>

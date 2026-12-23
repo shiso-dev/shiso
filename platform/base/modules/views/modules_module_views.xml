@@ -28,7 +28,7 @@
     <field name="name">modules.form</field>
     <field name="model">modules.Module</field>
     <field name="arch" type="xml">
-      <form name="modules.form" string="Module" title="name" activity="0">
+      <form name="modules.form" string="Module" title="name">
         <header>
           <button name="install" string="Install" class="btn-primary" dialog="module"/>
           <button name="cancel_change" string="Cancel change"/>

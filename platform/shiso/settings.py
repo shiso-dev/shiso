@@ -216,6 +216,9 @@ WHITENOISE_ADD_HEADERS_FUNCTION = cache_headers
 # Favicons, web manifest and logo at the site root, where browsers look for them (decision 0080).
 WHITENOISE_ROOT = BASE_DIR / "shiso/brand"
 WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}  # else octet-stream
+# The filestore: files people attach to messages, by checksum (`mail.attachments`). A backup of
+# SHISO needs this folder as well as the database.
+MEDIA_ROOT = _env("SHISO_FILESTORE_DIR", str(BASE_DIR.parent / "filestore"))
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {

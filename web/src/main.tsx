@@ -5,6 +5,7 @@ import "./tokens/tokens.css";
 import { parseStartData } from "./api/start-data";
 import { installErrorHandlers } from "./lib/error-routing";
 import "./features/monitoring/HealthPanel"; // registers the health_panel field widget
+import "./features/mail/register"; // registers the chatter of the forms
 import "./features/logs/LogsPanel"; // registers the logs_panel field widget
 
 installErrorHandlers();

@@ -861,7 +861,8 @@ def test_the_one_command_replaces_the_prune_commands():
     assert "prune" in get_commands()
     assert not set(OLD_COMMANDS) & set(get_commands())
     declared = {j.command for j in scheduling.prune_jobs() if j.run}
-    assert declared == set(OLD_COMMANDS)
+    chatter = {"mail_prune_notifications", "mail_prune_leftovers"}
+    assert declared == {*OLD_COMMANDS, *chatter}
     assert not list((ROOT / "scripts").glob("prune_*.sh"))
 
 

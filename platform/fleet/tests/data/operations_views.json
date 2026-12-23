@@ -160,7 +160,6 @@
   },
   "form": {
    "_type": "Form",
-   "activity": true,
    "children": [
     {
      "_type": "Header",
