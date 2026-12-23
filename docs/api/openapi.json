@@ -2210,7 +2210,8 @@
                             "type": "string",
                             "enum": [
                                 "enrollment-tokens",
-                                "revoke"
+                                "revoke",
+                                "scan"
                             ]
                         },
                         "description": "A declared action of this model.",

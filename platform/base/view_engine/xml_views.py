@@ -483,7 +483,12 @@ def button_node(el: etree._Element, ctx: Context) -> Button:
     kind = str(attrs.pop("kind", "btn-secondary"))
     if not kind.startswith("btn-"):
         raise fail(el, f"class must be btn-primary, btn-secondary or btn-menu, not {kind!r}")
-    return Button(key=claim(el, ctx, attrs["action"]), kind=kind[4:], **attrs)
+    # Odoo's way to change a button's look with the record: one button per look, each hidden by
+    # its own `invisible`; only the first one is named by the action.
+    key = attrs["action"]
+    if key in ctx.seen and "visible" in attrs:
+        key = f"{key}:{kind[4:]}"
+    return Button(key=claim(el, ctx, key), kind=kind[4:], **attrs)
 
 
 def smart_button_node(el: etree._Element, ctx: Context) -> SmartButton:

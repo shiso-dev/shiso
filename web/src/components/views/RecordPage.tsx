@@ -23,6 +23,7 @@ import { ErrorNotice } from "./ErrorNotice";
 import { errorTitle, RequestState } from "./RequestState";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
+import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
 import { writeJSON } from "../../api/client";
@@ -52,6 +53,7 @@ export function RecordPage({
   metadata,
   compactTitle = false,
   showNew = true,
+  watchScan = true,
 }: {
   config: ModelConfig;
   id: string;
@@ -59,6 +61,8 @@ export function RecordPage({
   compactTitle?: boolean;
   /** A workspace draws its own New (the workspace model's), not its selected child's. */
   showNew?: boolean;
+  /** The server form follows its scan, so Scan is allowed again when it ends; a workspace does it. */
+  watchScan?: boolean;
 }) {
   const services = useServices();
   const location = usePageLocation();
@@ -110,6 +114,11 @@ export function RecordPage({
         ? pollInterval("operation", text(query.state.data?.state))
         : false,
   });
+  useScanRunning(
+    config.endpoint,
+    id,
+    watchScan && !creating && Boolean(metadata.workspace?.scan_group),
+  );
   const data = creating ? prefill : record.data;
   // A workspace child's trail names its parent, so its own title drops the parent's name.
   const parent = metadata.workspace_parent;
@@ -227,7 +236,9 @@ export function RecordPage({
           ? `${text(data.display_name)} was reactivated.`
           : verb === "retry"
             ? "Started a new run."
-            : "Done.",
+            : verb === "scan"
+              ? "Scan started."
+              : "Done.",
       );
       await refresh();
     } catch (error) {

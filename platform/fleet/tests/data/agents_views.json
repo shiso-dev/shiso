@@ -101,6 +101,56 @@
       },
       {
        "_type": "Button",
+       "action": "scan",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
+       "key": "scan",
+       "kind": "primary",
+       "label": "Scan this server",
+       "permission": "",
+       "visible": [
+        "!",
+        "|",
+        [
+         "scanned",
+         "=",
+         true
+        ],
+        [
+         "state",
+         "!=",
+         "enrolled"
+        ]
+       ]
+      },
+      {
+       "_type": "Button",
+       "action": "scan",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
+       "key": "scan:secondary",
+       "kind": "secondary",
+       "label": "Scan this server",
+       "permission": "",
+       "visible": [
+        "!",
+        "|",
+        [
+         "scanned",
+         "=",
+         false
+        ],
+        [
+         "state",
+         "!=",
+         "enrolled"
+        ]
+       ]
+      },
+      {
+       "_type": "Button",
        "action": "revoke",
        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
        "destructive": true,
@@ -583,9 +633,7 @@
    "parent_filter": "host",
    "problem": "observation",
    "rank": "workspace_rank",
-   "scan_action": "scan",
    "scan_group": "Found but not adopted",
-   "scan_label": "Scan this server",
    "show_empty_groups": true,
    "title": "name"
   }

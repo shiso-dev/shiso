@@ -124,7 +124,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": null,
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Your role does not allow scanning servers."
     },
     "allows": {
      "create": null,
@@ -135,6 +136,10 @@
     "http": {
      "action:enrollment-tokens": 201,
      "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:scan": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -596,7 +601,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": null,
-     "revoke": null
+     "revoke": null,
+     "scan": "Only an enrolled server can be scanned."
     },
     "allows": {
      "create": null,
@@ -607,6 +613,10 @@
     "http": {
      "action:enrollment-tokens": 201,
      "action:revoke": 200,
+     "action:scan": [
+      409,
+      "Only an enrolled server can be scanned."
+     ],
      "create": [
       400,
       [
@@ -952,7 +962,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": "Your role does not allow adding servers.",
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Your role does not allow viewing servers."
     },
     "allows": {
      "create": "Your role does not allow adding servers.",
@@ -966,6 +977,10 @@
       "You do not have permission to perform this action."
      ],
      "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:scan": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -1380,7 +1395,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": "Your role does not allow adding servers.",
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Only an enrolled server can be scanned."
     },
     "allows": {
      "create": "Your role does not allow adding servers.",
@@ -1396,6 +1412,10 @@
      "action:revoke": [
       403,
       "You do not have permission to perform this action."
+     ],
+     "action:scan": [
+      409,
+      "Only an enrolled server can be scanned."
      ],
      "create": [
       403,
@@ -1754,7 +1774,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": "Your role does not allow adding servers.",
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Your role does not allow viewing servers."
     },
     "allows": {
      "create": "Your role does not allow adding servers.",
@@ -1768,6 +1789,10 @@
       "You do not have permission to perform this action."
      ],
      "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:scan": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -2143,7 +2168,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": "Your role does not allow adding servers.",
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Your role does not allow viewing servers."
     },
     "allows": {
      "create": "Your role does not allow adding servers.",
@@ -2157,6 +2183,10 @@
       "You do not have permission to perform this action."
      ],
      "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:scan": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -2538,7 +2568,8 @@
    "agents.Host": {
     "actions": {
      "enrollment-tokens": "Your role does not allow adding servers.",
-     "revoke": "Only an administrator can make this change."
+     "revoke": "Only an administrator can make this change.",
+     "scan": "Your role does not allow viewing servers."
     },
     "allows": {
      "create": "Your role does not allow adding servers.",
@@ -2552,6 +2583,10 @@
       "You do not have permission to perform this action."
      ],
      "action:revoke": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:scan": [
       403,
       "You do not have permission to perform this action."
      ],

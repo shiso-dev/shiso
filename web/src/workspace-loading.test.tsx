@@ -42,8 +42,6 @@ const metadata = {
     create_in_group: false,
     landing: "",
     scan_group: "",
-    scan_action: "",
-    scan_label: "",
     more_group: "",
     more_action: "",
     more_label: "",

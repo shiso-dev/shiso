@@ -1,8 +1,12 @@
 """Pure checks for host write routes."""
 
+from django.db.models import Exists, OuterRef, QuerySet
+
 from base.accounts import action_reasons as reasons
 from base.accounts.authority import AuthorityContext
 from fleet.agents.models import Host
+from fleet.operations.models import Operation, OperationTarget
+from fleet.operations.services import TERMINAL
 from fleet.permission_keys import DISCOVER_HOSTS
 
 ADD_SERVERS = "Your role does not allow adding servers."
@@ -26,10 +30,28 @@ def check_enroll(may_add: bool, is_administrator: bool, host: Host) -> str | Non
     return check_replace_agent(is_administrator, host.state == Host.State.ENROLLED)
 
 
+def open_scans() -> QuerySet[OperationTarget]:
+    """The servers' scans that wait or run. A lost scan (needs attention) is over too: it must not
+    block its server (agent-v1.md section 11)."""
+    return OperationTarget.objects.filter(operation__action_type="host.discover").exclude(
+        operation__state__in=TERMINAL | {Operation.State.NEEDS_ATTENTION}
+    )
+
+
+def with_open_scan(hosts: QuerySet[Host]) -> QuerySet[Host]:
+    """One query for the whole list: `scan_open` says whether a scan of the server is open."""
+    return hosts.annotate(scan_open=Exists(open_scans().filter(target_host=OuterRef("pk"))))
+
+
 def check_scan(ctx: AuthorityContext, host: Host) -> str | None:
     if not ctx.holds(DISCOVER_HOSTS, "all"):
         return reasons.SCAN_ROLE
-    return None if host.state == Host.State.ENROLLED else reasons.HOST_NOT_ENROLLED
+    if host.state != Host.State.ENROLLED:
+        return reasons.HOST_NOT_ENROLLED
+    running = getattr(host, "scan_open", None)  # set by `with_open_scan`; else ask
+    if running is None:
+        running = open_scans().filter(target_host=host).exists()
+    return reasons.SCAN_RUNNING if running else None
 
 
 def check_revoke(ctx: AuthorityContext, host: Host) -> str | None:

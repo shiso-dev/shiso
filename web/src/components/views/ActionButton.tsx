@@ -27,19 +27,10 @@ actions.add("retry", async (record, services) => {
       "Could not retry this operation. Refresh and try again.",
     );
 });
-// A scan is an ordinary host.discover operation, the same one the 15-minute re-scan starts.
 actions.add("scan", async (record, services) => {
   const { response, error } = await services.api.POST(
-    "/api/v1/models/operations.operation/",
-    {
-      params: { header: { "Idempotency-Key": crypto.randomUUID() } },
-      body: {
-        action_type: "host.discover",
-        action_version: 1,
-        targets: [{ type: "host", id: Number(record.id) }],
-        arguments: {},
-      },
-    },
+    "/api/v1/models/agents.host/{id}/actions/{action}",
+    { params: { path: { id: Number(record.id), action: "scan" } } },
   );
   if (!response.ok)
     throw refused(

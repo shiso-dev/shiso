@@ -1480,9 +1480,7 @@
    "parent_filter": "project",
    "problem": "observation",
    "rank": "",
-   "scan_action": "",
    "scan_group": "",
-   "scan_label": "",
    "show_empty_groups": true,
    "title": "name"
   }

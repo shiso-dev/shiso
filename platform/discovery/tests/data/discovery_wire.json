@@ -87,6 +87,54 @@
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
         "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
         "destructive": true,
@@ -629,9 +677,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -2508,9 +2554,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -2605,6 +2649,54 @@
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
         "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
         "destructive": true,
@@ -3147,9 +3239,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -5028,9 +5118,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -5125,6 +5213,54 @@
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
         "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
         "destructive": true,
@@ -5667,9 +5803,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -7548,9 +7682,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -8990,9 +9122,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -9085,6 +9215,54 @@
         "kind": "primary",
         "label": "Edit server",
         "type": "button"
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
        },
        {
         "action": "revoke",
@@ -9629,9 +9807,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -11487,9 +11663,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -12929,9 +13103,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -14371,9 +14543,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -15813,9 +15983,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }

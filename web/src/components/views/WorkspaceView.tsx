@@ -1,21 +1,17 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { reportError } from "../../lib/error-routing";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { refetching } from "../../lib/background";
 import { useServices } from "../../lib/services";
+import { useScanRunning } from "../../lib/use-scan-running";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { recordQuery, workspaceQueries } from "../../lib/view-data";
 import type {
-  ListPage,
   ModelConfig,
   ViewMetadata,
   RecordData,
 } from "../../lib/view-types";
 import { RecordNew } from "./CreateButton";
-import { actions } from "./ActionButton";
-import { notify } from "../Toasts";
 import { RecordPage } from "./RecordPage";
 import { RecordPager } from "./RecordPager";
 import { WorkspacePane } from "./WorkspacePane";
@@ -25,8 +21,6 @@ import { recordName } from "../../lib/record-name";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { useFramePlacement } from "../PageFrame";
 import styles from "./Layouts.module.css";
-import { POLL_OPERATION_MS } from "../../lib/limits";
-import { modelRoute } from "../../api/model-path";
 
 function urgency(row: RecordData, field: string) {
   const status = (row[field] as { freshness?: string } | undefined)?.freshness;
@@ -65,32 +59,13 @@ export default function WorkspaceView({
     id,
   );
   const children = useQuery(childrenQuery);
-  // Whether a discovery scan of this server is waiting or running, read from its operations so
-  // it survives a reload (decision 0127). A finished scan refreshes the workspace.
-  const scanning = useQuery({
-    queryKey: ["scan-running", id],
-    queryFn: async (context) => {
-      const page: ListPage = await services.data.read(
-        `${modelRoute("operations.operation")}?${new URLSearchParams({ host: id, action_type: "host.discover", ordering: "-created_at", page_size: "1" })}`,
-        refetching(context),
-      );
-      return ["Queued", "Running"].includes(text(page.results[0]?.status));
-    },
-    enabled: Boolean(spec.scan_action),
-    refetchInterval: (query) => (query.state.data ? POLL_OPERATION_MS : false),
-  });
-  const wasScanning = useRef(false);
-  useEffect(() => {
-    if (wasScanning.current && scanning.data === false) {
-      void services.queryClient.invalidateQueries({
-        queryKey: ["list", spec.resource.endpoint],
-      });
-      void services.queryClient.invalidateQueries({
-        queryKey: ["record", config.endpoint, id],
-      });
-    }
-    wasScanning.current = Boolean(scanning.data);
-  }, [scanning.data]);
+  // Whether a scan of this server is waiting or running; a finished one refreshes the workspace.
+  const scanning = useScanRunning(
+    config.endpoint,
+    id,
+    Boolean(spec.scan_group),
+    spec.resource.endpoint,
+  );
   const childMetadata = useQuery(childViewsQuery);
   // A declared group list is the whole pane. Problems come first: the declared rank field, else
   // the freshness of the problem field.
@@ -167,15 +142,6 @@ export default function WorkspaceView({
       },
     });
   }
-  async function startScan() {
-    try {
-      await actions.get(spec.scan_action)!(parent.data!, services);
-      await scanning.refetch();
-      notify("Scan started.");
-    } catch (failure) {
-      reportError(failure);
-    }
-  }
   const error = parent.error ?? children.error ?? childMetadata.error;
   if (!parent.data || !children.data || !childMetadata.data)
     return (
@@ -203,19 +169,11 @@ export default function WorkspaceView({
             { [spec.group_by]: group },
           )
       : undefined;
-  // A server never scanned offers its scan where its findings would be (needs `scanned`).
-  const scanAction = spec.scan_action
-    ? parent.data.actions?.[spec.scan_action]
-    : undefined;
+  // A server never scanned says so where its findings would be (needs `scanned`); its scan is a
+  // button of the form header.
   const scan =
-    spec.scan_group && (parent.data.scanned === false || scanning.data)
-      ? {
-          group: spec.scan_group,
-          label: spec.scan_label,
-          allowed: Boolean(scanAction?.allowed),
-          started: Boolean(scanning.data),
-          run: () => void startScan(),
-        }
+    spec.scan_group && (parent.data.scanned === false || scanning)
+      ? { group: spec.scan_group, started: scanning }
       : undefined;
   // A long group links to the full list, filtered by this server (decision 0127).
   const moreAction = metadata.actions.find((a) => a.key === spec.more_action);
@@ -274,6 +232,7 @@ export default function WorkspaceView({
               compactTitle
               showNew={false}
               key="parent"
+              watchScan={false}
               config={config}
               id={id}
               metadata={metadata}

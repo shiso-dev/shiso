@@ -123,8 +123,6 @@ export interface ViewMetadata {
     create_in_group: boolean;
     landing: string;
     scan_group: string;
-    scan_action: string;
-    scan_label: string;
     more_group: string;
     more_action: string;
     more_label: string;

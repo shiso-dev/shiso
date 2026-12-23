@@ -45,8 +45,8 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     renames = load(RENAMES_FILE)
     expected, used = renamed(load(VIEWS_FILE), renames)
     # `verbs` is now read from the model API, which also has the `enrollment-tokens` action that
-    # no button names (the same difference as `accounts.User`).
-    expected[MODEL]["verbs"] = ["edit", "enrollment-tokens", "revoke"]
+    # no button names, and `scan`, a button of discovery (the same difference as `accounts.User`).
+    expected[MODEL]["verbs"] = ["edit", "enrollment-tokens", "revoke", "scan"]
     # `states` is gone (decision 0169, point 7): Revoke hides by `invisible` over the `state`.
     revoke = next(n for n in dicts(expected[MODEL]["form"]) if n.get("key") == "revoke")
     revoke["visible"] = ["!", ["state", "not in", ["enrolled", "pending"]]]

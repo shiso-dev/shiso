@@ -185,11 +185,10 @@ class Workspace:
     # An endpoint, filtered by the parent, whose first row says whether to open the workspace
     # instead of the plain form (the landing after a server's first scan, decision 0110).
     landing: str = ""
-    # A server never scanned shows `scan_label` in `scan_group` instead of "None yet", when the
-    # parent's `scan_action` is allowed (else "Not scanned yet"); `scanned` is a parent field.
+    # A server never scanned shows "Not scanned yet" in `scan_group` instead of "None yet", and
+    # "Scan running…" while its scan runs; `scanned` is a parent field. The scan itself is a button
+    # of the parent's form.
     scan_group: str = ""
-    scan_action: str = ""
-    scan_label: str = ""
     # A group with more than `more_after` items adds a link, smart-button style, that opens the
     # list `more_action` (one of the parent's actions) names, filtered by the parent.
     more_group: str = ""

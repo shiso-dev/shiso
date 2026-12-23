@@ -4544,7 +4544,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "enrollment-tokens" | "revoke";
+                action: "enrollment-tokens" | "revoke" | "scan";
                 id: number;
             };
             cookie?: never;

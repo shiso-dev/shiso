@@ -97,7 +97,8 @@ def test_node_keys_are_names_and_menu_keys_are_the_full_ids():
             if hasattr(node, "field"):
                 assert node.key == node.field
             if hasattr(node, "action"):
-                assert node.key == node.action
+                # a second button of one action (a look per record state) is `action:kind`
+                assert node.key.split(":")[0] == node.action
     tenancy = PLATFORM / "base" / "tenancy" / "views"
     assert " key=" not in "".join(p.read_text(encoding="utf-8") for p in tenancy.glob("*.xml"))
     ids = [m.get("id") for m in etree.parse(str(tenancy / "tenancy_menus.xml")).getroot()]
