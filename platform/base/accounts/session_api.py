@@ -6,10 +6,12 @@ from django.db import transaction
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from base.accounts import session_timeout
 from base.accounts.api import IsAdministrator
 from base.accounts.models import User
 from base.configuration import services as configuration
@@ -20,12 +22,31 @@ IDLE, MAX = "base.session_idle_minutes", "base.session_max_hours"
 EDITABLE = {"idle_minutes": IDLE, "max_hours": MAX}  # the Security page's fields -> setting keys
 
 
+class SessionTimesSerializer(serializers.Serializer[Any]):
+    """`session_timeout.start_data`: Unix seconds on the server's clock, except the two limits."""
+
+    idle_seconds = serializers.IntegerField()
+    max_seconds = serializers.IntegerField()
+    signed_in_at = serializers.FloatField()
+    last_activity = serializers.FloatField()
+    server_now = serializers.FloatField()
+
+
 class SessionActivityView(APIView):
-    """The shell reports that the person typed or clicked. The middleware that runs before this
-    view has already moved the last activity forward; an expired session never reaches it."""
+    """The middleware that runs before this view ends an expired session, so one never gets here."""
+
+    @extend_schema(responses=SessionTimesSerializer)
+    def get(self, request: Request) -> Response:
+        """The caller's own session times. The shell asks at the idle limit, as a background
+        request, so that asking does not count as activity."""
+        if session_timeout.SIGNED_IN_AT not in request.session:  # a token: reading would start one
+            raise PermissionDenied
+        return Response(session_timeout.start_data(request), headers={"Cache-Control": "no-store"})
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request) -> Response:
+        """The shell reports that the person typed or clicked. The middleware has already moved the
+        last activity forward."""
         return Response(status=204)
 
 

@@ -1424,11 +1424,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * @description The caller's own session times. The shell asks at the idle limit, as a background
+         *     request, so that asking does not count as activity.
+         */
+        get: operations["session_activity_retrieve"];
         put?: never;
         /**
-         * @description The shell reports that the person typed or clicked. The middleware that runs before this
-         *     view has already moved the last activity forward; an expired session never reaches it.
+         * @description The shell reports that the person typed or clicked. The middleware has already moved the
+         *     last activity forward.
          */
         post: operations["session_activity_create"];
         delete?: never;
@@ -3876,6 +3880,17 @@ export interface components {
             ranges: {
                 [key: string]: components["schemas"]["Range"];
             };
+        };
+        /** @description `session_timeout.start_data`: Unix seconds on the server's clock, except the two limits. */
+        SessionTimes: {
+            idle_seconds: number;
+            max_seconds: number;
+            /** Format: double */
+            signed_in_at: number;
+            /** Format: double */
+            last_activity: number;
+            /** Format: double */
+            server_now: number;
         };
         Setting: {
             readonly id: number;
@@ -8150,6 +8165,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionLimitsShown"];
+                };
+            };
+        };
+    };
+    session_activity_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTimes"];
                 };
             };
         };

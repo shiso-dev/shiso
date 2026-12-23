@@ -312,7 +312,7 @@ ALLOWLIST = {
     NavigationEntryView: (
         "own rows only, others return 404; target visibility rechecked on read/delete"
     ),
-    SessionActivityView: "no data and no input: answers 204 to any signed-in session (0123)",
+    SessionActivityView: "no input: answers only the caller's own session times, or 204 (0123)",
     ForgetTrustedBrowsersView: "no input: ends only the caller's own trusted browsers (0138)",
     TrustedBrowsersView: "lists only the caller's own trusted browsers, filtered by user (0138)",
     OwnSessionsView: "lists only the caller's own sessions, filtered by user (SEC-13)",

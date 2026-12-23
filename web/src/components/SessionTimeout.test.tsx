@@ -14,6 +14,29 @@ import { Toasts } from "./Toasts";
 
 const START = startData.session.server_now * 1000;
 const sent: { url: string; init?: RequestInit }[] = [];
+/** The server's answer to "am I still signed in?"; each test sets its own. */
+let answer: () => Promise<Response>;
+const ACTIVITY = "/api/v1/session/activity";
+const expired = () =>
+  Promise.resolve(
+    Response.json(
+      { code: "session_expired", detail: "ended" },
+      { status: 401 },
+    ),
+  );
+/** Still signed in: the last activity the server counted was this many seconds ago. */
+const known = (
+  idleFor: number,
+  signedInAt = startData.session.signed_in_at,
+) => {
+  const now = Date.now() / 1000;
+  return Response.json({
+    ...startData.session,
+    signed_in_at: signedInAt,
+    last_activity: now - idleFor,
+    server_now: now,
+  });
+};
 const channels = new Set<FakeChannel>();
 class FakeChannel {
   onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -34,9 +57,12 @@ beforeEach(() => {
   vi.useFakeTimers({ now: START });
   vi.stubGlobal("BroadcastChannel", FakeChannel);
   sent.length = 0;
+  answer = expired;
   vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
     sent.push({ url: String(url), init });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return String(url).endsWith(ACTIVITY) && init?.method !== "POST"
+      ? answer()
+      : Promise.resolve(new Response(null, { status: 204 }));
   });
 });
 afterEach(() => {
@@ -68,8 +94,31 @@ const type = (key: string) =>
   });
 const warning = () =>
   screen.queryByRole("dialog", { name: "Signing out soon" });
-const pings = () =>
-  sent.filter((call) => call.url.endsWith("/api/v1/session/activity"));
+const calls = () => sent.filter((call) => call.url.endsWith(ACTIVITY));
+const pings = () => calls().filter((call) => call.init?.method === "POST");
+const questions = () => calls().filter((call) => call.init?.method !== "POST");
+const backgroundHeader = (call: { init?: RequestInit }) =>
+  (call.init?.headers as Record<string, string> | undefined)?.[
+    "X-SHISO-Background"
+  ];
+const stay = () =>
+  act(async () => {
+    screen.getByRole("button", { name: "Stay signed in" }).click();
+  });
+/** An answer that comes when the test says so. */
+function hold() {
+  let settle!: (response: Response) => void;
+  let fail!: (error: Error) => void;
+  answer = () =>
+    new Promise((resolve, reject) => {
+      settle = resolve;
+      fail = reject;
+    });
+  return {
+    settle: (response: Response) => act(async () => settle(response)),
+    fail: () => act(async () => fail(new TypeError("Failed to fetch"))),
+  };
+}
 
 it("warns two minutes before the idle limit, with a counting-down time", async () => {
   mount();
@@ -83,8 +132,9 @@ it("warns two minutes before the idle limit, with a counting-down time", async (
   expect(dialog.textContent).not.toContain("Unsaved changes");
   await pass(5);
   expect(warning()!.textContent).toContain("in 1:55 because");
-  const stay = screen.getByRole("button", { name: "Stay signed in" });
-  expect(document.activeElement).toBe(stay);
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Stay signed in" }),
+  );
 });
 
 it("adds the unsaved changes warning only when a form has some", async () => {
@@ -167,6 +217,169 @@ it("goes to sign-in, with this route as next, when the limit is reached", async 
   expect(go).toHaveBeenCalledWith(
     "/accounts/login/?next=%2Fenvironments%3Fview%3Dlist",
   );
+  await pass(30);
+  expect(go).toHaveBeenCalledTimes(1);
+  expect(questions()).toHaveLength(1);
+});
+
+it("at the limit the server still knows the person: the dialog counts what is left", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  answer = () => Promise.resolve(known(3600 - 45));
+  mount();
+  await pass(3600);
+  expect(questions()).toHaveLength(1);
+  expect(backgroundHeader(questions()[0]!)).toBe("1");
+  expect(go).not.toHaveBeenCalled();
+  expect(warning()!.textContent).toContain("in 0:45 because");
+  await pass(44);
+  expect(warning()!.textContent).toContain("in 0:01 because");
+  expect(questions()).toHaveLength(1); // one question for each end
+  answer = expired;
+  await pass(1);
+  expect(questions()).toHaveLength(2);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("a session another tab has ended goes to sign-in, once", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  answer = () =>
+    Promise.resolve(
+      Response.json({ detail: "Not signed in." }, { status: 403 }),
+    );
+  mount();
+  await pass(3600 + 30);
+  expect(questions()).toHaveLength(1);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("a network error at the limit goes to sign-in", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  const server = hold();
+  mount();
+  await pass(3600);
+  expect(go).not.toHaveBeenCalled(); // the server is asked first
+  await server.fail();
+  await pass(30);
+  expect(questions()).toHaveLength(1);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("another person's session in this browser does not keep the page open", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  answer = () => Promise.resolve(known(10, startData.session.signed_in_at + 9));
+  mount();
+  await pass(3600);
+  expect(go).toHaveBeenCalledTimes(1);
+  await pass(60);
+  expect(questions()).toHaveLength(1);
+});
+
+it("a key pressed after the limit, before the page noticed, is no activity", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  hold();
+  mount();
+  vi.setSystemTime(START + 7200_000); // the computer slept
+  await type("x");
+  expect(questions()).toHaveLength(1);
+  expect(pings()).toHaveLength(0);
+  await pass(10);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("no answer in ten seconds goes to sign-in, with one question at a time", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  hold();
+  mount();
+  await pass(3600 + 9);
+  expect(questions()).toHaveLength(1);
+  expect(warning()!.textContent).toContain("in 0:01 because"); // never 0:00
+  expect(go).not.toHaveBeenCalled();
+  await pass(1);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["an older time", (s: ReturnType<typeof hold>) => s.settle(known(3590))],
+  ["a network error", (s: ReturnType<typeof hold>) => s.fail()],
+  [
+    "a server error",
+    (s: ReturnType<typeof hold>) =>
+      s.settle(new Response("Bad gateway", { status: 502 })),
+  ],
+  ["silence", () => pass(10)],
+])(
+  "Stay signed in during the question counts, whatever comes later: %s",
+  async (_, end) => {
+    const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+    const server = hold();
+    mount();
+    await pass(3600);
+    expect(questions()).toHaveLength(1);
+    await stay();
+    expect(pings()).toHaveLength(1);
+    expect(warning()).toBeNull();
+    await end(server);
+    await pass(60);
+    expect(go).not.toHaveBeenCalled();
+    expect(warning()).toBeNull();
+    answer = expired;
+    await pass(3600);
+    expect(questions()).toHaveLength(2); // and the next end is asked about again
+    expect(go).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("Stay signed in during the question does not undo a refusal", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  const server = hold();
+  mount();
+  await pass(3600);
+  await stay();
+  await server.settle(
+    Response.json({ detail: "Not signed in." }, { status: 403 }),
+  );
+  await pass(30);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+/** Types until the sign-in reaches its maximum length, so only that limit ends it. */
+async function reachMaximum() {
+  const { idle_seconds, max_seconds } = startData.session;
+  const step = idle_seconds - 200;
+  for (let at = 0; at < max_seconds; at += step) {
+    await type("x");
+    await pass(Math.min(step, max_seconds - at));
+  }
+}
+
+it("at the maximum length the server is asked too, and typing adds no time", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  answer = () => {
+    // the server's clock is five seconds behind
+    vi.setSystemTime(Date.now() - 5000);
+    return Promise.resolve(known(10));
+  };
+  mount();
+  await reachMaximum();
+  expect(questions()).toHaveLength(1);
+  expect(go).not.toHaveBeenCalled();
+  answer = expired;
+  await type("x");
+  await pass(4);
+  expect(go).not.toHaveBeenCalled();
+  await pass(1);
+  expect(questions()).toHaveLength(2);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it("at the maximum length no answer ends at sign-in, even while typing", async () => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  const server = hold();
+  mount();
+  await reachMaximum();
+  await type("x");
+  expect(go).not.toHaveBeenCalled();
+  await server.fail();
   expect(go).toHaveBeenCalledTimes(1);
 });
 
@@ -189,11 +402,6 @@ it("a 401 with the code session_expired goes to sign-in with next", async () => 
   await expect(readJSON("/api/v1/models/agents.host/")).rejects.toThrow();
   expect(go).not.toHaveBeenCalled(); // another 401 is not an expired session
 });
-
-const backgroundHeader = (call: { init?: RequestInit }) =>
-  (call.init?.headers as Record<string, string> | undefined)?.[
-    "X-SHISO-Background"
-  ];
 
 it("refetches and prefetches send the background header, a first read does not", async () => {
   vi.useRealTimers();

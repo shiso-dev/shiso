@@ -44,7 +44,11 @@ def browser_errors(page):
         refused = "status of 400" in message.text and message.location.get("url", "").endswith(
             "/api/v1/session-limits"
         )
-        return ignored in message.text or refused
+        # At the idle limit the browser asks the server, which answers that the session has ended.
+        ended = "status of 401" in message.text and message.location.get("url", "").endswith(
+            "/api/v1/session/activity"
+        )
+        return ignored in message.text or refused or ended
 
     page.on("pageerror", lambda e: errors.append(str(e)) if ignored not in str(e) else None)
     page.on(

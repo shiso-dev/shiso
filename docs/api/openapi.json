@@ -8372,9 +8372,36 @@
             }
         },
         "/api/v1/session/activity": {
+            "get": {
+                "operationId": "session_activity_retrieve",
+                "description": "The caller's own session times. The shell asks at the idle limit, as a background\nrequest, so that asking does not count as activity.",
+                "tags": [
+                    "session"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionTimes"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
             "post": {
                 "operationId": "session_activity_create",
-                "description": "The shell reports that the person typed or clicked. The middleware that runs before this\nview has already moved the last activity forward; an expired session never reaches it.",
+                "description": "The shell reports that the person typed or clicked. The middleware has already moved the\nlast activity forward.",
                 "tags": [
                     "session"
                 ],
@@ -16921,6 +16948,37 @@
                     "idle_minutes",
                     "max_hours",
                     "ranges"
+                ]
+            },
+            "SessionTimes": {
+                "type": "object",
+                "description": "`session_timeout.start_data`: Unix seconds on the server's clock, except the two limits.",
+                "properties": {
+                    "idle_seconds": {
+                        "type": "integer"
+                    },
+                    "max_seconds": {
+                        "type": "integer"
+                    },
+                    "signed_in_at": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "last_activity": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "server_now": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                },
+                "required": [
+                    "idle_seconds",
+                    "last_activity",
+                    "max_seconds",
+                    "server_now",
+                    "signed_in_at"
                 ]
             },
             "Setting": {

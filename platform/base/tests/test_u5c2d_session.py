@@ -130,6 +130,54 @@ def test_an_expired_ping_is_a_401_not_a_204(person, clock):
     assert expired(person.post(PING, content_type="application/json"))
 
 
+def test_the_browser_can_ask_for_its_own_times_without_counting_as_active(person, clock):
+    began = clock.t
+    clock.advance(50 * MINUTE)
+    sign_in(make_user("somebody-else"))  # a later session, which must not show here
+    response = person.get(PING, **BACKGROUND)
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "no-store"
+    assert response.json() == {
+        "idle_seconds": 60 * MINUTE,
+        "max_seconds": 12 * HOUR,
+        "signed_in_at": began,
+        "last_activity": began,
+        "server_now": clock.t,
+    }
+    assert person.session["last_activity"] == began
+    clock.advance(10 * MINUTE)  # the question moved nothing: the limit still ends it on time
+    assert expired(person.get(PING, **BACKGROUND))
+    assert AuditEvent.objects.filter(action="session.idle_expired").count() == 1
+    second_tab = person.get(PING, **BACKGROUND)  # the first tab's question ended the session
+    assert second_tab.status_code == 403
+    assert "session_expired" not in second_tab.content.decode()
+
+
+def test_asking_for_the_times_does_not_get_past_the_maximum_length(person, clock):
+    for _ in range(14):
+        clock.advance(50 * MINUTE)
+        assert person.get(ACTIVE).status_code == 200
+    clock.advance(20 * MINUTE)  # 12 hours after sign-in, 20 minutes idle
+    assert expired(person.get(PING, **BACKGROUND))
+    assert AuditEvent.objects.filter(action="session.max_expired").count() == 1
+
+
+def test_a_caller_without_a_browser_session_has_no_times(world, clock):
+    stranger: Any = WebClient()
+    assert stranger.get(PING, **BACKGROUND).status_code == 403
+    admin = make_admin()
+    owner = make_user("owner")
+    Grant.objects.create(user=owner, role=Role.objects.get(key="developer"), client=world.a)
+    sa = services.create_service_account(admin, owner, "ci")
+    services.create_grant(admin, sa, Role.objects.get(key="developer"), world.a)
+    _, raw = services.issue_api_token(admin, sa)
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
+    assert api.get("/api/v1/models/tenancy.project/").status_code == 200  # the token works
+    assert api.get(PING).status_code == 403
+    assert not api.cookies  # and the question starts no session
+
+
 def test_a_page_request_redirects_to_sign_in_with_the_same_site_path(person, clock):
     clock.advance(61 * MINUTE)
     response = person.get("/environments?view=list")
