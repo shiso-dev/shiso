@@ -33,6 +33,7 @@ from base.view_engine.api import ViewsView
 from base.view_engine.csv_export import CsvExportView
 from base.view_engine.preferences import ColumnPreferencesView
 from base.view_engine.saved_filters import SavedFilterViewSet
+from monitoring.logs_api import ContextView, ExportView, LogsView, SourcesView
 from shiso.attention import AttentionView
 from shiso.client_actions import ClientActionView
 from shiso.interface_preferences import (
@@ -326,6 +327,10 @@ ALLOWLIST = {
     RolesView: "role and capability definitions; identical for everyone, no client-owned rows",
     # decision 0064: no query of its own; tested by test_search.py and the leak mutations of U3a
     SearchView: "read-only; each kind goes through that kind's own scoped list queryset",
+    LogsView: "read-only; logs.relay.authorize gives a 404 unless view_logs covers the subject",
+    SourcesView: "read-only; the same relay.authorize scope check, before anything is read",
+    ContextView: "read-only; a LogsView, so the same relay.authorize scope check",
+    ExportView: "read-only; a LogsView, so the same relay.authorize scope check",
     ServerErrorView: (
         "one recorded 500 by its random ID; allows(user, error) gives an administrator any and a "
         "person their own, everyone else the same 404 as an unknown ID; writes nothing (0132)"

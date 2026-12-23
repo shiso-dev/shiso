@@ -36,6 +36,11 @@ const (
 	TypeDockerRestart  = "docker.restart"
 	TypeDockerStart    = "docker.start"
 	TypeDockerStop     = "docker.stop"
+
+	// Log reading: read-only, bounded, in logs.go.
+	TypeDockerLogs  = "docker.logs"
+	TypeJournalRead = "journal.read"
+	TypeFileTail    = "file.tail"
 )
 
 // Error codes in Response.Error.
@@ -56,8 +61,16 @@ type Request struct {
 	Path       string   `json:"path,omitempty"`       // file.read: absolute file path; dir.list: absolute directory; docker.get: Engine API path
 	Method     string   `json:"method,omitempty"`     // docker.get: absent or "GET"
 	Unit       string   `json:"unit,omitempty"`       // systemd.show, odoo_service.*
-	Container  string   `json:"container,omitempty"`  // docker.restart|start|stop: an adopted container ID
+	Container  string   `json:"container,omitempty"`  // docker.restart|start|stop, docker.logs: a container name on that request's list
 	Properties []string `json:"properties,omitempty"` // systemd.show
+
+	// Log requests. Since and Until are Unix seconds; Limit is lines (docker.logs, journal.read) or
+	// bytes (file.tail); Offset -1 means the last Limit bytes of the file.
+	Since  int64  `json:"since,omitempty"`
+	Until  int64  `json:"until,omitempty"`
+	Limit  int    `json:"limit,omitempty"`
+	Cursor string `json:"cursor,omitempty"` // journal.read
+	Offset int64  `json:"offset,omitempty"` // file.tail
 }
 
 // Response is the only thing the server sends. Data is the file, the Docker response body or the
@@ -76,6 +89,12 @@ type Response struct {
 	Units     []Unit     `json:"units,omitempty"`
 	Count     int        `json:"count,omitempty"`
 	Truncated bool       `json:"truncated,omitempty"`
+
+	// file.tail: Size is the file size now, Start the offset of Data[0], Generation which file it is
+	// (device and inode), so a rotation shows. docker.logs: Generation tells a recreated container. docker.logs and journal.read: Truncated says the byte cap left lines out: the oldest, or after a cursor the newest.
+	Size       int64  `json:"size,omitempty"`
+	Start      int64  `json:"start,omitempty"`
+	Generation string `json:"generation,omitempty"`
 }
 
 // Error is a refusal or failure reported by the helper.

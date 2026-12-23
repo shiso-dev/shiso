@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -50,9 +51,34 @@ func UnitState(ctx context.Context, h Host, unit string) (State, error) {
 		Raw: active + "/" + kv["SubState"], Since: kv["ActiveEnterTimestamp"]}, nil
 }
 
+// containerID is the ID a name has now, from the Engine's list: docker.get inspects by ID only.
+func containerID(ctx context.Context, h Host, name string) (string, error) {
+	status, body, err := h.DockerGet(ctx, "/containers/json?all=true")
+	if err != nil {
+		return "", err
+	}
+	var list []struct {
+		Id    string
+		Names []string
+	}
+	if status != 200 || json.Unmarshal(body, &list) != nil {
+		return "", fmt.Errorf("the Docker Engine did not list its containers (%d)", status)
+	}
+	for _, c := range list {
+		if slices.Contains(c.Names, "/"+name) {
+			return c.Id, nil
+		}
+	}
+	return "", fmt.Errorf("the container does not exist")
+}
+
 // ContainerState reads only State.Status and State.StartedAt of the inspect document: its Config.Env
 // is never decoded, so a secret there cannot reach an output.
-func ContainerState(ctx context.Context, h Host, id string) (State, error) {
+func ContainerState(ctx context.Context, h Host, name string) (State, error) {
+	id, err := containerID(ctx, h, name)
+	if err != nil {
+		return State{}, err
+	}
 	status, body, err := h.DockerGet(ctx, "/containers/"+id+"/json")
 	if err != nil {
 		return State{}, err

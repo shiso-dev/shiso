@@ -11,6 +11,7 @@
     "kind",
     "label_list",
     "line_table",
+    "logs_panel",
     "module_description",
     "module_header",
     "mono",

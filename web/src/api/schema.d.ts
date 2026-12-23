@@ -1190,6 +1190,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitoring/logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A read is a POST, and only a POST: people paste passwords into a search, and an address is
+         *     kept by the proxy's log and by a stored server error. It is never `idempotent`: the stored
+         *     first answer would hold the log lines.
+         */
+        post: operations["monitoring_logs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitoring/logs/context/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A read is a POST, and only a POST: people paste passwords into a search, and an address is
+         *     kept by the proxy's log and by a stored server error. It is never `idempotent`: the stored
+         *     first answer would hold the log lines.
+         */
+        post: operations["monitoring_logs_context_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitoring/logs/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A read is a POST, and only a POST: people paste passwords into a search, and an address is
+         *     kept by the proxy's log and by a stored server error. It is never `idempotent`: the stored
+         *     first answer would hold the log lines.
+         */
+        post: operations["monitoring_logs_export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitoring/logs/sources/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["monitoring_logs_sources_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/monitoring/series/": {
         parameters: {
             query?: never;
@@ -2035,6 +2114,8 @@ export interface components {
                     unit: string;
                 }[];
             };
+            readonly can_view_logs: boolean;
+            readonly logs: Record<string, never>;
         };
         /**
          * @description * `production` - Production
@@ -2177,6 +2258,8 @@ export interface components {
                     unit: string;
                 }[];
             };
+            readonly can_view_logs: boolean;
+            readonly logs: Record<string, never>;
         };
         HostCreateRequest: {
             name: string;
@@ -2318,6 +2401,29 @@ export interface components {
             groups: components["schemas"]["ListGroup"][];
             count: number;
             has_more: boolean;
+        };
+        /** @description What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here. */
+        LogContextRequest: {
+            /** @description `environment:<id>` or `host:<id>` */
+            subject: string;
+            /** @description A source key from the sources endpoint */
+            source: string;
+            /** @description The line's time in milliseconds */
+            at: number;
+        };
+        /** @description What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here. */
+        LogSearchRequest: {
+            /** @description `environment:<id>` or `host:<id>` */
+            subject: string;
+            /** @description A source key from the sources endpoint */
+            source: string;
+            since?: number;
+            until?: number;
+            limit?: number;
+            text?: string;
+            regex?: string;
+            severity?: string;
+            cursor?: string;
         };
         MailServer: {
             readonly id: number;
@@ -7605,6 +7711,103 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    monitoring_logs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogSearchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    monitoring_logs_context_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogContextRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    monitoring_logs_export_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogSearchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    monitoring_logs_sources_retrieve: {
+        parameters: {
+            query?: {
+                /** @description `environment:<id>` or `host:<id>` */
+                subject?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

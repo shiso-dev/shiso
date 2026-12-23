@@ -183,6 +183,12 @@ def _port_of(url: str) -> str:
     return (m.group("port") or "") if m else ""
 
 
+def _is_loopback(url: str) -> bool:
+    m = PORT_IN_URL.match(url.strip())
+    host = m.group("host").strip("[]") if m else ""
+    return host in ("localhost", "::1") or host.startswith("127.")
+
+
 def _route_targets(out: Observed) -> None:
     runtimes = [o for o in out.resources.values() if o.kind == "runtime"]
     for route in [o for o in out.resources.values() if o.kind == "route"]:
@@ -195,7 +201,8 @@ def _route_targets(out: Observed) -> None:
             urls = [u for b in route.blocks for u in b.get("proxy_pass") or []]
             ports = {p for p in map(_port_of, urls) if p}
             hit = [r for r in runtimes if ports & _ports_of(r)]
-            basis = "proxy_port"
+            # the port alone also fits an Odoo on another machine: then the basis says so
+            basis = "proxy_port" if all(map(_is_loopback, urls)) else "proxy_port_elsewhere"
             if len(hit) > 1:
                 route.status["ambiguous_runtimes"] = sorted(r.name for r in hit)
                 hit = []

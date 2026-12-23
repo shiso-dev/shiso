@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, DialogTrigger } from "react-aria-components";
 import type { ListPage, ViewNode } from "../../lib/view-types";
+import { FieldHelp } from "../ui/FieldHelp";
+import { facetLabels, removeLeaf } from "./domain-facets";
 import { Icon } from "./Icon";
 import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
@@ -13,6 +15,10 @@ import { useRecordFrameHost } from "../PageFrame";
 const SearchPanel = lazy(() => import("./SearchPanel"));
 interface Props {
   viewChoice?: React.ReactNode;
+  /** Facets the list applies by itself: shown, not removable. */
+  defaults?: string[];
+  /** Why the server refused the search text, shown under the search field. */
+  searchError?: string;
   label: string;
   filters: ViewNode[];
   params: URLSearchParams;
@@ -43,6 +49,8 @@ export function ListToolbar({
   node,
   applySaved,
   viewChoice,
+  defaults = [],
+  searchError,
 }: Props) {
   const { startData } = useServices();
   const host = useRecordFrameHost("bar");
@@ -91,14 +99,18 @@ export function ListToolbar({
         }),
     })),
     ...(params.has("domain")
-      ? [
-          {
-            key: "domain",
-            label: "Custom filter",
+      ? facetLabels(params.get("domain")!, node?.filter_options).map(
+          (label, index) => ({
+            key: `domain:${index}`,
+            label,
             icon: "filter",
-            remove: () => change({ domain: undefined, favorite: undefined }),
-          },
-        ]
+            remove: () =>
+              change({
+                domain: removeLeaf(params.get("domain")!, index),
+                favorite: undefined,
+              }),
+          }),
+        )
       : []),
     ...(params.has("group_by")
       ? [
@@ -147,6 +159,12 @@ export function ListToolbar({
       <DialogTrigger isOpen={open} onOpenChange={setOpen}>
         <div className={styles.searchBox} ref={searchBox}>
           <Icon name="search" />
+          {defaults.map((label) => (
+            <span className={styles.filterChip} key={`default:${label}`}>
+              <Icon name="filter" />
+              {label}
+            </span>
+          ))}
           {facets.map((facet) => (
             <span className={styles.filterChip} key={facet.key}>
               <Icon name={facet.icon} />
@@ -173,6 +191,8 @@ export function ListToolbar({
             aria-expanded={open}
             aria-controls={open ? "list-search-panel" : undefined}
             aria-haspopup="dialog"
+            aria-invalid={Boolean(searchError) || undefined}
+            aria-describedby={searchError ? "list-search-error" : undefined}
             onClick={() => {
               setTyping(true);
               setOpen(true);
@@ -185,7 +205,10 @@ export function ListToolbar({
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                commit();
+                // correcting a refused search keeps its kind (a regular expression)
+                commit(
+                  (searchError && params.get("search_field")) || undefined,
+                );
               }
               if (event.key === "ArrowDown") {
                 event.preventDefault();
@@ -243,6 +266,11 @@ export function ListToolbar({
         resize={(page_size) => change({ page_size })}
       />
       {viewChoice}
+      {searchError && (
+        <FieldHelp tone="error" id="list-search-error" role="alert">
+          {searchError}
+        </FieldHelp>
+      )}
     </div>
   );
   // The search, pager and view switch sit in the control panel's second row, on the page.

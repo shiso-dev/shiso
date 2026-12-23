@@ -10,6 +10,7 @@ import (
 type fakeHost struct {
 	calls []string
 	show  string
+	list  string // GET /containers/json
 	body  string
 	err   error
 }
@@ -25,7 +26,11 @@ func (f *fakeHost) ContainerAction(_ context.Context, verb, id string) error {
 func (f *fakeHost) SystemdShow(context.Context, string, ...string) (string, error) {
 	return f.show, f.err
 }
-func (f *fakeHost) DockerGet(context.Context, string) (int, []byte, error) {
+func (f *fakeHost) DockerGet(_ context.Context, path string) (int, []byte, error) {
+	f.calls = append(f.calls, "docker "+path)
+	if strings.HasPrefix(path, "/containers/json") {
+		return 200, []byte(f.list), f.err
+	}
 	return 200, []byte(f.body), f.err
 }
 
@@ -91,13 +96,13 @@ func TestArgumentsOutsideTheirTypeAreRefused(t *testing.T) {
 			t.Errorf("unit %q", u)
 		}
 	}
-	for _, c := range []string{"abc", "0123456789AB", "0123456789ab ", "-0123456789ab", strings.Repeat("a", 65), "0123456789ab", "../../x"} {
+	for _, c := range []string{"", "a", "acme odoo", "-acme-odoo-1", "/acme-odoo-1", "a/b", "a%2fb", strings.Repeat("a", 129), "../../x"} {
 		if CheckContainer(c) == nil {
 			t.Errorf("container %q", c)
 		}
 	}
 	h := &fakeHost{}
-	for _, args := range []map[string]any{{"unit": "-x.service"}, {"unit": 5}, {}, {"unit": "a.service", "container": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}} {
+	for _, args := range []map[string]any{{"unit": "-x.service"}, {"unit": 5}, {}, {"unit": "a.service", "container": "acme-odoo-1"}} {
 		if _, err := Call(context.Background(), h, "systemd.restart", args); err == nil {
 			t.Errorf("%v", args)
 		}
@@ -115,10 +120,19 @@ func TestArgumentsOutsideTheirTypeAreRefused(t *testing.T) {
 
 func TestStateReadsKeepOnlyTheState(t *testing.T) {
 	h := &fakeHost{show: "ActiveState=active\nSubState=running\nActiveEnterTimestamp=Thu 2026-12-17 07:00:00 UTC\n",
+		list: `[{"Id":"ffffffffffff","Names":["/other-odoo-1"]},{"Id":"0123456789ab","Names":["/web/db","/acme-odoo-1"]}]`,
 		body: `{"Config":{"Env":["PASSWORD=hunter2"]},"State":{"Status":"running","StartedAt":"2026-12-17T07:00:00Z"}}`}
-	got, err := Call(context.Background(), h, "docker.inspect", map[string]any{"container": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"})
+	got, err := Call(context.Background(), h, "docker.inspect", map[string]any{"container": "acme-odoo-1"})
 	if err != nil || got["state"] != "running" || got["active"] != true || strings.Contains(strings.Join([]string{got["state"].(string), got["since"].(string)}, ""), "hunter2") {
 		t.Fatalf("%v %v", got, err)
+	}
+	if last := h.calls[len(h.calls)-1]; !strings.HasSuffix(last, "/containers/0123456789ab/json") {
+		t.Fatalf("the state is read by the ID the name has now: %q", h.calls)
+	}
+	for _, name := range []string{"acme-odoo", "0123456789ab", "db"} { // no other container answers for a name
+		if _, err := Call(context.Background(), h, "docker.inspect", map[string]any{"container": name}); err == nil {
+			t.Errorf("%q has a state", name)
+		}
 	}
 	got, err = Call(context.Background(), h, "systemd.show", map[string]any{"unit": "odoo.service"})
 	if err != nil || got["state"] != "active/running" || got["settled"] != true {

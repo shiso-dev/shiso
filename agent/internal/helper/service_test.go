@@ -47,7 +47,7 @@ func TestConfigRefusesARefusalListedUnitAtStart(t *testing.T) {
 	if _, err := ParseConfig(`allow_units = ["odoo.service", "sshd.service"]`); err == nil {
 		t.Fatal("a refusal-listed unit in allow_units must stop the helper at start")
 	}
-	c, err := ParseConfig(`allow_units = ["odoo.service", "odoo-17.service"]` + "\n" + `allow_containers = ["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"]`)
+	c, err := ParseConfig(`allow_units = ["odoo.service", "odoo-17.service"]` + "\n" + `allow_containers = ["acme-odoo-1"]`)
 	if err != nil || len(c.AllowUnits) != 2 || len(c.AllowContainers) != 1 {
 		t.Fatalf("%+v %v", c, err)
 	}
@@ -55,7 +55,7 @@ func TestConfigRefusesARefusalListedUnitAtStart(t *testing.T) {
 		t.Fatal("default is no units and no containers")
 	}
 	for _, bad := range []string{`allow_units = ["odoo@1.service"]`, `allow_units = ["od*.service"]`, `allow_units = ["../x.service"]`,
-		`allow_units = ["-x.service"]`, `allow_units = ["odoo.service.d"]`, `allow_containers = ["xyz"]`, `allow_containers = ["0123456789AB"]`} {
+		`allow_units = ["-x.service"]`, `allow_units = ["odoo.service.d"]`} {
 		if _, err := ParseConfig(bad); err == nil {
 			t.Errorf("%s should not parse", bad)
 		}
@@ -106,16 +106,15 @@ func TestServiceActionRunsOneFixedArgv(t *testing.T) {
 }
 
 func TestContainerActionIsAFixedPostOfAnAdoptedContainer(t *testing.T) {
-	id := strings.Repeat("0123456789abcdef", 4)
-	f := startFakeDocker(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	ctl := svcCtl(t, "exit 1", nil, []string{id}, f.socket)
+	f := startEngine(t, map[string]string{"acme-odoo-1": idA}, noContent)
+	ctl := svcCtl(t, "exit 1", nil, []string{"acme-odoo-1"}, f.socket)
 	for typ, verb := range map[string]string{TypeDockerRestart: "restart", TypeDockerStart: "start", TypeDockerStop: "stop"} {
-		resp := ctl.run(context.Background(), Request{Type: typ, Container: id})
+		resp := ctl.run(context.Background(), Request{Type: typ, Container: "acme-odoo-1"})
 		if !resp.OK || resp.Status != 204 {
 			t.Fatalf("%s: %+v", typ, resp)
 		}
 		got := f.requests()
-		want := "POST /containers/" + id + "/" + verb
+		want := "POST /containers/" + idA + "/" + verb
 		if verb != "start" {
 			want += "?t=10" // Docker's own stop timeout, below the helper's 20 s limit (review F5)
 		}
@@ -124,12 +123,7 @@ func TestContainerActionIsAFixedPostOfAnAdoptedContainer(t *testing.T) {
 		}
 	}
 	n := len(f.requests())
-	for _, c := range []string{"fedcba987654", "0123456789a", "0123456789AB", "../containers", id + "0", "", "0123456789ab/restart", "0123456789ab?t=0"} {
-		if resp := ctl.run(context.Background(), Request{Type: TypeDockerRestart, Container: c}); resp.OK || resp.Error != CodeRefused {
-			t.Errorf("%q: %+v", c, resp)
-		}
-	}
-	for _, req := range []Request{{Type: TypeDockerRestart, Container: id, Path: "/x"}, {Type: TypeDockerRestart, Container: id, Unit: "odoo.service"}} {
+	for _, req := range []Request{{Type: TypeDockerRestart, Container: "acme-odoo-1", Path: "/x"}, {Type: TypeDockerRestart, Container: "acme-odoo-1", Unit: "odoo.service"}} {
 		if resp := ctl.run(context.Background(), req); resp.OK || resp.Error != CodeRefused {
 			t.Errorf("%+v: %+v", req, resp)
 		}
@@ -140,10 +134,9 @@ func TestContainerActionIsAFixedPostOfAnAdoptedContainer(t *testing.T) {
 }
 
 func TestContainerEngineAnswers(t *testing.T) {
-	id := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	for status, want := range map[int]string{304: "", 404: CodeNotFound, 409: CodeUnavailable, 500: CodeUnavailable} {
-		f := startFakeDocker(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) })
-		resp := svcCtl(t, "exit 1", nil, []string{id}, f.socket).run(context.Background(), Request{Type: TypeDockerStart, Container: id})
+		f := startEngine(t, map[string]string{"acme-odoo-1": idA}, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) })
+		resp := svcCtl(t, "exit 1", nil, []string{"acme-odoo-1"}, f.socket).run(context.Background(), Request{Type: TypeDockerStart, Container: "acme-odoo-1"})
 		if want == "" && !resp.OK || want != "" && resp.Error != want {
 			t.Errorf("%d: %+v", status, resp)
 		}
@@ -195,26 +188,5 @@ touch ` + marker
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("the allowed unit was not acted on")
-	}
-}
-
-// Review F4: only a full 64-character ID is accepted, so Docker cannot resolve a name or a prefix instead.
-func TestOnlyAFullContainerIDIsAccepted(t *testing.T) {
-	id := strings.Repeat("0123456789abcdef", 4)
-	f := startFakeDocker(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	ctl := svcCtl(t, "exit 1", nil, []string{id}, f.socket)
-	for _, c := range []string{id[:12], id[:63], id[:32]} {
-		if resp := ctl.run(context.Background(), Request{Type: TypeDockerStop, Container: c}); resp.OK || resp.Error != CodeRefused {
-			t.Errorf("%q: %+v", c, resp)
-		}
-	}
-	if len(f.requests()) != 0 {
-		t.Fatal("Docker was reached for a prefix")
-	}
-	if _, err := ParseConfig(`allow_containers = ["` + id[:12] + `"]`); err == nil {
-		t.Fatal("a prefix in allow_containers must not parse")
-	}
-	if _, err := ParseConfig(`allow_containers = ["` + id + `"]`); err != nil {
-		t.Fatal(err)
 	}
 }

@@ -75,6 +75,7 @@ GROWS: dict[str, tuple[str, str]] = {
     "account_emailconfirmation": ("prune_expired_rows", "base.token_retention_days"),
     # 0178 point 3: a settled proposal lets go of its scan and goes after the operation retention.
     "discovery_driftproposal": ("prune_drift_proposals", "fleet.operation_retention_days"),
+    "monitoring_logrequest": ("prune_expired_rows", "base.token_retention_days"),
 }
 
 # Tables whose size follows what people configure (clients, servers, roles, views), not use; one
@@ -368,6 +369,7 @@ SEEDERS = {
     ),
     "agents_enrollmenttoken": lambda age: STOPPED["enrollment-token-expired"](days_of(age)),
     "account_emailconfirmation": lambda age: STOPPED["email-confirmation-sent"](days_of(age)),
+    "monitoring_logrequest": lambda age: STOPPED["log-request-expired"](days_of(age)),
     "discovery_driftproposal": lambda age: settled_proposal(days_of(age)),
     "monitoring_delivery": delivery_row,
     **{table: seed_operation(table) for table in op_family(Operation(pk=uuid.uuid4()))},

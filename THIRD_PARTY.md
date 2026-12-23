@@ -21,6 +21,7 @@ are pulled at build/run time.
 | psycopg + psycopg-binary | 3.3.6 | LGPL-3.0-only | https://psycopg.org/ | PostgreSQL driver for Django (runtime); the binary wheel bundles libpq (PostgreSQL License) |
 | psycopg-pool (`psycopg[pool]`) | 3.3.4 | LGPL-3.0-only | https://pypi.org/project/psycopg-pool/3.3.4/ | Bounded PostgreSQL connection pool for the web process (runtime) |
 | gunicorn | 27.0.1 | MIT | https://pypi.org/project/gunicorn/27.0.1/ | Production WSGI server for the web process (runtime) |
+| uvicorn | 0.58.0 | BSD-3-Clause | https://pypi.org/project/uvicorn/0.58.0/ | ASGI server for the async process that holds agents' long polls (runtime); pulls h11 0.16.0 (MIT) |
 | temporalio (Temporal Python SDK) | 1.34.0 | MIT | https://github.com/temporalio/sdk-python | Temporal client for the readiness check; workflows from M02 (runtime) |
 | djangorestframework | 3.18.3 | BSD-3-Clause | https://www.django-rest-framework.org/ | JSON API for invitations and grants (runtime) |
 | django-allauth (`django-allauth[mfa]`) | 65.20.1 | MIT | https://allauth.org/ | Login by username, TOTP and recovery codes (`allauth.account`, `allauth.mfa`); no social accounts or OIDC yet (M16). The `mfa` extra adds the three rows below |

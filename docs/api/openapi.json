@@ -7634,6 +7634,164 @@
                 }
             }
         },
+        "/api/v1/monitoring/logs/": {
+            "post": {
+                "operationId": "monitoring_logs_create",
+                "description": "A read is a POST, and only a POST: people paste passwords into a search, and an address is\nkept by the proxy's log and by a stored server error. It is never `idempotent`: the stored\nfirst answer would hold the log lines.",
+                "tags": [
+                    "monitoring"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LogSearchRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/monitoring/logs/context/": {
+            "post": {
+                "operationId": "monitoring_logs_context_create",
+                "description": "A read is a POST, and only a POST: people paste passwords into a search, and an address is\nkept by the proxy's log and by a stored server error. It is never `idempotent`: the stored\nfirst answer would hold the log lines.",
+                "tags": [
+                    "monitoring"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LogContextRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/monitoring/logs/export/": {
+            "post": {
+                "operationId": "monitoring_logs_export_create",
+                "description": "A read is a POST, and only a POST: people paste passwords into a search, and an address is\nkept by the proxy's log and by a stored server error. It is never `idempotent`: the stored\nfirst answer would hold the log lines.",
+                "tags": [
+                    "monitoring"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LogSearchRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/monitoring/logs/sources/": {
+            "get": {
+                "operationId": "monitoring_logs_sources_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "subject",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "`environment:<id>` or `host:<id>`"
+                    }
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/monitoring/series/": {
             "get": {
                 "operationId": "monitoring_series_retrieve",
@@ -10719,14 +10877,24 @@
                             }
                         },
                         "readOnly": true
+                    },
+                    "can_view_logs": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "logs": {
+                        "type": "object",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
+                    "can_view_logs",
                     "client",
                     "health",
                     "id",
                     "kind",
+                    "logs",
                     "name",
                     "observation",
                     "probed",
@@ -11277,12 +11445,21 @@
                             }
                         },
                         "readOnly": true
+                    },
+                    "can_view_logs": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "logs": {
+                        "type": "object",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "agent",
                     "agent_version",
+                    "can_view_logs",
                     "card_status",
                     "client",
                     "client_count",
@@ -11293,6 +11470,7 @@
                     "health",
                     "id",
                     "last_heartbeat",
+                    "logs",
                     "machine_id",
                     "name",
                     "place",
@@ -11848,6 +12026,75 @@
                     "count",
                     "groups",
                     "has_more"
+                ]
+            },
+            "LogContextRequest": {
+                "type": "object",
+                "description": "What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here.",
+                "properties": {
+                    "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "`environment:<id>` or `host:<id>`",
+                        "pattern": "^(environment|host):[0-9]{1,18}$"
+                    },
+                    "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A source key from the sources endpoint"
+                    },
+                    "at": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The line's time in milliseconds"
+                    }
+                },
+                "required": [
+                    "at",
+                    "source",
+                    "subject"
+                ]
+            },
+            "LogSearchRequest": {
+                "type": "object",
+                "description": "What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here.",
+                "properties": {
+                    "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "`environment:<id>` or `host:<id>`",
+                        "pattern": "^(environment|host):[0-9]{1,18}$"
+                    },
+                    "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A source key from the sources endpoint"
+                    },
+                    "since": {
+                        "type": "integer"
+                    },
+                    "until": {
+                        "type": "integer"
+                    },
+                    "limit": {
+                        "type": "integer"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "regex": {
+                        "type": "string"
+                    },
+                    "severity": {
+                        "type": "string"
+                    },
+                    "cursor": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "source",
+                    "subject"
                 ]
             },
             "MailServer": {

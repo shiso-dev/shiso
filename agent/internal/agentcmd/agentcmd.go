@@ -20,6 +20,7 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/config"
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/journal"
+	"github.com/shiso-dev/shiso/agent/internal/logs"
 	"github.com/shiso-dev/shiso/agent/internal/sample"
 	"github.com/shiso-dev/shiso/agent/internal/state"
 	"github.com/shiso-dev/shiso/agent/internal/taskrun"
@@ -239,6 +240,12 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	c.Samples = sampler
 	samplerDone := make(chan struct{})
 	go func() { sampler.Run(ctx); close(samplerDone) }()
+	// Log reads (E.7) long-poll on a client of their own, so they never hold up the heartbeat.
+	logsDone := make(chan struct{})
+	go func() {
+		logs.Reader{Backend: logs.HelperBackend{}, Limits: logs.DefaultLimits()}.Serve(ctx, env.client(cfg, enrolment.AgentID, machineID, key))
+		close(logsDone)
+	}()
 	// A freshly updated agent is in probation (decision 0033): it heartbeats and answers the
 	// updater, but takes no work, and that includes re-running tasks it finds in the journal. The
 	// recovery that restarts accepted tasks waits until the updater lets go.
@@ -283,6 +290,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	stop(nil) // also ends the release checks when the loop ended by itself
 	<-checked
 	<-samplerDone
+	<-logsDone
 	if err == nil {
 		err = recoverErr
 	}

@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from django.db.models import OuterRef, QuerySet, Subquery
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.request import Request
 
@@ -85,6 +86,68 @@ class ClientMonitoring(Extends):
                 if client in counts:
                     counts[client] += 1
         return counts
+
+
+def _panel(subject: str, allowed: bool, sources: list[Any]) -> dict[str, Any]:
+    return {"allowed": allowed, "subject": subject, "sources": [s.shown() for s in sources]}
+
+
+def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, Any]:
+    """What the Logs tab needs: who may open it and which sources it offers. The check is the
+    relay's own, so the tab and the route can not disagree."""
+    from monitoring.logs import relay
+
+    out: dict[Any, Any] = {}
+    for record in records:
+        subject = f"environment:{record.pk}"
+        try:
+            found = relay.authorize(request.user, "environment", record.pk)
+            sources = relay.sources_of(request.user, found)
+        except Http404:
+            out[record.pk] = _panel(subject, False, [])
+        else:
+            out[record.pk] = _panel(subject, True, sources)
+    return out
+
+
+def _host_panels(records: Sequence[Any], request: Request) -> dict[Any, Any]:
+    """Servers belong to no client: one administrator check answers for the whole page."""
+    from monitoring.logs import relay, sources
+
+    pks = [r.pk for r in records]
+    allowed = relay.can_view_hosts(request.user, pks)
+    found = sources.for_hosts(pks) if allowed else {}
+    return {pk: _panel(f"host:{pk}", allowed, found.get(pk, [])) for pk in pks}
+
+
+LOGS_SCHEMA = {"type": "object"}
+
+
+class EnvironmentLogs(Extends):
+    _inherit = "tenancy.Environment"
+
+    @computed(schema={"type": "boolean"}, detail_only=True)
+    def can_view_logs(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """The Logs tab is hidden from whoever the relay would refuse."""
+        panels = _environment_panels(records, request)
+        return {pk: p["allowed"] for pk, p in panels.items()}
+
+    @computed(schema=LOGS_SCHEMA, detail_only=True)
+    def logs(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        return _environment_panels(records, request)
+
+
+# Not detail_only: the Host list and detail share one serializer, which skips such a field.
+class HostLogs(Extends):
+    _inherit = "agents.Host"
+
+    @computed(schema={"type": "boolean"})
+    def can_view_logs(cls, records: Sequence[Host], request: Request) -> dict[Any, Any]:
+        return {pk: p["allowed"] for pk, p in _host_panels(records, request).items()}
+
+    @computed(schema=LOGS_SCHEMA)
+    def logs(cls, records: Sequence[Host], request: Request) -> dict[Any, Any]:
+        return _host_panels(records, request)
 
 
 class IncidentThread(MailThread):

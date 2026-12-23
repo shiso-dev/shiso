@@ -310,6 +310,26 @@ def test_d5_the_proxy_port_of_a_later_block_relates_the_route_to_its_runtime(deb
     assert related(res("route", "two.example.test"), "routes_to") == ["odoo18.service"]
 
 
+@pytest.mark.parametrize(
+    ("upstreams", "basis"),
+    [
+        (("http://127.0.0.1:8069", "http://127.0.0.1:8072"), "proxy_port"),
+        (("http://localhost:8069",), "proxy_port"),
+        (("http://[::1]:8069",), "proxy_port"),
+        (("http://10.0.0.5:8069",), "proxy_port_elsewhere"),  # the port alone fits
+        (("http://127.0.0.1:8069", "http://10.0.0.5:9000"), "proxy_port_elsewhere"),
+        (("http://127.0.0.1:8069", "http://backend"), "proxy_port_elsewhere"),
+    ],
+)
+def test_d5_a_route_that_may_lead_to_another_machine_says_so(
+    debian: Host, upstreams: tuple[str, ...], basis: str
+):
+    scan(debian, with_edge(PLAIN, block("443 ssl", (RSA,), upstreams)))
+    route = res("route", "two.example.test")
+    assert related(route, "routes_to") == ["odoo18.service"]
+    assert Relation.objects.get(source=route, kind="routes_to").basis == basis
+
+
 def test_d6_a_cut_route_list_is_a_failed_probe_and_a_complete_one_adds_none(debian: Host):
     assert "edge.routes" not in scan(debian, with_edge(PLAIN)).probes
     cut = scan(debian, with_edge(PLAIN, truncated=True))

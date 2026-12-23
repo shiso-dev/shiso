@@ -36,17 +36,20 @@ func dockerGet(ctx context.Context, socket string, req Request) Response {
 	if !ok {
 		return fail(CodeRefused, "docker path not allowed")
 	}
-	url := "http://docker" + path
 	if query != "" {
-		url += "?" + query
+		path += "?" + query
 	}
-	client := dockerClient(socket)
-	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	return engineGet(ctx, socket, path)
+}
+
+// engineGet is one bounded GET of a path the helper built itself from checked parts.
+func engineGet(ctx context.Context, socket, path string) Response {
+	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path, nil)
 	if err != nil {
 		return fail(CodeRefused, "docker path not allowed")
 	}
 	hreq.Header.Set("Accept", "application/json")
-	hresp, err := client.Do(hreq)
+	hresp, err := dockerClient(socket).Do(hreq)
 	if err != nil {
 		return fail(CodeUnavailable, "cannot reach the Docker Engine")
 	}

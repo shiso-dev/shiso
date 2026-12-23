@@ -67,53 +67,65 @@ func (r *fileReader) stage(name string) {
 //
 // A path outside the allow-list gets the same refusal whether it exists or not.
 func (r *fileReader) read(path string) ([]byte, *Error) {
-	refused := &Error{CodeRefused, notAllowed}
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsRune(path, 0) || len(path) > 4096 {
-		return nil, refused
-	}
-	resolved, err := filepath.EvalSymlinks(path)
+	f, opened, err := r.open(path)
 	if err != nil {
-		// A missing file is "not found" only where the allow-list would have allowed it.
-		if target, ok := missingTarget(path); errors.Is(err, fs.ErrNotExist) && ok && r.matches(target) {
-			return nil, &Error{CodeNotFound, "no such file"}
-		}
-		return nil, refused
+		return nil, err
 	}
-	if !r.matches(resolved) {
-		return nil, refused
-	}
-	r.stage("resolved")
-	before, err := os.Lstat(resolved)
-	if err != nil {
-		return nil, &Error{CodeNotFound, "no such file"}
-	}
-	if !before.Mode().IsRegular() {
-		return nil, &Error{CodeRefused, "not a regular file"}
-	}
-	r.stage("checked")
-	fd, err := syscall.Open(resolved, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC|syscall.O_NOCTTY, 0)
-	if err != nil {
-		return nil, &Error{CodeRefused, "cannot open the file safely"}
-	}
-	f := os.NewFile(uintptr(fd), resolved)
 	defer f.Close()
-	opened, err := f.Stat()
-	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
-		return nil, &Error{CodeRefused, "the file changed while it was being opened"}
-	}
-	if real, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err != nil || real != resolved {
-		return nil, &Error{CodeRefused, "the file changed while it was being opened"}
-	}
 	tooBig := &Error{CodeTooLarge, fmt.Sprintf("file is larger than %d bytes", MaxFileBytes)}
 	if opened.Size() > MaxFileBytes {
 		return nil, tooBig
 	}
-	data, err := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
-	if err != nil {
+	data, rerr := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
+	if rerr != nil {
 		return nil, &Error{CodeUnavailable, "cannot read the file"}
 	}
 	if len(data) > MaxFileBytes {
 		return nil, tooBig
 	}
 	return data, nil
+}
+
+// open is steps 1 to 4 above: the caller gets the judged descriptor and its stat, and closes it.
+func (r *fileReader) open(path string) (*os.File, os.FileInfo, *Error) {
+	refused := &Error{CodeRefused, notAllowed}
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsRune(path, 0) || len(path) > 4096 {
+		return nil, nil, refused
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		// A missing file is "not found" only where the allow-list would have allowed it.
+		if target, ok := missingTarget(path); errors.Is(err, fs.ErrNotExist) && ok && r.matches(target) {
+			return nil, nil, &Error{CodeNotFound, "no such file"}
+		}
+		return nil, nil, refused
+	}
+	if !r.matches(resolved) {
+		return nil, nil, refused
+	}
+	r.stage("resolved")
+	before, err := os.Lstat(resolved)
+	if err != nil {
+		return nil, nil, &Error{CodeNotFound, "no such file"}
+	}
+	if !before.Mode().IsRegular() {
+		return nil, nil, &Error{CodeRefused, "not a regular file"}
+	}
+	r.stage("checked")
+	fd, err := syscall.Open(resolved, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC|syscall.O_NOCTTY, 0)
+	if err != nil {
+		return nil, nil, &Error{CodeRefused, "cannot open the file safely"}
+	}
+	f := os.NewFile(uintptr(fd), resolved)
+	changed := &Error{CodeRefused, "the file changed while it was being opened"}
+	opened, err := f.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
+		f.Close()
+		return nil, nil, changed
+	}
+	if real, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err != nil || real != resolved {
+		f.Close()
+		return nil, nil, changed
+	}
+	return f, opened, nil
 }

@@ -18,8 +18,14 @@ type Config struct {
 	DockerSocket string
 	AgentUser    string // the only user the helper serves
 
-	// Service control (M06-7): exact unit names and container IDs this host adopted. Default none.
+	// Service control: exact unit names and container names that may be restarted, started
+	// and stopped. Default none.
 	AllowUnits, AllowContainers []string
+
+	// Log reading: exact units and container names whose log may be read (default none; being
+	// here allows no control), and the log file patterns.
+	AllowLogUnits, AllowLogContainers []string
+	AllowLogPaths                     []string
 }
 
 // DefaultAllowPaths is also written by platform/fleet/agents/scripts/install.sh (a test keeps the two equal). The
@@ -39,8 +45,16 @@ var (
 	userRe  = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 )
 
+// DefaultAllowLogPaths are the log files file.tail may read: the standard Debian and Ubuntu layouts of
+// PostgreSQL, Nginx, Caddy and Traefik. Only file.tail uses them; file.read does not. Key and
+// credential files are refused by name whatever a pattern says (logs.go).
+var DefaultAllowLogPaths = []string{
+	"/var/log/postgresql/*.log", "/var/log/postgresql/*.log.1", "/var/log/nginx/*.log", "/var/log/nginx/*.log.1",
+	"/var/log/caddy/*.log", "/var/log/caddy/*.log.1", "/var/log/traefik/*.log", "/var/log/traefik/*.log.1",
+}
+
 func defaults() Config {
-	return Config{AllowPaths: DefaultAllowPaths, DockerSocket: DefaultDocker, AgentUser: "shiso-agent"}
+	return Config{AllowPaths: DefaultAllowPaths, AllowLogPaths: DefaultAllowLogPaths, DockerSocket: DefaultDocker, AgentUser: "shiso-agent"}
 }
 
 // LoadConfig reads the file after checking, on the opened descriptor, that it is a regular file
@@ -93,25 +107,35 @@ func ParseConfig(text string) (Config, error) {
 		}
 		seen[key] = true
 		switch key {
-		case "allow_paths":
+		case "allow_paths", "allow_log_paths":
 			if !arrayRe.MatchString(value) {
-				return Config{}, fmt.Errorf("line %d: allow_paths is a one-line array of strings", i+1)
+				return Config{}, fmt.Errorf("line %d: %s is a one-line array of strings", i+1, key)
 			}
-			c.AllowPaths = nil
+			var patterns []string
 			for _, it := range itemRe.FindAllStringSubmatch(value, -1) {
 				if err := checkPattern(it[1]); err != nil {
 					return Config{}, fmt.Errorf("line %d: %w", i+1, err)
 				}
-				c.AllowPaths = append(c.AllowPaths, it[1])
+				patterns = append(patterns, it[1])
 			}
-		case "allow_units", "allow_containers":
+			if key == "allow_paths" {
+				c.AllowPaths = patterns
+			} else {
+				c.AllowLogPaths = patterns
+			}
+		case "allow_units", "allow_containers", "allow_log_units", "allow_log_containers":
 			items, err := exactList(key, value)
 			if err != nil {
 				return Config{}, fmt.Errorf("line %d: %w", i+1, err)
 			}
-			if key == "allow_units" {
+			switch key {
+			case "allow_units":
 				c.AllowUnits = items
-			} else {
+			case "allow_log_units":
+				c.AllowLogUnits = items
+			case "allow_log_containers":
+				c.AllowLogContainers = items
+			default:
 				c.AllowContainers = items
 			}
 		case "docker_socket", "agent_user":
@@ -172,7 +196,7 @@ func expandPatterns(patterns []string) []string {
 	return out
 }
 
-// exactList reads allow_units or allow_containers: a one-line array of exact names, never a
+// exactList reads the unit and container lists: a one-line array of exact names, never a
 // pattern. A unit on the refusal list stops the helper at start, even though it is also refused
 // again on every request.
 func exactList(key, value string) ([]string, error) {
@@ -182,12 +206,12 @@ func exactList(key, value string) ([]string, error) {
 	var out []string
 	for _, it := range itemRe.FindAllStringSubmatch(value, -1) {
 		switch {
-		case key == "allow_units" && !checkUnitName(it[1]):
+		case (key == "allow_units" || key == "allow_log_units") && !checkUnitName(it[1]):
 			return nil, fmt.Errorf("%s: %q is not an exact unit name ending in .service", key, it[1])
 		case key == "allow_units" && unitRefused(it[1]):
 			return nil, fmt.Errorf("%s: %q is on the helper's refusal list", key, it[1])
-		case key == "allow_containers" && !containerRe.MatchString(it[1]):
-			return nil, fmt.Errorf("%s: %q is not a container ID (64 lower-case hex characters)", key, it[1])
+		case (key == "allow_containers" || key == "allow_log_containers") && !ValidContainerName(it[1]):
+			return nil, fmt.Errorf("%s: %q is not an exact container name", key, it[1])
 		}
 		out = append(out, it[1])
 	}

@@ -32,7 +32,10 @@ func (h *stoppedHost) SystemdShow(context.Context, string, ...string) (string, e
 	}
 	return "ActiveState=inactive\nSubState=dead\nActiveEnterTimestamp=x\n", nil
 }
-func (h *stoppedHost) DockerGet(context.Context, string) (int, []byte, error) {
+func (h *stoppedHost) DockerGet(_ context.Context, path string) (int, []byte, error) {
+	if path == "/containers/json?all=true" {
+		return 200, []byte(`[{"Id":"0123456789ab","Names":["/acme-odoo-1"]}]`), nil
+	}
 	return 200, []byte(`{"State":{"Status":"exited","StartedAt":"x"}}`), nil
 }
 
@@ -51,15 +54,15 @@ func TestServiceTypesAreMutationsInTheCompiledRegistry(t *testing.T) {
 }
 
 func TestServiceArgumentsOutsideTheirTypeAreRefused(t *testing.T) {
-	good := []map[string]any{{"unit": "odoo.service"}, {"container": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}, {"unit": "odoo.service", "wait_seconds": int64(30)}}
+	good := []map[string]any{{"unit": "odoo.service"}, {"container": "acme-odoo-1"}, {"unit": "odoo.service", "wait_seconds": int64(30)}}
 	for _, a := range good {
 		if err := serviceArgs(a); err != nil {
 			t.Errorf("%v: %v", a, err)
 		}
 	}
 	bad := []map[string]any{
-		{}, {"unit": "odoo.service", "container": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}, {"unit": "odoo*.service"}, {"unit": "-x.service"}, {"unit": "a@1.service"},
-		{"unit": "../x.service"}, {"unit": "odoo.service; id"}, {"container": "abc"}, {"container": "0123456789ab"}, {"container": "0123456789AB"}, {"container": "-0123456789ab"},
+		{}, {"unit": "odoo.service", "container": "acme-odoo-1"}, {"unit": "odoo*.service"}, {"unit": "-x.service"}, {"unit": "a@1.service"},
+		{"unit": "../x.service"}, {"unit": "odoo.service; id"}, {"container": "a"}, {"container": "a b"}, {"container": "../acme"}, {"container": "-acme-odoo-1"},
 		{"unit": "odoo.service", "wait_seconds": int64(0)}, {"unit": "odoo.service", "wait_seconds": int64(121)}, {"unit": "odoo.service", "wait_seconds": 5.5},
 		{"unit": "odoo.service", "x": "y"}, {"unit": 7},
 	}

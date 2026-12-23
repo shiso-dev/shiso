@@ -56,6 +56,12 @@
 .toolbar .searchBox:has(input:focus) {
   background: var(--surface-selected);
 }
+.toolbar .searchBox:has(input[aria-invalid="true"]) {
+  background: var(--status-danger-bg);
+}
+.toolbar > .fieldHelp {
+  flex-basis: 100%;
+}
 .group {
   border-block-end: 1px solid var(--border);
 }
@@ -489,6 +495,9 @@
   color: var(--accent);
   font-size: var(--text-13);
   max-inline-size: 100%;
+}
+.filterChip:not(:has(button)) {
+  padding-inline-end: var(--space-3);
 }
 .filterChip button {
   display: inline-flex;

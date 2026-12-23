@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
 )
 
 // Danger is what a block can do. It is fixed in the signed agent, never read from a recipe.
@@ -23,7 +25,7 @@ const (
 // Host is what a block may call: the fixed helper requests and nothing else. helper.Client is one.
 type Host interface {
 	ServiceAction(ctx context.Context, verb, unit string) error
-	ContainerAction(ctx context.Context, verb, id string) error
+	ContainerAction(ctx context.Context, verb, name string) error
 	SystemdShow(ctx context.Context, unit string, properties ...string) (string, error)
 	DockerGet(ctx context.Context, path string) (int, []byte, error)
 }
@@ -38,8 +40,7 @@ type Block struct {
 }
 
 var (
-	unitRe      = regexp.MustCompile(`^[A-Za-z0-9._-]+\.service$`)
-	containerRe = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	unitRe = regexp.MustCompile(`^[A-Za-z0-9._-]+\.service$`)
 )
 
 // CheckUnit: an exact unit name; no `@` or `%` instance tricks, no `..`, no leading `-`.
@@ -50,10 +51,10 @@ func CheckUnit(u string) error {
 	return nil
 }
 
-// CheckContainer: a full container ID, 64 lower-case hex characters.
-func CheckContainer(id string) error {
-	if !containerRe.MatchString(id) {
-		return fmt.Errorf("container must match %s", containerRe)
+// CheckContainer: an exact container name, by the helper's rule.
+func CheckContainer(name string) error {
+	if !helper.ValidContainerName(name) {
+		return fmt.Errorf("container is not a container name")
 	}
 	return nil
 }

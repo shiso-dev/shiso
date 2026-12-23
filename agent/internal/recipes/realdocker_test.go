@@ -5,7 +5,7 @@ package recipes
 // Real-Docker check of the core.service recipes through the real helper and a real Docker Engine
 // (M06-7, brief Do 7). Needs a Docker socket and an image with sh: run with
 //   REALDOCKER_IMAGE=shiso-host-debian:local go test -tags realdocker -run Real -v ./internal/recipes
-// It makes throwaway containers named shiso-m067-* and removes them. Never run it on a host with
+// It makes throwaway containers named shiso-test-* and removes them. Never run it on a host with
 // client data it could touch: it only touches the containers it creates.
 
 import (
@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/logs"
 )
 
 const engine = "/var/run/docker.sock"
@@ -67,10 +68,17 @@ func container(t *testing.T, name, script string) string {
 	return made.Id
 }
 
-// helperHost runs the real helper server over the real Engine, allowing only the given containers.
+// helperHost runs the real helper server over the real Engine; allowed are container names, on
+// the control list only.
 func helperHost(t *testing.T, allowed ...string) helper.Client {
 	t.Helper()
-	srv := helper.NewServer(helper.Config{DockerSocket: engine, AllowContainers: allowed, AgentUser: "x"}, "t", 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return helperWith(t, helper.Config{AllowContainers: allowed})
+}
+
+func helperWith(t *testing.T, cfg helper.Config) helper.Client {
+	t.Helper()
+	cfg.DockerSocket, cfg.AgentUser = engine, "x"
+	srv := helper.NewServer(cfg, "t", 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv.Peer = func(net.Conn) (helper.Cred, error) { return helper.Cred{UID: 1}, nil }
 	sock := filepath.Join(t.TempDir(), "h.sock")
 	ln, err := net.Listen("unix", sock)
@@ -83,12 +91,13 @@ func helperHost(t *testing.T, allowed ...string) helper.Client {
 	return helper.Client{Socket: sock, Timeout: 40 * time.Second}
 }
 
-func ctl(h helper.Client, action, id string) (map[string]any, error) {
-	return Service(context.Background(), h, action, map[string]any{"container": id}, 40*time.Second, 500*time.Millisecond)
+func ctl(h helper.Client, action, name string) (map[string]any, error) {
+	return Service(context.Background(), h, action, map[string]any{"container": name}, 40*time.Second, 500*time.Millisecond)
 }
 
 func TestRealCleanRestartStopAndStart(t *testing.T) {
-	id := container(t, "shiso-m067-clean", "sleep 600")
+	container(t, "shiso-test-clean", "sleep 600")
+	const id = "shiso-test-clean"
 	h := helperHost(t, id)
 	out, err := ctl(h, "restart", id)
 	if err != nil || out["result"] != "restarted" || out["before"].(map[string]any)["since"] == out["after"].(map[string]any)["since"] {
@@ -111,7 +120,8 @@ func TestRealCleanRestartStopAndStart(t *testing.T) {
 // A restart whose start fails (the process exits the second time it runs) ends as a failure with
 // the real state, never as a success.
 func TestRealRestartThatFailsAfterTheStop(t *testing.T) {
-	id := container(t, "shiso-m067-bad", "if [ -e /tmp/seen ]; then exit 3; fi; touch /tmp/seen; sleep 600")
+	const id = "shiso-test-bad"
+	container(t, id, "if [ -e /tmp/seen ]; then exit 3; fi; touch /tmp/seen; sleep 600")
 	h := helperHost(t, id)
 	out, err := ctl(h, "restart", id)
 	if err == nil || out["result"] != nil || out["after"].(map[string]any)["state"] != "exited" {
@@ -121,13 +131,59 @@ func TestRealRestartThatFailsAfterTheStop(t *testing.T) {
 }
 
 func TestRealContainerNotAdoptedIsRefusedAtTheHelper(t *testing.T) {
-	id := container(t, "shiso-m067-other", "sleep 600")
+	id := container(t, "shiso-test-other", "sleep 600")
 	h := helperHost(t) // nothing adopted
-	if _, err := ctl(h, "stop", id); err == nil || !strings.Contains(err.Error(), "refused") {
+	if _, err := ctl(h, "stop", "shiso-test-other"); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("%v", err)
 	}
 	if code, body := api(t, "GET", "/containers/"+id+"/json", nil); code != 200 || !strings.Contains(string(body), `"Running":true`) {
 		t.Fatalf("the container was touched: %d", code)
+	}
+}
+
+// Container logs by name against a real Engine: read, stopped, not listed,
+// by ID, not controllable, and recreated under the same name.
+func TestRealContainerLogsByName(t *testing.T) {
+	const name = "shiso-test-log"
+	id := container(t, name, "echo 'one password=hunter2supersecret'; echo two >&2")
+	h := helperWith(t, helper.Config{AllowLogContainers: []string{name, id[:12]}})
+	r := logs.Reader{Backend: logs.HelperBackend{Client: h}, Limits: logs.DefaultLimits()}
+	q := logs.Query{Kind: logs.KindContainer, Ref: name, Limit: 10}
+	read := func(want int) logs.Reply {
+		t.Helper()
+		for i := 0; ; i++ {
+			rep, err := r.Read(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rep.Lines) >= want {
+				return rep
+			}
+			if i == 40 {
+				t.Fatalf("%d lines, want %d: %+v", len(rep.Lines), want, rep)
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	rep := read(2) // the container has exited by now, or will at once
+	if s := toJSON(rep); strings.Contains(s, "hunter2") || !strings.Contains(s, "[redacted]") || !strings.Contains(s, "two") {
+		t.Fatal(s)
+	}
+	for _, ref := range []string{id, id[:12], id[:20], "shiso-test-unlisted"} { // also an ID prefix that is on the list
+		if _, err := r.Read(context.Background(), logs.Query{Kind: logs.KindContainer, Ref: ref, Limit: 10}); err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("%s: %v", ref, err)
+		}
+	}
+	if err := h.ContainerAction(context.Background(), "start", name); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Errorf("a container on the log list was started: %v", err)
+	}
+	q.Cursor = rep.Cursor
+	if rep = read(0); rep.Rotated || len(rep.Lines) != 0 {
+		t.Fatalf("nothing new was written: %+v", rep)
+	}
+	container(t, name, "echo three")
+	if rep = read(1); !rep.Rotated || !strings.Contains(toJSON(rep), "three") {
+		t.Fatalf("recreated under the same name: %+v", rep)
 	}
 }
 

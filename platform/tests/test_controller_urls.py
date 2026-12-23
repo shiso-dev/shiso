@@ -21,6 +21,7 @@ ADDED = (
     "api/v1/modules/",  # the Modules screen (MOD5 1a)
     "api/v1/models/configuration.setting/",  # the Configuration app (0174)
     "api/v1/monitoring/series/",  # the metric history (M06-2)
+    "api/v1/monitoring/logs/",  # the Logs tab and its reads
     "api/v1/models/monitoring.",  # incidents, alert rules, windows and mutes (M06-3)
     "api/v1/models/tenancy.client/<int:pk>/actions/",  # client deactivate and reactivate (P4)
     "api/v1/models/audit.auditevent/",  # the Audit log screen (M06-4)

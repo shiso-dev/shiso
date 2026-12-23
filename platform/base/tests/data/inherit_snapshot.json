@@ -234,6 +234,26 @@
    "event_type",
    "subject"
   ],
+  "monitoring.logs_exported": [
+   "environment",
+   "host",
+   "min_severity",
+   "regex_search",
+   "since",
+   "source",
+   "text_search",
+   "until"
+  ],
+  "monitoring.logs_viewed": [
+   "environment",
+   "host",
+   "min_severity",
+   "regex_search",
+   "since",
+   "source",
+   "text_search",
+   "until"
+  ],
   "monitoring.maintenance_window_created": "<time>",
   "monitoring.maintenance_window_deleted": [
    "ends_at",
@@ -514,6 +534,7 @@
        "allowed": true
       }
      },
+     "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
@@ -548,6 +569,16 @@
      },
      "id": 1,
      "kind": "staging",
+     "logs": {
+      "allowed": true,
+      "sources": [
+       {
+        "key": "postgres",
+        "label": "PostgreSQL"
+       }
+      ],
+      "subject": "environment:2"
+     },
      "name": "alpha-TAG-staging",
      "observation": {
       "complete": true,
@@ -667,6 +698,7 @@
        "allowed": true
       }
      },
+     "can_view_logs": true,
      "client": 2,
      "client_name": "zzbravo-TAG",
      "health": {
@@ -701,6 +733,16 @@
      },
      "id": 1,
      "kind": "staging",
+     "logs": {
+      "allowed": true,
+      "sources": [
+       {
+        "key": "postgres",
+        "label": "PostgreSQL"
+       }
+      ],
+      "subject": "environment:4"
+     },
      "name": "zzbravo-TAG-staging",
      "observation": {
       "complete": true,
@@ -936,6 +978,7 @@
      },
      "agent": null,
      "agent_version": "",
+     "can_view_logs": true,
      "card_status": [
       "pending"
      ],
@@ -974,6 +1017,20 @@
      "id": 1,
      "last_heartbeat": null,
      "location": "",
+     "logs": {
+      "allowed": true,
+      "sources": [
+       {
+        "key": "postgres",
+        "label": "PostgreSQL"
+       },
+       {
+        "key": "agent",
+        "label": "SHISO agent"
+       }
+      ],
+      "subject": "host:1"
+     },
      "machine_id": "",
      "name": "alpha-TAG-host",
      "place": "",
@@ -1006,6 +1063,7 @@
      },
      "agent": null,
      "agent_version": "",
+     "can_view_logs": true,
      "card_status": [
       "pending"
      ],
@@ -1044,6 +1102,20 @@
      "id": 1,
      "last_heartbeat": null,
      "location": "",
+     "logs": {
+      "allowed": true,
+      "sources": [
+       {
+        "key": "postgres",
+        "label": "PostgreSQL"
+       },
+       {
+        "key": "agent",
+        "label": "SHISO agent"
+       }
+      ],
+      "subject": "host:2"
+     },
      "machine_id": "",
      "name": "zzbravo-TAG-host",
      "place": "",
@@ -1096,6 +1168,7 @@
        },
        "agent": null,
        "agent_version": "",
+       "can_view_logs": true,
        "card_status": [
         "pending"
        ],
@@ -1134,6 +1207,20 @@
        "id": 1,
        "last_heartbeat": null,
        "location": "",
+       "logs": {
+        "allowed": true,
+        "sources": [
+         {
+          "key": "postgres",
+          "label": "PostgreSQL"
+         },
+         {
+          "key": "agent",
+          "label": "SHISO agent"
+         }
+        ],
+        "subject": "host:1"
+       },
        "machine_id": "",
        "name": "alpha-TAG-host",
        "place": "",
@@ -1163,6 +1250,7 @@
        },
        "agent": null,
        "agent_version": "",
+       "can_view_logs": true,
        "card_status": [
         "pending"
        ],
@@ -1201,6 +1289,20 @@
        "id": 2,
        "last_heartbeat": null,
        "location": "",
+       "logs": {
+        "allowed": true,
+        "sources": [
+         {
+          "key": "postgres",
+          "label": "PostgreSQL"
+         },
+         {
+          "key": "agent",
+          "label": "SHISO agent"
+         }
+        ],
+        "subject": "host:2"
+       },
        "machine_id": "",
        "name": "zzbravo-TAG-host",
        "place": "",
@@ -1305,6 +1407,7 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
@@ -1339,6 +1442,11 @@
      },
      "id": 1,
      "kind": "staging",
+     "logs": {
+      "allowed": true,
+      "sources": [],
+      "subject": "environment:2"
+     },
      "name": "alpha-TAG-staging",
      "observation": {
       "complete": true,
@@ -1590,6 +1698,7 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "can_view_logs": false,
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
@@ -1624,6 +1733,11 @@
      },
      "id": 1,
      "kind": "staging",
+     "logs": {
+      "allowed": false,
+      "sources": [],
+      "subject": "environment:2"
+     },
      "name": "alpha-TAG-staging",
      "observation": {
       "complete": true,
@@ -1931,6 +2045,7 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
@@ -1965,6 +2080,11 @@
      },
      "id": 1,
      "kind": "staging",
+     "logs": {
+      "allowed": true,
+      "sources": [],
+      "subject": "environment:2"
+     },
      "name": "alpha-TAG-staging",
      "observation": {
       "complete": true,

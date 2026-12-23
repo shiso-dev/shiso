@@ -353,7 +353,20 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-ROOT_URLCONF = "shiso.urls"
+# The async process (shiso.asgi, compose service `live`) serves only held requests.
+ROOT_URLCONF = _env("SHISO_URLCONF", "shiso.urls")
+# Agent requests carry no session, so the async process keeps only the middleware that sets
+# headers, and every one of them is async-capable: a sync-only middleware would hold a thread for
+# the whole of a held request.
+LIVE_MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "shiso.middleware.ContentSecurityPolicyMiddleware",
+    "allauth.account.middleware.AccountMiddleware",  # allauth refuses to start without it
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+if ROOT_URLCONF == "shiso.live_urls":
+    MIDDLEWARE = LIVE_MIDDLEWARE
 WSGI_APPLICATION = "shiso.wsgi.application"
 ASGI_APPLICATION = "shiso.asgi.application"
 

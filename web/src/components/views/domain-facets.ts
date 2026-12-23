@@ -1,0 +1,57 @@
+import type { ViewNode } from "../../lib/view-types";
+
+type Leaf = [string, string, unknown];
+const SIGNS: Record<string, string> = { ">=": "≥", "<=": "≤", "!=": "≠" };
+
+/** The conditions of a custom-filter domain, when they are all joined by "and"; null when the
+ * domain has an "or" or a "not" (it then stays one facet). */
+function leaves(domain: string): Leaf[] | null {
+  let tokens: unknown;
+  try {
+    tokens = JSON.parse(domain);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(tokens)) return null;
+  const out: Leaf[] = [];
+  for (const token of tokens) {
+    if (token === "&") continue;
+    if (!Array.isArray(token) || token.length !== 3) return null;
+    out.push(token as Leaf);
+  }
+  return out;
+}
+
+const join = (items: Leaf[]) =>
+  items.length
+    ? JSON.stringify([...Array<string>(items.length - 1).fill("&"), ...items])
+    : undefined;
+
+/** One facet label per condition, as Odoo shows it: "Source: Odoo". */
+export function facetLabels(
+  domain: string,
+  fields: NonNullable<ViewNode["filter_options"]> = [],
+): string[] {
+  const items = leaves(domain);
+  if (!items) return ["Custom filter"];
+  return items.map(([key, operator, value]) => {
+    const field = fields.find((f) => f.key === key);
+    const shown =
+      field?.choices?.find((c) => String(c.value) === String(value))?.label ??
+      String(value);
+    const name = field?.label ?? key;
+    return operator === "="
+      ? `${name}: ${shown}`
+      : `${name} ${SIGNS[operator] ?? operator} ${shown}`;
+  });
+}
+
+/** The domain without its index-th condition (the whole domain when it is not splittable). */
+export function removeLeaf(domain: string, index: number): string | undefined {
+  const items = leaves(domain);
+  return items ? join(items.filter((_, i) => i !== index)) : undefined;
+}
+
+/** The fields a domain's conditions name. */
+export const domainFields = (domain: string | null): string[] =>
+  (domain && leaves(domain)?.map(([key]) => key)) || [];

@@ -17,11 +17,8 @@ import (
 // serviceUnitRe is the unit name of a request or of allow_units: exact, no `@`, no `%`, no `/`.
 var serviceUnitRe = regexp.MustCompile(`^[A-Za-z0-9._-]+\.service$`)
 
-// containerRe is a full container ID. A prefix or a name could resolve to another container in Docker.
 // dockerStopSeconds is Docker's own stop timeout for stop and restart: half the helper's 20 s limit.
 const dockerStopSeconds = "10"
-
-var containerRe = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // refusedUnitNames are units the helper never touches, even if allow_units names them. The match
 // is on the name without `.service`: exact names, plus the two prefixes below.
@@ -76,7 +73,6 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-
 func (c serviceCtl) run(ctx context.Context, req Request) Response {
 	verb := serviceVerbs[req.Type]
 	if verb == "" {
@@ -120,11 +116,11 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 	if req.Path != "" || req.Method != "" || req.Unit != "" || len(req.Properties) != 0 {
 		return fail(CodeRefused, "this request takes a container and nothing else")
 	}
-	id := req.Container
-	if !containerRe.MatchString(id) || !contains(c.allowContainers, id) {
-		return fail(CodeRefused, "container not allowed")
+	id, refusal := resolveContainer(ctx, c.dockerSock, c.allowContainers, req.Container)
+	if refusal != nil {
+		return fail(refusal.Code, refusal.Message)
 	}
-	// The URL is built from the validated ID and a fixed verb; no body. Docker waits up to its own
+	// The URL is built from the ID the Engine gave and a fixed verb; no body. Docker waits up to its own
 	// stop timeout (default 10 s, or the container's own) before it answers a stop or restart, so a
 	// fixed `t` keeps the call below WorkTimeout (review F5). The caller never supplies it.
 	url := "http://docker/containers/" + id + "/" + verb

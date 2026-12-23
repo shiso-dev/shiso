@@ -55,19 +55,10 @@ export async function endSessionOn(response: Response) {
     signIn.go(signIn.href());
 }
 
-/** `background` marks a request nobody asked for (a poll, a prefetch): the server checks it for
- * expiry but does not count it as the person being active. */
-export async function readJSON<T>(
-  path: string,
-  background = false,
-): Promise<T> {
+async function read(path: string, init: RequestInit): Promise<Response> {
   const url = apiURL(path);
   const response = await reachable(() =>
-    fetch(url, {
-      credentials: "same-origin",
-      mode: "same-origin",
-      ...(background ? { headers: { "X-SHISO-Background": "1" } } : {}),
-    }),
+    fetch(url, { credentials: "same-origin", mode: "same-origin", ...init }),
   );
   await endSessionOn(response);
   if (!response.ok)
@@ -75,8 +66,38 @@ export async function readJSON<T>(
       response.status,
       await response.json().catch(() => null),
     );
+  return response;
+}
+
+/** `background` marks a request nobody asked for (a poll, a prefetch): the server checks it for
+ * expiry but does not count it as the person being active. */
+const BACKGROUND = { "X-SHISO-Background": "1" };
+
+export async function readJSON<T>(
+  path: string,
+  background = false,
+): Promise<T> {
+  const response = await read(path, background ? { headers: BACKGROUND } : {});
   return response.json() as Promise<T>;
 }
+
+/** A read whose parameters must not be in an address, which logs and error reports keep. It
+ * changes nothing, so it carries no Idempotency-Key. */
+export const readWithBody = (
+  path: string,
+  token: string,
+  body: unknown,
+  background = false,
+): Promise<Response> =>
+  read(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": token,
+      ...(background ? BACKGROUND : {}),
+    },
+    body: JSON.stringify(body),
+  });
 
 export class WriteError extends ApiError {
   constructor(status: number, detail: unknown) {

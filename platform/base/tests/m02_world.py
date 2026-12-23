@@ -90,6 +90,8 @@ class Side:
     trusted_browser_id: int = 0
     user_session_id: int = 0
     server_error_id: str = ""
+    log_subject: str = ""
+    log_source: str = ""
     grant_ids: list[int] = field(default_factory=list)  # the developer's and the service account's
 
 

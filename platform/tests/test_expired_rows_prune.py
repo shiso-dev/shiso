@@ -27,6 +27,7 @@ from base.audit.models import AuditEvent
 from base.tests.authority_helpers import make_user
 from fleet.agents.models import EnrollmentToken
 from fleet.tests.agents_helpers import make_agent
+from monitoring.models import LogRequest
 
 COMMAND = "prune_expired_rows"
 GRACE = 30  # days after a row stops being usable (0178 point 2)
@@ -76,6 +77,14 @@ def trusted_browser(**fields: Any) -> QuerySet[Any]:
     return TrustedBrowser.objects.filter(pk=row.pk)
 
 
+def log_request(**fields: Any) -> QuerySet[Any]:
+    fields.setdefault("expires_at", ago(-5))
+    row = LogRequest.objects.create(
+        request_id=uuid.uuid4().hex[:16], agent=make_agent()[0], params={}, **fields
+    )
+    return LogRequest.objects.filter(pk=row.pk)
+
+
 def email_confirmation(sent: Any) -> QuerySet[Any]:
     who = user()
     address = EmailAddress.objects.create(user=who, email=f"{who.username}@example.com")
@@ -98,6 +107,7 @@ STOPPED: dict[str, Callable[[float], QuerySet[Any]]] = {
     "enrollment-token-used": lambda d: enrollment_token(used_at=ago(d)),
     "trusted-browser-expired": lambda d: trusted_browser(expires_at=ago(d)),
     "email-confirmation-sent": lambda d: email_confirmation(ago(d + CONFIRMATION_DAYS)),
+    "log-request-expired": lambda d: log_request(expires_at=ago(d)),
 }
 KINDS = sorted(STOPPED)
 
@@ -196,7 +206,7 @@ def test_base_does_not_name_fleet_models():
 # list, so this fails until its author says which (and adds a row to STOPPED above).
 PRUNED_HERE = {
     "accounts_accounttoken", "accounts_apitoken", "accounts_trustedbrowser",
-    "agents_enrollmenttoken",
+    "agents_enrollmenttoken", "monitoring_logrequest",
 }  # fmt: skip
 PRUNED_WITH_THEIR_OPERATION = {
     "agents_agenttask", "operations_approval", "operations_resourcelease",

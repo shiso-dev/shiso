@@ -13,7 +13,7 @@ export function CustomFilter({
 }) {
   const id = useId();
   const [key, setKey] = useState(fields[0].key);
-  const [operator, setOperator] = useState("=");
+  const [operator, setOperator] = useState(fields[0].operators[0] ?? "=");
   const [value, setValue] = useState("");
   const [references, setReferences] = useState<(string | number)[]>([]);
   const [error, setError] = useState("");
@@ -59,7 +59,9 @@ export function CustomFilter({
           setKey(next);
           setValue("");
           setReferences([]);
-          setOperator("=");
+          setOperator(
+            fields.find((item) => item.key === next)?.operators[0] ?? "=",
+          );
           setError("");
         }}
       />

@@ -33,6 +33,7 @@ type Server struct {
 	dockerSock string
 	systemctl  string
 	service    serviceCtl
+	logs       logCtl
 	slots      chan struct{}
 }
 
@@ -42,11 +43,12 @@ func NewServer(cfg Config, version string, agentUID uint32, log *slog.Logger) *S
 		Version: version, AgentUID: agentUID, Peer: PeerCred, Log: log,
 		ReadTimeout: 5 * time.Second, WorkTimeout: 20 * time.Second, MaxConns: 16,
 		files:      fileReader{patterns: allow},
-		dirs:       dirLister{patterns: dirPatterns(allow)},
+		dirs:       dirLister{patterns: dirPatterns(append(append([]string(nil), allow...), expandPatterns(cfg.AllowLogPaths)...))},
 		dockerSock: cfg.DockerSocket,
 		systemctl:  findSystemctl(),
 	}
 	s.service = serviceCtl{allowUnits: cfg.AllowUnits, allowContainers: cfg.AllowContainers, systemctl: s.systemctl, dockerSock: cfg.DockerSocket}
+	s.logs = logCtl{allowUnits: cfg.AllowLogUnits, allowContainers: cfg.AllowLogContainers, files: fileReader{patterns: expandPatterns(cfg.AllowLogPaths)}, journalctl: findJournalctl(), dockerSock: cfg.DockerSocket}
 	return s
 }
 
@@ -76,6 +78,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
+// replyTimeout is how long the answer to a finished request may take to write.
+const replyTimeout = 5 * time.Second
+
 func reply(conn net.Conn, r Response) { json.NewEncoder(conn).Encode(r) }
 
 func (s *Server) handle(ctx context.Context, conn net.Conn) {
@@ -101,6 +106,7 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	wctx, cancel := context.WithDeadline(ctx, start.Add(s.WorkTimeout))
 	defer cancel()
 	resp := s.dispatch(wctx, req)
+	conn.SetWriteDeadline(time.Now().Add(replyTimeout)) // the work may have used up its own limit: the answer still goes out
 	reply(conn, resp)
 	outcome := "ok"
 	if !resp.OK {
@@ -161,6 +167,8 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 		return systemdList(ctx, s.systemctl, req)
 	case TypeServiceRestart, TypeServiceStart, TypeServiceStop, TypeDockerRestart, TypeDockerStart, TypeDockerStop:
 		return s.service.run(ctx, req)
+	case TypeDockerLogs, TypeJournalRead, TypeFileTail:
+		return s.logs.run(ctx, req)
 	}
 	return fail(CodeRefused, "unknown request type")
 }

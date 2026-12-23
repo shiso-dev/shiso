@@ -62,6 +62,7 @@ from base.tests.workflow_helpers import start_worker as start_worker
 from base.tests.workflow_helpers import wait_phase as wait_phase
 from base.tests.workflow_helpers import wait_until as wait_until
 from base.vault.models import Secret
+from discovery.models import Resource
 from discovery.tests.m02_world import world as world
 from fleet.operations import approvals, leases
 from fleet.operations.models import Approval, Operation, OutboxEvent
@@ -218,6 +219,22 @@ def leaks(w: World, route: Route, response: Resp) -> list[str]:
     return found
 
 
+LOG_READS = ("logs", "context", "export")  # /monitoring/logs/, its context/ and export/
+
+
+def find_log(w: World, side: Any) -> None:
+    """The environment of this client whose Odoo log can be read, and the key of that log, as an
+    administrator sees them. With a key that does not exist a refusal would prove nothing."""
+    for env in side.envs.values():
+        side.log_subject = f"environment:{env['id']}"
+        shown = w.admin_api.get(f"/api/v1/monitoring/logs/sources/?subject={side.log_subject}")
+        keys = [s["key"] for s in shown.json()["sources"]] if shown.status_code == 200 else []
+        if odoo := [key for key in keys if key.startswith(("odoo:", "container:"))]:
+            side.log_source = odoo[0]
+            return
+    raise AssertionError("the world has no Odoo log for this client")
+
+
 def request_body(w: World, ids: dict[str, Any], collection: str = "") -> dict[str, Any]:
     """One body for every route: it names client B everywhere a request can name an object."""
     body = {
@@ -240,6 +257,10 @@ def request_body(w: World, ids: dict[str, Any], collection: str = "") -> dict[st
     }
     if collection in ("adoption-preview", "adopt-many"):
         body.update(resources=[ids["resource"]], acknowledge=True)
+    if collection in LOG_READS:
+        theirs = ids["environment"] == w.b.envs["prod"]["id"]  # else an object that does not exist
+        subject = w.b.log_subject if theirs else f"environment:{ids['environment']}"
+        body.update(subject=subject, source=w.b.log_source, at=1)
     if collection == "navigation-entries":
         body.update(kind="project", object_id=ids["project"], pinned=True)
     if collection == "interface-preferences":
@@ -309,6 +330,18 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
             start_project=side.project["id"],
             action_views={"/projects": "list"},
         )
+    for name, side in (
+        ("a", w.a),
+        ("b", w.b),
+    ):  # what a scan stores, so that there is a log to read
+        Resource.objects.filter(pk=side.resource_id).update(
+            attributes={"unit": f"odoo-{name}.service"}
+        )
+    find_log(w, w.b)
+    for path in ("", "context/", "export/"):  # the same reads by an administrator are found
+        read = {"subject": w.b.log_subject, "source": w.b.log_source, "at": 1}
+        found = w.admin_api.post(f"/api/v1/monitoring/logs/{path}", read, format="json")
+        assert found.status_code != 404, (path, found.content)
     saved_before = list(SavedFilter.objects.order_by("pk").values())
     pins_before = list(NavigationEntry.objects.order_by("pk").values())
     preferences_before = list(InterfacePreference.objects.order_by("pk").values())
@@ -377,6 +410,8 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
                 url += f"?q={w.marker}"
             if route.name == "api-monitoring-series":
                 url += f"?subject=environment:{b_ids['environment']}&metric=http.up&range=6h"
+            if route.name == "api-monitoring-logs-sources":
+                url += f"?subject={w.b.log_subject}"
             if route.name == "api-saved-filters":
                 url += "?model=tenancy.Environment"
             for method in METHODS:
@@ -389,6 +424,10 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
                 )
                 if method == "get" and not route.params:
                     allowed |= {200}
+                if route.collection in LOG_READS and method == "post":
+                    allowed = {404}  # a readable body: the scope check itself must refuse
+                if route.name == "api-monitoring-logs-sources" and method == "get":
+                    allowed = {404}  # it has no route parameter, but its subject is client B's
                 if route.name == "api-view-preferences":
                     # These act only on the caller's preferences, never the forged B owner/id.
                     if method == "patch":

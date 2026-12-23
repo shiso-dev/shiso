@@ -1,7 +1,7 @@
 # Production web process: gunicorn behind a TLS-terminating reverse proxy (not part of this file).
 # Secrets come from the untracked ../../.env (see .env.example); none are written here.
 # SHISO_IMAGE is an image with the platform installed (the image build arrives with M17).
-# Only the web process runs here: run_worker, run_prune_worker and the dispatcher arrive with M17.
+# Only the web process and the async `live` process run here: run_worker, run_prune_worker and the dispatcher arrive with M17.
 # Set SHISO_BASE_URL to the public https address: it turns on the CSRF origin, the proxy
 # scheme header and HSTS. SHISO_TRUSTED_PROXY_COUNT is how many proxies append to
 # X-Forwarded-For in front of this container (1 for a single nginx or cloudflared); set it in .env.
@@ -13,8 +13,24 @@ services:
     env_file: ../../.env
     working_dir: /workspaces/shiso/platform
     # gunicorn reads WEB_CONCURRENCY for its process count (set it in .env; gunicorn's own default is 1).
+    # Threads: a log read waits for its server's agent, and other requests go on meanwhile. At most
+    # SHISO_DB_POOL_MAX_SIZE of them (10 by default), as each may use a connection.
     # --timeout: "Send test email" answers within the request and may take 50 seconds.
-    command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000", "--timeout", "60"]
+    command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000", "--threads", "10", "--timeout", "60"]
     ports:
       - "127.0.0.1:8000:8000" # the proxy on this host connects here
+    restart: unless-stopped
+
+  # The async process: it holds the agents' long polls so
+  # they never occupy a web worker. Same image and settings, its own port, only the held routes
+  # (shiso.live_urls, set in the command: an environment block would beat the operator's .env). The proxy
+  # on this host must send /agent/v1/logs/ to 127.0.0.1:8001 and
+  # everything else to 8000. Size --limit-concurrency to the number of servers (one poll each).
+  live:
+    image: ${SHISO_IMAGE:?set SHISO_IMAGE}
+    env_file: ../../.env
+    working_dir: /workspaces/shiso/platform
+    command: ["env", "SHISO_URLCONF=shiso.live_urls", "uvicorn", "shiso.asgi:application", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "127.0.0.1:8001:8001" # the proxy on this host connects here
     restart: unless-stopped

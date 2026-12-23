@@ -111,12 +111,12 @@ func (c Client) ServiceAction(ctx context.Context, verb, unit string) error {
 	return err
 }
 
-// ContainerAction asks the helper to restart, start or stop an adopted container.
-func (c Client) ContainerAction(ctx context.Context, verb, id string) error {
+// ContainerAction asks the helper to restart, start or stop a container by its name.
+func (c Client) ContainerAction(ctx context.Context, verb, name string) error {
 	typ, ok := map[string]string{"restart": TypeDockerRestart, "start": TypeDockerStart, "stop": TypeDockerStop}[verb]
 	if !ok {
 		return fmt.Errorf("unknown container action %q", verb)
 	}
-	_, err := c.do(ctx, Request{Type: typ, Container: id})
+	_, err := c.do(ctx, Request{Type: typ, Container: name})
 	return err
 }

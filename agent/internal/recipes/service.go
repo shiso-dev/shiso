@@ -16,7 +16,7 @@ import (
 // same steps for each core.service.* recipe: read the state, act, wait until the state is the one
 // asked for (polling, with a deadline: no sleeps by guess), read it again, report.
 //
-// target is {"unit": name} or {"container": id}. action is "restart", "start" or "stop".
+// target is {"unit": name} or {"container": name}. action is "restart", "start" or "stop".
 func Service(ctx context.Context, h blocks.Host, action string, target map[string]any, wait, poll time.Duration) (map[string]any, error) {
 	kind, name := "systemd", ""
 	if u, ok := target["unit"].(string); ok {

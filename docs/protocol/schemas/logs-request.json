@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:logs-request",
+  "title": "Log read request (one bounded read)",
+  "description": "What the platform asks the agent to read. The bounds are here once: the platform validates against this file before it asks, and the agent refuses what is outside them (its Go limits table has the same numbers). A request holds search terms, never log lines.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "ref", "limit"],
+  "properties": {
+    "kind": {"enum": ["container", "journal", "file"]},
+    "ref": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "A container name in the helper's allow_log_containers, a unit named in the helper's allow_log_units, or a log file path (a glob in the file name reads the newest match)."},
+    "since": {"type": "integer", "minimum": 0, "maximum": 1099511627775, "description": "Unix seconds; 0 or absent is open. The range since..until is at most 24 hours."},
+    "until": {"type": "integer", "minimum": 0, "maximum": 1099511627775},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 2000},
+    "text": {"type": "string", "maxLength": 256, "description": "Plain text, case-insensitive."},
+    "regex": {"type": "string", "maxLength": 256, "description": "RE2 syntax; refused if it does not compile."},
+    "min_severity": {"enum": ["debug", "info", "warning", "error", "critical"]},
+    "cursor": {"type": "string", "maxLength": 2048, "description": "Opaque: from the previous reply of the same source; reads the lines after it."}
+  }
+}

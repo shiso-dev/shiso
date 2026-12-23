@@ -51,7 +51,7 @@ def test_monitoring_declares_receive_alerts_and_fleet_declares_view_logs():
     names = {m.__name__ for m in apps.get_app_config("monitoring").get_models()}
     assert names == {
         "Metric", "ProbeSlot", "Sample", "SampleAverage",
-        "AlertRule", "Incident", "MaintenanceWindow", "AlertMute",
+        "AlertRule", "Incident", "MaintenanceWindow", "AlertMute", "LogRequest",
         "Channel", "Delivery", "AlertRecipient",
     }  # fmt: skip
 

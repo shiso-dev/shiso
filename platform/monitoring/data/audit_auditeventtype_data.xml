@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
   <data noupdate="0">
+    <record id="audit_auditeventtype_monitoring_logs_viewed" model="audit.AuditEventType">
+      <field name="action">monitoring.logs_viewed</field>
+      <field name="detail_keys" eval="['environment', 'host', 'source', 'since', 'until', 'text_search', 'regex_search', 'min_severity']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_logs_exported" model="audit.AuditEventType">
+      <field name="action">monitoring.logs_exported</field>
+      <field name="detail_keys" eval="['environment', 'host', 'source', 'since', 'until', 'text_search', 'regex_search', 'min_severity']"/>
+    </record>
     <record id="audit_auditeventtype_monitoring_database_size_watch" model="audit.AuditEventType">
       <field name="action">monitoring.database_size_watch</field>
       <field name="detail_keys" eval="['bytes', 'limit', 'default_rows', 'largest']"/>

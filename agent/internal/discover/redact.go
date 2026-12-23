@@ -1,7 +1,9 @@
 package discover
 
 import (
+	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -84,4 +86,68 @@ func commandShape(s string) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+// secretWord is a name that says secret; a name may go on after it (DB_PASSWORD_PROD, ssl_key_file).
+const secretWord = `(?:pass(?:word|wd)?|pwd|secret|token|api[_-]?key|auth(?:orization)?|key|credentials?)(?:[_.-][A-Za-z0-9_.-]*)?`
+
+// quotedValue is a value in quotes (spaces allowed), also inside JSON that is itself a JSON string:
+// `\"x\"`. There a quote inside the value looks like its end, so it goes on while text follows.
+const quotedValue = `"(?:[^"\\\r\n]|\\[^\r\n])*"|"[^"\r\n]*"|'[^'\r\n]*'|\\+"[^"\r\n]*"(?:[^\s"',;:&}\])\\][^"\r\n]*")*`
+
+// secretValue is a quoted value or a bare one, which may hold commas.
+const secretValue = `(?:` + quotedValue + `|[^\s"';&]+)`
+
+const keyBlock = "[redacted private key]"
+
+// valueRedactions are the patterns for secrets inside free text: a private key block, an
+// Authorization or Cookie header, a DSN's password, a token before `@`, a bearer token, a
+// PostgreSQL `PASSWORD '...'`, a `--password x` option, and a `name=value` or `"name": "value"`
+// pair whose name says secret (a password in a query string included), also when the value is
+// on the next, indented line. The one list: discovery output, task output and log reading
+// all call RedactText. Order matters: the broad ones come first. A rule runs only when the text
+// holds one of its `needs` (lower case), which keeps the common line fast.
+var valueRedactions = []struct {
+	re    *regexp.Regexp
+	with  string
+	needs []string
+}{
+	// The rest of the BEGIN line and the lines that look like a key: a hostile BEGIN (a User-Agent) must not hide the lines after it.
+	{regexp.MustCompile(`(?m)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[^\n]*(?:\n[ \t]*(?:[A-Za-z0-9+/=]+|(?:Proc-Type|DEK-Info):[^\r\n]*)?[ \t\r]*$)*(?:\n[ \t]*-----END [A-Z0-9 ]*PRIVATE KEY-----)?`), keyBlock, []string{"-----begin"}},
+	{regexp.MustCompile(`\A[A-Za-z0-9+/=\s]+-----END [A-Z0-9 ]*PRIVATE KEY-----`), keyBlock, []string{"-----end"}}, // the end of a block whose start was cut off
+	{regexp.MustCompile(`(?i)((?:authorization|(?:set-)?cookie)\\*["']?[ \t]*[:=][ \t]*)[^\r\n]+`), "${1}[redacted]", []string{"authorization", "cookie"}},
+	{regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]*):[^\s]+@`), "${1}:[redacted]@", []string{"://"}},
+	{regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^\s:/@]{8,}@`), "${1}[redacted]@", []string{"://"}},
+	{regexp.MustCompile(`(?i)(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`), "${1} [redacted]", []string{"bearer", "basic"}},
+	{regexp.MustCompile(`(?i)(\bpassword\s+)(?:'(?:[^'\r\n]|'')*'?|\$\$[^$\r\n]*(?:\$\$)?)`), "${1}'[redacted]'", []string{"password"}},
+	{regexp.MustCompile(`(?i)(--[a-z0-9_-]*(?:pass(?:word|wd)?|pwd|secret|token|api[_-]?key)[a-z0-9_-]*)[ \t]+(?:` + quotedValue + `|[^\s-]\S*)`), "${1} [redacted]", []string{"--"}},
+	{regexp.MustCompile(`(?i)((?:` + secretWord + `)\\*["']?[ \t]*[:=][ \t]*(?:\r?\n[ \t]+)?)` + secretValue), "${1}[redacted]",
+		[]string{"pass", "pwd", "secret", "token", "key", "auth", "credential"}},
+}
+
+// RedactText replaces every secret value in s by [redacted]. The number of lines does not change:
+// the log reader counts them.
+func RedactText(s string) string {
+	low := strings.ToLower(s)
+	for _, r := range valueRedactions {
+		if slices.ContainsFunc(r.needs, func(n string) bool { return strings.Contains(low, n) }) {
+			s = replaceKeepingLines(r.re, s, r.with)
+		}
+	}
+	return s
+}
+
+// replaceKeepingLines is ReplaceAllString that puts back the line ends a match covered.
+func replaceKeepingLines(re *regexp.Regexp, s, with string) string {
+	var out []byte
+	last := 0
+	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+		out = append(out, s[last:m[0]]...)
+		start := len(out)
+		out = re.ExpandString(out, with, s, m)
+		lost := strings.Count(s[m[0]:m[1]], "\n") - bytes.Count(out[start:], []byte("\n"))
+		out = append(out, strings.Repeat("\n", lost)...)
+		last = m[1]
+	}
+	return string(append(out, s[last:]...))
 }

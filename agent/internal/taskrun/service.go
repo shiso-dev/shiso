@@ -26,7 +26,7 @@ const (
 var serviceResourceRe = regexp.MustCompile(`^service:[0-9]{1,19}\.([A-Za-z0-9][A-Za-z0-9_.-]{0,126})$`)
 
 // serviceType is core.service.<action> v1. Args: exactly one of {"unit": "<name>.service"} or
-// {"container": "<64 hex>"}, and an optional "wait_seconds" (1 to 120, default 60).
+// {"container": "<name>"}, and an optional "wait_seconds" (1 to 120, default 60).
 func serviceType(action string) Type {
 	return Type{Name: "core.service." + action, Version: 1, Mutation: true, Timeout: (maxWaitSeconds + 30) * time.Second,
 		ValidateArgs: serviceArgs,
@@ -51,7 +51,7 @@ func serviceArgs(args map[string]any) error {
 			return fmt.Errorf("unit is not an exact unit name")
 		}
 	} else if c, ok := args["container"].(string); !ok || blocks.CheckContainer(c) != nil {
-		return fmt.Errorf("container is not a container ID")
+		return fmt.Errorf("container is not an exact container name")
 	}
 	if v, present := args["wait_seconds"]; present {
 		if n, ok := v.(int64); !ok || n < 1 || n > maxWaitSeconds {

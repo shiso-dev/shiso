@@ -55,7 +55,13 @@ func (s *svc) SystemdShow(context.Context, string, ...string) (string, error) {
 	}
 	return fmt.Sprintf("ActiveState=%s\nSubState=%s\nActiveEnterTimestamp=t%d\n", a, sub, s.since), nil
 }
-func (s *svc) DockerGet(context.Context, string) (int, []byte, error) {
+func (s *svc) DockerGet(_ context.Context, path string) (int, []byte, error) {
+	if path == "/containers/json?all=true" {
+		return 200, []byte(`[{"Id":"ffffffffffff","Names":["/other-odoo-1"]},{"Id":"0123456789ab","Names":["/acme-odoo-1"]}]`), nil
+	}
+	if path != "/containers/0123456789ab/json" {
+		return 404, nil, nil
+	}
 	st := "exited"
 	if s.active {
 		st = "running"
@@ -120,8 +126,8 @@ func TestRestartThatFailsAfterTheStopIsAFailureWithTheRealState(t *testing.T) {
 
 func TestAContainerHasTheSameSteps(t *testing.T) {
 	s := &svc{active: true, since: 1}
-	out, err := run(s, "restart", map[string]any{"container": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"})
-	if err != nil || out["kind"] != "docker" || strings.Join(s.calls, ",") != "container restart 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" {
+	out, err := run(s, "restart", map[string]any{"container": "acme-odoo-1"})
+	if err != nil || out["kind"] != "docker" || strings.Join(s.calls, ",") != "container restart acme-odoo-1" {
 		t.Fatalf("%v %v %v", out, err, s.calls)
 	}
 	if b, _ := out["before"].(map[string]any); strings.Contains(fmt.Sprint(out), "secret") || b["state"] != "running" {
@@ -130,7 +136,7 @@ func TestAContainerHasTheSameSteps(t *testing.T) {
 }
 
 func TestAnArgumentOutsideItsTypeNeverReachesTheHost(t *testing.T) {
-	for _, target := range []map[string]any{{"unit": "-x.service"}, {"unit": "a@1.service"}, {"container": "xyz"}, {"unit": "../x.service"}, {}} {
+	for _, target := range []map[string]any{{"unit": "-x.service"}, {"unit": "a@1.service"}, {"container": "-xyz"}, {"unit": "../x.service"}, {}} {
 		s := &svc{active: true}
 		if _, err := run(s, "restart", target); err == nil || len(s.calls) != 0 {
 			t.Errorf("%v: %v %v", target, err, s.calls)
@@ -156,7 +162,7 @@ func TestCoreRecipesUseOnlySafeAndChangesStateBlocks(t *testing.T) {
 // Review F5: when the helper gives up on a slow Docker stop or restart, the work may still be
 // running. The recipe keeps waiting for the real state (so the lease stays) instead of failing.
 func TestAContainerActionThatTimesOutIsJudgedByTheRealState(t *testing.T) {
-	id := strings.Repeat("ab", 32)
+	id := "acme-odoo-1"
 	s := &svc{active: true, since: 1, actionErr: &helper.Error{Code: helper.CodeUnavailable, Message: "cannot reach the Docker Engine"}}
 	out, err := run(s, "restart", map[string]any{"container": id})
 	if err != nil || out["result"] != "restarted" || out["after"].(map[string]any)["since"] != "t2" {

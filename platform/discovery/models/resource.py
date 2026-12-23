@@ -1,8 +1,30 @@
+from ipaddress import IPv4Address, IPv6Address, ip_address
+
 from django.db import models
 
 from base.tenancy.models import Environment
 from discovery.models.scan import Scan
 from fleet.agents.models import Host
+
+
+def _address(place: str) -> IPv4Address | IPv6Address | None:
+    try:
+        address = ip_address(place)
+    except ValueError:
+        return None
+    return getattr(address, "ipv4_mapped", None) or address
+
+
+def _is_known(basis: str, flavor: str, address: IPv4Address | IPv6Address | None) -> bool:
+    """Whether a scan knows which PostgreSQL server a service means, by how it found it. A systemd
+    service shares the names of its server. A container has its own: "localhost", a socket and an
+    empty host are the container itself or say nothing, and a name found anywhere but in its own
+    Compose project is a guess; an address is the same place for all of them."""
+    if flavor == "systemd":
+        return basis in ("local", "literal")
+    if basis == "literal" and address is not None:
+        return not (address.is_loopback or address.is_unspecified or address.is_link_local)
+    return basis == "compose_service"
 
 
 class Resource(models.Model):
@@ -46,3 +68,29 @@ class Resource(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["kind", "identity"], name="resource_identity_uniq")
         ]
+
+    def certain_environments(self) -> set[int | None]:
+        """The environments this Odoo service certainly serves, as its last scan saw it. None in
+        the answer: nobody can tell, so whatever is done with the service (reading its log,
+        stopping it) is for administrators.
+
+        A database is one record for each place and name, so its environment says something only if
+        that place is one server for every service ever found on it."""
+        now = self.relations_out.filter(last_scan_id=self.last_scan_id)
+        serves = now.filter(kind="serves")
+        environments: set[int | None] = set(serves.values_list("target__environment_id", flat=True))
+        used = now.filter(kind="uses_server").select_related("target").first()
+        if not environments or used is None:
+            return {None}
+        place = used.target.identity.removeprefix("pg@").rpartition(":")[0]
+        users = used.target.relations_in.filter(
+            kind="uses_server",
+            source__relations_out__kind="serves",
+            source__relations_out__target__in=serves.values("target"),
+        ).values_list("basis", "source__flavor", "source__host_id")
+        address = _address(place)
+        one_server = all(_is_known(basis, flavor, address) for basis, flavor, _ in users)
+        everywhere = address is not None and address.is_global
+        if one_server and (everywhere or len({host for _, _, host in users}) == 1):
+            return environments
+        return {None}
