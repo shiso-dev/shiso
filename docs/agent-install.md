@@ -118,7 +118,38 @@ A new token for a host that already has an agent replaces that agent. The old on
 
 ## Rotate the key
 
-On the host: `sudo -u shiso-agent shiso-agent rotate-key`. The new key goes to `agent.key.pending` first. The platform then switches to it (`POST /agent/v1/keys/rotate`, signed by the old key). A signed request with the new key must succeed, and only then does one rename replace `agent.key`. The old key is refused from that moment. The running service sees `invalid_signature`, re-reads the key file and carries on. If the command is interrupted, run it again: it works out which key the platform holds. Neither key accepted means re-enrolment.
+The agent renews its key by itself when the key is a year old. The server's page shows **Agent key since**. A server that was switched off on that day renews when it starts again; until then the old key works.
+
+To renew it now, run this on the host: `sudo -u shiso-agent shiso-agent rotate-key`. The service may keep running. Neither way needs a restart, and running tasks go on.
+
+What happens, both times:
+
+1. The new key goes to `agent.key.pending`.
+2. The agent asks the platform to switch (`POST /agent/v1/keys/rotate`). The old key signs the request, and the new key signs a proof that the agent holds it.
+3. A signed request with the new key must succeed. Then the new key becomes `agent.key`, and the old one stays as `agent.key.previous` until the next renewal. The platform refuses the old key from the moment it switches.
+
+If the answer gets lost, the agent finds out by itself which key the platform holds. The same is true after SHISO was restored from a backup made before the renewal: the agent connects with the previous key and gives the platform the current one again. When SHISO accepts none of the keys, the log says "enrol this host again".
+
+### "Replaced key used" on the server's page
+
+A request came that the key before the current one signed, more than 10 minutes after the renewal. SHISO refused it, wrote `agent.replaced_key_used` to the audit log, and did not stop the agent. It means one of these:
+
+- somebody has a copy of the old key;
+- a copy of the server is running;
+- the server was set back to an older state, for example from a snapshot. It is then the one that is refused;
+- the server lost its connection for more than 10 minutes in the middle of a renewal. It goes on by itself.
+
+If you do not know which, treat it as a leak. Renewals that nobody started and that are not a year apart mean the same: look for `agent.key_rotated` in the audit log.
+
+### If the key may have leaked
+
+Do not use `rotate-key`: whoever has the key can renew it first. Enrol the server again with a new key:
+
+1. Stop the service: `sudo systemctl stop shiso-agent`.
+2. Delete all three key files: `sudo rm -f /var/lib/shiso-agent/agent.key /var/lib/shiso-agent/agent.key.pending /var/lib/shiso-agent/agent.key.previous`. Enrolling keeps an `agent.key` that is there, so without this step the leaked key stays in use.
+3. Have an administrator create a new install command for the server, and run it.
+
+The old identity is revoked, and every key it had is refused.
 
 ## Wrong host
 

@@ -15,7 +15,14 @@ from django.utils import timezone
 from jsonschema import Draft202012Validator
 
 from base.audit.models import AuditEvent
-from base.tests.agents_helpers import MACHINE_ID, PROTOCOL, AgentClient, error_of, public_b64
+from base.tests.agents_helpers import (
+    MACHINE_ID,
+    PROTOCOL,
+    AgentClient,
+    error_of,
+    public_b64,
+    rotation,
+)
 from base.tests.db_roles_helpers import _manage
 from base.tests.invitations_grants_helpers import make_admin
 from fleet.agents import services
@@ -595,7 +602,7 @@ def test_the_runtime_role_cannot_rewrite_stored_results():
 def test_rotation_activates_the_new_key_and_refuses_the_old():
     agent, old = make_agent()
     new = AgentClient(str(agent.pk))
-    response = old.post("/agent/v1/keys/rotate", {"new_public_key": public_b64(new.key)})
+    response = old.post("/agent/v1/keys/rotate", rotation(old, new.key))
     assert response.status_code == 200 and response.json()["agent_id"] == str(agent.pk)
     error_of(old.get("/agent/v1/tasks/next"), 401, "invalid_signature")
     assert new.get("/agent/v1/tasks/next").status_code == 204
@@ -606,28 +613,32 @@ def test_rotation_activates_the_new_key_and_refuses_the_old():
 
 def test_rotation_is_signed_by_the_current_key_and_validated():
     agent, client = make_agent()
-    other, _ = make_agent()
+    _, other = make_agent()
     impostor = AgentClient(str(agent.pk))
     error_of(
-        impostor.post("/agent/v1/keys/rotate", {"new_public_key": public_b64(impostor.key)}),
+        impostor.post("/agent/v1/keys/rotate", rotation(client, impostor.key)),
         401,
         "invalid_signature",
     )
     error_of(
-        client.post("/agent/v1/keys/rotate", {"new_public_key": public_b64(client.key)}),
+        client.post("/agent/v1/keys/rotate", rotation(client, client.key)),
         400,
         "bad_request",
     )
     error_of(
-        client.post("/agent/v1/keys/rotate", {"new_public_key": other.public_key}),
+        client.post("/agent/v1/keys/rotate", rotation(client, other.key)),
         400,
         "bad_request",
     )
     error_of(
-        client.post("/agent/v1/keys/rotate", {"new_public_key": "short"}), 400, "schema_invalid"
+        client.post(
+            "/agent/v1/keys/rotate", {**rotation(client, impostor.key), "new_public_key": "short"}
+        ),
+        400,
+        "schema_invalid",
     )
     error_of(
-        client.post("/agent/v1/keys/rotate", {"new_public_key": other.public_key, "x": 1}),
+        client.post("/agent/v1/keys/rotate", {**rotation(client, impostor.key), "x": 1}),
         400,
         "schema_invalid",
     )

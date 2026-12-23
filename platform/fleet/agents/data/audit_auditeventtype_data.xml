@@ -16,6 +16,10 @@
       <field name="action">agent.reenrolled</field>
       <field name="detail_keys" eval="['agent_id', 'agent_version', 'host_id', 'machine_id_changed', 'new_machine_id', 'old_agent_id', 'old_machine_id']"/>
     </record>
+    <record id="audit_auditeventtype_agent_replaced_key_used" model="audit.AuditEventType">
+      <field name="action">agent.replaced_key_used</field>
+      <field name="detail_keys" eval="['agent_id', 'host_id']"/>
+    </record>
     <record id="audit_auditeventtype_agent_task_needs_attention" model="audit.AuditEventType">
       <field name="action">agent_task.needs_attention</field>
       <field name="detail_keys" eval="['agent_id', 'reason']"/>

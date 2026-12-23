@@ -264,7 +264,8 @@ def _protocol(client: APIClient) -> APIClient:
 
 def test_a_user_session_does_not_authenticate_an_agent_endpoint():
     admin = make_admin()
-    for path in ("/agent/v1/tasks/next", "/agent/v1/heartbeat", "/agent/v1/enroll"):
+    for path in ("/agent/v1/tasks/next", "/agent/v1/heartbeat", "/agent/v1/enroll",
+                 "/agent/v1/keys/rotate"):  # fmt: skip
         method = "get" if path.endswith("next") else "post"
         response = getattr(_protocol(session_client(admin)), method)(path)
         error_of(response, 401, "missing_signature")
@@ -274,6 +275,7 @@ def test_a_service_account_token_does_not_authenticate_an_agent_endpoint(world_t
     api = _protocol(bearer_client(world_token))
     error_of(api.get("/agent/v1/tasks/next"), 401, "missing_signature")
     error_of(api.post("/agent/v1/heartbeat", {}, format="json"), 401, "missing_signature")
+    error_of(api.post("/agent/v1/keys/rotate", {}, format="json"), 401, "missing_signature")
 
 
 def test_without_the_protocol_header_the_agent_prefix_answers_400_first():

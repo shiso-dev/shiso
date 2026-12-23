@@ -114,6 +114,20 @@ class AgentClient:
         return self.call("POST", target, document, **kw)
 
 
+def rotation_proof(signer: Ed25519PrivateKey, agent_id: str, old: str, new: str) -> str:
+    """The new key's signature over the statement of section 6.5."""
+    return b64(signer.sign("\n".join(["shiso-agent-key-rotation-v1", agent_id, old, new]).encode()))
+
+
+def rotation(client: AgentClient, new_key: Ed25519PrivateKey) -> dict[str, str]:
+    """The body that replaces the key of `client` with `new_key`."""
+    new = public_b64(new_key)
+    return {
+        "new_public_key": new,
+        "proof": rotation_proof(new_key, client.keyid, public_b64(client.key), new),
+    }
+
+
 def error_of(response: Resp, status: int, code: str) -> dict[str, Any]:
     """Assert a contract error: status, code, and a body that validates against error.json."""
     assert response.status_code == status, (response.status_code, response.content[:300])

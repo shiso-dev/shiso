@@ -8,22 +8,19 @@ nothing of sessions or API tokens: a user or service-account credential on an ag
 Ed25519 check (step 6) uses a cryptographic library; every other check is done here.
 """
 
-import base64
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import ClassVar
 from urllib.parse import quote
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.request import Request
 
-from fleet.agents import protocol
+from fleet.agents import protocol, services
 from fleet.agents.models import Agent
 from fleet.agents.nonces import record_nonce
 from fleet.agents.protocol import ProtocolError, unauthorized
@@ -141,7 +138,12 @@ def _key_holder(
 
 
 def _check_signature(
-    http: HttpRequest, target: str, params_text: str, signature: str, public_key: str
+    http: HttpRequest,
+    target: str,
+    params_text: str,
+    signature: str,
+    public_key: str,
+    agent: Agent | None,
 ) -> None:
     """Step 6: rebuild the signature base and verify the Ed25519 signature."""
     match = SIGNATURE_RE.fullmatch(signature)
@@ -156,12 +158,23 @@ def _check_signature(
             f'"@signature-params": {params_text}',
         ]
     )
-    try:
-        Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key)).verify(
-            base64.b64decode(match[1]), base.encode("utf-8")
-        )
-    except (InvalidSignature, ValueError):
-        raise unauthorized("invalid_signature", "The signature does not verify.") from None
+    if not protocol.verifies(public_key, match[1], base.encode("utf-8")):
+        if agent is not None:
+            _note_replaced_key(agent, match[1], base.encode("utf-8"))
+        raise unauthorized("invalid_signature", "The signature does not verify.")
+
+
+def _note_replaced_key(agent: Agent, signature: str, message: bytes) -> None:
+    """A refused request that the agent's replaced key did sign means a copy of the key or of the
+    server. For ten minutes after the renewal it is the agent itself (or a request made before)."""
+    if (
+        agent.previous_public_key
+        and agent.revoked_at is None
+        and agent.replaced_key_used_at is None
+        and protocol.now() - agent.key_set_at.timestamp() > 2 * protocol.WINDOW_SECONDS
+        and protocol.verifies(agent.previous_public_key, signature, message)
+    ):
+        services.record_replaced_key(agent)
 
 
 def _touch_last_seen(agent: Agent) -> None:
@@ -200,7 +213,7 @@ class AgentSignatureAuthentication(BaseAuthentication):
                 server_time_ms=protocol.server_time_ms(),
             )
 
-        _check_signature(http, target, params_text, signature, public_key)  # step 6
+        _check_signature(http, target, params_text, signature, public_key, agent)  # step 6
 
         digest = http.META.get("HTTP_CONTENT_DIGEST", "").strip()
         if digest != protocol.content_digest(body):  # step 7: the body is trusted only now

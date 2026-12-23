@@ -170,7 +170,6 @@ func graceFor(cfg config.Config) (time.Duration, error) {
 // Housekeeping defaults (OPS-7, OPS-9, decision 0183). The heartbeat reply carries no caps yet, so
 // these are the values until the protocol does; settings move them there.
 const (
-	keyMaxAge         = 180 * 24 * time.Hour
 	journalMaxAge     = 7 * 24 * time.Hour
 	housekeepingEvery = 24 * time.Hour
 
@@ -213,14 +212,12 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	env.Log.Info("agent starting", "version", env.Version, "agent_id", enrolment.AgentID, "platform", cfg.PlatformURL)
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	c := env.client(cfg, enrolment.AgentID, machineID, key)
-	c.ReloadKey = func() ed25519.PrivateKey {
-		k, err := state.LoadKey(cfg.KeyPath)
-		if err != nil {
-			return nil
-		}
-		return k
+	keys, err := newKeyring(env, cfg, enrolment.AgentID, machineID)
+	if err != nil {
+		return err
 	}
+	c := env.client(cfg, enrolment.AgentID, machineID, key)
+	c.ReloadKey = keys.reload
 	reporter := taskrun.NewReporter(j, c.PostResult, env.Log)
 	engine := taskrun.NewEngine(taskrun.Config{
 		AgentID: enrolment.AgentID, EnrolledMachineID: enrolment.MachineID,
@@ -242,8 +239,10 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	go func() { sampler.Run(ctx); close(samplerDone) }()
 	// Log reads (E.7) long-poll on a client of their own, so they never hold up the heartbeat.
 	logsDone := make(chan struct{})
+	logClient := env.client(cfg, enrolment.AgentID, machineID, key)
+	logClient.ReloadKey = keys.reload
 	go func() {
-		logs.Reader{Backend: logs.HelperBackend{}, Limits: logs.DefaultLimits()}.Serve(ctx, env.client(cfg, enrolment.AgentID, machineID, key))
+		logs.Reader{Backend: logs.HelperBackend{}, Limits: logs.DefaultLimits()}.Serve(ctx, logClient)
 		close(logsDone)
 	}()
 	// A freshly updated agent is in probation (decision 0033): it heartbeats and answers the
@@ -278,7 +277,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	reported := make(chan struct{})
 	go func() { reporter.Run(reportCtx); close(reported) }()
 	housed := make(chan struct{})
-	go func() { housekeeping(ctx, env, cfg, j); close(housed) }()
+	go func() { housekeeping(ctx, env, cfg, j, up.inProbation); close(housed) }()
 	checked := make(chan struct{})
 	if s := up.stager(cfg, j); s != nil {
 		go func() { s.Loop(ctx); close(checked) }()
@@ -326,85 +325,13 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	return err
 }
 
-// pendingPath is where a new key waits between the rotation request and its confirmation.
-func pendingPath(cfg config.Config) string { return cfg.KeyPath + ".pending" }
-
-// RotateKey replaces the agent's key (section 6.5). The new key is written next to the old one as
-// `.pending` before the request is sent; it replaces the old file (one atomic rename) only after
-// a signed request with it succeeded. A pending key left by an interrupted run is first sorted
-// out: if the current key still works the rotation never happened, if only the pending key works
-// it did, and it is promoted.
-func RotateKey(ctx context.Context, env Env, cfg config.Config) error {
-	enrolment, current, machineID, err := env.identity(cfg)
-	if err != nil {
-		return err
-	}
-	pending := pendingPath(cfg)
-	check := func(key ed25519.PrivateKey) error {
-		return env.client(cfg, enrolment.AgentID, machineID, key).Heartbeat(ctx)
-	}
-	if _, statErr := os.Stat(pending); statErr == nil {
-		recovered, err := recoverPending(env, cfg, current, check)
-		if err != nil || recovered {
-			return err
-		}
-	}
-	newKey, err := state.CreateKey(pending)
-	if err != nil {
-		return err
-	}
-	if err := env.client(cfg, enrolment.AgentID, machineID, current).RotateKey(ctx, state.PublicKey(newKey)); err != nil {
-		var ae *client.APIError
-		if errors.As(err, &ae) && ae.Status < 500 && ae.Status != http.StatusTooManyRequests {
-			os.Remove(pending) // refused: the current key is still the only one
-			return fmt.Errorf("the platform refused the key rotation: %w", err)
-		}
-		return fmt.Errorf("the rotation may or may not have happened (%w); run rotate-key again to settle it", err)
-	}
-	if err := check(newKey); err != nil {
-		return fmt.Errorf("the platform rotated the key but the new key was not confirmed (%w); run rotate-key again to settle it", err)
-	}
-	if err := os.Rename(pending, cfg.KeyPath); err != nil {
-		return err
-	}
-	env.Log.Info("key rotated; the old key is gone", "agent_id", enrolment.AgentID, "public_key", state.PublicKey(newKey))
-	return nil
-}
-
-// recoverPending settles a leftover pending key. It returns true when that finished the job (the
-// pending key was promoted) and false when a fresh rotation should go on.
-func recoverPending(env Env, cfg config.Config, current ed25519.PrivateKey, check func(ed25519.PrivateKey) error) (bool, error) {
-	pending := pendingPath(cfg)
-	pendingKey, err := state.LoadKey(pending)
-	if err != nil {
-		return false, fmt.Errorf("a pending key from an earlier rotation is unreadable: %w", err)
-	}
-	err = check(current)
-	if err == nil { // the earlier request never took effect
-		os.Remove(pending)
-		return false, nil
-	}
-	var ae *client.APIError
-	if !errors.As(err, &ae) || ae.Code != "invalid_signature" {
-		return false, fmt.Errorf("could not settle the pending key: %w", err)
-	}
-	if err := check(pendingKey); err != nil {
-		return false, fmt.Errorf("neither the current nor the pending key is accepted; enrol this host again with a new token: %w", err)
-	}
-	if err := os.Rename(pending, cfg.KeyPath); err != nil {
-		return false, err
-	}
-	env.Log.Info("an earlier rotation had reached the platform; its key is now the agent key")
-	return true, nil
-}
-
-// housekeeping runs at start and then daily: it rotates a key older than keyMaxAge (OPS-9) and
-// prunes settled journal entries older than journalMaxAge (OPS-7). Failures are logged and retried
+// housekeeping runs at start and then daily: it renews the key when that is due (OPS-9), not
+// while the updater still waits for this version (a delay there could undo a good update), and prunes settled journal entries older than journalMaxAge (OPS-7). Failures are logged and retried
 // at the next round.
-func housekeeping(ctx context.Context, env Env, cfg config.Config, j *journal.Journal) {
+func housekeeping(ctx context.Context, env Env, cfg config.Config, j *journal.Journal, hold func() bool) {
 	for {
-		if fi, err := os.Stat(cfg.KeyPath); err == nil && time.Since(fi.ModTime()) > keyMaxAge {
-			env.Log.Info("the agent key is older than its age limit; rotating it", "limit", keyMaxAge.String())
+		if !hold() && renewalDue(cfg) {
+			env.Log.Info("renewing the agent key: it is past its age limit, or an earlier renewal is unfinished", "limit", keyMaxAge.String())
 			// Not cut short by a stop: a rotation stopped half-way leaves a pending key for the next start.
 			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rotateTimeout)
 			err := RotateKey(rctx, env, cfg)

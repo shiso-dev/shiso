@@ -11,6 +11,8 @@ import re
 import time
 from typing import Any
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from django.conf import settings
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -22,6 +24,8 @@ MAX_BODY_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_INT = 2**53 - 1
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.ASCII)
+FIELD = 2**255 - 19  # Ed25519: -x^2 + y^2 = 1 + d*x^2*y^2 over this field
+EDWARDS_D = -121665 * pow(121666, -1, FIELD) % FIELD
 PUBLIC_KEY_RE = re.compile(r"[A-Za-z0-9+/]{43}=", re.ASCII)
 
 
@@ -75,9 +79,36 @@ def unauthorized(code: str, message: str, **extra: Any) -> ProtocolError:
 
 
 def valid_public_key(value: object) -> bool:
+    """One spelling for each key, and no weak key: with a point of small order as its public key,
+    a signature can be made without any private key."""
     if not isinstance(value, str) or not PUBLIC_KEY_RE.fullmatch(value):
         return False
-    return len(base64.b64decode(value)) == 32
+    raw = base64.b64decode(value)
+    if base64.b64encode(raw).decode() != value:
+        return False
+    y = int.from_bytes(raw, "little") & ((1 << 255) - 1)  # the top bit is the sign of x
+    if y >= FIELD:
+        return False
+    # The order divides 8 where y = 0 (4), y = 1 or -1 (1, 2) or d*y^4 + 2*y^2 - 1 = 0 (8).
+    square = y * y % FIELD
+    return y * (square - 1) * (EDWARDS_D * square * square + 2 * square - 1) % FIELD != 0
+
+
+def key_rotation_message(agent_id: str, old_key: str, new_key: str) -> bytes:
+    """What the new key signs (section 6.5). It names the agent and both keys, so a proof fits no
+    other renewal."""
+    return "\n".join(["shiso-agent-key-rotation-v1", agent_id, old_key, new_key]).encode()
+
+
+def verifies(public_key: str, signature: str, message: bytes) -> bool:
+    """`signature` (standard Base64) is the Ed25519 signature of `message` by `public_key`."""
+    try:
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key)).verify(
+            base64.b64decode(signature), message
+        )
+    except (InvalidSignature, ValueError):
+        return False
+    return True
 
 
 def content_digest(body: bytes) -> str:

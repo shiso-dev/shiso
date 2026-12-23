@@ -100,6 +100,17 @@ func Sign(key ed25519.PrivateKey, p Params, method, target string, body []byte, 
 	}, nil
 }
 
+// RotationMessage is what the new key signs in a key rotation (section 6.5): LF-joined lines, no
+// trailing LF. It names the agent and both keys, so a proof fits no other rotation.
+func RotationMessage(agentID, oldPublicKey, newPublicKey string) string {
+	return "shiso-agent-key-rotation-v1\n" + agentID + "\n" + oldPublicKey + "\n" + newPublicKey
+}
+
+// RotationProof is the new key's signature over RotationMessage, as standard Base64.
+func RotationProof(newKey ed25519.PrivateKey, message string) string {
+	return base64.StdEncoding.EncodeToString(ed25519.Sign(newKey, []byte(message)))
+}
+
 // SetHeaders writes the four request headers.
 func (s Signed) SetHeaders(h http.Header) {
 	h.Set("Content-Digest", s.ContentDigest)

@@ -773,6 +773,47 @@
       "semantic_error": null
     },
     {
+      "id": "rotate-valid",
+      "schema": "rotate-request.json",
+      "description": "Key rotation request",
+      "document": {
+        "new_public_key": "dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ=",
+        "proof": "gcgO9QBgQzFj/THwaiuBZMsVObEzP1qkUPXqtI+2T2spinqVPoqrtoPADkjeaHoQJHcUAojtTzXmqtXqmkV+CQ=="
+      },
+      "schema_error": null,
+      "semantic_error": null
+    },
+    {
+      "id": "rotate-without-proof",
+      "schema": "rotate-request.json",
+      "description": "The proof by the new key is required",
+      "document": {
+        "new_public_key": "dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ="
+      },
+      "schema_error": {
+        "keyword": "required",
+        "path": "",
+        "property": "proof"
+      },
+      "semantic_error": null
+    },
+    {
+      "id": "rotate-unknown-field",
+      "schema": "rotate-request.json",
+      "description": "Unknown fields are refused",
+      "document": {
+        "new_public_key": "dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ=",
+        "proof": "gcgO9QBgQzFj/THwaiuBZMsVObEzP1qkUPXqtI+2T2spinqVPoqrtoPADkjeaHoQJHcUAojtTzXmqtXqmkV+CQ==",
+        "x": 1
+      },
+      "schema_error": {
+        "keyword": "additionalProperties",
+        "path": "",
+        "property": "x"
+      },
+      "semantic_error": null
+    },
+    {
       "id": "heartbeat-valid",
       "schema": "heartbeat.json",
       "description": "Heartbeat with one unfinished task",

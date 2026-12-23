@@ -160,7 +160,9 @@ class ResultView(AgentView):
 class RotateView(AgentView):
     def post(self, request: Request) -> Response:
         agent = self.agent(request)
-        services.rotate_key(agent, protocol.parse_json(request.body))
+        self.require_right_host(agent)
+        signed_by = request.user.public_key  # type: ignore[union-attr]
+        services.rotate_key(agent, signed_by, self.body(request, "rotate-request.json"))
         return Response({"agent_id": str(agent.pk), "server_time_ms": protocol.server_time_ms()})
 
 

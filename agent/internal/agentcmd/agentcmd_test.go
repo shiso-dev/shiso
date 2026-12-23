@@ -2,6 +2,7 @@ package agentcmd
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -40,10 +41,16 @@ type stub struct {
 	st           *signingtest.State
 	url          string
 	tokenUsed    bool
-	paths        []string // every request path, in order
-	verdicts     []string // the verifier's verdict for each
-	rotateStatus int      // when set, answer a rotation with this status ...
-	rotateApply  bool     // ... and apply it anyway (a lost response)
+	paths        []string            // every request path, in order
+	verdicts     []string            // the verifier's verdict for each
+	rotateStatus int                 // when set, answer a rotation with this status ...
+	rotateApply  bool                // ... and apply it anyway (a lost response)
+	rotateCode   string              // the error code of rotateStatus; "" is internal_error
+	bare         bool                // answer rotateStatus as a proxy does, without the contract's error body
+	noProof      bool                // an older platform: it knows no `proof` and refuses the body
+	rotations    []map[string]string // the body of every accepted-for-reading rotation request
+	bodies       [][]byte            // every request body
+	onRotate     func()              // runs when a rotation request arrives, before it is judged
 	heartbeat    func() (int, string)
 	tasks        [][]byte          // served by tasks/next, oldest first
 	results      []string          // "<task id>/<state>" of every result post
@@ -69,7 +76,8 @@ func reply(w http.ResponseWriter, status int, v any) {
 }
 
 func apiError(w http.ResponseWriter, status int, code string) {
-	reply(w, status, map[string]any{"error": map[string]any{"code": code, "message": "test"}})
+	// With the server's time, as the platform sends it, a client whose clock ran ahead corrects itself.
+	reply(w, status, map[string]any{"error": map[string]any{"code": code, "message": "test", "server_time_ms": time.Now().UnixMilli()}})
 }
 
 func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
@@ -89,6 +97,7 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 	s.st.KeyFromBody = r.URL.Path == "/agent/v1/enroll"
 	verdict := signingtest.Verify(signingtest.Request{Method: r.Method, Target: r.URL.RequestURI(), Header: r.Header, Body: body}, s.st)
 	s.paths, s.verdicts = append(s.paths, r.URL.Path), append(s.verdicts, verdict)
+	s.bodies = append(s.bodies, body)
 	if verdict != "" {
 		apiError(w, 401, verdict)
 		return
@@ -115,11 +124,28 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, 200, now)
 	case "/agent/v1/keys/rotate":
+		s.rotations = append(s.rotations, doc)
+		if s.onRotate != nil {
+			s.onRotate()
+		}
+		if s.noProof {
+			if len(doc) != 1 {
+				apiError(w, 400, "schema_invalid")
+				return
+			}
+		} else if !provesTheNewKey(doc, s.st.Keys[agentID]) {
+			apiError(w, 400, "bad_request")
+			return
+		}
 		if s.rotateStatus == 0 || s.rotateApply {
 			s.st.Keys[agentID] = doc["new_public_key"]
 		}
+		if s.rotateStatus != 0 && s.bare {
+			http.Error(w, "refused by a proxy", s.rotateStatus)
+			return
+		}
 		if s.rotateStatus != 0 {
-			apiError(w, s.rotateStatus, "internal_error")
+			apiError(w, s.rotateStatus, cmp.Or(s.rotateCode, "internal_error"))
 			return
 		}
 		now["agent_id"] = agentID
@@ -145,6 +171,14 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		apiError(w, 404, "bad_request")
 	}
+}
+
+// provesTheNewKey is the platform's check of section 6.5, written from the text.
+func provesTheNewKey(doc map[string]string, old string) bool {
+	pub, _ := base64.StdEncoding.DecodeString(doc["new_public_key"])
+	proof, _ := base64.StdEncoding.DecodeString(doc["proof"])
+	text := "shiso-agent-key-rotation-v1\n" + agentID + "\n" + old + "\n" + doc["new_public_key"]
+	return len(doc) == 2 && doc["new_public_key"] != old && len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, []byte(text), proof)
 }
 
 func (s *stub) platformKey() string {
@@ -448,7 +482,7 @@ func TestRotateKeyRecoversAfterALostResponse(t *testing.T) {
 	}
 }
 
-func TestRotateKeyDiscardsAPendingKeyThatNeverReachedThePlatform(t *testing.T) {
+func TestRotateKeyFinishesARotationThatNeverReachedThePlatform(t *testing.T) {
 	b := newBox(t)
 	b.enroll()
 	old := b.key()
@@ -461,7 +495,7 @@ func TestRotateKeyDiscardsAPendingKeyThatNeverReachedThePlatform(t *testing.T) {
 		t.Fatal(err)
 	}
 	if old.Equal(b.key()) || b.stub.platformKey() != state.PublicKey(b.key()) {
-		t.Fatal("the second run must complete a fresh rotation")
+		t.Fatal("the second run must complete the rotation")
 	}
 }
 

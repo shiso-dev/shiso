@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any
 
 from django.db import models
+from django.utils import timezone
 
 from fleet.agents.models.host import Host
 
@@ -17,6 +18,10 @@ class Agent(models.Model):
     protocol_min = models.PositiveIntegerField()
     protocol_max = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+    key_set_at = models.DateTimeField(default=timezone.now)  # enrolment, or the latest renewal
+    previous_public_key = models.CharField(max_length=44, blank=True, default="")
+    # A request signed by `previous_public_key` arrived: a copy of the key, or of the server.
+    replaced_key_used_at = models.DateTimeField(null=True, blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)  # any authenticated request
     clock_skew_ms = models.BigIntegerField(default=0)  # server minus agent clock, last heartbeat
     wrong_host = models.BooleanField(default=False)  # last heartbeat carried another machine id

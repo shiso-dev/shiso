@@ -28,7 +28,13 @@ from base.view_engine.looks import look
 from fleet.agents import action_checks
 from fleet.agents.access import may_add_servers
 from fleet.agents.models import Agent, EnrollmentToken, Host
-from fleet.agents.protocol import ProtocolError, unauthorized, valid_public_key
+from fleet.agents.protocol import (
+    ProtocolError,
+    key_rotation_message,
+    unauthorized,
+    valid_public_key,
+    verifies,
+)
 from fleet.agents.release_keys import release_key_file_text
 from fleet.agents.release_keys import release_key_text as release_key_text  # the one parse rule
 
@@ -309,29 +315,54 @@ def _spend_token(body: dict[str, Any]) -> Agent:
     return agent
 
 
-def rotate_key(agent: Agent, body: Any) -> None:
-    """Replace the agent's key (section 6.5); the old key verifies nothing afterwards."""
-    if not (
-        isinstance(body, dict)
-        and set(body) == {"new_public_key"}
-        and valid_public_key(body["new_public_key"])
-    ):
-        raise ProtocolError("schema_invalid", "The body must be exactly {new_public_key}.")
+def rotate_key(agent: Agent, signed_by: str, body: dict[str, Any]) -> None:
+    """Replace the agent's key (section 6.5); the old key verifies nothing afterwards. `body`
+    passed the rotate schema, and `signed_by` is the public key that signed the request."""
     new_key = body["new_public_key"]
+    if not valid_public_key(new_key):
+        raise ProtocolError("schema_invalid", "The body has no valid new_public_key.")
     with transaction.atomic():
         current = Agent.objects.select_for_update().get(pk=agent.pk)
         if current.revoked_at is not None:
             raise unauthorized("agent_revoked", "This agent has been revoked.")
+        if current.public_key != signed_by:  # another renewal came first
+            raise unauthorized("invalid_signature", "The signature does not verify.")
         if new_key == current.public_key:
             raise ProtocolError("bad_request", "The new key must differ from the current one.")
+        # Never `invalid_signature`: that code tells the agent to try another key.
+        message = key_rotation_message(str(agent.pk), current.public_key, new_key)
+        if not verifies(new_key, body["proof"], message):
+            raise ProtocolError("bad_request", "The proof does not verify with the new key.")
         try:
             with transaction.atomic():
-                Agent.objects.filter(pk=agent.pk).update(public_key=new_key)
+                Agent.objects.filter(pk=agent.pk).update(
+                    public_key=new_key,
+                    key_set_at=timezone.now(),
+                    previous_public_key=current.public_key,
+                    replaced_key_used_at=None,
+                )
         except IntegrityError:
             raise ProtocolError("bad_request", "This public key is already in use.") from None
         audit.record(
             None,
             "agent.key_rotated",
+            agent,
+            detail={"host_id": agent.host_id, "agent_id": str(agent.pk)},
+        )
+
+
+@transaction.atomic
+def record_replaced_key(agent: Agent) -> None:
+    """The key that the latest renewal replaced signed a request: one audit row for each renewal,
+    and the time on the server's page. The agent is not stopped, because an old copy of a server
+    could then disconnect the one that works."""
+    noted = Agent.objects.filter(
+        pk=agent.pk, public_key=agent.public_key, replaced_key_used_at=None
+    ).update(replaced_key_used_at=timezone.now())
+    if noted:
+        audit.record(
+            None,
+            "agent.replaced_key_used",
             agent,
             detail={"host_id": agent.host_id, "agent_id": str(agent.pk)},
         )

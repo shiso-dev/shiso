@@ -12280,6 +12280,18 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "agent_key_since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "replaced_key_used": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "card_status": {
                         "type": "array",
                         "items": {
@@ -12523,6 +12535,7 @@
                 "required": [
                     "actions",
                     "agent",
+                    "agent_key_since",
                     "agent_version",
                     "can_view_logs",
                     "card_status",
@@ -12539,6 +12552,7 @@
                     "machine_id",
                     "name",
                     "place",
+                    "replaced_key_used",
                     "resource_count",
                     "revoked_at",
                     "scanned",

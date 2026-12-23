@@ -13,6 +13,7 @@ secret it prints is the enrolment token, which the caller keeps in a shell varia
     status HOST             "<state> <machine_id> <agent status> <agent id>"
     revoke HOST             revoke through POST /api/v1/hosts/<id>/revoke
     audit HOST              the host's audit actions, oldest first
+    old-key HOST            put the agent's previous key back, as a restored backup does
     agent HOST              "version=.. protocol=.. last_seen_seconds_ago=.."  (A7)
     issue HOST TYPE [K=V..] issue a task to the host's agent under its own lease: "<task id>"  (A7)
     task ID                 "<state> <status> <agent_version of the output or ->"  (A7)
@@ -120,6 +121,14 @@ def audit(api: APIClient, args: list[str]) -> None:
     ).order_by("pk")
     for event in events:
         print(event.action, event.outcome)
+
+
+def old_key(api: APIClient, args: list[str]) -> None:
+    agent = Agent.objects.get(host_id=int(args[0]), revoked_at__isnull=True)
+    Agent.objects.filter(pk=agent.pk).update(
+        public_key=agent.previous_public_key, previous_public_key=""
+    )
+    print(agent.public_key)
 
 
 def agent_line(api: APIClient, args: list[str]) -> None:
@@ -253,6 +262,7 @@ COMMANDS = {
     "status": status,
     "revoke": revoke,
     "audit": audit,
+    "old-key": old_key,
     "agent": agent_line,
     "issue": issue,
     "task": task_line,

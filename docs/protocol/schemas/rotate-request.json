@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:agent-v1:rotate-request",
+  "title": "Key rotation (agent to platform, body of POST /agent/v1/keys/rotate)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["new_public_key", "proof"],
+  "properties": {
+    "new_public_key": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"},
+    "proof": {"type": "string", "pattern": "^[A-Za-z0-9+/]{86}==$"}
+  }
+}

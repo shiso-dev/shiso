@@ -24,7 +24,7 @@ from discovery.tests.m02_world import world as world  # noqa: PLC0414
 pytestmark = pytest.mark.django_db
 FILE = Path(__file__).parents[2] / "base/tests/data/inherit_snapshot.json"
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-TIMES = re.compile(r"(_at|last_seen|first_seen|expires|created|modified)$")
+TIMES = re.compile(r"(_at|key_since|last_seen|first_seen|expires|created|modified)$")
 
 
 def people(w: World) -> dict[str, User]:

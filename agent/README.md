@@ -10,7 +10,7 @@ shiso-agent version
 SHISO_ENROLL_TOKEN=... shiso-agent enroll --url https://shiso.example.com   # key pair, machine ID, POST /agent/v1/enroll
 # or: printf '%s\n' "$TOKEN" | shiso-agent enroll --url https://shiso.example.com --token-stdin
 shiso-agent run                                                 # heartbeat every ~30 s, tasks/next every 3-5 s
-shiso-agent rotate-key                                          # new key, signed by the old one
+shiso-agent rotate-key                                          # new key now; the agent does this once a year
 shiso-agent apply-update                                        # root only: apply a staged release (run by shiso-agent-update.service)
 ```
 
@@ -34,7 +34,7 @@ The enrolment token is never an argument: `--token` is refused, because a comman
 
 Exit codes of `run`: `0` stopped by SIGTERM; `1` failure (systemd restarts it); `3` the platform revoked this agent (`agent_revoked`); `4` wrong host (the machine ID differs from the enrolled one, found at start-up or reported by the platform). 3 and 4 are in the unit's `RestartPreventExitStatus=`, so a revoked or copied agent stays stopped.
 
-`rotate-key` writes the new key to `agent.key.pending` (0600) before asking the platform, and replaces `agent.key` (one rename) only after a signed request with the new key succeeded. Run it again after an interruption: it finds the pending key and settles which key the platform holds. A running agent that sees `invalid_signature` re-reads `agent.key` and carries on with the new key.
+`rotate-key` writes the new key to `agent.key.pending` (0600) and sends the platform its public half with a proof signed by the new key. The new key replaces `agent.key` after a signed request with it succeeded, and the old one stays as `agent.key.previous` until the next renewal. The running agent does the same when the key is 365 days old or an earlier renewal is unfinished. After `invalid_signature` it tries the other two files, so an interrupted renewal and a platform restored from a backup need no person (`internal/agentcmd/keys.go`; protocol section 6.5).
 
 Layout: `internal/helper` (the helper server and its client, A6), `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler).
 

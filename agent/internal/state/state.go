@@ -21,6 +21,9 @@ import (
 // SystemMachineID is where the operating system keeps the machine ID.
 const SystemMachineID = "/etc/machine-id"
 
+// ErrMalformedKey: the key file is empty, cut off or not a key at all.
+var ErrMalformedKey = errors.New("not a Base64 Ed25519 seed")
+
 var machineIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // LoadKey reads the key file and refuses one that anyone but the owner can access.
@@ -40,7 +43,7 @@ func LoadKey(path string) (ed25519.PrivateKey, error) {
 	}
 	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(text)))
 	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, fmt.Errorf("%s is not a Base64 Ed25519 seed", path)
+		return nil, fmt.Errorf("%s: %w", path, ErrMalformedKey)
 	}
 	return ed25519.NewKeyFromSeed(seed), nil
 }
@@ -59,6 +62,7 @@ func LoadOrCreateKey(path string) (key ed25519.PrivateKey, created bool, err err
 }
 
 // CreateKey generates a key and writes it to a file that must not exist yet (mode 0600).
+// When it returns, the file survives a power loss.
 func CreateKey(path string) (ed25519.PrivateKey, error) {
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -76,11 +80,28 @@ func CreateKey(path string) (ed25519.PrivateKey, error) {
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
+	if werr == nil {
+		werr = SyncDir(filepath.Dir(path))
+	}
 	if werr != nil {
 		os.Remove(path) // never leave a half-written key behind
 		return nil, werr
 	}
 	return key, nil
+}
+
+// SyncDir writes a folder's entries to disk, so that a file just created or renamed in it is still
+// there after a power loss. Windows, where only tests run, cannot sync a folder.
+func SyncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 // PublicKey is the raw 32-byte public key as standard padded Base64 (44 characters).

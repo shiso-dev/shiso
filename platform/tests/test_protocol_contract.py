@@ -20,6 +20,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from fleet.agents.protocol import key_rotation_message, verifies
+
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = ROOT / "docs" / "protocol"
 SCHEMAS = {p.name: json.loads(p.read_text("utf-8")) for p in (PROTOCOL / "schemas").glob("*.json")}
@@ -220,6 +222,20 @@ def test_signing_vectors_are_reproducible_from_the_test_keys(case):
     # tampered cases keep the original signature; only the request changed after signing
     sent = case["request"]["headers"].get("Signature", f"sig1=:{case['expected']['signature']}:")
     assert sent == f"sig1=:{case['expected']['signature']}:"
+
+
+def test_the_key_rotation_vector_is_what_the_platform_checks():
+    case = SIGNING["key_rotation"]
+    old, new = (SIGNING["keys"][case[name]] for name in ("old_key", "new_key"))
+    message = key_rotation_message(
+        case["agent_id"], old["public_key_base64"], new["public_key_base64"]
+    )
+    assert message.decode() == case["message"]
+    seed = bytes.fromhex(new["test_only_seed_hex"])
+    proof = Ed25519PrivateKey.from_private_bytes(seed).sign(message)
+    assert base64.b64encode(proof).decode() == case["proof"]
+    assert verifies(new["public_key_base64"], case["proof"], message)
+    assert not verifies(old["public_key_base64"], case["proof"], message)
 
 
 def test_vectors_cover_the_required_cases():

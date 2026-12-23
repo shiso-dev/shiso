@@ -23,6 +23,10 @@
    "old_agent_id",
    "old_machine_id"
   ],
+  "agent.replaced_key_used": [
+   "agent_id",
+   "host_id"
+  ],
   "agent_task.needs_attention": [
    "agent_id",
    "reason"
@@ -1084,6 +1088,7 @@
       }
      },
      "agent": null,
+     "agent_key_since": "<time>",
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [
@@ -1143,6 +1148,7 @@
      "name": "alpha-TAG-host",
      "place": "",
      "provider": "",
+     "replaced_key_used": null,
      "resource_count": 3,
      "revoked_at": "<time>",
      "scanned": true,
@@ -1173,6 +1179,7 @@
       }
      },
      "agent": null,
+     "agent_key_since": "<time>",
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [
@@ -1232,6 +1239,7 @@
      "name": "zzbravo-TAG-host",
      "place": "",
      "provider": "",
+     "replaced_key_used": null,
      "resource_count": 2,
      "revoked_at": "<time>",
      "scanned": true,
@@ -1279,6 +1287,7 @@
         }
        },
        "agent": null,
+       "agent_key_since": "<time>",
        "agent_version": "",
        "can_view_logs": true,
        "card_status": [
@@ -1338,6 +1347,7 @@
        "name": "alpha-TAG-host",
        "place": "",
        "provider": "",
+       "replaced_key_used": null,
        "resource_count": 3,
        "revoked_at": "<time>",
        "scanned": true,
@@ -1362,6 +1372,7 @@
         }
        },
        "agent": null,
+       "agent_key_since": "<time>",
        "agent_version": "",
        "can_view_logs": true,
        "card_status": [
@@ -1421,6 +1432,7 @@
        "name": "zzbravo-TAG-host",
        "place": "",
        "provider": "",
+       "replaced_key_used": null,
        "resource_count": 2,
        "revoked_at": "<time>",
        "scanned": true,

@@ -184,6 +184,19 @@ def compact(obj) -> str:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
 
 
+def key_rotation(agent_id: str, old_seed: bytes, new_seed: bytes) -> dict:
+    """Section 6.5: what the new key signs, and its signature."""
+    old, new = public_key_b64(old_seed), public_key_b64(new_seed)
+    message = "\n".join(["shiso-agent-key-rotation-v1", agent_id, old, new])
+    return {
+        "agent_id": agent_id,
+        "old_key": "agent-a",
+        "new_key": "agent-b",
+        "message": message,
+        "proof": sign(new_seed, message),
+    }
+
+
 def signing_vectors() -> dict:
     a = KEYS["agent-a"]["agent_id"]
     hb = compact(
@@ -206,7 +219,8 @@ def signing_vectors() -> dict:
         }
     )
     new_pub = public_key_b64(KEYS["agent-b"]["seed"])
-    rotate = compact({"new_public_key": new_pub})
+    rotation = key_rotation(a, KEYS["agent-a"]["seed"], KEYS["agent-b"]["seed"])
+    rotate = compact({"new_public_key": new_pub, "proof": rotation["proof"]})
     enroll = compact(
         {
             "token": "A" * 43,
@@ -443,6 +457,7 @@ def signing_vectors() -> dict:
             }
             for name, k in KEYS.items()
         },
+        "key_rotation": rotation,
         "cases": cases,
     }
 
@@ -673,6 +688,12 @@ def discovery_cases() -> list:
 def document_vectors() -> dict:
     env, res, e = "task-envelope.json", "task-result.json", envelope
     unicode_args = {"name": "café 日本語 \U0001f600", "z": [1, {"b": 2, "a": 1}]}
+    rotate = {
+        "new_public_key": public_key_b64(KEYS["agent-b"]["seed"]),
+        "proof": key_rotation(
+            KEYS["agent-a"]["agent_id"], KEYS["agent-a"]["seed"], KEYS["agent-b"]["seed"]
+        )["proof"],
+    }
     enroll = {
         "token": "B" * 43,
         "public_key": public_key_b64(KEYS["agent-a"]["seed"]),
@@ -897,6 +918,21 @@ def document_vectors() -> dict:
             {**enroll, "machine_id": "ABCDEF"},
             "machine_id is 32 lowercase hex",
             err("pattern", "/machine_id"),
+        ),
+        doc_case("rotate-valid", "rotate-request.json", rotate, "Key rotation request"),
+        doc_case(
+            "rotate-without-proof",
+            "rotate-request.json",
+            drop(rotate, "proof"),
+            "The proof by the new key is required",
+            err("required", "", "proof"),
+        ),
+        doc_case(
+            "rotate-unknown-field",
+            "rotate-request.json",
+            {**rotate, "x": 1},
+            "Unknown fields are refused",
+            err("additionalProperties", "", "x"),
         ),
         doc_case("heartbeat-valid", "heartbeat.json", hb, "Heartbeat with one unfinished task"),
         doc_case(

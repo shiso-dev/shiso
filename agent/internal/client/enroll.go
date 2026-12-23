@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+
+	"github.com/shiso-dev/shiso/agent/internal/signing"
+	"github.com/shiso-dev/shiso/agent/internal/state"
 )
 
 const (
@@ -51,10 +54,12 @@ func (c *Client) Enroll(ctx context.Context, token string) (string, error) {
 	return er.AgentID, nil
 }
 
-// RotateKey asks the platform to replace this client's key with newPublicKey (section 6.5). The
-// request is signed by the current key; afterwards the current key is refused.
-func (c *Client) RotateKey(ctx context.Context, newPublicKey string) error {
-	body, _ := json.Marshal(map[string]string{"new_public_key": newPublicKey})
+// RotateKey asks the platform to replace this client's key with newKey (section 6.5). The request is
+// signed by the current key and carries a proof by the new one; afterwards the current key is refused.
+func (c *Client) RotateKey(ctx context.Context, newKey ed25519.PrivateKey) error {
+	newPublic := state.PublicKey(newKey)
+	message := signing.RotationMessage(c.AgentID, state.PublicKey(c.Key), newPublic)
+	body, _ := json.Marshal(map[string]string{"new_public_key": newPublic, "proof": signing.RotationProof(newKey, message)})
 	_, err := c.call(ctx, "POST", rotatePath, body)
 	return err
 }

@@ -85,9 +85,9 @@ type Options struct {
 	Samples Samples
 	// OnHeartbeat runs after each successful heartbeat of the main loop.
 	OnHeartbeat func()
-	// ReloadKey is asked for the key now on disk after invalid_signature: another process (the
-	// rotate-key command) may have replaced it. A different key is adopted and the request retried.
-	ReloadKey func() ed25519.PrivateKey
+	// ReloadKey is asked for another key after invalid_signature: the key was replaced, or a renewal
+	// ended without its answer. A different key is adopted and the request retried.
+	ReloadKey func(ctx context.Context, refused ed25519.PrivateKey) ed25519.PrivateKey
 }
 
 // Samples is what the heartbeat needs from the sampler (package sample).
@@ -227,12 +227,12 @@ func (c *Client) call(ctx context.Context, method, target string, body []byte) (
 		c.Log.Warn("clock outside the platform window; corrected from server_time_ms", "skew_ms", c.skewMs.Load())
 	case ae.Code == "replayed_nonce":
 	case ae.Code == "invalid_signature" && c.ReloadKey != nil:
-		k := c.ReloadKey()
+		k := c.ReloadKey(ctx, c.Key)
 		if k == nil || k.Equal(c.Key) {
 			return r, err
 		}
 		c.Key = k
-		c.Log.Info("the key file changed (key rotation); using the new key")
+		c.Log.Info("the key file changed (key rotation); using the key the platform holds")
 	case ae.Code == "unsupported_protocol" && ae.Supported != nil:
 		v := min(c.Protocol.Max, ae.Supported.Max)
 		if v < max(c.Protocol.Min, ae.Supported.Min) || v == c.version {

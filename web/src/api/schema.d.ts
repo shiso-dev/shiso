@@ -2455,6 +2455,10 @@ export interface components {
             /** Format: date-time */
             readonly last_heartbeat: string | null;
             readonly agent_version: string;
+            /** Format: date-time */
+            readonly agent_key_since: string | null;
+            /** Format: date-time */
+            readonly replaced_key_used: string | null;
             readonly card_status: string[];
             readonly state_label: string;
             readonly place: string;

@@ -2,6 +2,7 @@ package signing_test
 
 import (
 	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -48,6 +49,13 @@ type vectors struct {
 		Verdict string `json:"verdict"`
 		Error   string `json:"error"`
 	} `json:"cases"`
+	KeyRotation struct {
+		AgentID string `json:"agent_id"`
+		OldKey  string `json:"old_key"`
+		NewKey  string `json:"new_key"`
+		Message string `json:"message"`
+		Proof   string `json:"proof"`
+	} `json:"key_rotation"`
 }
 
 func load(t *testing.T) vectors {
@@ -61,6 +69,23 @@ func load(t *testing.T) vectors {
 		t.Fatal(err)
 	}
 	return v
+}
+
+func TestTheKeyRotationVector(t *testing.T) {
+	v := load(t)
+	r := v.KeyRotation
+	keys := map[string]ed25519.PrivateKey{}
+	for _, name := range []string{r.OldKey, r.NewKey} {
+		seed, _ := hex.DecodeString(v.Keys[name].Seed)
+		keys[name] = ed25519.NewKeyFromSeed(seed)
+	}
+	public := func(name string) string {
+		return base64.StdEncoding.EncodeToString(keys[name].Public().(ed25519.PublicKey))
+	}
+	message := signing.RotationMessage(r.AgentID, public(r.OldKey), public(r.NewKey))
+	if message != r.Message || signing.RotationProof(keys[r.NewKey], message) != r.Proof || r.Proof == "" {
+		t.Fatalf("message %q, proof %q", message, signing.RotationProof(keys[r.NewKey], message))
+	}
 }
 
 func TestVectors(t *testing.T) {

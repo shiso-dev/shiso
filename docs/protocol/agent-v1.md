@@ -159,6 +159,8 @@ Rules that follow:
 
 The key ID is the agent ID (a UUID the platform returns from enrolment). One agent has exactly one active public key. After a rotation the old key no longer verifies, so a request signed by it fails with `invalid_signature`.
 
+A public key has one spelling: the standard Base64 of the canonical 32 bytes, with the unused bits of the last character zero. The platform refuses any other spelling, and the keys of small order (a signature "by" one of them needs no private key), at enrolment and at rotation: `400 schema_invalid`.
+
 ## 5. Canonical JSON (for `args_sha256`)
 
 `args_sha256` is the lowercase hex SHA-256 of the **canonical JSON** of the `args` object. Canonical JSON is **not** RFC 8785 (JCS). Rules:
@@ -269,11 +271,28 @@ Rules:
 
 ### 6.5 `POST /agent/v1/keys/rotate`
 
-Signed by the **current** key. Request body: `{"new_public_key": "<public key>"}` (strict: that one field). Response `200`: `{"agent_id": "...", "server_time_ms": 1792584000123}`.
+Signed by the **current** key. Request body ([rotate-request.json](schemas/rotate-request.json), strict): `{"new_public_key": "<public key>", "proof": "<signature>"}`. Response `200`: `{"agent_id": "...", "server_time_ms": 1792584000123}`.
+
+`proof` is the standard Base64 of the Ed25519 signature **by the new key** over these four lines, joined by single line feeds, with none at the end (test vector: `key_rotation` in [signing.json](vectors/signing.json)):
+
+```
+shiso-agent-key-rotation-v1
+<agent ID>
+<current public key>
+<new public key>
+```
+
+The request signature proves the current key, and `proof` proves the new one. It names the agent and both keys, so it fits no other rotation. It needs no nonce of its own: it is useless without a fresh request signed by the current key.
+
+After section 4.4 the platform checks, in this order: the right host (`403 wrong_host`), the schema and both spellings (`400 schema_invalid`); then, with the agent locked: not revoked (`401 agent_revoked`), the key that signed this request is still the current one (`401 invalid_signature`), the new key differs from it, `proof` verifies, and no other active agent uses the new key (`400 bad_request` for each). A bad proof is never `invalid_signature`, because that code makes the agent try another key.
 
 - The new key becomes the only active key at once; the old key is refused afterwards (`invalid_signature`). The platform audits the rotation.
-- The agent MUST write the new private key to disk as `pending` before sending, and delete the old one only after it has made a successful signed request with the new key. If the response is lost, the agent next tries its current key; on `invalid_signature` it retries with the pending key. If neither works, the host must be re-enrolled with a fresh token.
-- v1 does not require the new key to sign the request (no second proof of possession). A rotation to a key the agent does not hold locks the agent out; it is recoverable only by re-enrolment. A second signature by the new key is a candidate for a later version.
+- **When.** The agent rotates its key when the key is 365 days old, and when an earlier rotation is unfinished. It looks at start and once a day, but not in probation after an update. A key past that age still works until it is replaced.
+- **Files.** The agent MUST write the new private key to disk as `pending` before sending, and make it the current key only after a signed request with it succeeded. The replaced key stays on disk as `previous` until the next rotation.
+- **An answer that did not arrive.** The agent keeps `pending` and sends the same key again, never another one: the platform may hold it already, or take it later. It deletes `pending` only after a `400` with an error code of this protocol.
+- **After `invalid_signature`** to any request the agent tries `pending`, and if the platform accepts it, that key becomes the current one. Else it tries `previous`: the platform accepts that one only when it was restored from a backup made before the rotation, and the agent then rotates to its current key again. If no key is accepted, the host must be re-enrolled with a fresh token.
+- **A replaced key used again.** A request that the key before the current one signed, more than 10 minutes after the rotation, is refused like any other. The platform also writes one audit row for each rotation and shows the time on the server's page.
+- **Older versions.** An agent that sends no `proof` gets `400 schema_invalid`, keeps its key and goes on working. An older platform answers a rotation with `proof` the same way, with the same result. An agent never falls back to a rotation without `proof`.
 
 ## 7. Task envelope and result
 
@@ -306,7 +325,7 @@ Section 6.4 lists the fields. The state-dependent rules (which of `output` and `
 
 - **Machine ID.** Contents of `/etc/machine-id` (trimmed, 32 lowercase hex). If the file is missing or not 32 hex characters, the agent generates 32 random hex characters from a cryptographic source at enrolment and stores them in its state directory (`machine-id`).
 - Recorded at enrolment on both sides. The agent MUST compare the machine ID it reads now with the stored one at start-up and before it starts each task. A difference means the state directory was copied to another host (or the host was cloned): the agent refuses to run, logs `wrong_host`, keeps its journal untouched and exits non-zero.
-- The platform compares the `machine_id` in each heartbeat with the enrolled one. On a mismatch it answers `403 wrong_host`, flags the agent, and answers `403 wrong_host` to `tasks/next` and result posts from that agent until a heartbeat arrives with the right machine ID.
+- The platform compares the `machine_id` in each heartbeat with the enrolled one. On a mismatch it answers `403 wrong_host`, flags the agent, and answers `403 wrong_host` to `tasks/next`, result posts and `keys/rotate` from that agent until a heartbeat arrives with the right machine ID.
 - Limits: the machine ID is self-reported, so it guards against accidents (a cloned VM, a copied directory), not against an attacker who holds the key; the key is the credential.
 - Tasks are bound to the agent ID: by the platform on delivery and result acceptance, and by the agent, which rejects an envelope whose `agent_id` is not its own (`wrong_agent`) before journalling it. This binds a task to an agent identity (a key), the machine ID binds that agent to its host; together they stop a task meant for one host from running on another.
 
@@ -338,7 +357,7 @@ Every non-2xx response under `/agent/v1/` has the body ([error.json](schemas/err
 | `invalid_signature_input` | 401 | Step 3 | Same |
 | `unknown_key` | 401 | Step 4 | Backoff 60 s; if repeated, log "re-enrol required" |
 | `timestamp_out_of_window` | 401 | Step 5 | Set skew from `server_time_ms`, retry once with a **new nonce**; otherwise backoff |
-| `invalid_signature` | 401 | Step 6 | Try the pending key after a rotation (6.5); else backoff 60 s |
+| `invalid_signature` | 401 | Step 6 | Try the other keys on disk (6.5); if none is accepted, backoff 60 s |
 | `content_digest_mismatch` | 401 | Step 7 | Programming error or a proxy altering bodies; log |
 | `agent_revoked` | 401 | Step 8 | **Stop polling and executing**, log why, keep the journal, exit non-zero |
 | `replayed_nonce` | 401 | Step 9 | New nonce, retry once |
@@ -468,7 +487,7 @@ The lease sweep (`expire_leases`, D13) makes a partitioned old holder stale: its
 - Per-type argument and output formats beyond Appendix E. The local helper's own wire format is in [../helper.md](../helper.md).
 - How the agent updates itself: [../agent-install.md](../agent-install.md) and decisions 0033 to 0036. It uses only the public `GET /agent/v1/dist/` files and adds no endpoint and no message to this protocol.
 - The installer, binary download and SSH helper.
-- Signed responses, mutual TLS, a second signature in key rotation, signature algorithms other than Ed25519, signature labels other than `sig1`.
+- Signed responses, mutual TLS, signature algorithms other than Ed25519, signature labels other than `sig1`.
 - A reconciliation command from platform to agent. In v1 the platform resolves an `interrupted` task on its own side (operator action).
 - Rate-limit values and nonce-store sizing (platform configuration).
 - Any query parameter on a v1 endpoint.

@@ -327,6 +327,52 @@
         "target_filter": "",
         "type": "field",
         "widget": "text"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "agent_key_since",
+        "help": "",
+        "key": "agent_key_since",
+        "label": "Agent key since",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "replaced_key_used",
+        "help": "A request came with the key this agent used before, so a copy of the key or of the server may be in use.",
+        "key": "replaced_key_used",
+        "label": "Replaced key used",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time",
+        "visible": [
+         "!",
+         [
+          "replaced_key_used",
+          "=",
+          null
+         ]
+        ]
        }
       ],
       "key": "details",
@@ -2884,6 +2930,52 @@
         "target_filter": "",
         "type": "field",
         "widget": "text"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "agent_key_since",
+        "help": "",
+        "key": "agent_key_since",
+        "label": "Agent key since",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "replaced_key_used",
+        "help": "A request came with the key this agent used before, so a copy of the key or of the server may be in use.",
+        "key": "replaced_key_used",
+        "label": "Replaced key used",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time",
+        "visible": [
+         "!",
+         [
+          "replaced_key_used",
+          "=",
+          null
+         ]
+        ]
        }
       ],
       "key": "details",
@@ -5443,6 +5535,52 @@
         "target_filter": "",
         "type": "field",
         "widget": "text"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "agent_key_since",
+        "help": "",
+        "key": "agent_key_since",
+        "label": "Agent key since",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "replaced_key_used",
+        "help": "A request came with the key this agent used before, so a copy of the key or of the server may be in use.",
+        "key": "replaced_key_used",
+        "label": "Replaced key used",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time",
+        "visible": [
+         "!",
+         [
+          "replaced_key_used",
+          "=",
+          null
+         ]
+        ]
        }
       ],
       "key": "details",
@@ -9439,6 +9577,52 @@
         "target_filter": "",
         "type": "field",
         "widget": "text"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "agent_key_since",
+        "help": "",
+        "key": "agent_key_since",
+        "label": "Agent key since",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time"
+       },
+       {
+        "block": false,
+        "context": "",
+        "display_field": "",
+        "field": "replaced_key_used",
+        "help": "A request came with the key this agent used before, so a copy of the key or of the server may be in use.",
+        "key": "replaced_key_used",
+        "label": "Replaced key used",
+        "optional": false,
+        "ordering": "",
+        "phone_priority": 1,
+        "reference_id": "",
+        "route": "",
+        "singular": "",
+        "start": "",
+        "target_filter": "",
+        "type": "field",
+        "widget": "time",
+        "visible": [
+         "!",
+         [
+          "replaced_key_used",
+          "=",
+          null
+         ]
+        ]
        }
       ],
       "key": "details",

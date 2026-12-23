@@ -51,12 +51,12 @@ func TestTheAgentUnitStopTimeoutOutlastsTheShutdownGrace(t *testing.T) {
 	}
 }
 
-// OPS-9: a key older than the age limit (180 days) is rotated by the running agent itself.
+// OPS-9: a key older than the age limit (365 days) is rotated by the running agent itself.
 func TestARunningAgentRotatesAKeyOlderThanTheAgeLimit(t *testing.T) {
 	b := newBox(t)
 	b.enroll()
 	old := b.key()
-	aged := time.Now().Add(-200 * 24 * time.Hour)
+	aged := time.Now().Add(-400 * 24 * time.Hour)
 	if err := os.Chtimes(b.cfg.KeyPath, aged, aged); err != nil {
 		t.Fatal(err)
 	}

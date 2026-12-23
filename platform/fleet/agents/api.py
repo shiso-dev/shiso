@@ -65,6 +65,8 @@ class HostSerializer(ActionSerializer[Host]):
     resource_count = serializers.IntegerField(read_only=True)
     last_heartbeat = serializers.SerializerMethodField()
     agent_version = serializers.SerializerMethodField()
+    agent_key_since = serializers.SerializerMethodField()
+    replaced_key_used = serializers.SerializerMethodField()
     card_status = serializers.SerializerMethodField()
     state_label = serializers.SerializerMethodField()
     place = serializers.SerializerMethodField()
@@ -83,8 +85,8 @@ class HostSerializer(ActionSerializer[Host]):
         fields = [
             "id", "name", "machine_id", "location", "provider", "state", "created_by",
             "created_at", "enrolled_at", "revoked_at", "agent", "client", "client_name",
-            "resource_count", "last_heartbeat", "agent_version", "card_status", "state_label",
-            "place", "actions",
+            "resource_count", "last_heartbeat", "agent_version", "agent_key_since",
+            "replaced_key_used", "card_status", "state_label", "place", "actions",
         ]  # fmt: skip
         read_only_fields = [name for name in fields if name not in EDITABLE]
 
@@ -119,9 +121,20 @@ class HostSerializer(ActionSerializer[Host]):
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_last_heartbeat(self, host: Host) -> str | None:
-        agent = latest_agent(host)
-        seen = agent.last_seen if agent else None
-        return serializers.DateTimeField().to_representation(seen) if seen else None
+        return self._agent_time(host, "last_seen")
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_agent_key_since(self, host: Host) -> str | None:
+        return self._agent_time(host, "key_set_at")
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_replaced_key_used(self, host: Host) -> str | None:
+        return self._agent_time(host, "replaced_key_used_at")
+
+    @staticmethod
+    def _agent_time(host: Host, field: str) -> str | None:
+        time = getattr(latest_agent(host), field, None)
+        return serializers.DateTimeField().to_representation(time) if time else None
 
     def get_agent_version(self, host: Host) -> str:
         agent = latest_agent(host)

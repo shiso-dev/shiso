@@ -22,6 +22,13 @@
       "public_key_base64": "dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ="
     }
   },
+  "key_rotation": {
+    "agent_id": "00000000-0000-4000-8000-00000000000a",
+    "old_key": "agent-a",
+    "new_key": "agent-b",
+    "message": "shiso-agent-key-rotation-v1\n00000000-0000-4000-8000-00000000000a\nTLWr9q15+/WrvMr8wmnYXNJlHtS4hbWGnyQa7fCluik=\ndCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ=",
+    "proof": "gcgO9QBgQzFj/THwaiuBZMsVObEzP1qkUPXqtI+2T2spinqVPoqrtoPADkjeaHoQJHcUAojtTzXmqtXqmkV+CQ=="
+  },
   "cases": [
     {
       "id": "get-no-body",
@@ -237,17 +244,17 @@
         "method": "POST",
         "target": "/agent/v1/keys/rotate",
         "headers": {
-          "Content-Digest": "sha-256=:vr2HIjYgGqIGxTbkCrWKby8ceHBa7mh1ygcvrdZ49gw=:",
+          "Content-Digest": "sha-256=:48J0N9EotIyXzeScAY/Bi5/jL7ycAcv+HcjA4C3OOIU=:",
           "Shiso-Agent-Protocol": "1",
           "Content-Type": "application/json",
           "Signature-Input": "sig1=(\"@method\" \"@request-target\" \"content-digest\" \"shiso-agent-protocol\");created=1792584000;keyid=\"00000000-0000-4000-8000-00000000000a\";alg=\"ed25519\";nonce=\"vector-nonce-0006-aaaa\";tag=\"shiso-agent-v1\"",
-          "Signature": "sig1=:hvphcyDrWacMgIjK++p8QmuSi92QZ+Y7hrp15sK7BLFL7LdBgv1W1GJ0oeFJdabRd1H9reS1VU+VV6tjgy/cBg==:"
+          "Signature": "sig1=:Pl2a1jv9ZEQJu0PJISm1XgCYQrblWZwarKGITS00stys2MOIf/oBguYxehINEsnYImVkvvktWLV75NIyDH4DBg==:"
         },
-        "body": "{\"new_public_key\":\"dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ=\"}"
+        "body": "{\"new_public_key\":\"dCK5iHWYBo4yxESKlJrbKQ0PTjW54BsO5fGh5gD+JnQ=\",\"proof\":\"gcgO9QBgQzFj/THwaiuBZMsVObEzP1qkUPXqtI+2T2spinqVPoqrtoPADkjeaHoQJHcUAojtTzXmqtXqmkV+CQ==\"}"
       },
       "expected": {
-        "signature_base": "\"@method\": POST\n\"@request-target\": /agent/v1/keys/rotate\n\"content-digest\": sha-256=:vr2HIjYgGqIGxTbkCrWKby8ceHBa7mh1ygcvrdZ49gw=:\n\"shiso-agent-protocol\": 1\n\"@signature-params\": (\"@method\" \"@request-target\" \"content-digest\" \"shiso-agent-protocol\");created=1792584000;keyid=\"00000000-0000-4000-8000-00000000000a\";alg=\"ed25519\";nonce=\"vector-nonce-0006-aaaa\";tag=\"shiso-agent-v1\"",
-        "signature": "hvphcyDrWacMgIjK++p8QmuSi92QZ+Y7hrp15sK7BLFL7LdBgv1W1GJ0oeFJdabRd1H9reS1VU+VV6tjgy/cBg=="
+        "signature_base": "\"@method\": POST\n\"@request-target\": /agent/v1/keys/rotate\n\"content-digest\": sha-256=:48J0N9EotIyXzeScAY/Bi5/jL7ycAcv+HcjA4C3OOIU=:\n\"shiso-agent-protocol\": 1\n\"@signature-params\": (\"@method\" \"@request-target\" \"content-digest\" \"shiso-agent-protocol\");created=1792584000;keyid=\"00000000-0000-4000-8000-00000000000a\";alg=\"ed25519\";nonce=\"vector-nonce-0006-aaaa\";tag=\"shiso-agent-v1\"",
+        "signature": "Pl2a1jv9ZEQJu0PJISm1XgCYQrblWZwarKGITS00stys2MOIf/oBguYxehINEsnYImVkvvktWLV75NIyDH4DBg=="
       },
       "verifier": {
         "now": 1792584000,

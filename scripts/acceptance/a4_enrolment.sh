@@ -217,6 +217,7 @@ out=$(host ubuntu 'runuser -u shiso-agent -- /usr/local/bin/shiso-agent rotate-k
 note "$(printf '%s\n' "$out" | cut -c1-200)"
 expect "ubuntu: rotate-key exits 0" "$rc" 0
 check "ubuntu: the key file now holds a different key" test "$BEFORE" != "$(host ubuntu 'sha256sum < /var/lib/shiso-agent/agent.key')"
+check "ubuntu: the old key is kept as the previous one" host ubuntu 'cmp -s /tmp/old.key /var/lib/shiso-agent/agent.key.previous'
 check "ubuntu: no pending key is left behind" host ubuntu '! test -e /var/lib/shiso-agent/agent.key.pending'
 expect "ubuntu: the new key file is 0600 and owned by shiso-agent" "$(host ubuntu 'stat -c "%a %U" /var/lib/shiso-agent/agent.key')" "600 shiso-agent"
 out=$(host ubuntu 'timeout 8 runuser -u shiso-agent -- /usr/local/bin/shiso-agent run --config /tmp/old.toml 2>&1 | head -5'); true
@@ -227,6 +228,13 @@ sleep 8
 check "ubuntu: the service is still active and polling with the new key" host ubuntu 'systemctl is-active --quiet shiso-agent; ! journalctl -u shiso-agent --no-pager --since "-6s" | grep -q invalid_signature'
 read -r _ _ agent_status _ < <(status_of "$HID_U")
 expect "ubuntu: the platform sees the agent online" "$agent_status" online
+KEY=$(host ubuntu 'sha256sum < /var/lib/shiso-agent/agent.key')
+admin old-key "$HID_U" >/dev/null
+check "ubuntu: after a restored backup the agent gives SHISO its key again, without a person" wait_for 90 host ubuntu 'journalctl -u shiso-agent --no-pager | grep -q "gone back to the previous agent key"'
+sleep 8
+expect "ubuntu: its key file did not change" "$(host ubuntu 'sha256sum < /var/lib/shiso-agent/agent.key')" "$KEY"
+read -r _ _ agent_status _ < <(status_of "$HID_U")
+expect "ubuntu: and the platform sees it online" "$agent_status" online
 check "ubuntu: the rotation is in the audit trail" grep -q agent.key_rotated <<<"$(admin audit "$HID_U")"
 
 echo
