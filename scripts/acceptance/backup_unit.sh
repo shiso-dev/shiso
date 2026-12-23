@@ -32,6 +32,14 @@ docker build -q --build-arg "BASE_IMAGE=$base" -t "$name-base" deploy/dev/hosts 
 printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql && rm -rf /var/lib/apt/lists/*\n' "$name-base" |
   docker build -q -t "$name" - >/dev/null
 docker run -d --name "$name" --privileged --cpus 2 --memory 2g --tmpfs /run --tmpfs /run/lock --tmpfs /tmp --stop-signal SIGRTMIN+3 "$name" >/dev/null
+# A command that enters while systemd starts can keep it from handing out memory limits, and then the
+# test of the limit means nothing. So wait before the first one, look, and start again if they are missing.
+for try in 1 2 3 4; do
+  sleep 4
+  ! docker exec "$name" grep -qw memory /sys/fs/cgroup/cgroup.subtree_control || break
+  [ "$try" != 4 ] || { echo "FAIL  systemd in the container cannot limit memory"; exit 1; }
+  docker restart "$name" >/dev/null
+done
 for f in shiso-agent shiso-agent-helper host.test old-helper; do
   [ ! -e "$bin/$f" ] || docker cp "$bin/$f" "$name:/usr/local/bin/$f" >/dev/null
 done

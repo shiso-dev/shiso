@@ -621,7 +621,7 @@ func TestHost7TheMemoryLimit(t *testing.T) {
 		t.Errorf("%v", s)
 	}
 	if got := sh(t, "journalctl -u "+unit+" -o cat -n 20 | grep -c 'OOM killer' || true"); got == "0" {
-		t.Error("the kernel did not end it at the limit")
+		t.Error("the kernel did not end it at the limit;", sh(t, "systemctl show "+unit+" -p MemoryMax -p MemorySwapMax -p DropInPaths -p ControlGroup; psql --version; cat /sys/fs/cgroup/cgroup.subtree_control || true"))
 	}
 	if after := sh(t, sum); after != before {
 		t.Errorf("the backup of before was %s and is %s", before, after)

@@ -118,6 +118,24 @@ Those settings set `SHISO_LOAD_ADDONS=none`, which loads only `base` and does no
 
 `lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
 
+## Load tests
+
+`scripts/fleet_load.py` fills a database with the data of a large installation and plays its agents. It is for a machine where nobody works. A seed for 500 servers takes a long time and much disk: start with 25.
+
+The database gets a name that starts with `shiso_load`; `seed` refuses every other name, and a database that already holds servers. From the folder of the checkout:
+
+```bash
+dc="docker compose -f deploy/dev/compose.yaml exec"
+$dc postgres sh -c 'createdb -U "$POSTGRES_USER" -O shiso_migrate shiso_load'
+$dc -e SHISO_PLATFORM_DB=shiso_load postgres sh /docker-entrypoint-initdb.d/02-shiso-roles.sh
+$dc -e SHISO_DB_NAME=shiso_load dev scripts/migrate.sh
+$dc -e SHISO_DB_NAME=shiso_load dev uv run python scripts/fleet_load.py seed --agents 25
+```
+
+`seed` connects as the owner of the schema (`SHISO_MIGRATE_DB_PASSWORD`), because only that role may make partitions for past days. It fills each table back to its retention setting and one day more, which the first prune removes; `--days` makes less. At the end it prints rows and bytes of each table, the tables it left empty with the reason, and the time it took. The data ends at that moment, so make it again right before a session of runs, in a new database: it is never moved forward. The keys of the agents, and the passwords and two-step secrets of the 25 people, are in `/tmp/fleet-load-keys.json` (`SHISO_LOAD_KEYS` names another file), readable by you only. All names are made up, and no address in it exists.
+
+A new table fails `platform/tests/test_fleet_load.py` until the seed fills it, or `EMPTY` in the script says why it stays empty.
+
 ## Versions, changelog and release notes
 
 `pyproject.toml` holds SHISO's version, written exactly as its release tag (`1.0.0-beta.1`, no `v`). The settings read it from there, and every module's version starts with its first two numbers. Until the first release it stays `0.0.0`. Only `uv.lock` uses Python's own spelling (`1.0.0b1`).
