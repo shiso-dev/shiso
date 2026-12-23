@@ -88,7 +88,7 @@ def test_only_administrators_touch_secrets(users):  # noqa: F811
         client = api_as(who)
         assert client.get(LIST).status_code == 403
         assert client.post(LIST, {"name": "x", "value": "y"}, format="json").status_code == 403
-    assert not Secret.objects.exists()
+    assert not Secret.objects.exclude(name__startswith=vault.RESERVED).exists()
 
 
 # (b) rotation ------------------------------------------------------------------------------
@@ -96,6 +96,7 @@ def test_only_administrators_touch_secrets(users):  # noqa: F811
 
 def test_rotating_the_key_keeps_every_secret_readable_and_the_old_key_stops_working(settings):
     old, new = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    Secret.objects.all().delete()  # SHISO's own keys were stored under the key of the settings
     settings.SHISO_KEYS = {**settings.SHISO_KEYS, "vault": [old]}
     for name in ("one", "two", "three"):
         vault.store(None, name, f"value-{name}")

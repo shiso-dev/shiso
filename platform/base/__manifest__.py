@@ -25,6 +25,7 @@
         "modules/security/ir.model.access.csv",
         "audit/security/ir.model.access.csv",
         "vault/security/ir.model.access.csv",
+        "vault/security/vault_secret_security.xml",
         "mail_server/security/ir.model.access.csv",
         "configuration/security/ir.model.access.csv",
         "accounts/security/accounts_user_security.xml",

@@ -8,7 +8,7 @@ A copyable add-on is in [`template/`](template/). It is not on any addons path. 
 
 A module is a folder with a `__manifest__.py`, as in Odoo. The loader (`platform/shiso/modules.py`) reads every manifest at start, before Django loads any app. A manifest is read with `ast.literal_eval` and never run, so it must be a plain dict of literals. A problem stops start with a message that names the module.
 
-- **Core modules** live in `platform/`: `base`, `fleet`, `discovery`, `workflows`. They are always installed (decision 0158).
+- **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`. They are always installed (decision 0158).
 - **Add-ons** are folders in `SHISO_ADDONS_PATH`, a list of folders separated by your OS path separator (`;` on Windows, `:` elsewhere). Empty by default. The loader reads `*/__manifest__.py` in each folder and puts the folder on `sys.path`.
 - Differs from Odoo: loading does not depend on install state yet. Every add-on found on the path loads. The Modules screen (administrators, Settings) lists every module found. Install, Disable and Delete there only record the wanted state and show the plan; the step that applies it is not built (coming in MOD5). Section 11 says what the screen shows about your module.
 - `depends` lists module names. Modules start in dependency order. A missing dependency, a cycle, or the same module name found twice stops start.

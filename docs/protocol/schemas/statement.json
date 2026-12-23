@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiso:statement-v1",
+  "title": "Signed statement (one order for one environment, signed by SHISO, checked on the server)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version", "kind", "number", "agent_id", "machine_id", "environment", "environment_kind", "service",
+    "authority", "approved_by", "operation_id", "plan_digest", "expires_at", "deploy"
+  ],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "kind": {"type": "string", "enum": ["deploy"]},
+    "number": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "agent_id": {"$ref": "#/$defs/uuid"},
+    "machine_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "environment": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "environment_kind": {"type": "string", "enum": ["production", "staging", "development"]},
+    "service": {
+      "type": "string",
+      "pattern": "^(systemd:[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.service|docker:[A-Za-z0-9][A-Za-z0-9_.-]{0,199})$"
+    },
+    "authority": {"type": "string", "enum": ["rule", "person", "person_with_code"]},
+    "approved_by": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}:[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$"},
+    "operation_id": {"$ref": "#/$defs/uuid"},
+    "plan_digest": {"$ref": "#/$defs/sha256"},
+    "expires_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"},
+    "deploy": {"$ref": "#/$defs/deploy"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"environment_kind": {"const": "production"}}},
+      "then": {"properties": {"authority": {"const": "person_with_code"}}}
+    },
+    {
+      "if": {"properties": {"authority": {"const": "rule"}}},
+      "then": {"properties": {"deploy": {"properties": {"direction": {"const": "deploy"}, "addons_path": {"type": "null"}}}}}
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "release_name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"},
+    "folders": {"type": "array", "items": {"type": "string", "pattern": "^[^,]+$"}},
+    "deploy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direction", "release", "enterprise", "packages", "modules", "databases", "addons_path", "backup"
+      ],
+      "properties": {
+        "direction": {"type": "string", "enum": ["deploy", "go_back", "keep"]},
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "commit", "content_number", "replaces"],
+          "properties": {
+            "name": {"$ref": "#/$defs/release_name"},
+            "commit": {"$ref": "#/$defs/commit"},
+            "content_number": {"$ref": "#/$defs/sha256"},
+            "replaces": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/release_name"}]}
+          }
+        },
+        "enterprise": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["commit", "content_number", "odoo_version"],
+              "properties": {
+                "commit": {"$ref": "#/$defs/commit"},
+                "content_number": {"$ref": "#/$defs/sha256"},
+                "odoo_version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.~+-]{0,63}$"}
+              }
+            }
+          ]
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "sha256"],
+            "properties": {
+              "file": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+!-]{0,199}\\.whl$"},
+              "sha256": {"$ref": "#/$defs/sha256"}
+            }
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$", "not": {"const": "all"}}
+        },
+        "databases": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}
+        },
+        "addons_path": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["before", "after", "file_sha256"],
+              "properties": {
+                "before": {"$ref": "#/$defs/folders"},
+                "after": {"$ref": "#/$defs/folders", "minItems": 1},
+                "file_sha256": {"$ref": "#/$defs/sha256"}
+              }
+            }
+          ]
+        },
+        "backup": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "manifest_sha256"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$"},
+                "manifest_sha256": {"$ref": "#/$defs/sha256"}
+              }
+            }
+          ]
+        }
+      },
+      "if": {"properties": {"databases": {"maxItems": 0}}},
+      "then": {"properties": {"modules": {"maxItems": 0}}}
+    }
+  }
+}

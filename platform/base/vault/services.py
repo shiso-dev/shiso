@@ -7,6 +7,11 @@ from base.audit import services as audit
 from base.vault.crypto import cipher
 from base.vault.models import Secret
 
+# The names of the keys SHISO makes for itself start with this, then the module and the use. The
+# record rule `vault_secret_rule_reserved` hides them, and the pattern of a name that a person
+# types has no colon, so the Secrets screen cannot show, replace or delete one.
+RESERVED = "shiso:"
+
 
 def get(name: str) -> str:
     """The one way code reads a secret. Raises `Secret.DoesNotExist` or `InvalidToken` (a key that

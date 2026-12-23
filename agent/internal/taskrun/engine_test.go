@@ -266,13 +266,12 @@ func TestConcurrentTasksOnOneResourceAreSerialised(t *testing.T) {
 		}
 	}
 	// other resources are not held up
-	r.handle(opts{n: 4, gen: 3, resource: "host:2", args: sleep("four")})
-	r.handle(opts{n: 5, gen: 3, resource: "host:3", args: sleep("five")})
-	began := time.Now()
-	r.settled(4)
-	r.settled(5)
-	if d := time.Since(began); d > 550*time.Millisecond {
-		t.Fatalf("two different resources should run side by side, took %v", d)
+	long := func(name string) map[string]any { return map[string]any{"name": name, "sleep_ms": int64(2000)} }
+	r.handle(opts{n: 4, gen: 3, resource: "host:2", args: long("four")})
+	r.handle(opts{n: 5, gen: 3, resource: "host:3", args: long("five")})
+	four, five := r.settled(4), r.settled(5)
+	if !four.Transitions[1].At.Before(five.Transitions[2].At) || !five.Transitions[1].At.Before(four.Transitions[2].At) {
+		t.Fatalf("two different resources should run side by side: %v, %v", four.Transitions, five.Transitions)
 	}
 }
 

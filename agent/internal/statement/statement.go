@@ -1,0 +1,378 @@
+// Package statement checks the orders SHISO signs for one environment
+// (docs/protocol/statement-v1.md) on the server, without SHISO: who signed, for which server and
+// environment, how it was approved, until when, and that it is newer than the last one. What an
+// order names on the disk (releases, packages, odoo.conf, the backup) is for the job to compare.
+package statement
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/canonicaljson"
+	"github.com/shiso-dev/shiso/agent/internal/release"
+)
+
+const (
+	// Prefix stands before the text that is signed, so a signature of anything else is no order.
+	Prefix = "shiso-statement-v1\n"
+	// MaxBytes is the size of the largest text that is read or signed.
+	MaxBytes = 64 << 10
+
+	maxAhead   = 70 * time.Minute // SHISO signs for 60 minutes; the rest is for clocks that differ
+	timeFormat = "2006-01-02T15:04:05Z"
+
+	production = "production"
+	byRule     = "rule"
+	withCode   = "person_with_code"
+)
+
+var (
+	ErrNoKey            = &release.Refusal{Code: "no_key", Msg: "this server has no valid approval key"}
+	ErrBadSignature     = &release.Refusal{Code: "bad_signature", Msg: "the signature of the order does not verify"}
+	ErrBadStatement     = &release.Refusal{Code: "bad_statement", Msg: "the order is not valid"}
+	ErrWrongServer      = &release.Refusal{Code: "wrong_server", Msg: "the order is for another server or agent"}
+	ErrWrongEnvironment = &release.Refusal{Code: "wrong_environment", Msg: "the order is for another environment or service"}
+	ErrWrongKind        = &release.Refusal{Code: "wrong_kind", Msg: "the kind of the environment has changed: run the command again"}
+	ErrExpired          = &release.Refusal{Code: "expired", Msg: "the order has expired: if it is new, compare the clocks"}
+	ErrTooFarAhead      = &release.Refusal{Code: "too_far_ahead", Msg: "the order ends too far in the future: compare the clocks"}
+	ErrOldNumber        = &release.Refusal{Code: "old_number", Msg: "a newer order was already accepted here"}
+	ErrCodeRequired     = &release.Refusal{Code: "code_required", Msg: "this environment needs a person with the code"}
+	ErrRuleRefused      = &release.Refusal{Code: "rule_refused", Msg: "this change needs a person"}
+	ErrWrongRelease     = &release.Refusal{Code: "wrong_release", Msg: "another release runs than the one the order replaces"}
+	ErrEnterprise       = &release.Refusal{Code: "enterprise_refused", Msg: "this server does not take Odoo Enterprise from SHISO"}
+	ErrWrongOdoo        = &release.Refusal{Code: "wrong_odoo", Msg: "Odoo was changed since the plan: check again"}
+)
+
+// Server is what the server knows itself, read from files that only root can write. A field that
+// was not filled in refuses, with four exceptions that the caller must get right: LastNumber 0,
+// Current nil, Current.Packages nil and Current.Enterprise nil all say "none". A record that cannot
+// be read, or lacks one of them, is an error of the caller.
+type Server struct {
+	Keys            string // the approval key, or two with a comma between (release.ParseKeys)
+	AgentID         string
+	MachineID       string
+	Environment     int64
+	EnvironmentKind string
+	Service         string // "systemd:<unit>" or "docker:<container>"
+	// Separate: this service's system user and database login reach no other environment.
+	Separate          bool
+	AcceptsRules      bool
+	AcceptsEnterprise bool
+	OdooVersion       string // Odoo's version text, read now where this Odoo runs
+	// LastNumber is the number of the last order accepted for this environment, of any kind; 0:
+	// none yet.
+	LastNumber int64
+	Current    *Current // the release that runs now; nil: none
+}
+
+// Current is the release that runs now, from the record the server wrote when it was placed.
+type Current struct {
+	Name       string
+	Packages   []Package
+	Enterprise *Enterprise
+}
+
+// Statement is one order. Every field is signed; the job takes nothing from anywhere else.
+type Statement struct {
+	Version         int    `json:"version"`
+	Kind            string `json:"kind"`
+	Number          int64  `json:"number"`
+	AgentID         string `json:"agent_id"`
+	MachineID       string `json:"machine_id"`
+	Environment     int64  `json:"environment"`
+	EnvironmentKind string `json:"environment_kind"`
+	Service         string `json:"service"`
+	Authority       string `json:"authority"`
+	ApprovedBy      string `json:"approved_by"`
+	OperationID     string `json:"operation_id"`
+	PlanDigest      string `json:"plan_digest"`
+	ExpiresAt       string `json:"expires_at"`
+	// One member for each kind, named like it. Another kind adds its member here, its checks to
+	// `kinds` and its form to docs/protocol/schemas/statement.json.
+	Deploy *Deploy `json:"deploy,omitempty"`
+}
+
+type Deploy struct {
+	Direction  string      `json:"direction"`
+	Release    Release     `json:"release"`
+	Enterprise *Enterprise `json:"enterprise"`
+	Packages   []Package   `json:"packages"`
+	Modules    []string    `json:"modules"`
+	Databases  []string    `json:"databases"`
+	AddonsPath *AddonsPath `json:"addons_path"`
+	Backup     *Backup     `json:"backup"`
+}
+
+type Release struct {
+	Name          string  `json:"name"`
+	Commit        string  `json:"commit"`
+	ContentNumber string  `json:"content_number"`
+	Replaces      *string `json:"replaces"`
+}
+
+type Enterprise struct {
+	Commit        string `json:"commit"`
+	ContentNumber string `json:"content_number"`
+	OdooVersion   string `json:"odoo_version"`
+}
+
+type Package struct {
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
+}
+
+type AddonsPath struct {
+	Before     []string `json:"before"`
+	After      []string `json:"after"`
+	FileSHA256 string   `json:"file_sha256"`
+}
+
+type Backup struct {
+	ID             string `json:"id"`
+	ManifestSHA256 string `json:"manifest_sha256"`
+}
+
+// kinds are the orders this build knows: the check of a kind's own part, then what the server's
+// facts say about it.
+var kinds = map[string]struct {
+	form  func(Statement) error
+	facts func(Statement, Server) error
+}{
+	"deploy": {deployForm, deployFacts},
+}
+
+// Verify accepts raw only when one of the server's keys signed exactly these bytes, they are one
+// complete order, and nothing the server knows speaks against it. It looks at the time once: a run
+// that has started may outlast its order.
+func Verify(raw []byte, signature string, server Server, now time.Time) (Statement, error) {
+	if err := verifySignature(raw, signature, server.Keys); err != nil {
+		return Statement{}, err
+	}
+	s, err := parse(raw)
+	if err != nil {
+		return Statement{}, err
+	}
+	if err := commonFacts(s, server, now); err != nil {
+		return Statement{}, err
+	}
+	if err := kinds[s.Kind].facts(s, server); err != nil {
+		return Statement{}, err
+	}
+	return s, nil
+}
+
+func verifySignature(raw []byte, signature, keyText string) error {
+	keys, err := release.ParseKeys(keyText)
+	if err != nil {
+		return ErrNoKey
+	}
+	if len(raw) > MaxBytes {
+		return refuse("larger than %d bytes", MaxBytes)
+	}
+	sig, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil || base64.StdEncoding.EncodeToString(sig) != signature { // one spelling only
+		return ErrBadSignature
+	}
+	message := append([]byte(Prefix), raw...)
+	if !slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool { return ed25519.Verify(k, message, sig) }) {
+		return ErrBadSignature
+	}
+	return nil
+}
+
+func refuse(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrBadStatement, fmt.Sprintf(format, args...))
+}
+
+// parse reads the one form an order can have. Writing it again must give the same bytes: that
+// refuses an unknown, missing, repeated or differently written field, a null where a value belongs,
+// a fraction and any other spelling, without a list of them.
+func parse(raw []byte) (Statement, error) {
+	var s Statement
+	if json.Unmarshal(raw, &s) != nil {
+		return s, refuse("not the JSON of an order")
+	}
+	written, err := json.Marshal(s)
+	if err != nil {
+		return s, refuse("cannot be written again")
+	}
+	same, err := canonicaljson.Canonicalize(written)
+	if err != nil || !bytes.Equal(same, raw) {
+		return s, refuse("not exactly the fields of an order, in canonical form")
+	}
+	// Canonical JSON escapes only control characters, the quote and the backslash. None belongs in
+	// a name, and a line break could end one early somewhere else.
+	if bytes.ContainsRune(raw, '\\') {
+		return s, refuse("a control character, a quote or a backslash")
+	}
+	if err := commonForm(s); err != nil {
+		return s, err
+	}
+	return s, kinds[s.Kind].form(s)
+}
+
+// The same patterns as docs/protocol/schemas/statement.json; the shared vectors hold them together.
+var (
+	uuidRe       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	machineRe    = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	sha256Re     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	commitRe     = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	serviceRe    = regexp.MustCompile(`^(systemd:[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.service|docker:[A-Za-z0-9][A-Za-z0-9_.-]{0,199})$`)
+	approvedByRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}:[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$`)
+	releaseRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
+	versionRe    = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.~+-]{0,63}$`)
+	packageRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+!-]{0,199}\.whl$`)
+	moduleRe     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,99}$`)
+	databaseRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
+	backupRe     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$`)
+)
+
+type check struct {
+	place string
+	ok    bool
+}
+
+// first is the refusal of the first check that failed. It names the place, never the value.
+func first(checks []check) error {
+	for _, c := range checks {
+		if !c.ok {
+			return refuse("%s", c.place)
+		}
+	}
+	return nil
+}
+
+func commonForm(s Statement) error {
+	_, known := kinds[s.Kind]
+	end, err := time.Parse(timeFormat, s.ExpiresAt)
+	return first([]check{
+		{"version", s.Version == 1},
+		{"kind", known},
+		{"number", s.Number >= 1},
+		{"agent_id", uuidRe.MatchString(s.AgentID)},
+		{"machine_id", machineRe.MatchString(s.MachineID)},
+		{"environment", s.Environment >= 1},
+		{"environment_kind", slices.Contains([]string{production, "staging", "development"}, s.EnvironmentKind)},
+		{"service", serviceRe.MatchString(s.Service)},
+		{"authority", slices.Contains([]string{byRule, "person", withCode}, s.Authority)},
+		{"approved_by", approvedByRe.MatchString(s.ApprovedBy)},
+		{"operation_id", uuidRe.MatchString(s.OperationID)},
+		{"plan_digest", sha256Re.MatchString(s.PlanDigest)},
+		{"expires_at", err == nil && end.Format(timeFormat) == s.ExpiresAt},
+	})
+}
+
+func deployForm(s Statement) error {
+	if s.Deploy == nil {
+		return refuse("deploy")
+	}
+	d := *s.Deploy
+	files := make([]string, 0, len(d.Packages))
+	hashes := true
+	for _, p := range d.Packages {
+		files = append(files, p.File)
+		hashes = hashes && sha256Re.MatchString(p.SHA256)
+	}
+	return first([]check{
+		{"deploy.direction", slices.Contains([]string{"deploy", "go_back", "keep"}, d.Direction)},
+		{"deploy.release.name", releaseRe.MatchString(d.Release.Name)},
+		{"deploy.release.commit", commitRe.MatchString(d.Release.Commit)},
+		{"deploy.release.content_number", sha256Re.MatchString(d.Release.ContentNumber)},
+		{"deploy.release.replaces", d.Release.Replaces == nil || releaseRe.MatchString(*d.Release.Replaces)},
+		{"deploy.enterprise", d.Enterprise == nil || (commitRe.MatchString(d.Enterprise.Commit) &&
+			sha256Re.MatchString(d.Enterprise.ContentNumber) && versionRe.MatchString(d.Enterprise.OdooVersion))},
+		{"deploy.packages", d.Packages != nil && names(files, packageRe) && hashes},
+		// "all" is not a module: Odoo reads it as every module there is
+		{"deploy.modules", d.Modules != nil && names(d.Modules, moduleRe) && !slices.Contains(d.Modules, "all")},
+		{"deploy.databases", d.Databases != nil && names(d.Databases, databaseRe) && (len(d.Databases) > 0 || len(d.Modules) == 0)},
+		{"deploy.addons_path", d.AddonsPath == nil || (d.AddonsPath.Before != nil && len(d.AddonsPath.After) > 0 &&
+			folders(d.AddonsPath.Before) && folders(d.AddonsPath.After) && sha256Re.MatchString(d.AddonsPath.FileSHA256))},
+		{"deploy.backup", d.Backup == nil || (backupRe.MatchString(d.Backup.ID) && sha256Re.MatchString(d.Backup.ManifestSHA256))},
+	})
+}
+
+// folders: a comma would make two of one, because odoo.conf separates them with it.
+func folders(list []string) bool {
+	return !slices.ContainsFunc(list, func(f string) bool { return f == "" || strings.Contains(f, ",") })
+}
+
+// names says whether each is a name, in ascending order, none twice: one list has one spelling.
+func names(list []string, re *regexp.Regexp) bool {
+	for i, name := range list {
+		if !re.MatchString(name) || (i > 0 && list[i-1] >= name) {
+			return false
+		}
+	}
+	return true
+}
+
+func commonFacts(s Statement, server Server, now time.Time) error {
+	end, err := time.Parse(timeFormat, s.ExpiresAt)
+	if err != nil {
+		return refuse("expires_at")
+	}
+	switch {
+	case s.AgentID != server.AgentID || s.MachineID != server.MachineID:
+		return ErrWrongServer
+	case s.Environment != server.Environment || s.Service != server.Service:
+		return ErrWrongEnvironment
+	case s.EnvironmentKind != server.EnvironmentKind:
+		return ErrWrongKind
+	case !now.Before(end):
+		return ErrExpired
+	case end.Sub(now) > maxAhead:
+		return ErrTooFarAhead
+	case s.Number <= server.LastNumber:
+		return ErrOldNumber
+	case s.Authority != withCode && (server.EnvironmentKind == production || !server.Separate):
+		return ErrCodeRequired
+	case s.Authority == byRule && !server.AcceptsRules:
+		return ErrRuleRefused
+	}
+	return nil
+}
+
+func deployFacts(s Statement, server Server) error {
+	d := s.Deploy
+	switch {
+	case !replaces(d.Release.Replaces, server.Current):
+		return ErrWrongRelease
+	case s.Authority == byRule && !ruleMay(d, server.Current):
+		return ErrRuleRefused
+	case d.Enterprise != nil && !server.AcceptsEnterprise:
+		return ErrEnterprise
+	case d.Enterprise != nil && d.Enterprise.OdooVersion != server.OdooVersion:
+		return ErrWrongOdoo
+	}
+	return nil
+}
+
+func replaces(name *string, current *Current) bool {
+	if name == nil || current == nil {
+		return name == nil && current == nil
+	}
+	return *name == current.Name
+}
+
+// ruleMay: a rule only puts new code in place of what runs. Its packages and its Enterprise stay,
+// and so does odoo.conf; everything else is for a person.
+func ruleMay(d *Deploy, current *Current) bool {
+	return current != nil && d.Direction == "deploy" && d.AddonsPath == nil &&
+		slices.Equal(d.Packages, current.Packages) && sameEnterprise(d.Enterprise, current.Enterprise)
+}
+
+// sameEnterprise leaves out the version text of Odoo: an administrator may have renewed Odoo since,
+// and a push keeps the Enterprise that is there.
+func sameEnterprise(a, b *Enterprise) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Commit == b.Commit && a.ContentNumber == b.ContentNumber
+}

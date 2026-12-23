@@ -11,6 +11,7 @@ The keys here are TEST-ONLY and protect nothing.
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import sys
@@ -978,6 +979,390 @@ def task_type_vectors() -> dict:
     }
 
 
+# ---------------------------------------------------------------- signed statements
+STATEMENT_PREFIX = "shiso-statement-v1\n"
+STATEMENT_MAX_BYTES = 64 * 1024
+CONTENT_PREFIX = "shiso-content-v1\n"
+STATEMENT_SEEDS = {"shiso": b"\x00" * 31 + b"\x03", "other": b"\x00" * 31 + b"\x04"}  # test only
+
+
+def digest_of(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+STATEMENT = {
+    "version": 1,
+    "kind": "deploy",
+    "number": NOW * 1000,
+    "agent_id": KEYS["agent-a"]["agent_id"],
+    "machine_id": "0123456789abcdef0123456789abcdef",
+    "environment": 41,
+    "environment_kind": "production",
+    "service": "systemd:odoo-17.service",
+    "authority": "person_with_code",
+    "approved_by": "user:12",
+    "operation_id": "00000000-0000-4000-8000-0000000000c1",
+    "plan_digest": digest_of("plan"),
+    "expires_at": "2026-10-21T13:00:00Z",
+    "deploy": {
+        "direction": "deploy",
+        "release": {
+            "name": "bbbbbbbbbbbb-0002",
+            "commit": "b" * 40,
+            "content_number": digest_of("content of b"),
+            "replaces": "aaaaaaaaaaaa-0001",
+        },
+        "enterprise": None,
+        "packages": [
+            {"file": "phonenumbers-8.13.50-py2.py3-none-any.whl", "sha256": digest_of("phone")},
+            {"file": "xlrd-2.0.1-py2.py3-none-any.whl", "sha256": digest_of("xlrd")},
+        ],
+        "modules": ["sale_acme", "stock_acme"],
+        "databases": ["acme"],
+        "addons_path": None,
+        "backup": {"id": "before-0002", "manifest_sha256": digest_of("manifest")},
+    },
+}
+ENTERPRISE = {
+    "commit": "e" * 40,
+    "content_number": digest_of("enterprise"),
+    "odoo_version": "20.0-20261215",  # the text this deploy's own check read on the server
+}
+OLDER_ODOO = {**ENTERPRISE, "odoo_version": "20.0-20261101"}
+ADDONS_PATH = {
+    "before": ["/opt/odoo/addons", "/srv/old add-ons"],
+    "after": ["/opt/shiso/envs/41/current/code", "/opt/odoo/addons"],
+    "file_sha256": digest_of("odoo.conf"),
+}
+# What the server knows itself, from files only root can write.
+STATEMENT_SERVER = {
+    "keys": ["shiso"],
+    "agent_id": STATEMENT["agent_id"],
+    "machine_id": STATEMENT["machine_id"],
+    "environment": 41,
+    "environment_kind": "production",
+    "service": "systemd:odoo-17.service",
+    "separate": True,
+    "accepts_rules": False,
+    "accepts_enterprise": False,
+    "odoo_version": ENTERPRISE["odoo_version"],
+    "last_number": NOW * 1000 - 1,
+    "current": {
+        "name": "aaaaaaaaaaaa-0001",
+        "packages": STATEMENT["deploy"]["packages"],
+        "enterprise": None,
+    },
+}
+BY_RULE = {
+    "environment_kind": "development",
+    "authority": "rule",
+    "approved_by": "rule:deploy.development",
+}
+RULE_SERVER = {"environment_kind": "development", "accepts_rules": True}
+REMOVED = object()
+
+
+def changed(document: dict, changes: dict) -> dict:
+    """A copy of `document` with the value at each dotted path replaced (or taken out)."""
+    out = json.loads(json.dumps(document))
+    for path, value in changes.items():
+        *parents, last = path.split(".")
+        place = out
+        for name in parents:
+            place = place[name]
+        if value is REMOVED:
+            del place[last]
+        else:
+            place[last] = value
+    return out
+
+
+def signed_text(text: str, key: str, prefix: str = STATEMENT_PREFIX) -> str:
+    return sign(STATEMENT_SEEDS[key], prefix + text)
+
+
+def statement_case(case_id, error=None, change=None, server=None, **options) -> dict:
+    """`error` is what the server answers, null when it accepts. `well_formed`: whether SHISO itself
+    would sign this text; it does not know what the server knows. `server`: what differs from the
+    `server` of the whole file."""
+    text = options.get("text") or canonical_json(changed(STATEMENT, change or {})).decode()
+    signature = signed_text(
+        text, options.get("key", "shiso"), options.get("prefix", STATEMENT_PREFIX)
+    )
+    return {
+        "id": case_id,
+        "now": options.get("now", "2026-10-21T12:00:05Z"),
+        "server": server or {},
+        "text": options.get("handed_over", text),
+        "signature": options.get("signature", signature),
+        "well_formed": options.get("well_formed", error != "bad_statement"),
+        "error": error,
+    }
+
+
+def accepted_statements() -> list[dict]:
+    ok = statement_case
+    shared = {"environment_kind": "staging", "separate": False}
+    docker = {"service": "docker:acme-odoo-1"}
+    same_enterprise = {"accepts_enterprise": True, "current": {"enterprise": ENTERPRISE}}
+    renewed_odoo = {"accepts_enterprise": True, "current": {"enterprise": OLDER_ODOO}}
+    odd_names = {**ADDONS_PATH, "before": ["/srv/pièces\u2028/<a>&b"]}
+    return [
+        ok("production-with-code"),
+        ok("second-key-of-the-list", key="other", server={"keys": ["shiso", "other"]}),
+        ok("container", change=docker, server=docker),
+        ok("staging-by-a-person", change={"environment_kind": "staging", "authority": "person"},
+           server={"environment_kind": "staging"}),
+        ok("development-by-rule", change=BY_RULE, server=RULE_SERVER),
+        ok("shared-staging-with-code", change={"environment_kind": "staging"}, server=shared),
+        ok("first-deploy", change={"deploy.release.replaces": None, "deploy.packages": [],
+           "deploy.addons_path": ADDONS_PATH}, server={"current": None}),
+        ok("no-backup-no-modules", change={"deploy.backup": None, "deploy.modules": [],
+           "deploy.databases": []}),
+        ok("go-back", change={"deploy.direction": "go_back"}),
+        ok("keep", change={"deploy.direction": "keep"}),
+        ok("enterprise-where-the-server-said-yes", change={"deploy.enterprise": ENTERPRISE},
+           server={"accepts_enterprise": True}),
+        ok("rule-repeats-the-enterprise", change={**BY_RULE, "deploy.enterprise": ENTERPRISE},
+           server={**RULE_SERVER, **same_enterprise}),
+        # the administrator renewed Odoo; the push keeps the Enterprise that was there
+        ok("rule-keeps-the-enterprise-of-a-renewed-odoo",
+           change={**BY_RULE, "deploy.enterprise": ENTERPRISE},
+           server={**RULE_SERVER, **renewed_odoo}),
+        ok("a-person-drops-the-enterprise", server=same_enterprise),
+        ok("a-person-takes-another-enterprise-commit", server=same_enterprise,
+           change={"deploy.enterprise": {**ENTERPRISE, "commit": "f" * 40}}),
+        ok("a-person-takes-other-files-of-that-commit", server=same_enterprise,
+           change={"deploy.enterprise": {**ENTERPRISE, "content_number": digest_of("other")}}),
+        ok("names-outside-ascii", change={"deploy.addons_path": odd_names}),
+        ok("exactly-70-minutes-ahead", now="2026-10-21T11:50:00Z"),
+        ok("one-second-before-the-end", now="2026-10-21T12:59:59Z"),
+    ]  # fmt: skip
+
+
+def statements_against_the_server() -> list[dict]:
+    """Correctly signed; the server's own facts refuse them."""
+    no = statement_case
+    staging, person = {"environment_kind": "staging"}, {"authority": "person"}
+    rule, on_rule = BY_RULE, RULE_SERVER
+    other_package = [{"file": "xlrd-2.0.1-py2.py3-none-any.whl", "sha256": digest_of("other")}]
+    enterprise = {"deploy.enterprise": ENTERPRISE}
+    has_enterprise = {**on_rule, "accepts_enterprise": True, "current": {"enterprise": ENTERPRISE}}
+    newer = {"deploy.enterprise": {**ENTERPRISE, "commit": "f" * 40}}
+    first = {"deploy.release.replaces": None, "deploy.packages": []}
+    return [
+        no("another-agent", "wrong_server", {"agent_id": KEYS["agent-b"]["agent_id"]}),
+        no("another-machine", "wrong_server", {"machine_id": "f" * 32}),
+        no("another-environment", "wrong_environment", {"environment": 42}),
+        no("another-service", "wrong_environment", {"service": "systemd:odoo-prod.service"}),
+        no("container-of-that-name", "wrong_environment", {"service": "docker:odoo-17.service"}),
+        no("says-staging-on-a-production", "wrong_kind", {**staging, **person}),
+        no("says-staging-on-a-production-with-code", "wrong_kind", staging),
+        no("says-production-on-a-staging", "wrong_kind", server=staging),
+        no("expired", "expired", now="2026-10-21T13:00:00Z"),
+        no("too-far-ahead", "too_far_ahead", now="2026-10-21T11:49:59Z"),
+        no("the-same-number-again", "old_number", server={"last_number": NOW * 1000}),
+        no("a-lower-number", "old_number", server={"last_number": NOW * 1000 + 1}),
+        no("production-by-a-person-without-code", "code_required", person, well_formed=False),
+        no("production-by-rule", "code_required", {**rule, "environment_kind": "production"},
+           {"accepts_rules": True}, well_formed=False),
+        no("shared-staging-by-a-person", "code_required", {**staging, **person},
+           {**staging, "separate": False}),
+        no("shared-development-by-a-person", "code_required", {**rule, **person},
+           {**on_rule, "separate": False}),
+        no("shared-development-by-rule", "code_required", rule, {**on_rule, "separate": False}),
+        no("rule-not-accepted-there", "rule_refused", rule, {**on_rule, "accepts_rules": False}),
+        no("rule-changes-the-add-ons-folders", "rule_refused",
+           {**rule, "deploy.addons_path": ADDONS_PATH}, on_rule, well_formed=False),
+        no("rule-goes-back", "rule_refused", {**rule, "deploy.direction": "go_back"}, on_rule,
+           well_formed=False),
+        no("rule-keeps", "rule_refused", {**rule, "deploy.direction": "keep"}, on_rule,
+           well_formed=False),
+        no("rule-with-another-package", "rule_refused", {**rule, "deploy.packages": other_package},
+           on_rule),
+        no("rule-with-a-package-less", "rule_refused", {**rule, "deploy.packages": []}, on_rule),
+        no("rule-with-nothing-to-replace", "rule_refused", {**rule, **first},
+           {**on_rule, "current": None}),
+        no("replaces-another-release", "wrong_release", {"deploy.release.replaces": "cccc-0003"}),
+        no("replaces-nothing-but-one-runs", "wrong_release", {"deploy.release.replaces": None}),
+        no("replaces-one-but-none-runs", "wrong_release", server={"current": None}),
+        no("enterprise-without-the-yes-of-the-server", "enterprise_refused", enterprise),
+        no("rule-repeats-the-enterprise-without-the-yes-of-the-server", "enterprise_refused",
+           {**rule, **enterprise}, {**on_rule, "current": {"enterprise": ENTERPRISE}}),
+        no("rule-with-enterprise-for-an-odoo-renewed-since", "wrong_odoo",
+           {**rule, "deploy.enterprise": OLDER_ODOO}, has_enterprise),
+        no("enterprise-for-an-odoo-renewed-since", "wrong_odoo", {"deploy.enterprise": OLDER_ODOO},
+           {"accepts_enterprise": True}),
+        no("enterprise-and-no-odoo-could-be-read", "wrong_odoo", enterprise,
+           {"accepts_enterprise": True, "odoo_version": ""}),
+        no("rule-with-other-files-of-that-commit", "rule_refused",
+           {**rule, "deploy.enterprise": {**ENTERPRISE, "content_number": digest_of("other")}},
+           has_enterprise),
+        no("rule-brings-enterprise", "rule_refused", {**rule, **enterprise},
+           {**on_rule, "accepts_enterprise": True}),
+        no("rule-changes-enterprise", "rule_refused", {**rule, **newer}, has_enterprise),
+        no("rule-drops-enterprise", "rule_refused", rule, has_enterprise),
+    ]  # fmt: skip
+
+
+def statements_with_a_bad_signature() -> list[dict]:
+    good = canonical_json(STATEMENT).decode()
+    signature = signed_text(good, "shiso")
+    # the last letter of a signature holds two bits of it and four that must be zero
+    respelled = signature[:-3] + chr(ord(signature[-3]) + 1) + "=="
+    other_module = good.replace("stock_acme", "third_acme")
+    no = functools.partial(statement_case, error="bad_signature")
+    return [
+        no("signed-by-another-key", key="other"),
+        no("signature-without-the-prefix", prefix=""),
+        no("signature-of-another-message-type", prefix=CONTENT_PREFIX),
+        no("signature-of-another-statement", signature=signed_text(good + " ", "shiso")),
+        no("signature-written-another-way", signature=respelled),
+        no("signature-with-a-line-break", signature=signature + "\n"),
+        no("empty-signature", signature=""),
+        no("a-space-behind-the-text", handed_over=good + " ", well_formed=False),
+        no("another-module-in-the-text", handed_over=other_module),
+        statement_case("no-key-on-the-server", "no_key", server={"keys": []}),
+    ]
+
+
+def leaf_paths(document: dict, above: str = "") -> list[str]:
+    """Every named place of the document, the objects themselves too."""
+    paths = []
+    for name, value in document.items():
+        paths.append(above + name)
+        if isinstance(value, dict):
+            paths += leaf_paths(value, f"{above}{name}.")
+    return paths
+
+
+def malformed_statements() -> list[dict]:
+    """Correctly signed, and still refused: the text is not one exact statement."""
+    good = canonical_json(STATEMENT).decode()
+    package = STATEMENT["deploy"]["packages"][0]
+    texts = {
+        "duplicate-key": good.replace('"kind":"deploy"', '"kind":"deploy","kind":"deploy"'),
+        "key-in-capitals": good.replace('"kind"', '"Kind"'),
+        "space-in-the-text": good.replace('"kind":', '"kind": '),
+        "keys-in-another-order": json.dumps(STATEMENT, separators=(",", ":")),
+        "number-with-a-point": good.replace('"environment":41', '"environment":41.0'),
+        "not-an-object": "[]",
+        "not-json": "deploy",
+    }
+    folders = "deploy.addons_path"
+    changes = {
+        "unknown-field": {"note": "x"},
+        "unknown-field-inside": {"deploy.note": "x"},
+        "unknown-version": {"version": 2},
+        "unknown-kind": {"kind": "shell"},
+        "unknown-direction": {"deploy.direction": "undo"},
+        "unknown-authority": {"authority": "nobody"},
+        "unknown-environment-kind": {"environment_kind": "test"},
+        "number-zero": {"number": 0},
+        "number-as-text": {"number": str(NOW * 1000)},
+        "null-for-a-list": {"deploy.modules": None},
+        "null-for-the-order": {"deploy": None},
+        "time-that-does-not-exist": {"expires_at": "2026-10-21T25:00:00Z"},
+        "day-that-does-not-exist": {"expires_at": "2026-02-30T13:00:00Z"},
+        "time-in-another-form": {"expires_at": "2026-10-21T13:00:00.5Z"},
+        "service-is-an-option": {"service": "systemd:-H.service"},
+        "service-without-its-type": {"service": "odoo-17.service"},
+        "release-is-a-path": {"deploy.release.name": "../aaaa"},
+        "release-is-the-parent-folder": {"deploy.release.name": ".."},
+        "short-commit": {"deploy.release.commit": "b" * 12},
+        "module-is-an-option": {"deploy.modules": ["-i"]},
+        "module-means-every-module": {"deploy.modules": ["all"]},
+        "two-modules-in-one-name": {"deploy.modules": ["sale,stock"]},
+        "module-with-a-line-break": {"deploy.modules": ["sale\n"]},
+        "module-in-look-alike-letters": {"deploy.modules": ["s\u0430le"]},
+        "modules-out-of-order": {"deploy.modules": ["stock_acme", "sale_acme"]},
+        "module-twice": {"deploy.modules": ["sale_acme", "sale_acme"]},
+        "modules-without-a-database": {"deploy.databases": []},
+        "database-is-an-option": {"deploy.databases": ["--init=base"]},
+        "database-with-a-line-break": {"deploy.databases": ["acme\n"]},
+        "databases-out-of-order": {"deploy.databases": ["b", "a"]},
+        "package-from-source": {"deploy.packages": [{**package, "file": "xlrd-2.0.1.tar.gz"}]},
+        "package-is-a-path": {"deploy.packages": [{**package, "file": "../x-1-py3-none-any.whl"}]},
+        "package-without-a-hash": {"deploy.packages": [{"file": package["file"]}]},
+        "package-twice": {"deploy.packages": [package, package]},
+        "no-add-ons-folder-left": {folders: {**ADDONS_PATH, "after": []}},
+        "add-ons-folder-with-a-comma": {folders: {**ADDONS_PATH, "after": ["/a,/b"]}},
+        "add-ons-folder-with-a-new-line": {folders: {**ADDONS_PATH, "after": ["/a\nworkers = 0"]}},
+        "half-an-enterprise": {"deploy.enterprise": {"commit": "e" * 40}},
+        "half-a-backup": {"deploy.backup": {"id": "before-0002"}},
+        **{f"without-{path}": {path: REMOVED} for path in leaf_paths(STATEMENT)},
+    }
+    return [statement_case(i, "bad_statement", text=text) for i, text in texts.items()] + [
+        statement_case(i, "bad_statement", change) for i, change in changes.items()
+    ]
+
+
+def content_entry(path: bytes, kind: str = "file", content: str = "x") -> dict:
+    return {"path_hex": path.hex(), "type": kind, "sha256": digest_of(content)}
+
+
+def content_number(entries: list[dict]) -> str:
+    total = hashlib.sha256(CONTENT_PREFIX.encode())
+    for e in sorted(entries, key=lambda e: bytes.fromhex(e["path_hex"])):
+        path = bytes.fromhex(e["path_hex"])
+        total.update(f"{e['type']} {e['sha256']} ".encode() + path + b"\0")
+    return total.hexdigest()
+
+
+def content_vectors() -> list[dict]:
+    """The content number of a folder: each file's path (hex: a name need not be UTF-8), type and
+    the SHA-256 of its content, for a link the SHA-256 of its target. Null: refused."""
+    entry = content_entry
+    a, b = entry(b"a.py"), entry(b"b/c.py", content="y")
+    line_break = b"a\0file " + b"0" * 64 + b" b"
+    good = {
+        "one-file": [a],
+        "two-files": [a, b],
+        "the-order-does-not-count": [b, a],
+        "a-program-is-not-a-file": [entry(b"a.py", "program")],
+        "a-link-is-not-a-file": [entry(b"a.py", "link")],
+        "a-link-to-a-place": [a, entry(b"d", "link", "a.py")],
+        "names-that-are-not-utf-8": [entry(b"caf\xe9.txt"), entry(b"\xff\xfe")],
+        "names-sorted-by-their-bytes": [entry(b"a/b"), entry(b"a-b"), entry(b"\xc3\xa9")],
+        "a-name-with-a-line-break": [entry(line_break.replace(b"\0", b"\n"))],
+    }
+    bad = {
+        "nothing": [],
+        "one-path-twice": [a, entry(b"a.py", content="y")],
+        "unknown-type": [entry(b"a.py", "socket")],
+        "no-digest": [{**a, "sha256": ""}],
+        "digest-in-capitals": [{**a, "sha256": a["sha256"].upper()}],
+        "empty-path": [entry(b"")],
+        "absolute-path": [entry(b"/etc/passwd")],
+        "path-that-leaves-the-folder": [entry(b"a/../../b")],
+        "path-with-a-dot-folder": [entry(b"./a")],
+        "path-with-an-empty-folder": [entry(b"a//b")],
+        "path-with-a-nul": [entry(line_break)],
+    }
+    return [
+        {"id": i, "entries": e, "content_number": content_number(e)} for i, e in good.items()
+    ] + [{"id": i, "entries": e, "content_number": None} for i, e in bad.items()]
+
+
+def statement_vectors() -> dict:
+    return {
+        "_comment": "TEST-ONLY keys. The seeds below are public and protect nothing; never use "
+        "them outside tests. Generated by scripts/protocol_vectors.py; do not edit.",
+        "prefix": STATEMENT_PREFIX,
+        "max_bytes": STATEMENT_MAX_BYTES,
+        "keys": {
+            name: {"test_only_seed_hex": seed.hex(), "public_key_base64": public_key_b64(seed)}
+            for name, seed in STATEMENT_SEEDS.items()
+        },
+        "server": STATEMENT_SERVER,
+        "cases": accepted_statements()
+        + statements_against_the_server()
+        + statements_with_a_bad_signature()
+        + malformed_statements(),
+        "content_numbers": content_vectors(),
+    }
+
+
 def render(obj) -> bytes:
     return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
 
@@ -988,6 +1373,7 @@ def outputs() -> dict[str, bytes]:
         "canonical-json.json": render(canonical_vectors()),
         "envelopes.json": render(document_vectors()),
         "task-types.json": render(task_type_vectors()),
+        "statements.json": render(statement_vectors()),
     }
 
 

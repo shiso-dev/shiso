@@ -2,6 +2,8 @@
 
 Agent protocol contract: [protocol/agent-v1.md](protocol/agent-v1.md), with schemas and test vectors next to it.
 
+Signed orders for a server, how it checks them, and the content number of a folder: [protocol/statement-v1.md](protocol/statement-v1.md).
+
 Operating the host agent: [agent-install.md](agent-install.md): enrolment, the install command, revocation, key rotation, the SSH helper, fixture hosts.
 
 The root helper and its wire format: [helper.md](helper.md).

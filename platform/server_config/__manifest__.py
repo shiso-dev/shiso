@@ -1,0 +1,9 @@
+{
+    "name": "server_config",
+    "version": "0.0.1.0.0",
+    "summary": "Signed orders for changes on an Odoo server",
+    "author": "The SHISO Authors",
+    "license": "LGPL-3.0-only",
+    "depends": ["base", "fleet", "discovery"],
+    "contract": 1,
+}

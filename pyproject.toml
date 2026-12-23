@@ -45,6 +45,7 @@ testpaths = [
     "platform/discovery/tests",
     "platform/workflows/tests",
     "platform/monitoring/tests",
+    "platform/server_config/tests",
     "platform/mail/tests",
     "platform/tests",
 ]
@@ -94,7 +95,7 @@ exclude = ["/migrations/"]
 django_settings_module = "shiso.settings"
 
 [[tool.mypy.overrides]]
-module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*", "mail.tests.*"]
+module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*", "mail.tests.*", "server_config.tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 check_untyped_defs = true
@@ -108,7 +109,7 @@ ignore_missing_imports = true  # no py.typed / no stubs installed (jsonschema: a
 # Tests may import anything: platform/tests is not a root package, and the one module test helper that
 # starts Temporal (base.tests.outbox_helpers) is ignored below.
 [tool.importlinter]
-root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "shiso"]
+root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "shiso"]
 include_external_packages = true
 
 # temporalio (native runtime, can SIGSEGV at exit) lives only in the dispatcher and the worker
@@ -118,7 +119,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "temporalio only in operations.dispatch and workflows"
 type = "forbidden"
-source_modules = ["base", "fleet.agents", "fleet.operations.*", "discovery", "monitoring", "shiso"]
+source_modules = ["base", "fleet.agents", "fleet.operations.*", "discovery", "monitoring", "server_config", "shiso"]
 forbidden_modules = ["temporalio", "fleet.operations.dispatch", "workflows"]
 allow_indirect_imports = false
 ignore_imports = [
@@ -137,7 +138,7 @@ unmatched_ignore_imports_alerting = "none"
 name = "mail imports only base, and base never imports mail"
 type = "forbidden"
 source_modules = ["base", "mail"]
-forbidden_modules = ["fleet", "discovery", "workflows", "monitoring"]
+forbidden_modules = ["fleet", "discovery", "workflows", "monitoring", "server_config"]
 allow_indirect_imports = true
 ignore_imports = [
     "mail.tests.** -> fleet.**",
