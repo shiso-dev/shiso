@@ -10,7 +10,7 @@ def _environment_context(environment: Any) -> str:
     return f"{environment.project.name} · {environment.client.name}"
 
 
-def _environment_address(environment: Any) -> str:
+def environment_address(environment: Any) -> str:
     """An environment opens inside its project's workspace."""
     return f"/projects/{environment.project_id}?view=workspace&child={environment.pk}"
 
@@ -32,7 +32,7 @@ SEARCH = [
         sequence=30,
         related=("project", "client"),
         context=_environment_context,
-        address=_environment_address,
+        address=environment_address,
     ),
 ]
 

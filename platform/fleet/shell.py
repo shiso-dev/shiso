@@ -14,9 +14,9 @@ from base.shell_parts import (
     SearchKind,
     attention_item,
 )
+from base.view_engine.looks import look
 from fleet.agents import services as agent_services
-from fleet.agents.api import HostViewSet
-from fleet.agents.models import Host
+from fleet.agents.api import HostViewSet, latest_agent
 from fleet.controllers import agent_views
 from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
@@ -75,21 +75,16 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
 def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
     for host in view.get_queryset():
-        agents = list(host.agents.all())
-        agent = max(agents, key=lambda a: (a.revoked_at is None, a.created_at), default=None)
-        if (
-            host.state == "revoked"
-            or agent is None
-            or agent_services.agent_status(agent) != "online"
-        ):
-            raised = agent.last_seen if agent and agent.last_seen else host.created_at
-            item = attention_item(
-                "offline_host", host, host.name, raised, f"/hosts/{host.pk}", set()
-            )
-            state = agent_services.host_status(host)
-            # listed for its agent even when another agent of it answers: then it reads offline
-            tone, icon, word = Host.LOOK["offline" if state == "enrolled" else state]
-            items.append({**item, "status": word, "tone": tone, "icon": icon})
+        state = agent_services.host_status(host)
+        if state == "enrolled":
+            continue
+        agent = latest_agent(host)
+        raised = agent.last_seen if agent and agent.last_seen else host.created_at
+        item = attention_item("offline_host", host, host.name, raised, f"/hosts/{host.pk}", set())
+        shown = look("agents.Host", "card_status", state)
+        items.append(
+            {**item, "status": shown["label"], "tone": shown["tone"], "icon": shown["icon"]}
+        )
     return items
 
 
@@ -120,8 +115,8 @@ SEARCH = [
         "operations",
         OperationViewSet,
         sequence=60,
-        label=lambda operation: str(operation.action_type),
-        context=lambda operation: str(operation.state),
+        label=lambda operation: str(operation.get_action_type_display()),
+        context=lambda operation: str(operation.status),
         text_id=True,
     ),
 ]

@@ -1,11 +1,12 @@
-"""The activities of PruneWorkflow: run one prune management command in a fresh process.
+"""The activities of PruneWorkflow: run one scheduled management command in a fresh process.
 
 Two activities carry the name `run_prune`, one per worker (decision 0171, point 6):
 - `run_plain_prune`, in the main worker, runs a job that needs no special role and refuses an
   `as_owner` one. It also hides database credentials it must not use from the child.
 - `run_prune`, in the prune worker only (`prune_worker.py`), also runs the `as_owner` jobs, whose
   environment comes from `prune_owner.py`, a module the main worker never loads.
-A run that fails for any reason is recorded as the audit event `retention.prune_failed`.
+A run that fails for any reason is recorded as the audit event the job names (`failed_action`):
+`retention.prune_failed` for a prune, `schedule.command_failed` for another command.
 """
 
 import os
@@ -61,16 +62,16 @@ def _execute(command: str, env: dict[str, str]) -> str:
 
 
 def _recorded(command: str, run: Callable[[], str]) -> str:
-    """`run()`, and an audit event when it fails: a prune that stops working must not be silent."""
+    """`run()`, and an audit event when it fails: a job that stops working must not be silent."""
+    job = next((j for j in scheduling.prune_jobs() if j.command == command), None)
     try:
         line = run()
-        for job in scheduling.prune_jobs():
-            if job.command == command:
-                schedule_runs.record(job.id)  # DAT-4: the last good run
+        if job:
+            schedule_runs.record(job.id)  # DAT-4: the last good run
         return line
     except Exception as exc:
         audit.record(
-            system_actor(), "retention.prune_failed", ("command", command),
+            system_actor(), (job or scheduling.ScheduledJob).failed_action, ("command", command),
             outcome=AuditEvent.Outcome.FAILED, detail={"command": command, "reason": str(exc)},
         )  # fmt: skip
         raise
@@ -91,7 +92,7 @@ def run_plain_prune(command: str, as_owner: bool) -> str:
 
     def run() -> str:
         if as_owner:
-            raise _non_retryable(f"{command} runs as the schema owner: only the prune worker may")
+            raise _non_retryable(f"{command} runs as shiso_prune: only the prune worker may")
         return _execute(command, _plain_env())
 
     return _recorded(command, run)

@@ -4,9 +4,9 @@
 
 
 def navigation_kinds() -> list[str]:
-    from base.accounts.models import NavigationEntry
+    from base import shell_parts
 
-    return [kind for kind, _ in NavigationEntry.KIND_CHOICES]
+    return [pin.kind for pin in shell_parts.load().pins]
 
 
 def setting_types() -> list[tuple[str, str]]:

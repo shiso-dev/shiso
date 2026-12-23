@@ -39,7 +39,7 @@ stop_platform() {
 start_platform() { # runserver, the Temporal worker and the dispatcher, as three processes
   local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv SHISO_TASK_QUEUE=acceptance-m04; cd /workspaces/shiso"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py runserver 0.0.0.0:8000 --noreload >/tmp/m04-runserver.log 2>&1"
-  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/m04-worker.log 2>&1"
+  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 SHISO_COMMAND_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/m04-worker.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_dispatcher >/tmp/m04-dispatcher.log 2>&1"
 }
 platform_processes() { # how many of the three are running

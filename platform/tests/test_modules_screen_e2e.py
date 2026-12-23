@@ -95,7 +95,7 @@ def test_an_administrator_sees_the_plan_and_confirms_install(page, live_server):
     expect(plan).to_have_text(["needed", "wanted"])
     dialog.get_by_role("button", name="Install", exact=True).click()
     expect(dialog).to_be_hidden()
-    expect(page.get_by_text("To Install", exact=True)).to_be_visible()
+    expect(page.get_by_text("To install", exact=True)).to_be_visible()
     assert set(Module.objects.filter(state="to_install").values_list("name", flat=True)) == {
         "needed", "wanted",
     }  # fmt: skip

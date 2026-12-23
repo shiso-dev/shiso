@@ -31,6 +31,7 @@ def built(jobs: Iterable[scheduling.ScheduledJob]) -> dict[str, Schedule]:
 def switches(settings):
     settings.SHISO_DISCOVERY_SCHEDULE = True
     settings.SHISO_PRUNE_SCHEDULES = True
+    settings.SHISO_COMMAND_SCHEDULES = True
 
 
 async def reconcile(client: FakeClient) -> None:
@@ -55,6 +56,7 @@ def test_a_job_that_is_switched_off_is_removed_not_left_running(settings):
 
     every = built(enabled_jobs())
     settings.SHISO_PRUNE_SCHEDULES = False
+    settings.SHISO_COMMAND_SCHEDULES = False
     settings.SHISO_DISCOVERY_SCHEDULE = False
     settings.SHISO_LEASE_SWEEP_SCHEDULE = False
     client = FakeClient(every)

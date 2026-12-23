@@ -50,7 +50,7 @@ def _agent_summary(agent: Agent | None) -> dict[str, Any] | None:
     }
 
 
-def _latest_agent(host: Host) -> Agent | None:
+def latest_agent(host: Host) -> Agent | None:
     # the one active agent, else (revoked host) the most recent one
     agents = sorted(host.agents.all(), key=lambda a: (a.revoked_at is None, a.created_at))
     return agents[-1] if agents else None
@@ -115,16 +115,16 @@ class HostSerializer(ActionSerializer[Host]):
         )
     )
     def get_agent(self, host: Host) -> dict[str, Any] | None:
-        return _agent_summary(_latest_agent(host))
+        return _agent_summary(latest_agent(host))
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_last_heartbeat(self, host: Host) -> str | None:
-        agent = _latest_agent(host)
+        agent = latest_agent(host)
         seen = agent.last_seen if agent else None
         return serializers.DateTimeField().to_representation(seen) if seen else None
 
     def get_agent_version(self, host: Host) -> str:
-        agent = _latest_agent(host)
+        agent = latest_agent(host)
         return agent.agent_version if agent else ""
 
     def get_place(self, host: Host) -> str:

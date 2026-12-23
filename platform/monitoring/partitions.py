@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from django.conf import settings
 from django.db import DatabaseError, connection, connections, transaction
 
 from base.configuration.values import settings_value
@@ -187,11 +188,15 @@ def default_rows() -> dict[str, int]:
 
 
 def run(now: datetime, *, dry_run: bool = False) -> Result:
+    """Without the prunes nothing old is dropped, but the coming days still get their partitions."""
     result = Result()
     today = now.astimezone(UTC).date()
     create_ahead(today, result, dry_run)
     roll_up(today, result, dry_run)
-    drop_old(now.astimezone(UTC), result, dry_run)
+    if settings.SHISO_PRUNE_SCHEDULES:
+        drop_old(now.astimezone(UTC), result, dry_run)
+    else:
+        result.say("old partitions are kept: SHISO_PRUNE_SCHEDULES is off")
     for table, count in default_rows().items():
         if count:
             result.say(

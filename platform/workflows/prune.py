@@ -1,7 +1,7 @@
-"""PruneWorkflow: what each prune Schedule starts (decision 0170, AR51).
+"""PruneWorkflow: what the Schedule of each job that runs a command starts (decision 0170, AR51).
 
 DETERMINISTIC CODE ONLY, like `operation.py`: the work is the `run_prune` activity, which runs the
-management command named in the schedule. One workflow for every prune job of every module.
+management command named in the schedule. One workflow for every such job of every module.
 """
 
 from datetime import timedelta
@@ -30,7 +30,8 @@ PRUNE_RETRY = RetryPolicy(
 class PruneWorkflow:
     @workflow.run
     async def run(self, command: str, as_owner: bool) -> str:
-        """Run `manage.py <command>`; returns its last line."""
+        """Run `manage.py prune <command>`, or `manage.py <command>` for a job without a `run` of
+        its own (`prune_activities.arguments`); returns its last line."""
         line: str = await workflow.execute_activity(
             "run_prune",
             args=[command, as_owner],

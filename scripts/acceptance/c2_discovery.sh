@@ -35,7 +35,7 @@ SECRETF=/workspaces/shiso/$FIX/.state/planted-secret
 start_platform_c2() {
   local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv; $RANGE; cd /workspaces/shiso"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py runserver 0.0.0.0:8000 --noreload >/tmp/c2-runserver.log 2>&1"
-  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c2-worker.log 2>&1"
+  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 SHISO_COMMAND_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c2-worker.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_dispatcher >/tmp/c2-dispatcher.log 2>&1"
 }
 

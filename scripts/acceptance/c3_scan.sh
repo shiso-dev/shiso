@@ -35,7 +35,7 @@ D() { "${DC[@]}" exec -T dind docker -H unix:///dind/docker.sock "$@"; }
 start_platform_c3() { # the same three processes as lib.sh's start_platform, with the C2 protocol range
   local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv; $RANGE; cd /workspaces/shiso"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py runserver 0.0.0.0:8000 --noreload >/tmp/c3-runserver.log 2>&1"
-  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c3-worker.log 2>&1"
+  "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=0 SHISO_PRUNE_SCHEDULES=0 SHISO_COMMAND_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c3-worker.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_dispatcher >/tmp/c3-dispatcher.log 2>&1"
 }
 

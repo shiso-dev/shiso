@@ -5,14 +5,12 @@ key (`discovery.retention.rescans`)."""
 
 from django.db import migrations
 
-from base.retention import KEEP_AT_LEAST_DAYS
-
 FORWARD = r"""
 CREATE OR REPLACE FUNCTION shiso_operation_days(principal bigint, idempotency_key text) RETURNS integer
 LANGUAGE sql STABLE AS $$
     SELECT CASE WHEN idempotency_key LIKE 'rescan:%' AND shiso_is_system_actor(principal)
         THEN shiso_keep_days('discovery.rescan_retention_days', 1)
-        ELSE shiso_keep_days('fleet.operation_retention_days', @LOWEST@) END
+        ELSE shiso_keep_days('fleet.operation_retention_days', 365) END
 $$;
 
 -- `least` skips a NULL. The targets are those of `Operation.audit_targets`.
@@ -26,7 +24,7 @@ $$;
 
 CREATE TRIGGER shiso_keep BEFORE DELETE ON discovery_scan
     FOR EACH ROW EXECUTE FUNCTION shiso_keep_operation_child();
-""".replace("@LOWEST@", str(KEEP_AT_LEAST_DAYS))
+"""
 
 BACKWARD = r"""
 DROP TRIGGER shiso_keep ON discovery_scan;
@@ -36,8 +34,8 @@ RETURNS integer LANGUAGE sql STABLE AS $$
     SELECT CASE WHEN routine THEN shiso_keep_days('base.system_audit_retention_days', 1) END
 $$;
 CREATE OR REPLACE FUNCTION shiso_operation_days(principal bigint, idempotency_key text) RETURNS integer
-LANGUAGE sql STABLE AS $$ SELECT shiso_keep_days('fleet.operation_retention_days', @LOWEST@) $$;
-""".replace("@LOWEST@", str(KEEP_AT_LEAST_DAYS))
+LANGUAGE sql STABLE AS $$ SELECT shiso_keep_days('fleet.operation_retention_days', 365) $$;
+"""
 
 
 class Migration(migrations.Migration):

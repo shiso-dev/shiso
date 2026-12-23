@@ -7,8 +7,8 @@ Interface these tests fix:
 - `workflows/prune_worker.py`: `TASK_QUEUE`, `async serve()`, module-level names `Client` and
   `Worker` (as in `workflows/worker.py`); command `run_prune_worker`.
 - `worker.build_schedule(job)` sends a job with `as_owner` to `prune_worker.TASK_QUEUE`.
-- A failed `run_prune` writes an audit event `retention.prune_failed` (outcome failed,
-  `detail["command"]`).
+- A failed `run_prune` writes the audit event its job names, `retention.prune_failed` for a prune
+  (outcome failed, `detail["command"]`).
 """
 
 import json
@@ -45,6 +45,7 @@ FAILED = "retention.prune_failed"
 def switches(settings):
     settings.SHISO_DISCOVERY_SCHEDULE = True
     settings.SHISO_PRUNE_SCHEDULES = True
+    settings.SHISO_COMMAND_SCHEDULES = True
 
 
 @pytest.fixture
@@ -193,6 +194,7 @@ def test_the_prune_worker_needs_no_password_when_no_owner_job_is_enabled(
     monkeypatch, no_owner_password, settings
 ):
     settings.SHISO_PRUNE_SCHEDULES = False
+    settings.SHISO_COMMAND_SCHEDULES = False  # the sample partitions need the password too
     assert not any(job in enabled_jobs() for job in OWNER)
     assert len(run_serve(prune_worker, monkeypatch, FakeClient())) == 1
 
@@ -206,7 +208,7 @@ def test_a_prune_that_lacks_the_password_is_recorded_as_failed(monkeypatch, no_o
     monkeypatch.setattr(subprocess, "run", Spawned())
     with pytest.raises(Exception):  # noqa: B017
         prune_activities.run_prune(job.command, True)
-    event = AuditEvent.objects.get(action=FAILED, detail__command=job.command)
+    event = AuditEvent.objects.get(action=job.failed_action, detail__command=job.command)
     assert event.outcome == AuditEvent.Outcome.FAILED
     assert event.actor_id == system_actor().pk
 
@@ -219,7 +221,8 @@ def test_a_prune_command_that_exits_with_an_error_is_recorded_as_failed(
     monkeypatch.setattr(subprocess, "run", Spawned(returncode=1, stderr="boom"))
     with pytest.raises(Exception):  # noqa: B017
         prune_activities.run_prune(job.command, job.as_owner)
-    assert AuditEvent.objects.filter(action=FAILED, detail__command=job.command).count() == 1
+    failed = AuditEvent.objects.filter(action=job.failed_action, detail__command=job.command)
+    assert failed.count() == 1
 
 
 @pytest.mark.django_db(transaction=True)
@@ -227,7 +230,7 @@ def test_a_prune_command_that_exits_with_an_error_is_recorded_as_failed(
 def test_a_prune_that_succeeds_records_no_failure(monkeypatch, owner_password, job):
     monkeypatch.setattr(subprocess, "run", Spawned())
     assert prune_activities.run_prune(job.command, job.as_owner) == "done"
-    assert not AuditEvent.objects.filter(action=FAILED).exists()
+    assert not AuditEvent.objects.filter(action__in=(FAILED, job.failed_action)).exists()
 
 
 def test_the_failure_event_has_an_audit_event_type_row():

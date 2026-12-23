@@ -23,8 +23,9 @@ class ScheduledJob:
     enabled_by: str = ""  # the setting that switches it on; blank is always on
     timeout: timedelta = timedelta(minutes=5)  # one run
     catchup: timedelta = timedelta(minutes=2)  # a gap (worker down) is caught up within this
-    command: str = ""  # a prune job: the management command it runs
-    as_owner: bool = False  # a prune job: it needs the schema-owning database role
+    command: str = ""  # the management command it runs
+    as_owner: bool = False  # it needs the database role `shiso_prune` (not the schema owner)
+    failed_action: str = "schedule.command_failed"  # the audit event of a failed command
     # a prune that `manage.py prune <command>` runs (without `run`: `manage.py <command>`)
     run: str = ""  # dotted path of `run(*, batch_size, dry_run[, days]) -> int | Counter`
     days: str = ""  # the setting that holds its age; blank has none
@@ -38,6 +39,23 @@ class ScheduledJob:
         return not self.enabled_by or bool(getattr(settings, self.enabled_by))
 
 
+def command_job(command: str, every: timedelta, *, as_owner: bool = False) -> ScheduledJob:
+    """A job that runs `manage.py <command>` and is no prune: switching the prunes off leaves it on.
+    `as_owner`: it needs what the runtime role may not do, so it runs in the prune worker, which
+    holds the password of the database role `shiso_prune`."""
+    return ScheduledJob(
+        id="shiso-" + command.replace("_", "-"),
+        every=every,
+        workflow="PruneWorkflow",
+        args=(command, as_owner),
+        enabled_by="SHISO_COMMAND_SCHEDULES",
+        timeout=timedelta(minutes=40),  # the 30-minute activity and a margin
+        catchup=timedelta(hours=1),
+        command=command,
+        as_owner=as_owner,
+    )
+
+
 def prune(
     command: str,
     every: timedelta,
@@ -49,19 +67,12 @@ def prune(
     verbs: tuple[str, str] = ("deleted", "would delete"),
     needs: tuple[tuple[str, str], ...] = (),
 ) -> ScheduledJob:
-    """A job that runs `manage.py prune <command>` when it names `run`, else `manage.py <command>`.
-    `as_owner`: it removes what the runtime role may not (append-only tables), so it runs in the
-    prune worker, which holds the password of the database role `shiso_prune`."""
-    return ScheduledJob(
-        id="shiso-" + command.replace("_", "-"),
-        every=every,
-        workflow="PruneWorkflow",
-        args=(command, as_owner),
+    """A job that removes old rows. It runs `manage.py prune <command>` when it names `run`, else
+    `manage.py <command>`. `as_owner`: from tables the runtime role may not delete from."""
+    return replace(
+        command_job(command, every, as_owner=as_owner),
         enabled_by="SHISO_PRUNE_SCHEDULES",
-        timeout=timedelta(minutes=40),  # the 30-minute activity and a margin
-        catchup=timedelta(hours=1),
-        command=command,
-        as_owner=as_owner,
+        failed_action="retention.prune_failed",
         run=run,
         days=days,
         noun=noun,
@@ -81,4 +92,5 @@ def declared() -> list[ScheduledJob]:
 
 
 def prune_jobs() -> list[ScheduledJob]:
+    """Every job that runs a command: the prunes, and those of `command_job`."""
     return [job for job in declared() if job.command]

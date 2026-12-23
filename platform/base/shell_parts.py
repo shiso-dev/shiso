@@ -33,7 +33,7 @@ class AttentionKind:
     key: str
     status: str  # its wording in the Status column; the search box matches it too
     urgency: int  # URGENT, SOON or LATER
-    tone: str  # the look of that wording: its colour and its icon, as in a model's `LOOK`
+    tone: str  # the look of that wording: its colour and its icon, as in a model's `status_look`
     icon: str
 
 

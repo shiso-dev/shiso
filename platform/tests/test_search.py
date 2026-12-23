@@ -15,6 +15,7 @@ from base.tests.model_urls import model_url
 from discovery.models import Resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
+from fleet.operations.read_api import STATUS_WORDS
 from shiso.search import KINDS
 
 pytestmark = pytest.mark.django_db
@@ -69,6 +70,10 @@ def test_search_caps_all_six_kinds_and_canonical_routes(world):
     assert response.status_code == 200
     hits = response.json()["results"]
     assert Counter(r["kind"] for r in hits) == {kind: 10 for kind, _, _ in KINDS}
+    # An operation reads as on every other screen, not by its stored codes.
+    said = {(r["label"], r["context"]) for r in hits if r["kind"] == "operation"}
+    shown = {(o.get_action_type_display(), STATUS_WORDS[o.state]) for o in Operation.objects.all()}
+    assert said and said <= shown
     routes = {kind: route for kind, route, _ in KINDS}
     for hit in hits:
         if hit["kind"] == "environment":  # opens inside its project workspace (0120)

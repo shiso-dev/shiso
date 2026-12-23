@@ -24,6 +24,7 @@ from base.audit.models import AuditEvent
 from base.configuration.models import Setting
 from base.configuration.values import settings_value
 from base.tracking import track
+from base.view_engine.looks import look
 from fleet.agents import action_checks
 from fleet.agents.access import may_add_servers
 from fleet.agents.models import Agent, EnrollmentToken, Host
@@ -96,8 +97,8 @@ def agent_status(agent: Agent) -> str:
 
 
 def host_status(host: Host) -> str:
-    """The one state a person is told: `Host.LOOK` has its word. An enrolled server whose agent
-    is not heard from is "offline"."""
+    """The one state a person is told; `card_status` in `Host.status_look` has its word. An
+    enrolled server whose agent is not heard from is "offline"."""
     if host.state != Host.State.ENROLLED:
         return str(host.state)
     live = any(a.revoked_at is None and is_live(a.last_seen) for a in host.agents.all())
@@ -105,7 +106,7 @@ def host_status(host: Host) -> str:
 
 
 def host_word(host: Host) -> str:
-    return Host.LOOK[host_status(host)][2]
+    return look("agents.Host", "card_status", host_status(host))["label"]
 
 
 # --- administrator operations --------------------------------------------------------------------

@@ -403,6 +403,10 @@
    "model",
    "name"
   ],
+  "schedule.command_failed": [
+   "command",
+   "reason"
+  ],
   "secret.deleted": [
    "name"
   ],

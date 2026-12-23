@@ -70,8 +70,8 @@
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="installed" string="Installed" domain="[('state', '=', 'installed')]"/>
         <filter name="available" string="Available" domain="[('state', '=', 'available')]"/>
-        <filter name="to_install" string="To Install" domain="[('state', '=', 'to_install')]"/>
-        <filter name="to_uninstall" string="To Uninstall" domain="[('state', '=', 'to_uninstall')]"/>
+        <filter name="to_install" string="To install" domain="[('state', '=', 'to_install')]"/>
+        <filter name="to_uninstall" string="To uninstall" domain="[('state', '=', 'to_uninstall')]"/>
         <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
       </search>
     </field>

@@ -16,8 +16,6 @@ is; its writers (the data files, `apply_modules`) run as the schema owner. The r
 
 from django.db import migrations
 
-from base.retention import KEEP_AT_LEAST_DAYS
-
 # The runtime role's name for "too young" is the database's: now() less the period, with five
 # minutes' grace for the clock of the application server that chose the rows.
 FORWARD = r"""
@@ -64,13 +62,13 @@ DECLARE by_system boolean; days integer;
 BEGIN
     by_system := shiso_is_system_actor(OLD.actor_id);
     IF session_user = 'shiso_prune' THEN
-        days := shiso_keep_days('base.audit_retention_days', @LOWEST@);
+        days := shiso_keep_days('base.audit_retention_days', 365);
         IF (by_system OR OLD.actor_id IS NULL) AND OLD.action NOT LIKE 'retention.%' THEN
             days := least(days, shiso_machine_audit_days(
                 by_system AND OLD.outcome <> 'failed', OLD.target_type));
         END IF;
     ELSIF NOT (by_system OR OLD.actor_id IS NULL) OR OLD.action LIKE 'retention.%' THEN
-        days := @LOWEST@;  -- decision 0181 point 16: every role, the owner included
+        days := 365;  -- decision 0181 point 16: every role, the owner included
     END IF;
     IF days IS NOT NULL THEN
         PERFORM shiso_require_age(OLD.occurred_at, days, TG_TABLE_NAME);
@@ -128,7 +126,7 @@ DO $$ BEGIN
         REVOKE UPDATE, DELETE, TRUNCATE ON accounts_externalid FROM shiso_app;
     END IF;
 END $$;
-""".replace("@LOWEST@", str(KEEP_AT_LEAST_DAYS))
+"""
 
 BACKWARD = """
 DROP TRIGGER shiso_keep ON audit_auditevent;

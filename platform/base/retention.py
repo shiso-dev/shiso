@@ -22,7 +22,8 @@ from base.audit import services as audit
 
 BATCH_SIZE = 1000
 # The lowest keep period of what people did: their audit events (decision 0181 point 16) and
-# finished operations (0228). The settings' floors and the rules in the database are this number.
+# finished operations (0228). The settings' floors and the rules in the database are this number,
+# which their migrations hold as a literal: to change it, write a new migration for them as well.
 KEEP_AT_LEAST_DAYS = 365
 
 

@@ -102,6 +102,7 @@ def dispatcher_env(**overrides: str) -> dict[str, str]:
             "SHISO_LEASE_SWEEP_SCHEDULE": "0",
             "SHISO_DISCOVERY_SCHEDULE": "0",
             "SHISO_PRUNE_SCHEDULES": "0",
+            "SHISO_COMMAND_SCHEDULES": "0",
         }
         | overrides
     )

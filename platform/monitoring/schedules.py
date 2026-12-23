@@ -4,12 +4,12 @@ prune of old incidents and deliveries."""
 
 from datetime import timedelta
 
-from base.scheduling import prune
+from base.scheduling import command_job, prune
 
 SCHEDULES = [
-    prune("monitoring_partitions", timedelta(hours=1), as_owner=True),  # make, roll up, drop
-    prune("monitoring_database_size", timedelta(hours=1)),
-    prune("monitoring_evaluate", timedelta(seconds=60)),
+    command_job("monitoring_partitions", timedelta(hours=1), as_owner=True),  # make, roll up, drop
+    command_job("monitoring_database_size", timedelta(hours=1)),
+    command_job("monitoring_evaluate", timedelta(seconds=60)),
     prune(
         "monitoring_prune_incidents",
         timedelta(days=1),
@@ -17,8 +17,8 @@ SCHEDULES = [
         days="monitoring.incident_retention_days",
         noun="incidents",
     ),
-    prune("monitoring_send_due", timedelta(seconds=60)),
-    prune("monitoring_heartbeat", timedelta(minutes=5)),
+    command_job("monitoring_send_due", timedelta(seconds=60)),
+    command_job("monitoring_heartbeat", timedelta(minutes=5)),
     prune(
         "monitoring_prune_deliveries",
         timedelta(days=1),

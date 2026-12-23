@@ -5,6 +5,7 @@ from typing import Any
 
 from rest_framework.request import Request
 
+from base.shell import environment_address
 from base.shell_parts import (
     LATER,
     SOON,
@@ -31,7 +32,7 @@ def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
     for env in environments:
         obs = observation(grouped[env.pk], sampled=sampled)
         if obs["freshness"] in ("stale", "unknown"):
-            route = f"/projects/{env.project_id}?view=workspace&child={env.pk}"
+            route = environment_address(env)
             items.append(
                 attention_item(
                     f"{obs['freshness']}_environment",

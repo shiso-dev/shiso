@@ -10,6 +10,7 @@ import os
 from django.conf import settings
 
 from workflows.activities import _non_retryable
+from workflows.prune_activities import OWNER_ENV_PREFIX
 
 PASSWORD_VARIABLE = "SHISO_PRUNE_DB_PASSWORD"
 
@@ -25,4 +26,4 @@ def environment(command: str) -> dict[str, str]:
     """The environment of an `as_owner` run of `command`."""
     if not password():
         raise _non_retryable(f"{command} needs {PASSWORD_VARIABLE} in the prune worker")
-    return {k: v for k, v in os.environ.items() if not k.startswith("SHISO_MIGRATE_")}
+    return {k: v for k, v in os.environ.items() if not k.startswith(OWNER_ENV_PREFIX)}

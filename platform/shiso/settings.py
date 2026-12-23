@@ -369,6 +369,11 @@ SHISO_DISCOVERY_SCHEDULE = _env_bool("SHISO_DISCOVERY_SCHEDULE", True)
 # tests switch it off like the lease sweep: a schedule prunes whatever database its worker uses.
 SHISO_PRUNE_SCHEDULES = _env_bool("SHISO_PRUNE_SCHEDULES", True)
 
+# Whether the worker creates the Temporal Schedules of the other commands (`command_job`): the alert
+# rules, their messages, the heartbeat, the database size, the sample partitions. For the tests
+# only, for the same reason: a real installation without them raises no alert.
+SHISO_COMMAND_SCHEDULES = _env_bool("SHISO_COMMAND_SCHEDULES", True)
+
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

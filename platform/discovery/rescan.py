@@ -27,7 +27,7 @@ from base.audit import services as audit
 from base.audit.models import AuditEvent
 from discovery.models import Resource
 from discovery.observation import rescan_interval
-from discovery.retention import rescans
+from discovery.retention import PREFIX, rescans
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import stale_after
 from fleet.operations import services
@@ -62,13 +62,13 @@ def start_rescans(at: datetime | None = None) -> int:
         .filter(idempotency_key__endswith=f":{slot}")
         .values_list("idempotency_key", flat=True)
     )
-    due = (h for h in host_ids if offset(h) <= into and f"rescan:{h}:{slot}" not in done)
+    due = (h for h in host_ids if offset(h) <= into and f"{PREFIX}{h}:{slot}" not in done)
     for host_id in sorted(due):
         try:
             _, created = services.create_operation(
                 principal, action_type="host.discover", action_version=1, arguments={},
                 targets=[{"type": "host", "id": host_id}],
-                idempotency_key=f"rescan:{host_id}:{slot}",
+                idempotency_key=f"{PREFIX}{host_id}:{slot}",
             )  # fmt: skip
         except ValidationError as exc:  # one host that cannot be scanned must not stop the rest
             audit.record(

@@ -100,15 +100,15 @@ SCHEMA = {
         },
     },
 }
-# (tone, icon, word) of each health status and layer state, as `base.view_engine.looks` draws them.
-STATUS_LOOKS = {
-    "healthy": ("success", "check", "Healthy"),
-    "service_stopped": ("danger", "cross", "Service stopped"),
-    "odoo_hung": ("danger", "cross", "Odoo hung: running, but not answering"),
-    "business_failed": ("danger", "cross", "Business check failed"),
-    "agent_gone": ("danger", "cross", "Agent gone: no heartbeat"),
-    "unknown": ("neutral", "unknown", "Not known yet"),
+STATUS_WORDS = {
+    "healthy": "Healthy",
+    "service_stopped": "Service stopped",
+    "odoo_hung": "Odoo hung: running, but not answering",
+    "business_failed": "Business check failed",
+    "agent_gone": "Agent gone: no heartbeat",
+    "unknown": "Not known yet",
 }
+# (tone, icon, word) of each layer state, as `base.view_engine.looks` draws them.
 LAYER_LOOKS = {
     "ok": ("success", "check", "OK"),
     "failed": ("danger", "cross", "Failing"),
@@ -178,8 +178,8 @@ def status_of(connected: bool, layers: dict[str, str]) -> str:
     return "healthy" if "ok" in (layers["process"], layers["endpoint"]) else "unknown"
 
 
-def _look(looks: dict[str, tuple[str, str, str]], key: str) -> dict[str, str]:
-    tone, icon, label = looks[key]
+def _layer_look(state: str) -> dict[str, str]:
+    tone, icon, label = LAYER_LOOKS[state]
     return {"label": label, "tone": tone, "icon": icon}
 
 
@@ -301,13 +301,13 @@ def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str,
         result[env.pk] = {
             **part,
             "status": status,
-            "status_label": STATUS_LOOKS[status][2],
+            "status_label": STATUS_WORDS[status],
             "layers": [
                 {
                     "key": k,
                     "label": label,
                     "state": states[k],
-                    "look": _look(LAYER_LOOKS, states[k]),
+                    "look": _layer_look(states[k]),
                 }
                 for k, label in LAYERS
             ],

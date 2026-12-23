@@ -154,7 +154,7 @@ unmatched_ignore_imports_alerting = "none"
 name = "shiso imports no module above base"
 type = "forbidden"
 source_modules = ["shiso"]
-forbidden_modules = ["mail", "fleet", "discovery", "workflows", "monitoring"]
+forbidden_modules = ["mail", "fleet", "discovery", "workflows", "monitoring", "server_config"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]

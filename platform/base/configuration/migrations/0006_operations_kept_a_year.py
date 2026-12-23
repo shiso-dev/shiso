@@ -6,9 +6,8 @@ below the floor becomes the floor, with one `setting.changed` event, as in 0004.
 
 from django.db import migrations
 
-from base.retention import KEEP_AT_LEAST_DAYS
-
 KEY = "fleet.operation_retention_days"
+KEEP_AT_LEAST_DAYS = 365
 
 
 def apply(apps, schema_editor):

@@ -4,6 +4,7 @@ or a program sees may differ from the fixed lists these declarations replaced.""
 
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -15,7 +16,8 @@ from django.test import Client as WebClient
 
 from base import shell_parts
 from base.accounts.middleware import RequireMfaEnrolmentMiddleware
-from base.accounts.models import Grant, PersonCapability, Role, User
+from base.accounts.models import Grant, NavigationEntry, PersonCapability, Role, User
+from base.api_names import navigation_kinds
 from base.shell_parts import SOON, AttentionKind, AttentionSource, attention_item
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
@@ -82,6 +84,14 @@ def test_a_project_and_a_server_can_be_pinned():
         ("project", "projects"),
         ("host", "hosts"),
     ]
+
+
+def test_the_api_names_the_kinds_the_modules_pin(monkeypatch):
+    parts = shell_parts.load()
+    one_more = replace(parts, pins=(*parts.pins, replace(parts.pins[0], kind="site")))
+    monkeypatch.setattr(shell_parts, "load", lambda: one_more)
+    assert navigation_kinds() == ["project", "host", "site"]
+    assert not NavigationEntry._meta.get_field("kind").choices
 
 
 def test_the_live_process_serves_the_agents_log_requests_and_nothing_else():

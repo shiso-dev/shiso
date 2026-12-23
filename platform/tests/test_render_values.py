@@ -11,8 +11,10 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.utils import timezone
 
+from base import shell_parts
 from base.audit import services as audit
 from base.modules.api import NOT_FOUND
+from base.modules.models import Module
 from base.tests.authority_helpers import api_as
 from base.tests.authority_helpers import users as users  # noqa: F401
 from base.tests.authority_helpers import world as world  # noqa: F401
@@ -147,11 +149,42 @@ def test_an_extension_changes_a_look_the_model_has(monkeypatch):
     assert looks_of("agents.Host", "state")["pending"]["tone"] == "info"
 
 
+def test_every_module_state_reads_as_a_word_that_has_a_look():
+    words = {Module(state=state).get_state_display() for state in Module.State.values}
+    assert set(looks_of("modules.Module", "state_label")) == {*words, NOT_FOUND}
+
+
+def test_a_look_a_module_changes_shows_in_attention_and_health_too(users, monkeypatch):  # noqa: F811
+    silent = a_server(users["admin"], "silent", "enrolled", 600)
+    changed = {"card_status": {"offline": ("warning", "warning", "Silent")}}
+    monkeypatch.setattr(HostDiscovery, "status_look", changed, raising=False)
+    queue = api_as(users["admin"]).get("/api/v1/attention").json()["results"]
+    (row,) = [row for row in queue if row["kind"] == "offline_host"]
+    assert (row["status"], row["tone"], row["icon"]) == ("Silent", "warning", "warning")
+    assert health.for_hosts([silent])[silent.pk]["status_label"] == "Silent"
+
+
+def test_an_attention_kind_with_a_word_of_its_model_has_the_look_of_it():
+    compared, wrong = set(), []
+    for source in shell_parts.load().attention:
+        label = source.viewset.api.model
+        classes = apps.get_model(label).__mro__  # an extension may bring a field of its own
+        names = {name for cls in classes for name in cls.__dict__.get("status_look", {})}
+        looks = [look for name in names for look in looks_of(label, name).values()]
+        for kind in source.kinds:
+            same = {(look["tone"], look["icon"]) for look in looks if look["label"] == kind.status}
+            compared |= {kind.key} if same else set()
+            if same - {(kind.tone, kind.icon)}:
+                wrong.append(f"{kind.key} ({label}): {kind.tone} {kind.icon}, the model {same}")
+    assert wrong == []
+    assert {"failed_operation", "waiting_for_approval", "offline_host"} <= compared
+
+
 def test_every_attention_kind_and_health_word_has_a_look():
     assert [k.key for k in attention.KIND.values() if not (k.status and k.tone and k.icon)] == []
     schema: Any = health.SCHEMA["properties"]
     statuses = set(schema["status"]["enum"])
-    assert statuses - set(health.STATUS_LOOKS) == set()
+    assert statuses - set(health.STATUS_WORDS) == set()
     states = set(schema["layers"]["items"]["properties"]["state"]["enum"])
     assert states - set(health.LAYER_LOOKS) == set()
 

@@ -11,12 +11,10 @@ never take that back, nor change when and why it ended."""
 
 from django.db import migrations
 
-from base.retention import KEEP_AT_LEAST_DAYS
-
 FORWARD = r"""
 -- A higher module whose operations are kept for another period replaces this.
 CREATE FUNCTION shiso_operation_days(principal bigint, idempotency_key text) RETURNS integer
-LANGUAGE sql STABLE AS $$ SELECT shiso_keep_days('fleet.operation_retention_days', @LOWEST@) $$;
+LANGUAGE sql STABLE AS $$ SELECT shiso_keep_days('fleet.operation_retention_days', 365) $$;
 
 -- `made`: the row's own date, when it has one.
 CREATE FUNCTION shiso_require_old_operation(
@@ -114,7 +112,7 @@ DO $$ BEGIN
         REVOKE DELETE, TRUNCATE ON operations_operation, operations_approval FROM shiso_app;
     END IF;
 END $$;
-""".replace("@LOWEST@", str(KEEP_AT_LEAST_DAYS))
+"""
 
 BACKWARD = """
 DROP TRIGGER shiso_fixed ON operations_operation;

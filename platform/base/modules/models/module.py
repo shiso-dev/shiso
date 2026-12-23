@@ -7,28 +7,24 @@ class Module(models.Model):
     class State(models.TextChoices):
         INSTALLED = "installed"
         AVAILABLE = "available"
-        TO_INSTALL = "to_install"
-        TO_UNINSTALL = "to_uninstall"
+        TO_INSTALL = "to_install", "To install"
+        TO_UNINSTALL = "to_uninstall", "To uninstall"
         FAILED = "failed"
 
-    STATE_LABEL_LOOK = {
-        "Installed": ("success", "check"),
-        "Available": ("neutral", "clock"),
-        "To install": ("warning", "clock"),
-        "To uninstall": ("warning", "clock"),
-        "Failed": ("danger", "cross"),
-        "Not found": ("danger", "warning"),
+    STATE_LOOK = {
+        State.INSTALLED: ("success", "check"),
+        State.AVAILABLE: ("neutral", "clock"),
+        State.TO_INSTALL: ("warning", "clock"),
+        State.TO_UNINSTALL: ("warning", "clock"),
+        State.FAILED: ("danger", "cross"),
+    }
+    STATE_LABEL_LOOK = {str(state.label): look for state, look in STATE_LOOK.items()} | {
+        "Not found": ("danger", "warning")  # `api.NOT_FOUND`: the module's folder is gone
     }
     status_look = {
         "state_label": STATE_LABEL_LOOK,
         "summary": STATE_LABEL_LOOK,  # the form's header draws the state beside the summary
-        "state": {
-            "installed": ("success", "check"),
-            "available": ("neutral", "clock"),
-            "to_install": ("warning", "clock"),
-            "to_uninstall": ("warning", "clock"),
-            "failed": ("danger", "cross"),
-        },
+        "state": STATE_LOOK,
     }
 
     name = models.CharField(max_length=100, unique=True)
