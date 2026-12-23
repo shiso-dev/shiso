@@ -26,7 +26,9 @@ def _fresh_cache():
 
 
 def declaration(**given: Any) -> dict[str, Any]:
-    fields = {"key": KEY, "type": "int", "default": "1", "section": "sample", **given}
+    fields = {
+        "key": KEY, "type": "int", "default": "1", "section": "sample", "help": "Memory.", **given,
+    }  # fmt: skip
     return {name: value for name, value in fields.items() if value is not None}
 
 
@@ -101,6 +103,7 @@ XML = """<odoo><data noupdate="1">
     <field name="label">Memory (MB)</field>
     <field name="type">int</field>
     <field name="default">2048</field>
+    <field name="help">How much memory it may use.</field>
     <field name="section">sample</field>
     <field name="heading">Server</field>
     <field name="sequence">30</field>
@@ -170,7 +173,8 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
                 row.value = another(row.type, row.floor, row.ceiling, row.default)
                 row.save()
             raw = row.default if row.value is None else row.value
-            before[row.key] = Setting.parse(row.type, row.floor, row.ceiling, raw)
+            limits = Setting(type=row.type, floor=row.floor, ceiling=row.ceiling)
+            before[row.key] = limits.parse(raw)
     finally:
         MigrationExecutor(connection).migrate(leaves)
         values.forget()

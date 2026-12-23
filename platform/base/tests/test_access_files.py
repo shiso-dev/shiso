@@ -316,14 +316,14 @@ DATA_ERRORS = {
     "setting default that is not a number": (
         '<odoo><record id="x" model="configuration.Setting"><field name="key">a.b</field>'
         '<field name="label">A</field><field name="type">int</field>'
-        '<field name="default">many</field></record></odoo>',
+        '<field name="default">many</field><field name="help">Counts.</field></record></odoo>',
         "<record",
     ),
     "setting minimum above its maximum": (
         '<odoo><record id="x" model="configuration.Setting"><field name="key">a.b</field>'
         '<field name="label">A</field><field name="type">int</field>'
         '<field name="default">7</field><field name="minimum">9</field>'
-        '<field name="maximum">5</field></record></odoo>',
+        '<field name="maximum">5</field><field name="help">Counts.</field></record></odoo>',
         "<record",
     ),
     "eval that is not a literal": (

@@ -261,8 +261,9 @@ Data files hold seed data. They go in the manifest `data` after the views and us
 
 - A `<field>` takes its value from the text, from `ref` (an external id, for a foreign key) or from `eval`. `eval` is `ast.literal_eval`: a plain literal only, never code.
 - Every record has an external id `module.id`, kept in the `ExternalId` table. Ids are local to a module.
-- On load, a record with no external id is matched to a row by the model's `natural_key_fields`; with no match it is created. A record with an external id is rewritten from the file, unless it is under `noupdate="1"` (on `<data>` or `<record>`): those are created once and left alone.
+- On load, a record with no external id is matched to a row by the model's `natural_key_fields`; with no match it is created. A record with an external id is brought up to the file at every upgrade, only in the fields the file names, unless it is under `noupdate="1"` (on `<data>` or `<record>`): those are created once and left alone.
 - Data loads right after `migrate`, not when the app starts. `<delete>` is not supported.
+- A setting (`configuration.Setting`) needs a `help`: whole sentences, at most 320 characters, on one line. Its file never names `value`: an administrator chooses that. So leave it out of `noupdate="1"`; a new text, range or default then reaches every installation, and a chosen value stays.
 - Audit event types are data: each module lists its own in `<model>_auditeventtype_data.xml`.
 
 ### Scheduled jobs

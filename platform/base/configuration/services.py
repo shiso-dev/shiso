@@ -49,20 +49,37 @@ def check(setting: Setting, raw: str) -> None:
     """ValueError says why `raw` is impossible for `setting`; a merely unusual value passes."""
     if setting.key in CHECKS:  # first: it says more than the row's own limits
         CHECKS[setting.key](raw)
-    setting.parse(setting.type, setting.floor, setting.ceiling, raw)
+    setting.parse(raw)
 
 
-def change(actor: AbstractBaseUser, setting: Setting, raw: str) -> Setting:
-    """Store `raw` (ValueError says why not) and write one `setting.changed` event. A value
-    outside the suggested range is kept, and the event says so."""
-    check(setting, raw)
-    old = setting.current
-    if raw == old:  # the form sends the value in use: saving it unchanged is not a choice
-        return setting
+def change(
+    actor: AbstractBaseUser, setting: Setting, raw: str, environment_type: str = ""
+) -> Setting:
+    """Store `raw` for everybody (ValueError says why not) and write one `setting.changed` event.
+    A value outside the suggested range is kept, and the event says so. A setting that differs by
+    environment type is changed for one type; the values of the others stay."""
+    if environment_type not in (setting.environment_types or [""]):
+        raise ValueError(
+            f"is for one environment type ({', '.join(setting.environment_types)})"
+            if setting.environment_types
+            else "does not differ by environment type"
+        )
     with transaction.atomic():
-        setting.value = raw
-        setting.save(update_fields=["value"])
+        # All types stand in one column: read it again under a lock, or the last form saved would
+        # put the other types back.
+        setting.refresh_from_db(from_queryset=Setting.objects.select_for_update(no_key=True))
+        check(setting, raw)
+        old = setting.text(environment_type)
+        if raw == old:  # the form sends the value in use: saving it unchanged is not a choice
+            return setting
+        if environment_type:
+            setting.type_values[environment_type] = raw
+        else:
+            setting.value = raw
+        setting.save(update_fields=["type_values" if environment_type else "value"])
         detail: dict[str, object] = {"key": setting.key, "old": old, "new": raw}
+        if environment_type:
+            detail["environment_type"] = environment_type
         if setting.outside_range(raw):
             detail["out_of_range"] = True
         audit.record(actor, "setting.changed", setting, detail=detail)
@@ -75,3 +92,25 @@ def remove_own_values(sender: Any, instance: Any, using: str, **kwargs: Any) -> 
     SettingValue.objects.using(using).filter(
         model=sender._meta.label, record_id=str(instance.pk)
     ).delete()
+
+
+def remove_other_types(record: Any, environment_type: str, actor: AbstractBaseUser | None) -> None:
+    """`record` is an environment that changed its type: the values it had for another type go, one
+    `setting.own_removed` event each. Call it in the transaction of the change."""
+    for row in (
+        SettingValue.objects.filter(model=record._meta.label, record_id=str(record.pk))
+        .exclude(environment_type__in=["", environment_type])
+        .select_related("setting")
+        .order_by("setting__key", "environment_type")
+    ):
+        audit.record(
+            actor,
+            "setting.own_removed",
+            record,
+            detail={
+                "key": row.setting.key,
+                "environment_type": row.environment_type,
+                "old": row.value,
+            },
+        )
+        row.delete()

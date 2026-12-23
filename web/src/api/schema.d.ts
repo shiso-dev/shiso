@@ -3893,6 +3893,7 @@ export interface components {
                     reason: string;
                 };
             };
+            readonly help: string;
             readonly default: string;
             readonly minimum: number | null;
             readonly maximum: number | null;
@@ -3922,9 +3923,11 @@ export interface components {
          * @description * `int` - Whole number
          *     * `bool` - Yes or no
          *     * `text` - Text
+         *     * `choice` - Choice
+         *     * `time` - Time of day
          * @enum {string}
          */
-        SettingTypeEnum: "int" | "bool" | "text";
+        SettingTypeEnum: "int" | "bool" | "text" | "choice" | "time";
         /**
          * @description * `attention` - attention
          *     * `projects` - projects

@@ -430,10 +430,16 @@
    "max_hours_before"
   ],
   "setting.changed": [
+   "environment_type",
    "key",
    "new",
    "old",
    "out_of_range"
+  ],
+  "setting.own_removed": [
+   "environment_type",
+   "key",
+   "old"
   ],
   "setup_admin.created": "<time>",
   "workflow.signal_rejected": [

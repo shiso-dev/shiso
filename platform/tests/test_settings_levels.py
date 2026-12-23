@@ -370,6 +370,25 @@ def test_an_environment_that_moves_gets_the_new_servers_value_at_the_next_read(l
     assert values.settings_value(KEY, env) == 20
 
 
+def test_a_server_has_a_value_for_each_type_and_the_environments_type_decides(lookup):
+    declare(levels=LEVELS, environment_types=["production", "staging"])
+    staging = make_env()
+    production = make_env(project=staging.project)
+    Environment.objects.filter(pk=production.pk).update(kind="production")
+    production.refresh_from_db()
+    server = make_host()
+    asked = lookup({staging.pk: server, production.pk: server})
+    own(server, 10, environment_type="production")
+    own(staging.client, 4, environment_type="staging")
+    assert values.settings_value(KEY, production) == 10
+    assert values.settings_value(KEY, staging) == 4
+    assert asked == [production.pk]  # no server has a value for staging, so nobody asks
+    assert values.settings_value(KEY, server, "production") == 10
+    assert values.settings_value(KEY, server, "staging") == 100
+    with pytest.raises(values.WrongRead, match=KEY):
+        values.settings_value(KEY, server)
+
+
 def test_the_global_value_counts_where_nothing_else_stands():
     declare(levels=["client"])
     env = make_env()
@@ -392,7 +411,7 @@ def test_values_keep_their_type():
     assert values.settings_value(KEY, env) == 100
 
 
-def test_a_value_for_one_environment_type_does_not_count_yet():
+def test_a_value_for_one_environment_type_does_not_count_for_a_setting_without_types():
     declare(levels=["client"])
     env = make_env()
     own(env.client, 7, environment_type="staging")

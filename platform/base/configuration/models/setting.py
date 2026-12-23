@@ -1,20 +1,25 @@
+import re
+from collections.abc import Sequence
 from typing import Any
 
 from django.db import models
 
 from base.configurable import LEVELS, PROTECTS_SHISO, SERVER
+from base.tenancy.models import Environment
 
-INT, BOOL, TEXT = "int", "bool", "text"
+INT, BOOL, TEXT, CHOICE, TIME = "int", "bool", "text", "choice", "time"
 TRUE_WORDS, FALSE_WORDS = ("true", "1"), ("false", "0")
+TIME_OF_DAY = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+MAX_HELP = 320  # one to three short sentences, shown in a tooltip
 
 
 class Setting(models.Model):
     """One value an administrator may change in the browser (assumed option C).
 
-    A module declares it in a data file (`<record model="configuration.Setting">`, in
-    `noupdate="1"`): key, label, type, default, a suggested minimum and maximum, and whether it is
-    `sensitive` (a security setting). `value` stays empty until someone changes it, so an upgrade
-    never overwrites a choice. Read it with `settings_value`.
+    A module declares it in a data file (`<record model="configuration.Setting">`): key, label,
+    help, type, default, a suggested minimum and maximum, and whether it is `sensitive` (a security
+    setting). The declaration follows the release. `value` stays empty until someone changes it and
+    no file may name it, so an upgrade never overwrites a choice. Read it with `settings_value`.
 
     Decision 0173: the suggested range only warns. `floor` and `ceiling` are the limits of what
     can work at all (a count below 1, a task that outlives the agent's own cap); nothing outside
@@ -22,7 +27,11 @@ class Setting(models.Model):
 
     `levels` names the records that can have a value of their own (client, project, environment,
     server); a setting without levels has one value for everybody. `section` is the subject it
-    belongs to, `heading` and `sequence` its place there.
+    belongs to, `heading` and `sequence` its place there; without one it stands on Configuration.
+
+    `environment_types` names the types of environment for which it has a value of its own, on every
+    level and for everybody. Its global values then stand in `type_values`, by type, and `value`
+    stays empty; `type_defaults` names the start values that differ from `default`.
     """
 
     natural_key_fields = ("key",)
@@ -31,10 +40,14 @@ class Setting(models.Model):
         INT = INT, "Whole number"
         BOOL = BOOL, "Yes or no"
         TEXT = TEXT, "Text"
+        CHOICE = CHOICE, "Choice"
+        TIME = TIME, "Time of day"
 
     key = models.CharField(max_length=100, unique=True)
     label = models.CharField(max_length=200)
+    help = models.TextField(blank=True, default="")  # required of a declaration
     type = models.CharField(max_length=10, choices=Type.choices)
+    choices = models.JSONField(default=list, blank=True)  # value and label, for the type `choice`
     default = models.CharField(max_length=500, blank=True)
     minimum = models.IntegerField(null=True, blank=True)  # suggested
     maximum = models.IntegerField(null=True, blank=True)  # suggested
@@ -45,7 +58,10 @@ class Setting(models.Model):
     heading = models.CharField(max_length=100, blank=True)
     sequence = models.PositiveIntegerField(default=10)
     levels = models.JSONField(default=list, blank=True)
+    environment_types = models.JSONField(default=list, blank=True)
+    type_defaults = models.JSONField(default=dict, blank=True)
     value = models.CharField(max_length=500, blank=True, null=True)
+    type_values = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["key"]
@@ -53,67 +69,134 @@ class Setting(models.Model):
     def __str__(self) -> str:
         return self.key
 
-    @staticmethod
-    def parse(kind: str, floor: int, ceiling: int | None, raw: str) -> int | bool | str:
+    def parse(self, raw: str) -> int | bool | str:
         """The typed value of `raw`; ValueError says what is wrong (only an impossible value)."""
-        if kind == BOOL:
+        if self.type == BOOL:
             if raw.lower() not in (*TRUE_WORDS, *FALSE_WORDS):
                 raise ValueError("must be yes or no (true or false)")
             return raw.lower() in TRUE_WORDS
-        if kind != INT:
-            return raw
+        if self.type == INT:
+            return self._whole_number(raw)
+        if self.type == TIME and not TIME_OF_DAY.fullmatch(raw):
+            raise ValueError("must be a time such as 02:00")
+        if self.type == CHOICE and raw not in (values := [value for value, _ in self.choices]):
+            raise ValueError(f"must be one of {', '.join(values)}")
+        return raw
+
+    def _whole_number(self, raw: str) -> int:
         try:
             number = int(raw)
         except ValueError:
             raise ValueError("must be a whole number") from None
-        if number < floor:
-            raise ValueError(f"must be at least {floor}")
-        if ceiling is not None and number > ceiling:
-            raise ValueError(f"must be at most {ceiling}")
+        if number < self.floor:
+            raise ValueError(f"must be at least {self.floor}")
+        if self.ceiling is not None and number > self.ceiling:
+            raise ValueError(f"must be at most {self.ceiling}")
         return number
 
     @classmethod
     def declaration_error(cls, values: dict[str, Any]) -> str | None:
         """What is wrong with a declared setting (checked by the data loader), or None."""
-        low, high = values.get("minimum"), values.get("maximum")
-        if low is not None and high is not None and low > high:
-            return "minimum is above maximum"
-        try:
-            cls.parse(
-                values.get("type", ""),
-                values.get("floor", 1),
-                values.get("ceiling"),
-                values.get("default", ""),
-            )
-        except ValueError as exc:
-            return f"default {exc}"
-        return cls.levels_error(values)
+        checks = (
+            cls.text_error, cls.choices_error, cls.levels_error, cls.types_error, cls.default_error,
+        )  # fmt: skip
+        return next((problem for check in checks if (problem := check(values))), None)
 
     @staticmethod
-    def levels_error(values: dict[str, Any]) -> str | None:
+    def text_error(values: dict[str, Any]) -> str | None:
+        key, text = values.get("key", ""), values.get("help", "")
+        if not key:
+            return "a setting needs its key"
+        if not values.get("type"):
+            return f"{key} needs its type"
+        if chosen := sorted({"value", "type_values"} & values.keys()):
+            return f"{key}: {chosen[0]} is chosen by an administrator, never declared"
+        if text.splitlines() != [text.strip()] or not text.endswith("."):
+            return f"{key} needs a help text: whole sentences with a full stop, no line break"
+        if len(text) > MAX_HELP:
+            return f"{key} has a help text of more than {MAX_HELP} characters"
+        return None
+
+    @staticmethod
+    def choices_error(values: dict[str, Any]) -> str | None:
+        choices = values.get("choices", [])
+        if (values.get("type") == CHOICE) != bool(choices):
+            return "a setting of the type choice needs choices, and no other has them"
+        if not isinstance(choices, list) or not all(
+            isinstance(pair, (list, tuple))
+            and len(pair) == 2
+            and all(isinstance(text, str) and text for text in pair)
+            for pair in choices
+        ):
+            return "choices takes a list of value and label"
+        if len({value for value, _ in choices}) != len(choices):
+            return "choices names a value twice"
+        return None
+
+    @staticmethod
+    def names_error(values: dict[str, Any], field: str, allowed: Sequence[str]) -> str | None:
+        """What `levels` and `environment_types` have in common."""
+        key, names = values.get("key", ""), values.get(field, [])
+        if not isinstance(names, list):
+            return f"{field} takes a list"
+        if unknown := [name for name in names if name not in allowed]:
+            return f"unknown name {unknown[0]!r} in {field} (expected {', '.join(allowed)})"
+        if len(set(names)) != len(names):
+            return f"{field} names {next(n for n in names if names.count(n) > 1)!r} twice"
+        if names and not values.get("section"):
+            return f"a setting with {field} needs a section"
+        if names and key in PROTECTS_SHISO:
+            return f"{key} protects SHISO, so it has one value for everybody"
+        return None
+
+    @classmethod
+    def levels_error(cls, values: dict[str, Any]) -> str | None:
         from base.configuration.values import SERVERS  # it imports this module
 
+        if problem := cls.names_error(values, "levels", LEVELS):
+            return problem
         key, levels = values.get("key", ""), values.get("levels", [])
-        if not isinstance(levels, list):
-            return "levels takes a list"
-        if unknown := [level for level in levels if level not in LEVELS]:
-            return f"unknown level {unknown[0]!r} (expected {', '.join(LEVELS)})"
-        if len(set(levels)) != len(levels):
-            return "a level is named twice"
-        if levels and not values.get("section"):
-            return "a setting with levels needs a section"
-        if levels and key in PROTECTS_SHISO:
-            return f"{key} protects SHISO, so it has one value for everybody"
         if SERVER in levels and len(levels) > 1 and key not in SERVERS:
             return f"{key} has the level server beside another, but no module registered its server"
         return None
 
+    @classmethod
+    def types_error(cls, values: dict[str, Any]) -> str | None:
+        if problem := cls.names_error(values, "environment_types", Environment.Kind.values):
+            return problem
+        types, defaults = values.get("environment_types", []), values.get("type_defaults", {})
+        if not isinstance(defaults, dict) or not all(isinstance(v, str) for v in defaults.values()):
+            return f"type_defaults takes a text for each type, not {defaults!r}"
+        if unknown := [name for name in defaults if name not in types]:
+            return f"type_defaults names {unknown[0]!r}, which is not in environment_types"
+        return None
+
+    @classmethod
+    def default_error(cls, values: dict[str, Any]) -> str | None:
+        low, high = values.get("minimum"), values.get("maximum")
+        if low is not None and high is not None and low > high:
+            return "minimum is above maximum"
+        setting = cls(**values)
+        for name, raw in {"": setting.default, **setting.type_defaults}.items():
+            try:
+                setting.parse(raw)
+            except ValueError as exc:
+                return f"default {f'for {name} ' if name else ''}{exc}"
+        return None
+
+    def start(self, environment_type: str = "") -> str:
+        """What counts until somebody chooses a value."""
+        return str(self.type_defaults.get(environment_type, self.default))
+
+    def text(self, environment_type: str = "") -> str:
+        """The global value as it is stored: for one type if the setting differs by type. A value
+        chosen before the setting had types counts for each type without one of its own."""
+        chosen = self.type_values.get(environment_type, self.value)
+        return self.start(environment_type) if chosen is None else str(chosen)
+
     @property
     def current(self) -> str:
-        return self.default if self.value is None else self.value
-
-    def typed(self) -> int | bool | str:
-        return self.parse(self.type, self.floor, self.ceiling, self.current)
+        return self.text()
 
     def outside_range(self, raw: str) -> bool:
         """Is the whole number `raw` outside the suggested range? (Other types have none.)"""

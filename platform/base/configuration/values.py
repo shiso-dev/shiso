@@ -1,9 +1,10 @@
 """Reading a setting: `settings_value(key)`, the one way for every module; a setting that declares
-levels is read for a record, `settings_value(key, record)`."""
+levels is read for a record, `settings_value(key, record)`. One that differs by environment type is
+read for one type: an environment has its own, for any other record the caller names it."""
 
 import logging
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from typing import Any, NamedTuple
 
 from django.db.models import Model
@@ -63,23 +64,33 @@ class Explained(NamedTuple):
 
 class _Loaded(NamedTuple):
     at: float
-    values: dict[str, Value]  # settings with one value for everybody
+    values: dict[str, dict[str, Value]]  # without levels: key -> environment type ("": all)
     levelled: dict[str, Setting]
-    own: dict[str, dict[str, dict[str, str]]]  # key -> level -> record id -> stored text
+    # (key, environment type) -> level -> record id -> stored text, so that a value of one type is
+    # never at hand when another is read
+    own: dict[tuple[str, str], dict[str, dict[str, str]]]
 
 
 _CACHE: _Loaded | None = None
 
 
-def _typed(setting: Setting) -> Value:
+def _types(setting: Setting) -> list[str]:
+    """The environment types it has values for; `[""]` when one value counts for all. As with a
+    level, a type on a setting that protects SHISO does not count."""
+    if setting.key in PROTECTS_SHISO:
+        return [""]
+    return setting.environment_types or [""]
+
+
+def _typed(setting: Setting, environment_type: str) -> Value:
     """One bad stored value breaks only its own setting: it is logged and the default applies."""
     try:
-        return setting.typed()
+        return setting.parse(setting.text(environment_type))
     except ValueError as exc:
         log.warning("Setting %s holds a bad value (%s); its default applies", setting.key, exc)
         if setting.sensitive and setting.type == "bool":
             return False  # a security switch that cannot be read is off, whatever its default
-        return Setting.parse(setting.type, setting.floor, setting.ceiling, setting.default)
+        return setting.parse(setting.start(environment_type))
 
 
 def forget(**kwargs: object) -> None:
@@ -87,15 +98,15 @@ def forget(**kwargs: object) -> None:
     _CACHE = None
 
 
-def _own_values() -> dict[str, dict[str, dict[str, str]]]:
+def _own_values() -> dict[tuple[str, str], dict[str, dict[str, str]]]:
     level_of = {model._meta.label: model.settings_level for model in configurable_models()}
-    own: dict[str, dict[str, dict[str, str]]] = {}
-    rows = SettingValue.objects.filter(environment_type="")
-    for key, model, record_id, raw in rows.values_list(
-        "setting__key", "model", "record_id", "value"
+    own: dict[tuple[str, str], dict[str, dict[str, str]]] = {}
+    for key, environment_type, model, record_id, raw in SettingValue.objects.values_list(
+        "setting__key", "environment_type", "model", "record_id", "value"
     ):
         if model in level_of:  # else its module is not installed
-            own.setdefault(key, {}).setdefault(level_of[model], {})[record_id] = raw
+            levels = own.setdefault((key, environment_type), {})
+            levels.setdefault(level_of[model], {})[record_id] = raw
     return own
 
 
@@ -109,7 +120,11 @@ def _load() -> _Loaded:
         levelled = {s.key: s for s in settings if s.levels and s.key not in PROTECTS_SHISO}
         loaded = _CACHE = _Loaded(
             at,
-            {s.key: _typed(s) for s in settings if s.key not in levelled},
+            {
+                s.key: {kind: _typed(s, kind) for kind in _types(s)}
+                for s in settings
+                if s.key not in levelled
+            },
             levelled,
             _own_values() if levelled else {},
         )
@@ -138,8 +153,26 @@ def _server_of(key: str, environment: Any) -> str | None:
     return str(server.pk)
 
 
+def _type_of(record: Any) -> str:
+    """The environment type a record has itself; "" for every record but an environment."""
+    if not isinstance(record, Configurable) or not record.settings_type:
+        return ""
+    return str(getattr(record, record.settings_type))
+
+
+def _check_type(key: str, types: Collection[str], environment_type: str) -> None:
+    if environment_type in types:
+        return
+    if "" in types:
+        raise WrongRead(f"{key} does not differ by environment type")
+    raise WrongRead(
+        f"{key} differs by environment type ({' or '.join(types)}), "
+        f"and is read for {environment_type or 'none'}"
+    )
+
+
 def _standing(
-    setting: Setting, own: dict[str, dict[str, str]], record: Any
+    setting: Setting, own: dict[str, dict[str, str]], record: Any, environment_type: str
 ) -> Iterator[tuple[Place | None, str]]:
     """Every stored value that stands for `record`, the one that counts first, the global last."""
     places = _places(setting.key, record)
@@ -156,43 +189,54 @@ def _standing(
             record_id = _server_of(setting.key, record)
         if record_id in own[level]:
             yield Place(level, str(record_id)), own[level][str(record_id)]
-    yield None, setting.current
+    yield None, setting.text(environment_type)
 
 
-def _levelled(key: str, record: Any) -> tuple[Setting, Iterator[tuple[Place | None, str]]]:
+def _levelled(
+    key: str, record: Any, environment_type: str
+) -> tuple[Setting, Iterator[tuple[Place | None, str]]]:
     loaded = _load()
     if key in loaded.values:
         raise WrongRead(f"{key} has one value for everybody; read it without a record")
     if key not in loaded.levelled:
         raise UnknownSetting(key)
     setting = loaded.levelled[key]
-    return setting, _standing(setting, loaded.own.get(key, {}), record)
+    if setting.environment_types:
+        environment_type = environment_type or _type_of(record)
+    _check_type(key, _types(setting), environment_type)
+    own = loaded.own.get((key, environment_type), {})
+    return setting, _standing(setting, own, record, environment_type)
 
 
-def settings_value(key: str, record: Any = None) -> Value:
+def settings_value(key: str, record: Any = None, environment_type: str = "") -> Value:
     """The typed value of `key`; an unknown key raises `UnknownSetting`. A setting with levels
-    takes the record it is read for, and the nearest own value counts."""
+    takes the record it is read for, and the nearest own value counts. A setting that differs by
+    environment type takes the type too, except for an environment, which has one."""
     if record is None:
         loaded = _load()
         if key in loaded.levelled:
             levels = " or ".join(loaded.levelled[key].levels)
             raise WrongRead(f"{key} can differ by {levels}; read it with the record")
-        try:
-            return loaded.values[key]
-        except KeyError:
-            raise UnknownSetting(key) from None
-    setting, standing = _levelled(key, record)
+        if key not in loaded.values:
+            raise UnknownSetting(key)
+        by_type = loaded.values[key]
+        _check_type(key, by_type, environment_type)
+        return by_type[environment_type]
+    if environment_type and _type_of(record) not in ("", environment_type):
+        raise WrongRead(f"{key} is read for {environment_type}, but this is {_type_of(record)}")
+    setting, standing = _levelled(key, record, environment_type)
     place, raw = next(standing)
     try:
-        return setting.parse(setting.type, setting.floor, setting.ceiling, raw)
+        return setting.parse(raw)
     except ValueError as exc:
         where = f"on {place.level} {place.record_id}" if place else "for everybody"
         raise UnreadableValue(f"The value of {key} {where} {exc}") from None
 
 
-def explain(key: str, record: Any) -> Explained:
-    """The own value of `record`, what would count without it, and where that one stands."""
-    _, standing = _levelled(key, record)
+def explain(key: str, record: Any, environment_type: str = "") -> Explained:
+    """The own value of `record`, what would count without it, and where that one stands. An
+    environment can be asked for another type than its own: what counts once it changes."""
+    _, standing = _levelled(key, record, environment_type)
     place, raw = next(standing)
     own = None
     if place == (record.settings_level, str(record.pk)):

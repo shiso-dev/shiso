@@ -25,6 +25,7 @@ PROTECTS_SHISO = frozenset({
 
 class Configurable:
     settings_level: ClassVar[str]
+    settings_type: ClassVar[str] = ""  # the field that holds its environment type, if it has one
     settings_parents: ClassVar[tuple[str, ...]] = ()
 
 

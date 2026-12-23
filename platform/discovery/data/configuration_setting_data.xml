@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
-       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
-  <data noupdate="1">
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. The minimum and maximum
+       only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="0">
     <record id="configuration_setting_rescan_retention_days" model="configuration.Setting">
       <field name="key">discovery.rescan_retention_days</field>
       <field name="label">Keep scheduled re-scans for (days)</field>
+      <field name="help">How long you can look back at automatic scans. The scan behind what SHISO shows now is never deleted. Scans started by a person are kept as long as other operations.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>
@@ -15,6 +17,7 @@
     <record id="configuration_setting_rescan_interval_minutes" model="configuration.Setting">
       <field name="key">discovery.rescan_interval_minutes</field>
       <field name="label">Re-scan adopted servers every (minutes)</field>
+      <field name="help">How often SHISO looks again at servers where you have adopted something, to find new and changed databases and services. Shorter finds changes sooner and gives the servers more work. A server that is offline is left out until it is back.</field>
       <field name="type">int</field>
       <field name="default">15</field>
       <field name="minimum">5</field>

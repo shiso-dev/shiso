@@ -276,6 +276,14 @@ class EnvironmentSerializer(ActionSerializer[Environment]):
         validated_data["client"] = validated_data["project"].client
         return super().create(validated_data)
 
+    def update(self, instance: Environment, validated_data: dict[str, Any]) -> Environment:
+        """Only what was sent: a rename must not put back a type somebody else changed meanwhile,
+        and with it end the values made for the new one."""
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
+
 
 def prepare_clients(
     queryset: QuerySet[Client], ctx: AuthorityContext, action: str | None

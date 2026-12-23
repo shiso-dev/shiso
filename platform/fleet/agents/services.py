@@ -58,7 +58,7 @@ def sample_intervals(since: datetime) -> Callable[..., timedelta]:
     def in_force(raw: str) -> timedelta:
         """An event holds the stored text; one that could not be read counted as the default."""
         try:
-            seconds = setting.parse(setting.type, setting.floor, setting.ceiling, raw)
+            seconds = setting.parse(raw)
         except ValueError:
             seconds = int(setting.default)
         return timedelta(seconds=int(seconds))

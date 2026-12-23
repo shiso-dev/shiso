@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- noupdate: an upgrade never overwrites a value an administrator chose. Read with
-       `settings_value`; no environment variable overrides one. -->
-  <data noupdate="1">
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. The minimum and maximum
+       only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="0">
     <record id="configuration_setting_raw_retention_days" model="configuration.Setting">
       <field name="key">monitoring.raw_retention_days</field>
       <field name="label">Keep one reading a minute for (days)</field>
+      <field name="help">How far back charts show every single measurement; before that they show five-minute averages. Longer needs clearly more disk space for SHISO.</field>
       <field name="type">int</field>
       <field name="default">7</field>
       <field name="minimum">1</field>
@@ -15,6 +17,7 @@
     <record id="configuration_setting_average_retention_days" model="configuration.Setting">
       <field name="key">monitoring.average_retention_days</field>
       <field name="label">Keep five-minute averages for (days)</field>
+      <field name="help">The averages draw the older part of the charts, where single measurements are already deleted. Charts go back 90 days at most, so a longer time shows nothing more. A shorter one leaves the beginning of the longest chart empty.</field>
       <field name="type">int</field>
       <field name="default">90</field>
       <field name="minimum">1</field>
@@ -24,6 +27,7 @@
     <record id="configuration_setting_database_size_limit_mb" model="configuration.Setting">
       <field name="key">monitoring.database_size_limit_mb</field>
       <field name="label">Database size that raises an alert (MB)</field>
+      <field name="help">This is the database of SHISO itself, not one of your Odoo databases. It is measured once an hour, and above this size an incident opens; nothing is stopped or deleted. Choose it so that there is time to act before the disk is full.</field>
       <field name="type">int</field>
       <field name="default">20480</field>
       <field name="minimum">1</field>
@@ -33,6 +37,7 @@
     <record id="configuration_setting_clock_skew_seconds" model="configuration.Setting">
       <field name="key">monitoring.clock_skew_seconds</field>
       <field name="label">Flag a server clock that is off by more than (seconds)</field>
+      <field name="help">The Health tab of a server then says how far its clock is off; no alert is sent. SHISO's own times stay right, but the times in that server's logs are not. The clocks are compared by the minute, so 60 is the lowest.</field>
       <field name="type">int</field>
       <field name="default">300</field>
       <field name="minimum">60</field>
@@ -43,6 +48,7 @@
     <record id="configuration_setting_reminder_interval_hours" model="configuration.Setting">
       <field name="key">monitoring.reminder_interval_hours</field>
       <field name="label">Remind about an open incident every (hours)</field>
+      <field name="help">While an incident is open and nobody has acknowledged it, its alert is sent again after this time. Shorter is harder to overlook, but sends more messages. Nothing is sent during a maintenance window.</field>
       <field name="type">int</field>
       <field name="default">4</field>
       <field name="minimum">1</field>
@@ -52,6 +58,7 @@
     <record id="configuration_setting_incident_retention_days" model="configuration.Setting">
       <field name="key">monitoring.incident_retention_days</field>
       <field name="label">Keep incident history for (days)</field>
+      <field name="help">Counted from the last time the problem was seen, not from when the incident opened. Older incidents are deleted once a day, whatever their state. Longer lets you compare with the year before.</field>
       <field name="type">int</field>
       <field name="default">455</field>
       <field name="minimum">365</field>
@@ -61,6 +68,7 @@
     <record id="configuration_setting_delivery_retention_days" model="configuration.Setting">
       <field name="key">monitoring.delivery_retention_days</field>
       <field name="label">Keep the alert delivery log for (days)</field>
+      <field name="help">How long you can look up which alert went to whom and whether it could be sent. Older lines are deleted once a day, also those still waiting to be sent. The incidents themselves stay.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>
@@ -70,12 +78,14 @@
     <record id="configuration_setting_delivery_retry_minutes" model="configuration.Setting">
       <field name="key">monitoring.delivery_retry_minutes</field>
       <field name="label">Retry a failed alert after (minutes, comma separated)</field>
+      <field name="help">The waiting times between one try and the next when an alert cannot be sent. With 1,5,30 SHISO tries again after one minute, then after five more, then after thirty more. The last number repeats until SHISO gives up.</field>
       <field name="type">text</field>
       <field name="default">1,5,30,120</field>
     </record>
     <record id="configuration_setting_delivery_max_attempts" model="configuration.Setting">
       <field name="key">monitoring.delivery_max_attempts</field>
       <field name="label">Give up on an alert after (tries)</field>
+      <field name="help">The first try counts too. After the last one this message is not sent any more, and the delivery log shows it as given up. A later reminder about the same incident is a new message with new tries.</field>
       <field name="type">int</field>
       <field name="default">5</field>
       <field name="minimum">1</field>
@@ -85,6 +95,7 @@
     <record id="configuration_setting_heartbeat_channel" model="configuration.Setting">
       <field name="key">monitoring.heartbeat_channel</field>
       <field name="label">Send a heartbeat through this webhook channel (name, blank is off)</field>
+      <field name="help">Every five minutes SHISO sends a sign of life here while its own jobs run well, so a service outside can warn you when it stops. Write the name exactly as on the channel, and change it here when you rename the channel. A name that does not match sends nothing.</field>
       <field name="type">text</field>
       <field name="default"></field>
     </record>

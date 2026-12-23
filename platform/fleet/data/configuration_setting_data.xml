@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
-       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
-  <data noupdate="1">
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. The minimum and maximum
+       only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="0">
     <record id="configuration_setting_operation_retention_days" model="configuration.Setting">
       <field name="key">fleet.operation_retention_days</field>
       <field name="label">Keep finished operations for (days)</field>
+      <field name="help">How long you can look up what was done, with its plan, approvals and results. Suggested changes that were accepted or rejected are deleted after the same time. The clean-up runs once a day and cannot be undone.</field>
       <field name="type">int</field>
       <field name="default">455</field>
       <field name="minimum">365</field>
@@ -16,6 +18,7 @@
     <record id="configuration_setting_task_output_retention_days" model="configuration.Setting">
       <field name="key">fleet.task_output_retention_days</field>
       <field name="label">Keep agent task output for (days)</field>
+      <field name="help">How long SHISO keeps everything a server sent back for a task. After that the operation still shows that the task ran and how it ended, but no longer the details. The clean-up runs once a day.</field>
       <field name="type">int</field>
       <field name="default">90</field>
       <field name="minimum">30</field>
@@ -25,6 +28,7 @@
     <record id="configuration_setting_agent_stale_seconds" model="configuration.Setting">
       <field name="key">fleet.agent_stale_seconds</field>
       <field name="label">An agent counts as offline after (seconds)</field>
+      <field name="help">How long SHISO hears nothing from a server before it shows it as offline and stops scanning it. Lower notices a loss sooner, but also shows short breaks in the connection. The alert Agent offline does not use this time.</field>
       <field name="type">int</field>
       <field name="default">90</field>
       <field name="minimum">60</field>
@@ -35,6 +39,7 @@
     <record id="configuration_setting_task_ttl_seconds" model="configuration.Setting">
       <field name="key">fleet.task_ttl_seconds</field>
       <field name="label">An agent task lives for (seconds)</field>
+      <field name="help">How long SHISO waits for a server to start a task and report the result. Then the operation fails, or asks for attention if the server had already received the task. Too low gives up on slow tasks that are still running; a change counts for new tasks.</field>
       <field name="type">int</field>
       <field name="default">600</field>
       <field name="minimum">120</field>
@@ -45,6 +50,7 @@
     <record id="configuration_setting_sample_interval_seconds" model="configuration.Setting">
       <field name="key">fleet.sample_interval_seconds</field>
       <field name="label">Sample servers every (seconds)</field>
+      <field name="help">How often each server measures its load, its disks and whether Odoo answers. Longer gaps need less space, but charts get coarser and alerts come later. A server follows a change after its next measurement.</field>
       <field name="type">int</field>
       <field name="default">60</field>
       <field name="minimum">60</field>
@@ -55,6 +61,7 @@
     <record id="configuration_setting_enrollment_link_minutes" model="configuration.Setting">
       <field name="key">fleet.enrollment_link_minutes</field>
       <field name="label">Enrolment links expire after (minutes)</field>
+      <field name="help">How long the token works that the installer asks for when you connect a server. It works once and only for that server. A token keeps the time it was made with, so a change counts for new ones only.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">10</field>
@@ -65,6 +72,7 @@
     <record id="configuration_setting_approval_valid_hours" model="configuration.Setting">
       <field name="key">fleet.approval_valid_hours</field>
       <field name="label">Approvals expire after (hours)</field>
+      <field name="help">An approved operation has to start within this time, or it needs a new approval. Shorter makes sure that nobody runs a change on an approval from long ago. An approval keeps the time it was given with.</field>
       <field name="type">int</field>
       <field name="default">24</field>
       <field name="minimum">1</field>
@@ -75,6 +83,7 @@
     <record id="configuration_setting_max_targets_per_operation" model="configuration.Setting">
       <field name="key">fleet.max_targets_per_operation</field>
       <field name="label">Most servers in one operation</field>
+      <field name="help">An operation on more targets than this is refused before it starts. Environments, projects and clients count too, not only servers. Lower limits the damage of one wrong selection.</field>
       <field name="type">int</field>
       <field name="default">100</field>
       <field name="minimum">10</field>

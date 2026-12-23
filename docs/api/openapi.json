@@ -16992,6 +16992,10 @@
                         },
                         "readOnly": true
                     },
+                    "help": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "default": {
                         "type": "string",
                         "readOnly": true
@@ -17027,6 +17031,7 @@
                     "actions",
                     "current",
                     "default",
+                    "help",
                     "id",
                     "key",
                     "label",
@@ -17122,10 +17127,12 @@
                 "enum": [
                     "int",
                     "bool",
-                    "text"
+                    "text",
+                    "choice",
+                    "time"
                 ],
                 "type": "string",
-                "description": "* `int` - Whole number\n* `bool` - Yes or no\n* `text` - Text"
+                "description": "* `int` - Whole number\n* `bool` - Yes or no\n* `text` - Text\n* `choice` - Choice\n* `time` - Time of day"
             },
             "StartPageEnum": {
                 "enum": [

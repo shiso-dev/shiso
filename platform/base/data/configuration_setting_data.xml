@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
-       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
-  <data noupdate="1">
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. The minimum and maximum
+       only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="0">
     <record id="configuration_setting_session_idle_minutes" model="configuration.Setting">
       <field name="key">base.session_idle_minutes</field>
       <field name="label">Sign out after inactivity (minutes)</field>
+      <field name="help">How long somebody may do nothing in SHISO before they are signed out in that browser. A page that refreshes by itself does not count as activity. A change also applies to people who are signed in now.</field>
       <field name="type">int</field>
       <field name="default">60</field>
       <field name="minimum">5</field>
@@ -16,6 +18,7 @@
     <record id="configuration_setting_session_max_hours" model="configuration.Setting">
       <field name="key">base.session_max_hours</field>
       <field name="label">Longest sign-in (hours)</field>
+      <field name="help">After this time people have to sign in again, even while they are working. It counts from the moment of signing in. A change also applies to people who are signed in now.</field>
       <field name="type">int</field>
       <field name="default">12</field>
       <field name="minimum">1</field>
@@ -26,6 +29,7 @@
     <record id="configuration_setting_mfa_trust_enabled" model="configuration.Setting">
       <field name="key">base.mfa_trust_enabled</field>
       <field name="label">Let people trust a browser after the code</field>
+      <field name="help">On: after the two-step code, people can tick Trust this browser and are not asked for the code there for a while. Off: every sign-in asks for the code, also in browsers trusted before. Switched on again, earlier trust that has not run out counts again.</field>
       <field name="type">bool</field>
       <field name="default">true</field>
       <field name="sensitive" eval="True"/>
@@ -33,6 +37,7 @@
     <record id="configuration_setting_mfa_trust_days" model="configuration.Setting">
       <field name="key">base.mfa_trust_days</field>
       <field name="label">Trust a browser for (days)</field>
+      <field name="help">How long a trusted browser may skip the two-step code; the password is always asked. A longer time counts only for browsers trusted from then on. A shorter time also ends the trust of browsers that were trusted longer ago than that.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>
@@ -43,6 +48,7 @@
     <record id="configuration_setting_mfa_required_roles" model="configuration.Setting">
       <field name="key">base.mfa_required_roles</field>
       <field name="label">Roles that must use two-step sign-in (role codes, comma separated)</field>
+      <field name="help">A person with one of these roles gets its rights only after setting up two-step sign-in. Administrators always need it, so administrator must stay in the list. The other codes are developer, operations and functional_consultant.</field>
       <field name="type">text</field>
       <field name="default">administrator</field>
       <field name="sensitive" eval="True"/>
@@ -50,6 +56,7 @@
     <record id="configuration_setting_password_min_length" model="configuration.Setting">
       <field name="key">base.password_min_length</field>
       <field name="label">Shortest password (characters)</field>
+      <field name="help">Counts when somebody chooses a new password; passwords that exist already keep working. Very common passwords, passwords of digits only and passwords too close to the person's own name or email are refused at any length.</field>
       <field name="type">int</field>
       <field name="default">8</field>
       <field name="minimum">8</field>
@@ -61,6 +68,7 @@
     <record id="configuration_setting_login_failed_attempts" model="configuration.Setting">
       <field name="key">base.login_failed_attempts</field>
       <field name="label">Failed sign-ins before a pause</field>
+      <field name="help">How many wrong passwords one username may have before sign-in is refused for a while, even with the right password. Wrong two-step codes are counted the same way, on their own. More than ten failed tries a minute from one address are always refused.</field>
       <field name="type">int</field>
       <field name="default">5</field>
       <field name="minimum">3</field>
@@ -71,6 +79,7 @@
     <record id="configuration_setting_login_failed_window_seconds" model="configuration.Setting">
       <field name="key">base.login_failed_window_seconds</field>
       <field name="label">Window for counting failed sign-ins (seconds)</field>
+      <field name="help">Failed sign-ins are added up over this time, and the pause ends when the oldest of them is this long ago. Longer makes guessing passwords harder, but somebody who only mistyped also waits longer.</field>
       <field name="type">int</field>
       <field name="default">300</field>
       <field name="minimum">60</field>
@@ -81,6 +90,7 @@
     <record id="configuration_setting_invite_link_hours" model="configuration.Setting">
       <field name="key">base.invite_link_hours</field>
       <field name="label">Invitation links expire after (hours)</field>
+      <field name="help">How long a person can use the link to set a password, after an invitation or after Reset sign-in. A link keeps the time it was made with, so a change counts for new links only.</field>
       <field name="type">int</field>
       <field name="default">72</field>
       <field name="minimum">24</field>
@@ -91,6 +101,7 @@
     <record id="configuration_setting_api_token_default_days" model="configuration.Setting">
       <field name="key">base.api_token_default_days</field>
       <field name="label">API tokens last by default (days)</field>
+      <field name="help">How long a new token of a service account works before the script that uses it needs another one. If the longest life allowed is shorter, that one counts. Tokens that exist already keep their end date.</field>
       <field name="type">int</field>
       <field name="default">90</field>
       <field name="minimum">30</field>
@@ -101,6 +112,7 @@
     <record id="configuration_setting_api_token_max_days" model="configuration.Setting">
       <field name="key">base.api_token_max_days</field>
       <field name="label">API tokens last at most (days)</field>
+      <field name="help">A token requested through the API with a longer life than this is refused. Tokens made on the Service accounts screen get the usual life, cut to this if it is longer. Tokens that exist already keep their end date.</field>
       <field name="type">int</field>
       <field name="default">365</field>
       <field name="minimum">30</field>
@@ -111,6 +123,7 @@
     <record id="configuration_setting_search_rate_per_minute" model="configuration.Setting">
       <field name="key">base.search_rate_per_minute</field>
       <field name="label">Searches per person per minute</field>
+      <field name="help">Counts for the search box at the top of every page, not for the search in a list. Every pause in typing sends one search. Above this number searches are refused for up to a minute; a higher number lets one person put more load on SHISO.</field>
       <field name="type">int</field>
       <field name="default">60</field>
       <field name="minimum">30</field>
@@ -120,6 +133,7 @@
     <record id="configuration_setting_list_page_size" model="configuration.Setting">
       <field name="key">base.list_page_size</field>
       <field name="label">Rows per page</field>
+      <field name="help">How many rows a list shows at first; on the list itself everybody can choose another number. More rows take longer to load. Pages that are open now follow after they are reloaded.</field>
       <field name="type">int</field>
       <field name="default">25</field>
       <field name="minimum">10</field>
@@ -129,6 +143,7 @@
     <record id="configuration_setting_export_row_limit" model="configuration.Setting">
       <field name="key">base.export_row_limit</field>
       <field name="label">Most rows in one export</field>
+      <field name="help">A longer list is exported up to this row, and the last line of the file says that rows are missing. Higher gives larger files and keeps SHISO busy for longer.</field>
       <field name="type">int</field>
       <field name="default">10000</field>
       <field name="minimum">1000</field>
@@ -138,6 +153,7 @@
     <record id="configuration_setting_audit_retention_days" model="configuration.Setting">
       <field name="key">base.audit_retention_days</field>
       <field name="label">Keep audit events for (days)</field>
+      <field name="help">How long the audit log keeps what people did, and everything that failed or was refused. Older entries are deleted once a day and cannot be brought back. SHISO's own routine work has a setting of its own.</field>
       <field name="type">int</field>
       <field name="default">455</field>
       <field name="minimum">365</field>
@@ -149,6 +165,7 @@
     <record id="configuration_setting_system_audit_retention_days" model="configuration.Setting">
       <field name="key">base.system_audit_retention_days</field>
       <field name="label">Keep routine system audit events for (days)</field>
+      <field name="help">How long the audit log keeps what SHISO does by itself every day, such as automatic scans. Its failures, and the record of what was deleted, stay as long as people's events. A time longer than theirs has no effect.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">7</field>
@@ -158,6 +175,7 @@
     <record id="configuration_setting_error_retention_days" model="configuration.Setting">
       <field name="key">base.error_retention_days</field>
       <field name="label">Keep server errors for (days)</field>
+      <field name="help">When something breaks in SHISO, the technical details are stored under the error number that the person sees. After this time they are deleted, and the number can no longer be looked up.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>
@@ -167,6 +185,7 @@
     <record id="configuration_setting_token_retention_days" model="configuration.Setting">
       <field name="key">base.token_retention_days</field>
       <field name="label">Keep used, revoked and expired tokens for (days)</field>
+      <field name="help">Also counts for invitation links, enrolment links and trusted browsers. None of them works any more: they stay only so you can see that they existed and when they ended. The clean-up runs once a day.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>

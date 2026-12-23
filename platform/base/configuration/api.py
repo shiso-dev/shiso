@@ -37,6 +37,7 @@ class SettingSerializer(SettingListSerializer):
     class Meta(SettingListSerializer.Meta):
         fields = [
             *SettingListSerializer.Meta.fields,
+            "help",
             "default",
             "minimum",
             "maximum",
@@ -70,6 +71,8 @@ class SettingSerializer(SettingListSerializer):
 # never created or deleted here.
 SETTING_API = ModelAPI(
     model="configuration.Setting",
+    # A setting with a section stands on the tab of its subject, and only there.
+    prepare=lambda queryset, ctx, action: queryset.filter(section=""),
     edit=lambda ctx, obj: None,
     patch_only=True,
     creates=False,

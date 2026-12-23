@@ -47,7 +47,7 @@ from base.accounts.scoping import (
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.inheritance import add_fields
-from base.tracking import track
+from base.tracking import Trackable, track
 from base.view_engine import access
 from base.view_engine.domains import leaves
 from base.view_engine.filters import DECLARED_FILTER_BACKENDS
@@ -270,6 +270,8 @@ def save_audited(serializer: serializers.BaseSerializer[Any], user: Any) -> Any:
         if serializer.instance
         else None
     )
+    if isinstance(serializer.instance, Trackable):
+        serializer.instance.audit_actor = user
     with transaction.atomic():
         saved = serializer.save()
         track(saved, user)

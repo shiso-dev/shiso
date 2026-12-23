@@ -4,14 +4,16 @@
 updates one row and keeps its external ID (`module.id`) in `ExternalId`. On a database that has
 the row already, the first load attaches the external ID by the model's `natural_key_fields`
 and creates nothing twice. A record in `<data noupdate="1">` is created once and then left
-alone. A `ref` to an id that does not exist stops the load, naming `module/path.xml:line`.
+alone; any other is brought up to the file at every load, but only in the fields the file names.
+A `ref` to an id that does not exist stops the load, naming `module/path.xml:line`.
 
 The load runs right after `migrate` (`post_migrate`, see `apps.py`), as the schema owner, never
 when the app starts.
 """
 
 import ast
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from typing import Any
 
 from django.apps import apps
@@ -40,6 +42,56 @@ def walk(parent: etree._Element, noupdate: bool = False) -> Iterator[tuple[etree
             raise xml_views.fail(el, f"unknown tag <{el.tag}> (expected record, menuitem or data)")
 
 
+def every_record(
+    modules: Sequence[Any] | None = None,
+) -> Iterator[tuple[Any, etree._Element, bool]]:
+    """Every module's data records in dependency order: the module, the record, its noupdate."""
+    for module in xml_views.fixed_order(modules if modules is not None else settings.SHISO_MODULES):
+        for rel, path in xml_views.data_files(module):
+            for el, noupdate in walk(xml_views.parsed(module, rel, path)):
+                yield module, el, noupdate
+
+
+def field_values(
+    el: etree._Element,
+    model: Any,
+    reference: Callable[[etree._Element, Any], Any] | None = None,
+) -> dict[str, Any]:
+    """The values a record names, by column, checked by their fields; `reference` finds the row a
+    `ref` means."""
+    values: dict[str, Any] = {}
+    for child in el:
+        name = child.get("name", "")
+        try:
+            field = model._meta.get_field(name)
+        except FieldDoesNotExist:
+            field = None
+        if child.tag != "field" or field is None or not field.concrete or field.primary_key:
+            raise xml_views.fail(child, f"unknown field {name!r} on {el.get('model')}")
+        if field.attname in values:
+            raise xml_views.fail(child, f"field {name!r} is given twice")
+        if "ref" in child.attrib and reference:
+            values[field.attname] = reference(child, field)
+        elif field.is_relation:
+            raise xml_views.fail(child, f"field {name!r} takes a ref")
+        else:
+            values[field.attname] = _plain_value(child, field)
+    return values
+
+
+def _plain_value(child: etree._Element, field: Any) -> Any:
+    raw: Any = (child.text or "").strip()
+    if "eval" in child.attrib:
+        try:
+            raw = ast.literal_eval(child.get("eval", ""))
+        except (ValueError, SyntaxError):
+            raise xml_views.fail(child, "eval takes a plain literal only") from None
+    try:
+        return field.clean(raw, None)
+    except ValidationError as exc:
+        raise xml_views.fail(child, f"{field.name}: {'; '.join(exc.messages)}") from None
+
+
 class Loader:
     def __init__(self, using: str):
         from base.accounts.models import ExternalId
@@ -57,35 +109,6 @@ class Loader:
             raise xml_views.fail(child, f"ref={ref!r} is a {found.model}, not a {field.name}")
         return field.related_model._meta.pk.to_python(found.res_id)
 
-    def values(self, module: str, el: etree._Element, model: Any) -> dict[str, Any]:
-        values: dict[str, Any] = {}
-        for child in el:
-            name = child.get("name", "")
-            try:
-                field = model._meta.get_field(name)
-            except FieldDoesNotExist:
-                field = None
-            if child.tag != "field" or field is None or not field.concrete or field.primary_key:
-                raise xml_views.fail(child, f"unknown field {name!r} on {el.get('model')}")
-            if field.attname in values:
-                raise xml_views.fail(child, f"field {name!r} is given twice")
-            if "ref" in child.attrib:
-                values[field.attname] = self.reference(module, child, field)
-            elif field.is_relation:
-                raise xml_views.fail(child, f"field {name!r} takes a ref")
-            else:
-                raw: Any = (child.text or "").strip()
-                if "eval" in child.attrib:
-                    try:
-                        raw = ast.literal_eval(child.get("eval", ""))
-                    except (ValueError, SyntaxError):
-                        raise xml_views.fail(child, "eval takes a plain literal only") from None
-                try:
-                    values[field.attname] = field.clean(raw, None)
-                except ValidationError as exc:
-                    raise xml_views.fail(child, f"{name}: {'; '.join(exc.messages)}") from None
-        return values
-
     def apply(self, module: str, el: etree._Element, noupdate: bool) -> None:
         from base.accounts.models import ExternalId
 
@@ -98,7 +121,7 @@ class Loader:
         except (LookupError, ValueError):
             raise xml_views.fail(el, f"unknown model {el.get('model')!r}") from None
         label = access.canonical(el.get("model", ""))
-        values = self.values(module, el, model)
+        values = field_values(el, model, partial(self.reference, module))
         if problem := getattr(model, "declaration_error", lambda v: None)(values):
             raise xml_views.fail(el, f"{rid}: {problem}")  # a model may check its own records
         manager = model._default_manager.using(self.using)
@@ -123,7 +146,8 @@ class Loader:
         elif not (noupdate and (attached or ext is not None)):
             for name, value in values.items():
                 setattr(found, name, value)
-            found.save(using=self.using)
+            # Only what the file names: a value somebody saves at this moment is not put back.
+            found.save(using=self.using, update_fields=list(values))
             track(found, None)
         if ext is None:
             ext = ExternalId(module=module, name=rid)
@@ -136,9 +160,5 @@ def load_data(modules: Sequence[Any] | None = None, using: str = "default") -> N
     """Every module's data files in dependency order; one transaction, a bad file loads none."""
     loader = Loader(using)
     with transaction.atomic(using=using):
-        for module in xml_views.fixed_order(
-            modules if modules is not None else settings.SHISO_MODULES
-        ):
-            for rel, path in xml_views.data_files(module):
-                for el, noupdate in walk(xml_views.parsed(module, rel, path)):
-                    loader.apply(module.name, el, noupdate)
+        for module, el, noupdate in every_record(modules):
+            loader.apply(module.name, el, noupdate)

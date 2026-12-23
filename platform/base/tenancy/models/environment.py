@@ -1,6 +1,7 @@
 from collections.abc import Sequence
+from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from rest_framework.request import Request
 
 from base.configurable import ENVIRONMENT, Configurable
@@ -12,6 +13,7 @@ from base.tracking import Trackable
 class Environment(Trackable, Configurable, models.Model):
     settings_level = ENVIRONMENT
     settings_parents = ("project", "client")
+    settings_type = "kind"
 
     class Kind(models.TextChoices):
         PRODUCTION = "production"
@@ -31,6 +33,20 @@ class Environment(Trackable, Configurable, models.Model):
                 fields=["project", "name"], name="environment_project_name_uniq"
             )
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """A change of type ends the values it had for the old type, in the same transaction."""
+        from base.configuration.services import remove_other_types  # it imports these models
+
+        fields = kwargs.get("update_fields")
+        if self._state.adding or (fields is not None and "kind" not in fields):
+            return super().save(*args, **kwargs)
+        with transaction.atomic():
+            stored = Environment._base_manager.select_for_update(no_key=True).filter(pk=self.pk)
+            before = stored.values_list("kind", flat=True).first()
+            super().save(*args, **kwargs)
+            if before not in (None, self.kind):
+                remove_other_types(self, self.kind, self.audit_actor)
 
     @classmethod
     def statuses(cls, records: Sequence["Environment"], request: Request) -> dict[int, str]:
