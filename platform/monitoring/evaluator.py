@@ -39,7 +39,8 @@ def evaluate(now: datetime) -> int:
     memo: readings.Memo = {}
     recovered: list[Incident] = []
     judged = 0
-    for rule in AlertRule.objects.all():
+    rules = list(AlertRule.objects.all())
+    for rule in rules:
         span = max(rule.failed_samples, rule.good_samples)
         minutes = [last - k * MINUTE for k in reversed(range(span))]
         own = [i for (rule_id, *_), i in active.items() if rule_id == rule.pk]
@@ -62,7 +63,8 @@ def evaluate(now: datetime) -> int:
             windows, incident.rule, incident
         ):
             tell(incident, "recovered", now)
+    past = maintenance.ended(now - readings.recovery_time(rules, last, memo), now)
     for incident in list(active.values()):
-        if kind := incidents.due(incident, now, interval, windows):
+        if kind := incidents.due(incident, now, interval, windows, past):
             tell(incident, kind, now)
     return judged

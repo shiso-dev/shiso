@@ -1,7 +1,8 @@
 """One metric over time for one subject, for the charts of the Health tabs.
 
 A day comes from its single measurements while they are kept, else from its five-minute averages
-(`partitions.py` averages and drops whole UTC days). The server buckets the answer to at most
+(`partitions.py` averages and drops whole UTC days). Each day is asked by itself: one that could
+not be averaged is kept while later ones are dropped. The server buckets the answer to at most
 `MAX_POINTS`, and an empty bucket is a point with no value: a gap, never a zero.
 """
 
@@ -29,6 +30,8 @@ WITH single AS MATERIALIZED (
     FROM monitoring_sample
     WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
       AND received_at >= %(start)s AND received_at < %(end)s
+), days AS MATERIALIZED (  -- a short list: comparing with every measurement is slow
+    SELECT DISTINCT (received_at AT TIME ZONE 'UTC')::date AS day FROM single
 ), picked AS (
     SELECT date_bin(%(bucket)s, received_at, TIMESTAMPTZ '{ORIGIN}') AS t,
            sum(value) AS total, count(value) AS n
@@ -40,8 +43,7 @@ WITH single AS MATERIALIZED (
     FROM monitoring_sample_average
     WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
       AND bucket_at >= %(start)s AND bucket_at < %(end)s
-      AND (bucket_at AT TIME ZONE 'UTC')::date
-          NOT IN (SELECT (received_at AT TIME ZONE 'UTC')::date FROM single)
+      AND (bucket_at AT TIME ZONE 'UTC')::date NOT IN (SELECT day FROM days)
     GROUP BY 1
 )
 SELECT g.t, sum(p.total) / NULLIF(sum(p.n), 0)

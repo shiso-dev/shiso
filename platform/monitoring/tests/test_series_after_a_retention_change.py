@@ -98,3 +98,20 @@ def test_a_point_over_both_kinds_weighs_every_measurement_the_same():
     for minutes in (1, 2, 3):
         raw(midnight + timedelta(minutes=minutes), 10)
     assert [v for _, v in chart("90d") if v is not None] == [20]
+
+
+def test_a_day_that_could_not_be_averaged_hides_no_later_day():
+    """The clean-up keeps such a day and drops the days after it: they are drawn from averages."""
+    kept, dropped, recent = (TODAY - timedelta(days=days) for days in (20, 15, 2))
+    raw(kept + timedelta(hours=12), 10)
+    average(dropped + timedelta(hours=12), 20)
+    raw(recent + timedelta(hours=12), 30)
+    average(recent + timedelta(hours=12), 1000)
+    assert [v for _, v in chart("90d") if v is not None] == [10, 20, 30]
+
+
+def test_averages_alone_are_drawn_up_to_now():
+    """A server whose single measurements are all gone, today's included."""
+    average(TODAY - timedelta(days=85), 10)
+    average(NOW - timedelta(minutes=10), 20)
+    assert [v for _, v in chart("90d") if v is not None] == [10, 20]

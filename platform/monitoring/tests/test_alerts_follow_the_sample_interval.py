@@ -1,9 +1,10 @@
 # ruff: noqa: E501
 """The alert rules know how often servers measure (`fleet.sample_interval_seconds`): "three in a
 row" counts measurements, not minutes, and a measurement is missing only once the interval has
-passed without one. The agent is played as it works: it waits the interval after each round, a
-sample travels with its next heartbeat (up to 36 seconds later), and SHISO keeps the minute it
-arrived in. The evaluator runs once a minute, as its job does."""
+passed without one. An agent of an older version is played: it waits the interval after each round
+(`test_alert_beat.py` has the fixed beat of the current one). A sample travels with its next
+heartbeat (up to 36 seconds later), and SHISO keeps the minute it arrived in. The evaluator runs
+once a minute, as its job does."""
 
 import random
 from collections.abc import Iterator
@@ -303,7 +304,8 @@ def test_around_a_change_the_longer_interval_counts():
     def seconds(at: datetime) -> float:
         return every(at).total_seconds()
 
-    assert [seconds(minute(i)) for i in (-30, -1, 0, 1, 2, 30)] == [600, 600, 600, 600, 60, 60]
+    # an agent that heard of it late still ends its old wait
+    assert [seconds(minute(i)) for i in (-30, -1, 0, 11, 12, 30)] == [600, 600, 600, 600, 60, 60]
     assert every(minute(-5), minute(30)) == timedelta(seconds=600)
 
 

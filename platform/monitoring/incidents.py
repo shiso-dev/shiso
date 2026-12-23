@@ -9,10 +9,10 @@ from django.utils import timezone
 from base.accounts.models import User
 from base.audit import services as audit
 from base.tracking import track
-from monitoring.maintenance import Windows, holds
+from monitoring.maintenance import Ended, Windows, held_last_failure, holds
 from monitoring.models import AlertRule, Incident
 from monitoring.models.incident import ACTIVE
-from monitoring.readings import FAILED, GOOD, Subject
+from monitoring.readings import FAILED, GOOD, Subject, has_next_measurement
 
 NOT_OPEN = "Only an open incident can be acknowledged."
 
@@ -68,13 +68,18 @@ def settle(
     return current, recovered
 
 
-def due(incident: Incident, now: datetime, interval: timedelta, windows: Windows) -> str | None:
+def due(
+    incident: Incident, now: datetime, interval: timedelta, windows: Windows, past: Ended
+) -> str | None:
     """The message an open, unacknowledged incident owes now: its first, or a reminder counted
-    from the last send. Nothing while a maintenance window holds it."""
+    from the last send. Nothing while a maintenance window holds it, and no first message after
+    one (`past`) until a measurement says that it still fails."""
     if incident.state != Incident.State.OPEN or holds(windows, incident.rule, incident):
         return None
     if incident.last_sent_at is None:
-        return "opened"
+        rule = incident.rule
+        waits = has_next_measurement(rule) and held_last_failure(past, rule, incident)
+        return None if waits else "opened"
     return "reminder" if now - incident.last_sent_at >= interval else None
 
 

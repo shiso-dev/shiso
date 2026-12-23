@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"math/rand/v2"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -25,11 +26,13 @@ type Sampler struct {
 	mu       sync.Mutex
 	probes   []Probe
 	interval time.Duration
+	second   time.Duration // of the minute in which a round starts, see `beat`
 	host     hostReader
 }
 
 func New(allowPath string, h Helper, log *slog.Logger) *Sampler {
-	return &Sampler{Queue: &Queue{}, Helper: h, AllowPath: allowPath, Log: log, interval: DefaultInterval * time.Second}
+	return &Sampler{Queue: &Queue{}, Helper: h, AllowPath: allowPath, Log: log,
+		interval: DefaultInterval * time.Second, second: 5*time.Second + rand.N(10*time.Second)}
 }
 
 // Pending, Ack and Configure make the Sampler what the client's heartbeat talks to.
@@ -63,12 +66,24 @@ func (s *Sampler) settings() ([]Probe, time.Duration) {
 	return s.probes, s.interval
 }
 
-// Run samples now and then every interval until ctx ends.
+// beat is the time from the start of one round to the next. SHISO keeps the minute in which a sample
+// arrives, up to 41 seconds after its round starts (probes 5, next heartbeat 36). So a beat of whole
+// minutes stays early in the minute: near its end, samples would share a minute and leave one empty.
+func (s *Sampler) beat(start time.Time, interval time.Duration) time.Duration {
+	if interval%time.Minute != 0 {
+		return interval
+	}
+	return start.Add(interval - s.second).Round(time.Minute).Add(s.second).Sub(start)
+}
+
+// Run samples now and then every interval until ctx ends. The interval counts from the start of a
+// round, so slow probes do not stretch it.
 func (s *Sampler) Run(ctx context.Context) {
 	for {
-		s.Queue.Push(s.Take(ctx, time.Now()))
-		_, wait := s.settings()
-		t := time.NewTimer(wait)
+		start := time.Now()
+		s.Queue.Push(s.Take(ctx, start))
+		_, interval := s.settings()
+		t := time.NewTimer(s.beat(start, interval) - time.Since(start))
 		select {
 		case <-ctx.Done():
 			t.Stop()

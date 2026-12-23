@@ -231,17 +231,35 @@ def measurements(
     return found[:-1]
 
 
+def longest_interval(last: datetime, memo: Memo) -> timedelta:
+    """An agent may still be in a longer wait from before a change (an hour at most)."""
+    if "interval" not in memo:
+        memo["interval"] = sample_intervals(last - LOOKBACK)
+    found: timedelta = memo["interval"](last - timedelta(hours=2), last)
+    return found
+
+
+def has_next_measurement(rule: AlertRule) -> bool:
+    """Whether an environment's rule is judged again by its next measurement. A failed operation
+    is not: it happened once."""
+    return KINDS.get(rule.metric.partition(".")[0]) == SubjectKind.ENVIRONMENT
+
+
+def recovery_time(rules: Iterable[AlertRule], last: datetime, memo: Memo) -> timedelta:
+    """The longest that an environment which is well again can take to recover: its good
+    measurements in a row, the first one an interval after the last failed one."""
+    needed = max((r.good_samples for r in rules if has_next_measurement(r)), default=0)
+    return needed * longest_interval(last, memo) + SAMPLE_DELAY + MINUTE
+
+
 def judge_rows(
     rule: AlertRule, kind: SubjectKind, subjects: list[Subject], minutes: list[datetime], memo: Memo
 ) -> Judged:
     """A rule over a catalogue metric: the latest measurements of each subject, as many as there
     are `minutes`. A measurement is a minute with a row (one per agent), or a missed one."""
     last, span = minutes[-1], len(minutes)
-    if "interval" not in memo:
-        memo["interval"] = sample_intervals(last - LOOKBACK)
+    every = longest_interval(last, memo)
     interval = memo["interval"]
-    # an agent may still be in a longer wait from before a change (an hour at most)
-    every = interval(last - timedelta(hours=2), last)
     start = (last - (span + 1) * every - SAMPLE_DELAY).timestamp()
     # on a fixed grid, so that a long silence is not counted again in every pass
     first = datetime.fromtimestamp(start - start % every.total_seconds(), UTC)

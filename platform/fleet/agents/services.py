@@ -55,8 +55,8 @@ def sample_interval() -> timedelta:
 
 def sample_intervals(since: datetime) -> Callable[..., timedelta]:
     """The longest interval in force from one moment (after `since`) to another, by the setting and
-    the audit events of its changes. An agent hears of a change with its next heartbeat and first
-    lets the wait it is in end, so for a sample received around a change the longer one counts."""
+    the audit events of its changes. An agent hears of a change with its next heartbeat, later if it
+    is cut off, and first lets the wait it is in end: an interval counts for one more of its own."""
     changes = AuditEvent.objects.filter(
         action="setting.changed", detail__key=SAMPLE_INTERVAL, occurred_at__gt=since
     ).order_by("-occurred_at", "-pk")
@@ -71,20 +71,17 @@ def sample_intervals(since: datetime) -> Callable[..., timedelta]:
         return timedelta(seconds=int(seconds))
 
     interval = sample_interval()
-    periods = []  # when each interval began, newest first
+    periods = []  # when each interval began, and how long an agent may still be in it
+    until = datetime.max.replace(tzinfo=UTC)
     for changed, old in changes.values_list("occurred_at", "detail__old"):
-        periods.append((changed, interval))
+        periods.append((changed, until, interval))
         interval = in_force(old)
-    periods.append((datetime.min.replace(tzinfo=UTC), interval))
+        until = changed + interval + SAMPLE_DELAY
+    periods.append((datetime.min.replace(tzinfo=UTC), until, interval))
 
     def longest(start: datetime, end: datetime | None = None) -> timedelta:
-        found = timedelta()
-        for began, interval in periods:
-            if began < (end or start) + timedelta(minutes=1):  # both are cut to their minute
-                found = max(found, interval)
-                if began <= start - SAMPLE_DELAY:
-                    break
-        return found
+        before = (end or start) + timedelta(minutes=1)  # both are cut to their minute
+        return max(i for began, until, i in periods if began < before and until > start)
 
     return longest
 
