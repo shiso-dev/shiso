@@ -8,6 +8,7 @@ from rest_framework.request import Request
 
 from base.inheritance import Extends, computed
 from base.tenancy.models import Client
+from mail.thread import MailThread
 
 
 class ClientFleet(Extends):
@@ -40,3 +41,8 @@ class OperationFleet(Extends):
         from fleet.operations.decisions import CANCELABLE
 
         return {operation.pk: operation.state in CANCELABLE for operation in records}
+
+
+class HostThread(MailThread):
+    _inherit = "agents.Host"
+    tracked_fields = ("name", "location", "provider", "state")

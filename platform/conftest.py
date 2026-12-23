@@ -1,7 +1,7 @@
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import pytest
 from django.conf import settings
@@ -131,3 +131,26 @@ def pytest_configure(config: pytest.Config) -> None:
         from tests.testmap import Recorder  # opt-in: scripts/pick-tests.py reads what it records
 
         config.pluginmanager.register(Recorder(), "shiso-test-map")
+
+
+@pytest.fixture(autouse=True)
+def _no_unclaimed_tracked_change() -> Iterator[None]:
+    """CH1: a create or a tracked change that no write path claimed with `track(instance, actor)`
+    would be written by the system actor at commit with a `mail.no_actor` warning; here it fails the
+    test, so every write path the suite covers is proven to name its person. A create made by test
+    code itself is set-up, not a write path, and passes."""
+    yield
+    try:
+        from mail.thread import unclaimed
+    except ImportError:  # base only
+        return
+    left = [str(o) for o in unclaimed() if not (o.adding and "/tests/" in o.where)]
+    assert not left, f"changes nobody claimed (mail.no_actor): {left}"
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """CH1: the chatter's tables go into the lists of the locked growth test (see
+    `tests/ch1_growth.py`)."""
+    from tests.ch1_growth import register
+
+    register()

@@ -30,6 +30,7 @@ from base.tests.access_snapshot import (
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.tenancy_snapshot import dump
+from base.tracking import track
 from base.view_engine import access, data_files
 
 pytestmark = pytest.mark.django_db
@@ -275,6 +276,7 @@ def test_noupdate_records_survive_a_second_load_and_the_others_are_rewritten():
     developer = Role.objects.get(key="developer")
     developer.name = "Renamed by hand"
     developer.save()
+    track(developer, None)
     reload()
     level.refresh_from_db()
     developer.refresh_from_db()

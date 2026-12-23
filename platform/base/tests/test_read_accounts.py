@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from base.accounts.models import AccountToken, User
+from base.tracking import track
 
 from .invitations_grants_helpers import api_as, make_admin, make_user
 from .model_urls import model_url
@@ -49,6 +50,7 @@ def test_people_and_pending_invitations_are_administrator_only():
         )
     admin.first_name, admin.last_name = "Ayesha", "Khan"
     admin.save()
+    track(admin, None)
     users = api.get("/api/v1/models/accounts.user/").json()
     assert api.get("/api/v1/models/accounts.user/", {"ordering": "date_joined"}).status_code == 400
     person = next(row for row in users["results"] if row["id"] == admin.pk)

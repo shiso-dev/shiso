@@ -57,7 +57,7 @@ def reject(actor: User, operation: Operation, reason: Any) -> Operation:
         raise approvals.OperationConflict(why)
     reason = written(reason, "reason")
     approvals.invalidate_open(actor, operation, "rejected")
-    operation = services.transition(operation, S.REJECTED)
+    operation = services.transition(operation, S.REJECTED, actor)
     audit.record(
         actor,
         "operation.rejected",
@@ -84,7 +84,7 @@ def cancel(actor: User, operation: Operation, reason: Any) -> Operation:
         raise approvals.OperationConflict(why)
     reason = written(reason, "reason")
     approvals.invalidate_open(actor, operation, "canceled")
-    operation = services.transition(operation, S.CANCELED)
+    operation = services.transition(operation, S.CANCELED, actor)
     audit.record(
         actor,
         "operation.canceled",

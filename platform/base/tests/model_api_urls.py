@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from base.accounts import action_reasons as reasons
 from base.tenancy.api import PROJECT_API
+from base.tracking import track
 from base.view_engine.model_api import ModelAction, model_routes, model_viewset
 
 
@@ -24,6 +25,7 @@ def check_rename(ctx, obj):
 def run_rename(request, obj, data):
     obj.name = data["name"]
     obj.save()
+    track(obj, request.user)
     return {"renamed": obj.pk}
 
 

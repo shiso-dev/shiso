@@ -4,6 +4,7 @@ import pytest
 
 from base.accounts.models import Grant, Role, User
 from base.audit.models import AuditEvent
+from base.tracking import track
 
 from .actions_helpers import actor
 from .authority_helpers import world as world
@@ -189,6 +190,7 @@ def test_send_invitation_shows_the_link_once_and_again_replaces_it(world):
     assert AuditEvent.objects.filter(action="invitation.created").count() == 2
     person.is_active = True
     person.save()
+    track(person, None)
     assert (
         api.post(f"/api/v1/models/accounts.user/{person.pk}/actions/send_invitation").status_code
         == 400
@@ -302,10 +304,12 @@ def test_deactivate_refuses_self_the_last_administrator_and_non_people(world):
     assert action_checks.check_deactivate_person(ctx, admin) is None  # two administrators
     other.is_active = False
     other.save()
+    track(other, None)
     reason = action_checks.check_deactivate_person(ctx, admin)
     assert reason and "last administrator" in reason
     other.is_active = True
     other.save()
+    track(other, None)
     sa = User.objects.create(username="svc-y", is_service_account=True, service_account_owner=admin)
     assert api.post(f"/api/v1/models/accounts.user/{sa.pk}/actions/deactivate").status_code == 404
 

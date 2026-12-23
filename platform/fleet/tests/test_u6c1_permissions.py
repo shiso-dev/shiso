@@ -19,6 +19,7 @@ from base.tests.invitations_grants_helpers import api_as, make_admin, make_user,
 from base.tests.mfa_helpers import add_totp
 from base.tests.operations_helpers import client_target
 from base.tests.u6c1_permissions_helpers import dev
+from base.tracking import track
 from fleet.agents.access import may_add_servers
 from fleet.operations import approvals
 
@@ -112,6 +113,7 @@ def test_a_raise_needs_a_live_grant(world):
     override(gone, "approve_prod_change", "all")
     gone.is_active = False
     gone.save()
+    track(gone, None)
     assert view(gone).granted_client_ids == frozenset()
 
 
@@ -253,6 +255,7 @@ def test_refused_targets(world):
     archived.is_archived = True
     archived.is_active = False
     archived.save()
+    track(archived, None)
     other_admin = make_admin("boss2")
     for target in (other_admin, sa, archived):
         response = set_perm(api, target, "view_logs", "none")

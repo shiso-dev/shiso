@@ -152,7 +152,7 @@ def approve_operation(
     )
     outbox.enqueue_approval_signal(operation, approval)  # same transaction as the approval row
     if operation.state == S.WAITING_FOR_APPROVAL:
-        services.transition(operation, S.QUEUED)
+        services.transition(operation, S.QUEUED, actor)
     return approval
 
 
@@ -213,7 +213,7 @@ def revise_plan(actor: User, operation: Operation, arguments: Any) -> PlanRevisi
     for approval in operation.approvals.filter(invalidated_at=None).select_related("plan_revision"):
         _invalidate(actor, approval, "plan_revised")
     if operation.state in (S.QUEUED, S.REJECTED):
-        services.transition(operation, S.WAITING_FOR_APPROVAL)
+        services.transition(operation, S.WAITING_FOR_APPROVAL, actor)
     return revision
 
 

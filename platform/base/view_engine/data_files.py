@@ -21,6 +21,7 @@ from django.db import transaction
 from lxml import etree
 
 from base.accounts import permission_files
+from base.tracking import track
 from base.view_engine import access, xml_views
 
 ELSEWHERE = (*xml_views.MODELS, access.RULE_MODEL, *permission_files.MODELS)  # read elsewhere
@@ -118,10 +119,12 @@ class Loader:
         if found is None:
             found = model(**values)
             found.save(using=self.using)
+            track(found, None)  # a data file is loaded by the system
         elif not (noupdate and (attached or ext is not None)):
             for name, value in values.items():
                 setattr(found, name, value)
             found.save(using=self.using)
+            track(found, None)
         if ext is None:
             ext = ExternalId(module=module, name=rid)
         ext.model, ext.res_id, ext.noupdate = label, str(found.pk), noupdate

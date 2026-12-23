@@ -1,0 +1,238 @@
+"""Tracked field changes, written into the chatter's own tables when the change happens.
+
+A chatter model gets one extension that inherits `MailThread` and names its `tracked_fields`
+(decision 0163). `save` compares the tracked fields with their stored values and writes one tracking
+message for a create or a change, in the saving transaction (so a rollback takes it away); the
+write path then calls `base.tracking.track(instance, actor)`, which names `actor` as its author.
+A message nobody claims by the commit gets the system actor and one `mail.no_actor` warning, and
+the test suite fails on one left open (`unclaimed`, see `platform/conftest.py`).
+
+Limit: two concurrent saves of one row can each read the same stored value, so one message may
+show a wrong old value (no row lock is taken).
+"""
+
+import logging
+import sys
+from typing import Any, ClassVar
+
+from django.apps import apps
+from django.core.exceptions import ImproperlyConfigured
+from django.db import ProgrammingError, connection, models, transaction
+from django.db.models.functions import Cast
+from django.db.models.signals import post_delete, pre_delete
+
+from base.accounts.models import ExternalId
+from base.audit.redaction import scrub_error_text
+from base.inheritance import Extends
+from mail.models import Message, TrackingValue
+
+log = logging.getLogger("mail")
+SECRET_WORDS = ("password", "secret", "token", "key", "private", "authorization")
+SAVE_ARGS = ("force_insert", "force_update", "using", "update_fields")  # Model.save, in order
+
+
+class Open:
+    """The messages one save wrote, until `track_changes` names their author; a commit that finds
+    them still open names the system actor. It lives in `connection.run_on_commit`, so a rollback
+    (a savepoint's too) drops it with the rows."""
+
+    def __init__(self, label: str, pk: Any, ids: list[int], where: str, adding: bool) -> None:
+        self.label, self.pk, self.ids, self.where, self.adding = label, pk, ids, where, adding
+        self.claimed = False
+
+    def __str__(self) -> str:
+        return f"{self.label} {self.pk} at {self.where}"
+
+    def claim(self, actor: Any) -> None:
+        self.claimed = True
+        Message.objects.filter(pk__in=self.ids).update(author=actor)
+
+    def settle(self) -> None:
+        if not self.claimed:
+            log.warning("mail.no_actor: %s %s changed with no person", self.label, self.pk)
+            self.claim(_system_actor())
+
+
+def unclaimed() -> list[Open]:
+    """The saves of this transaction nobody has claimed (the test fixture fails on any)."""
+    held = (getattr(f, "__self__", None) for _, f, *_ in connection.run_on_commit)
+    return [o for o in held if isinstance(o, Open) and not o.claimed]
+
+
+def _system_actor() -> Any:
+    from base.accounts.services import system_actor
+
+    try:
+        return system_actor()
+    except ExternalId.DoesNotExist:  # the data files that make the system actor are loading
+        return None
+    except ProgrammingError:  # a database migrated back to before the table that names it
+        if ExternalId._meta.db_table in connection.introspection.table_names():
+            raise
+        return None
+
+
+def validate_tracked(label: str, names: tuple[str, ...]) -> None:
+    """Refuse, at start, a field that holds a secret: by its name, as a vault field (or a link to
+    one), or as a write-only field of the model's API."""
+    from base.view_engine.registry import VIEWSETS
+
+    try:
+        model = apps.get_model(label)
+    except (LookupError, ValueError):  # not loaded yet: only the names can be judged
+        model = None
+    write_only = set()
+    for key, view in VIEWSETS.items():
+        if key.lower() == label:
+            for ser in (
+                view.api.list_serializer,
+                view.api.detail_serializer,
+                view.api.write_serializer,
+            ):
+                extra = getattr(getattr(ser, "Meta", None), "extra_kwargs", {})
+                write_only |= {n for n, o in extra.items() if o.get("write_only")}
+                declared = getattr(ser, "_declared_fields", {})
+                write_only |= {f.source or n for n, f in declared.items() if f.write_only}
+    for name in names:
+        if any(word in name.lower() for word in SECRET_WORDS):
+            raise ImproperlyConfigured(f"{label}: the field {name!r} cannot be tracked (secret)")
+        if name in write_only:
+            raise ImproperlyConfigured(
+                f"{label}: the field {name!r} cannot be tracked (write-only)"
+            )
+        if model is not None:
+            related = getattr(model._meta.get_field(name), "related_model", None)
+            if "vault" in (model._meta.app_label, getattr(related, "_meta", model._meta).app_label):
+                raise ImproperlyConfigured(f"{label}: the field {name!r} cannot be tracked (vault)")
+
+
+def _json(value: Any) -> Any:
+    return value if value is None or isinstance(value, (bool, int, str)) else str(value)
+
+
+def _kind(field: Any) -> str:
+    if isinstance(field, models.ForeignKey):
+        return "link"
+    if isinstance(field, models.TextField):
+        return "longtext"
+    if isinstance(field, models.BooleanField):
+        return "boolean"
+    if field.choices:
+        return "choice"
+    return "number" if isinstance(field, models.IntegerField) else "text"
+
+
+def _label(model: Any) -> str:
+    """The model a history is filed under: a proxy's records are its real model's."""
+    return str(model._meta.concrete_model._meta.label_lower)
+
+
+def _clean(value: Any) -> Any:
+    """A secret pasted into a name by mistake must not outlive its correction."""
+    return scrub_error_text(value) if isinstance(value, str) else value
+
+
+def purge(label: str, ids: Any) -> None:
+    """Delete the history of the records `ids` of model `label` (one bulk delete)."""
+    Message.objects.filter(model=label, record_id__in=[str(pk) for pk in ids]).delete()
+
+
+def purge_queryset(queryset: Any) -> None:
+    """Delete the history of every row of `queryset`, before the rows themselves go, without
+    loading them."""
+    keys = queryset.order_by().annotate(_key=Cast("pk", models.CharField())).values("_key")
+    Message.objects.filter(model=_label(queryset.model), record_id__in=keys).delete()
+
+
+def _deleting(sender: Any, instance: Any, origin: Any = None, **kwargs: Any) -> None:
+    """The history goes before its record. For a queryset delete the first row takes the history of
+    all of them, in one go; a single record, or a row a cascade reached, takes its own."""
+    if not (isinstance(origin, models.QuerySet) and origin.model is sender):
+        purge(_label(instance), [instance.pk])
+    elif not getattr(origin, "_history_purged", False):
+        origin._history_purged = True  # type: ignore[attr-defined]
+        purge_queryset(origin)
+
+
+def _deleted(sender: Any, origin: Any = None, **kwargs: Any) -> None:
+    getattr(origin, "__dict__", {}).pop("_history_purged", None)  # it may delete again
+
+
+class MailThread(Extends):
+    tracked_fields: ClassVar[tuple[str, ...]] = ()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "_inherit" in cls.__dict__:
+            validate_tracked(cls._inherit.lower(), cls.tracked_fields)
+            # a queryset delete and a cascade reach the history through the signals, not `delete()`
+            pre_delete.connect(_deleting, sender=cls._inherit, dispatch_uid=cls._inherit)
+            post_delete.connect(_deleted, sender=cls._inherit, dispatch_uid=cls._inherit)
+
+    def _tracked(self, only: Any) -> list[Any]:
+        fields: list[Any] = [self._meta.get_field(name) for name in self.tracked_fields]
+        if only is None:
+            return fields
+        return [f for f in fields if f.name in only or f.attname in only]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.update(zip(SAVE_ARGS, args, strict=False))  # Model.save takes them by position too
+        adding = self._state.adding
+        fields = [] if adding else self._tracked(kwargs.get("update_fields"))
+        stored: dict[str, Any] = {}
+        if fields:
+            stored = (
+                type(self)
+                ._base_manager.filter(pk=self.pk)
+                .values(*[f.attname for f in fields])
+                .first()
+                or {}
+            )
+        super().save(**kwargs)
+        changed = {
+            f: (stored.get(f.attname), getattr(self, f.attname))
+            for f in fields
+            if stored.get(f.attname) != getattr(self, f.attname)
+        }
+        if not adding and not changed:
+            return
+        body = "Created" if adding else "Changed: " + ", ".join(f.name for f in changed)
+        message = self._write(body)
+        TrackingValue.objects.bulk_create(
+            self._value(message, f, old, new) for f, (old, new) in changed.items()
+        )
+        frame = sys._getframe(1)  # the caller of save (past Django's `create`), for the fixture
+        while "/django/" in frame.f_code.co_filename.replace("\\", "/") and frame.f_back:
+            frame = frame.f_back
+        where = f"{frame.f_code.co_filename}:{frame.f_lineno}"
+        held = Open(self._meta.label, self.pk, [message.pk], where, adding)
+        self.__dict__.setdefault("_open", []).append(held)
+        if connection.in_atomic_block:
+            transaction.on_commit(held.settle)
+        else:
+            # The commit was now, before the caller could name the person: the system actor stands
+            # until `track` does.
+            Message.objects.filter(pk=message.pk).update(author=_system_actor())
+
+    def _write(self, body: str) -> Message:
+        return Message.objects.create(
+            model=_label(self),
+            record_id=str(self.pk),
+            kind=Message.Kind.TRACKING,
+            body=body,
+        )
+
+    @staticmethod
+    def _value(message: Message, field: Any, old: Any, new: Any) -> TrackingValue:
+        kind = _kind(field)
+        old, new = (None, None) if kind == "longtext" else (_json(old), _json(new))
+        return TrackingValue(
+            message=message, field=field.name, field_type=kind, old=_clean(old), new=_clean(new)
+        )
+
+    def track_changes(self, actor: Any) -> None:
+        if actor is None:
+            actor = _system_actor()
+        for held in self.__dict__.pop("_open", []):
+            if not held.claimed:  # a commit already named the system actor
+                held.claim(actor)

@@ -17,6 +17,7 @@ from base.accounts.authority import AuthorityContext, visible_clients
 from base.accounts.models import ApiToken, Grant, Role, User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client
+from base.tracking import track
 
 from .authority_helpers import world as world
 from .invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
@@ -148,6 +149,7 @@ def test_a_token_stops_working(admin, owner, world, how):
     else:
         owner.is_active = False
         owner.save()
+        track(owner, None)
     assert bearer(raw).get("/api/v1/models/tenancy.client/").status_code == 401
 
 
@@ -260,6 +262,7 @@ def test_a_deactivated_owner_leaves_the_service_account_with_nothing(admin, owne
     sa, _, _ = make_sa(admin, owner, world.a)
     owner.is_active = False
     owner.save()
+    track(owner, None)
     assert AuthorityContext.for_user(sa) == AuthorityContext(user_id=sa.pk)
 
 

@@ -9,6 +9,7 @@ from base.audit.models import AuditEvent
 from base.tests.agents_helpers import MACHINE_ID
 from base.tests.authority_helpers import world as world  # noqa: F401  (the fixture)
 from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tracking import track
 
 from .agents_helpers import make_agent, make_host
 from .test_enrolment_takeover import EVIL_MACHINE, issue, redeem, server_adder
@@ -23,6 +24,7 @@ def test_a_refused_takeover_leaves_a_denied_audit_row_without_the_token(world):
     make_agent(host=host)
     host.state, host.machine_id = "enrolled", MACHINE_ID
     host.save()
+    track(host, None)
 
     assert redeem(raw)[0].status_code == 401
     event = AuditEvent.objects.get(action="agent.enrollment_refused")
@@ -50,6 +52,7 @@ def test_a_refused_token_is_spent_so_a_second_attempt_writes_no_second_row(world
     make_agent(host=host)
     host.state, host.machine_id = "enrolled", MACHINE_ID
     host.save()
+    track(host, None)
 
     assert redeem(raw)[0].status_code == 401
     again, _ = redeem(raw)

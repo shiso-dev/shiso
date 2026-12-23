@@ -1,7 +1,9 @@
 from django.db import models
 
+from base.tracking import Trackable
 
-class Client(models.Model):
+
+class Client(Trackable, models.Model):
     name = models.CharField(max_length=200, unique=True)
     slug = models.SlugField(unique=True)
     # Contact details in the names and order of Odoo 20's partner form; all optional. Country is

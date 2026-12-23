@@ -9,6 +9,7 @@ from django.utils import timezone
 from base.accounts.models import ADMINISTRATOR, AccountToken, Grant, Role, User
 from base.accounts.services import administrator_exists, issue_token
 from base.audit import services as audit
+from base.tracking import track
 
 _LOCK_KEY = 0x5348495F4F01  # serialises concurrent runs
 
@@ -35,11 +36,13 @@ class Command(BaseCommand):
                     "A setup link is already outstanding and has not expired; nothing was changed."
                 )
             # Abandoned setup (token expired unused): drop that pending admin so the name is free.
-            User.objects.filter(
+            abandoned = User.objects.filter(
                 is_active=False,
                 is_superuser=True,
                 tokens__in=setup_tokens,
-            ).exclude(tokens__in=setup_tokens.filter(used_at__isnull=False)).delete()
+            ).exclude(tokens__in=setup_tokens.filter(used_at__isnull=False))
+            for pending in abandoned.distinct():
+                pending.delete()
 
             user = User(
                 username=options["username"],
@@ -55,6 +58,7 @@ class Command(BaseCommand):
             except ValidationError as exc:
                 raise CommandError("; ".join(exc.messages)) from None
             user.save()
+            track(user, None)
             # The only source of administrator authority; inert until the user is active.
             Grant.objects.create(user=user, role=Role.objects.get(key=ADMINISTRATOR))
             raw = issue_token(user, AccountToken.Purpose.SETUP)

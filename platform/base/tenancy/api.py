@@ -22,6 +22,7 @@ from base.accounts.authority import (
 from base.accounts.scoping import authority_of
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
+from base.tracking import track
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
 INACTIVE_CLIENT = "This client is inactive. Reactivate it first."
@@ -328,7 +329,10 @@ def _client_check(active: bool) -> Any:
 
 def _client_run(active: bool) -> Any:
     def run(request: Request, client: Client, data: dict[str, Any]) -> dict[str, Any]:
-        Client.objects.filter(pk=client.pk).update(is_active=active)
+        client.is_active = active
+        with transaction.atomic():
+            client.save(update_fields=["is_active"])
+            track(client, request.user)
         return {"id": client.pk, "is_active": active}
 
     return run

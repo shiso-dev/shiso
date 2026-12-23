@@ -44,6 +44,7 @@ testpaths = [
     "platform/discovery/tests",
     "platform/workflows/tests",
     "platform/monitoring/tests",
+    "platform/mail/tests",
     "platform/tests",
 ]
 addopts = "--strict-markers"
@@ -84,7 +85,7 @@ exclude = ["/migrations/"]
 django_settings_module = "shiso.settings"
 
 [[tool.mypy.overrides]]
-module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*"]
+module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*", "mail.tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 check_untyped_defs = true
@@ -98,7 +99,7 @@ ignore_missing_imports = true  # no py.typed / no stubs installed (jsonschema: a
 # Tests may import anything: platform/tests is not a root package, and the one module test helper that
 # starts Temporal (base.tests.outbox_helpers) is ignored below.
 [tool.importlinter]
-root_packages = ["base", "fleet", "discovery", "workflows", "monitoring", "shiso"]
+root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "shiso"]
 include_external_packages = true
 
 # temporalio (native runtime, can SIGSEGV at exit) lives only in the dispatcher and the worker
@@ -119,4 +120,29 @@ ignore_imports = [
     "base.tests.** -> temporalio",
     "discovery.tests.** -> temporalio",
 ]
+unmatched_ignore_imports_alerting = "none"
+
+# `mail` sits on `base` only: `base` never names it (it extends base models by inheritance, as in
+# Odoo) and it never names a module above it.
+[[tool.importlinter.contracts]]
+name = "mail imports only base, and base never imports mail"
+type = "forbidden"
+source_modules = ["base", "mail"]
+forbidden_modules = ["fleet", "discovery", "workflows", "monitoring"]
+allow_indirect_imports = true
+ignore_imports = [
+    "mail.tests.** -> fleet.**",
+    "mail.tests.** -> monitoring.**",
+    "mail.tests.** -> discovery.**",
+    "mail.tests.** -> workflows.**",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "base never imports mail"
+type = "forbidden"
+source_modules = ["base"]
+forbidden_modules = ["mail"]
+allow_indirect_imports = true
+ignore_imports = ["base.tests.** -> mail.**"]
 unmatched_ignore_imports_alerting = "none"

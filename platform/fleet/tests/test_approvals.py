@@ -15,6 +15,7 @@ from base.tests.approvals_helpers import CAP, URL, allow, events, grant
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.operations_helpers import body, client_target, env_target, post, project_target
+from base.tracking import track
 from fleet.operations import approvals, services
 from fleet.operations.models import Approval, Operation
 
@@ -322,6 +323,7 @@ def test_has_capability_refuses_everything_that_is_not_clearly_covered(world):
     inactive = make_admin("inactive")
     inactive.is_active = False
     inactive.save()
+    track(inactive, None)
     for user in (expired, inactive, make_user("nobody")):
         assert not cap(user, CAP, [client_target(world.a)])
 

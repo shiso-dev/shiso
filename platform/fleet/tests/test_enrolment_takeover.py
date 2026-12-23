@@ -14,6 +14,7 @@ from base.tests.agents_helpers import MACHINE_ID, AgentClient, error_of, public_
 from base.tests.authority_helpers import world as world  # noqa: F401  (the fixture)
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.u6c1_permissions_helpers import dev
+from base.tracking import track
 from fleet.agents import services
 from fleet.agents.models import Agent, EnrollmentToken
 
@@ -82,6 +83,7 @@ def test_a_token_a_server_adder_issued_before_the_host_was_enrolled_cannot_repla
     agent, _ = make_agent(host=host)  # the legitimate agent enrols first
     host.state, host.machine_id = "enrolled", MACHINE_ID
     host.save()
+    track(host, None)
 
     response, _ = redeem(raw)
     assert response.status_code == 401

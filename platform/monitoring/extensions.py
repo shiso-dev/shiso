@@ -12,6 +12,7 @@ from base.accounts.list_permissions import list_view
 from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent, Host
+from mail.thread import MailThread
 from monitoring import health, ingest, probes
 from monitoring.incident_api import IncidentViewSet
 from monitoring.models import ProbeSlot, Sample
@@ -84,3 +85,8 @@ class ClientMonitoring(Extends):
                 if client in counts:
                     counts[client] += 1
         return counts
+
+
+class IncidentThread(MailThread):
+    _inherit = "monitoring.Incident"
+    tracked_fields = ("state", "severity", "acknowledged_by", "acknowledged_note")

@@ -2,9 +2,10 @@ from django.conf import settings
 from django.db import models
 
 from base.accounts.authority import AuthorityContext
+from base.tracking import Trackable
 
 
-class Host(models.Model):
+class Host(Trackable, models.Model):
     class State(models.TextChoices):
         PENDING = "pending"
         ENROLLED = "enrolled"

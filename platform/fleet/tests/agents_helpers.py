@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from base.tests.agents_helpers import MACHINE_ID, AgentClient, public_b64
 from base.tests.invitations_grants_helpers import make_user
+from base.tracking import track
 from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import issue_task
 from fleet.operations.models import Operation
@@ -23,6 +24,7 @@ def make_host(name: str | None = None, *, enrolled: bool = False, pk: int | None
     if enrolled:
         host.machine_id, host.state, host.enrolled_at = MACHINE_ID, "enrolled", timezone.now()
         host.save()
+        track(host, None)
     return host
 
 

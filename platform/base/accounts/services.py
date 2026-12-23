@@ -31,6 +31,7 @@ from base.accounts.models.api_token import token_lifetimes
 from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client, Environment, Project
+from base.tracking import track
 
 Scope = Client | Project | Environment | None
 
@@ -172,6 +173,7 @@ def _add_person(
     except ValidationError as exc:
         raise ValidationError(exc.message_dict) from None
     user.save()
+    track(user, actor)
     audit.record(actor, "person.created", user, detail={"username": username})
     return user
 
@@ -220,6 +222,7 @@ def update_person(actor: User, person: User, changes: dict[str, str]) -> User:
     except ValidationError as exc:
         raise ValidationError(exc.message_dict) from None
     person.save(update_fields=changed)
+    track(person, actor)
     audit.record(
         actor,
         "person.updated",
@@ -264,6 +267,7 @@ def _set_person_active(actor: User, person: User, active: bool) -> None:
     person.is_active = active
     person.mfa_trust_epoch += 1  # trusted browsers do not outlive a deactivation
     person.save(update_fields=["is_active", "mfa_trust_epoch"])
+    track(person, actor)
     trusted_browsers.clear(person)
     verb = "reactivated" if active else "deactivated"
     audit.record(actor, f"person.{verb}", person, detail={"username": person.username})
@@ -363,6 +367,7 @@ def create_service_account(actor: User, owner: User, name: str) -> User:
     except ValidationError as exc:
         raise ValidationError(exc.message_dict) from None
     sa.save()
+    track(sa, actor)
     audit.record(
         actor,
         "service_account.created",
@@ -437,6 +442,7 @@ def deactivate_service_account(actor: User, sa: User) -> None:
         raise ValidationError(reason)
     sa.is_active = False
     sa.save(update_fields=["is_active"])
+    track(sa, actor)
     audit.record(
         actor,
         "service_account.deactivated",

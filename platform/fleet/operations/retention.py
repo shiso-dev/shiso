@@ -23,6 +23,7 @@ from base import retention
 from base.audit.models import AuditEvent
 from fleet.operations.models import Operation
 from fleet.operations.services import TERMINAL
+from mail.thread import purge
 
 AUDIT_ACTION = "retention.operations_pruned"
 
@@ -70,6 +71,7 @@ def prune_operations(
     def delete(ids: list[uuid.UUID]) -> int:
         if audit_rows:  # first: `audit_targets` reads the rows the next lines delete
             total["audit_events"] += delete_audit_rows(ids)
+        purge("operations.operation", ids)
         total.update(Operation.delete_children(ids))
         total["operations"] += Operation.objects.filter(pk__in=ids).delete()[0]
         return len(ids)

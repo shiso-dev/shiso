@@ -6,6 +6,7 @@ import pytest
 from django.test import Client
 
 from base.accounts.models import Grant, Role, User
+from base.tracking import track
 from shiso.middleware import CSP
 
 pytestmark = pytest.mark.django_db
@@ -28,6 +29,7 @@ def test_shell_has_escaped_start_data_authority_csrf_and_no_cache(signed_in):
     client, user = signed_in
     user.first_name = '</script><script>alert("x")</script>&'
     user.save()
+    track(user, None)
     response = client.get("/environments/12")
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-cache"

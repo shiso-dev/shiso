@@ -18,6 +18,7 @@ from base.tenancy.models import Environment
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.permission_surface_helpers import principal
+from base.tracking import track
 from fleet.operations import services
 from fleet.operations.models import Operation
 
@@ -76,6 +77,7 @@ def test_operation_export_whole_scope_names_status_person_and_exact_times(world,
     admin.first_name = "Requesting"
     admin.last_name = "Person"
     admin.save()
+    track(admin, None)
     for index, targets in enumerate((["A1-stg"], ["B1-stg"], ["A1-stg", "B1-stg"])):
         operation, _ = services.create_operation(
             admin,

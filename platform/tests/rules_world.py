@@ -20,6 +20,7 @@ from base.accounts.models import (
     User,
 )
 from base.tests.invitations_grants_helpers import make_admin, make_user
+from base.tracking import track
 from base.view_engine.registry import VIEWSETS
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from fleet.agents.models import Host
@@ -121,6 +122,7 @@ def build(world: Any, who: dict[str, User]) -> SimpleNamespace:
     invited = make_user("rule-invited")
     invited.is_active = False
     invited.save()
+    track(invited, None)
     AccountToken.objects.create(
         user=invited, token_hash="b" * 64, purpose="invite",
         expires_at=now + timedelta(days=1),

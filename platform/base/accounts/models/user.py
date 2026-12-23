@@ -1,8 +1,10 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from base.tracking import Trackable
 
-class User(AbstractUser):
+
+class User(Trackable, AbstractUser):
     # The break-glass administrator created by setup_admin; at most one (partial unique index).
     is_emergency_admin = models.BooleanField(default=False)
     # A service account is a User that only API tokens authenticate (no password login). It is

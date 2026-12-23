@@ -7,6 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from base.accounts.models import AccountToken, hash_token
+from base.tracking import track
 
 _AFTER_ACTIVATION = {"setup": "account-ready", "invite": "account-ready"}
 
@@ -30,6 +31,7 @@ def activate(request: HttpRequest, token: str, purpose: str) -> HttpResponse:
             user = form.save(commit=False)
             user.is_active = True
             user.save()
+            track(user, user)
             found.used_at = timezone.now()
             found.save(update_fields=["used_at"])
             return redirect(_AFTER_ACTIVATION[purpose])

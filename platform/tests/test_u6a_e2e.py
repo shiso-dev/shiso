@@ -201,9 +201,10 @@ def test_a_service_account_token_is_shown_once_and_revoked(page, live_server, ui
     tokens = page.get_by_role("region", name="Tokens", exact=True)
     expect(tokens.get_by_role("row")).to_have_count(2)  # header and the one token
     tokens.get_by_role("button", name="Revoke").click()
-    page.get_by_role("dialog", name="Revoke token?").get_by_role(
-        "button", name="Revoke", exact=True
-    ).click()
+    confirm = page.get_by_role("dialog", name="Revoke token?")
+    # "Revoked" can show before the DELETE has committed, so wait for its answer too.
+    with page.expect_response(lambda r: r.request.method == "DELETE" and "apitoken" in r.url):
+        confirm.get_by_role("button", name="Revoke", exact=True).click()
     expect(tokens.get_by_text("Revoked")).to_be_visible()
     assert api(page, live_server, f"models/accounts.apitoken/?service_account={account.pk}")[
         "results"

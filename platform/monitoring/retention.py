@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
+from base import retention
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from monitoring.models import Incident
@@ -17,7 +18,7 @@ def prune_incidents(days: int, *, dry_run: bool = False, now: datetime | None = 
     old = Incident.objects.filter(last_seen_at__lt=cutoff)
     if dry_run:
         return old.count()
-    count = old.delete()[0]
+    count = retention.delete_in_batches(old, retention.BATCH_SIZE)
     if count:
         audit.record(
             system_actor(),

@@ -2,9 +2,10 @@ from django.db import models
 
 from base.tenancy.models.client import Client
 from base.tenancy.models.project import Project
+from base.tracking import Trackable
 
 
-class Environment(models.Model):
+class Environment(Trackable, models.Model):
     class Kind(models.TextChoices):
         PRODUCTION = "production"
         STAGING = "staging"

@@ -22,6 +22,7 @@ from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.model_urls import model_url, token_url, tokens_of
 from base.tests.operations_helpers import env_target
+from base.tracking import track
 from discovery import adoption
 from discovery.api import ProposalSerializer, ResourceSerializer
 from discovery.models import DriftProposal, Resource
@@ -114,6 +115,7 @@ def test_host_action_parity(world, role):
         host.state = state
         host.revoked_at = timezone.now() if state == "revoked" else None
         host.save(update_fields=["state", "revoked_at"])
+        track(host, None)
         data = shown(HostSerializer, host, user)
         url = f"/api/v1/models/agents.host/{host.pk}"
         parity(
@@ -270,6 +272,7 @@ def test_account_action_parity(world, role):
     for inactive in (False, True):
         sa.is_active = not inactive
         sa.save()
+        track(sa, None)
         token.revoked_at = timezone.now() if inactive else None
         token.save()
         parity(
@@ -318,6 +321,7 @@ def test_person_action_parity(world, role):
     )
     person.set_unusable_password()
     person.save()
+    track(person, None)
     parity(
         shown(UserSerializer, person, user)["send_invitation"],
         role == "administrator",

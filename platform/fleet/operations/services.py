@@ -222,11 +222,11 @@ def create_operation(
             **({} if waiting else {"approval": "approval not required: non-production"}),
         },
     )
-    operation = transition(operation, S.PLANNING)
+    operation = transition(operation, S.PLANNING, principal)
     if waiting:  # then waits for the explicit approve call (P13)
-        operation = transition(operation, S.WAITING_FOR_APPROVAL)
+        operation = transition(operation, S.WAITING_FOR_APPROVAL, principal)
     else:  # read-only (0041) or non-production service control (0170): nothing to wait for
-        operation = transition(operation, S.QUEUED)
+        operation = transition(operation, S.QUEUED, principal)
     outbox.enqueue_start(operation)  # same transaction: no operation without its start event
     if not waiting and action.requires_approval:  # no approval will come: tell it to go ahead
         outbox.enqueue_approval_signal(operation, None)
@@ -257,8 +257,9 @@ def audit_client(operation: Operation) -> Client | None:
 
 
 @transaction.atomic
-def transition(operation: Operation, to_state: str) -> Operation:
-    """Move to `to_state` along an allowed edge, under a row lock; terminal states are final."""
+def transition(operation: Operation, to_state: str, actor: User | None = None) -> Operation:
+    """Move to `to_state` along an allowed edge, under a row lock; terminal states are final.
+    `actor` is the person who asked; None is the system (a workflow activity)."""
     locked = Operation.objects.select_for_update().get(pk=operation.pk)
     if to_state not in ALLOWED_TRANSITIONS[locked.state]:
         raise ValidationError(f"An operation cannot go from {locked.state} to {to_state}.")

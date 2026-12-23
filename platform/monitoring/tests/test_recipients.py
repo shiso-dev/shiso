@@ -15,6 +15,7 @@ from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tracking import track
 from fleet.tests.agents_helpers import make_host
 
 from .alerts_helpers import make_incident, mod, model
@@ -71,6 +72,7 @@ def test_an_expired_or_deactivated_person_is_not_a_recipient(world):
     gone = person("deactivated", "operations", client=world.a)
     gone.is_active = False
     gone.save()
+    track(gone, None)
     assert who(make_incident(environment=world.envs["A1-stg"])) == set()
 
 

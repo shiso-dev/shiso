@@ -1,7 +1,9 @@
 from django.db import models
 
+from base.tracking import Trackable
 
-class Role(models.Model):
+
+class Role(Trackable, models.Model):
     key = models.SlugField(unique=True)
     name = models.CharField(max_length=100)
 

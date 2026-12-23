@@ -21,6 +21,7 @@ from base.accounts.models import User, hash_token
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.configuration.values import settings_value
+from base.tracking import track
 from fleet.agents import action_checks
 from fleet.agents.access import may_add_servers
 from fleet.agents.models import Agent, EnrollmentToken, Host
@@ -64,6 +65,7 @@ def create_host(actor: User, name: str, location: str = "", provider: str = "") 
     host = Host.objects.create(
         name=name, location=location.strip(), provider=provider.strip(), created_by=actor
     )
+    track(host, actor)
     audit.record(actor, "host.created", host, detail={"name": name})
     return host
 
@@ -77,6 +79,7 @@ def update_host(actor: User, host: Host, changes: dict[str, str]) -> Host:
     for field, value in changes.items():
         setattr(host, field, value.strip())
     host.save(update_fields=list(changes))
+    track(host, actor)
     audit.record(actor, "host.updated", host, detail={"fields": ",".join(sorted(changes))})
     return host
 
@@ -117,6 +120,7 @@ def revoke_host(actor: User, host: Host) -> Host:
         Agent.objects.filter(pk=agent.pk).update(revoked_at=now)
     host.state, host.revoked_at = Host.State.REVOKED, now
     host.save(update_fields=["state", "revoked_at"])
+    track(host, actor)
     audit.record(actor, "host.revoked", host, detail={"agent_id": str(agent.pk) if agent else ""})
     return host
 
@@ -217,6 +221,7 @@ def _spend_token(body: dict[str, Any]) -> Agent:
         host.machine_id, host.enrolled_at = body["machine_id"], now
         host.state = Host.State.ENROLLED
         host.save(update_fields=["machine_id", "enrolled_at", "state"])
+        track(host, None)
         detail = {
             "host_id": host.pk,
             "agent_id": str(agent.pk),

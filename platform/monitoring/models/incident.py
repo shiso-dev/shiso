@@ -2,13 +2,14 @@ from django.conf import settings
 from django.db import models
 
 from base.tenancy.models import Environment
+from base.tracking import Trackable
 from fleet.agents.models import Host
 from monitoring.models.alert_rule import AlertRule
 
 ACTIVE = ("open", "acknowledged")
 
 
-class Incident(models.Model):
+class Incident(Trackable, models.Model):
     """What went wrong, once: a repeat joins the open one (`count`, `last_seen_at`). A server or
     platform incident has no environment; a platform one has no server either. The text of
     `subject` is fixed wording with names and numbers, never a log line."""

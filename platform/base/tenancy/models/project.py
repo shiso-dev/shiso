@@ -1,9 +1,10 @@
 from django.db import models
 
 from base.tenancy.models.client import Client
+from base.tracking import Trackable
 
 
-class Project(models.Model):
+class Project(Trackable, models.Model):
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="projects")
     name = models.CharField(max_length=200)
 

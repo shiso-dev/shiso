@@ -184,7 +184,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
     shiso = [
         a
         for a in settings.INSTALLED_APPS
-        if a.startswith(ours) or a in ("discovery", "monitoring", "workflows")
+        if a.startswith(ours) or a in ("mail", "discovery", "monitoring", "workflows")
     ]
     assert shiso == [
         "base.tenancy",
@@ -194,6 +194,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         "base.modules",
         "base.configuration",
         "base.vault",
+        "mail",
         "fleet.agents",
         "fleet.operations",
         "discovery",
@@ -207,7 +208,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
 def test_app_labels_are_unchanged():
     from django.apps import apps
 
-    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-12:]]
+    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-13:]]
     assert labels == [
         "tenancy",
         "accounts",
@@ -216,6 +217,7 @@ def test_app_labels_are_unchanged():
         "modules",
         "configuration",
         "vault",
+        "mail",
         "agents",
         "operations",
         "discovery",
@@ -264,6 +266,7 @@ def _core_modules() -> Any:
 def test_core_modules_are_the_five_from_the_map():
     assert [m.name for m in _core_modules()] == [
         "base",
+        "mail",
         "fleet",
         "discovery",
         "monitoring",

@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from base.accounts.models import Grant, Role, User
 from base.tenancy.models import Client, Environment, Project
+from base.tracking import track
 
 from .mfa_helpers import add_totp
 
@@ -69,6 +70,7 @@ def users(world) -> dict[str, User]:
     grant(inactive, "developer", client=world.a)
     inactive.is_active = False
     inactive.save()
+    track(inactive, None)
     return {
         "admin": admin, "nomfa": no_mfa, "client_a": client_a, "project_a1": project_a1,
         "env_a1_stg": env_a1_stg, "expired": expired, "inactive": inactive,

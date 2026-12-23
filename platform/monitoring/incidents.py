@@ -3,10 +3,12 @@ minutes in a row recover it. Acknowledge stops the messages and keeps it open.""
 
 from datetime import datetime, timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
 from base.accounts.models import User
 from base.audit import services as audit
+from base.tracking import track
 from monitoring.maintenance import Windows, holds
 from monitoring.models import AlertRule, Incident
 from monitoring.models.incident import ACTIVE
@@ -20,6 +22,7 @@ def subject_text(rule: AlertRule, subject: Subject) -> str:
     return f"{subject.name}: {rule.label}" + (f" ({subject.detail})" if subject.detail else "")
 
 
+@transaction.atomic  # the save and its `track` are one transaction, or the commit names no person
 def settle(
     rule: AlertRule,
     subject: Subject,
@@ -48,6 +51,7 @@ def settle(
         )
         incident.during_maintenance = holds(windows, rule, incident)
         incident.save()
+        track(incident, None)
         return incident, False
     changed = False
     if new := [m for m in failed if m > current.last_seen_at]:
@@ -60,6 +64,7 @@ def settle(
         current.state, current.recovered_at, changed = Incident.State.RECOVERED, now, True
     if changed:
         current.save()
+        track(current, None)
     return current, recovered
 
 
@@ -80,6 +85,7 @@ def acknowledge(user: User, incident: Incident, note: str) -> Incident:
     incident.save(
         update_fields=["state", "acknowledged_by", "acknowledged_at", "acknowledged_note"]
     )
+    track(incident, user)
     audit.record(
         user,
         "monitoring.incident_acknowledged",

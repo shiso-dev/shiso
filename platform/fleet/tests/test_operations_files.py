@@ -20,6 +20,7 @@ from base.tests.access_snapshot import people
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.tenancy_snapshot import dump, entries, renamed
+from base.tracking import track
 from base.view_engine.domains import holds, parse
 from base.view_engine.registry import declarations
 from fleet.operations.approvals import REVISABLE
@@ -139,6 +140,7 @@ def make(world, user, state: str, key: str) -> Operation:
     if state != operation.state:
         operation.state = state
         operation.save(update_fields=["state", "updated_at"])  # a save: the status follows
+        track(operation, None)
     return operation
 
 
@@ -159,6 +161,7 @@ def test_status_is_stored_and_recomputed_when_the_state_changes(world):  # noqa:
     for state in STATES:
         operation.state = state
         operation.save(update_fields=["state", "updated_at"])
+        track(operation, None)
         assert stored.get(pk=operation.pk) == EXPECTED_STATUS[state], state
 
 

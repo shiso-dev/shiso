@@ -9,6 +9,7 @@ from django.utils import timezone
 from base.accounts.models import Grant, Role, RoleCapability
 from base.audit.models import AuditEvent
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tracking import track
 from base.view_engine.registry import declarations
 from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_host
@@ -86,5 +87,6 @@ def test_a_revoked_server_is_not_scanned():
     host = make_host("scanbtn-revoked", enrolled=True)
     host.state, host.revoked_at = "revoked", timezone.now()
     host.save()
+    track(host, None)
     assert scan(make_admin("scanbtn-admin2"), host).status_code in (403, 409)
     assert not Operation.objects.filter(action_type="host.discover").exists()

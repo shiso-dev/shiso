@@ -14,11 +14,13 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client as WebClient
 
 from base.accounts.models import Grant, Role, RoleCapability, User
+from base.accounts.services import system_actor
 from base.tenancy.models import ClientContact
 from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.list_endpoints_helpers import endpoint, rows
 from base.tests.m02_world import MODEL_BACKEND
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
+from mail.thread import unclaimed
 
 from .m02_world import world as world
 
@@ -97,6 +99,8 @@ def test_a_former_client_user_cannot_sign_in(world):
     user = make_user("former-client")
     Grant.objects.create(user=user, role=role, client_id=world.a.client["id"])
     importlib.import_module(MIGRATION).convert(django_apps, None)
+    for held in unclaimed():  # real models here: the system made the change
+        held.claim(system_actor())
     user.refresh_from_db()
     assert not user.is_active
     web = WebClient()

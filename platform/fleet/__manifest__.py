@@ -4,7 +4,7 @@
     "summary": "Servers, agents and the operations they run",
     "author": "The SHISO Authors",
     "license": "LGPL-3.0-only",
-    "depends": ["base"],
+    "depends": ["base", "mail"],
     "apps": ["agents", "operations"],
     "data": [
         "agents/security/agents_permissions.xml",
