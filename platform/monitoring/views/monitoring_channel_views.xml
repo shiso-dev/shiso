@@ -5,7 +5,7 @@
     <field name="name">channels.list</field>
     <field name="model">monitoring.Channel</field>
     <field name="arch" type="xml">
-      <list name="channels.list" string="Channels" create_label="New channel">
+      <list name="channels.list" string="Alert channels" create_label="New alert channel">
         <field name="name" string="Name" ordering="name" weight="2"/>
         <field name="kind_label" string="Kind" ordering="kind"/>
         <field name="active" string="Active"/>
@@ -18,7 +18,7 @@
     <field name="name">channels.form</field>
     <field name="model">monitoring.Channel</field>
     <field name="arch" type="xml">
-      <form name="channels.form" string="Channel" title="name" title_placeholder="e.g. Partner hook" activity="0">
+      <form name="channels.form" string="Alert channel" title="name" title_placeholder="e.g. Partner hook" activity="0">
         <header>
           <button name="edit" string="Edit channel" class="btn-primary"/>
           <button name="remove_next_secret" string="Remove next secret" class="btn-menu" destructive="1"
@@ -71,7 +71,7 @@
   </record>
 
   <record id="monitoring_channel_action" model="ir.actions.act_window">
-    <field name="name">Channels</field>
+    <field name="name">Alert channels</field>
     <field name="res_model">monitoring.Channel</field>
     <field name="path">/channels</field>
     <field name="view_mode">list,form</field>

@@ -12210,6 +12210,9 @@
                     },
                     "icon": {
                         "type": "string"
+                    },
+                    "section": {
+                        "$ref": "#/components/schemas/MenuSection"
                     }
                 },
                 "required": [
@@ -12217,6 +12220,21 @@
                     "key",
                     "label",
                     "route"
+                ]
+            },
+            "MenuSection": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "key",
+                    "label"
                 ]
             },
             "Module": {

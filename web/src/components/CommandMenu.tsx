@@ -12,6 +12,7 @@ import { creators } from "./views/creators";
 import { canCreate } from "../lib/can-create";
 import {
   createCommands,
+  matchPages,
   navigationCommands,
   usePageCommandList,
   type Command,
@@ -116,7 +117,9 @@ export default function CommandMenu({
     })),
   });
   const text = query.trim().toLowerCase();
-  const available: Command[] = [
+  const named = (command: Command) =>
+    command.label.toLowerCase().includes(text);
+  const actions: Command[] = [
     ...pageCommands,
     ...createCommands(
       models.map((model) => ({
@@ -127,7 +130,8 @@ export default function CommandMenu({
           canCreate(model.data!),
       })),
     ),
-    ...navigationCommands(services.navigation.apps),
+  ];
+  const help: Command[] = [
     {
       id: "help:shortcuts",
       group: "Help",
@@ -136,18 +140,20 @@ export default function CommandMenu({
       shortcut: "sheet",
     },
   ];
-  const commands: Row[] = available
-    .filter((command) => command.label.toLowerCase().includes(text))
-    .map((command) => ({
-      kind: "command",
-      id: command.id,
-      label: command.label,
-      context: "",
-      route: command.route ?? "",
-      group: command.group,
-      run: command.run,
-      shortcut: command.shortcut,
-    }));
+  const commands: Row[] = [
+    ...actions.filter(named),
+    ...matchPages(navigationCommands(services.navigation.apps), text),
+    ...help.filter(named),
+  ].map((command) => ({
+    kind: "command",
+    id: command.id,
+    label: command.label,
+    context: command.context ?? "",
+    route: command.route ?? "",
+    group: command.group,
+    run: command.run,
+    shortcut: command.shortcut,
+  }));
   const searched = text.length >= 2 && committed === query.trim();
   const hitRows: Row[] = [...(searched ? (hits.data?.results ?? []) : [])]
     .sort((a, b) => rank(a.kind) - rank(b.kind))
@@ -278,8 +284,9 @@ export default function CommandMenu({
                 <span>{hit.label}</span>
                 {hit.shortcut ? (
                   <Kbd id={hit.shortcut} />
+                ) : hit.kind === "command" ? (
+                  hit.context && <small>{hit.context}</small>
                 ) : (
-                  hit.kind !== "command" &&
                   hit.context !== hit.group && (
                     <small>{hit.context || kindLabel(hit.kind)}</small>
                   )

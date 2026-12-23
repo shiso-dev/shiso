@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import {
   Button,
+  Header,
   Menu,
   MenuItem,
+  MenuSection,
   MenuTrigger,
   RouterProvider,
   Separator,
@@ -28,6 +30,8 @@ export interface DropdownItem {
   shortcut?: ShortcutId;
   /** Entries of a submenu that opens beside this item. */
   children?: DropdownItem[];
+  /** The heading it sits under; the entries of one heading follow each other. */
+  section?: { key: string; label: string };
 }
 
 /** While a submenu is open, a pointer heading diagonally toward it must not be taken by the items
@@ -118,6 +122,77 @@ export function MenuDropdown({
   );
 }
 
+/** The entries in order, those of one heading together. */
+function headed(items: DropdownItem[]) {
+  const groups: {
+    section: DropdownItem["section"];
+    entries: DropdownItem[];
+  }[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.section?.key === item.section?.key)
+      last.entries.push(item);
+    else groups.push({ section: item.section, entries: [item] });
+  }
+  return groups;
+}
+
+function entry(item: DropdownItem) {
+  return (
+    <Fragment key={item.key}>
+      {item.separator && <Separator className={styles.separator} />}
+      {item.children ? (
+        <SubmenuTrigger>
+          <MenuItem
+            id={item.key}
+            textValue={item.label}
+            className={styles.item}
+          >
+            {item.label}
+            <Icon name="caret" />
+          </MenuItem>
+          <Popover className={styles.popover} data-trigger="SubmenuTrigger">
+            <Menu className={styles.menu} aria-label={item.label}>
+              {item.children.map((child) => (
+                <MenuItem
+                  key={child.key}
+                  id={child.key}
+                  textValue={child.label}
+                  onAction={child.onAction}
+                  className={styles.item}
+                >
+                  {child.label}
+                </MenuItem>
+              ))}
+            </Menu>
+          </Popover>
+        </SubmenuTrigger>
+      ) : (
+        <MenuItem
+          id={item.key}
+          textValue={item.label}
+          href={item.href}
+          onAction={item.onAction}
+          render={(props) =>
+            "href" in props ? (
+              <a {...props} aria-current={item.current ? "page" : undefined} />
+            ) : (
+              <div
+                {...props}
+                aria-current={item.current ? "page" : undefined}
+              />
+            )
+          }
+          className={styles.item}
+        >
+          {item.label}
+          {item.shortcut && <Kbd id={item.shortcut} />}
+        </MenuItem>
+      )}
+    </Fragment>
+  );
+}
+
 function DropdownMenu({
   label,
   items,
@@ -149,65 +224,16 @@ function DropdownMenu({
         render={(props) => <div {...props} aria-labelledby={undefined} />}
         className={styles.menu}
       >
-        {items.map((item) => (
-          <Fragment key={item.key}>
-            {item.separator && <Separator className={styles.separator} />}
-            {item.children ? (
-              <SubmenuTrigger>
-                <MenuItem
-                  id={item.key}
-                  textValue={item.label}
-                  className={styles.item}
-                >
-                  {item.label}
-                  <Icon name="caret" />
-                </MenuItem>
-                <Popover
-                  className={styles.popover}
-                  data-trigger="SubmenuTrigger"
-                >
-                  <Menu className={styles.menu} aria-label={item.label}>
-                    {item.children.map((child) => (
-                      <MenuItem
-                        key={child.key}
-                        id={child.key}
-                        textValue={child.label}
-                        onAction={child.onAction}
-                        className={styles.item}
-                      >
-                        {child.label}
-                      </MenuItem>
-                    ))}
-                  </Menu>
-                </Popover>
-              </SubmenuTrigger>
-            ) : (
-              <MenuItem
-                id={item.key}
-                textValue={item.label}
-                href={item.href}
-                onAction={item.onAction}
-                render={(props) =>
-                  "href" in props ? (
-                    <a
-                      {...props}
-                      aria-current={item.current ? "page" : undefined}
-                    />
-                  ) : (
-                    <div
-                      {...props}
-                      aria-current={item.current ? "page" : undefined}
-                    />
-                  )
-                }
-                className={styles.item}
-              >
-                {item.label}
-                {item.shortcut && <Kbd id={item.shortcut} />}
-              </MenuItem>
-            )}
-          </Fragment>
-        ))}
+        {headed(items).map(({ section, entries }) =>
+          section ? (
+            <MenuSection key={section.key} className={styles.section}>
+              <Header className={styles.title}>{section.label}</Header>
+              {entries.map(entry)}
+            </MenuSection>
+          ) : (
+            entries.map(entry)
+          ),
+        )}
       </Menu>
     </RouterProvider>
   );

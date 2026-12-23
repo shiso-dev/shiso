@@ -21,6 +21,16 @@
   min-inline-size: var(--account-width);
   outline: none;
 }
+.section {
+  display: grid;
+  gap: var(--space-1);
+}
+.title {
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+}
 .item {
   display: flex;
   align-items: center;

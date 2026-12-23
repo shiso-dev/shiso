@@ -53,6 +53,10 @@ function validStartData(data: unknown): data is StartData {
             typeof item.route === "string" &&
             item.route.startsWith("/") &&
             !item.route.startsWith("//") &&
+            (item.section === undefined ||
+              (record(item.section) &&
+                typeof item.section.key === "string" &&
+                typeof item.section.label === "string")) &&
             record(item.action) &&
             ["window", "client"].includes(String(item.action.type)) &&
             record(item.action.parameters) &&

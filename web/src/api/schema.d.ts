@@ -2409,6 +2409,11 @@ export interface components {
             route: string;
             action: components["schemas"]["Action"];
             icon?: string;
+            section?: components["schemas"]["MenuSection"];
+        };
+        MenuSection: {
+            key: string;
+            label: string;
         };
         Module: {
             readonly id: number;

@@ -134,14 +134,12 @@ def test_a_header_action_that_cannot_run_says_why(api):
     assert record["actions"]["reactivate"] == {"allowed": False, "reason": "Already on."}
 
 
-def test_settings_has_no_alerts_tab_and_outgoing_mail_stays(api):
+def test_the_alert_setup_is_in_settings_and_incidents_keeps_what_people_read(api):
     request = Request(APIRequestFactory().get("/api/v1/navigation"))
     request.user = make_admin("menu-5c-admin")
     apps = {
         app["key"]: [i["label"] for i in app["items"]] for app in navigation_for(request)["apps"]
     }
-    assert "Alerts" not in apps["base.menu_settings"]
-    assert "Outgoing mail" in apps["base.menu_settings"]
-    assert apps["monitoring.menu_monitoring"] == [
-        "Incidents", "Delivery log", "Rules", "Channels", "Recipients", "Maintenance windows"
-    ]  # fmt: skip
+    setup = {"Alert rules", "Alert channels", "Alert recipients", "Maintenance windows"}
+    assert setup | {"Outgoing mail"} <= set(apps["base.menu_settings"])
+    assert apps["monitoring.menu_monitoring"] == ["Incidents", "Delivery log"]

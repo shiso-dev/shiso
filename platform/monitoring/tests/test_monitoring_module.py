@@ -112,15 +112,8 @@ def test_the_monitoring_menu_holds_incidents_and_is_hidden_from_a_person_who_may
     """M06-0 declared the empty menu; M06-3 (h) gives it its first item."""
     group = next(g for g in xml_views.load().groups if g.key == "monitoring.menu_monitoring")
     assert group.label == "Incidents"
-    # Odoo's App > Configuration: the lists a person reads, then the ones that set alerts up
-    assert [i.label for i in group.items] == [
-        "Incidents",
-        "Delivery log",
-        "Rules",
-        "Channels",
-        "Recipients",
-        "Maintenance windows",
-    ]
+    # the lists a person reads; the ones that set alerts up are in Settings
+    assert [i.label for i in group.items] == ["Incidents", "Delivery log"]
     request = Request(APIRequestFactory().get("/"))
     request.user = make_user("nobody")  # no grant: the list cannot be opened
     shown = [app["key"] for app in menu.navigation_for(request)["apps"]]

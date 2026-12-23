@@ -10,6 +10,8 @@ export interface Command {
   id: string;
   group: string;
   label: string;
+  /** The menu a page is in ("App / Heading"): shown beside it and searched with it. */
+  context?: string;
   /** Opened like a menu click (decisions 0081, 0131). */
   route?: string;
   run?: () => void;
@@ -17,7 +19,13 @@ export interface Command {
 }
 
 interface NavApp {
-  items: { key: string; label: string; route: string }[];
+  label?: string;
+  items: {
+    key: string;
+    label: string;
+    route: string;
+    section?: { label: string };
+  }[];
 }
 
 export const GROUP_RECORD = "This record";
@@ -30,8 +38,23 @@ export function navigationCommands(apps: NavApp[]): Command[] {
       id: `go:${item.key}`,
       group: GROUP_GO,
       label: item.label,
+      context:
+        [app.label, item.section?.label].filter(Boolean).join(" / ") ||
+        undefined,
       route: item.route,
     })),
+  );
+}
+
+/** The "Go to" rows for what was typed (lower case): those named so first, then those found only
+ * by the menu they are in. A row does not say its own name twice ("Incidents, Incidents"). */
+export function matchPages(pages: Command[], text: string): Command[] {
+  const has = (value = "") => value.toLowerCase().includes(text);
+  return [
+    ...pages.filter((page) => has(page.label)),
+    ...pages.filter((page) => !has(page.label) && has(page.context)),
+  ].map((page) =>
+    page.context === page.label ? { ...page, context: undefined } : page,
   );
 }
 

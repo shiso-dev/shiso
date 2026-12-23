@@ -66,7 +66,7 @@ def test_a_mail_server_can_be_made_without_a_password(admin_page, live_server):
 def test_an_email_channel_is_made_through_its_form(admin_page, live_server):
     admin_page.goto(f"{live_server.url}/channels")
     settled(admin_page)
-    admin_page.get_by_role("button", name="New channel").click()
+    admin_page.get_by_role("button", name="New alert channel").click()
     expect(admin_page.get_by_role("button", name="Save")).to_be_visible()
     form = admin_page.get_by_role("main")
     field(form, "Name").fill("Team email")

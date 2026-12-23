@@ -41,7 +41,7 @@ def alerts_menu_for(user: Any) -> list[Any]:
         item
         for app in navigation_for(request)["apps"]
         for item in app["items"]
-        if item["route"] == "/alert-rules"
+        if app["key"] == "base.menu_settings" and item["route"] == "/alert-rules"
     ]
 
 
@@ -87,12 +87,12 @@ def test_a_non_administrator_cannot_read_a_channel_recipient_or_delivery():  # (
     ).status_code in (403, 404)
 
 
-def test_the_rules_list_is_in_the_incidents_menu_for_an_administrator_only():  # (h)
+def test_the_rules_list_is_in_settings_for_an_administrator_only():  # (h)
     ensure_roles()
     admin = make_admin("menu-admin")
     developer = make_user("menu-dev")
     grant(developer, "developer")
-    assert alerts_menu_for(admin), "Incidents > Rules is missing for an administrator"
+    assert alerts_menu_for(admin), "Settings > Alert rules is missing for an administrator"
     assert alerts_menu_for(developer) == []
 
 

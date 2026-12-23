@@ -31,6 +31,7 @@ import {
   Folder,
   Funnel,
   Globe,
+  HeartPulse,
   LayoutGrid,
   List,
   LoaderCircle,
@@ -89,6 +90,8 @@ const ICONS: Record<string, LucideIcon> = {
   copy: Copy,
   ellipsis: Ellipsis,
   "loader-circle": LoaderCircle,
+  "heart-pulse": HeartPulse,
+  settings: Settings,
   // the names the renderers already use
   approval: CircleDot,
   cross: X,

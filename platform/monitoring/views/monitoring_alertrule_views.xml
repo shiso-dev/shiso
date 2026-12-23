@@ -59,7 +59,7 @@
   </record>
 
   <record id="monitoring_alertrule_action" model="ir.actions.act_window">
-    <field name="name">Rules</field>
+    <field name="name">Alert rules</field>
     <field name="res_model">monitoring.AlertRule</field>
     <field name="path">/alert-rules</field>
     <field name="view_mode">list,form</field>

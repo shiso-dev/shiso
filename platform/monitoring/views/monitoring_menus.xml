@@ -5,14 +5,16 @@
             action="monitoring_incident_action" sequence="10"/>
   <menuitem id="monitoring_delivery_menu" name="Delivery log" parent="menu_monitoring"
             action="monitoring_delivery_action" sequence="20"/>
-  <!-- Alert setup after the lists a person reads, as Odoo's App > Configuration. An item with a
-       model shows when the access rows give the person read on it (administrators only). -->
-  <menuitem id="monitoring_alertrule_menu" name="Rules" parent="menu_monitoring"
-            action="monitoring_alertrule_action" sequence="30"/>
-  <menuitem id="monitoring_channel_menu" name="Channels" parent="menu_monitoring"
-            action="monitoring_channel_action" sequence="40"/>
-  <menuitem id="monitoring_alertrecipient_menu" name="Recipients" parent="menu_monitoring"
-            action="monitoring_alertrecipient_action" sequence="50"/>
-  <menuitem id="monitoring_maintenancewindow_menu" name="Maintenance windows" parent="menu_monitoring"
-            action="monitoring_maintenancewindow_action" sequence="60"/>
+  <!-- Alert setup is in Settings, under a heading. An item with a model shows when the access rows
+       give the person read on it (administrators only); a heading with nothing to show is not
+       sent. -->
+  <menuitem id="menu_alerts" name="Alerts" parent="base.menu_settings" sequence="58"/>
+  <menuitem id="monitoring_alertrule_menu" name="Alert rules" parent="menu_alerts"
+            action="monitoring_alertrule_action" sequence="10"/>
+  <menuitem id="monitoring_channel_menu" name="Alert channels" parent="menu_alerts"
+            action="monitoring_channel_action" sequence="20"/>
+  <menuitem id="monitoring_alertrecipient_menu" name="Alert recipients" parent="menu_alerts"
+            action="monitoring_alertrecipient_action" sequence="30"/>
+  <menuitem id="monitoring_maintenancewindow_menu" name="Maintenance windows" parent="menu_alerts"
+            action="monitoring_maintenancewindow_action" sequence="40"/>
 </odoo>

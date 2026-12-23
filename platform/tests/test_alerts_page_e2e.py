@@ -78,7 +78,7 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
 
     page.goto(f"{live_server.url}/channels")
     settled(page)
-    page.get_by_role("button", name="New channel").click()
+    page.get_by_role("button", name="New alert channel").click()
     expect(page.get_by_role("button", name="Save")).to_be_visible()
     form = page.get_by_role("main")
     field(form, "Name").fill("Partner hook")
@@ -114,21 +114,15 @@ def test_the_screens_are_absent_for_everyone_but_administrators(page, live_serve
     page.goto(f"{live_server.url}/alerts")  # the old address opens the Rules list
     settled(page)
     page.wait_for_url("**/alert-rules")
-    # Incidents is a dropdown: the lists a person reads, then the alert setup
+    # the alert setup is in Settings, on tabs of its own
+    for name in ("Alert rules", "Alert channels", "Alert recipients", "Maintenance windows"):
+        expect(settings_tab.filter(has_text=name)).to_have_count(1)
+    # Incidents is a dropdown with the lists a person reads
     page.get_by_role("button", name="Incidents").click()
-    for name in (
-        "Incidents",
-        "Delivery log",
-        "Rules",
-        "Channels",
-        "Recipients",
-        "Maintenance windows",
-    ):
-        expect(page.get_by_role("menuitem", name=name, exact=True)).to_be_visible()
+    expect(page.get_by_role("menuitem")).to_have_text(["Incidents", "Delivery log"])
     page.keyboard.press("Escape")
     page.goto(f"{live_server.url}/mail-servers")  # a Settings page, so the Settings tabs show
     expect(settings_tab.filter(has_text="Outgoing mail")).to_have_count(1)
-    assert settings_tab.filter(has_text="Alerts").count() == 0
     page.goto("about:blank")  # a late answer to this page would sign the administrator back in
     page.context.clear_cookies()
     authenticate(page, live_server, developer)

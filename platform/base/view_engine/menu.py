@@ -49,6 +49,8 @@ class Item:
     groups: str = ""
     # The Lucide icon the top bar draws before the label (`web_icon` on the menuitem).
     icon: str = ""
+    # The heading it sits under in its app's menu: the key and label of an actionless submenu.
+    section: tuple[str, str] | None = None
 
     def action(self) -> dict[str, Any]:
         if self.tag:
@@ -143,6 +145,13 @@ def icon_of(entry: Group | Item) -> dict[str, str]:
     return {"icon": entry.icon} if entry.icon else {}
 
 
+def section_of(item: Item) -> dict[str, dict[str, str]]:
+    if not item.section:
+        return {}
+    key, label = item.section
+    return {"section": {"key": key, "label": label}}
+
+
 def navigation_for(request: Request, version: int = 2) -> dict[str, Any]:
     groups: dict[str, dict[str, Any]] = {}
     order: dict[str, int] = {}
@@ -162,6 +171,7 @@ def navigation_for(request: Request, version: int = 2) -> dict[str, Any]:
                     "route": item.route,
                     "action": item.action(),
                     **icon_of(item),
+                    **section_of(item),
                 }
             )
     apps = sorted(groups.values(), key=lambda app: order[app["key"]])

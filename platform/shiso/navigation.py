@@ -14,12 +14,18 @@ from base.view_engine.menu import navigation_for
 from shiso.client_actions import ActionSerializer
 
 
+class MenuSectionSerializer(serializers.Serializer[Any]):
+    key = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
+
+
 class MenuItemSerializer(serializers.Serializer[Any]):
     key = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
     route = serializers.CharField()
     action = ActionSerializer()
     icon = serializers.CharField(required=False)  # a Lucide icon name, when the menu has one
+    section = MenuSectionSerializer(required=False)  # the heading it sits under
 
 
 class MenuAppSerializer(serializers.Serializer[Any]):

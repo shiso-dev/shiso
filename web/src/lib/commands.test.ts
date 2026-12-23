@@ -77,3 +77,29 @@ it("turns the (already trimmed) navigation into Go to commands", () => {
   ]);
   expect(navigationCommands([])).toEqual([]);
 });
+
+it("says which menu a Go to page is in, so two pages with one name differ", () => {
+  const rows = navigationCommands([
+    {
+      label: "Incidents",
+      items: [
+        { key: "incidents", label: "Incidents", route: "/incidents" },
+        {
+          key: "rules",
+          label: "Rules",
+          route: "/alert-rules",
+          section: { label: "Configuration" },
+        },
+      ],
+    },
+    {
+      label: "Settings",
+      items: [{ key: "roles", label: "Roles", route: "/roles" }],
+    },
+  ]);
+  expect(rows.map((row) => row.context)).toEqual([
+    "Incidents",
+    "Incidents / Configuration",
+    "Settings",
+  ]);
+});

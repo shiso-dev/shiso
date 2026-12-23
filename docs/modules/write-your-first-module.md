@@ -170,6 +170,13 @@ Real examples: `platform/discovery/views/accounts_role_views.xml` (adds columns 
 
 `<menuitem id="menu_projects" name="Projects" sequence="10"/>` with no `parent` is a group. An item has a `parent` group and an `action`. The key is the full id with the module (`base.menu_projects`), so an add-on cannot clash with a core one. Hide a core menu from an add-on with `<menuitem id="base.tenancy_project_menu" active="False"/>`.
 
+A menu with a `parent` group and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the group's menu. It sits directly under a group, has at least one submenu, and is not sent to a person who sees nothing under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
+
+```xml
+<menuitem id="menu_configuration" name="Configuration" parent="menu_backup" sequence="90"/>
+<menuitem id="backup_destination_menu" name="Destinations" parent="menu_configuration" action="backup_destination_action"/>
+```
+
 Not in this version: `bulk`, `opens_in`, `priority`, `mode="primary"` and translations.
 
 ## 6. Access

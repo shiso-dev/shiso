@@ -158,6 +158,7 @@ function ShellFrame() {
           ? `?${new URLSearchParams(item.action.parameters)}`
           : ""),
       current: current?.key === item.key,
+      section: item.section,
     }));
   const moreItems = menuItems([
     ...(phone

@@ -10,7 +10,7 @@ import ast
 import copy
 import typing
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from functools import cached_property, lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -880,15 +880,21 @@ def merged_menus(rec: Registry) -> dict[tuple[str, str], Menu]:
 
 
 def check_menu_references(rec: Registry, menus: dict[tuple[str, str], Menu]) -> None:
-    """Every parent and action must exist, active or not."""
+    """Every parent and action must exist, active or not. A submenu without an action is a
+    heading: it sits directly under a top-level menu and has submenus of its own."""
+    parents = {menu_ref(m, "parent") for m in menus.values()}
     for menu in menus.values():
         parent = menu_ref(menu, "parent")
         if parent is not None and parent not in menus:
             raise fail(menu.el, f"menuitem {menu.id!r}: unknown parent {menu.attrs['parent']!r}")
         if "action" in menu.attrs:
             menu_action(rec, menu)
-        elif parent is not None:
+        elif parent is not None and (menu.module, menu.id) not in parents:
             raise fail(menu.el, f"menuitem {menu.id!r}: a submenu of a group needs an action")
+        elif parent is not None and menu_ref(menus[parent], "parent") is not None:
+            raise fail(
+                menu.el, f"menuitem {menu.id!r}: a heading belongs directly under a top-level menu"
+            )
 
 
 def hidden_routes(rec: Registry, menus: dict[tuple[str, str], Menu], menu: Menu) -> list[str]:
@@ -946,6 +952,26 @@ def menu_item(rec: Registry, menus: dict[tuple[str, str], Menu], menu: Menu) -> 
     return model_item(menu, action, hidden)
 
 
+def shown_under(menus: dict[tuple[str, str], Menu], parent: Menu) -> list[Menu]:
+    key = (parent.module, parent.id)
+    return [
+        m
+        for m in sorted(menus.values(), key=menu_sequence)
+        if menu_ref(m, "parent") == key and menu_active(m)
+    ]
+
+
+def app_items(rec: Registry, menus: dict[tuple[str, str], Menu], top: Menu) -> Iterator[Item]:
+    """The items of one top-level menu in drawing order, those of a heading together."""
+    for menu in shown_under(menus, top):
+        if "action" in menu.attrs:
+            yield menu_item(rec, menus, menu)
+            continue
+        section = (f"{menu.module}.{menu.id}", menu.attrs.get("name", ""))
+        for child in shown_under(menus, menu):
+            yield replace(menu_item(rec, menus, child), section=section)
+
+
 def menu_groups(rec: Registry) -> tuple[MenuGroup, ...]:
     menus = merged_menus(rec)
     check_menu_references(rec, menus)
@@ -957,11 +983,7 @@ def menu_groups(rec: Registry) -> tuple[MenuGroup, ...]:
             raise fail(top.el, "a top-level menuitem is a group and has no action")
         if not menu_active(top):
             continue
-        items = tuple(
-            menu_item(rec, menus, m)
-            for m in sorted(menus.values(), key=menu_sequence)
-            if menu_ref(m, "parent") == (top.module, top.id) and menu_active(m)
-        )
+        items = tuple(app_items(rec, menus, top))
         groups.append(
             MenuGroup(
                 f"{top.module}.{top.id}",
