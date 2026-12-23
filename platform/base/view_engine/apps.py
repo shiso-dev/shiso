@@ -2,15 +2,19 @@ from typing import Any
 
 from django.apps import AppConfig, apps
 from django.db import connections
+from django.db.migrations.executor import MigrationExecutor
 from django.db.models.signals import post_migrate
 
 
-def load_data_files(using: str = "default", **kwargs: Any) -> None:
+def load_data_files(using: str = "default", plan: Any = None, **kwargs: Any) -> None:
     """Seed data goes in right after `migrate`, as the schema owner; never at app start."""
     from base.view_engine import data_files
 
-    if "accounts_externalid" in connections[using].introspection.table_names():
-        data_files.load_data(using=using)  # a partial migrate may not have the table yet
+    if plan is not None:  # from `migrate`; `flush` sends the signal without a plan
+        executor = MigrationExecutor(connections[using])
+        if executor.migration_plan(executor.loader.graph.leaf_nodes()):
+            return  # stopped halfway: the tables are older than the models the files fill
+    data_files.load_data(using=using)
 
 
 class ViewEngineConfig(AppConfig):
