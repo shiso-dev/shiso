@@ -148,6 +148,15 @@ ignore_imports = [
 ]
 unmatched_ignore_imports_alerting = "none"
 
+# `shiso` collects what the modules declare (`shell.py`, `api_names.py`, `controllers/`) and names
+# none of them, so SHISO starts with only `base`.
+[[tool.importlinter.contracts]]
+name = "shiso imports no module above base"
+type = "forbidden"
+source_modules = ["shiso"]
+forbidden_modules = ["mail", "fleet", "discovery", "workflows", "monitoring"]
+allow_indirect_imports = true
+
 [[tool.importlinter.contracts]]
 name = "base never imports mail"
 type = "forbidden"

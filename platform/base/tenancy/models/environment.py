@@ -1,4 +1,7 @@
+from collections.abc import Sequence
+
 from django.db import models
+from rest_framework.request import Request
 
 from base.configurable import ENVIRONMENT, Configurable
 from base.tenancy.models.client import Client
@@ -28,3 +31,9 @@ class Environment(Trackable, Configurable, models.Model):
                 fields=["project", "name"], name="environment_project_name_uniq"
             )
         ]
+
+    @classmethod
+    def statuses(cls, records: Sequence["Environment"], request: Request) -> dict[int, str]:
+        """How each environment is doing, for the card of its project. `base` cannot tell; a module
+        that can overrides this, calls `super()` and adds its own."""
+        return {}

@@ -11,31 +11,30 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from base import shell_parts
 from base.accounts.idempotency import idempotent
 from base.accounts.list_permissions import may_read
 from base.accounts.models import InterfacePreference, NavigationEntry, User
 from base.tenancy.api import ProjectViewSet
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import views_offered
-from fleet.agents.api import HostViewSet
 
 LIMIT = 20
 THEMES = ["light", "dark", "system"]
 COLLECTION_VIEWS = ("card", "list")  # the views a person switches between
-TARGETS: dict[str, tuple[Any, str]] = {
-    "project": (ProjectViewSet, "/projects"),
-    "host": (HostViewSet, "/hosts"),
-}
+TARGETS = {pin.kind: pin for pin in shell_parts.load().pins}  # `PINS` in the modules' `shell.py`
 
 
 def target(request: Request, kind: str, pk: int) -> dict[str, Any]:
-    cls, route = TARGETS[kind]
-    if not may_read(request, cls):
+    pin = TARGETS.get(kind)  # None: a stored pin of a module that is not loaded
+    if pin is None or not may_read(request, pin.viewset):
         raise Http404
-    obj = cls(request=request, kwargs={}, action="list").get_queryset().filter(pk=pk).first()
+    obj = (
+        pin.viewset(request=request, kwargs={}, action="list").get_queryset().filter(pk=pk).first()
+    )
     if obj is None:
         raise Http404
-    return {"kind": kind, "object_id": pk, "label": obj.name, "route": f"{route}/{pk}"}
+    return {"kind": kind, "object_id": pk, "label": obj.name, "route": f"/{pin.route}/{pk}"}
 
 
 class EntryInputSerializer(serializers.Serializer[Any]):

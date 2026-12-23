@@ -148,7 +148,7 @@ def test_an_extension_changes_a_look_the_model_has(monkeypatch):
 
 
 def test_every_attention_kind_and_health_word_has_a_look():
-    assert set(attention.STATUS) - set(attention.LOOKS) == set()
+    assert [k.key for k in attention.KIND.values() if not (k.status and k.tone and k.icon)] == []
     schema: Any = health.SCHEMA["properties"]
     statuses = set(schema["status"]["enum"])
     assert statuses - set(health.STATUS_LOOKS) == set()

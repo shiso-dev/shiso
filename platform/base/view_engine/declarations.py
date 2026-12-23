@@ -177,7 +177,8 @@ class Workspace:
     parent_filter: str
     group_by: str
     title: str = "name"
-    problem: str = "observation"
+    # A child field with a freshness, shown as the dot before each item; blank when it has none.
+    problem: str = ""
     # A child field ranking problem items first (lowest first); without it the pane ranks the
     # `problem` field's freshness.
     rank: str = ""

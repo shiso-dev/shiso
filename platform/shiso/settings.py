@@ -15,7 +15,14 @@ from django.core.exceptions import ImproperlyConfigured
 
 from base.accounts import permission_files
 from base.accounts.level_sets import enum_groups
-from shiso.modules import addon_dirs_from, load_modules, select_loaded, wanted_add_ons
+from shiso.modules import (
+    addon_dirs_from,
+    api_names,
+    base_only,
+    load_modules,
+    select_loaded,
+    wanted_add_ons,
+)
 from shiso.staticfiles import cache_headers, immutable
 
 
@@ -127,7 +134,8 @@ if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminat
 
 # Core modules come from platform/, add-ons from the folders in SHISO_ADDONS_PATH (os.pathsep
 # separated; empty by default). An add-on loads only when its `Module` row in the database says
-# installed (`shiso.modules.wanted_add_ons`); core modules always load.
+# installed (`shiso.modules.wanted_add_ons`); core modules always load, except with
+# SHISO_LOAD_ADDONS=none, which loads only `base`.
 _ADDON_DIRS = addon_dirs_from(os.environ.get("SHISO_ADDONS_PATH", ""))
 sys.path.extend(str(d) for d in _ADDON_DIRS if str(d) not in sys.path)
 _SERIES = ".".join(
@@ -137,12 +145,15 @@ _SERIES = ".".join(
 )
 SHISO_FOUND_MODULES = load_modules(BASE_DIR, _ADDON_DIRS, _SERIES)  # every module in the folders
 # With no add-on folder there is nothing to ask the database, so nothing here can fail to start.
-SHISO_MODULES = select_loaded(
-    SHISO_FOUND_MODULES,
-    BASE_DIR,
-    wanted_add_ons(DATABASES["default"], _env("SHISO_LOAD_ADDONS", "installed"))
-    if _ADDON_DIRS
-    else set(),
+_LOAD_ADDONS = _env("SHISO_LOAD_ADDONS", "installed")
+SHISO_MODULES = (
+    base_only(SHISO_FOUND_MODULES)
+    if _LOAD_ADDONS == "none"
+    else select_loaded(
+        SHISO_FOUND_MODULES,
+        BASE_DIR,
+        wanted_add_ons(DATABASES["default"], _LOAD_ADDONS) if _ADDON_DIRS else set(),
+    )
 )
 
 THIRD_PARTY_APPS = [
@@ -294,6 +305,11 @@ _REAL_INSTALL = SHISO_BASE_URL.startswith("https://") or (
     )
 )
 if _REAL_INSTALL:
+    if _LOAD_ADDONS in ("none", "all"):
+        raise ImproperlyConfigured(
+            f"SHISO_LOAD_ADDONS={_LOAD_ADDONS} is only for tests and building an image: an "
+            "installation loads the modules its database says are installed. Remove the variable"
+        )
     for _name, _value in (
         ("SHISO_SECRET_KEY", SECRET_KEY),
         ("SHISO_DB_PASSWORD", str(DATABASES["default"]["PASSWORD"])),
@@ -448,17 +464,11 @@ SPECTACULAR_SETTINGS = {
     ],
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
-        "NavigationKindEnum": "shiso.openapi.navigation_kinds",
-        "AlertSeverityEnum": "shiso.openapi.alert_severities",
+        **api_names(SHISO_MODULES),
         **enum_groups(
             permission_files.read(SHISO_MODULES)
         ),  # one enum per distinct permission level set
-        "SettingTypeEnum": "shiso.openapi.setting_types",
-        "OperationStateEnum": "shiso.openapi.operation_states",
-        "OperationStatusEnum": "shiso.openapi.operation_statuses",
-        "ResourceStatusEnum": "discovery.read_serializers.RESOURCE_STATES",
         "AttentionKindEnum": "shiso.attention.KINDS",
-        "EnvironmentKindEnum": "shiso.openapi.environment_kinds",
     },
 }
 

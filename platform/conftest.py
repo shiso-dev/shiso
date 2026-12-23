@@ -140,6 +140,12 @@ def pytest_configure(config: pytest.Config) -> None:
         config.pluginmanager.register(Recorder(), "shiso-test-map")
 
 
+def _mail_is_loaded() -> bool:
+    """False when only `base` is loaded (`tests.base_only_settings`): the folder is there, but
+    importing its models would fail."""
+    return any(module.name == "mail" for module in settings.SHISO_MODULES)
+
+
 @pytest.fixture(autouse=True)
 def _no_unclaimed_tracked_change() -> Iterator[None]:
     """CH1: a create or a tracked change that no write path claimed with `track(instance, actor)`
@@ -147,10 +153,10 @@ def _no_unclaimed_tracked_change() -> Iterator[None]:
     test, so every write path the suite covers is proven to name its person. A create made by test
     code itself is set-up, not a write path, and passes."""
     yield
-    try:
-        from mail.thread import unclaimed
-    except ImportError:  # base only
+    if not _mail_is_loaded():
         return
+    from mail.thread import unclaimed
+
     left = [str(o) for o in unclaimed() if not (o.adding and "/tests/" in o.where)]
     assert not left, f"changes nobody claimed (mail.no_actor): {left}"
 
@@ -158,6 +164,8 @@ def _no_unclaimed_tracked_change() -> Iterator[None]:
 def pytest_collection_finish(session: pytest.Session) -> None:
     """CH1: the chatter's tables go into the lists of the locked growth test (see
     `tests/ch1_growth.py`)."""
+    if not _mail_is_loaded():
+        return
     from tests.ch1_growth import register
 
     register()

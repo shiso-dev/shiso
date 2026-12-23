@@ -20,7 +20,6 @@
                route="/projects" reference_id="project"/>
         <field name="client_name" string="Client" widget="reference"
                route="/clients" reference_id="client"/>
-        <field name="observation" string="Last checked" widget="observed"/>
       </list>
     </field>
   </record>
@@ -46,17 +45,9 @@
                  help="Whether this copy is the live Production system, a Staging copy for testing changes, or a Development copy."/>
           <field name="client_name" readonly="1" string="Client" widget="reference"
                  route="/clients" reference_id="client"/>
-          <field name="observation" readonly="1" string="Last checked" widget="observed"/>
-          <field name="runtime_sharing" readonly="1" string="Odoo service" widget="status"/>
-          <field name="server_sharing" readonly="1" string="PostgreSQL server" widget="status"/>
-          <field name="sharing_resources" readonly="1" string="Runs on" widget="reference"/>
         </group>
-        <notebook>
-          <page name="summary_tab" string="Summary">
-            <field name="summary" readonly="1" string="Summary"
-                   widget="environment_summary" block="1"/>
-          </page>
-        </notebook>
+        <!-- Other modules add their pages here. -->
+        <notebook/>
       </form>
     </field>
   </record>

@@ -12,4 +12,16 @@
       </xpath>
     </field>
   </record>
+
+  <!-- The dot before each environment in a project's workspace: when it was last checked. -->
+  <record id="tenancy_project_view_workspace_inherit_discovery" model="ir.ui.view">
+    <field name="name">projects.workspace.discovery</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_workspace"/>
+    <field name="arch" type="xml">
+      <xpath expr="//workspace" position="attributes">
+        <attribute name="problem">observation</attribute>
+      </xpath>
+    </field>
+  </record>
 </odoo>

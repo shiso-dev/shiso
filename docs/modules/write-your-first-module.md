@@ -28,6 +28,8 @@ my_addon/
   README.md
   extensions.py          what you add to other modules' models (section 4)
   schedules.py           the scheduled jobs the module owns (section 8)
+  shell.py               what you add to Attention, the search and the pinned pages (section 8)
+  api_names.py           the names of your choices in the OpenAPI file (section 8)
   models/                one file per model (a test checks it)
   views/                 <model_name>_views.xml, <module>_menus.xml
   security/              ir.model.access.csv, <model_name>_security.xml (record rules),
@@ -266,6 +268,20 @@ Data files hold seed data. They go in the manifest `data` after the views and us
 ### Scheduled jobs
 
 A module lists the jobs it owns in `SCHEDULES` in a `schedules.py` at its root (decision 0170), as `extensions.py` lists its extensions. The worker creates one Temporal Schedule for each; nothing else creates a schedule. A job that prunes a table is `prune("prune_<table>", timedelta(...), run="<module>.retention.prune_<table>", days="<setting>")` from `base.scheduling`; `manage.py prune prune_<table>` runs it, calling `run(batch_size=..., dry_run=..., days=...)`. If the table is append-only for the runtime role, add `as_owner=True` (the prune worker runs it), delete with `retention.delete_in_batches(..., protected=True)`, and give the table a `BEFORE DELETE` trigger named `shiso_keep` that enforces the period in the database (`base/audit/migrations/0005_keep_rules.py`); the role `shiso_prune` then gets `SELECT` and `DELETE` on it. A migration takes `UPDATE`, `DELETE` and `TRUNCATE` on an append-only table from `shiso_app` (`fleet/operations/migrations/0001_initial.py`), and the table joins the list in `deploy/dev/postgres-init/02-shiso-roles.sh` and `APPEND_ONLY` in `platform/tests/test_prune_role.py`. A rule may only go by columns `shiso_app` cannot change. A migration that drops a `shiso_keep` trigger calls `shiso_prune_grants()` after it. Scheduled work runs as the system actor, `base.accounts.services.system_actor()`, never as a person. Every table that grows with use needs a prune and a retention period: `platform/tests/test_tables_that_grow.py` lists them and fails for a table in neither list.
+
+### Attention, search and pinned pages
+
+A module lists its parts of the shell in a `shell.py` at its root. The dataclasses are in `platform/base/shell_parts.py`; the lists are read once per start, in dependency order. Real examples: `platform/base/shell.py` and `platform/fleet/shell.py`.
+
+- **`ATTENTION`**: one `AttentionSource` for each source of rows. It has a function `items(request, view)` that returns `attention_item(...)` rows, its kinds (`AttentionKind`: key, wording, `URGENT`, `SOON` or `LATER`, and the colour and icon of the wording), and who may see it. That is a `viewset` for the rows of a list: the person must be able to read the list, and `view.get_queryset()` holds only their rows. For something about the installation itself it is a `permission`: `administrator`, or a permission whose only level besides "none" is "all".
+- **`SEARCH`**: one `SearchKind` for each kind of record the global search finds, with its page, its viewset and a `sequence` (base, fleet and discovery use 10 to 60). It searches the fields the viewset's own list search uses.
+- **`PINS`**: one `Pin` for each kind of page a person can pin. The kind has at most 10 characters.
+
+Start-up stops and names the module when a source or kind does not say who may see it, or when two modules use the same key. Agent routes are for SHISO's own modules, so an add-on with a `SERVER_ERROR` in its `shell.py` or with a `live_urls.py` stops the start too.
+
+### Names in the OpenAPI file
+
+When a serializer of yours has a field with choices, `ENUM_NAMES` in an `api_names.py` at the module root gives the choices a stable name: enum name to the dotted path of the values. Settings read this file before Django's apps load, so it imports nothing at the top; a function imports what it needs inside. Example: `platform/fleet/api_names.py`.
 
 ## 9. Controllers and extending sign-in
 

@@ -182,6 +182,50 @@ jobs:
         env:
           SHISO_SHARD: "" # all of its files, not this shard's part
         run: uv run pytest --junitxml=junit/extra-template.xml --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
+      # SHISO with only `base` loaded (tests/base_only_settings.py): test_base_alone.py and the files of
+      # base/tests that need no other module. SHISO_SHARD is emptied: it would keep only a part of them.
+      - if: matrix.shard == 1
+        env:
+          SHISO_SHARD: ""
+        run: >-
+          uv run pytest -n 2 --dist loadfile --junitxml=junit/extra-base-only.xml --ds=tests.base_only_settings
+          platform/base/tests/test_base_alone.py
+          platform/base/tests/test_audit.py
+          platform/base/tests/test_audit_log_screen.py
+          platform/base/tests/test_boolean_filter_params.py
+          platform/base/tests/test_client_deactivate.py
+          platform/base/tests/test_key_ring.py
+          platform/base/tests/test_list_default_order_is_unique.py
+          platform/base/tests/test_list_order_and_search_rules.py
+          platform/base/tests/test_lists.py
+          platform/base/tests/test_mfa.py
+          platform/base/tests/test_mfa_preferences.py
+          platform/base/tests/test_mfa_trust_route_registration.py
+          platform/base/tests/test_module_changes_reread_changed_files.py
+          platform/base/tests/test_module_record_parses_once.py
+          platform/base/tests/test_one_way_views.py
+          platform/base/tests/test_own_sessions.py
+          platform/base/tests/test_read_accounts.py
+          platform/base/tests/test_refusal_messages.py
+          platform/base/tests/test_reset_sign_in.py
+          platform/base/tests/test_retention_audit_records.py
+          platform/base/tests/test_service_accounts.py
+          platform/base/tests/test_settings_read_rules.py
+          platform/base/tests/test_settings_readers_behaviour.py
+          platform/base/tests/test_setup_admin.py
+          platform/base/tests/test_sign_in_page.py
+          platform/base/tests/test_tenancy.py
+          platform/base/tests/test_trusted_browsers.py
+          platform/base/tests/test_two_step_page_without_list.py
+          platform/base/tests/test_two_step_review.py
+          platform/base/tests/test_u5r1.py
+          platform/base/tests/test_u6d_username.py
+          platform/base/tests/test_u6f_clients.py
+          platform/base/tests/test_vault.py
+          platform/base/tests/test_vault_rotation_followups.py
+          platform/base/tests/test_view_checks_branches.py
+          platform/base/tests/test_view_domains.py
+          platform/base/tests/test_xml_view_errors.py
       # Reports, not gates: they run after a failed test step too. Traces and XML hold only test data
       # (the fake values of .env.example and what the tests make).
       - name: Failed tests in this shard

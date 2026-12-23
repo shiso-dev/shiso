@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from base.accounts import permission_keys
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
-from base.inheritance import Extends, computed
+from base.inheritance import Extends, compute, computed
 from base.tenancy.models import Client, Environment
 from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
@@ -135,6 +135,13 @@ class EnvironmentDiscovery(Extends):
     def sharing_resources(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """Link targets to the resources the sharing words name."""
         return cls._sharing(records, request, "sharing_resources")
+
+    @classmethod
+    def statuses(cls, records: Sequence[Environment], request: Request) -> dict[int, str]:
+        """The freshness of the last check, on the card of the project."""
+        observations = compute(records, request, "observation")["observation"]
+        known: dict[int, str] = super().statuses(records, request)  # type: ignore[misc]
+        return known | {pk: seen["freshness"] for pk, seen in observations.items()}
 
     @staticmethod
     def _inventory(request: Request) -> AuthorityContext:

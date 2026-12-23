@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What scans tell about an environment: when it was last checked, what it shares with others and
+     the Summary page. -->
+<odoo>
+  <record id="tenancy_environment_view_list_inherit_discovery" model="ir.ui.view">
+    <field name="name">environments.list.discovery</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//list" position="inside">
+        <field name="observation" string="Last checked" widget="observed"/>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Summary comes before Operations, which fleet has added by now; Health and Logs go between. -->
+  <record id="tenancy_environment_view_form_inherit_discovery" model="ir.ui.view">
+    <field name="name">environments.form.discovery</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <data>
+        <xpath expr="//group[@name='state']" position="inside">
+          <field name="observation" readonly="1" string="Last checked" widget="observed"/>
+          <field name="runtime_sharing" readonly="1" string="Odoo service" widget="status"/>
+          <field name="server_sharing" readonly="1" string="PostgreSQL server" widget="status"/>
+          <field name="sharing_resources" readonly="1" string="Runs on" widget="reference"/>
+        </xpath>
+        <xpath expr="//page[@name='operations']" position="before">
+          <page name="summary_tab" string="Summary">
+            <field name="summary" readonly="1" string="Summary"
+                   widget="environment_summary" block="1"/>
+          </page>
+        </xpath>
+      </data>
+    </field>
+  </record>
+</odoo>

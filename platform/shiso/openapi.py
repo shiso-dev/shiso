@@ -4,34 +4,6 @@ from typing import Any
 
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 
-from base.accounts.models import NavigationEntry
-from base.configuration.models import Setting
-from base.tenancy.models import Environment
-from fleet.operations.models import Operation
-from monitoring.models import AlertRule
-
-
-def setting_types() -> list[tuple[str, str]]:
-    return Setting.Type.choices
-
-
-def navigation_kinds() -> list[str]:
-    return [kind for kind, _ in NavigationEntry.KIND_CHOICES]
-
-
-def environment_kinds() -> list[tuple[str, str]]:
-    return Environment.Kind.choices
-
-
-def operation_states() -> list[tuple[str, str]]:
-    return Operation.State.choices
-
-
-def operation_statuses() -> list[str]:
-    from fleet.operations.read_api import STATUS_WORDS
-
-    return list(dict.fromkeys(STATUS_WORDS.values()))
-
 
 def api_endpoints(endpoints: list[Any]) -> list[Any]:
     return [endpoint for endpoint in endpoints if endpoint[0].startswith("/api/v1/")]
@@ -63,7 +35,3 @@ class ApiTokenScheme(OpenApiAuthenticationExtension):  # type: ignore[no-untyped
 
     def get_security_definition(self, auto_schema: Any) -> dict[str, str]:
         return {"type": "http", "scheme": "bearer", "bearerFormat": "shiso_<prefix>_<secret>"}
-
-
-def alert_severities() -> list[tuple[str, str]]:
-    return AlertRule.Severity.choices

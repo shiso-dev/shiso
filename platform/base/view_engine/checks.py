@@ -53,7 +53,7 @@ def _workspace_errors(declaration: ModelViews, models: dict[str, ModelViews]) ->
         return ["Unknown workspace child model."]
     errors: list[str] = []
     child_fields = set(target.list_serializer().fields)
-    named = {workspace.group_by, workspace.title, workspace.problem}
+    named = {workspace.group_by, workspace.title, workspace.problem} - {""}
     if not {*named, *([workspace.rank] if workspace.rank else [])} <= child_fields:
         errors.append("Workspace fields must belong to the child serializer.")
     if workspace.create_in_group and not (

@@ -1,0 +1,226 @@
+"""The parts of the shell each module brings, declared one way.
+
+`shiso` owns the Attention page, the global search, the pinned pages and the answer to an error; it
+names no module. A module lists its parts in a `shell.py` at its root, as `schedules.py` lists its
+jobs: `ATTENTION`, `SEARCH`, `PINS` and, for a core module only, `SERVER_ERROR`. They are read once
+per start, in dependency order. A wrong declaration stops the start and names the module.
+"""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from functools import lru_cache
+from importlib import import_module
+from operator import attrgetter
+from pathlib import Path
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpResponse
+from django.urls import URLPattern
+from rest_framework.request import Request
+
+from base.accounts.level_sets import LEVELS
+from base.accounts.models import ADMINISTRATOR, NavigationEntry
+from base.view_engine import access
+
+# How soon a kind of attention needs a person; the first sorts on top.
+URGENT, SOON, LATER = 0, 1, 2
+
+
+@dataclass(frozen=True)
+class AttentionKind:
+    key: str
+    status: str  # its wording in the Status column; the search box matches it too
+    urgency: int  # URGENT, SOON or LATER
+    tone: str  # the look of that wording: its colour and its icon, as in a model's `LOOK`
+    icon: str
+
+
+@dataclass(frozen=True)
+class AttentionSource:
+    """Rows for the Attention page. `items(request, view)` returns `attention_item`s of its kinds;
+    a row may bring a `status`, `tone` and `icon` of its own (a server says its own state).
+
+    Who sees them is declared, never decided inside `items`: `viewset` for the rows of a list (the
+    caller must be able to read that list, and `view` is that list for them), or `permission` for
+    something about the installation itself (`administrator`, or a permission that is only "all" or
+    "none"; `view` is None)."""
+
+    items: Callable[[Request, Any], list[dict[str, Any]]]
+    kinds: tuple[AttentionKind, ...]
+    viewset: Any = None
+    permission: str = ""
+
+
+def attention_item(
+    kind: str,
+    obj: Any,
+    label: str,
+    raised: Any,
+    route: str,
+    clients: set[int],
+    production: bool = False,
+) -> dict[str, Any]:
+    return {
+        "kind": kind,
+        "id": str(obj.pk),
+        "label": label,
+        "raised_at": raised,
+        "route": route,
+        "clients": clients,
+        "production": production,
+        "key": f"{raised.isoformat()}|{kind}|{obj.pk}",
+    }
+
+
+@dataclass(frozen=True)
+class SearchKind:
+    """One kind of the global search: the rows of a list the caller may read, found by the list's
+    own search. A hit opens `/<route>/<id>` unless `address` says otherwise."""
+
+    kind: str
+    route: str
+    viewset: Any
+    sequence: int  # the place among the kinds, as Odoo orders things
+    related: tuple[str, ...] = ()  # joined for `context` and `address`
+    label: Callable[[Any], str] = attrgetter("name")
+    context: Callable[[Any], str] | None = None
+    address: Callable[[Any], str] | None = None
+    text_id: bool = False  # the id is no number, so it is sent as text
+
+
+@dataclass(frozen=True)
+class Pin:
+    """A kind of page a person can pin: `/<route>/<id>` of a list they may read."""
+
+    kind: str  # at most 10 characters (`NavigationEntry.kind`)
+    route: str
+    viewset: Any
+
+
+@dataclass(frozen=True)
+class Parts:
+    attention: tuple[AttentionSource, ...]
+    search: tuple[SearchKind, ...]
+    pins: tuple[Pin, ...]
+    server_error: Callable[..., HttpResponse] | None  # the answer an agent gets
+
+
+def _viewset_error(viewset: Any) -> str | None:
+    # `list_permissions.may_read` lets everybody through a view without a model API.
+    if getattr(viewset, "api", None) is None:
+        return "needs the viewset of a model API, whose access rows say who may read it"
+    return None
+
+
+def _pin_error(pin: Pin) -> str | None:
+    longest = NavigationEntry._meta.get_field("kind").max_length or 0
+    if len(pin.kind) > longest:
+        return f"is longer than {longest} characters"
+    return _viewset_error(pin.viewset)
+
+
+def _permission_error(permission: str) -> str | None:
+    if permission == ADMINISTRATOR:
+        return None
+    if error := access.who_error(permission, "all"):
+        return error
+    if LEVELS[permission] - {"none"} != {"all"}:
+        return f"permission {permission!r} can be limited to some clients; an installation has none"
+    return None
+
+
+def _source_error(source: AttentionSource) -> str | None:
+    if (source.viewset is None) == (not source.permission):
+        return "must declare a viewset or a permission, and not both"
+    if source.permission:
+        return _permission_error(source.permission)
+    return _viewset_error(source.viewset)
+
+
+def _core_only(module: Any, core_dir: Path, what: str) -> None:
+    """Agent routes and answers are for core modules only (`shiso.controllers` refuses the routes),
+    and the live process has no session check."""
+    if module.path.parent != core_dir:
+        raise ImproperlyConfigured(
+            f"Module {module.name} is an add-on and may not bring {what}: core modules only"
+        )
+
+
+def _has_live_urls(module: Any, core_dir: Path) -> bool:
+    found: bool = (module.path / "live_urls.py").is_file()
+    if found:
+        _core_only(module, core_dir, "live_urls.py")
+    return found
+
+
+def live_url_patterns(modules: Iterable[Any], core_dir: Path) -> list[URLPattern]:
+    """The routes of the async process: `urlpatterns` of each core module's `live_urls.py`."""
+    return [
+        pattern
+        for module in modules
+        if _has_live_urls(module, core_dir)
+        for pattern in import_module(f"{module.name}.live_urls").urlpatterns
+    ]
+
+
+class _Collector:
+    def __init__(self) -> None:
+        self.owners: dict[tuple[str, str], str] = {}
+        self.attention: list[AttentionSource] = []
+        self.search: list[SearchKind] = []
+        self.pins: list[Pin] = []
+        self.server_error: Callable[..., HttpResponse] | None = None
+
+    def claim(self, module: Any, what: str, key: str, error: str | None = None) -> None:
+        if error:
+            raise ImproperlyConfigured(f"Module {module.name}: {what} {key!r} {error}")
+        if (what, key) in self.owners:
+            raise ImproperlyConfigured(
+                f"Modules {self.owners[what, key]} and {module.name} both declare {what} {key!r}"
+            )
+        self.owners[what, key] = module.name
+
+    def add(self, module: Any, shell: Any) -> None:
+        for source in getattr(shell, "ATTENTION", ()):
+            # Without a kind, nobody checks who may see the rows; an iterator would hide that.
+            if not isinstance(source.kinds, tuple) or not source.kinds:
+                raise ImproperlyConfigured(
+                    f"Module {module.name}: an ATTENTION source needs a tuple of at least one kind"
+                )
+            for kind in source.kinds:
+                self.claim(module, "attention kind", kind.key, _source_error(source))
+            self.attention.append(source)
+        for search in getattr(shell, "SEARCH", ()):
+            self.claim(module, "search kind", search.kind, _viewset_error(search.viewset))
+            self.search.append(search)
+        for pin in getattr(shell, "PINS", ()):
+            self.claim(module, "pin", pin.kind, _pin_error(pin))
+            self.pins.append(pin)
+        if hasattr(shell, "SERVER_ERROR"):
+            self.claim(module, "the agents' error answer", "SERVER_ERROR")
+            self.server_error = shell.SERVER_ERROR
+
+
+def build(modules: Iterable[Any], core_dir: Path) -> Parts:
+    """`modules` in dependency order (`load_modules`); add-ons are those outside `core_dir`."""
+    parts = _Collector()
+    for module in modules:
+        has_shell = (module.path / "shell.py").is_file()
+        shell = import_module(f"{module.name}.shell") if has_shell else None
+        if hasattr(shell, "SERVER_ERROR"):
+            _core_only(module, core_dir, "SERVER_ERROR")
+        _has_live_urls(module, core_dir)  # refused in the web process too, which never reads it
+        parts.add(module, shell)
+    return Parts(
+        tuple(parts.attention),
+        tuple(sorted(parts.search, key=attrgetter("sequence"))),
+        tuple(parts.pins),
+        parts.server_error,
+    )
+
+
+@lru_cache(maxsize=1)
+def load() -> Parts:
+    return build(settings.SHISO_MODULES, settings.BASE_DIR)

@@ -1,4 +1,4 @@
-"""What discovery adds to a client's attention count (the rest of the overview is in `shiso`)."""
+"""What discovery adds to a client's attention count (its rows on Attention: `shell.py`)."""
 
 from collections.abc import Iterator
 from typing import Any

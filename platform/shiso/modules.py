@@ -10,6 +10,8 @@ import os
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -169,16 +171,31 @@ def load_modules(core_dir: Path, addon_dirs: Sequence[Path], series: str) -> lis
     return _order(found)
 
 
+def api_names(modules: Sequence[Module]) -> dict[str, str]:
+    """The names modules give their choices in the OpenAPI file, for `ENUM_NAME_OVERRIDES`: the
+    `ENUM_NAMES` of each `api_names.py`, a file that imports nothing at its top."""
+    names: dict[str, str] = {}
+    for module in modules:
+        file = f"{module.name}.api_names"
+        found = import_module(file).ENUM_NAMES if find_spec(file) is not None else {}
+        if twice := sorted(names.keys() & found.keys()):
+            raise ModuleError(f"Module {module.name}: OpenAPI name {twice[0]} is already taken")
+        names |= found
+    return names
+
+
 def addon_dirs_from(value: str) -> list[Path]:
     """`SHISO_ADDONS_PATH`: folders separated by `os.pathsep`; empty means none."""
     return [Path(p) for p in value.split(os.pathsep) if p.strip()]
 
 
-# `SHISO_LOAD_ADDONS`: which add-ons a process loads. The module rows in the database decide;
-# the two other values are for the apply step and for tests.
+# `SHISO_LOAD_ADDONS`: which modules a process loads. The module rows in the database decide; the
+# other values are for the apply step, for tests and for building an image.
 #   installed (default): add-ons whose row says installed or waiting to be disabled or deleted
 #   pending: also add-ons waiting to be installed (the apply step must migrate them)
 #   all: every add-on found, whatever the database says (tests that load a fixture add-on)
+#   none: only `base`, without asking the database (tests, building an image)
+# A real installation refuses the last two (settings.py): they ignore what is installed.
 LOAD_STATES = {
     "installed": ("installed", "to_uninstall"),
     "pending": ("installed", "to_uninstall", "to_install"),
@@ -196,7 +213,9 @@ def wanted_add_ons(database: dict[str, Any], mode: str) -> set[str] | None:
     if mode == "all":
         return None
     if mode not in LOAD_STATES:
-        raise ModuleError(f"SHISO_LOAD_ADDONS must be installed, pending or all, not {mode!r}")
+        raise ModuleError(
+            f"SHISO_LOAD_ADDONS must be installed, pending, all or none, not {mode!r}"
+        )
     import psycopg
 
     try:
@@ -221,6 +240,11 @@ def wanted_add_ons(database: dict[str, Any], mode: str) -> set[str] | None:
             f"The database {database['NAME']} at {database['HOST']} said: {exc}"
         ) from exc
     return {name for (name,) in found}
+
+
+def base_only(found: list[Module]) -> list[Module]:
+    """`SHISO_LOAD_ADDONS=none`: SHISO as it is before anything is installed."""
+    return [m for m in found if m.name == "base"]
 
 
 def select_loaded(found: list[Module], core_dir: Path, wanted: set[str] | None) -> list[Module]:

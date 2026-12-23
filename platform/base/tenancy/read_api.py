@@ -6,13 +6,14 @@ from rest_framework.request import Request
 
 from base.accounts.authority import visible_environments
 from base.accounts.scoping import authority_of
-from base.inheritance import compute
+from base.tenancy.models import Environment
 
 
-def project_summaries(request: Request, project_ids: list[int]) -> dict[int, list[str]]:
+def project_summaries(request: Request, project_ids: list[int]) -> dict[int, list[str | None]]:
+    """One entry for each environment of a project: its status, or None when no module knows it."""
     rows = list(visible_environments(authority_of(request)).filter(project_id__in=project_ids))
-    observed = compute(rows, request, "observation")["observation"]
-    result: dict[int, list[str]] = defaultdict(list)
+    statuses = Environment.statuses(rows, request)
+    result: dict[int, list[str | None]] = defaultdict(list)
     for env in rows:
-        result[env.project_id].append(observed[env.pk]["freshness"])
+        result[env.project_id].append(statuses.get(env.pk))
     return result

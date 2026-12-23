@@ -49,6 +49,34 @@ Every table that grows with use has a keep period and one command: `uv run pytho
 
 The first five delete from tables `shiso_app` may not delete from. They, and `monitoring_prune_deliveries`, connect as `shiso_prune`, so they need `SHISO_PRUNE_DB_PASSWORD`. The database itself refuses that role a row inside its keep period, and refuses every role, the owner included, a person's audit event younger than 365 days (decisions 0181, 0182). A finished operation, with its plan, approvals and results, is kept at least 365 days as well (decision 0228): the setting refuses less, `--days` too. A scheduled re-scan keeps its own shorter period. What a rule goes by, the runtime role cannot change: who the system actor is (`accounts_externalid`), an operation's id, principal, key and date, and which operation a task or an approval belongs to. Nor can it change an approval's approver, plan or digest, move its end to a later time, take back that it has ended, or change when and why it did. On an existing database, add `SHISO_PRUNE_DB_PASSWORD` to `.env` and run `deploy/dev/postgres-init/02-shiso-roles.sh` again (see `deploy/dev/README.md`), before or after migrating. `monitoring_partitions` (the sample tables, dropped by partition) uses the same role.
 
+### Health, production, tests
+
+Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.
+
+`/readyz` checks the platform database, applied migrations (not Temporal: the web tier only writes to the outbox). It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
+
+Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a reverse proxy; set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and `SHISO_DB_POOL_MAX_SIZE` (see `.env.example`).
+
+Tests and checks (they need the compose PostgreSQL and Temporal services running):
+
+```bash
+uv run pytest                          # everything, including the `integration` tests (runs as shiso_migrate)
+uv run pytest -m "not integration"     # without the live Temporal check
+uv run ruff check
+uv run mypy platform/
+PYTHONPATH=platform uv run lint-imports            # import layers and the temporalio boundary (G1)
+```
+
+SHISO must also start with only its `base` module. To test that, use a database name of its own (the test database has fewer tables):
+
+```bash
+SHISO_DB_NAME=shiso_base_only uv run pytest --ds=tests.base_only_settings platform/base/tests/test_base_alone.py
+```
+
+Those settings set `SHISO_LOAD_ADDONS=none`, which loads only `base` and does not ask the database which modules are installed. It is for tests and for building an image: a real installation refuses to start with `none` or `all`.
+
+`lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
+
 ## Create the first administrator
 
 There is no default account or password. On a fresh database (after `scripts/migrate.sh`) run:

@@ -197,7 +197,7 @@ class ProjectSerializer(ActionSerializer[Project]):
     environment_statuses = serializers.SerializerMethodField()
 
     @cached_property
-    def card_summaries(self) -> dict[int, list[str]]:
+    def card_summaries(self) -> dict[int, list[str | None]]:
         objects = self.parent.instance if self.parent is not None else [self.instance]
         assert objects is not None
         return project_summaries(self.context["request"], [obj.pk for obj in objects])
@@ -207,7 +207,7 @@ class ProjectSerializer(ActionSerializer[Project]):
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_environment_statuses(self, obj: Project) -> list[str]:
-        return self.card_summaries.get(obj.pk, [])
+        return [status for status in self.card_summaries.get(obj.pk, []) if status]
 
     def get_actions(self, obj: Project) -> dict[str, dict[str, Any]]:
         return actions(

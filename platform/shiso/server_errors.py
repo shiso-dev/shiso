@@ -17,12 +17,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from base import shell_parts
 from base.accounts import services
 from base.accounts.models import User
 from base.audit.models import ServerError
 from base.audit.server_errors import record
-from fleet.controllers import agent_views
 
+# The agents' own answer, from the core module that serves them; read now, because the handler below
+# must never fail. None when no loaded module has agents.
+AGENT_ERROR = shell_parts.load().server_error
 DETAIL = "The server could not finish this request. Quote the error ID when you ask for help."
 
 
@@ -79,8 +82,8 @@ def server_error(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpRespons
     is_agent = request.path.startswith("/agent/v1/")
     user = None if is_agent else _authenticated_user(request)
     error = record(request, exc, user.pk if user else None)
-    if is_agent:
-        return agent_views.server_error(request, *args, **kwargs)  # byte-identical contract
+    if is_agent and AGENT_ERROR is not None:
+        return AGENT_ERROR(request, *args, **kwargs)  # byte-identical contract
     if request.path.startswith("/api/v1/") and error is not None:
         return JsonResponse(payload(error, full=_is_signed_in_person(request, user)), status=500)
     return defaults.server_error(request, *args, **kwargs)

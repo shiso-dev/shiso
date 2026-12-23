@@ -4,7 +4,6 @@ from django.urls import include, path, re_path
 
 import base.accounts.people_api  # noqa: F401  (each registers its generic routes on import)
 import base.view_engine.saved_filters  # noqa: F401
-import discovery.api  # noqa: F401
 from base.accounts.live_settings import registering_urls
 from base.view_engine import shell as views
 from base.view_engine.api import ViewsView

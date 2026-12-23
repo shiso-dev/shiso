@@ -20,6 +20,7 @@
         "views/discovery_candidate_views.xml",
         "views/agents_host_views.xml",
         "views/tenancy_project_views.xml",
+        "views/tenancy_environment_views.xml",
         "views/discovery_menus.xml",
     ],
     "contract": 1,
