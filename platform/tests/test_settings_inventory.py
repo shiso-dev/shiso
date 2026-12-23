@@ -6,9 +6,12 @@ import re
 from pathlib import Path
 
 import pytest
+from django.core.management import call_command
 
+from base.configuration import values
 from base.configuration.models import Setting
 from base.configuration.values import settings_value
+from base.scheduling import prune_jobs
 
 pytestmark = pytest.mark.django_db
 PLATFORM = Path(__file__).resolve().parents[1]
@@ -99,7 +102,17 @@ def test_a_reader_in_the_owning_module_uses_settings_value(key):
         if re.search(rf"settings_value\(\s*[\"']{re.escape(key)}[\"']", p.read_text("utf-8"))
         or (f'"{key}"' in p.read_text("utf-8") and "settings_value" in p.read_text("utf-8"))
     ]
-    assert readers, f"nothing in {module} reads {key} through settings_value"
+    # a keep period is read by `manage.py prune`, by the name its module declares
+    declared = [j for j in prune_jobs() if j.run and j.days == key and j.owner_module == module]
+    assert readers or declared, f"nothing in {module} reads {key} through settings_value"
+
+
+@pytest.mark.parametrize("job", [j for j in prune_jobs() if j.days], ids=lambda j: j.command)
+def test_a_prune_takes_its_period_from_the_setting_it_declares(job, capsys):
+    Setting.objects.filter(key=job.days).update(value="433")
+    values.forget()
+    call_command("prune", job.command, "--dry-run")
+    assert "(older than 433 days)" in capsys.readouterr().out
 
 
 # Names that held a moved value: environment variables, Django settings, constants, fields.

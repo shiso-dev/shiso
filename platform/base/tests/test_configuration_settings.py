@@ -75,7 +75,7 @@ def test_no_declared_key_looks_like_a_secret():
 
 def test_the_prune_command_default_comes_from_the_setting(capsys):
     services.change(make_user("plain"), Setting.objects.get(key="base.error_retention_days"), "7")
-    call_command("prune_server_errors", "--dry-run")
+    call_command("prune", "prune_server_errors", "--dry-run")
     assert "older than 7 days" in capsys.readouterr().out
 
 

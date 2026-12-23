@@ -2,9 +2,9 @@
 
 Two activities carry the name `run_prune`, one per worker (decision 0171, point 6):
 - `run_plain_prune`, in the main worker, runs a job that needs no special role and refuses an
-  `as_owner` one. It also hides the owner credentials from the child, wherever they came from.
+  `as_owner` one. It also hides database credentials it must not use from the child.
 - `run_prune`, in the prune worker only (`prune_worker.py`), also runs the `as_owner` jobs, whose
-  database role and password come from `prune_owner.py`, a module the main worker never loads.
+  environment comes from `prune_owner.py`, a module the main worker never loads.
 A run that fails for any reason is recorded as the audit event `retention.prune_failed`.
 """
 
@@ -29,13 +29,20 @@ from workflows.prune import COMMAND_ERROR
 MANAGE = Path(__file__).resolve().parents[1] / "manage.py"
 TIMEOUT_SECONDS = 29 * 60
 OWNER_ENV_PREFIX = "SHISO_MIGRATE_"  # the schema owner's variables (`scripts/migrate.sh`)
+PRUNE_ENV_PREFIX = "SHISO_PRUNE_DB_"  # the prune role's: only an `as_owner` child gets them
 MAX_REASON = 500
+
+
+def arguments(command: str) -> list[str]:
+    """What `manage.py` is given for the job `command`."""
+    generic = any(job.command == command and job.run for job in scheduling.prune_jobs())
+    return ["prune", command] if generic else [command]
 
 
 def _execute(command: str, env: dict[str, str]) -> str:
     """Run `manage.py <command>` with `env`; no secret goes on the command line. Returns its last
     line; a non-zero exit raises a non-retryable error."""
-    argv = [sys.executable, str(MANAGE), command]
+    argv = [sys.executable, str(MANAGE), *arguments(command)]
     # A backlog may need more than the runtime role's 30 s statement limit; PGOPTIONS overrides it.
     env = env | {"PGOPTIONS": "-c statement_timeout=0"}
     try:
@@ -70,7 +77,11 @@ def _recorded(command: str, run: Callable[[], str]) -> str:
 
 
 def _plain_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if not k.startswith(OWNER_ENV_PREFIX)}
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith((OWNER_ENV_PREFIX, PRUNE_ENV_PREFIX))
+    }
 
 
 @activity.defn(name="run_prune")
@@ -89,7 +100,7 @@ def run_plain_prune(command: str, as_owner: bool) -> str:
 @activity.defn(name="run_prune")
 @_db
 def run_prune(command: str, as_owner: bool) -> str:
-    """The prune worker's `run_prune`: any job, an `as_owner` one with the owner role."""
+    """The prune worker's `run_prune`: any job, an `as_owner` one with the prune role."""
 
     def run() -> str:
         if not as_owner:

@@ -9,6 +9,12 @@ import os
 from shiso.settings import *  # noqa: F403
 from shiso.settings import DATABASES
 
+# One connection in the test process: a second one would not see an uncommitted test's rows.
+# The role tests run `manage.py` with the real settings.
+DATABASES.pop("prune", None)
+# Moved aside, so a test's `manage.py` subprocess holds the prune role only when the test says so.
+if _PRUNE := os.environ.pop("SHISO_PRUNE_DB_PASSWORD", ""):
+    os.environ["SHISO_TEST_PRUNE_DB_PASSWORD"] = _PRUNE
 DATABASES["default"]["USER"] = "shiso_migrate"
 DATABASES["default"]["PASSWORD"] = os.environ["SHISO_MIGRATE_DB_PASSWORD"]
 

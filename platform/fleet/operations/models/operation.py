@@ -81,9 +81,16 @@ class Operation(models.Model):
         return cls.objects.filter(pk__in=held.values("operation_id"))
 
     @classmethod
+    def with_own_period(cls) -> models.QuerySet["Operation"]:
+        """Operations kept for another period than `fleet.operation_retention_days`; the module
+        that adds some prunes them itself."""
+        return cls.objects.none()
+
+    @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
         """Delete every row that hangs off these operations, children first (every foreign key is
         PROTECT); the pruning code then deletes the operations. A higher module adds its own."""
+        from base.retention import delete_protected
         from fleet.agents.models import AgentTask, AgentTaskResult
         from fleet.operations.models import (
             Approval,
@@ -95,13 +102,13 @@ class Operation(models.Model):
 
         tasks = AgentTask.objects.filter(operation_id__in=ids)
         return Counter(
-            results=AgentTaskResult.objects.filter(task__in=tasks).delete()[0],
-            tasks=tasks.delete()[0],
-            leases=ResourceLease.objects.filter(operation_id__in=ids).delete()[0],
-            outbox_events=OutboxEvent.objects.filter(operation_id__in=ids).delete()[0],
-            approvals=Approval.objects.filter(operation_id__in=ids).delete()[0],
-            plan_revisions=PlanRevision.objects.filter(operation_id__in=ids).delete()[0],
-            targets=OperationTarget.objects.filter(operation_id__in=ids).delete()[0],
+            results=delete_protected(AgentTaskResult.objects.filter(task__in=tasks)),
+            tasks=delete_protected(tasks),
+            leases=delete_protected(ResourceLease.objects.filter(operation_id__in=ids)),
+            outbox_events=delete_protected(OutboxEvent.objects.filter(operation_id__in=ids)),
+            approvals=delete_protected(Approval.objects.filter(operation_id__in=ids)),
+            plan_revisions=delete_protected(PlanRevision.objects.filter(operation_id__in=ids)),
+            targets=delete_protected(OperationTarget.objects.filter(operation_id__in=ids)),
         )
 
     @computed(

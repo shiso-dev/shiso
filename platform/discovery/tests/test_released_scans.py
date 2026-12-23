@@ -96,11 +96,11 @@ def test_a_settled_proposal_is_deleted_after_the_operation_retention_and_an_open
         created_at=timezone.now() - timedelta(days=days + 100)
     )
 
-    call_command("prune_drift_proposals", "--dry-run")
+    call_command("prune", "prune_drift_proposals", "--dry-run")
     assert DriftProposal.objects.filter(pk=old.pk).exists()
     assert not AuditEvent.objects.filter(action__startswith="retention.").exists()
 
-    call_command("prune_drift_proposals")
+    call_command("prune", "prune_drift_proposals")
 
     assert not DriftProposal.objects.filter(pk=old.pk).exists()
     assert DriftProposal.objects.filter(pk__in=[young.pk, open_old.pk]).count() == 2

@@ -51,11 +51,11 @@ def test_an_incident_older_than_its_retention_is_pruned_whatever_its_state_and_a
     old, fresh = seeder(timedelta(days=days + 1), state), seeder(timedelta(days=days - 1), state)
     assert old.exists() and fresh.exists()
 
-    call_command(PRUNE, "--dry-run")
+    call_command("prune", PRUNE, "--dry-run")
     assert old.exists(), "--dry-run deleted something"
     assert not AuditEvent.objects.filter(action__startswith="retention.").exists()
 
-    call_command(PRUNE)
+    call_command("prune", PRUNE)
     assert not old.exists() and fresh.exists()
     assert AuditEvent.objects.get(action__startswith="retention.").actor == system_actor()
 
@@ -67,12 +67,12 @@ def test_the_prune_follows_the_setting():
 
     values.forget()
     old = seeder(timedelta(days=401))
-    call_command(PRUNE)
+    call_command("prune", PRUNE)
     assert not old.exists()
 
 
 @pytest.mark.django_db
 def test_configuration_rows_are_never_pruned():
     rules = model("AlertRule").objects.count()
-    call_command(PRUNE)
+    call_command("prune", PRUNE)
     assert model("AlertRule").objects.count() == rules > 0

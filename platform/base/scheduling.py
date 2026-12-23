@@ -25,6 +25,12 @@ class ScheduledJob:
     catchup: timedelta = timedelta(minutes=2)  # a gap (worker down) is caught up within this
     command: str = ""  # a prune job: the management command it runs
     as_owner: bool = False  # a prune job: it needs the schema-owning database role
+    # a prune that `manage.py prune <command>` runs (without `run`: `manage.py <command>`)
+    run: str = ""  # dotted path of `run(*, batch_size, dry_run[, days]) -> int | Counter`
+    days: str = ""  # the setting that holds its age; blank has none
+    noun: str = "rows"  # what `run` counts, when it returns a number
+    verbs: tuple[str, str] = ("deleted", "would delete")
+    needs: tuple[tuple[str, str], ...] = ()  # (table or function, privilege) the app role lacks
     owner_module: str = ""  # filled in by `declared()`
 
     @property
@@ -32,10 +38,20 @@ class ScheduledJob:
         return not self.enabled_by or bool(getattr(settings, self.enabled_by))
 
 
-def prune(command: str, every: timedelta, *, as_owner: bool = False) -> ScheduledJob:
-    """A job that runs `manage.py <command>`. `as_owner`: the command deletes or updates rows the
-    runtime role may not (append-only tables), so it runs as the schema owner, as
-    `scripts/prune_*.sh` do."""
+def prune(
+    command: str,
+    every: timedelta,
+    *,
+    as_owner: bool = False,
+    run: str = "",
+    days: str = "",
+    noun: str = "rows",
+    verbs: tuple[str, str] = ("deleted", "would delete"),
+    needs: tuple[tuple[str, str], ...] = (),
+) -> ScheduledJob:
+    """A job that runs `manage.py prune <command>` when it names `run`, else `manage.py <command>`.
+    `as_owner`: it removes what the runtime role may not (append-only tables), so it runs in the
+    prune worker, which holds the password of the database role `shiso_prune`."""
     return ScheduledJob(
         id="shiso-" + command.replace("_", "-"),
         every=every,
@@ -46,6 +62,11 @@ def prune(command: str, every: timedelta, *, as_owner: bool = False) -> Schedule
         catchup=timedelta(hours=1),
         command=command,
         as_owner=as_owner,
+        run=run,
+        days=days,
+        noun=noun,
+        verbs=verbs,
+        needs=needs,
     )
 
 

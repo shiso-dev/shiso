@@ -1,7 +1,16 @@
 from typing import Any
 
 from django.apps import AppConfig
+from django.db import connections
 from django.db.models.signals import post_delete, post_migrate, post_save
+
+
+def grant_prune_role(using: str, **kwargs: Any) -> None:
+    """`shiso_prune` gets what has a keep rule, after every migrate (decision 0182 point 3)."""
+    with connections[using].cursor() as cursor:
+        cursor.execute("SELECT to_regprocedure('shiso_prune_grants()') IS NOT NULL")
+        if cursor.fetchone()[0]:
+            cursor.execute("SELECT shiso_prune_grants()")
 
 
 class AuditConfig(AppConfig):
@@ -18,3 +27,4 @@ class AuditConfig(AppConfig):
         for signal in (post_save, post_delete):
             signal.connect(forget, sender=AuditEventType, dispatch_uid=f"forget_{signal}")
         post_migrate.connect(forget, dispatch_uid="forget_detail_keys")
+        post_migrate.connect(grant_prune_role, sender=self, dispatch_uid="grant_prune_role")

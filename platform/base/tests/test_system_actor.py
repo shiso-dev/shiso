@@ -80,4 +80,4 @@ def test_the_prune_jobs_name_the_system_actor_in_the_audit():
 
 
 def test_the_idempotency_prune_command_exists_and_runs():
-    call_command("prune_idempotency_keys")
+    call_command("prune", "prune_idempotency_keys")

@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
+from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.tests.db_roles_helpers import _manage
 from discovery.models import DriftProposal, Relation, Resource, Scan
@@ -34,10 +35,14 @@ CHILDREN = (AgentTaskResult, AgentTask, ResourceLease, OutboxEvent, PlanRevision
 def history(host: Host, *, key: str | None = None, state: str = "succeeded", age: int = OLD):
     """One finished scan with a row in every table that hangs off an operation."""
     op = make_operation()
+    when = timezone.now() - timedelta(days=age)
+    key = key or f"rescan:{host.pk}:{op.pk}"
     Operation.objects.filter(pk=op.pk).update(
-        idempotency_key=key or f"rescan:{host.pk}:{op.pk}",
+        idempotency_key=key,
+        principal=system_actor() if key.startswith("rescan:") else op.principal,
         state=state,
-        updated_at=timezone.now() - timedelta(days=age),
+        created_at=when,
+        updated_at=when,
     )
     scan = Scan.objects.create(operation=op, host=host, state="succeeded")
     agent = Agent.objects.filter(host=host).first() or make_agent(host=host)[0]
@@ -46,7 +51,9 @@ def history(host: Host, *, key: str | None = None, state: str = "succeeded", age
         AgentTaskResult.objects.create(
             task=task, state=task_state, journal_seq=seq, fence="not_applicable"
         )
+    AgentTaskResult.objects.filter(task=task).update(received_at=when)
     PlanRevision.objects.create(operation=op, number=1, content={}, digest="d")
+    PlanRevision.objects.filter(operation=op).update(created_at=when)
     OutboxEvent.objects.create(kind="start_workflow", operation=op, payload={})
     OperationTarget.objects.create(operation=op, target_host=host)
     now = timezone.now()
@@ -147,12 +154,12 @@ def test_the_command_defaults_to_thirty_days_and_reports(host):
     history(host, age=31)
     history(host, age=29)
     out = StringIO()
-    call_command("prune_rescans", "--dry-run", stdout=out)
+    call_command("prune", "prune_rescans", "--dry-run", stdout=out)
     assert "would delete (older than 30 days): 1 operations" in out.getvalue()
-    call_command("prune_rescans", "--days", "7", stdout=out)
+    call_command("prune", "prune_rescans", "--days", "7", stdout=out)
     assert Operation.objects.filter(idempotency_key__startswith="rescan:").count() == 0
     with pytest.raises(CommandError, match="at least 1"):
-        call_command("prune_rescans", "--days", "0")
+        call_command("prune", "prune_rescans", "--days", "0")
 
 
 def test_every_table_that_points_at_an_operation_is_handled():
@@ -181,5 +188,5 @@ def test_the_runtime_role_still_cannot_delete_the_append_only_tables_nor_run_the
             for sql in (f"DELETE FROM {table} WHERE false", f"TRUNCATE {table}"):
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
                     app.execute(sql)
-    refused = _manage("prune_rescans", SHISO_DB_USER="shiso_app")  # the runtime password is in env
-    assert refused.returncode != 0 and "scripts/prune_rescans.sh" in refused.stderr
+    refused = _manage("prune", "prune_rescans", SHISO_DB_USER="shiso_app")
+    assert refused.returncode != 0 and "SHISO_PRUNE_DB_PASSWORD" in refused.stderr

@@ -269,6 +269,7 @@ def seed_operation(table: str):
                 plan_revision=op.plan_revisions.get(),
                 approver=op.principal,
                 plan_digest="d",
+                approved_at=ago(age),
             )
         if table == "agents_agenttaskresult":  # only its output goes, at the result's own age
             Operation.objects.filter(pk=op.pk).update(updated_at=timezone.now())
@@ -407,11 +408,11 @@ def test_a_row_older_than_its_retention_is_pruned_and_a_younger_one_kept(table):
     old, fresh = SEEDERS[table](old_age), SEEDERS[table](fresh_age)
     assert alive(old) and alive(fresh)
 
-    call_command(command, "--dry-run")
+    call_command("prune", command, "--dry-run")
     assert alive(old), "--dry-run deleted something"
     assert not AuditEvent.objects.filter(action__startswith="retention.").exists()
 
-    call_command(command)
+    call_command("prune", command)
     assert not alive(old), f"{table}: a row past its retention was not pruned"
     assert alive(fresh), f"{table}: a younger row was pruned"
     if command not in NO_AUDIT_ROW:
@@ -437,7 +438,7 @@ def test_an_old_finished_operation_is_pruned_with_or_without_a_lease_row(kind, l
     if not leased:
         ResourceLease.objects.filter(operation=op).delete()
 
-    call_command(KINDS[kind][0])
+    call_command("prune", KINDS[kind][0])
 
     left = {t: rows.count() for t, rows in op_family(op).items() if rows.exists()}
     assert left == {}, f"still there after the prune: {left}"
@@ -455,7 +456,7 @@ def test_an_operation_that_is_held_is_kept_with_every_row(kind, hold):
         resource(host, first=scan, last=scan)
     before = {t: rows.count() for t, rows in op_family(op).items()}
 
-    call_command(KINDS[kind][0])
+    call_command("prune", KINDS[kind][0])
 
     assert {t: rows.count() for t, rows in op_family(op).items()} == before
 
@@ -475,7 +476,7 @@ def test_a_used_account_token_and_a_revoked_api_token_go_before_they_expire():
         service_account=who, created_by=who, prefix="live0001", token_hash="l" * 64
     )
 
-    call_command("prune_expired_rows")
+    call_command("prune", "prune_expired_rows")
 
     assert not AccountToken.objects.filter(pk=used.pk).exists()
     assert not ApiToken.objects.filter(pk=revoked.pk).exists()
@@ -498,7 +499,7 @@ def test_a_token_used_or_revoked_inside_the_grace_period_is_kept():
         revoked_at=inside,
     )
 
-    call_command("prune_expired_rows")
+    call_command("prune", "prune_expired_rows")
 
     assert AccountToken.objects.filter(pk=used.pk).exists()
     assert ApiToken.objects.filter(pk=revoked.pk).exists()

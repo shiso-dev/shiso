@@ -10,6 +10,7 @@
       <field name="default">455</field>
       <field name="minimum">365</field>
       <field name="maximum">3650</field>
+      <field name="floor">365</field>
       <field name="ceiling">36500</field>
     </record>
     <record id="configuration_setting_task_output_retention_days" model="configuration.Setting">

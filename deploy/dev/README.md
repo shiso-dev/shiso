@@ -17,8 +17,11 @@ The scripts connect over TCP with the standard libpq variables: `PGHOST`, `PGPOR
 | Role | Purpose | Rights on database `shiso_app` |
 |---|---|---|
 | `shiso_migrate` | owns the schema; runs `migrate`; pytest connects as it (it needs `CREATEDB` for the test database) | owner (create, alter, drop) |
-| `shiso_app` | the running platform | `CONNECT`, `USAGE` on schema `public`, `SELECT/INSERT/UPDATE/DELETE` on tables, `USAGE/SELECT` on sequences (including future ones, via default privileges of `shiso_migrate`); no `CREATE` |
+| `shiso_app` | the running platform | `CONNECT`, `USAGE` on schema `public`, `SELECT/INSERT/UPDATE/DELETE` on tables, `USAGE/SELECT` on sequences (including future ones, via default privileges of `shiso_migrate`), except: append-only tables only `SELECT/INSERT`; operations, their tasks and approvals no `DELETE`; no `CREATE` |
+| `shiso_prune` | the prune worker and `monitoring_partitions` | `CONNECT`; `SELECT` and `DELETE` on the tables that have a keep rule, only rows past their period; `EXECUTE` on the `shiso_prune_*` functions; nothing else |
 | `temporal` | Temporal's databases `temporal` and `temporal_visibility` | cannot connect to `shiso_app` |
+
+A database made before `shiso_prune` existed: add `SHISO_PRUNE_DB_PASSWORD` (any long random value) to `.env`, `up -d` again, then run the role script above once more. It is safe to repeat.
 
 `PUBLIC` has no `CONNECT` on `shiso_app` and no `CREATE` on its `public` schema. No managed Odoo database is created or configured here.
 
@@ -59,4 +62,4 @@ Two stacks side by side (a second checkout): `docker compose -p <name> -f deploy
 
 ## Workers
 
-The dev container starts everything itself at every start (`deploy/dev/run-platform.sh`): it builds the web app, runs the migrations, then runs the platform on `dev:8000`, the dispatcher (`run_dispatcher`) and two workers, and starts any of them again when it stops. Their output is in the container's log. The postgres, temporal and dev services restart with Docker (`restart: unless-stopped`). The two workers are `uv run python platform/manage.py run_worker` (operations, discovery, lease sweep and the prunes that need no special role; it also reconciles the schedules) and `uv run python platform/manage.py run_prune_worker` (the owner-role prunes on queue `<SHISO_TASK_QUEUE>:prune`). Only the second needs `SHISO_MIGRATE_DB_PASSWORD` (the `shiso_migrate` password from the init scripts above), and it refuses to start without it while a prune schedule is enabled. Set `SHISO_PRUNE_SCHEDULES=false` to run neither the schedules nor the prune worker in dev.
+The dev container starts everything itself at every start (`deploy/dev/run-platform.sh`): it builds the web app, runs the migrations, then runs the platform on `dev:8000`, the dispatcher (`run_dispatcher`) and two workers, and starts any of them again when it stops. Their output is in the container's log. The postgres, temporal and dev services restart with Docker (`restart: unless-stopped`). The two workers are `uv run python platform/manage.py run_worker` (operations, discovery, lease sweep and the prunes that need no special role; it also reconciles the schedules) and `uv run python platform/manage.py run_prune_worker` (the append-only prunes on queue `<SHISO_TASK_QUEUE>:prune`). Only the second needs `SHISO_PRUNE_DB_PASSWORD` (the `shiso_prune` password from the init scripts above), and it refuses to start without it while a prune schedule is enabled. Set `SHISO_PRUNE_SCHEDULES=false` to run neither the schedules nor the prune worker in dev.

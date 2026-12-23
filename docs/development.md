@@ -28,37 +28,26 @@ curl localhost:8000/healthz                      # {"status": "ok"}   process is
 curl localhost:8000/readyz                       # 200 ready, or 503 listing the failing dependency
 ```
 
-The platform uses two PostgreSQL roles (details in `deploy/dev/README.md`). `shiso_app` is the runtime role (`SHISO_DB_USER` / `SHISO_DB_PASSWORD`): it can read and write rows but cannot create or alter tables. `shiso_migrate` owns the schema and is used only for migrations: `scripts/migrate.sh` runs `manage.py migrate` with `SHISO_DB_USER=shiso_migrate` and `SHISO_MIGRATE_DB_PASSWORD`, so a plain `manage.py migrate` as the runtime role fails as soon as a migration has to create or alter a table. Run `migrate` again after every change to a model. pytest also connects as `shiso_migrate` (`platform/tests/settings.py`) because it creates a test database.
+The platform uses three PostgreSQL roles (details in `deploy/dev/README.md`). `shiso_app` is the runtime role (`SHISO_DB_USER` / `SHISO_DB_PASSWORD`): it can read and write rows but cannot create or alter tables. `shiso_prune` only deletes rows past their keep period (see "Prunes"). `shiso_migrate` owns the schema and is used only for migrations: `scripts/migrate.sh` runs `manage.py migrate` with `SHISO_DB_USER=shiso_migrate` and `SHISO_MIGRATE_DB_PASSWORD`, so a plain `manage.py migrate` as the runtime role fails as soon as a migration has to create or alter a table. Run `migrate` again after every change to a model. pytest also connects as `shiso_migrate` (`platform/tests/settings.py`) because it creates a test database.
 
-### Prune old re-scan history
+### Prunes
 
-The 15-minute re-scan leaves about 16 KB of task output per scan and nothing deletes it. `scripts/prune_rescans.sh [--days N] [--batch-size N] [--dry-run]` deletes finished scheduled re-scans older than the setting `discovery.rescan_retention_days` (Settings screen, default 30; replaces the environment variable `SHISO_RESCAN_RETENTION_DAYS`, which is no longer read), with their tasks, results, plan revisions and scan, and the audit rows of those scans, but never a scan that a resource, relation or open drift proposal still references, or a manual scan (decisions 0059, 0178). A settled proposal lets go of its scan, and `prune_drift_proposals` deletes it after `fleet.operation_retention_days`. It connects as `shiso_migrate` because `shiso_app` may not delete from the append-only tables; the same environment as `scripts/migrate.sh` is needed (`SHISO_MIGRATE_DB_PASSWORD`). Try `--dry-run` first. The prune worker runs it on a Temporal schedule (see "Workflow worker"); run the script by hand only to prune on demand. The first run after months without it may delete many rows; it works in batches and can be interrupted and repeated. If you have a dev volume from before P03, the roles do not exist yet: apply the init scripts as described in `deploy/dev/README.md`.
+Every table that grows with use has a keep period and one command: `uv run python platform/manage.py prune <name> [--days N] [--batch-size N] [--dry-run]`. `prune --help` lists the names. A Temporal schedule runs each of them (see "Workflow worker"); run one by hand only to prune on demand, with `--dry-run` first. The first run after months without it may delete many rows; it works in batches and can be interrupted and repeated. Each run that removed something writes one `retention.*` audit event (the frequent ones, sessions, nonces and idempotency keys, do not).
 
-### Prune expired agent nonces
+| Name | Removes | Keep period |
+|---|---|---|
+| `prune_rescans` | finished scheduled re-scans with their tasks, results, plan revisions, scan and the system's audit rows of them, never a scan that a resource, relation or open drift proposal still references, or a manual scan (decisions 0059, 0178) | `discovery.rescan_retention_days` (30) |
+| `prune_operations` | finished operations nothing holds, with everything under them | `fleet.operation_retention_days` (455) |
+| `prune_task_outputs` | the output of old task results (the row stays) | `fleet.task_output_retention_days` (90) |
+| `prune_audit_events` | audit events; the system's routine ones sooner | `base.audit_retention_days` (455), `base.system_audit_retention_days` (30) |
+| `prune_server_errors` | recorded server errors (decision 0132) | `base.error_retention_days` (30) |
+| `prune_expired_rows` | tokens, links, confirmations and trusted browsers that stopped being usable | `base.token_retention_days` (30) |
+| `prune_drift_proposals` | settled drift proposals | `fleet.operation_retention_days` |
+| `monitoring_prune_incidents` | old incidents | `monitoring.incident_retention_days` |
+| `monitoring_prune_deliveries` | old lines of the alert delivery log, sent or not | `monitoring.delivery_retention_days` (30) |
+| `prune_agent_nonces`, `prune_sessions`, `prune_idempotency_keys` | expired agent nonces, sessions and duplicate-request records | fixed |
 
-Every agent request spends a nonce in the `agents_agentnonce` table (agent-v1.md section 4.4, step 9). `scripts/prune_agent_nonces.sh [--dry-run]` deletes the ones older than 700 s, with the same environment as the other prune scripts. A Temporal schedule runs it every few minutes. Expired rows that are not pruned yet do no harm (they are outside the 300 s window anyway); they only take space.
-
-### Prune old server errors
-
-Every unhandled 500 is recorded with a random error ID (decision 0132). `shiso_app` may only insert and read those rows. `scripts/prune_server_errors.sh [--days N] [--dry-run]` deletes the ones older than the setting `base.error_retention_days` (Settings screen, default 30; replaces `SHISO_ERROR_RETENTION_DAYS`, which is no longer read) as `shiso_migrate`, with the same environment as `scripts/prune_rescans.sh` (`SHISO_MIGRATE_DB_PASSWORD`), and writes one `retention.server_errors_pruned` audit event when it deleted anything. A Temporal schedule runs it next to the re-scan prune. Run as `shiso_app`, the command refuses and names the script.
-
-Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.
-
-`/readyz` checks the platform database, applied migrations (not Temporal: the web tier only writes to the outbox). It says nothing about managed Odoo. (`runserver` itself needs the database at startup; `readyz` is meant for a production server such as WSGI/ASGI.)
-
-Production: `deploy/prod/compose.yaml` runs the platform with gunicorn behind a reverse proxy; set `SHISO_BASE_URL` (https), `SHISO_TRUSTED_PROXY_COUNT` and `SHISO_DB_POOL_MAX_SIZE` (see `.env.example`).
-
-Tests and checks (they need the compose PostgreSQL and Temporal services running):
-
-```bash
-uv run pytest                          # everything, including the `integration` tests (runs as shiso_migrate)
-uv run pytest -m "not integration"     # without the live Temporal check
-uv run ruff check
-uv run mypy platform/
-PYTHONPATH=platform uv run lint-imports            # import layers and the temporalio boundary (G1)
-```
-
-`lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
+The first five delete from tables `shiso_app` may not delete from. They, and `monitoring_prune_deliveries`, connect as `shiso_prune`, so they need `SHISO_PRUNE_DB_PASSWORD`. The database itself refuses that role a row inside its keep period, and refuses every role, the owner included, a person's audit event younger than 365 days (decisions 0181, 0182). A finished operation, with its plan, approvals and results, is kept at least 365 days as well (decision 0228): the setting refuses less, `--days` too. A scheduled re-scan keeps its own shorter period. What a rule goes by, the runtime role cannot change: who the system actor is (`accounts_externalid`), an operation's id, principal, key and date, and which operation a task or an approval belongs to. Nor can it change an approval's approver, plan or digest, move its end to a later time, take back that it has ended, or change when and why it did. On an existing database, add `SHISO_PRUNE_DB_PASSWORD` to `.env` and run `deploy/dev/postgres-init/02-shiso-roles.sh` again (see `deploy/dev/README.md`), before or after migrating. `monitoring_partitions` (the sample tables, dropped by partition) uses the same role.
 
 ## Create the first administrator
 
@@ -128,10 +117,10 @@ In production, create the Temporal `default` namespace with a declared history r
 ```bash
 uv run python platform/manage.py run_worker           # polls task queue shiso-operations-v1 until SIGTERM
 uv run python platform/manage.py run_dispatcher       # delivers the outbox (see above)
-uv run python platform/manage.py run_prune_worker     # polls <SHISO_TASK_QUEUE>:prune: the owner-role prunes (below)
+uv run python platform/manage.py run_prune_worker     # polls <SHISO_TASK_QUEUE>:prune: the append-only prunes (below)
 ```
 
-The main worker reconciles the Temporal Schedules at each start: the schedules of this installation (ids `<SHISO_TASK_QUEUE>:<job>`; others are left alone) become exactly the enabled jobs the modules declare in `schedules.py` (a removed or switched-off job is deleted, a changed one is updated and keeps a pause an operator set). The prune jobs that delete from append-only tables run as the schema owner. They are started on their own task queue `<SHISO_TASK_QUEUE>:prune` and run by `run_prune_worker`, the only process whose environment holds `SHISO_MIGRATE_DB_PASSWORD` (the main worker must not have it). It refuses to start without the password while such a job is enabled, and names the jobs. A prune that fails is recorded as the audit event `retention.prune_failed`. With `SHISO_PRUNE_SCHEDULES` on (the default) the schedules and the prune worker run the prunes, so do not also run the prune scripts on a timer. On the first start after an upgrade it also deletes the old unprefixed `shiso-*` schedules that run on this installation's queues, and creates the prefixed ones in the same run; no manual step.
+The main worker reconciles the Temporal Schedules at each start: the schedules of this installation (ids `<SHISO_TASK_QUEUE>:<job>`; others are left alone) become exactly the enabled jobs the modules declare in `schedules.py` (a removed or switched-off job is deleted, a changed one is updated and keeps a pause an operator set). The prune jobs that delete from append-only tables use the database role `shiso_prune`. They are started on their own task queue `<SHISO_TASK_QUEUE>:prune` and run by `run_prune_worker`, the only worker that needs `SHISO_PRUNE_DB_PASSWORD` (none needs the owner's password). It refuses to start without the password while such a job is enabled, and names the jobs. A prune that fails is recorded as the audit event `retention.prune_failed`. With `SHISO_PRUNE_SCHEDULES` on (the default) the schedules and the prune worker run the prunes, so do not also run `manage.py prune` on a timer. On the first start after an upgrade it also deletes the old unprefixed `shiso-*` schedules that run on this installation's queues, and creates the prefixed ones in the same run; no manual step.
 
 Flow: the signal carries IDs only and is never trusted. Activity `load_authority` reloads the approval from PostgreSQL (`approval_is_valid`: not invalidated, not expired, the latest plan revision, the approver still authorised, and the approval must belong to this operation). A signal that fails is audited (`workflow.signal_rejected`, outcome denied, with the reason) and the workflow keeps waiting, so a forged signal changes nothing. A valid one runs `begin_execution` (`queued` to `running`, approval re-checked under the row lock), `run_action` (`noop.echo` stores `{"echo": message}` in `Operation.result` only while it is empty, so a retried activity never repeats the effect) and `finish` (`verifying`, then `succeeded`, and only if the result is stored). A failure after admission ends in `failed` with a scrubbed reason (audited as `operation.failed`). Signals are de-duplicated by `event_id`. A worker or Temporal restart while waiting loses nothing: the next worker replays the history.
 

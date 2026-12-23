@@ -1,7 +1,7 @@
-"""Temporal worker of the owner-role prunes (decision 0171, point 6): runs PruneWorkflow and its
-`run_prune` activity on a task queue of its own, and nothing else. The main worker creates the
-schedules and never holds the schema-owner password; this one does, and refuses to start without
-it when an `as_owner` job is enabled.
+"""Temporal worker of the prunes of append-only data (decisions 0171 point 6, 0182 point 3): runs
+PruneWorkflow and its `run_prune` activity on a task queue of its own, and nothing else. The main
+worker creates the schedules and needs no password of the role `shiso_prune`; this one does, and
+refuses to start without it when an `as_owner` job is enabled.
 
 Imports temporalio, so it is loaded only by the `run_prune_worker` command.
 """
@@ -21,7 +21,7 @@ from workflows.prune import TASK_QUEUE as TASK_QUEUE
 from workflows.prune import PruneWorkflow
 from workflows.worker import GRACEFUL_SHUTDOWN
 
-# Prunes are rare and owner-role: not sized by SHISO_WORKER_ACTIVITY_SLOTS.
+# Prunes are rare: not sized by SHISO_WORKER_ACTIVITY_SLOTS.
 PRUNE_ACTIVITY_THREADS = 8
 WORKFLOWS = [PruneWorkflow]
 ACTIVITIES = [prune_activities.run_prune]
@@ -31,7 +31,7 @@ def check_password() -> None:
     jobs = [job.id for job in scheduling.prune_jobs() if job.as_owner and job.enabled]
     if jobs and not prune_owner.password():
         raise RuntimeError(
-            f"{prune_owner.PASSWORD_VARIABLE} is not set; the enabled owner prunes need it: "
+            f"{prune_owner.PASSWORD_VARIABLE} is not set; the enabled append-only prunes need it: "
             + ", ".join(jobs)
         )
 

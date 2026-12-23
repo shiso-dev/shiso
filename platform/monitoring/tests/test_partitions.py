@@ -150,7 +150,7 @@ def test_pruning_drops_partitions_and_never_deletes_rows():
     with CaptureQueriesContext(connection) as captured:
         run_partitions(T)
     sql = [q["sql"] for q in captured.captured_queries]
-    assert any(re.search(r"\bDROP\b", s, re.I) for s in sql)
+    assert any(re.search(r"\bDROP\b|shiso_prune_drop_partition", s, re.I) for s in sql)
     assert not [s for s in sql if re.search(r"\b(DELETE|TRUNCATE)\b", s, re.I)]
     # other tests' rolled-back rows leave dead tuples in this database: only a growth counts
     grown = {t: n for t, n in dead_tuples().items() if n > dead_before.get(t, 0)}

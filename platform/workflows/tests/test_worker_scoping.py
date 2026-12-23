@@ -127,7 +127,7 @@ def _prune_queue_under(queue: str) -> str:
 def test_the_prune_queue_follows_the_task_queue_setting():
     a, b = _prune_queue_under("installation-aaa"), _prune_queue_under("installation-bbb")
     assert "installation-aaa" in a and "installation-bbb" in b and a != b
-    assert a != "installation-aaa"  # not the main queue: the owner password stays out of it
+    assert a != "installation-aaa"  # not the main queue: the prune password stays out of it
 
 
 def test_no_fixed_prune_queue_name_is_left_in_code():
@@ -142,7 +142,7 @@ def test_no_fixed_prune_queue_name_is_left_in_code():
 
 @pytest.mark.django_db(transaction=True)
 def test_each_worker_is_built_from_its_declared_lists(monkeypatch, settings):
-    monkeypatch.setenv("SHISO_MIGRATE_DB_PASSWORD", "x")
+    monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", "x")
     (main,) = run_serve(worker, monkeypatch, FakeClient())
     (prune,) = run_serve(prune_worker, monkeypatch, FakeClient())
     assert main.kwargs["workflows"] == worker.WORKFLOWS

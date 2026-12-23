@@ -12,8 +12,9 @@ class Command(BaseCommand):
     help = (
         "Make the next 3 days and 2 months of sample partitions, average each closed day to "
         "five-minute rows, and drop whole partitions past monitoring.raw_retention_days and "
-        "monitoring.average_retention_days. Creating and dropping a partition needs the schema "
-        "owner, so run it as scripts/monitoring_partitions.sh (decision 0170, point 10.2)."
+        "monitoring.average_retention_days (decision 0170, point 10.2). Creating and dropping a "
+        "partition needs SHISO_PRUNE_DB_PASSWORD (role shiso_prune), or the schema owner: "
+        "scripts/monitoring_partitions.sh."
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
@@ -30,7 +31,12 @@ class Command(BaseCommand):
         if now.tzinfo is None:
             raise CommandError("--now needs a time zone, for example +00:00.")
         if not options["dry_run"]:
-            require_privilege("monitoring_sample", "UPDATE", "scripts/monitoring_partitions.sh")
+            try:
+                require_privilege("shiso_prune_drop_partition(text)", "EXECUTE")
+            except CommandError as refused:
+                raise CommandError(
+                    f"{refused} Or run it as the schema owner: scripts/monitoring_partitions.sh."
+                ) from None
         result = partitions.run(now, dry_run=options["dry_run"])
         for line in result.lines or ["nothing to do"]:
             self.stdout.write(line)

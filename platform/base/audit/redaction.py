@@ -12,7 +12,7 @@ def scrub_secrets(text: str) -> str:
     """Replace every configured secret value in `text` with ***."""
     secrets = (
         settings.SECRET_KEY,
-        str(settings.DATABASES["default"]["PASSWORD"]),
+        *(str(database.get("PASSWORD") or "") for database in settings.DATABASES.values()),
         *(key for keys in settings.SHISO_KEYS.values() for key in keys),
         *settings.SECRET_KEY_FALLBACKS,
     )

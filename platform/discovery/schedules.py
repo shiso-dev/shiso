@@ -15,6 +15,23 @@ RESCAN = ScheduledJob(
 
 SCHEDULES = [
     RESCAN,
-    prune("prune_rescans", timedelta(days=1), as_owner=True),  # decision 0059
-    prune("prune_drift_proposals", timedelta(days=1)),  # decision 0178
+    prune(
+        "prune_rescans",  # decision 0059
+        timedelta(days=1),
+        as_owner=True,
+        run="discovery.retention.prune_rescans",
+        days="discovery.rescan_retention_days",
+        needs=(
+            ("agents_agenttaskresult", "DELETE"),
+            ("operations_planrevision", "DELETE"),
+            ("audit_auditevent", "DELETE"),
+        ),
+    ),
+    prune(
+        "prune_drift_proposals",  # decision 0178
+        timedelta(days=1),
+        run="discovery.retention.prune_drift_proposals",
+        days="fleet.operation_retention_days",
+        noun="drift proposals",
+    ),
 ]

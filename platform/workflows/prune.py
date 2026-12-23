@@ -14,9 +14,9 @@ from workflows.operation import NON_RETRYABLE
 with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
     from fleet.operations.dispatch import TASK_QUEUE as MAIN_QUEUE
 
-# The task queue of the prune worker (`prune_worker.py`), the only worker that may hold the
-# schema-owner password: every `as_owner` job is started on it (`worker.build_schedule`). Derived
-# from the main queue, so each installation has its own.
+# The task queue of the prune worker (`prune_worker.py`), the only worker that needs the
+# password of `shiso_prune`: every `as_owner` job is started on it (`worker.build_schedule`).
+# Derived from the main queue, so each installation has its own.
 TASK_QUEUE = f"{MAIN_QUEUE}:prune"
 COMMAND_ERROR = "CommandError"  # the command ran and failed: running it again would not help
 PRUNE_RETRY = RetryPolicy(

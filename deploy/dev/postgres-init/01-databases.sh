@@ -8,8 +8,15 @@ export PGUSER="${PGUSER:-${POSTGRES_USER:?POSTGRES_USER or PGUSER must be set}}"
 export PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
 
 # \gexec runs each row of the result as a statement, so each CREATE happens only when missing.
-psql -v ON_ERROR_STOP=1 -v tuser="$TEMPORAL_DB_USER" -v tpw="$TEMPORAL_DB_PASSWORD" \
-     --dbname postgres <<'SQL'
+# The password: see 02-shiso-roles.sh.
+export TEMPORAL_DB_PASSWORD
+psql -v ON_ERROR_STOP=1 -v tuser="$TEMPORAL_DB_USER" --dbname postgres <<'SQL'
+SET log_min_error_statement = panic;
+SET log_statement = 'none';
+SET log_min_duration_statement = -1;
+SET log_min_duration_sample = -1;
+SET log_transaction_sample_rate = 0;
+\getenv tpw TEMPORAL_DB_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'tuser', :'tpw')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'tuser') \gexec
 SELECT 'CREATE DATABASE shiso_app'

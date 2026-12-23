@@ -5,24 +5,25 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
-from base.accounts.services import system_actor
-from base.audit import services as audit
+from base import retention
 from monitoring.models import Delivery
 
 AUDIT_ACTION = "retention.deliveries_pruned"
 
 
-def prune_deliveries(days: int, *, dry_run: bool = False, now: datetime | None = None) -> int:
+def prune_deliveries(
+    days: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+    now: datetime | None = None,
+) -> int:
     cutoff = (now or timezone.now()) - timedelta(days=days)
     old = Delivery.objects.filter(created_at__lt=cutoff)
     if dry_run:
         return old.count()
-    count = old.delete()[0]
+    count = retention.delete_in_batches(old, batch_size, protected=True)
     if count:
-        audit.record(
-            system_actor(),
-            AUDIT_ACTION,
-            ("delivery", "prune"),
-            detail={"count": count, "days": days, "cutoff": cutoff.isoformat()},
-        )
+        detail = {"count": count, "days": days, "cutoff": cutoff.isoformat()}
+        retention.record(AUDIT_ACTION, "delivery", detail)
     return count

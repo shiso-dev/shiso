@@ -47,31 +47,26 @@ MONITORING = {
 }
 
 
-def prune_commands() -> dict[str, str]:
-    """Each `prune_*` management command of a loaded module, with the module that owns it."""
-    found: dict[str, str] = {}
-    for module in settings.SHISO_MODULES:
-        for path in Path(module.path).glob("**/management/commands/prune_*.py"):
-            found[path.stem] = module.name
-    return found
+PRUNES = {
+    "prune_idempotency_keys": "base",
+    "prune_sessions": "base",
+    "prune_expired_rows": "base",
+    "prune_server_errors": "base",
+    "prune_audit_events": "base",
+    "prune_rescans": "discovery",
+    "prune_drift_proposals": "discovery",
+    "prune_agent_nonces": "fleet",
+    "prune_operations": "fleet",
+    "prune_task_outputs": "fleet",
+}
 
 
-def test_every_prune_command_has_a_schedule_in_its_own_module():
-    commands = prune_commands()
-    assert set(commands) == {
-        "prune_idempotency_keys",
-        "prune_server_errors",
-        "prune_rescans",
-        "prune_agent_nonces",
-        "prune_sessions",
-        "prune_audit_events",
-        "prune_operations",
-        "prune_task_outputs",
-        "prune_expired_rows",
-        "prune_drift_proposals",
-    }
+def test_every_prune_has_a_schedule_in_its_own_module():
     declared = {job.command: job.owner_module for job in schedules.prune_jobs()}
-    assert declared == {**commands, **MONITORING}
+    assert declared == {**PRUNES, **MONITORING}
+    for job in schedules.prune_jobs():
+        if job.command in PRUNES:  # `manage.py prune <command>` runs it, from its own module
+            assert job.run.startswith(f"{job.owner_module}."), job.command
 
 
 def test_the_listed_schedules_and_their_intervals_are_these():
@@ -119,5 +114,5 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "monitoring_prune_incidents": False,
         "monitoring_send_due": False,
         "monitoring_heartbeat": False,
-        "monitoring_prune_deliveries": False,
+        "monitoring_prune_deliveries": True,
     }

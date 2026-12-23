@@ -14,7 +14,28 @@ LEASE_SWEEP = ScheduledJob(  # decision 0026
 
 SCHEDULES = [
     LEASE_SWEEP,
-    prune("prune_agent_nonces", timedelta(minutes=5)),  # agent-v1.md section 4.4
-    prune("prune_operations", timedelta(days=1), as_owner=True),  # decision 0170, 1 year
-    prune("prune_task_outputs", timedelta(days=1), as_owner=True),  # decision 0170, 90 days
+    prune(
+        "prune_agent_nonces",  # agent-v1.md section 4.4
+        timedelta(minutes=5),
+        run="fleet.agents.nonces.prune_nonces",
+        noun="expired agent nonces",
+    ),
+    prune(
+        "prune_operations",  # decision 0170, 1 year
+        timedelta(days=1),
+        as_owner=True,
+        run="fleet.operations.retention.prune_operations",
+        days="fleet.operation_retention_days",
+        needs=(("agents_agenttaskresult", "DELETE"), ("operations_planrevision", "DELETE")),
+    ),
+    prune(
+        "prune_task_outputs",  # decision 0170, 90 days
+        timedelta(days=1),
+        as_owner=True,
+        run="fleet.agents.retention.prune_task_outputs",
+        days="fleet.task_output_retention_days",
+        noun="task outputs",
+        verbs=("cleared", "would clear"),
+        needs=(("shiso_prune_task_outputs(bigint[])", "EXECUTE"),),
+    ),
 ]

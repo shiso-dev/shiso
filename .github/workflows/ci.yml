@@ -71,6 +71,7 @@ jobs:
           {
             echo "SHISO_DB_HOST=localhost"
             echo "SHISO_TEMPORAL_ADDRESS=localhost:7233"
+            echo "SHISO_PRUNE_DB_PASSWORD=$(openssl rand -hex 16)"
           } >> "$GITHUB_ENV"
       # The PostgreSQL image and the Temporal CLI, downloaded once per version (owner, 17 Dec: Docker Hub
       # refused anonymous pulls on 16 Dec, run 49899935786).

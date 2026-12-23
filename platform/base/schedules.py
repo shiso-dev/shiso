@@ -7,9 +7,32 @@ from datetime import timedelta
 from base.scheduling import prune
 
 SCHEDULES = [
-    prune("prune_idempotency_keys", timedelta(hours=1)),  # decision 0133
-    prune("prune_sessions", timedelta(days=1)),
-    prune("prune_expired_rows", timedelta(days=1)),  # decisions 0138, 0170, 0178
-    prune("prune_server_errors", timedelta(days=1), as_owner=True),  # decision 0132
-    prune("prune_audit_events", timedelta(days=1), as_owner=True),  # decision 0170, 1 year
+    prune(
+        "prune_idempotency_keys",  # decision 0133
+        timedelta(hours=1),
+        run="base.accounts.idempotency.prune",
+    ),
+    prune("prune_sessions", timedelta(days=1), run="base.accounts.retention.prune_sessions"),
+    prune(
+        "prune_expired_rows",  # decisions 0138, 0170, 0178
+        timedelta(days=1),
+        run="base.accounts.retention.prune_expired_rows",
+        days="base.token_retention_days",
+    ),
+    prune(
+        "prune_server_errors",  # decision 0132
+        timedelta(days=1),
+        as_owner=True,
+        run="base.audit.retention.prune_server_errors",
+        days="base.error_retention_days",
+        needs=(("audit_servererror", "DELETE"),),
+    ),
+    prune(
+        "prune_audit_events",  # decision 0170, 1 year
+        timedelta(days=1),
+        as_owner=True,
+        run="base.audit.retention.prune_audit_events",
+        days="base.audit_retention_days",
+        needs=(("audit_auditevent", "DELETE"),),
+    ),
 ]

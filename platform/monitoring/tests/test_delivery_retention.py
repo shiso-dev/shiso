@@ -49,6 +49,6 @@ def test_an_old_delivery_is_pruned_whatever_its_state_and_a_young_one_kept():
         for j in scheduling.prune_jobs()
         if j.owner_module == "monitoring" and "deliver" in j.command
     )
-    call_command(command, stdout=StringIO())
+    call_command("prune", command, stdout=StringIO())
     assert set(Delivery.objects.filter(pk__in=old)) == set()
     assert Delivery.objects.filter(pk__in=young).count() == len(young)

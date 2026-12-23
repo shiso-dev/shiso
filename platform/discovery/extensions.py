@@ -209,13 +209,21 @@ class OperationDiscovery(Extends):
         return super().retention_holds() | held  # type: ignore[misc,no-any-return]
 
     @classmethod
+    def with_own_period(cls) -> QuerySet[Operation]:
+        from discovery.retention import rescans
+
+        return super().with_own_period() | rescans()  # type: ignore[misc,no-any-return]
+
+    @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
         """Also their scans; a settled proposal lets go of its scan first and keeps its summary."""
+        from base.retention import delete_protected
+
         counts: Counter[str] = super().delete_children(ids)  # type: ignore[misc]
         DriftProposal.objects.filter(scan__operation_id__in=ids).exclude(
             state=DriftProposal.State.OPEN
         ).update(scan=None)
-        counts["scans"] = Scan.objects.filter(operation_id__in=ids).delete()[0]
+        counts["scans"] = delete_protected(Scan.objects.filter(operation_id__in=ids))
         return counts
 
 

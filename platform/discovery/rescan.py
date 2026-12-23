@@ -27,10 +27,10 @@ from base.audit import services as audit
 from base.audit.models import AuditEvent
 from discovery.models import Resource
 from discovery.observation import rescan_interval
+from discovery.retention import rescans
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import stale_after
 from fleet.operations import services
-from fleet.operations.models import Operation
 
 
 def slot_seconds() -> int:
@@ -57,9 +57,9 @@ def start_rescans(at: datetime | None = None) -> int:
     slot, into = divmod(int((at or timezone.now()).timestamp()), slot_seconds())
     started = 0
     done = set(  # one query instead of a no-op idempotent call per started host and minute
-        Operation.objects.filter(
-            idempotency_key__startswith="rescan:", idempotency_key__endswith=f":{slot}"
-        ).values_list("idempotency_key", flat=True)
+        rescans()
+        .filter(idempotency_key__endswith=f":{slot}")
+        .values_list("idempotency_key", flat=True)
     )
     due = (h for h in host_ids if offset(h) <= into and f"rescan:{h}:{slot}" not in done)
     for host_id in sorted(due):

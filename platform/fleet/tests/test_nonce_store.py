@@ -50,9 +50,9 @@ def test_prune_deletes_only_rows_older_than_the_retention_time():
             AgentNonce(key="new", created_at=now),
         ]
     )
-    call_command("prune_agent_nonces", "--dry-run", stdout=StringIO())
+    call_command("prune", "prune_agent_nonces", "--dry-run", stdout=StringIO())
     assert AgentNonce.objects.count() == 3
-    call_command("prune_agent_nonces", stdout=StringIO())
+    call_command("prune", "prune_agent_nonces", stdout=StringIO())
     assert sorted(AgentNonce.objects.values_list("key", flat=True)) == ["edge", "new"]
 
 

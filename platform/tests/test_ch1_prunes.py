@@ -31,7 +31,9 @@ def test_pruning_operations_deletes_their_history_in_a_fixed_number_of_queries()
             Message(model="operations.operation", record_id=str(pk), kind="note", body="n")
             for pk in ids
         )
-        Operation.objects.filter(pk__in=ids).update(state="succeeded", updated_at=OLD)
+        Operation.objects.filter(pk__in=ids).update(
+            state="succeeded", created_at=OLD, updated_at=OLD
+        )
         assert Message.objects.filter(model="operations.operation", record_id__in=map(str, ids))
         with CaptureQueriesContext(connection) as queries:
             prune_operations(455)

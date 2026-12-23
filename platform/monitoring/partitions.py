@@ -2,8 +2,9 @@
 
 Raw rows have one partition per day, averages one per month. Retention is `DROP`, never a row
 delete: nothing is left dead behind it. A closed day is rolled up to five-minute averages before
-its partition goes, and a day that could not be rolled up is kept and reported. Run as the schema
-owner (`scripts/monitoring_partitions.sh`): creating and dropping a partition needs it.
+its partition goes, and a day that could not be rolled up is kept and reported. Creating and
+dropping a partition goes through two database functions that only `shiso_prune` and the schema
+owner may run (decision 0182 point 3); the database refuses to drop a young one.
 """
 
 import re
@@ -11,15 +12,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, connection, connections, transaction
 
 from base.configuration.models import Setting
 from base.configuration.values import settings_value
+from base.retention import delete_db
 
 RAW, AVERAGE = "monitoring_sample", "monitoring_sample_average"
 DAYS_AHEAD, MONTHS_AHEAD = 3, 2
 BUCKET = "5 minutes"
-BOUNDS = "FOR VALUES FROM ('{start} 00:00:00+00') TO ('{end} 00:00:00+00')"
 ROLL_UP = f"""
 INSERT INTO {AVERAGE} (subject_kind, subject_id, bucket_at, layout, avg, min, max, n)
 SELECT subject_kind, subject_id, bucket_at, layout,
@@ -102,17 +103,12 @@ def _create(table: str, start: date, end: date, monthly: bool, result: Result, d
         return
     result.say(f"{'would create' if dry else 'create'} {name}")
     if not dry:
-        _execute(f"CREATE TABLE {name} PARTITION OF {table} " + BOUNDS.format(start=start, end=end))
-        _restrict(name)
+        _ddl("SELECT shiso_prune_create_partition(%s, %s)", table, start)
 
 
-def _restrict(name: str) -> None:
-    """The runtime role inserts and selects, nothing else; a new partition starts with more."""
-    _execute(
-        "DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'shiso_app') THEN "
-        f"REVOKE ALL ON {name} FROM shiso_app; GRANT SELECT, INSERT ON {name} TO shiso_app; "
-        "END IF; END $$"
-    )
+def _ddl(sql: str, *params: Any) -> None:
+    with connections[delete_db()].cursor() as cursor:
+        cursor.execute(sql, params)
 
 
 def create_ahead(today: date, result: Result, dry: bool) -> None:
@@ -168,7 +164,7 @@ def drop_old(now: datetime, result: Result, dry: bool) -> None:
             continue
         result.say(f"{'would drop' if dry else 'drop'} {name}")
         if not dry:
-            _execute(f"DROP TABLE {name}")
+            _ddl("SELECT shiso_prune_drop_partition(%s)", name)
     average_cutoff = (
         now - timedelta(days=retention_days("monitoring.average_retention_days"))
     ).date()
@@ -176,7 +172,7 @@ def drop_old(now: datetime, result: Result, dry: bool) -> None:
         if _add_months(start, 1) <= average_cutoff:  # its newest day is past the limit
             result.say(f"{'would drop' if dry else 'drop'} {name}")
             if not dry:
-                _execute(f"DROP TABLE {name}")
+                _ddl("SELECT shiso_prune_drop_partition(%s)", name)
 
 
 def _unrolled(start: date, name: str) -> bool:

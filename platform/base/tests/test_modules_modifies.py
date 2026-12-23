@@ -216,6 +216,7 @@ def test_discovery_lists_what_it_adds_to_environment_and_host():
     assert methods["operations.Operation"] == (
         "audit_targets",
         "retention_holds",
+        "with_own_period",
         "delete_children",
     )
 

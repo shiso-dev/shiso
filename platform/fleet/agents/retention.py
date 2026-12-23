@@ -1,10 +1,11 @@
 """Retention of what an agent sent (decision 0170, point 10.6): the `output` of a task result is
 cleared after 90 days. The result row stays (state, fence and journal order are the evidence of
 what ran); only the payload goes. `agents_agenttaskresult` is append-only for the runtime role, so
-`prune_task_outputs` runs as the schema owner, from the scheduled job."""
+the database clears it for `shiso_prune` through `shiso_prune_task_outputs`."""
 
 from datetime import datetime, timedelta
 
+from django.db import connections
 from django.utils import timezone
 
 from base import retention
@@ -26,9 +27,14 @@ def prune_task_outputs(
     old = AgentTaskResult.objects.filter(received_at__lt=cutoff, output__isnull=False)
     if dry_run:
         return old.count()
-    total = retention.in_batches(
-        old, batch_size, lambda ids: AgentTaskResult.objects.filter(pk__in=ids).update(output=None)
-    )
+    using = retention.delete_db()
+
+    def clear(ids: list[int]) -> int:
+        with connections[using].cursor() as cursor:
+            cursor.execute("SELECT shiso_prune_task_outputs(%s::bigint[])", [ids])
+            return int(cursor.fetchone()[0])
+
+    total = retention.in_batches(old, batch_size, clear, using=using)
     if total:
         detail = {"count": total, "days": days, "cutoff": cutoff.isoformat()}
         retention.record(AUDIT_ACTION, "agent_task_result", detail)

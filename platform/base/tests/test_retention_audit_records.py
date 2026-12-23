@@ -21,7 +21,7 @@ def test_the_expired_rows_audit_row_names_each_table_and_how_many_rows_went():
     for n in range(2):
         AccountToken.objects.create(token_hash=f"t{n}", user=who, expires_at=old)
     TrustedBrowser.objects.create(user=who, token_hash="b", label="b", expires_at=old)
-    call_command("prune_expired_rows")
+    call_command("prune", "prune_expired_rows")
     detail = AuditEvent.objects.get(action=EXPIRED_ROWS_ACTION).detail
     assert f"{AccountToken._meta.db_table}: 2" in detail["tables"]
     assert f"{TrustedBrowser._meta.db_table}: 1" in detail["tables"]
@@ -34,7 +34,7 @@ def test_the_system_actors_retention_rows_keep_the_long_audit_period():
         action="retention.expired_rows_pruned",
         actor=system_actor(),
     )
-    call_command("prune_audit_events")
+    call_command("prune", "prune_audit_events")
     assert AuditEvent.objects.filter(pk=row.pk).exists()
 
 

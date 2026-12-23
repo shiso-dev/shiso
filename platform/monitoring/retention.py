@@ -13,12 +13,18 @@ from monitoring.models import Incident
 AUDIT_ACTION = "retention.incidents_pruned"
 
 
-def prune_incidents(days: int, *, dry_run: bool = False, now: datetime | None = None) -> int:
+def prune_incidents(
+    days: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+    now: datetime | None = None,
+) -> int:
     cutoff = (now or timezone.now()) - timedelta(days=days)
     old = Incident.objects.filter(last_seen_at__lt=cutoff)
     if dry_run:
         return old.count()
-    count = retention.delete_in_batches(old, retention.BATCH_SIZE)
+    count = retention.delete_in_batches(old, batch_size)
     if count:
         audit.record(
             system_actor(),

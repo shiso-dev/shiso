@@ -117,7 +117,7 @@ KINDS = sorted(STOPPED)
 def test_a_row_goes_thirty_days_after_it_stops_being_usable_and_not_before(kind):
     old, inside = STOPPED[kind](GRACE + 1), STOPPED[kind](GRACE - 1)
 
-    call_command(COMMAND)
+    call_command("prune", COMMAND)
 
     assert not old.exists(), f"{kind}: stopped {GRACE + 1} days ago and still here"
     assert inside.exists(), f"{kind}: stopped {GRACE - 1} days ago and already deleted"
@@ -127,7 +127,7 @@ def test_a_row_goes_thirty_days_after_it_stops_being_usable_and_not_before(kind)
 @pytest.mark.parametrize("kind", [k for k in KINDS if k.endswith("expired")])
 def test_a_row_that_has_not_yet_expired_is_never_pruned(kind):
     live = STOPPED[kind](-2)
-    call_command(COMMAND)
+    call_command("prune", COMMAND)
     assert live.exists()
 
 
@@ -136,7 +136,7 @@ def test_a_last_used_date_is_not_a_used_date():
     """`last_used_at` says when it was last seen, not that it stopped working."""
     api = api_token(last_used_at=ago(400))
     browser = trusted_browser(last_used_at=ago(400))
-    call_command(COMMAND)
+    call_command("prune", COMMAND)
     assert api.exists() and browser.exists()
 
 
@@ -144,14 +144,14 @@ def test_a_last_used_date_is_not_a_used_date():
 def test_an_unused_expired_enrolment_token_is_pruned_like_any_other():
     """It was exempt as 'one row per enrolled host'; unused expired ones are not per host."""
     gone = enrollment_token(expires_at=ago(GRACE + 5))
-    call_command(COMMAND)
+    call_command("prune", COMMAND)
     assert not gone.exists()
 
 
 @pytest.mark.django_db
 def test_dry_run_deletes_nothing_and_writes_nothing():
     rows = [STOPPED[kind](GRACE + 1) for kind in KINDS]
-    call_command(COMMAND, "--dry-run")
+    call_command("prune", COMMAND, "--dry-run")
     assert all(r.exists() for r in rows)
     assert not AuditEvent.objects.filter(action__startswith="retention.").exists()
 
@@ -159,7 +159,7 @@ def test_dry_run_deletes_nothing_and_writes_nothing():
 @pytest.mark.django_db
 def test_one_run_over_every_model_writes_one_system_actor_row():
     rows = [STOPPED[kind](GRACE + 1) for kind in KINDS]
-    call_command(COMMAND)
+    call_command("prune", COMMAND)
     assert not any(r.exists() for r in rows)
     event = AuditEvent.objects.get(action__startswith="retention.")
     assert event.actor == system_actor()
@@ -168,7 +168,7 @@ def test_one_run_over_every_model_writes_one_system_actor_row():
 @pytest.mark.django_db
 def test_a_run_deletes_in_batches():
     rows = [account_token(expires_at=ago(GRACE + 1)) for _ in range(3)]
-    call_command(COMMAND, "--batch-size", "1")
+    call_command("prune", COMMAND, "--batch-size", "1")
     assert not any(r.exists() for r in rows)
 
 
@@ -231,38 +231,21 @@ def test_every_model_with_an_expiry_use_or_revoke_state_is_pruned_or_a_record():
     assert PRUNED_HERE <= with_state
 
 
-# ---- R4, MW-09: one helper behind every prune command ----
+# ---- R4, MW-09: one command behind every prune ----
 
 
-def prune_command_classes() -> dict[str, Any]:
-    return {
-        name: load_command_class(app, name).__class__
-        for name, app in get_commands().items()
-        if name.startswith("prune_")
-    }
+def test_every_prune_job_is_run_by_the_one_command():
+    jobs = [j for j in scheduling.prune_jobs() if "prune" in j.command]
+    assert jobs, "no prune job found"
+    assert [j.command for j in jobs if not j.run] == []
+    assert not [name for name in get_commands() if name.startswith("prune_")]
 
 
-def test_every_prune_command_is_scheduled_and_every_scheduled_prune_is_a_command():
-    scheduled = {j.command for j in scheduling.prune_jobs() if j.command.startswith("prune_")}
-    assert set(prune_command_classes()) == scheduled  # monitoring_* jobs keep partitions, not rows
-
-
-def test_every_prune_command_is_built_on_the_one_shared_helper():
-    from base.retention import PruneCommand
-
-    commands = prune_command_classes()
-    assert commands, "no prune command found"
-    assert [n for n, cls in commands.items() if not issubclass(cls, PruneCommand)] == []
-
-
-def test_every_prune_command_takes_dry_run_and_the_same_batch_size():
-    defaults = set()
-    for name, app in get_commands().items():
-        if not name.startswith("prune_"):
-            continue
-        parser = load_command_class(app, name).create_parser("manage.py", name)
-        options = {o: a for a in parser._actions for o in a.option_strings}
-        assert "--dry-run" in options, f"{name}: no --dry-run"
-        assert "--batch-size" in options, f"{name}: no --batch-size"
-        defaults.add(options["--batch-size"].default)
-    assert len(defaults) == 1, f"batch sizes differ between prune commands: {defaults}"
+def test_the_one_command_takes_every_job_dry_run_and_batch_size():
+    parser = load_command_class(get_commands()["prune"], "prune").create_parser(
+        "manage.py", "prune"
+    )
+    options = {o: a for a in parser._actions for o in a.option_strings}
+    assert {"--dry-run", "--batch-size", "--days"} <= set(options)
+    names = next(a for a in parser._actions if a.dest == "name").choices
+    assert set(names or ()) == {j.command for j in scheduling.prune_jobs() if j.run}

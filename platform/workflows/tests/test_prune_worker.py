@@ -1,5 +1,6 @@
-"""P3, R5 and decision 0171 point 6 (audit MW-06): the schema-owner password lives in a separate
-prune worker and never in the main worker; every prune that needs the owner runs there, on its
+"""P3, R5 and decisions 0171 point 6 and 0182 point 3 (audit MW-06): the password of the role
+`shiso_prune` is used by a separate prune worker and never by the main worker, and the schema
+owner's by neither; every prune of append-only data runs there, on its
 own task queue; a prune that fails is recorded, never silent.
 
 Interface these tests fix:
@@ -34,7 +35,7 @@ from workflows.tests.worker_fakes import (
     run_serve,
 )
 
-SECRET = "owner-password-sentinel-9f3a"
+SECRET = "prune-password-sentinel-9f3a"
 PRUNES = scheduling.prune_jobs()
 OWNER = [job for job in PRUNES if job.as_owner]
 FAILED = "retention.prune_failed"
@@ -48,12 +49,12 @@ def switches(settings):
 
 @pytest.fixture
 def owner_password(monkeypatch):
-    monkeypatch.setenv("SHISO_MIGRATE_DB_PASSWORD", SECRET)
+    monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", SECRET)
 
 
 @pytest.fixture
 def no_owner_password(monkeypatch):
-    monkeypatch.delenv("SHISO_MIGRATE_DB_PASSWORD", raising=False)
+    monkeypatch.delenv("SHISO_PRUNE_DB_PASSWORD", raising=False)
 
 
 class Spawned:
@@ -164,7 +165,9 @@ def test_the_prune_worker_polls_its_queue_and_runs_only_prunes(monkeypatch, owne
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("job", OWNER, ids=lambda j: j.command)
-def test_the_prune_worker_gives_an_owner_prune_the_owner_role(monkeypatch, owner_password, job):
+def test_the_prune_worker_gives_an_append_only_prune_the_prune_password(
+    monkeypatch, owner_password, job
+):
     (prune,) = run_serve(prune_worker, monkeypatch, FakeClient())
     spawned = Spawned()
     monkeypatch.setattr(subprocess, "run", spawned)
@@ -172,7 +175,9 @@ def test_the_prune_worker_gives_an_owner_prune_the_owner_role(monkeypatch, owner
     assert run_prune is not None
     run_prune(job.command, True)
     (env,) = spawned.calls
-    assert env["SHISO_DB_USER"] == "shiso_migrate" and env["SHISO_DB_PASSWORD"] == SECRET
+    assert env["SHISO_PRUNE_DB_PASSWORD"] == SECRET
+    assert env.get("SHISO_DB_USER") != "shiso_migrate"
+    assert not [k for k in env if k.startswith("SHISO_MIGRATE_")]
 
 
 def test_the_prune_worker_refuses_to_start_without_the_password_and_names_the_jobs(

@@ -19,9 +19,9 @@ def register_check(key: str, check: Callable[[str], None]) -> None:
 
 def check(setting: Setting, raw: str) -> None:
     """ValueError says why `raw` is impossible for `setting`; a merely unusual value passes."""
-    setting.parse(setting.type, setting.floor, setting.ceiling, raw)
-    if setting.key in CHECKS:
+    if setting.key in CHECKS:  # first: it says more than the row's own limits
         CHECKS[setting.key](raw)
+    setting.parse(setting.type, setting.floor, setting.ceiling, raw)
 
 
 def change(actor: AbstractBaseUser, setting: Setting, raw: str) -> Setting:

@@ -11,6 +11,16 @@ services:
   web:
     image: ${SHISO_IMAGE:?set SHISO_IMAGE}
     env_file: ../../.env
+    # The shared .env also holds passwords these services never use: they get them empty.
+    environment: &no_unused_passwords
+      SHISO_PRUNE_DB_PASSWORD: ""
+      SHISO_PRUNE_DB_PASSWORD_FILE: ""
+      SHISO_MIGRATE_DB_PASSWORD: ""
+      SHISO_MIGRATE_DB_PASSWORD_FILE: ""
+      POSTGRES_PASSWORD: ""
+      POSTGRES_PASSWORD_FILE: ""
+      TEMPORAL_DB_PASSWORD: ""
+      TEMPORAL_DB_PASSWORD_FILE: ""
     working_dir: /workspaces/shiso/platform
     # gunicorn reads WEB_CONCURRENCY for its process count (set it in .env; gunicorn's own default is 1).
     # Threads: a log read waits for its server's agent, and other requests go on meanwhile. At most
@@ -29,6 +39,7 @@ services:
   live:
     image: ${SHISO_IMAGE:?set SHISO_IMAGE}
     env_file: ../../.env
+    environment: *no_unused_passwords
     working_dir: /workspaces/shiso/platform
     command: ["env", "SHISO_URLCONF=shiso.live_urls", "uvicorn", "shiso.asgi:application", "--host", "0.0.0.0", "--port", "8001"]
     ports:

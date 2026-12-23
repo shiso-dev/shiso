@@ -5,8 +5,8 @@ and nothing else ever deletes it sooner than the operations' own retention. `pru
 removes the old ones. The pruning itself is fleet's (`fleet.operations.retention`); this module
 names the re-scan key, and the scans an operation carries (`extensions.py`).
 
-Only an operation that is a scheduled re-scan (idempotency key `rescan:`), in a terminal state and
-older than the cutoff goes. Never one whose scan is still referenced by inventory (a resource's
+Only an operation that is a scheduled re-scan (`rescans`), in a terminal state and older than the
+cutoff goes. Never one whose scan is still referenced by inventory (a resource's
 first or last scan, a relation's last scan, an open drift proposal): that is the evidence for what
 the platform shows today. A settled proposal lets go of its scan (it keeps its summary, and goes
 itself after `fleet.operation_retention_days`: `prune_drift_proposals`). Manual scans have other
@@ -22,12 +22,20 @@ from django.db import models
 from django.utils import timezone
 
 from base import retention
+from base.accounts.services import system_actor
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from fleet.operations import retention as fleet_retention
+from fleet.operations.models import Operation
 
 PREFIX = "rescan:"
 AUDIT_ACTION = "retention.rescans_pruned"
 PROPOSALS_ACTION = "retention.drift_proposals_pruned"
+
+
+def rescans() -> models.QuerySet[Operation]:
+    """The scheduled re-scans: the system actor's operations with their key. The keep rule in the
+    database says the same (discovery.0008)."""
+    return Operation.objects.filter(principal=system_actor(), idempotency_key__startswith=PREFIX)
 
 
 def referenced_scans() -> models.QuerySet[Scan]:
@@ -51,7 +59,7 @@ def prune_rescans(
 ) -> Counter[str]:
     return fleet_retention.prune_operations(
         days,
-        key_prefix=PREFIX,
+        among=rescans().filter(approvals__isnull=True),  # none has one; if it does, keep the record
         action=AUDIT_ACTION,
         audit_rows=True,
         batch_size=batch_size,

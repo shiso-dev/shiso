@@ -101,6 +101,14 @@ DATABASES = {
         },
     }
 }
+# The role that deletes from append-only tables (decision 0182 point 3): only rows past their keep
+# period. Only a process that prunes needs its password.
+if _PRUNE_PASSWORD := _env("SHISO_PRUNE_DB_PASSWORD", ""):
+    DATABASES["prune"] = DATABASES["default"] | {
+        "USER": "shiso_prune",
+        "PASSWORD": _PRUNE_PASSWORD,
+        "OPTIONS": {"connect_timeout": 2},
+    }
 
 TEMPORAL_ADDRESS = _env("SHISO_TEMPORAL_ADDRESS")
 TEMPORAL_NAMESPACE = _env("SHISO_TEMPORAL_NAMESPACE", "default")
@@ -289,6 +297,7 @@ if _REAL_INSTALL:
     for _name, _value in (
         ("SHISO_SECRET_KEY", SECRET_KEY),
         ("SHISO_DB_PASSWORD", str(DATABASES["default"]["PASSWORD"])),
+        ("SHISO_PRUNE_DB_PASSWORD", _PRUNE_PASSWORD),
         *(("SHISO_MFA_ENCRYPTION_KEY", k) for k in SHISO_KEYS["mfa"]),
         *(("SHISO_VAULT_KEYS", k) for k in SHISO_KEYS["vault"]),
         *(("SHISO_IDEMPOTENCY_KEYS", k) for k in SHISO_KEYS["idempotency"]),

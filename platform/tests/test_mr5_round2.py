@@ -6,6 +6,7 @@ import subprocess
 from types import SimpleNamespace
 from typing import Any, cast
 
+import yaml
 from django.conf import settings
 from django.db import connections
 
@@ -49,8 +50,12 @@ def test_readyz_answers_503_within_seconds_when_the_database_is_down(run_python)
 
 
 def test_prod_compose_does_not_override_the_operators_env_file():
-    # `environment:` beats `env_file:` and reads the shell, not .env: it would silently win.
-    assert "environment:" not in COMPOSE.read_text()
+    # `environment:` beats `env_file:` and reads the shell, not .env: it would silently win. Only
+    # passwords a service never uses stand there, empty.
+    services = yaml.safe_load(COMPOSE.read_text("utf-8"))["services"]
+    values = {k: v for s in services.values() for k, v in s.get("environment", {}).items()}
+    assert set(values.values()) <= {""}
+    assert all("PASSWORD" in name for name in values)
 
 
 def test_prod_compose_has_no_hard_coded_worker_count():

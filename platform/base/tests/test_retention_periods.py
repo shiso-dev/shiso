@@ -75,7 +75,7 @@ def test_a_routine_system_row_goes_after_thirty_days_and_a_persons_row_is_kept_a
     machine_old, machine_young = event(31, system=True), event(29, system=True)
     person_old, person_young = event(400), event(300)
 
-    call_command("prune_audit_events")
+    call_command("prune", "prune_audit_events")
 
     assert not alive(machine_old) and alive(machine_young)
     assert alive(person_old), "a person's event is kept 455 days by default"
@@ -84,7 +84,7 @@ def test_a_routine_system_row_goes_after_thirty_days_and_a_persons_row_is_kept_a
 
 def test_a_person_event_goes_after_the_audit_period():
     gone, kept = event(456), event(454)
-    call_command("prune_audit_events")
+    call_command("prune", "prune_audit_events")
     assert not alive(gone) and alive(kept)
 
 
@@ -93,20 +93,20 @@ def test_the_machine_period_follows_its_setting():
         make_user("admin3"), Setting.objects.get(key="base.system_audit_retention_days"), "7"
     )
     gone, kept = event(8, system=True), event(6, system=True)
-    call_command("prune_audit_events")
+    call_command("prune", "prune_audit_events")
     assert not alive(gone) and alive(kept)
 
 
 def test_a_failure_by_the_system_keeps_the_long_period():
     """0176 point 4: a failed prune or rescan is an event people must see."""
     failed = event(40, system=True, outcome=AuditEvent.Outcome.FAILED)
-    call_command("prune_audit_events")
+    call_command("prune", "prune_audit_events")
     assert alive(failed)
 
 
 def test_dry_run_counts_the_machine_rows_too_and_deletes_none(capsys):
     row = event(31, system=True)
-    call_command("prune_audit_events", "--dry-run")
+    call_command("prune", "prune_audit_events", "--dry-run")
     assert alive(row)
     assert "would delete" in capsys.readouterr().out
 

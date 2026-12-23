@@ -126,7 +126,7 @@ def test_the_daily_session_prune_also_removes_the_usersession_rows_of_expired_se
     Session.objects.filter(session_key=rows[1].session_key).update(
         expire_date=timezone.now() - timedelta(hours=1)
     )
-    call_command("prune_sessions")
+    call_command("prune", "prune_sessions")
     assert list(user_session().objects.filter(user=ana).values_list("pk", flat=True)) == [
         rows[0].pk
     ]

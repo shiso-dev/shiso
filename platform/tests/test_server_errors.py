@@ -230,10 +230,10 @@ def test_prune_dry_run_deletes_old_only_and_writes_one_audit_event():
 
 def test_the_command_defaults_to_thirty_days_and_reports():
     out = StringIO()
-    call_command("prune_server_errors", "--dry-run", stdout=out)
+    call_command("prune", "prune_server_errors", "--dry-run", stdout=out)
     assert "older than 30 days" in out.getvalue()
     with pytest.raises(CommandError):
-        call_command("prune_server_errors", "--days", "0")
+        call_command("prune", "prune_server_errors", "--days", "0")
 
 
 def test_the_runtime_role_can_insert_and_select_errors_but_not_change_or_prune_them():
@@ -268,7 +268,13 @@ def test_the_runtime_role_can_insert_and_select_errors_but_not_change_or_prune_t
         ):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 app.execute(sql)
-    refused = _manage("prune_server_errors", SHISO_DB_USER="shiso_app")
-    assert refused.returncode != 0 and "scripts/prune_server_errors.sh" in refused.stderr
-    dry = _manage("prune_server_errors", "--dry-run", SHISO_DB_USER="shiso_app")
+    refused = _manage("prune", "prune_server_errors", SHISO_DB_USER="shiso_app")
+    assert refused.returncode != 0 and "SHISO_PRUNE_DB_PASSWORD" in refused.stderr
+    dry = _manage("prune", "prune_server_errors", "--dry-run", SHISO_DB_USER="shiso_app")
     assert dry.returncode == 0 and "older than" in dry.stdout  # a dry run only needs SELECT
+
+
+def test_an_error_text_holds_the_password_of_no_database_role(monkeypatch):
+    role = settings.DATABASES["default"] | {"PASSWORD": "prune-role-value"}
+    monkeypatch.setitem(settings.DATABASES, "prune", role)
+    assert "prune-role-value" not in scrub_error_text("could not sign in with prune-role-value")
