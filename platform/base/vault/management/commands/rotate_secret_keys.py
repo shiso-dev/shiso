@@ -3,7 +3,8 @@ stored Idempotency-Key responses, and the phone-app (TOTP) secrets and recovery-
 new key first in `SHISO_VAULT_KEYS` / `SHISO_IDEMPOTENCY_KEYS` / `SHISO_MFA_ENCRYPTION_KEY`, restart
 every SHISO process with the new ring (a worker still on the old ring can write under the old key
 after the run), run this, then drop the old key: after that the old key decrypts nothing.
-With `--check` it changes nothing and says how many rows each key opens."""
+With `--check` it changes nothing and says how many rows each key opens, and which secret does not
+belong to its name."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -15,7 +16,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection, transaction
 
 from base.accounts.models import IdempotencyRecord
-from base.vault.crypto import cipher, fingerprint
+from base.vault.crypto import cipher, fingerprint, unseal
 from base.vault.models import Secret
 
 STORES: list[tuple[str, Any, str]] = [
@@ -63,6 +64,17 @@ def _mfa_values(data: dict[str, Any]) -> list[Any]:
     return [v for field in fields for v in (field if isinstance(field, list) else [field])]
 
 
+def _of_another_name() -> Iterator[int]:
+    """The secrets a key opens and SHISO still refuses to read: copied from another row, or written
+    before a secret carried its name."""
+    for secret in Secret.objects.order_by("pk").iterator():
+        try:
+            if unseal(secret.name, secret.ciphertext) is None:
+                yield secret.pk
+        except InvalidToken:
+            continue  # no key opens it, which the check says already
+
+
 class Command(BaseCommand):
     help = __doc__
 
@@ -70,7 +82,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--check",
             action="store_true",
-            help="Change nothing: count the rows each key opens and name those no key opens.",
+            help="Change nothing: count the rows each key opens and list those SHISO cannot read.",
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -89,7 +101,8 @@ class Command(BaseCommand):
             first = older = 0
             unopened: list[str] = []
             for pk, values in rows:
-                places = [_opened_by(ring, value) for value in values if value not in (None, "")]
+                # An empty response is a request that still runs; reading an empty secret fails.
+                places = [_opened_by(ring, v) for v in values if v or purpose == "vault"]
                 worst = max(places, default=None)  # one value nobody can open spoils the row
                 if worst == len(ring):
                     unopened.append(str(pk))
@@ -106,8 +119,11 @@ class Command(BaseCommand):
             if unopened:
                 self.stdout.write(f"  no key opens {model} {', '.join(unopened)}")
             lost += len(unopened)
+        if foreign := [str(pk) for pk in _of_another_name()]:
+            self.stdout.write(f"not encrypted for this name: Secret {', '.join(foreign)}")
+        lost += len(foreign)
         if lost:
-            raise CommandError(f"{lost} rows are opened by no key; nothing was changed")
+            raise CommandError(f"{lost} rows cannot be read; nothing was changed")
 
     def rotate(self) -> None:
         with transaction.atomic():

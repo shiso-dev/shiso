@@ -6,6 +6,8 @@ Signed orders for a server, how it checks them, and the content number of a fold
 
 Operating the host agent: [agent-install.md](agent-install.md): enrolment, the install command, revocation, key rotation, the SSH helper, fixture hosts.
 
+After somebody took over SHISO, or when the key of the vault was lost: [admin/after-a-takeover.md](admin/after-a-takeover.md).
+
 The root helper and its wire format: [helper.md](helper.md).
 
 Product API contract: [api/openapi.json](api/openapi.json).

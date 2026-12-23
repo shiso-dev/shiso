@@ -1,16 +1,22 @@
 """`rotate_secret_keys --check`: which stored values each key opens, without changing or showing
 any of them, and the fingerprint that names a key."""
 
+import ast
 import base64
 import hashlib
+import json
 import logging
 import traceback
 from io import StringIO
+from pathlib import Path
 from typing import Any
 
 import pytest
 from allauth.mfa.models import Authenticator
+from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
+from allauth.mfa.totp.internal.auth import TOTP
 from cryptography.fernet import Fernet
+from django.conf import settings as product_settings
 from django.core.management import CommandError, call_command
 from django.db import InternalError
 
@@ -23,6 +29,7 @@ from base.vault.models import Secret
 pytestmark = pytest.mark.django_db
 
 PURPOSES = ("vault", "idempotency", "mfa")
+RING = set(product_settings.SHISO_KEYS)  # before the fixture below puts made-up keys there
 PLAIN = "plain-value-never-shown-51c7"
 
 
@@ -45,8 +52,10 @@ def empty_vault(db):
     Secret.objects.all().delete()  # a migration makes SHISO's own signing key
 
 
-def sealed(key: str) -> str:
-    return Fernet(key).encrypt(PLAIN.encode()).decode()
+def sealed(key: str, name: str = "") -> str:
+    """With a name: as the vault stores the secret of that name."""
+    head = crypto.SEALED + json.dumps(name) if name else ""
+    return Fernet(key).encrypt((head + PLAIN).encode()).decode()
 
 
 def secret(name: str, ciphertext: str) -> Secret:
@@ -92,7 +101,8 @@ def stored() -> list[Any]:
 
 def test_no_key_and_no_stored_value_is_shown_also_for_a_broken_row(caplog):
     caplog.set_level(logging.DEBUG)
-    values = [sealed(FIRST["vault"]), sealed(OLDER["vault"]), sealed(UNKNOWN), PLAIN, f"é{PLAIN}"]
+    values = [sealed(FIRST["vault"], "s0"), sealed(OLDER["vault"], "s1"), sealed(UNKNOWN)]
+    values += [PLAIN, f"é{PLAIN}"]
     broken = [secret(f"s{number}", value) for number, value in enumerate(values)][2:]
     unreadable = answer("unreadable", PLAIN)
     values += [sealed(UNKNOWN), sealed(FIRST["mfa"])]
@@ -124,7 +134,7 @@ def test_a_fingerprint_holds_no_part_of_the_key_and_differs_by_purpose():
 
 def test_each_row_counts_under_the_key_that_opens_it():
     keys = (FIRST["vault"], FIRST["vault"], OLDER["vault"], UNKNOWN, UNKNOWN)
-    secrets = [secret(f"s{number}", sealed(key)) for number, key in enumerate(keys)]
+    secrets = [secret(f"s{n}", sealed(key, f"s{n}")) for n, key in enumerate(keys)]
     bad = {"Secret": [row.pk for row in secrets[3:]]}
     answer("a", sealed(FIRST["idempotency"]))
     answer("b", sealed(OLDER["idempotency"]))
@@ -140,12 +150,12 @@ def test_each_row_counts_under_the_key_that_opens_it():
     for model, numbers in bad.items():
         assert f"no key opens {model} {', '.join(map(str, numbers))}\n" in out
     assert error is not None and error.returncode == 1
-    assert str(error) == "4 rows are opened by no key; nothing was changed"
+    assert str(error) == "4 rows cannot be read; nothing was changed"
 
 
 def test_rows_that_every_key_of_the_ring_opens_pass():
-    secret("one", sealed(FIRST["vault"]))
-    secret("two", sealed(OLDER["vault"]))
+    secret("one", sealed(FIRST["vault"], "one"))
+    secret("two", sealed(OLDER["vault"], "two"))
     out, error = check()
     assert error is None
     assert counts("vault", 2, 1, 1, 0) in out
@@ -168,11 +178,85 @@ def test_a_sign_in_method_counts_once_by_its_worst_value():
     assert error is not None
 
 
+def test_an_empty_secret_is_a_fault_because_reading_it_fails():
+    empty = secret("empty", "")
+    secret("one", sealed(FIRST["vault"], "one"))
+    out, error = check()
+    assert counts("vault", 2, 1, 0, 1) in out
+    assert f"no key opens Secret {empty.pk}\n" in out
+    assert error is not None and error.returncode == 1
+
+
+def test_a_secret_that_was_not_encrypted_for_its_name_is_a_fault_because_reading_it_fails():
+    secret("right", sealed(FIRST["vault"], "right"))
+    copied = secret("mail", sealed(FIRST["vault"], "right"))
+    without_name = secret("early", sealed(OLDER["vault"]))
+    out, error = check()
+    assert counts("vault", 3, 2, 1, 0) in out
+    assert f"not encrypted for this name: Secret {copied.pk}, {without_name.pk}\n" in out
+    assert error is not None and str(error) == "2 rows cannot be read; nothing was changed"
+
+
+# That it reads everything ----------------------------------------------------------------------
+
+# Each file that encrypts or decrypts, with the purposes it names (`seal` and `unseal` are the
+# vault's). A new one needs its table, or its sign-in field, in `rotate_secret_keys` first: the
+# check and the rotation read only that list.
+CIPHERS = {
+    "base/accounts/adapters.py": {"mfa"},  # Authenticator.data
+    "base/accounts/idempotency.py": {"idempotency"},  # IdempotencyRecord.payload
+    "base/vault/crypto.py": {"vault", "Fernet"},  # Secret.ciphertext; `cipher` itself
+    "base/vault/management/commands/rotate_secret_keys.py": {"purpose", "vault", "Fernet"},  # each
+    "base/vault/migrations/0002_name_inside_ciphertext.py": {"vault"},  # Secret.ciphertext
+    "base/vault/services.py": {"vault"},  # Secret.ciphertext
+    "server_config/migrations/0002_signing_key.py": {"vault"},  # Secret.ciphertext
+    "shiso/settings.py": {"Fernet"},  # looks whether each key is one
+}
+
+
+def test_the_check_reads_every_purpose_of_the_key_ring():
+    read = {purpose for purpose, _, _ in rotate_secret_keys._stored_values()}
+    assert read == RING == set(PURPOSES)
+
+
+def test_nothing_else_is_encrypted_than_what_the_check_reads():
+    root = Path(product_settings.BASE_DIR)
+    found: dict[str, set[str]] = {}
+    for path in root.rglob("*.py"):
+        if "tests" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            function = ast.unparse(node.func).split(".")[-1]
+            if function in ("Fernet", "MultiFernet"):  # with a key of its own, past `cipher`
+                found.setdefault(path.relative_to(root).as_posix(), set()).add("Fernet")
+            if function in ("cipher", "seal", "unseal"):
+                purpose = ast.unparse(node.args[0]).strip("'") if function == "cipher" else "vault"
+                found.setdefault(path.relative_to(root).as_posix(), set()).add(purpose)
+    assert found == CIPHERS
+
+
+def test_the_check_reads_every_field_a_sign_in_method_encrypts():
+    user = make_user("enrolled")
+    TOTP.activate(user, "JBSWY3DPEHPK3PXP")
+    RecoveryCodes.activate(user)
+    ring = [Fernet(FIRST["mfa"])]
+    encrypted = {
+        field
+        for method in Authenticator.objects.all()
+        for field, value in method.data.items()
+        if rotate_secret_keys._opened_by(ring, value) == 0
+    }
+    assert encrypted == {"secret", "seed"}
+    assert encrypted < set(rotate_secret_keys.MFA_FIELDS)
+
+
 # What it leaves alone --------------------------------------------------------------------------
 
 
 def test_the_check_writes_nothing_and_the_database_would_refuse_it(monkeypatch):
-    secret("one", sealed(OLDER["vault"]))
+    secret("one", sealed(OLDER["vault"], "one"))
     answer("a", sealed(OLDER["idempotency"]))
     sign_in("person", seed=sealed(OLDER["mfa"]))
     before = stored()
@@ -185,14 +269,14 @@ def test_the_check_writes_nothing_and_the_database_would_refuse_it(monkeypatch):
         with pytest.raises(InternalError, match="read-only transaction"):
             check()
     assert stored() == before
-    secret("after", sealed(FIRST["vault"]))  # the caller's own transaction can still write
+    secret("after", sealed(FIRST["vault"], "after"))  # the caller's own transaction can still write
 
 
 # Together with the rotation --------------------------------------------------------------------
 
 
 def test_after_a_rotation_every_row_counts_under_the_first_key():
-    secret("one", sealed(OLDER["vault"]))
+    secret("one", sealed(OLDER["vault"], "one"))
     answer("a", sealed(OLDER["idempotency"]))
     sign_in("person", secret=sealed(OLDER["mfa"]), migrated_codes=[sealed(OLDER["mfa"])] * 2)
     call_command("rotate_secret_keys", stdout=StringIO())

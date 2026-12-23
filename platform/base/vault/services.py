@@ -1,10 +1,11 @@
 """Setting, replacing, deleting and reading secrets. Every change is audited, without the value."""
 
+from cryptography.fernet import InvalidToken
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 
 from base.audit import services as audit
-from base.vault.crypto import cipher
+from base.vault.crypto import seal, unseal
 from base.vault.models import Secret
 
 # The names of the keys SHISO makes for itself start with this, then the module and the use. The
@@ -15,8 +16,11 @@ RESERVED = "shiso:"
 
 def get(name: str) -> str:
     """The one way code reads a secret. Raises `Secret.DoesNotExist` or `InvalidToken` (a key that
-    does not match)."""
-    return cipher("vault").decrypt(Secret.objects.get(name=name).ciphertext.encode()).decode()
+    does not match, or a text that was encrypted for another name)."""
+    value = unseal(name, Secret.objects.get(name=name).ciphertext)
+    if value is None:
+        raise InvalidToken(f"What is stored as {name} was not encrypted for this name")
+    return value
 
 
 def store(
@@ -26,7 +30,7 @@ def store(
     with transaction.atomic():
         secret = Secret.objects.select_for_update().filter(name=name).first() or Secret(name=name)
         created = secret.pk is None
-        secret.ciphertext = cipher("vault").encrypt(value.encode()).decode()
+        secret.ciphertext = seal(name, value)
         if description is not None:
             secret.description = description
         secret.save()

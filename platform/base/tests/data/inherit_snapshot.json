@@ -416,6 +416,9 @@
   "secret.set": [
    "name"
   ],
+  "server_config.signing_key_replaced": [
+   "public_key"
+  ],
   "service_account.created": "<time>",
   "service_account.deactivated": [
    "owner_id",

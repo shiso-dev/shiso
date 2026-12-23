@@ -5,5 +5,6 @@
     "author": "The SHISO Authors",
     "license": "LGPL-3.0-only",
     "depends": ["base", "fleet", "discovery"],
+    "data": ["data/audit_auditeventtype_data.xml"],
     "contract": 1,
 }

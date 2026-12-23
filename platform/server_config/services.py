@@ -9,6 +9,7 @@ from typing import Any, NamedTuple
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.db import transaction
 
+from base.audit import services as audit
 from base.tenancy.models import Environment
 from base.vault import services as vault
 from fleet.agents import protocol
@@ -38,6 +39,21 @@ def _private_key() -> Ed25519PrivateKey:
 def public_key() -> str:
     """What the server's admin puts on the server (Base64 of the 32 bytes)."""
     return base64.b64encode(_private_key().public_key().public_bytes_raw()).decode()
+
+
+def replace_key() -> str:
+    """Put a new key in the place of the old one, which is not read: it may be lost. Returns the
+    public half. Every server refuses the new key until its admin has put it there."""
+    seed = Ed25519PrivateKey.generate().private_bytes_raw()
+    with transaction.atomic():
+        secret = vault.store(
+            None, KEY_NAME, base64.b64encode(seed).decode(), "Signs orders for servers"
+        )
+        public = public_key()
+        audit.record(
+            None, "server_config.signing_key_replaced", secret, detail={"public_key": public}
+        )
+    return public
 
 
 def _ascending(names: list[str]) -> bool:

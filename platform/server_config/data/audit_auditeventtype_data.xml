@@ -1,0 +1,8 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_server_config_signing_key_replaced" model="audit.AuditEventType">
+      <field name="action">server_config.signing_key_replaced</field>
+      <field name="detail_keys" eval="['public_key']"/>
+    </record>
+  </data>
+</odoo>

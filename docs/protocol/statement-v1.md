@@ -84,5 +84,5 @@ The hashed bytes are `shiso-content-v1`, a line feed, then for each file, sorted
 
 ## 5. Limits
 
-- Whoever controls SHISO can sign, and can copy the key and sign until every server has another one. A server tells a real order from a false one when its agent is taken over, not when SHISO is.
+- Whoever controls SHISO can sign, and can copy the key and sign until every server has another one (`manage.py replace_signing_key`, then every server: [after-a-takeover.md](../admin/after-a-takeover.md)). A server tells a real order from a false one when its agent is taken over, not when SHISO is.
 - A virtual machine that is set back to a snapshot, or copied, forgets the last number. An order from before can then be used again until it expires, at most 60 minutes after it was signed.

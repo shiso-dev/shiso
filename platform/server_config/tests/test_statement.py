@@ -241,15 +241,21 @@ def key_migration() -> Any:
     return import_module("server_config.migrations.0002_signing_key")
 
 
+def tie_key(editor: Any) -> None:
+    import_module("server_config.migrations.0003_signing_key_name").tie_key(apps, editor)
+
+
 def test_installing_makes_one_key_and_uninstalling_takes_it_away():
     Secret.objects.filter(name=services.KEY_NAME).delete()
     with connection.schema_editor() as editor:
         key_migration().make_key(apps, editor)
+        tie_key(editor)
         first = services.public_key()
         assert len(base64.b64decode(first)) == 32
         key_migration().remove_key(apps, editor)
         assert not Secret.objects.filter(name=services.KEY_NAME).exists()
         key_migration().make_key(apps, editor)
+        tie_key(editor)
     assert services.public_key() != first
     assert Secret.objects.filter(name=services.KEY_NAME).count() == 1
 
