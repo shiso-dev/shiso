@@ -15,8 +15,11 @@ type server struct {
 	run    func(ctx context.Context, uid int, name string, args ...string) (string, error)
 	now    func() time.Time
 	settle time.Duration // how long a restarted helper is watched
+	limit  time.Duration // how long looking at the rules may take
+	// patience is how long a start of the deploy job waits for the lock of its environment.
+	patience time.Duration
 }
 
-var here = server{run: run, now: time.Now, settle: time.Second}
+var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second}
 
 func (s server) at(path string) string { return filepath.Join(s.root, path) }

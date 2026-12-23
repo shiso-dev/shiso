@@ -33,6 +33,7 @@ OBSERVATION_TYPES = frozenset(
         "discover.odoo_files",
         "discover.edge",
         "core.backup.status",
+        "core.deploy.check",
     }
 )
 # state reported -> the states that may follow it (section 10.1); "pending" is "nothing reported"

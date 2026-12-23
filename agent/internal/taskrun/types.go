@@ -49,6 +49,7 @@ func Registry() map[string]Type {
 		"core.backup.start":    backupStart(),
 		"core.backup.status":   backupStatus(),
 		"core.backup.cancel":   backupCancel(),
+		"core.deploy.check":    deployCheck(),
 		"noop.marker": {Name: "noop.marker", Version: 1, Mutation: true, Timeout: 150 * time.Second,
 			ValidateArgs: markerArgs, Run: runMarker},
 	}

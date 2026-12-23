@@ -64,7 +64,11 @@ It works for an Odoo service of systemd with a user of its own, started with `-c
 
 - `list.go`: the list, `/etc/shiso-agent/jobs/deploy-<name>.json`. `readList` is the one way to it: a file that somebody else could have written, or that is not exactly what the command writes, is an error.
 - `judge.go`: `look` reads the running service and decides "equal to root" and "shared". Whatever acts on the list later has to ask it again. `containers.go` has the same rules for a container; the command does not prepare one yet.
-- `deploy.go`: the command, the drop-in and the unit. The unit reads its list and changes nothing yet.
+- `deploy.go`: the command, the drop-in and the unit.
+- `run.go`: what the unit does when it is started: take the request, repair a change that was cut off, answer a check. `judge` is `look` with a time limit: other users of the server can put something in its way that never answers.
+- `deploy/`: the request, the state, the link `current` and the answer. `Apply` lets the link lead to another release, `Finish` makes that final, and until then `Restore` puts everything back. Only the repair at the start of the job calls one of them so far.
+
+`internal/releases` reads a release and calculates its content number again. The job that will place releases writes `release.json` in the form fixed there.
 
 What changes with every run stands in `/var/lib/shiso-deploy/<environment>/state.json`, because the job may not write in `/etc`. "None yet" is written out there. The number of the last order never goes back, but for one case: when a key is taken away it becomes the server's clock.
 

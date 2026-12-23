@@ -1,0 +1,222 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
+)
+
+// lookLimit ends the look at the rules: the task that waits for a check ends after 90 seconds.
+const lookLimit = time.Minute
+
+// judge is look with an end, and fills in the folder of the service's backup job. What it reads belongs in part to other
+// users of this server, whose disk can hang. It works with a list of its own, because it can be left behind.
+func (s server) judge(ctx context.Context, l *List) ([]reached, error) {
+	type answer struct {
+		list   List
+		shared []reached
+	}
+	now := *l
+	a, err := within(s.limit, func() (answer, error) {
+		shared, err := s.look(ctx, &now)
+		now.Backups = ""
+		for _, j := range s.installed() {
+			if strings.HasPrefix(j.description, Owner(now.systemd())) {
+				now.Backups = j.folder
+			}
+		}
+		return answer{now, shared}, err
+	})
+	if a.list.Version == 0 { // nothing came back
+		return nil, fmt.Errorf("looking at the services of this server took too long (%s): one of them has settings that do not answer, for example on a disk of another server", s.limit)
+	}
+	*l = a.list
+	return a.shared, err
+}
+
+func texts(shared []reached) (all []string) {
+	for _, r := range shared {
+		all = append(all, r.text)
+	}
+	return all
+}
+
+// orderFacts is what the server's own files say about its environment, for the check of an order: there are none when
+// what judge found (now) is not what the administrator said yes to. It leaves out what is
+// read where the order is used: the agent, the machine, whether the service is separate, and Odoo's version. Each of
+// those refuses while it is not filled in.
+func orderFacts(l, now List, st deploy.State) (statement.Server, error) {
+	if changed := l.changedTo(now); len(changed) > 0 {
+		return statement.Server{}, fmt.Errorf("the server is not as its administrator allowed it (%s): run the command again", strings.Join(changed, ", "))
+	}
+	facts := statement.Server{Keys: strings.Join(l.Keys, ","), Environment: l.Environment, EnvironmentKind: l.Kind, Service: l.Service, Databases: l.Databases,
+		AcceptsRules: l.AcceptsRules, AcceptsEnterprise: l.AcceptsEnterprise, LastNumber: st.LastNumber}
+	if c := st.Current; c != nil {
+		facts.Current = &statement.Current{Name: c.Name, Packages: c.Packages, Enterprise: c.Enterprise}
+	}
+	return facts, nil
+}
+
+// RunDeploy is `job run deploy`: the body of a deploy unit.
+func RunDeploy(args []string, out io.Writer) int { return here.runDeploy(args, out) }
+
+// runDeploy repairs a change that was cut off before it looks at anything of the agent's, which could hold it up.
+// Then it takes the request, also when it cannot answer: nothing waits for the next start. A check is the one thing it
+// can be asked for.
+func (s server) runDeploy(args []string, w io.Writer) int {
+	out := deploy.Output{W: w}
+	fail := func(code string) int {
+		out.Fail(code)
+		return 1
+	}
+	l, _, err := deployArguments(args, false)
+	if err != nil {
+		return fail("bad_list")
+	}
+	unit := l.unitName()
+	l, e, lock, broken := s.repair(l.Name)
+	if lock != nil {
+		defer lock.Close()
+	}
+	request, asked, refused := s.takeRequest(unit)
+	if request.ID != "" {
+		out.Start(request.ID)
+	}
+	switch {
+	case broken != "":
+		return fail(broken)
+	case refused != nil:
+		return fail("bad_request")
+	case !asked:
+		out.Done(nil)
+	default:
+		lock.Close() // a check changes nothing, and can take a minute
+		out.Done(s.check(context.Background(), l, e))
+	}
+	return 0
+}
+
+// repair takes the lock, reads the list and the state, and puts back what a change that was cut off replaced. The lock
+// is the caller's to close. broken says what is wrong.
+func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken string) {
+	l, err := s.readList(name)
+	if err != nil {
+		return l, nil, nil, "bad_list"
+	}
+	records, err := s.openOwn(l.stateFolder(), true)
+	if err != nil {
+		return l, nil, nil, "bad_state"
+	}
+	defer records.Close()
+	if lock, err = deploy.Lock(records, s.patience); errors.Is(err, deploy.ErrLocked) {
+		return l, nil, nil, "locked"
+	} else if err != nil {
+		return l, nil, nil, "bad_state"
+	}
+	// Whoever had the lock may have been the command, with another list.
+	environment := l.Environment
+	if l, err = s.readList(name); err != nil || l.Environment != environment {
+		return l, nil, lock, "bad_list"
+	}
+	if e, err = s.openEnvironment(l); err != nil {
+		return l, nil, lock, "bad_state"
+	}
+	if e.Restore() != nil {
+		return l, nil, lock, "not_repaired"
+	}
+	return l, e, lock, ""
+}
+
+func (s server) takeRequest(unit string) (deploy.Request, bool, error) {
+	folder, err := s.openOwn(RequestFolder(unit), false)
+	if err != nil {
+		return deploy.Request{}, false, err
+	}
+	defer folder.Close()
+	return deploy.Take(folder)
+}
+
+// openOwn opens a folder on the way to which only root can write; with whole, in the folder too.
+func (s server) openOwn(path string, whole bool) (*os.Root, error) {
+	if err := s.parents(path); err != nil {
+		return nil, err
+	}
+	if info, err := os.Lstat(s.at(path)); err != nil || !info.IsDir() || whole && !s.rootOnly(path) {
+		return nil, fmt.Errorf("%s is not there, is a link, or somebody other than root can write there", path)
+	}
+	return os.OpenRoot(s.at(path))
+}
+
+func (s server) openEnvironment(l List) (*deploy.Environment, error) {
+	raw, err := s.readOwn(l.stateFolder() + "/" + deploy.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	state, err := deploy.ParseState(raw)
+	if err != nil {
+		return nil, err
+	}
+	records, err := s.openOwn(l.stateFolder(), true)
+	if err != nil {
+		return nil, err
+	}
+	folder, err := s.openOwn(l.folder(), true)
+	if err != nil {
+		return nil, errors.Join(err, records.Close())
+	}
+	return &deploy.Environment{Folder: folder, Records: records, UID: s.uid, State: state}, nil
+}
+
+// check says what runs, what the administrator's list says that is not so any more, and whom the code of this
+// environment can reach. It changes nothing.
+func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy.Result {
+	r := deploy.Result{"result": {"checked"}, "environment": {strconv.FormatInt(l.Environment, 10)}, "environment_kind": {l.Kind}, "service": {l.Service}, "release": {""}}
+	if e.State.Current != nil {
+		r["release"][0] = e.State.Current.Name
+	}
+	now := l
+	shared, err := s.judge(ctx, &now)
+	if err == nil {
+		if wrong := e.CheckLink(); wrong != nil {
+			err = fmt.Errorf("%s/current: %w. Find out who changed it before the next deploy", l.folder(), wrong)
+		}
+	}
+	if err != nil {
+		r["result"][0], r["reason"] = "refused", []string{plain(err.Error())}
+		return r
+	}
+	if changed := l.changedTo(now); len(changed) > 0 {
+		r["changed"] = changed
+	}
+	for _, other := range shared {
+		r["shared"] = append(r["shared"], plain(other.what))
+		r["shared_text"] = append(r["shared_text"], plain(other.text))
+	}
+	return r
+}
+
+// changedTo names the fields of the list that the server itself answers, and answers differently now: the
+// administrator said yes to something else.
+func (l List) changedTo(now List) (fields []string) {
+	for _, f := range []struct {
+		name string
+		same bool
+	}{
+		{"user", l.User == now.User}, {"odoo_conf", l.Conf == now.Conf}, {"databases", slices.Equal(l.Databases, now.Databases)},
+		{"role", l.Role == now.Role}, {"database_server", l.Socket == now.Socket}, {"database_port", l.Port == now.Port}, {"backup_folder", l.Backups == now.Backups},
+	} {
+		if !f.same {
+			fields = append(fields, f.name)
+		}
+	}
+	return fields
+}

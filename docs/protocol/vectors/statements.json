@@ -21,6 +21,10 @@
     "environment": 41,
     "environment_kind": "production",
     "service": "systemd:odoo-17.service",
+    "databases": [
+      "acme",
+      "acme_test"
+    ],
     "separate": true,
     "accepts_rules": false,
     "accepts_enterprise": false,
@@ -325,6 +329,28 @@
       "signature": "zTqcG1w4/2H8clhIeWAASPIVLZ1JFTmawvEJBaz/UY1FzRj8rzjLuSF4YN/CMSlc/uAyPv1rYKOeL/2jybG/Bw==",
       "well_formed": true,
       "error": "wrong_environment"
+    },
+    {
+      "id": "a-database-that-is-not-on-the-list",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\",\"other_client\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "iWR3e3zIYOO71UVAzP/OAuypgoa2YGENSayFiTxgL2/5EYdb8oEVO+tX8Rg+9R3JAsf0vQ6w0/uAC2DjwjCtDw==",
+      "well_formed": true,
+      "error": "wrong_database"
+    },
+    {
+      "id": "the-database-is-off-the-list",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "databases": [
+          "acme_test"
+        ]
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "z9gf+H0djdIjkvRMDcIHiHN/j2NXPNa7W/aH+I6jGFCbyZfP5itpkkiaBo/q5KBQPT3ru7Tja/CVXTAkevlYBQ==",
+      "well_formed": true,
+      "error": "wrong_database"
     },
     {
       "id": "says-staging-on-a-production",

@@ -58,7 +58,7 @@ func newWorld(t *testing.T) *world {
 		users: map[string]string{"odoo": "4041 odoo", "other": "4042 other", "postgres": strconv.Itoa(os.Getuid()) + " postgres", "root": "0 root",
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
-	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }}
+	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
 	os.MkdirAll(root+"/run/postgresql", 0o755)
@@ -648,12 +648,12 @@ func TestDeployWhatIsWritten(t *testing.T) {
 			t.Errorf("%s: %v %v", path, info, err)
 		}
 	}
-	if got := w.read(state41); got != `{"current":null,"last_number":0,"version":1}`+"\n" {
+	if got := w.read(state41); got != `{"change":null,"current":null,"last_number":0,"version":1}`+"\n" {
 		t.Errorf("state: %s", got)
 	}
 	unit := w.read(unit41)
 	for _, line := range []string{"Description=SHISO deploy to odoo-17.service: environment 41", "ExecStart=/usr/local/bin/shiso-agent job run deploy --name acme-prod",
-		"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41", "ProtectSystem=strict", "IPAddressDeny=any", "IPAddressAllow=localhost", "WantedBy=multi-user.target", "After=postgresql.service docker.service"} {
+		"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41 /var/lib/shiso-jobs/shiso-job-deploy-acme-prod", "ProtectSystem=strict", "IPAddressDeny=any", "RestrictAddressFamilies=AF_UNIX", "WantedBy=multi-user.target", "After=postgresql.service docker.service"} {
 		if !strings.Contains(unit, "\n"+line+"\n") {
 			t.Errorf("the unit does not say %s", line)
 		}
@@ -669,6 +669,11 @@ func TestDeployWhatIsWritten(t *testing.T) {
 	}
 }
 
+// recordOf is the record of a release, as the state repeats it.
+func recordOf(name string) string {
+	return `{"version":1,"name":"` + name + `","commit":"` + strings.Repeat("a", 40) + `","content_number":"` + strings.Repeat("0", 64) + `","python_number":null,"packages":[],"enterprise":null}`
+}
+
 // The number of the last order outlives a run of the command, but not the key.
 func TestDeployTheLastNumber(t *testing.T) {
 	const now = "1800000000000"
@@ -678,7 +683,7 @@ func TestDeployTheLastNumber(t *testing.T) {
 		return string(s["last_number"])
 	}
 	put := func(w *world, n string) {
-		os.WriteFile(w.s.at(state41), []byte(`{"current":null,"later":7,"last_number":`+n+`,"version":1}`), 0o600)
+		os.WriteFile(w.s.at(state41), []byte(`{"change":null,"current":`+recordOf("r2")+`,"last_number":`+n+`,"version":1}`+"\n"), 0o600)
 	}
 	two := append(argsOf(), "--approval-key", signerB)
 	for name, c := range map[string]struct {
@@ -702,7 +707,7 @@ func TestDeployTheLastNumber(t *testing.T) {
 		if got := number(w); got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
-		if !strings.Contains(w.read(state41), `"later":7`) {
+		if !strings.Contains(w.read(state41), `"current":`+recordOf("r2")+``) {
 			t.Errorf("%s: the job's own facts are gone: %s", name, w.read(state41))
 		}
 	}
@@ -744,7 +749,7 @@ func (d *during) Read(b []byte) (int, error) {
 func TestDeployWhileTheQuestionWaits(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
-	const later = `{"current":{"name":"r2"},"last_number":9,"version":1}`
+	later := `{"change":null,"current":` + recordOf("r2") + `,"last_number":9,"version":1}` + "\n"
 	answer := func(act func()) error {
 		return w.s.allowDeploy(context.Background(), argsOf("--submodule", "git@git.example.com:a/b"), "shiso-agent", &during{act, strings.NewReader("yes\n")}, &bytes.Buffer{})
 	}

@@ -2,7 +2,7 @@
 
 For the administrator of the server on which Odoo runs. SHISO can change nothing there before you ran this command, and it cannot run or change the command itself.
 
-State of this version: the command prepares a server and the server checks what you allowed. The deploy itself comes with a later version. Odoo as a service of systemd is supported, Docker is not yet.
+State of this version: the command prepares a server, and SHISO can ask it to check again what you allowed. The deploy itself comes with a later version. Odoo as a service of systemd is supported, Docker is not yet.
 
 ## The command
 
@@ -40,7 +40,7 @@ While a deploy runs, or an unfinished one has Odoo closed, neither command chang
 |---|---|
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. Odoo is not restarted |
-| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended |
+| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders, and uses no network |
 | `/opt/shiso/envs/<environment>/` | The releases |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
 | `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. No other file of the code can be read |
@@ -52,6 +52,8 @@ An Odoo that is as good as root. Whoever can deploy code there would have the se
 A command with full rights (`+`, `!` or `!!` before a command of the service), and a service that sets `PYTHONPATH` itself.
 
 An `odoo.conf` that is a link or lies in a folder of the system.
+
+An `odoo.conf` that Odoo could read in another way than SHISO. Write each option of `[options]` once, as `name = value`, from the start of the line. The command names the line.
 
 An Odoo whose start line does not say its settings. `ExecStart` must have `-c /full/path/odoo.conf`, without a variable, and the running Odoo must use that file and the same database options. The database and its role are read from there only: a service with `PGUSER`, `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is refused. Use `db_user`, `db_host`, `db_port` and `db_name` in `odoo.conf`.
 

@@ -17,10 +17,12 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 )
 
@@ -29,6 +31,9 @@ const (
 	stateDir = "/var/lib/shiso-deploy" // one folder per environment: what changes with every run
 	envDir   = "/opt/shiso/envs"       // one folder per environment: its releases
 	maxSmall = 1 << 20                 // of a file that this program reads whole
+	keptMax  = 4 * maxSmall            // of all command lines, or variables, of the processes of one service
+
+	readLimit = 3 * time.Second // for one small file
 )
 
 // List is what the server's administrator said yes to for one environment. Every field is always written, so
@@ -209,31 +214,66 @@ func (s server) readOwn(path string) ([]byte, error) {
 	return raw, nil
 }
 
-// readSmall reads a file that others may have made: a pipe or a device in its place never makes root wait, and what
-// is too large is an error. It answers with what the opened file is.
+// readSmall reads a file that others may have made or named: a pipe, a device or a disk that does not answer never
+// makes root wait, and what is too large is an error. It answers with what the opened file is.
 func (s server) readSmall(path string, flags int) ([]byte, *syscall.Stat_t, error) {
-	fd, err := unix.Open(s.at(path), unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOCTTY|unix.O_CLOEXEC|flags, 0)
+	var st syscall.Stat_t
+	raw, err := within(readLimit, func() (b []byte, err error) { b, st, err = readPlain(s.at(path), path, flags); return b, err })
+	if errors.Is(err, errNoAnswer) {
+		return nil, nil, fmt.Errorf("%s: %w", path, err) // the read left behind may still write st
+	}
 	if err != nil {
-		return nil, nil, &fs.PathError{Op: "open", Path: path, Err: err}
+		return nil, nil, err
+	}
+	return raw, &st, nil
+}
+
+// readPlain opens nothing but a plain file: opening a device can already do something to the server.
+func readPlain(at, path string, flags int) (raw []byte, st syscall.Stat_t, err error) {
+	failed := func(err error) error { return &fs.PathError{Op: "open", Path: path, Err: err} }
+	seen, err := unix.Open(at, unix.O_PATH|unix.O_CLOEXEC|flags, 0) // finds it without opening it
+	if err != nil {
+		return nil, st, failed(err)
+	}
+	defer unix.Close(seen)
+	if err := syscall.Fstat(seen, &st); err != nil {
+		return nil, st, failed(err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG {
+		return nil, st, fmt.Errorf("%s is not a file", path)
+	}
+	fd, err := unix.Open("/proc/self/fd/"+strconv.Itoa(seen), unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, st, failed(err)
 	}
 	f := os.NewFile(uintptr(fd), path)
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, nil, err
+	raw, err = io.ReadAll(io.LimitReader(f, maxSmall+1))
+	if err == nil && len(raw) > maxSmall {
+		err = fmt.Errorf("%s is too large", path)
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || !info.Mode().IsRegular() {
-		return nil, nil, fmt.Errorf("%s is not a file", path)
+	return raw, st, err
+}
+
+var errNoAnswer = errors.New("it does not answer")
+
+// within gives a read an end. Nothing stops one that hangs, so it is left behind for the end of this process.
+func within[T any](limit time.Duration, read func() (T, error)) (T, error) {
+	type answer struct {
+		value T
+		err   error
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, maxSmall+1))
-	if err != nil {
-		return nil, nil, err
+	done := make(chan answer, 1)
+	go func() {
+		value, err := read()
+		done <- answer{value, err}
+	}()
+	select {
+	case a := <-done:
+		return a.value, a.err
+	case <-time.After(limit):
+		return *new(T), errNoAnswer
 	}
-	if len(raw) > maxSmall {
-		return nil, nil, fmt.Errorf("%s is too large", path)
-	}
-	return raw, st, nil
 }
 
 // lists are the lists of all environments of this server. One that cannot be read is an error: nobody could
@@ -255,31 +295,27 @@ func (s server) lists() ([]List, error) {
 // number of the last order when a key is taken away. Whoever had that key can have used up every number, and the
 // clock is higher than that of any order signed so far. A number just above the clock is one of those: it stays.
 func (s server) state(l List, old *List) (string, error) {
-	path := l.stateFolder() + "/state.json"
+	path := l.stateFolder() + "/" + deploy.StateFile
 	raw, err := s.readOwn(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return `{"current":null,"last_number":0,"version":1}` + "\n", nil
+		return deploy.NoState().Text(), nil
 	}
 	if err != nil {
 		return "", err
 	}
-	var facts map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &facts); err != nil {
+	facts, err := deploy.ParseState(raw)
+	if err != nil {
 		return "", fmt.Errorf("%s cannot be read: %w", path, err)
 	}
-	last, err := strconv.ParseInt(string(facts["last_number"]), 10, 64)
-	if err != nil || last < 0 {
-		return "", fmt.Errorf("%s does not say the number of the last order", path)
-	}
+	last := facts.LastNumber
 	taken := old == nil
 	if old != nil {
 		taken = slices.ContainsFunc(old.Keys, func(k string) bool { return !slices.Contains(l.Keys, k) })
 	}
 	const hour = 60 * 60 * 1000
 	if now := s.now().UnixMilli(); taken && (last < now || last > now+hour) {
-		facts["last_number"] = json.RawMessage(strconv.FormatInt(now, 10))
-		b, err := json.Marshal(facts)
-		return string(b) + "\n", err
+		facts.LastNumber = now
+		return facts.Text(), nil
 	}
 	return string(raw), nil
 }

@@ -1016,7 +1016,7 @@ def task_type_vectors() -> dict:
     """The v1 task types and the noop.marker limits: the platform (fleet.agents.tasks,
     fleet.operations.actions) and the agent (agent/internal/taskrun) both test against this."""
     observe = ["host.facts", "discover.systemd", "discover.compose", "discover.odoo_files"]
-    observe += ["discover.edge", "core.backup.status"]
+    observe += ["discover.edge", "core.backup.status", "core.deploy.check"]
     mutate = ["core.service.restart", "core.service.start", "core.service.stop", "noop.marker"]
     mutate += ["core.backup.start", "core.backup.cancel"]
     return {
@@ -1092,6 +1092,7 @@ STATEMENT_SERVER = {
     "environment": 41,
     "environment_kind": "production",
     "service": "systemd:odoo-17.service",
+    "databases": ["acme", "acme_test"],
     "separate": True,
     "accepts_rules": False,
     "accepts_enterprise": False,
@@ -1206,6 +1207,9 @@ def statements_against_the_server() -> list[dict]:
         no("another-environment", "wrong_environment", {"environment": 42}),
         no("another-service", "wrong_environment", {"service": "systemd:odoo-prod.service"}),
         no("container-of-that-name", "wrong_environment", {"service": "docker:odoo-17.service"}),
+        no("a-database-that-is-not-on-the-list", "wrong_database",
+           {"deploy.databases": ["acme", "other_client"]}),
+        no("the-database-is-off-the-list", "wrong_database", server={"databases": ["acme_test"]}),
         no("says-staging-on-a-production", "wrong_kind", {**staging, **person}),
         no("says-staging-on-a-production-with-code", "wrong_kind", staging),
         no("says-production-on-a-staging", "wrong_kind", server=staging),

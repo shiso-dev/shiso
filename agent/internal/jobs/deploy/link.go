@@ -1,0 +1,223 @@
+package deploy
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"slices"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/release"
+	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
+)
+
+const (
+	linkName = "current"
+	halfLink = linkName + ".new"
+)
+
+var (
+	ErrUnfinished  = &release.Refusal{Code: "unfinished", Msg: "an earlier change is not finished"}
+	ErrNoChange    = &release.Refusal{Code: "no_change", Msg: "there is no change to finish"}
+	ErrNotAccepted = &release.Refusal{Code: "not_accepted", Msg: "this is not the order that was accepted last"}
+	ErrLinkChanged = &release.Refusal{Code: "link_changed", Msg: "somebody other than SHISO changed the link " + linkName}
+)
+
+// Environment is one environment on the disk. Only root can write in both folders, and one process at a time works
+// with them.
+//
+// A change is Accept, then Apply, then what the caller does with the new release, then Finish. Until Finish has written the state,
+// Restore puts everything back; after it, all is new. A start of the job calls Restore first, so a change that was cut
+// off anywhere ends as all old or all new.
+type Environment struct {
+	Folder  *os.Root // /opt/shiso/envs/<id>: the releases and the link
+	Records *os.Root // /var/lib/shiso-deploy/<id>: the state
+	UID     int      // root; who owns every release
+	State   State    // as it was read from Records
+
+	step  func()                  // the tests end the process here
+	write func(text string) error // the tests fill the disk here; nil: writeState
+	sync  func() error            // the tests look here at what comes first; nil: syncfs
+}
+
+func (e *Environment) at() {
+	if e.step != nil {
+		e.step()
+	}
+}
+
+func (e *Environment) save(s State) error {
+	write := e.write
+	if write == nil {
+		write = e.writeState
+	}
+	return written(write(s.Text()))
+}
+
+func target(r *releases.Record) string {
+	if r == nil {
+		return ""
+	}
+	return "releases/" + r.Name
+}
+
+// pointsAt says whether the link leads to this release; for nil, whether there is none.
+func (e *Environment) pointsAt(r *releases.Record) bool {
+	now, err := e.Folder.Readlink(linkName)
+	if r == nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	return err == nil && now == target(r)
+}
+
+// CheckLink is an error when the link is not as the last deploy left it, or its release is not there any more.
+func (e *Environment) CheckLink() error {
+	if !e.pointsAt(e.State.Current) {
+		return ErrLinkChanged
+	}
+	if e.State.Current == nil {
+		return nil
+	}
+	_, err := releases.Find(e.Folder, e.State.Current.Name, e.UID)
+	return err
+}
+
+// Accept uses up a verified order before anything is done for it: from here on no order with its number or a lower one
+// counts, whatever becomes of this one.
+func (e *Environment) Accept(o statement.Statement) error {
+	if e.State.Change != nil {
+		return ErrUnfinished
+	}
+	if o.Number <= e.State.LastNumber {
+		return statement.ErrOldNumber
+	}
+	next := e.State
+	next.LastNumber = o.Number
+	e.at()
+	if err := e.save(next); err != nil {
+		return err
+	}
+	e.State = next
+	return nil
+}
+
+// named says whether the record of the release is the one that the order names. It becomes what runs here, and the next
+// order by rule is measured by it. The version text of Odoo can differ, because Odoo may have been renewed since the
+// release was placed; that the order names the Odoo that runs now, Verify has checked.
+func named(r releases.Record, d *statement.Deploy) bool {
+	return r.Commit == d.Release.Commit && r.ContentNumber == d.Release.ContentNumber && slices.Equal(r.Packages, d.Packages) &&
+		statement.SameEnterprise(r.Enterprise, d.Enterprise)
+}
+
+// onDisk makes the files of a release outlast a power cut, with one call instead of one for each file. It is done here
+// and not only where the release is placed, because here the link begins to lead to it.
+func (e *Environment) onDisk(name string) error {
+	if e.sync != nil {
+		return e.sync()
+	}
+	f, err := e.Folder.Open("releases/" + name) // it can be on another disk than the link
+	if err != nil {
+		return err
+	}
+	return errors.Join(unix.Syncfs(int(f.Fd())), f.Close())
+}
+
+// Apply lets the link lead to the finished release of the order that was accepted last. After an error everything is as
+// before, or the next start makes it so.
+func (e *Environment) Apply(o statement.Statement) error {
+	if e.State.Change != nil {
+		return ErrUnfinished
+	}
+	if o.Deploy == nil || o.Number != e.State.LastNumber {
+		return ErrNotAccepted
+	}
+	if !e.pointsAt(e.State.Current) {
+		return ErrLinkChanged
+	}
+	next, err := releases.Check(e.Folder, o.Deploy.Release.Name, e.UID)
+	if err != nil {
+		return err
+	}
+	if !named(next, o.Deploy) {
+		return errors.Join(releases.ErrBadRelease, errors.New("it is not the one that the order names"))
+	}
+	if err := e.onDisk(next.Name); err != nil {
+		return written(err)
+	}
+	e.State.Change = &Change{New: next, Phase: phaseLink}
+	e.at()
+	err = e.save(e.State)
+	if err == nil {
+		e.at()
+		err = written(e.point(&next))
+	}
+	if err != nil {
+		return errors.Join(err, e.Restore())
+	}
+	return nil
+}
+
+// Finish makes the new release the one that runs: from here on nothing goes back.
+func (e *Environment) Finish() error {
+	if e.State.Change == nil {
+		return ErrNoChange
+	}
+	if !e.pointsAt(&e.State.Change.New) {
+		return ErrLinkChanged
+	}
+	done := e.State
+	done.Current, done.Change = &e.State.Change.New, nil
+	e.at()
+	if err := e.save(done); err != nil {
+		return err
+	}
+	e.State = done
+	return nil
+}
+
+// Restore puts back what an unfinished change replaced. It needs nothing but the state: no order, no release that is
+// still whole, no Odoo. Without such a change it does nothing.
+func (e *Environment) Restore() error {
+	if e.State.Change == nil {
+		return nil
+	}
+	if err := written(e.point(e.State.Current)); err != nil {
+		return err
+	}
+	old := e.State
+	old.Change = nil
+	e.at()
+	if err := e.save(old); err != nil {
+		return err
+	}
+	e.State = old
+	return nil
+}
+
+// point moves the link in one step; for nil it takes the link away. The link is relative, so it is right inside a
+// container too, where the folder has another place.
+func (e *Environment) point(to *releases.Record) error {
+	if err := e.Folder.Remove(halfLink); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	switch {
+	case e.pointsAt(to):
+		// It can have been moved just before a power cut: synced below.
+	case to == nil:
+		if err := e.Folder.Remove(linkName); err != nil {
+			return err
+		}
+	default:
+		if err := e.Folder.Symlink(target(to), halfLink); err != nil {
+			return err
+		}
+		e.at()
+		if err := e.Folder.Rename(halfLink, linkName); err != nil {
+			return errors.Join(err, e.Folder.Remove(halfLink))
+		}
+	}
+	e.at()
+	return synced(e.Folder)
+}

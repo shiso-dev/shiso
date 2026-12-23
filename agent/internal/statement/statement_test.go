@@ -22,6 +22,7 @@ type vectorServer struct {
 	Environment       int64    `json:"environment"`
 	EnvironmentKind   string   `json:"environment_kind"`
 	Service           string   `json:"service"`
+	Databases         []string `json:"databases"`
 	Separate          bool     `json:"separate"`
 	AcceptsRules      bool     `json:"accepts_rules"`
 	AcceptsEnterprise bool     `json:"accepts_enterprise"`
@@ -91,7 +92,7 @@ func (f vectorFile) server(t *testing.T, changes json.RawMessage) Server {
 		Keys: strings.Join(keys, ","), AgentID: s.AgentID, MachineID: s.MachineID,
 		Environment: s.Environment, EnvironmentKind: s.EnvironmentKind, Service: s.Service,
 		Separate: s.Separate, AcceptsRules: s.AcceptsRules, AcceptsEnterprise: s.AcceptsEnterprise,
-		OdooVersion: s.OdooVersion, LastNumber: s.LastNumber, Current: s.Current,
+		Databases: s.Databases, OdooVersion: s.OdooVersion, LastNumber: s.LastNumber, Current: s.Current,
 	}
 }
 
@@ -240,6 +241,7 @@ func TestAForgottenFactRefuses(t *testing.T) {
 		"environment":  func(s *Server) { s.Environment = 0 },
 		"kind":         func(s *Server) { s.EnvironmentKind = "" },
 		"service":      func(s *Server) { s.Service = "" },
+		"databases":    func(s *Server) { s.Databases = nil },
 		"separate":     func(s *Server) { s.Separate = false },
 		"rules":        func(s *Server) { s.AcceptsRules = false },
 		"current":      func(s *Server) { s.Current = nil },

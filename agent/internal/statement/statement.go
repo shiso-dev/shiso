@@ -39,6 +39,7 @@ var (
 	ErrBadStatement     = &release.Refusal{Code: "bad_statement", Msg: "the order is not valid"}
 	ErrWrongServer      = &release.Refusal{Code: "wrong_server", Msg: "the order is for another server or agent"}
 	ErrWrongEnvironment = &release.Refusal{Code: "wrong_environment", Msg: "the order is for another environment or service"}
+	ErrWrongDatabase    = &release.Refusal{Code: "wrong_database", Msg: "the order names a database that this server does not let SHISO change: run the command again"}
 	ErrWrongKind        = &release.Refusal{Code: "wrong_kind", Msg: "the kind of the environment has changed: run the command again"}
 	ErrExpired          = &release.Refusal{Code: "expired", Msg: "the order has expired: if it is new, compare the clocks"}
 	ErrTooFarAhead      = &release.Refusal{Code: "too_far_ahead", Msg: "the order ends too far in the future: compare the clocks"}
@@ -60,7 +61,8 @@ type Server struct {
 	MachineID       string
 	Environment     int64
 	EnvironmentKind string
-	Service         string // "systemd:<unit>" or "docker:<container>"
+	Service         string   // "systemd:<unit>" or "docker:<container>"
+	Databases       []string // those of this environment; an order names no other
 	// Separate: this service's system user and database login reach no other environment.
 	Separate          bool
 	AcceptsRules      bool
@@ -274,21 +276,14 @@ func deployForm(s Statement) error {
 		return refuse("deploy")
 	}
 	d := *s.Deploy
-	files := make([]string, 0, len(d.Packages))
-	hashes := true
-	for _, p := range d.Packages {
-		files = append(files, p.File)
-		hashes = hashes && sha256Re.MatchString(p.SHA256)
-	}
 	return first([]check{
 		{"deploy.direction", slices.Contains([]string{"deploy", "go_back", "keep"}, d.Direction)},
-		{"deploy.release.name", releaseRe.MatchString(d.Release.Name)},
+		{"deploy.release.name", ValidName(d.Release.Name)},
 		{"deploy.release.commit", commitRe.MatchString(d.Release.Commit)},
-		{"deploy.release.content_number", sha256Re.MatchString(d.Release.ContentNumber)},
+		{"deploy.release.content_number", ValidNumber(d.Release.ContentNumber)},
 		{"deploy.release.replaces", d.Release.Replaces == nil || releaseRe.MatchString(*d.Release.Replaces)},
-		{"deploy.enterprise", d.Enterprise == nil || (commitRe.MatchString(d.Enterprise.Commit) &&
-			sha256Re.MatchString(d.Enterprise.ContentNumber) && versionRe.MatchString(d.Enterprise.OdooVersion))},
-		{"deploy.packages", d.Packages != nil && names(files, packageRe) && hashes},
+		{"deploy.enterprise", validEnterprise(d.Enterprise)},
+		{"deploy.packages", validPackages(d.Packages)},
 		// "all" is not a module: Odoo reads it as every module there is
 		{"deploy.modules", d.Modules != nil && names(d.Modules, moduleRe) && !slices.Contains(d.Modules, "all")},
 		{"deploy.databases", d.Databases != nil && names(d.Databases, databaseRe) && (len(d.Databases) > 0 || len(d.Modules) == 0)},
@@ -296,6 +291,32 @@ func deployForm(s Statement) error {
 			folders(d.AddonsPath.Before) && folders(d.AddonsPath.After) && sha256Re.MatchString(d.AddonsPath.FileSHA256))},
 		{"deploy.backup", d.Backup == nil || (backupRe.MatchString(d.Backup.ID) && sha256Re.MatchString(d.Backup.ManifestSHA256))},
 	})
+}
+
+// ValidName: the name of a release, and never a way to another folder.
+func ValidName(name string) bool { return releaseRe.MatchString(name) }
+
+// ValidNumber: a content number.
+func ValidNumber(number string) bool { return sha256Re.MatchString(number) }
+
+// ValidRelease says whether a server's own record of a release has the values that an order can name.
+func ValidRelease(name, commit, number string, packages []Package, enterprise *Enterprise) bool {
+	return ValidName(name) && commitRe.MatchString(commit) && ValidNumber(number) && validPackages(packages) && validEnterprise(enterprise)
+}
+
+func validPackages(packages []Package) bool {
+	files := make([]string, 0, len(packages))
+	for _, p := range packages {
+		if !sha256Re.MatchString(p.SHA256) {
+			return false
+		}
+		files = append(files, p.File)
+	}
+	return packages != nil && names(files, packageRe)
+}
+
+func validEnterprise(e *Enterprise) bool {
+	return e == nil || commitRe.MatchString(e.Commit) && sha256Re.MatchString(e.ContentNumber) && versionRe.MatchString(e.OdooVersion)
 }
 
 // folders: a comma would make two of one, because odoo.conf separates them with it.
@@ -342,6 +363,8 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 func deployFacts(s Statement, server Server) error {
 	d := s.Deploy
 	switch {
+	case slices.ContainsFunc(d.Databases, func(name string) bool { return !slices.Contains(server.Databases, name) }):
+		return ErrWrongDatabase
 	case !replaces(d.Release.Replaces, server.Current):
 		return ErrWrongRelease
 	case s.Authority == byRule && !ruleMay(d, server.Current):
@@ -365,12 +388,12 @@ func replaces(name *string, current *Current) bool {
 // and so does odoo.conf; everything else is for a person.
 func ruleMay(d *Deploy, current *Current) bool {
 	return current != nil && d.Direction == "deploy" && d.AddonsPath == nil &&
-		slices.Equal(d.Packages, current.Packages) && sameEnterprise(d.Enterprise, current.Enterprise)
+		slices.Equal(d.Packages, current.Packages) && SameEnterprise(d.Enterprise, current.Enterprise)
 }
 
-// sameEnterprise leaves out the version text of Odoo: an administrator may have renewed Odoo since,
+// SameEnterprise leaves out the version text of Odoo: an administrator may have renewed Odoo since,
 // and a push keeps the Enterprise that is there.
-func sameEnterprise(a, b *Enterprise) bool {
+func SameEnterprise(a, b *Enterprise) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}

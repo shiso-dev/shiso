@@ -157,8 +157,13 @@ SystemCallFilter=@system-service
 `))
 
 // IsBackupUnit: the exact name of a backup job's unit.
-func IsBackupUnit(unit string) bool {
-	name, ok := strings.CutPrefix(unit, "shiso-job-backup-")
+func IsBackupUnit(unit string) bool { return isUnitOf("backup", unit) }
+
+// IsDeployUnit: the exact name of a deploy job's unit.
+func IsDeployUnit(unit string) bool { return isUnitOf("deploy", unit) }
+
+func isUnitOf(kind, unit string) bool {
+	name, ok := strings.CutPrefix(unit, "shiso-job-"+kind+"-")
 	name, ends := strings.CutSuffix(name, ".service")
 	return ok && ends && jobName.MatchString(name)
 }

@@ -6,10 +6,24 @@ package jobs_test
 // real helper.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"math/rand/v2"
 	"os"
+	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/release"
+	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 const (
@@ -211,6 +225,303 @@ func TestServer2Allow(t *testing.T) {
 		t.Error("the request folder is not as it should be")
 	}
 	sh(t, "rm -f /var/lib/shiso-jobs/shiso-job-deploy-acme/x")
+}
+
+func checkDeploy(t *testing.T) map[string]any {
+	return task(t, "core.deploy.check", "host:1", map[string]any{"unit": deployUnit})
+}
+
+// The agent asks, the job looks at the rules inside its own sandbox: every program and file the rules need.
+func TestServer2BCheck(t *testing.T) {
+	before := sh(t, "find /opt/shiso /var/lib/shiso-deploy /etc -printf '%p %m %u %T@\\n' | sort | sha256sum")
+	out := checkDeploy(t)
+	if out["result"] != "checked" || out["service"] != "systemd:odoo-17.service" || out["environment"] != "41" || out["release"] != "" || fmt.Sprint(out["shared"], out["changed"]) != "[] []" {
+		t.Fatalf("%v", out)
+	}
+	if after := sh(t, "find /opt/shiso /var/lib/shiso-deploy /etc -printf '%p %m %u %T@\\n' | sort | sha256sum"); after != before {
+		t.Error("the check changed something")
+	}
+	sh(t, "printf '[Service]\\nUser=odoo\\nExecStart=/bin/true\\n' >/etc/systemd/system/odoo-dev.service; systemctl daemon-reload")
+	if out := checkDeploy(t); fmt.Sprint(out["shared"]) != "[service:odoo-dev.service]" {
+		t.Errorf("a second service of the user: %v", out)
+	}
+	sh(t, "rm /etc/systemd/system/odoo-dev.service; systemctl daemon-reload; usermod -aG disk odoo")
+	if out := checkDeploy(t); out["result"] != "refused" || !strings.Contains(fmt.Sprint(out["reason"]), "disk") {
+		t.Errorf("as good as root: %v", out)
+	}
+	sh(t, "gpasswd -d odoo disk; mkdir -p /opt/shiso/envs/41/current")
+	if out := checkDeploy(t); out["result"] != "refused" {
+		t.Errorf("a folder in place of the link: %v", out)
+	}
+	sh(t, "rmdir /opt/shiso/envs/41/current")
+	if out := sh(t, "ls -A /var/lib/shiso-jobs/shiso-job-deploy-acme"); out != "" {
+		t.Errorf("left: %s", out)
+	}
+}
+
+// What the job could do if somebody took it over: write in its three folders, and talk to sockets of this server.
+func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
+	const dir = "/run/systemd/system/" + deployUnit + ".d"
+	os.MkdirAll(dir, 0o755)
+	t.Cleanup(func() { os.RemoveAll(dir); sh(t, "systemctl daemon-reload") })
+	address := sh(t, "hostname -I | cut -d' ' -f1")
+	try := func(script string) bool {
+		os.WriteFile("/usr/local/bin/tried", []byte("#!/bin/bash\n"+script+"\n"), 0o755)
+		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nType=oneshot\nRuntimeMaxSec=infinity\nExecStart=\nExecStart=/usr/local/bin/tried\n"), 0o644)
+		sh(t, "systemctl daemon-reload")
+		return exec.Command("systemctl", "start", deployUnit).Run() == nil
+	}
+	for _, can := range []string{"touch /opt/shiso/envs/41/x && rm /opt/shiso/envs/41/x", "touch /var/lib/shiso-deploy/41/x && rm /var/lib/shiso-deploy/41/x", "socat -V"} {
+		if !try(can) {
+			t.Errorf("it cannot: %s", can)
+		}
+	}
+	sh(t, "mkdir -p /opt/shiso/envs/42 /var/lib/shiso-deploy/42 /opt/shiso/envs/41/releases")
+	for _, cannot := range []string{"touch /etc/x", "touch /etc/odoo/odoo.conf", "echo x >>/etc/shiso-agent/jobs/deploy-acme.json", "touch /opt/shiso/envs/42/x", "touch /opt/shiso/envs/41/releases/x", "rmdir /opt/shiso/envs/41/releases", "touch /var/lib/shiso-deploy/42/x",
+		"touch /var/lib/odoo/x", "touch /usr/local/bin/x", "touch /etc/systemd/system/x.service", "mount -o remount,rw /etc", "chown odoo /var/lib/shiso-deploy/41", "mknod /opt/shiso/envs/41/d b 8 0",
+		"socat -u OPEN:/dev/null UNIX-CONNECT:/run/docker.sock", "timeout 3 bash -c '</dev/tcp/127.0.0.1/8099'", "timeout 3 bash -c '</dev/tcp/" + address + "/8099'"} {
+		if try(cannot) {
+			t.Errorf("it can: %s", cannot)
+		}
+	}
+	sh(t, "rmdir /opt/shiso/envs/42 /opt/shiso/envs/41/releases /var/lib/shiso-deploy/42; rm /usr/local/bin/tried; systemctl reset-failed "+deployUnit)
+}
+
+const envFolder, stateFolder = "/opt/shiso/envs/41", "/var/lib/shiso-deploy/41"
+
+// placed makes a finished release and returns its content number.
+func placed(t *testing.T, env, name string) string {
+	at := env + "/releases/" + name
+	os.MkdirAll(at+"/code", 0o755)
+	os.Mkdir(at+"/python", 0o755)
+	os.WriteFile(at+"/code/file", []byte(name), 0o644)
+	sum := sha256.Sum256([]byte(name))
+	n, err := statement.ContentNumber([]statement.File{{Path: "file", Type: "file", SHA256: hex.EncodeToString(sum[:])}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := releases.Record{Version: 1, Name: name, Commit: strings.Repeat("a", 40), ContentNumber: n, Packages: []statement.Package{}}
+	if err := os.WriteFile(at+"/release.json", []byte(r.Text()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// changeTo does what a run does with an accepted order for a release that placed made.
+func changeTo(e *deploy.Environment, name, number string) error {
+	o := statement.Statement{Kind: "deploy", Number: e.State.LastNumber + 1, Deploy: &statement.Deploy{Direction: "deploy",
+		Release: statement.Release{Name: name, Commit: strings.Repeat("a", 40), ContentNumber: number}, Packages: []statement.Package{}}}
+	if err := e.Accept(o); err != nil {
+		return err
+	}
+	return e.Apply(o)
+}
+
+func environment(t *testing.T, env, records string) *deploy.Environment {
+	t.Helper()
+	folder, err1 := os.OpenRoot(env)
+	state, err2 := os.OpenRoot(records)
+	raw, err3 := os.ReadFile(records + "/state.json")
+	st, err4 := deploy.ParseState(raw)
+	for _, err := range []error{err1, err2, err3, err4} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { folder.Close(); state.Close() })
+	return &deploy.Environment{Folder: folder, Records: state, State: st}
+}
+
+func TestServer2DKilledDuringAChange(t *testing.T) {
+	if name := os.Getenv("CHANGE_TO"); name != "" { // the child: it changes the link to and fro until it is killed
+		for i := 0; ; i++ {
+			e := environment(t, envFolder, stateFolder)
+			if err := changeTo(e, []string{"r1", "r2"}[i%2], placed(t, envFolder, []string{"r1", "r2"}[i%2])); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.Finish(); err != nil {
+				t.Fatal(err)
+			}
+			os.WriteFile("/run/changing", nil, 0o644)
+		}
+	}
+	none, _ := os.ReadFile(stateFolder + "/state.json")
+	t.Cleanup(func() {
+		os.Remove(envFolder + "/current")
+		os.RemoveAll(envFolder + "/releases")
+		os.WriteFile(stateFolder+"/state.json", none, 0o600)
+	})
+	unfinished, moved := 0, 0
+	for range 40 {
+		child := exec.Command("/proc/self/exe", "-test.run=^TestServer2DKilledDuringAChange$")
+		child.Env = append(os.Environ(), "CHANGE_TO=both")
+		os.Remove("/run/changing")
+		child.Start()
+		sh(t, "for i in $(seq 200); do [ -e /run/changing ] && exit; sleep 0.05; done; false")
+		time.Sleep(time.Duration(rand.IntN(20000)) * time.Microsecond)
+		child.Process.Kill()
+		child.Wait()
+		if e := environment(t, envFolder, stateFolder); e.State.Change != nil {
+			unfinished++
+			if link, _ := os.Readlink(envFolder + "/current"); link == "releases/"+e.State.Change.New.Name {
+				moved++
+			}
+		}
+		sh(t, "systemctl reset-failed "+deployUnit+"; systemctl start "+deployUnit+"; until [ \"$(systemctl is-active "+deployUnit+")\" != active ]; do sleep 0.05; done; ! systemctl is-failed "+deployUnit)
+		e := environment(t, envFolder, stateFolder)
+		link, _ := os.Readlink(envFolder + "/current")
+		if e.State.Change != nil || e.State.Current == nil && link != "" || e.State.Current != nil && link != "releases/"+e.State.Current.Name {
+			t.Fatalf("after the repair: %+v, link %q", e.State, link)
+		}
+	}
+	t.Logf("40 kills, %d with an unfinished change, %d of them after the link", unfinished, moved)
+	if unfinished == 0 {
+		t.Error("no kill came during a change")
+	}
+}
+
+// The unit has 512 MB. A large deploy fits in it, and somebody else's processes do not use it up.
+func TestServer2FTheMemoryOfTheDeployJob(t *testing.T) {
+	const files, size = 20000, 16 << 10
+	if number := os.Getenv("LARGE"); number != "" { // the child, inside the unit: what a run does
+		records, err := os.OpenRoot(stateFolder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lock, err := deploy.Lock(records, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Close()
+		e := environment(t, envFolder, stateFolder)
+		if err := changeTo(e, "large", number); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Finish(); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	none, _ := os.ReadFile(stateFolder + "/state.json")
+	const dir = "/run/systemd/system/" + deployUnit + ".d"
+	os.MkdirAll(dir, 0o755)
+	t.Cleanup(func() {
+		sh(t, "systemctl stop neighbour; rm -rf "+dir+" "+envFolder+"/current "+envFolder+"/releases "+stateFolder+"/peak /usr/local/bin/peak /usr/local/bin/neighbour; systemctl daemon-reload")
+		os.WriteFile(stateFolder+"/state.json", none, 0o600)
+	})
+	os.WriteFile("/usr/local/bin/peak", []byte("#!/bin/bash\ncd /sys/fs/cgroup$(sed s/0::// /proc/self/cgroup) && cat memory.max memory.peak >"+stateFolder+"/peak\n"), 0o755)
+	inUnit := func(text string) {
+		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nExecStopPost=/usr/local/bin/peak\n"+text), 0o644)
+		sh(t, "systemctl daemon-reload")
+	}
+	fits := func(what string) {
+		t.Helper()
+		var limit, peak int
+		text, _ := os.ReadFile(stateFolder + "/peak")
+		if _, err := fmt.Sscan(string(text), &limit, &peak); err != nil || limit != 512<<20 || peak >= limit {
+			t.Errorf("%s: memory %q, %v", what, text, err)
+		}
+		t.Logf("%s: at most %d MB of %d MB, with what the kernel keeps of the files", what, peak>>20, limit>>20)
+		os.Remove(stateFolder + "/peak")
+	}
+
+	at := envFolder + "/releases/large"
+	os.MkdirAll(at+"/python", 0o755)
+	body := make([]byte, size)
+	for i := range files {
+		if i%200 == 0 {
+			os.MkdirAll(fmt.Sprintf("%s/code/%d", at, i/200), 0o755)
+		}
+		copy(body, fmt.Sprint(i))
+		if err := os.WriteFile(fmt.Sprintf("%s/code/%d/%d.py", at, i/200, i), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, err := os.OpenRoot(at + "/code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer code.Close()
+	list, err := releases.Read(code, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := statement.ContentNumber(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := releases.Record{Version: 1, Name: "large", Commit: strings.Repeat("a", 40), ContentNumber: number, Packages: []statement.Package{}}
+	os.WriteFile(at+"/release.json", []byte(r.Text()), 0o600)
+	// As after a start of the server: nothing of it is in memory, so the unit pays for what it reads.
+	sh(t, "sync -f "+at)
+	for _, file := range list {
+		f, err := code.Open(file.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(unix.Fadvise(int(f.Fd()), 0, 0, unix.FADV_DONTNEED), f.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inUnit("Type=oneshot\nRuntimeMaxSec=infinity\nEnvironment=LARGE=" + number + "\nExecStart=\nExecStart=/usr/local/bin/host.test -test.v -test.run=^TestServer2FTheMemoryOfTheDeployJob$\n")
+	if out, err := try("systemctl", "start", deployUnit); err != nil {
+		t.Fatal(out, sh(t, "journalctl -o cat -n 30 -u "+deployUnit))
+	}
+	if link, _ := os.Readlink(envFolder + "/current"); link != "releases/large" {
+		t.Errorf("the link is %q", link)
+	}
+	fits(fmt.Sprintf("a release of %d files, %d MB", files, files*size>>20))
+
+	// 600 processes of another user with one command line of 840 KB: 500 MB, if all of it were kept.
+	os.WriteFile("/usr/local/bin/neighbour", []byte("#!/bin/bash\nif [ $# = 0 ]; then a=$(head -c 120000 /dev/zero | tr '\\0' a); exec \"$0\" $a $a $a $a $a $a $a; fi\n"+
+		"for i in $(seq 600); do (sleep 600; :) & done; wait\n"), 0o755)
+	sh(t, "systemd-run -q --unit=neighbour -p User=nobody /usr/local/bin/neighbour; for i in $(seq 100); do [ $(pgrep -cu nobody neighbour) -gt 600 ] && exit; sleep 0.3; done; pgrep -cu nobody neighbour; false")
+	inUnit("")
+	if out := checkDeploy(t); out["result"] != "checked" || fmt.Sprint(out["shared"]) != "[service:neighbour.service]" || !strings.Contains(fmt.Sprint(out["shared_text"]), "more than") {
+		t.Errorf("%.600v", out)
+	}
+	sh(t, "until [ \"$(systemctl is-active "+deployUnit+")\" != active ] && [ -s "+stateFolder+"/peak ]; do sleep 0.1; done")
+	fits("a check beside them")
+}
+
+func TestServer2EAFullDisk(t *testing.T) {
+	const small = "/mnt/small"
+	os.MkdirAll(small, 0o755)
+	sh(t, "mount -t tmpfs -o size=256k,mode=755 tmpfs "+small+" && mkdir "+small+"/env "+small+"/state")
+	t.Cleanup(func() { sh(t, "umount "+small) })
+	os.WriteFile(small+"/state/state.json", []byte(deploy.NoState().Text()), 0o600)
+	first, second := placed(t, small+"/env", "r1"), placed(t, small+"/env", "r2")
+	e := environment(t, small+"/env", small+"/state")
+	if err := changeTo(e, "r1", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Finish(); err != nil {
+		t.Fatal(err)
+	}
+	fill := func() { exec.Command("dd", "if=/dev/zero", "of="+small+"/full", "bs=4k").Run() }
+	now := func() string {
+		link, _ := os.Readlink(small + "/env/current")
+		text, _ := os.ReadFile(small + "/state/state.json")
+		return link + " " + regexp.MustCompile(`"last_number":[0-9]+`).ReplaceAllString(string(text), "") // used up by a change that failed too
+	}
+	old := now()
+	fill()
+	if err := changeTo(environment(t, small+"/env", small+"/state"), "r2", second); release.CodeOf(err) != "disk_full" || now() != old {
+		t.Errorf("full before the change: %v, %s", err, now())
+	}
+	os.Remove(small + "/full")
+	e = environment(t, small+"/env", small+"/state")
+	if err := changeTo(e, "r2", second); err != nil {
+		t.Fatal(err)
+	}
+	fill()
+	if err := e.Finish(); release.CodeOf(err) != "disk_full" {
+		t.Errorf("full before the end: %v", err)
+	}
+	os.Remove(small + "/full")
+	if err := environment(t, small+"/env", small+"/state").Restore(); err != nil || now() != old {
+		t.Errorf("repaired: %v, %s", err, now())
+	}
 }
 
 func TestServer3AClosedOdooStaysDown(t *testing.T) {

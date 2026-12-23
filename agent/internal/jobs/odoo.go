@@ -90,7 +90,7 @@ func readSettings(argv []string, conf []byte, user, defaultData string) (odooSet
 	if p := get("db_port", "", "--db_port"); p != "" {
 		n, err := strconv.Atoi(p)
 		if err != nil {
-			return s, fmt.Errorf("db_port %q is not a number", p)
+			return s, fmt.Errorf("db_port %q is not a number", short(p))
 		}
 		s.Port = n
 	}

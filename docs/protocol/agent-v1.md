@@ -662,6 +662,24 @@ The `resource` of `start` and `cancel` is that of the Odoo service, `service:<ho
 
 So `done` does not say that the dump loads or can be restored. Only the full check can, which loads it. The value of a sequence is the one it had when the dump read it. On PostgreSQL 17 and older, a sequence that is swapped for another one, restarted and put back while the dump runs is not noticed: the dump can have the other one's value. A script that gives rights to a schema or to all sequences more often than one dump takes makes every attempt end as `table_changed`; no new backup is made, and the older one stays.
 
+### E.9 `core.deploy.check` (observation, `type_version` 1)
+
+The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what runs there and whom its code can reach. The server's administrator installs and allows it with `shiso-agent job allow deploy`. The one argument is `unit`; the timeout is 90 s. The job changes nothing for it.
+
+| `result` | Means | Other fields |
+|---|---|---|
+| `checked` | The rules of `job allow deploy` were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing |
+| `refused` | No deploy is possible: this service could take over the server, a service that belongs to the same environment (`--also`) is an Odoo or does not run, or something cannot be found out | the same, but for the lists, and `reason`, a text |
+| `busy` | The job does something else, or another check is under way; nothing was asked | none |
+
+- `changed` names what the server answers differently since the administrator said yes: `user`, `odoo_conf`, `databases`, `role`, `database_server`, `database_port`, `backup_folder`.
+- While `changed` names the database server or its port, PostgreSQL is not asked: only the administrator can say yes to another one. `shared` then has `unknown`.
+- `shared` has one entry for each thing of another environment that this code can reach: `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
+- Every other end is a failed task, with the job's word for it: `bad_list`, `bad_state` (a file of the server is missing or changed), `bad_request`, `not_repaired` (an unfinished change could not be put back), `locked` (the command of the administrator, or another job of this environment, was at work for longer than 10 seconds), `too_large`.
+- An agent that does not know this type rejects it (`unsupported_type`), so an older one never answers "done".
+
+**Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is `{"id":"<32 hex digits>","request":"check","version":1}`, letter for letter; the job deletes whatever lies under that name before it judges it, and takes no other request. Its answer is in the journal: `started` with the `id`, then one numbered `part` for each value or piece of a long value, then `done` with the number of parts. No line is longer than 2,048 bytes. A missing, repeated or unknown line makes the whole answer invalid, never shorter.
+
 ### E.7 Log reads (decision 0170)
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.

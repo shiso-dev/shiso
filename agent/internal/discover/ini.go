@@ -1,8 +1,11 @@
 package discover
 
 import (
+	"fmt"
+	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // odooFields is D1's allow-list for odoo.conf, plus list_db (F2 expects it; it carries no secret) and
@@ -38,6 +41,42 @@ func ParseOptions(data []byte) map[string]string {
 		}
 	}
 	return opts
+}
+
+var (
+	sectionLine = regexp.MustCompile(`^\[[^\]]+\]$`)
+	optionLine  = regexp.MustCompile(`^[A-Za-z0-9_.-]+[ \t]*=`)
+)
+
+// CheckOptions is an error when ParseOptions can leave out, or take for something else, what Odoo reads in [options]:
+// a colon in place of the sign, options that are all indented, an option that comes twice. It names the line and not
+// what stands there, which can be a password.
+func CheckOptions(data []byte) error {
+	in, value, sections, seen := false, false, 0, map[string]bool{}
+	for i, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		trimmed := strings.TrimSpace(line)
+		ok := !strings.ContainsFunc(line, func(r rune) bool { return unicode.IsControl(r) && r != '\t' })
+		switch {
+		case !ok || trimmed == "" || trimmed[0] == '#' || trimmed[0] == ';':
+		case trimmed[0] == '[':
+			if in, value = trimmed == "[options]", false; in {
+				sections++
+			}
+			ok = line[0] == '[' && sectionLine.MatchString(trimmed) && sections < 2 && (in || !strings.EqualFold(trimmed, "[options]"))
+		case !in:
+		case line[0] == ' ' || line[0] == '\t':
+			ok = value // it goes on with the option above it
+		default:
+			key := strings.ToLower(strings.TrimRight(strings.TrimSuffix(optionLine.FindString(line), "="), " \t"))
+			ok, value = key != "" && !seen[key], true
+			seen[key] = true
+		}
+		if !ok {
+			return fmt.Errorf("line %d cannot be read for certain: write each option of [options] once, as name = value, from the start of the line", i+1)
+		}
+	}
+	return nil
 }
 
 // configFields is what leaves the host from a configuration: the allow-listed fields (addons_path as

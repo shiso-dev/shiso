@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -38,6 +39,8 @@ const (
 
 	agentUnit  = "shiso-agent.service"
 	helperUnit = "shiso-agent-helper.service"
+	systemPath = "/usr/sbin:/usr/bin:/sbin:/bin" // where programs are looked for, whoever calls
+	maxOutput  = 16 << 20                        // of a program that is asked something
 	// agentDropIn lets the agent, whose unit an update does not change, write requests for the jobs.
 	agentDropIn     = unitDir + "/shiso-agent.service.d/shiso-jobs.conf"
 	agentDropInText = "[Service]\nReadWritePaths=-" + requestDir + "\n"
@@ -48,6 +51,9 @@ var environmentID = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
 // Command is `shiso-agent job allow|list|remove`, which the server's administrator runs as root. It
 // shows what it is going to do and does nothing before the answer yes.
 func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	if err := os.Setenv("PATH", systemPath); err != nil {
+		return err
+	}
 	if len(args) == 1 && args[0] == "list" {
 		return list(out)
 	}
@@ -136,7 +142,7 @@ func run(ctx context.Context, uid int, name string, args ...string) (string, err
 		ctx = short
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
+	cmd.Env = []string{"PATH=" + systemPath, "LANG=C"}
 	if uid != 0 {
 		who, err := user.LookupId(strconv.Itoa(uid))
 		if err != nil {
@@ -149,12 +155,30 @@ func run(ctx context.Context, uid int, name string, args ...string) (string, err
 		cmd.Dir, cmd.WaitDelay = "/", time.Second
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
 	}
-	b, err := cmd.CombinedOutput()
+	b := &limited{}
+	cmd.Stdout, cmd.Stderr = b, b
+	err := cmd.Run()
+	if b.over {
+		return "", fmt.Errorf("%s says more than %d MB", name, maxOutput>>20)
+	}
 	if err != nil {
-		said := strings.TrimSpace(string(b))
+		said := strings.TrimSpace(b.said.String())
 		return "", failedRun{fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, said), cmp.Or(said, err.Error())}
 	}
-	return string(b), nil
+	return b.said.String(), nil
+}
+
+// limited keeps what a program says up to maxOutput; then the program is told that nobody listens.
+type limited struct {
+	said bytes.Buffer
+	over bool
+}
+
+func (l *limited) Write(b []byte) (int, error) {
+	if l.over = l.over || l.said.Len()+len(b) > maxOutput; l.over {
+		return 0, errors.New("too much")
+	}
+	return l.said.Write(b)
 }
 
 // failedRun is the error of run, with what the program itself said.
@@ -167,12 +191,17 @@ func (f failedRun) Unwrap() error { return f.error }
 
 var passwords = regexp.MustCompile(`(?i)(password\s*[=:]\s*|://[^\s:/@]*:)[^\s@]+`)
 
-// reason is what the program said, in one line of at most 300 letters and without a password.
+// reason is what the program said, shortened.
 func reason(err error) string {
 	text := err.Error()
 	if f, ok := errors.AsType[failedRun](err); ok {
 		text = f.said
 	}
+	return short(text)
+}
+
+// short is a text of somebody else's in one line of at most 300 letters and without a password.
+func short(text string) string {
 	text = strings.Join(strings.Fields(plain(passwords.ReplaceAllString(text, "$1***"))), " ")
 	if letters := []rune(text); len(letters) > 300 {
 		text = string(letters[:300]) + "..."

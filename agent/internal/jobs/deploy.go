@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -15,6 +14,7 @@ import (
 	"text/template"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 )
 
 // deployCommand is `job allow deploy` and `job remove deploy` on a real server.
@@ -111,7 +111,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err := s.free(ctx, services...); err != nil {
 		return err
 	}
-	shared, err := s.look(ctx, &l)
+	shared, err := s.judge(ctx, &l)
 	if err != nil {
 		return err
 	}
@@ -122,12 +122,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		case strings.HasPrefix(l.systemd(), "shiso-copy-"):
 			return errors.New("--accept-rules: a staging copy (shiso-copy-) holds real data, so it always needs a person")
 		case len(shared) > 0:
-			return fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(shared, "; "))
-		}
-	}
-	for _, j := range s.installed() {
-		if strings.HasPrefix(j.description, Owner(l.systemd())) {
-			l.Backups = j.folder
+			return fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(texts(shared), "; "))
 		}
 	}
 	if err := l.check(); err != nil {
@@ -137,7 +132,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err != nil {
 		return err
 	}
-	w.print(out, old, shared)
+	w.print(out, old, texts(shared))
 	if len(w.changed) == 0 && !w.unread {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
@@ -145,6 +140,11 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err := confirmed(in, out); err != nil {
 		return err
 	}
+	lock, err := s.lock(l)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	// The question may have waited for hours, and a deploy may have run since: look at the files again.
 	if err := errors.Join(s.free(ctx, services...), s.onlyOdoo(l)); err != nil {
 		return err
@@ -175,6 +175,20 @@ func (s server) beside(l List) (old *List, err error) {
 		}
 	}
 	return old, nil
+}
+
+// lock keeps the jobs of this environment out while the command writes. It is taken after the yes: a question can wait
+// for hours.
+func (s server) lock(l List) (*os.File, error) {
+	if err := s.ownFolder(l.stateFolder(), strconv.Itoa(s.uid), strconv.Itoa(s.gid), 0o700); err != nil {
+		return nil, err
+	}
+	records, err := os.OpenRoot(s.at(l.stateFolder()))
+	if err != nil {
+		return nil, err
+	}
+	defer records.Close()
+	return deploy.Lock(records, 0)
 }
 
 // free: no run of a job is changing these services now, and none has to repair them first.
@@ -450,6 +464,11 @@ restart %s.
 	if err := confirmed(in, out); err != nil {
 		return err
 	}
+	lock, err := s.lock(l)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	if err := s.free(ctx, l); err != nil { // the question may have waited for hours
 		return err
 	}
@@ -488,26 +507,6 @@ func (s server) closedByOthers(l List) bool {
 	return false
 }
 
-// RunDeploy is `job run deploy`: the body of a deploy unit.
-func RunDeploy(args []string, out io.Writer) int { return here.runDeploy(args, out) }
-
-// runDeploy reads its list as every run will, and there is nothing yet that it could be asked for: it changes
-// nothing.
-func (s server) runDeploy(args []string, out io.Writer) int {
-	w := bufio.NewWriter(out)
-	defer w.Flush()
-	l, _, err := deployArguments(args, false)
-	if err == nil {
-		_, err = s.readList(l.Name)
-	}
-	if err != nil {
-		fmt.Fprintln(w, `{"v":1,"event":"failed","error":"bad_list"}`)
-		return 1
-	}
-	fmt.Fprintln(w, `{"v":1,"event":"done"}`)
-	return 0
-}
-
 func (l List) render() string {
 	var b strings.Builder
 	unit := l.unitName()
@@ -519,7 +518,13 @@ func (l List) render() string {
 
 // It is the one unit of a job that starts with the server: a run that a power cut ended is repaired by the next
 // start. It has only After=, so nothing of its own ever stops or starts another unit.
-// shortcut: two minutes and no rights are enough to read the list; the run itself will need more of both.
+// Its rights are those of the look at the rules: files that only Odoo's user can read and the request that the agent owns
+// (CAP_DAC_OVERRIDE), the environment of a running process (CAP_SYS_PTRACE), and a question to PostgreSQL and to sudo
+// as another user (the other two). There is no User=root: it is root without that line, and with it systemd 255 takes
+// CAP_SETUID away. It can write in three folders, whatever its rights are, and not in the releases, which another job
+// places. Everybody it asks answers through a socket of this server. Its memory has a limit, because what it reads
+// belongs in part to other users; what the kernel keeps of a release's files it takes back by itself.
+// shortcut: two minutes are enough for a check; a run will need more time.
 var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
 [Unit]
 Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
@@ -527,24 +532,26 @@ After=postgresql.service docker.service
 
 [Service]
 Type=exec
-User=root
 ExecStart=/usr/local/bin/shiso-agent job run deploy --name {{.L.Name}}
 RuntimeMaxSec=2min
 TimeoutStopSec=60
+MemoryMax=512M
+MemorySwapMax=0
+TasksMax=64
 KillMode=control-group
 UMask=0077
 
 ProtectSystem=strict
-ReadWritePaths={{.Folder}} {{.State}}
-ReadOnlyPaths={{.Request}}
-ProtectHome=yes
+ReadWritePaths={{.Folder}} {{.State}} {{.Request}}
+ReadOnlyPaths=-{{.Folder}}/releases
+ProtectHome=read-only
+InaccessiblePaths=-/run/docker.sock
 PrivateTmp=yes
 PrivateDevices=yes
 IPAddressDeny=any
-IPAddressAllow=localhost
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictAddressFamilies=AF_UNIX
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_SYS_PTRACE
 AmbientCapabilities=
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

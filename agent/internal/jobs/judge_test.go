@@ -3,7 +3,9 @@ package jobs
 // Who else the code of an environment reaches, when the server does not say it plainly.
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -216,8 +218,90 @@ func TestDeployLoginInVariables(t *testing.T) {
 		}
 	}
 	w := newWorld(t)
-	w.write("/proc/100/environ", "PGUSER=\x00PGPASSWORD=planted-secret\x00PGAPPNAME=x\x00")
+	w.write("/proc/100/environ", "PGPASSWORD=planted-secret\x00PGAPPNAME=x\x00")
 	w.mustAllow(argsOf())
+	for _, v := range []string{"PGUSER", "PGDATABASE"} { // an empty one takes the place of odoo.conf too
+		w = newWorld(t)
+		w.write("/proc/100/environ", v+"=\x00")
+		w.refuses("an empty "+v, v, argsOf())
+	}
+}
+
+// Odoo reads more spellings than SHISO does. The command names the line and refuses; for another Odoo nobody can say.
+func TestDeploySettingsThatOdooReadsOtherwise(t *testing.T) {
+	for what, conf := range map[string]string{
+		"a colon":                    "[options]\ndb_name = prod\ndb_user: acme\n",
+		"a colon, then a sign":       "[options]\ndb_name = prod\ndb_user: acme=1\n",
+		"every option is indented":   "[options]\n  db_name = prod\n  db_user = acme\n",
+		"after an indented comment":  "[options]\n  # x\n  db_user = acme\n",
+		"no value":                   "[options]\ndb_name = prod\ndb_user\n",
+		"twice":                      "[options]\ndb_name = prod\ndb_user = odoo\ndb_user = acme\n",
+		"twice, in capitals":         "[options]\ndb_name = prod\ndb_user = odoo\nDB_USER = acme\n",
+		"a second section":           "[options]\ndb_name = prod\n[options]\ndb_user = acme\n",
+		"a section that is a value":  "[options]\ndb_name = prod\n [x]\ndb_user = acme\n",
+		"text behind the section":    "[options] x\ndb_name = prod\ndb_user = acme\n",
+		"an old line end":            "[options]\ndb_name = prod\nproxy_mode = True\rdb_user = acme\n",
+		"another kind of space":      "[options]\ndb_name = prod\n\u00a0db_user = acme\n",
+		"a separator that is hidden": "[options]\ndb_name = prod\n\x1fdb_user = acme\n",
+	} {
+		w := newWorld(t)
+		w.write("/etc/odoo/odoo.conf", conf)
+		w.refuses(what, "line ", argsOf())
+		w = newWorld(t)
+		w.write("/etc/odoo/b.conf", conf)
+		w.service("b.service", "other", "/usr/bin/odoo -c /etc/odoo/b.conf")
+		if out := w.mustAllow(argsOf()); !strings.Contains(out, "b.service is an Odoo, and nobody can say") {
+			t.Errorf("%s, in another Odoo:\n%s", what, out)
+		}
+	}
+	w := newWorld(t)
+	w.write("/etc/odoo/odoo.conf", "# made by hand\r\n[options]\r\n; a comment\r\naddons_path = /a,\r\n    /b\r\n\r\n\t/c\r\ndb_name=prod\r\nDB_USER\t= odoo\r\nadmin_passwd = a:b=c\r\n\r\n[queue_job]\r\nchannels: root:2\r\n")
+	w.mustAllow(argsOf())
+}
+
+// What is no plain file is not even opened: opening a device can already do something. A socket shows it, because the
+// kernel has another answer for whoever opens one.
+func TestOnlyAPlainFileIsOpened(t *testing.T) {
+	w := newWorld(t)
+	w.write("/etc/odoo/x", "")
+	unix.Mknod(w.s.at("/etc/odoo/socket"), unix.S_IFSOCK|0o666, 0)
+	os.Symlink("socket", w.s.at("/etc/odoo/link"))
+	os.Symlink("x", w.s.at("/etc/odoo/file"))
+	for path, flags := range map[string]int{"/etc/odoo/socket": 0, "/etc/odoo/link": 0, "/etc/odoo/file": unix.O_NOFOLLOW, "/etc/odoo": 0} {
+		if _, _, err := w.s.readSmall(path, flags); err == nil || !strings.Contains(err.Error(), path+" is not a file") {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+	if _, _, err := w.s.readSmall("/etc/odoo/file", 0); err != nil {
+		t.Errorf("a link to a file: %v", err)
+	}
+	if _, _, err := w.s.readSmall("/etc/odoo/none", 0); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("no file: %v", err)
+	}
+}
+
+// A file on another server's disk can wait for ever when it is opened or read.
+func TestAReadHasAnEnd(t *testing.T) {
+	never := make(chan int)
+	defer close(never)
+	began := time.Now()
+	if _, err := within(50*time.Millisecond, func() (int, error) { return <-never, nil }); !errors.Is(err, errNoAnswer) || time.Since(began) > 5*time.Second {
+		t.Errorf("%v after %s", err, time.Since(began))
+	}
+	if n, err := within(time.Minute, func() (int, error) { return 7, os.ErrClosed }); n != 7 || err != os.ErrClosed {
+		t.Errorf("%d %v", n, err)
+	}
+	if readLimit > 5*time.Second {
+		t.Errorf("a read takes up to %s, and the whole look %s", readLimit, lookLimit)
+	}
+}
+
+// Whoever calls the command says where programs are looked for, and it runs them as root.
+func TestTheCommandLooksForProgramsInTheSystemOnly(t *testing.T) {
+	t.Setenv("PATH", "/srv/somebody/bin")
+	if err := Command(t.Context(), []string{"help"}, strings.NewReader(""), &bytes.Buffer{}); err == nil || os.Getenv("PATH") != systemPath {
+		t.Errorf("%v, PATH=%s", err, os.Getenv("PATH"))
+	}
 }
 
 // sparse makes a file 64 times as large as what may be read, without filling the disk.

@@ -61,6 +61,7 @@ From the top; the rows for `rule` stand where their check comes. The facts come 
 | the number is not higher than the last one accepted for this environment, of any kind | `old_number` |
 | production, or a service whose system user or database login reaches another environment, without `person_with_code` | `code_required` |
 | `rule`, and the server does not accept rules | `rule_refused` |
+| `databases` names one that is not on the server's own list | `wrong_database` |
 | another release runs than `replaces` | `wrong_release` |
 | `rule`, and no release runs, the direction is not `deploy`, `addons_path` changes, or the packages or the Enterprise differ from the release that runs | `rule_refused` |
 | `enterprise`, and the server's admin did not allow it | `enterprise_refused` |
@@ -85,4 +86,5 @@ The hashed bytes are `shiso-content-v1`, a line feed, then for each file, sorted
 ## 5. Limits
 
 - Whoever controls SHISO can sign, and can copy the key and sign until every server has another one (`manage.py replace_signing_key`, then every server: [after-a-takeover.md](../admin/after-a-takeover.md)). A server tells a real order from a false one when its agent is taken over, not when SHISO is.
+- The server judges an order by its own clock. An order that was never used, and that somebody held back, counts again when that clock is set back into its 60 minutes, as long as no later order was accepted.
 - A virtual machine that is set back to a snapshot, or copied, forgets the last number. An order from before can then be used again until it expires, at most 60 minutes after it was signed.
