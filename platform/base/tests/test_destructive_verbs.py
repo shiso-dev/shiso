@@ -14,6 +14,8 @@ DESTRUCTIVE = {
     "delete_data",
     "reset_sign_in",
     "sign_out_everywhere",
+    "remove_password",
+    "remove_next_secret",
 }
 
 
