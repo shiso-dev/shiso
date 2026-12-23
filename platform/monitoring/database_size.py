@@ -1,6 +1,6 @@
 """The database-size watch (decision 0170, point 10.5): once an hour, as the system actor, store
-`platform.database_bytes` as the newest `platform` row, and name the largest tables. The alert
-that reads the limit is declared in M06-3; this only records. A row in a default partition (no
+`platform.database_bytes` as the newest `platform` row, and name the largest tables. The
+`database_size_high` alert rule reads the limit; this only records. A row in a default partition (no
 partition for its day) is reported too, and an over-limit size or such a row is an audit event."""
 
 from datetime import datetime

@@ -1,4 +1,4 @@
-"""Collects every module's controllers into URL patterns (MOD1 part 3, D4).
+"""Collects every module's controllers into URL patterns.
 
 Each module may have a `controllers` package. A controller that another module subclasses is
 replaced by the subclass; a subclass of a subclass wins over it. Several modules may extend one

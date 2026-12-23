@@ -1,4 +1,4 @@
-# Changes to tests need a code owner's review.
+# Documentation only: this names who looks after the tests. Nothing enforces a code owner's review.
 /platform/**/tests/ @shiso-dev/maintainers
 /platform/tests/ @shiso-dev/maintainers
 /web/src/**/*.test.ts @shiso-dev/maintainers

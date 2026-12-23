@@ -1,6 +1,6 @@
 // Package discover holds the four read-only discovery observations (decisions 0037 to 0039 and
 // 0051): systemd, compose, odoo_files and edge. Everything is read through the root helper
-// (internal/helper) except /proc/<pid>/cmdline, which the agent user may read itself (D10).
+// (internal/helper) except /proc/<pid>/cmdline, which the agent user may read itself.
 //
 // Rules every file here keeps: a probe extracts an allow-listed set of fields on the host and
 // never forwards raw content; a secret-bearing key is reported as {"present": true}; an error
@@ -52,7 +52,7 @@ func procCmdline(pid int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, 64<<10))
 }
 
-// Per-probe status (D3).
+// Per-probe status.
 const (
 	StatusOK          = "ok"
 	StatusDenied      = "denied"
@@ -70,7 +70,7 @@ type outcome struct {
 
 var rank = map[string]int{StatusOK: 0, StatusUnsupported: 1, StatusError: 2, StatusDenied: 3}
 
-// classify maps a helper error. The helper's `refused` is `denied` (C1 review); `unavailable` is
+// classify maps a helper error. The helper's `refused` is `denied`; `unavailable` is
 // `unsupported` (no Docker socket, no systemctl; a stopped daemon looks the same); everything
 // else, including a helper that cannot be reached, is `error`. not_found is not an outcome: the
 // callers treat an absent file as nothing to report (see isAbsent).
@@ -107,7 +107,7 @@ const (
 )
 
 // missingPattern is the allow-list pattern that would make target readable. Patterns for family
-// files are the directory plus a wildcard with the same extension (the C1 fixture: F5's
+// files are the directory plus a wildcard with the same extension (for example
 // /opt/shop/odoo.conf needs /opt/shop/*.conf); a directory needs dir/*.
 func missingPattern(target string, kind pathKind) string {
 	switch kind {
@@ -169,7 +169,7 @@ func (p probes) value() M {
 	return out
 }
 
-// capList is a bounded list: Count is how many there were, Items the first max of them (D2).
+// capList is a bounded list: Count is how many there were, Items the first max of them.
 type capList struct {
 	items []any
 	count int64

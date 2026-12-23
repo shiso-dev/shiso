@@ -1,4 +1,4 @@
-# The read-only helper
+# The root helper
 
 Decisions: 0050 (the discovery additions), 0022, 0031, 0032.
 

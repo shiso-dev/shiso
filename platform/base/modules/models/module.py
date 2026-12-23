@@ -17,10 +17,10 @@ class Module(models.Model):
     author = models.CharField(max_length=200)
     license = models.CharField(max_length=100)
     depends = models.JSONField(default=list)
-    # Install, Disable and Delete set the wanted state (`services.py`); the apply step (MOD5 later
-    # parts) makes it real. `sync_modules` never touches it on an existing row.
+    # Install, Disable and Delete set the wanted state (`services.py`); the apply step
+    # makes it real. `sync_modules` never touches it on an existing row.
     state = models.CharField(max_length=20, choices=State.choices, default=State.INSTALLED)
-    # With `to_uninstall`: Delete, not Disable, so the module's tables go too (D12).
+    # With `to_uninstall`: Delete, not Disable, so the module's tables go too.
     delete_data = models.BooleanField(default=False)
     # Why the last apply of this module failed (the database was restored); empty otherwise.
     failure = models.TextField(blank=True)

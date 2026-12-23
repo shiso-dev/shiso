@@ -1,9 +1,9 @@
-"""What a module changes in other modules, worked out from its own files (decision 0160, C3).
+"""What a module changes in other modules, worked out from its own files (decision 0160).
 
 Nothing is declared by hand and no module code runs: extensions and controllers are read as
 source (`ast`), views, menus, access rows, record rules and permissions through the loaders
 that already read them. Each `Change` has a kind, a target, words for the Modules screen and a
-`security` flag (decision 0160, C4: these ask the administrator for a confirmation at install).
+`security` flag (decision 0160: these ask the administrator for a confirmation at install).
 """
 
 import ast

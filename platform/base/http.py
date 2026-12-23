@@ -1,4 +1,4 @@
-"""Controllers: where a module declares the routes that are not model data (MOD1 part 3, D4).
+"""Controllers: where a module declares the routes that are not model data.
 
 A module puts `Controller` subclasses in its `controllers` package. Another module extends one by
 subclassing it and overriding a route method by name, as Odoo does (`auth_totp` extends `web`'s

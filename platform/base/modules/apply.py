@@ -1,10 +1,10 @@
-"""Make the wanted module states real (MOD5 part 1c). Run by hand, as the schema owner.
+"""Make the wanted module states real. Run by hand, as the schema owner.
 
 Order: lock, check dependencies, back up, then Install (migrate, data files), Disable, Delete
 (migrate to zero, remove rows), the browser bundle beside the live one, a health check. Any
 failure after the backup restores the database and the previous bundle, marks the modules
 `failed` with the reason and writes an audit event (after the restore, which would erase it).
-There is no automatic start or restart here (part 5e).
+There is no automatic start or restart here.
 """
 
 from dataclasses import dataclass, field
@@ -68,7 +68,7 @@ def wanted_now() -> Wanted:
 
 
 def check_dependencies(wanted: Wanted) -> None:
-    """Step 2: the checks the buttons made, made again; a refusal changes nothing."""
+    """The checks the buttons made, made again; a refusal changes nothing."""
     loaded = {m.name for m in settings.SHISO_MODULES}
     rows = {r.name: r for r in Module.objects.all()}
     problems: list[str] = []
@@ -147,7 +147,7 @@ def mark_done(names: list[str]) -> None:
 
 
 def health_check(wanted: Wanted, bundle: Bundle) -> None:
-    """Step 8: Django `check`, every migration of a staying module applied, the data files
+    """Django `check`, every migration of a staying module applied, the data files
     loaded, and the bundle in place."""
     call_command("check", verbosity=0)
     staying = {

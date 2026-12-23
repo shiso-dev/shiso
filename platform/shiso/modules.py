@@ -174,8 +174,8 @@ def addon_dirs_from(value: str) -> list[Path]:
     return [Path(p) for p in value.split(os.pathsep) if p.strip()]
 
 
-# `SHISO_LOAD_ADDONS`: which add-ons a process loads. The module rows in the database decide
-# (MOD5 part 1c); the two other values are for the apply step and for tests.
+# `SHISO_LOAD_ADDONS`: which add-ons a process loads. The module rows in the database decide;
+# the two other values are for the apply step and for tests.
 #   installed (default): add-ons whose row says installed or waiting to be disabled or deleted
 #   pending: also add-ons waiting to be installed (the apply step must migrate them)
 #   all: every add-on found, whatever the database says (tests that load a fixture add-on)

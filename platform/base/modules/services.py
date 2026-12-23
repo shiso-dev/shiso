@@ -1,4 +1,4 @@
-"""Record the wanted state of a module and audit it (MOD5 part 1b). Nothing is applied here."""
+"""Record the wanted state of a module and audit it. Nothing is applied here."""
 
 from django.contrib.auth.base_user import AbstractBaseUser
 

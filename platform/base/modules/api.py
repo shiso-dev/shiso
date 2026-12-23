@@ -1,4 +1,4 @@
-"""The Modules screen's model API: administrators read and ask for a change (MOD5 parts 1a, 1b).
+"""The Modules screen's model API: administrators read and ask for a change.
 
 Install, Disable, Delete and Cancel only record the wanted state (`services.py`); the apply step
 comes later. Otherwise a module row only changes when `migrate` finds the modules again
@@ -214,7 +214,7 @@ def run_disable(request: Request, row: Module, data: dict[str, Any]) -> dict[str
 
 
 def run_delete_data(request: Request, row: Module, data: dict[str, Any]) -> dict[str, Any]:
-    # Typing the name is the confirmation of an irreversible step (D12).
+    # Typing the name is the confirmation of an irreversible step.
     if data["name"] != row.name:
         raise serializers.ValidationError({"name": "Type the module's name exactly to delete it."})
     services.request_leave(request.user, row, delete_data=True)  # type: ignore[arg-type]

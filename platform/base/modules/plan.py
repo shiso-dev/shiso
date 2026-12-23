@@ -1,4 +1,4 @@
-"""What Install, Disable and Delete would do, and why one is refused (MOD5 part 1b).
+"""What Install, Disable and Delete would do, and why one is refused.
 
 Pure reads: the buttons record the wanted state (`services.py`); nothing here changes a row.
 """

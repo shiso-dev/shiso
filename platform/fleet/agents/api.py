@@ -156,7 +156,7 @@ def not_a_service_account(operation: str) -> Check:
 def run_enrollment_token(request: Request, host: Host, data: dict[str, Any]) -> Response:
     token, raw = services.issue_enrollment_token(request.user, host)  # type: ignore[arg-type]
     # The raw token exists only in this response (the idempotency record keeps it encrypted); no
-    # read ever shows it again. The installer (A4) uses `token` and `platform_url`.
+    # read ever shows it again. The installer uses `token` and `platform_url`.
     return Response(
         {
             "host": host.pk,
