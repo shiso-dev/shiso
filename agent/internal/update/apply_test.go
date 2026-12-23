@@ -395,6 +395,67 @@ func TestPlantedLinksAndPipesInTheStateDirectoryAreNeverFollowed(t *testing.T) {
 	})
 }
 
+// The path unit starts the updater again for as long as the request exists. Whatever stands in its
+// place, one run must clear it, inside the state directory only.
+func TestWhateverStandsInPlaceOfTheRequestIsClearedByOneRun(t *testing.T) {
+	fill := func(t *testing.T, dir string) {
+		must(t, os.MkdirAll(filepath.Join(dir, "request.json", "deep"), 0o755))
+		must(t, os.WriteFile(filepath.Join(dir, "request.json", "deep", "file"), []byte("x"), 0o600))
+	}
+	for name, plant := range map[string]func(t *testing.T, w *world, update string){
+		"a folder that is not empty": func(t *testing.T, w *world, update string) { fill(t, filepath.Join(update, "staged")) },
+		"staged is a link to another folder": func(t *testing.T, w *world, update string) {
+			fill(t, w.outside)
+			must(t, os.RemoveAll(filepath.Join(update, "staged")))
+			must(t, os.Symlink(w.outside, filepath.Join(update, "staged")))
+		},
+		"update is a link to another folder": func(t *testing.T, w *world, update string) {
+			fill(t, filepath.Join(w.outside, "staged"))
+			must(t, os.RemoveAll(update))
+			must(t, os.Symlink(w.outside, update))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			before := w.snapshotState()
+			plant(t, w, filepath.Join(w.l.StateDir, "update"))
+			count := func() (n int) {
+				must(t, filepath.WalkDir(w.outside, func(string, os.DirEntry, error) error { n++; return nil }))
+				return n
+			}
+			kept := count()
+			if _, err := w.applier().Apply(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(w.l.StateDir, requestName)); err == nil {
+				t.Fatal("the request still exists: the updater would be started again and again")
+			}
+			w.assertUntouched(before, name)
+			if got := count(); got != kept {
+				t.Fatalf("something outside the state directory was changed: %d entries, before %d", got, kept)
+			}
+		})
+	}
+}
+
+func TestAJournalOverTheLimitIsNotCopied(t *testing.T) {
+	w := newWorld(t)
+	w.stage(rel{})
+	must(t, os.Truncate(w.journal(), 1<<30+1)) // sparse: it takes no room, a copy would
+	res := w.run(w.applier())
+	if res.Outcome != OutcomeRolledBack || res.Reason != "snapshot_failed" || !strings.Contains(res.Detail, "allowed") {
+		t.Fatalf("%+v", res)
+	}
+	if w.read(w.l.AgentBin) != "old-agent" {
+		t.Fatal("swapped without a copy of the journal")
+	}
+	for _, name := range []string{"journal.snapshot", "journal.snapshot.tmp"} {
+		if _, err := os.Lstat(filepath.Join(w.l.RootDir, name)); err == nil {
+			t.Fatalf("%s is left", name)
+		}
+	}
+}
+
 func TestARollbackThatCannotFinishKeepsItsRecordAndIsRetried(t *testing.T) {
 	w := newWorld(t)
 	w.stage(rel{agent: []byte("new-exit")})

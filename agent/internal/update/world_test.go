@@ -143,6 +143,7 @@ func (w *world) stage(r rel) {
 	}
 	manifest, sig, agent, helper := r.bytes()
 	dir := filepath.Join(w.l.StateDir, "update", "staged")
+	must(w.t, os.MkdirAll(dir, 0o700)) // the updater removes it with the request
 	for name, data := range map[string][]byte{
 		"manifest.json": manifest, "manifest.json.sig": sig,
 		"shiso-agent-linux-amd64": agent, "shiso-agent-helper-linux-amd64": helper,

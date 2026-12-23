@@ -362,7 +362,7 @@ def test_the_updater_units_are_a_confined_root_oneshot_started_by_a_path_unit():
         "User=root",
         "ExecStart=/usr/local/bin/shiso-agent apply-update --config /etc/shiso-agent/agent.toml",
         "NoNewPrivileges=yes",
-        "CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN",
+        "CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER",
         "ProtectSystem=strict",
         "ReadWritePaths=/usr/local/bin /var/lib/shiso-agent /var/lib/shiso-agent-update",
         "PrivateNetwork=yes",

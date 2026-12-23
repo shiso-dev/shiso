@@ -150,7 +150,7 @@ for os in debian ubuntu; do
   expect "$os: the updater service is idle" "$(host "$os" 'systemctl is-active shiso-agent-update.service' | tr -d '\r')" inactive
   expect "$os: $RT is root-only (0700 root:root)" "$(host "$os" "stat -c '%a %U:%G' $RT" | tr -d '\r')" "700 root:root"
   expect "$os: $DEB is the agent's (0700 shiso-agent)" "$(host "$os" "stat -c '%a %U:%G' $DEB" | tr -d '\r')" "700 shiso-agent:shiso-agent"
-  for prop in Type=oneshot User=root NoNewPrivileges=yes ProtectSystem=strict PrivateNetwork=yes "CapabilityBoundingSet=cap_chown cap_dac_override" RestrictAddressFamilies=AF_UNIX TimeoutStartUSec=30min; do
+  for prop in Type=oneshot User=root NoNewPrivileges=yes ProtectSystem=strict PrivateNetwork=yes "CapabilityBoundingSet=cap_chown cap_dac_override cap_fowner" RestrictAddressFamilies=AF_UNIX TimeoutStartUSec=30min; do
     check "$os: updater unit has $prop" host "$os" "systemctl show shiso-agent-update.service -p ${prop%%=*} | grep -qx '$prop'"
   done
   check "$os: the agent unit is still unprivileged and read-only outside its state directory" host "$os" 'systemctl show shiso-agent -p User -p ProtectSystem -p CapabilityBoundingSet | tr "\n" " " | grep -q "User=shiso-agent .*ProtectSystem=strict"'

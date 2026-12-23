@@ -15,7 +15,9 @@
 # manifest from the platform, refuses to go on unless the SHA-256 matches, then creates the
 # shiso-agent user, installs the binary, enrols the host (the key pair is generated on this host and
 # never leaves it) and starts the hardened shiso-agent.service. Running it again with a new token
-# re-enrols the host.
+# re-enrols the host. It stops the old agent for that; the new one takes its place when the platform has
+# accepted the token, and wherever the installer stops before that, the old one is started again. It does
+# not put an older version over a newer one, unless --allow-older says so.
 #
 # It also installs the updater (decision 0033): shiso-agent-update.path and a root oneshot service
 # that applies a release the agent has staged, after checking its signature again, and rolls back if
@@ -23,7 +25,7 @@
 #
 # --release-key is the release public key (Base64 of the 32 raw bytes; two keys, the current one and
 # the offline spare, separated by a comma). The platform prints it in the install command. The
-# script verifies the Ed25519 signature of manifest.json against it, with the host's own openssl,
+# script verifies the Ed25519 signature of manifest.json against it, with the host's own openssl (3.0 or newer),
 # before it touches the system; the SHA-256 of each binary is then checked against that signed
 # manifest. Nothing downloaded is ever run to do this check: a tampered platform could ship a
 # tampered verifier, but it cannot sign for a key it does not hold (decisions 0034, 0155).
@@ -40,6 +42,7 @@
 # can swallow the rest of the script from stdin.
 
 set -eu
+export LC_ALL=C # this script reads what the tools print
 
 AGENT_USER=shiso-agent
 BIN=/usr/local/bin/shiso-agent
@@ -55,6 +58,8 @@ HELPER_UNIT=/etc/systemd/system/shiso-agent-helper.service
 UPDATE_ROOT=/var/lib/shiso-agent-update
 UPDATE_UNIT=/etc/systemd/system/shiso-agent-update.service
 UPDATE_PATH=/etc/systemd/system/shiso-agent-update.path
+A_VERSION='[0-9]\{1,9\}\.[0-9]\{1,9\}\.[0-9]\{1,9\}\(-[0-9A-Za-z.-]\{1,32\}\)\{0,1\}' # as sed matches it
+UPDATE_WAIT=600 # seconds: more than an update takes when every unit is slow to stop
 
 die() {
     printf 'shiso-install: error: %s\n' "$*" >&2
@@ -66,12 +71,26 @@ say() {
 }
 
 usage() {
-    printf 'usage: curl -fsSL <platform>/agent/v1/install.sh | sudo sh -s -- --url <platform> --release-key <public key> [--token-file PATH] [--with-helper | --without-helper]\n' >&2
+    printf 'usage: curl -fsSL <platform>/agent/v1/install.sh | sudo sh -s -- --url <platform> --release-key <public key> [--token-file PATH] [--with-helper | --without-helper] [--allow-older]\n' >&2
     exit 2
 }
 
 cleanup() {
+    rc=$?
     if [ -n "${TTY_STATE:-}" ]; then stty "$TTY_STATE" </dev/tty 2>/dev/null || true; fi
+    # Nothing may cut this short, least of all a terminal that is gone.
+    trap '' HUP INT QUIT TERM PIPE
+    for unit in ${AGENT_STOPPED:+shiso-agent.service} ${PATH_STOPPED:+shiso-agent-update.path}; do
+        systemctl reset-failed "$unit" 2>/dev/null || true # it may have been started often by now
+        systemctl start "$unit" ||
+            printf 'shiso-install: %s was running and could not be started again; try: systemctl start %s\n' "$unit" "$unit" >&2 || true
+    done
+    # It may have been stopped before this run, by one that was killed: say so, whoever stopped it.
+    [ "$rc" -eq 0 ] || for unit in shiso-agent.service shiso-agent-update.path; do
+        [ ! -e "/etc/systemd/system/$unit" ] || running "$unit" ||
+            printf 'shiso-install: %s is not running. To start it: systemctl start %s\n' "$unit" "$unit" >&2 || true
+    done
+    if [ -n "${PLACING:-}" ]; then rm -f "$BIN.new" "$CONF.new"; fi
     if [ -n "${TMP:-}" ]; then rm -rf "$TMP"; fi
 }
 
@@ -107,6 +126,102 @@ signed_by() {
     base64 -d <"$3" >"$TMP/sig.bin" 2>/dev/null || return 1
     [ "$(wc -c <"$TMP/sig.bin")" -eq 64 ] || return 1
     openssl pkeyutl -verify -pubin -inkey "$TMP/key.der" -keyform DER -rawin -in "$2" -sigfile "$TMP/sig.bin" >/dev/null 2>&1
+}
+
+# Can this openssl do that check? It must accept a good signature and refuse a changed message: test 2 of
+# RFC 8032, section 7.1. What it says about itself is not enough (LibreSSL, a distribution's own build,
+# FIPS mode without Ed25519).
+can_verify() {
+    printf '%s%s' kqAJqfDUyrhyDoILX2QlQKKye1QWUD+Ps3YiI+vbadoIWsHkPhWZ \
+        bkWPNhPQ8R2MOHsurrQwKu6wDSkWErsMAA== >"$TMP/test.sig"
+    printf r >"$TMP/test"
+    signed_by "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=" "$TMP/test" "$TMP/test.sig" || return 1
+    printf s >"$TMP/test"
+    ! signed_by "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=" "$TMP/test" "$TMP/test.sig"
+}
+
+# installed_version: what the installed agent calls itself, or nothing when it cannot tell.
+installed_version() {
+    timeout 10 "$BIN" version 2>/dev/null |
+        sed -n 's/^shiso-agent \('"$A_VERSION"'\) .*$/\1/p' | head -n 1
+}
+
+# older <a> <b>: is version a lower than b, in the agent's own order? A prerelease is lower than its
+# release; its parts compare from left to right, numbers as numbers and below names.
+older() {
+    a=${1%%-*}. b=${2%%-*}.
+    while [ -n "$a" ]; do
+        x=${a%%.*} y=${b%%.*} a=${a#*.} b=${b#*.}
+        [ "$x" -eq "$y" ] || { [ "$x" -lt "$y" ]; return; }
+    done
+    case $1 in *-*) ;; *) return 1 ;; esac
+    case $2 in *-*) ;; *) return 0 ;; esac
+    a=${1#*-}. b=${2#*-}.
+    while [ -n "$a" ] && [ -n "$b" ]; do
+        x=${a%%.*} y=${b%%.*} a=${a#*.} b=${b#*.}
+        [ "$x" != "$y" ] || continue
+        case $x in "" | *[!0-9]*) kx=1$x ;; *) kx=0 ;; esac
+        case $y in "" | *[!0-9]*) ky=1$y ;; *) ky=0 ;; esac
+        if [ "$kx$ky" = 00 ]; then
+            [ "$x" -eq "$y" ] || { [ "$x" -lt "$y" ]; return; }
+        else
+            [ "$(printf '%s\n%s\n' "$kx" "$ky" | sort | head -n 1)" = "$kx" ]
+            return
+        fi
+    done
+    [ -n "$b" ]
+}
+
+# Run a program as the agent's user with nothing of the administrator's: a session of its own, no
+# terminal on any descriptor, none of root's environment. What it prints is shown afterwards, without
+# control characters and with a mark on every line, also where 80 columns would wrap it: part of it comes
+# from the platform and must not pass for the installer's own words.
+as_agent() {
+    as_rc=0
+    setsid -w env -i PATH="$PATH" runuser -u "$AGENT_USER" -- "$@" >"$TMP/agent.out" 2>&1 \
+        3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- || as_rc=$?
+    tr -cd '[:print:]\n' <"$TMP/agent.out" | fold -s -w 68 | sed 's/^/  agent: /' || true
+    return "$as_rc"
+}
+
+# running <unit>: is it running, starting or stopping?
+running() {
+    case $(systemctl is-active "$1" 2>/dev/null) in active | activating | deactivating | reloading) return 0 ;; esac
+    return 1
+}
+
+# Bring the agent that is here to rest: wait for an update that is running (its rollback would put the
+# old agent back over the new one), compare the versions (an update may just have changed the installed
+# one), and stop the agent, so that it neither runs during the enrolment nor works in its folder.
+# What was running is noted before it is stopped: cleanup starts it again.
+quiet_agent() {
+    if running shiso-agent-update.path; then
+        PATH_STOPPED=1
+        systemctl stop shiso-agent-update.path || die "shiso-agent-update.path could not be stopped; nothing was changed"
+    fi
+    waited=0
+    while running shiso-agent-update.service; do
+        [ "$waited" -gt 0 ] || say "waiting for a running update of the agent to finish"
+        [ "$waited" -lt "$UPDATE_WAIT" ] ||
+            die "an update of the agent is still running. Nothing was changed and the token is not spent: try again later. Its log: journalctl -u shiso-agent-update.service -n 30"
+        waited=$((waited + 1))
+        sleep 1
+    done
+    [ ! -e "$UPDATE_ROOT/pending.json" ] ||
+        die "an update of the agent did not finish. Nothing was changed and the token is not spent. Settle it with: systemctl start shiso-agent-update.service; then run the installer again. Its log: journalctl -u shiso-agent-update.service -n 30"
+    if [ -e "$BIN" ]; then
+        present=$(installed_version)
+        if [ -z "$present" ]; then
+            say "the version of the installed agent could not be read; replacing it with $VERSION"
+        elif [ "$ALLOW_OLDER" -eq 0 ] && older "$VERSION" "$present"; then
+            die "the platform offers version $VERSION, but the newer $present is installed. Nothing was changed and the token is not spent. To install $VERSION all the same, add --allow-older"
+        fi
+    fi
+    if running shiso-agent.service; then
+        say "stopping the agent that is installed"
+        AGENT_STOPPED=1
+        systemctl stop shiso-agent.service || die "shiso-agent.service could not be stopped"
+    fi
 }
 
 # The root helper (decisions 0022, 0155): a root-owned program that offers the agent a few fixed read
@@ -187,8 +302,18 @@ HELPER_UNIT_EOF
     sleep 1
     systemctl is-active --quiet shiso-agent-helper.service ||
         die "shiso-agent-helper.service is not running; see: journalctl -u shiso-agent-helper.service -n 30"
-    runuser -u "$AGENT_USER" -- "$BIN" helper-status ||
+    as_agent "$BIN" helper-status ||
         die "the helper is running but $AGENT_USER cannot use it; see: journalctl -u shiso-agent-helper.service -n 30"
+}
+
+# The agent's folder for staged releases. Root works in folders only root can write; what lies below
+# the agent's own state directory is made by the agent's own user, which can change nothing there
+# that is not already its own. make_update_folder <what to say about the state and the token>
+make_update_folder() {
+    if [ -L "$STATE_DIR/update" ] ||
+        ! as_agent install -d -m 0700 -o "$AGENT_USER" -g "$AGENT_USER" "$STATE_DIR/update"; then
+        die "$STATE_DIR/update must be a real folder owned by $AGENT_USER. $1. First remove what is there, with exactly this command: rm -rf $STATE_DIR/update"
+    fi
 }
 
 # The updater (decision 0033). The unprivileged agent only stages a release; this root oneshot,
@@ -198,7 +323,8 @@ HELPER_UNIT_EOF
 # restarts units; it is confined to what that takes.
 install_updater() {
     say "installing the updater (root; started only when the agent stages a signed release)"
-    install -d -m 0700 -o "$AGENT_USER" -g "$AGENT_USER" "$STATE_DIR/update"
+    # Again: the agent has been running since the first time.
+    make_update_folder "The new agent is installed and running, but its updater and helper are not, and the token is spent: run the installer again with a new enrolment token"
     install -d -m 0700 -o root -g root "$UPDATE_ROOT"
     cat >"$UPDATE_UNIT.new" <<'UPDATE_UNIT_EOF'
 [Unit]
@@ -218,10 +344,11 @@ UMask=0077
 
 # What it needs, and nothing more. CAP_DAC_OVERRIDE: read the staged files and the journal and
 # write the probation and result files in the agent's 0700 state directory. CAP_CHOWN: give the
-# restored journal back to the agent user. Writable: the two binaries' directory, the agent's
-# state directory and its own directory. No network: systemctl is reached over a unix socket.
+# restored journal back to the agent user. CAP_FOWNER: remove and rename the agent's files there even
+# if its folder is sticky. Writable: the two binaries' directory, the agent's state directory and its
+# own directory. No network: systemctl is reached over a unix socket.
 NoNewPrivileges=yes
-CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER
 AmbientCapabilities=
 ProtectSystem=strict
 ReadWritePaths=/usr/local/bin /var/lib/shiso-agent /var/lib/shiso-agent-update
@@ -261,16 +388,21 @@ UPDATE_PATH_EOF
     systemctl daemon-reload
     systemctl enable --now shiso-agent-update.path >/dev/null 2>&1 ||
         die "shiso-agent-update.path could not be started; see: journalctl -u shiso-agent-update.path -n 30"
+    PATH_STOPPED=
 }
 
 main() {
     URL=
     RELEASE_KEY=
     WITH_HELPER=1
+    ALLOW_OLDER=0
     TOKEN=
     TOKEN_FILE=
     TTY_STATE=
     TMP=
+    AGENT_STOPPED=
+    PATH_STOPPED=
+    PLACING=
     while [ $# -gt 0 ]; do
         case $1 in
             --token | --token=*)
@@ -286,6 +418,7 @@ main() {
             --release-key=*) RELEASE_KEY=${1#--release-key=}; shift ;;
             --with-helper) WITH_HELPER=1; shift ;;
             --without-helper) WITH_HELPER=0; shift ;;
+            --allow-older) ALLOW_OLDER=1; shift ;;
             -h | --help) usage ;;
             *) printf 'shiso-install: unknown option: %s\n' "$1" >&2; usage ;;
         esac
@@ -311,7 +444,7 @@ main() {
     fi
 
     [ -n "$RELEASE_KEY" ] || die "--release-key is required: pass the release key printed in the install command, which the release signature is checked against"
-    for tool in openssl base64 wc tr; do
+    for tool in openssl base64 wc tr mktemp; do
         command -v "$tool" >/dev/null 2>&1 || die "$tool is required to check the signature but is not installed"
     done
     # One key, or the current key and the offline spare; never more.
@@ -323,6 +456,12 @@ main() {
     for key in "$@"; do
         valid_key "$key" || die "--release-key is not a release key: expected the Base64 of 32 bytes, got $key"
     done
+    trap cleanup EXIT
+    trap 'exit 1' HUP INT QUIT TERM PIPE
+    TMP=$(mktemp -d) || die "cannot create a temporary directory"
+    # Without the check there is no installation, so first of all: can it be done here?
+    can_verify ||
+        die "OpenSSL 3.0 or newer is needed to check the release signature, with Ed25519 (a FIPS setting can switch that off). This server has: $(openssl version 2>&1), and it fails the check of a known signature. Nothing was downloaded and nothing was changed"
     [ "$(id -u)" -eq 0 ] || die "run as root (for example: curl ... | sudo sh -s -- ...)"
     [ "$(uname -s)" = Linux ] || die "Linux only"
     case $(uname -m) in
@@ -333,14 +472,12 @@ main() {
     DIST_FILE=shiso-agent-linux-$ARCH
     HELPER_DIST_FILE=shiso-agent-helper-linux-$ARCH
     [ -d /run/systemd/system ] || die "systemd is not running on this machine"
-    for tool in curl sha256sum sed cut head tr stty mktemp install useradd runuser systemctl; do
+    for tool in curl sha256sum sed cut head sort fold tr stty timeout env setsid install useradd runuser systemctl; do
         command -v "$tool" >/dev/null 2>&1 || die "$tool is required but not installed"
     done
 
     # The token: from the file, else typed on the terminal with echo off. It lives in a shell
     # variable only; it is handed to the agent on stdin, never as an argument.
-    trap cleanup EXIT
-    trap 'exit 1' HUP INT TERM
     if [ -n "$TOKEN_FILE" ]; then
         IFS= read -r TOKEN <&3 || true
         exec 3<&-
@@ -361,28 +498,34 @@ main() {
 
     exec </dev/null
     umask 022
-    TMP=$(mktemp -d) || die "cannot create a temporary directory"
 
     # --- download and verify, before the system is touched ---------------------------------------
-    fetch() { # fetch <name> <destination>
-        curl --fail --silent --show-error --location --proto "$PROTO" --proto-redir "$PROTO" \
-            --connect-timeout 15 --max-time 300 --output "$2" "$URL/agent/v1/dist/$1"
+    # fetch <name> <destination> <largest size in bytes>. An older curl looks at --max-filesize only when
+    # the server says the size beforehand; ulimit (in blocks of 512 bytes) stops the file in every case.
+    fetch() {
+        (
+            ulimit -f $(($3 / 512))
+            exec curl --fail --silent --show-error --location --proto "$PROTO" --proto-redir "$PROTO" \
+                --connect-timeout 15 --max-time 300 --max-filesize "$3" --output "$2" "$URL/agent/v1/dist/$1"
+        )
     }
     say "downloading the manifest from $URL"
-    fetch manifest.json "$TMP/manifest.json" || die "cannot download the manifest (has the platform built the agent?)"
-    fetch manifest.json.sig "$TMP/manifest.json.sig" || die "cannot download manifest.json.sig; a release without a signature is not installed"
+    fetch manifest.json "$TMP/manifest.json" 65536 || die "cannot download the manifest (has the platform built the agent?)"
+    fetch manifest.json.sig "$TMP/manifest.json.sig" 4096 || die "cannot download manifest.json.sig; a release without a signature is not installed"
     verified=0
     for key in $RELEASE_KEYS; do
         if signed_by "$key" "$TMP/manifest.json" "$TMP/manifest.json.sig"; then verified=1; fi
     done
     [ "$verified" -eq 1 ] || die "the manifest signature does not verify against the pinned public key; nothing was installed"
     say "manifest signature verified"
+    VERSION=$(sed -n 's/^.*"version": *"\('"$A_VERSION"'\)".*$/\1/p' "$TMP/manifest.json" | head -n 1)
+    [ -n "$VERSION" ] || die "the manifest names no version; nothing was installed"
     fetch_verified() { # fetch_verified <file name in the manifest>: download it and check its SHA-256
         name=$1
         want=$(sed -n 's/^.*"'"$name"'": *{"sha256": *"\([0-9a-f]\{64\}\)".*$/\1/p' "$TMP/manifest.json" | head -n 1)
         [ -n "$want" ] || die "the manifest has no SHA-256 for $name (an old build? use --without-helper to skip the helper)"
         say "downloading $name"
-        fetch "$name" "$TMP/$name" || die "cannot download $name"
+        fetch "$name" "$TMP/$name" 134217728 || die "cannot download $name"
         got=$(sha256sum "$TMP/$name" | cut -d ' ' -f 1)
         [ "$got" = "$want" ] || die "SHA-256 mismatch for $name (manifest $want, download $got); nothing was installed"
     }
@@ -390,7 +533,8 @@ main() {
     if [ "$WITH_HELPER" -eq 1 ]; then fetch_verified "$HELPER_DIST_FILE"; fi
     say "SHA-256 verified"
 
-    # --- user, files, configuration ---------------------------------------------------------------
+    # --- the agent that is here, user, files, configuration ---------------------------------------
+    quiet_agent
     if ! id -u "$AGENT_USER" >/dev/null 2>&1; then
         say "creating the system user $AGENT_USER"
         useradd --system --user-group --home-dir "$STATE_DIR" --no-create-home \
@@ -398,18 +542,30 @@ main() {
     fi
     install -d -m 0755 -o root -g root "$CONF_DIR"
     install -d -m 0700 -o "$AGENT_USER" -g "$AGENT_USER" "$STATE_DIR"
+    make_update_folder "Nothing was replaced and the token is not spent: run the installer again with the same token"
+    # What an earlier update left: an agent that finds its own version in probation.json takes no work, and
+    # a release that is still staged would replace the one installed here.
+    as_agent rm -rf "$STATE_DIR/update/staged" "$STATE_DIR/update/probation.json" "$STATE_DIR/update/health.json" ||
+        die "$STATE_DIR/update could not be cleared. Nothing was replaced and the token is not spent: run the installer again with the same token. First remove what is there, with exactly this command: rm -rf $STATE_DIR/update"
+    # The new program and configuration stay beside the old ones until the token is accepted.
+    PLACING=1
     install -m 0755 -o root -g root "$TMP/$DIST_FILE" "$BIN.new"
-    mv -f "$BIN.new" "$BIN"
     printf 'platform_url = "%s"\n' "$URL" >"$CONF.new"
     chmod 0644 "$CONF.new"
-    mv -f "$CONF.new" "$CONF"
-    say "installed $("$BIN" version)"
 
     # --- enrolment, as the agent user: it generates and owns the key ------------------------------
     say "enrolling this host"
+    # Not to be interrupted between the platform's answer and the two renames: what is enrolled, what is
+    # installed and what is configured belong together.
+    trap '' HUP INT QUIT TERM PIPE
     printf '%s\n' "$TOKEN" |
-        runuser -u "$AGENT_USER" -- "$BIN" enroll --config "$CONF" --url "$URL" --token-stdin ||
-        die "enrolment failed (a token works once and for 30 minutes: ask for a new one)"
+        as_agent "$BIN.new" enroll --config "$CONF.new" --url "$URL" --token-stdin ||
+        die "enrolment failed. If the platform refused the token, ask for a new one (a token works once and for a limited time). In every other case, for example when no answer arrived, run the installer again with the same token"
+    mv -f "$BIN.new" "$BIN"
+    mv -f "$CONF.new" "$CONF"
+    PLACING=
+    trap 'exit 1' HUP INT QUIT TERM PIPE
+    say "installed $("$BIN" version)"
     TOKEN=
     if [ -n "$TOKEN_FILE" ]; then rm -f "$TOKEN_FILE"; fi # spent
 
@@ -466,12 +622,16 @@ EOF
     systemctl daemon-reload
     systemctl enable shiso-agent.service >/dev/null 2>&1
     systemctl restart shiso-agent.service
+    AGENT_STOPPED=
     sleep 2
     if ! systemctl is-active --quiet shiso-agent.service; then
         die "shiso-agent.service is not running; see: journalctl -u shiso-agent.service -n 30"
     fi
     install_updater
     if [ "$WITH_HELPER" -eq 1 ]; then install_helper; fi
+    present=$(installed_version)
+    [ "$present" = "$VERSION" ] ||
+        die "the installed agent is now ${present:-of an unknown version}, not $VERSION: something replaced it while the installer ran. See: journalctl -u shiso-agent-update.service -n 30"
     say "done: shiso-agent.service is active (status: systemctl status shiso-agent)"
 }
 

@@ -54,6 +54,10 @@ type Applier struct {
 	StopAfter string // test seam: stop dead after this phase, as a killed updater would
 }
 
+// maxJournalBytes is the largest journal the updater copies before a swap: room for five thousand
+// tasks of the largest size (192 KiB), and no way to fill a disk. A larger one stops the update.
+const maxJournalBytes = 1 << 30
+
 var errStopped = errors.New("stopped for a test")
 
 // pending is the updater's own record of an update in flight, in the root-only directory. If the
@@ -151,19 +155,23 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 		return a.recoverRun(root, p)
 	}
 	a.dropLeftovers()
-	if _, err := root.Lstat(requestName); err != nil {
+	if _, err := root.Lstat(requestName); errors.Is(err, os.ErrNotExist) {
+		return Result{Outcome: OutcomeNone}, nil
+	} else if err != nil { // a link that leads out of the state directory
+		a.consume(root)
 		return Result{Outcome: OutcomeNone}, nil
 	}
 	defer a.consume(root)
 	return a.apply(ctx, root)
 }
 
-// consume removes the request and everything staged, whatever happened to it.
+// consume removes the request and everything staged, whatever happened to it and whatever stands
+// there: while the request exists, the path unit starts the updater again.
 func (a *Applier) consume(root *os.Root) {
-	for _, name := range append([]string{"request.json", release.ManifestFile, release.SignatureFile}, release.BinaryFiles(a.GOOS, a.GOARCH)...) {
-		removeRoot(root, stagedDir+"/"+name)
-		removeRoot(root, stagedDir+"/"+name+".tmp")
+	if fi, err := root.Lstat(updateDir); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		removeRoot(root, updateDir) // the link, not what it leads to; the agent makes its folder again
 	}
+	_ = root.RemoveAll(stagedDir)
 }
 
 // dropLeftovers removes files of an earlier run that ended without a pending record: a .prev
@@ -439,7 +447,7 @@ func (a *Applier) rollback(root *os.Root, p pending, reason string, cause error)
 // snapshot copies journal.db while the agent is stopped.
 func (a *Applier) snapshot(root *os.Root) error {
 	tmp := a.path("journal.snapshot.tmp")
-	if err := copyIn(root, JournalName, tmp, 1<<40); err != nil {
+	if err := copyIn(root, JournalName, tmp, maxJournalBytes); err != nil {
 		return fmt.Errorf("snapshot of the journal: %w", err)
 	}
 	if err := os.Rename(tmp, a.path("journal.snapshot")); err != nil {

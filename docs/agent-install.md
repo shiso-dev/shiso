@@ -39,6 +39,41 @@ The script checks its arguments and the machine first. It needs root, Linux amd6
 
 The script contains no secret: the same file is served to everyone. The token is a single-use secret (it expires after `fleet.enrollment_link_minutes`). It is held in a shell variable and handed to `shiso-agent enroll --token-stdin` on a pipe. It is on no command line. The agent itself reads it from `SHISO_ENROLL_TOKEN` or stdin only and refuses `--token`. Running the script again with a new token re-enrols the host (below).
 
+The installer works on real folders only. Root creates and changes files in folders that only root can write; `/var/lib/shiso-agent/update/`, which lies below the agent's own state directory, is made by the `shiso-agent` user. If something else stands there (a link, a file, a folder of another user), the installer stops with `must be a real folder owned by shiso-agent`. Remove what is there with exactly this command, which the message repeats, and with no other:
+
+```sh
+rm -rf /var/lib/shiso-agent/update
+```
+
+The folder holds only staged releases and the record of the latest update. The installer looks twice. The first time nothing has been replaced and the token is not spent: run it again with the same token. The second time, after the enrolment, the new agent is installed and running but its updater and helper are not, and the token is spent: run it again with a new one. The message says which of the two it is. `scripts/acceptance/install_folders.sh` checks this on Debian 12 and Ubuntu 24.04.
+
+What runs as the `shiso-agent` user during the installation (the enrolment, `helper-status`) gets no terminal and none of root's environment. So a proxy or certificate setting in root's shell (`HTTPS_PROXY`, `SSL_CERT_FILE`) does not apply to the enrolment. The service does not take it from root's shell either; there it can be set in a systemd drop-in (`systemctl edit shiso-agent.service`), which the enrolment does not read. A host that reaches the platform only with such a setting cannot be enrolled with the installer. What these programs print is shown with `agent:` in front of every line, because part of it comes from the platform: only lines that begin with `shiso-install:` are the installer's own.
+
+### Running it again on a host that has an agent
+
+Use this to install another version, to enrol the host again or to repair an installation.
+
+- **The old agent is stopped, and comes back if the installer stops early.** It does not run during the enrolment. Its program and configuration are replaced only when the platform has accepted the token. If the installer stops before that (a refused token, no room on the disk, Ctrl-C or Ctrl-\), it starts the old agent again as it was. An agent that was not running is not started: the installer says so and names the command that starts it. An installer that was killed (`kill -9`) starts nothing; run it again, or start the agent with that command.
+- **Which token, when the installer stopped before the host was enrolled.** If the platform refused the token, ask for a new one. In every other case run the installer again with the same token, as long as it is valid. That includes an answer of the platform that was lost on the way: the platform may already have replaced the old agent, and then gives the same answer again. After the enrolment the token is spent, and another run needs a new one.
+- **A running update is waited for**, up to 10 minutes. If an earlier update did not finish, the installer stops and names the command that settles it, `systemctl start shiso-agent-update.service`. If the updater cannot settle it (its log says why), remove `/var/lib/shiso-agent-update/pending.json` and run the installer again.
+- **What an earlier update left is cleared**: a release that is still staged, and the marks of its trial (`probation.json`, `health.json`), with which the new agent would take no work. If the agent's own user cannot remove them, the installer stops, nothing is replaced, and it names the same `rm -rf` command as above. `last-update.json` stays.
+- **An older version is refused.** When the platform offers an older version than the installed one, the installer names both and stops; nothing is changed and the token is not spent. `--allow-older` installs it all the same. An agent does not open a journal (`/var/lib/shiso-agent/journal.db`) that a newer agent has already converted to a newer format: an older version from before such a change is installed and enrolled, but does not start. The same version can be installed again. An installed program that cannot tell its version does not stop the installer, which says so and replaces it.
+- **At the end it compares** the version of the installed program with the one it installed, and says `done` only if they are the same.
+
+`scripts/acceptance/install_again.sh` checks this on Debian 12 and Ubuntu 24.04, at every place where the installer can stop.
+
+### Systems it works on
+
+The installer needs OpenSSL 3.0 or newer to check the release signature. It tries the server's `openssl` with a known signature (test 2 of RFC 8032), which it must accept, and with a changed message, which it must refuse; it does not go by the version. A server in FIPS mode without Ed25519 fails this too. If it cannot, the installer stops before it asks for the token or downloads anything. It says which version the server has and that nothing was changed. There is no way to install without the check.
+
+| System | OpenSSL | Result |
+|---|---|---|
+| Debian 12, Ubuntu 24.04 | 3.0 | works; the whole installation is tested on systemd, with update and rollback |
+| Ubuntu 22.04; Debian 13, Rocky Linux 9, AlmaLinux 9 | 3.0; 3.5 | the signature check and the installation steps work; tested in a container without systemd, so the services were not started |
+| Ubuntu 20.04, Debian 11, Rocky Linux 8, AlmaLinux 8 | 1.1.1 | refused, nothing changed |
+
+Other systems are not tested. `scripts/acceptance/install_openssl.sh` runs these checks on the distributions' own images; name an image to try another one.
+
 ### The service unit
 
 The unit sets these:
