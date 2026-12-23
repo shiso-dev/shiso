@@ -78,6 +78,8 @@ def test_the_base_page_has_a_header_and_three_tabs(page, live_server):  # noqa: 
 
 
 def test_changes_are_chips_grouped_by_permission_group(page, live_server):  # noqa: F811
+    # an installed module asks for nothing; one waiting to be installed shows its permissions
+    Module.objects.filter(name="base").update(state=Module.State.TO_INSTALL)
     open_module(page, live_server)
     page.get_by_role("tab", name="Changes", exact=True).click()
     expect(page.get_by_role("heading", name="Needs your confirmation")).to_have_count(1)
