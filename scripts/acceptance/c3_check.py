@@ -112,7 +112,8 @@ def main(debian: int, ubuntu: int) -> int:
         "F5 nginx route with its certificate subject",
         route is not None
         and route.flavor == "nginx"
-        and route.status.get("certificate", {}).get("subject") == "CN=shop.example.test",
+        and [c.get("subject") for c in route.status.get("certificates", [])]
+        == ["CN=shop.example.test"],
     )
     last = Scan.objects.filter(host_id=u, state="succeeded").order_by("-id").first()
     check(

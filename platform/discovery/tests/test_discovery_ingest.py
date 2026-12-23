@@ -152,8 +152,8 @@ def test_f5_a_missing_permission_leaves_a_partial_inventory_with_a_route_and_a_c
     assert rt.attributes["missing_permissions"] == ["/opt/shop/*.conf"]  # and the pattern to add
     route = res("route", "shop.example.test")
     assert route.attributes["proxy_pass"] == ["http://127.0.0.1:8069"]
-    assert route.status["certificate"]["subject"] == "CN=shop.example.test"
-    assert route.status["certificate"]["not_after"].startswith("2046-")
+    (cert,) = route.status["certificates"]  # D7
+    assert cert["subject"] == "CN=shop.example.test" and cert["not_after"].startswith("2046-")
     assert s.partial and s.state == "succeeded"
     assert s.probes["compose.docker"]["status"] == "unsupported"  # F6: no Docker socket
     assert s.probes["systemd.units"]["status"] == "ok"  # and the other probes still answered
@@ -246,3 +246,89 @@ def test_a_value_outside_the_field_allow_list_is_never_stored(debian: Host):
         [list(m.objects.values()) for m in (Resource, Relation, DriftProposal, Scan)], default=str
     )
     assert PLANTED not in dump and "admin_passwd" in dump  # only as a name, as {"present"}
+
+
+def block(listen: str, certs: tuple[str, ...] = (), proxy: tuple[str, ...] = ()) -> dict[str, Any]:
+    return {
+        "kind": "nginx", "server_names": ["two.example.test"], "listen": [listen],
+        "ssl_certificate": list(certs), "proxy_pass": list(proxy),
+    }  # fmt: skip
+
+
+PLAIN = block("80")
+RSA, ECDSA = "/etc/letsencrypt/live/two/fullchain.pem", "/etc/letsencrypt/live/two/ecdsa.pem"
+
+
+def with_edge(*blocks: dict[str, Any], truncated: bool = False) -> dict[str, dict[str, Any]]:
+    """The recorded debian outputs with these Nginx blocks and one agent result for `RSA`."""
+    data = outputs("debian", "odoo_files-mirrored")
+    cert = {
+        "referenced_by_nginx": RSA, "path": "/etc/letsencrypt/live/two/cert.pem", "status": "ok",
+        "subject": "CN=two.example.test", "not_after": "2046-01-01T00:00:00Z",
+    }  # fmt: skip
+    data["discover.edge"] = {
+        "routes": {"items": list(blocks), "truncated": truncated},
+        "certificates": {"items": [cert], "truncated": False},
+        "probes": {"nginx": {"status": "ok"}},
+    }
+    return data
+
+
+def stored_certificates() -> list[tuple[str, str]]:
+    route = res("route", "two.example.test")
+    return [(c["referenced"], c["status"]) for c in route.status.get("certificates", [])]
+
+
+def test_d1_the_certificate_of_a_later_block_of_the_name_is_stored(debian: Host):
+    scan(debian, with_edge(PLAIN, block("443 ssl", (RSA,))))
+    assert stored_certificates() == [(RSA, "ok")]
+    route = res("route", "two.example.test")
+    assert route.status["certificates"][0]["not_after"].startswith("2046-")
+    assert route.attributes["listen"] == ["80"]  # the attributes stay the first block's
+
+
+def test_d2_every_certificate_of_the_name_is_stored_once(debian: Host):
+    scan(debian, with_edge(block("443 ssl", (RSA, ECDSA)), block("8443 ssl", (RSA,))))
+    assert [path for path, _ in stored_certificates()] == [RSA, ECDSA]
+
+
+def test_d3_a_path_the_agent_sent_no_result_for_is_unread(debian: Host):
+    scan(debian, with_edge(block("443 ssl", (ECDSA,))))
+    assert stored_certificates() == [(ECDSA, "unread")]
+
+
+def test_d4_a_certificate_found_in_a_later_block_is_no_drift_on_an_adopted_route(debian: Host):
+    scan(debian, with_edge(PLAIN))
+    Resource.objects.filter(kind="route", name="two.example.test").update(state="adopted")
+    scan(debian, with_edge(PLAIN, block("443 ssl", (RSA,), ("http://127.0.0.1:8069",))))
+    assert stored_certificates() == [(RSA, "ok")]
+    assert not DriftProposal.objects.filter(resource__name="two.example.test").exists()
+
+
+def test_d5_the_proxy_port_of_a_later_block_relates_the_route_to_its_runtime(debian: Host):
+    scan(debian, with_edge(PLAIN, block("443 ssl", (RSA,), ("http://127.0.0.1:8069",))))
+    assert related(res("route", "two.example.test"), "routes_to") == ["odoo18.service"]
+
+
+def test_d6_a_cut_route_list_is_a_failed_probe_and_a_complete_one_adds_none(debian: Host):
+    assert "edge.routes" not in scan(debian, with_edge(PLAIN)).probes
+    cut = scan(debian, with_edge(PLAIN, truncated=True))
+    assert cut.probes["edge.routes"] == {"status": "error", "detail": "truncated"}
+    assert cut.partial
+
+
+@pytest.mark.parametrize(
+    ("kind", "target", "runtime"),
+    [
+        ("caddy", {"proxy_pass": ["127.0.0.1:8069"]}, "odoo18.service"),
+        ("traefik", {"project": "shop", "service": "odoo"}, "shop/odoo"),
+    ],
+)
+def test_certificates_and_relations_of_a_later_block_count_for_every_proxy(
+    debian: Host, kind: str, target: dict[str, Any], runtime: str
+):
+    first_block = {**PLAIN, "kind": kind}
+    later = {**block("443", (RSA,)), "kind": kind, **target}
+    scan(debian, with_edge(first_block, later))
+    assert stored_certificates() == [(RSA, "ok")]
+    assert related(res("route", "two.example.test"), "routes_to") == [runtime]

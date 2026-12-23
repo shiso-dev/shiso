@@ -95,6 +95,7 @@ SCHEMA = {
 }
 LAYERS = (("process", "Process"), ("endpoint", "Endpoint"), ("business", "Business check"))
 HOST_CHARTS = ("host.cpu_permille", "host.mem_used_bytes")
+HTTP_ANSWERED = 200  # below it nothing usable came back: 0 is a time-out or a TLS error
 
 
 @dataclass
@@ -127,7 +128,7 @@ def layer_states(slots: Sequence[dict[str, float | None]], fresh: bool) -> dict[
     """The state of each layer from the newest values of each probe, by metric name."""
     process = [p["state"] for p in slots if p.get("state") is not None]
     endpoint = [
-        200 <= status < 400 for p in slots if (status := p.get("http_status")) is not None
+        HTTP_ANSWERED <= status < 400 for p in slots if (status := p.get("http_status")) is not None
     ] + [tcp == 1 for p in slots if (tcp := p.get("tcp_ok")) is not None]
     business = [check == 1 for p in slots if (check := p.get("check_ok")) is not None]
     return {

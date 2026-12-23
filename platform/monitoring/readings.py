@@ -7,9 +7,9 @@ other metric it is unknown. Only the minute the platform received a sample count
 agent's own clock (decision 0171).
 
 Most rules read a catalogue metric (`probe.*`, `host.*`, `platform.*`) or a value derived from
-two of them (`DERIVED`). Four metrics are not rows: the runs a scheduled job has missed
-(DAT-4), the days until a disk is full at its recent rate (DAT-15), and whether an operation
-failed in the minute. An add-on's rule over a catalogue metric needs no code here.
+two of them, or corrected by one (`DERIVED`). Four metrics are not rows: the runs a scheduled job
+has missed (DAT-4), the days until a disk is full at its recent rate (DAT-15), and whether an
+operation failed in the minute. An add-on's rule over a catalogue metric needs no code here.
 """
 
 import math
@@ -28,7 +28,7 @@ from base.configuration.values import settings_value
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent, Host
 from fleet.operations.models import Operation
-from monitoring import catalogue, schedule_runs
+from monitoring import catalogue, health, schedule_runs
 from monitoring.ingest import environment_uuid
 from monitoring.models import AlertRule, ProbeSlot
 from monitoring.models.metric import SubjectKind
@@ -87,7 +87,19 @@ def database_limit_percent(cells: Cells) -> float | None:
     )
 
 
+def endpoint_status(cells: Cells) -> float | None:
+    """The status as health reads it: no usable answer fails at any threshold, and a stopped
+    process is the service rule's alert, not a second one of the endpoint."""
+    # shortcut: looks at its own probe slot only, while health merges an environment's slots; the
+    # platform names one probe per environment, so merge here when it names more.
+    status = cells.get("probe.http_status")
+    if status is None or cells.get("probe.state") not in (None, 1):
+        return None
+    return status if status >= health.HTTP_ANSWERED else math.inf
+
+
 DERIVED: dict[str, Callable[[Cells], float | None]] = {
+    "probe.http_status": endpoint_status,
     "host.disk_used_percent": percent("host.disk_used_bytes", "host.disk_total_bytes"),
     "platform.database_limit_percent": database_limit_percent,
 }

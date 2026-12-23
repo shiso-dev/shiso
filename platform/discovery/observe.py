@@ -35,6 +35,8 @@ class Obs:
     status: dict[str, Any] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)  # task types that saw it
     networks: frozenset[str] = frozenset()  # Compose networks; used to resolve names, not stored
+    blocks: list[dict[str, Any]] = field(default_factory=list)  # every proxy block of a route's
+    # name, not stored: the attributes keep the first one, targets and certificates read them all
 
 
 @dataclass
@@ -150,24 +152,30 @@ def _location(host: int, runtime: Obs, pg: dict[tuple[str, str], Obs]) -> tuple[
 def _routes(host: int, output: dict[str, Any], out: Observed) -> None:
     certs = {c.get("referenced_by_nginx"): c for c in _items(output, "certificates")}
     for r in _items(output, "routes"):
-        names = r.get("server_names") or []
-        for name in names:
+        for name in r.get("server_names") or []:
             attrs: dict[str, Any] = {
                 k: r[k] for k in (
                     "file", "listen", "proxy_pass", "ssl_certificate", "router", "rule",
                     "entrypoints", "cert_resolver", "service_port", "project", "service",
                 ) if k in r
             }  # fmt: skip
-            status: dict[str, Any] = {}
-            for path in r.get("ssl_certificate") or []:
-                if path in certs:
-                    cert = certs[path]
-                    status["certificate"] = {
-                        k: cert.get(k) for k in ("path", "status", "subject", "issuer",
-                                                 "dns_names", "not_before", "not_after")
-                    }  # fmt: skip
-            out.add(Obs("route", f"h{host}:{r['kind']}:{name}", name, r["kind"],
-                        {"server_name": name, **attrs}, status, ["discover.edge"]))  # fmt: skip
+            route = out.add(Obs("route", f"h{host}:{r['kind']}:{name}", name, r["kind"],
+                                {"server_name": name, **attrs}, {}, ["discover.edge"]))  # fmt: skip
+            route.blocks.append(r)
+            _certificates(route, r, certs)
+
+
+def _certificates(route: Obs, block: dict[str, Any], certs: dict[Any, dict[str, Any]]) -> None:
+    """One `status["certificates"]` entry for every certificate path any block of the name uses."""
+    for path in block.get("ssl_certificate") or []:
+        found = route.status.setdefault("certificates", [])
+        if any(c["referenced"] == path for c in found):
+            continue
+        cert = certs.get(path, {"status": "unread"})
+        found.append({"referenced": path} | {
+            k: cert.get(k) for k in ("path", "status", "subject", "issuer", "dns_names",
+                                     "not_before", "not_after")
+        })  # fmt: skip
 
 
 def _port_of(url: str) -> str:
@@ -178,13 +186,14 @@ def _port_of(url: str) -> str:
 def _route_targets(out: Observed) -> None:
     runtimes = [o for o in out.resources.values() if o.kind == "runtime"]
     for route in [o for o in out.resources.values() if o.kind == "route"]:
-        a = route.attributes
         if route.flavor == "traefik":
+            services = {(b.get("project"), b.get("service")) for b in route.blocks}
             hit = [r for r in runtimes if (r.attributes.get("project"), r.attributes.get("service"))
-                   == (a.get("project"), a.get("service")) and r.flavor == "compose"]  # fmt: skip
+                   in services and r.flavor == "compose"]  # fmt: skip
             basis = "traefik_labels"
         else:
-            ports = {p for p in map(_port_of, a.get("proxy_pass") or []) if p}
+            urls = [u for b in route.blocks for u in b.get("proxy_pass") or []]
+            ports = {p for p in map(_port_of, urls) if p}
             hit = [r for r in runtimes if ports & _ports_of(r)]
             basis = "proxy_port"
             if len(hit) > 1:
@@ -268,6 +277,8 @@ def observe(host: int, outputs: dict[str, dict[str, Any]]) -> Observed:
             _databases(host, rt, cfg, pg, out)
     edge = outputs.get("discover.edge", {})
     _routes(host, edge, out)
+    if (edge.get("routes") or {}).get("truncated"):  # the scan then counts as partial
+        out.probes["edge.routes"] = {"status": "error", "detail": "truncated"}
     _route_targets(out)
     out.jobs = _items(edge, "jobs")[:50]
     return out
