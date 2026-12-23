@@ -4,19 +4,21 @@
 from typing import Any
 
 from allauth.account.internal.decorators import login_stage_required
+from allauth.mfa.base.views import index as allauth_two_step_index
 from allauth.mfa.internal.flows import trust
 from allauth.mfa.stages import TrustStage
+from allauth.mfa.totp.views import DeactivateTOTPView
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import redirect
-from django.views.decorators.http import require_POST
+from django.db import transaction
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from base.accounts import trusted_browsers
+from base.accounts import services, trusted_browsers
+from base.accounts.models import User
 from base.audit import services as audit
 
 
@@ -34,28 +36,31 @@ def trust_after_code(request: HttpRequest) -> HttpResponse:
     return response
 
 
+class TurnOffTwoStepView(DeactivateTOTPView):  # type: ignore[misc]
+    """allauth's turn-off page, ending on Preferences (a `next` is never followed). A role that
+    requires two-step is refused by the adapter's `can_delete_authenticator` (allauth's hook)."""
+
+    success_url = "/preferences"
+
+    @transaction.atomic  # two-step is never off without its audit row
+    def form_valid(self, form: Any) -> HttpResponse:
+        response: HttpResponse = super().form_valid(form)
+        return response
+
+
 @login_required
-@require_POST
-def forget_trusted_browsers(request: HttpRequest) -> HttpResponse:
-    """The Two-step sign-in page's Forget all button."""
-    trusted_browsers.forget_all(request.user)  # type: ignore[arg-type]
-    response = redirect("mfa_index")
-    response.delete_cookie(trust.app_settings.TRUST_COOKIE_NAME)
-    response.delete_cookie(trusted_browsers.COOKIE)
+def two_step_index(request: HttpRequest) -> HttpResponse:
+    """Preferences holds all of this page once two-step is on (owner, 23 Dec). Without it, the
+    page answers itself: a person whose role requires two-step is sent from Preferences to set-up,
+    so sending them on would lead them away from the page they asked for."""
+    if services.has_totp(request.user):  # type: ignore[arg-type]
+        return HttpResponseRedirect("/preferences")
+    response: HttpResponse = allauth_two_step_index(request)
     return response
 
 
-@login_required
-@require_POST
-def forget_one_trusted_browser(request: HttpRequest, pk: int) -> HttpResponse:
-    """The Two-step sign-in page's Forget button on one row."""
-    if trusted_browsers.forget_one(request.user, pk) is None:  # type: ignore[arg-type]
-        raise Http404
-    return redirect("mfa_index")
-
-
 class ForgetTrustedBrowsersView(APIView):
-    """The Security settings page's Forget all button (owner, 12 November)."""
+    """The Preferences page's Forget all button (owner, 12 November)."""
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request) -> Response:
@@ -78,6 +83,8 @@ class TrustedBrowserSerializer(serializers.Serializer[Any]):
 class TrustedBrowsersSerializer(serializers.Serializer[Any]):
     days = serializers.IntegerField()  # how long a trusted browser skips the code
     browsers = TrustedBrowserSerializer(many=True)
+    two_step_on = serializers.BooleanField()
+    two_step_required = serializers.BooleanField()  # the person's role requires it
 
 
 class TrustedBrowsersView(APIView):
@@ -86,7 +93,15 @@ class TrustedBrowsersView(APIView):
     @extend_schema(responses=TrustedBrowsersSerializer)
     def get(self, request: Request) -> Response:
         rows = trusted_browsers.listing(request._request, request.user)  # type: ignore[arg-type]
-        return Response({"days": trusted_browsers.lifetime_days(), "browsers": rows})
+        user: User = request.user  # type: ignore[assignment]
+        return Response(
+            {
+                "days": trusted_browsers.lifetime_days(),
+                "browsers": rows,
+                "two_step_on": services.has_totp(user),
+                "two_step_required": services.mfa_required_for(user),
+            }
+        )
 
 
 class TrustedBrowserView(APIView):

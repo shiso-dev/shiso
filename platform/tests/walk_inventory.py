@@ -36,7 +36,6 @@ ACCOUNT_PAGES = {
     "account:sign-in": "/accounts/login/",
     "account:mfa-code": "/accounts/2fa/authenticate/",
     "account:sign-out": "/accounts/logout/",
-    "account:two-step": "/accounts/2fa/",
     "account:recovery-codes": "/accounts/2fa/recovery-codes/",
     "account:reauthenticate": "/accounts/reauthenticate/",
     "account:link-expired": "/setup/not-a-real-token",
@@ -46,6 +45,7 @@ NOT_WALKED = {
     "dialog:auto-sign-out": "opens after the session timeout; the test cannot move that clock",
     "account:password-reset": "SHISO has no self-service reset (administrators issue links)",
     "account:invitation": "needs a live invitation token; only its expired-link page is walked",
+    "account:two-step": "leads to Preferences once two-step is on; answers after a refused set-up",
 }
 
 

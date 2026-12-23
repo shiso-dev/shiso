@@ -54,7 +54,7 @@ function setup(sessions: typeof SESSIONS) {
   return { services, notify, user: userEvent.setup() };
 }
 
-it("lists the signed-in sessions beside the trusted browsers and marks this one", async () => {
+it("lists the signed-in sessions and marks this one", async () => {
   setup(SESSIONS);
   const heading = await screen.findByRole("heading", { name: "Sessions" });
   const section = heading.closest("section") as HTMLElement;
@@ -62,9 +62,6 @@ it("lists the signed-in sessions beside the trusted browsers and marks this one"
   expect(within(section).getByText("Firefox on Linux")).toBeTruthy();
   expect(within(section).getByText("198.51.100.7")).toBeTruthy();
   expect(within(section).getAllByText("This session")).toHaveLength(1);
-  expect(
-    screen.getByRole("heading", { name: "Trusted browsers" }),
-  ).toBeTruthy();
 });
 
 it("signs one session out and says so", async () => {

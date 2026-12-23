@@ -147,7 +147,6 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
         "Preferences",
         "Settings",
         *themes,
-        "Two-step sign-in",
         "Keyboard shortcuts?",
         "Sign out",
     ]

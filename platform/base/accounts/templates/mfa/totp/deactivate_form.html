@@ -1,7 +1,8 @@
 {% extends "allauth/layouts/entrance.html" %}
-{% block head_title %}Deactivate authenticator app{% endblock %}
+{% block head_title %}{% if form.non_field_errors %}Two-step sign-in is required{% else %}Turn off two-step sign-in{% endif %}{% endblock %}
 {% block content %}
-<h1>Deactivate authenticator app</h1><p>Your authenticator app will stop working with SHISO. Some access may be unavailable until you set it up again.</p>
-<form method="post" action="{% url 'mfa_deactivate_totp' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Deactivate authenticator app</button></form>
-<a class="btn btn-secondary" href="{% url 'mfa_index' %}">Cancel</a>
+{% if form.non_field_errors %}<h1>Two-step sign-in is required</h1><p>Your role requires it, so it cannot be turned off.</p>
+{% else %}<h1>Turn off two-step sign-in</h1><p>Your authenticator app will stop working with SHISO. Some access may be unavailable until you set it up again.</p>
+<form method="post" action="{% url 'mfa_deactivate_totp' %}">{% csrf_token %}{% include "accounts/fields.html" %}<button class="btn" type="submit">Turn off two-step sign-in</button></form>{% endif %}
+{% include "mfa/_back.html" %}
 {% endblock %}

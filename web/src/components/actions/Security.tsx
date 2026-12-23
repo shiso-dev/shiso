@@ -48,7 +48,6 @@ function outsideSuggestion(value: string, range?: Range) {
   );
 }
 const FIELDS = new Set(["idle_minutes", "max_hours"]);
-const BROWSERS_KEY = ["trusted-browsers"];
 const SESSIONS_KEY = ["own-sessions"];
 interface OwnSession {
   id: number;
@@ -62,18 +61,6 @@ interface OwnSessions {
   sessions: OwnSession[];
 }
 
-interface TrustedBrowsers {
-  days: number;
-  browsers: TrustedBrowser[];
-}
-interface TrustedBrowser {
-  id: number;
-  label: string;
-  created_at: string;
-  last_used_at: string;
-  expires_at: string;
-  current: boolean;
-}
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
 
@@ -82,15 +69,9 @@ const limitsQuery = queryOptions({
   queryFn: () => readJSON<Limits>("/api/v1/session-limits"),
   staleTime: 0,
 });
-const browsersQuery = queryOptions({
-  queryKey: BROWSERS_KEY,
-  queryFn: () => readJSON<TrustedBrowsers>("/api/v1/session/trusted-browsers"),
-  staleTime: 0,
-});
 /** The reads the route loader makes before this page replaces the screen. */
 export const queries = (_: unknown, queryClient: QueryClient) => [
   queryClient.prefetchQuery(limitsQuery),
-  queryClient.prefetchQuery(browsersQuery),
 ];
 
 /** Settings, Security (administrators only): when a browser session ends by itself (0123). */
@@ -137,7 +118,6 @@ export default function Security() {
       }
     }
   }
-  const browsers = useQuery(browsersQuery);
   const queryClient = useQueryClient();
   const sessions = useQuery({
     queryKey: SESSIONS_KEY,
@@ -149,28 +129,6 @@ export default function Security() {
       await services.data.write(`/api/v1/session/sessions/${row.id}`, "DELETE");
       services.notifications.notify(`${row.label} signed out.`);
       await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
-    } catch (error) {
-      reportError(error);
-    }
-  }
-  async function forget(row?: TrustedBrowser) {
-    try {
-      if (row)
-        await services.data.write(
-          `/api/v1/session/trusted-browsers/${row.id}`,
-          "DELETE",
-        );
-      else
-        await services.data.write(
-          "/api/v1/session/forget-trusted-browsers",
-          "POST",
-        );
-      services.notifications.notify(
-        row
-          ? `${row.label} forgotten. It asks for the code next time.`
-          : "Trusted browsers forgotten. Every browser asks for the code next time.",
-      );
-      await queryClient.invalidateQueries({ queryKey: BROWSERS_KEY });
     } catch (error) {
       reportError(error);
     }
@@ -325,77 +283,6 @@ export default function Security() {
                 </tbody>
               </table>
             </div>
-          )}
-        </section>
-        <section aria-labelledby="trusted-browsers">
-          <h2 id="trusted-browsers">Trusted browsers</h2>
-          {browsers.data && (
-            <p>
-              Browsers you trusted at the code step skip the code for{" "}
-              {browsers.data.days} days.
-            </p>
-          )}
-          {(browsers.data?.browsers ?? []).length === 0 ? (
-            <p className={styles.muted}>
-              No trusted browsers. Tick Trust this browser when you enter your
-              code to skip it on this browser.
-            </p>
-          ) : (
-            <>
-              <div
-                className={`${styles.frame} ${layout.stacked}`}
-                role="region"
-                aria-label="Trusted browsers list"
-                tabIndex={0}
-              >
-                <table className={`${styles.table} ${styles.lineTable}`}>
-                  <caption className={styles.sr}>Trusted browsers list</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Browser</th>
-                      <th scope="col">Trusted</th>
-                      <th scope="col">Last used</th>
-                      <th scope="col">
-                        <span className={styles.sr}>Forget</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(browsers.data?.browsers ?? []).map((row) => (
-                      <tr key={row.id}>
-                        <td>
-                          <span className="phone-label">Browser</span>
-                          {row.label}
-                          {row.current && (
-                            <span className={styles.muted}> This browser</span>
-                          )}
-                        </td>
-                        <td>
-                          <span className="phone-label">Trusted</span>
-                          {day(row.created_at)}
-                        </td>
-                        <td>
-                          <span className="phone-label">Last used</span>
-                          {day(row.last_used_at)}
-                        </td>
-                        <td>
-                          <Button
-                            className={styles.button}
-                            aria-label={`Forget ${row.label}`}
-                            onPress={() => void forget(row)}
-                          >
-                            Forget
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Button className={styles.button} onPress={() => void forget()}>
-                Forget all
-              </Button>
-            </>
           )}
         </section>
       </div>

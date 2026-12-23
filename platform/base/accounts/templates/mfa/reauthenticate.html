@@ -3,4 +3,5 @@
 {% block content %}
 <h1>Confirm your code</h1><p>Enter a code from your authenticator app or an unused recovery code.</p>
 <form method="post" action="{% url 'mfa_reauthenticate' %}">{% csrf_token %}{% include "accounts/fields.html" %}{{ redirect_field }}<button class="btn" type="submit">Confirm code</button></form>
+{% include "mfa/_back.html" %}
 {% endblock %}

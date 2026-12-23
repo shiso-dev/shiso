@@ -3,4 +3,5 @@
 {% block content %}
 <h1>Confirm your password</h1><p>Enter your password again to protect your account.</p>
 <form method="post" action="{% url 'account_reauthenticate' %}">{% csrf_token %}{% include "accounts/fields.html" %}{{ redirect_field }}<button class="btn" type="submit">Confirm password</button></form>
+{% include "mfa/_back.html" %}
 {% endblock %}

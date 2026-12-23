@@ -148,26 +148,24 @@ def test_deactivating_and_reactivating_ends_trust(person):
     assert asks_for_code(sign_in(browser, user))
 
 
-# The Two-step sign-in page's form and the Security settings page's button (owner, 12 November).
-FORGET = [("/accounts/2fa/forget-trusted/", 302), ("/api/v1/session/forget-trusted-browsers", 204)]
+# The Preferences button (owner, 12 November; the list lives there only, decision 0022).
+FORGET = "/api/v1/session/forget-trusted-browsers"
 
 
-@pytest.mark.parametrize(("url", "status"), FORGET)
-def test_forget_trusted_browsers_ends_trust_everywhere_and_is_audited(person, url, status):
+def test_forget_trusted_browsers_ends_trust_everywhere_and_is_audited(person):
     user, secret = person
     one = trusted_browser(user, secret, 1)
     two = trusted_browser(user, secret, 2)
     browser = APIClient()
     browser.force_login(user)
-    assert browser.post(url).status_code == status
+    assert browser.post(FORGET).status_code == 204
     assert asks_for_code(sign_in(one, user))
     assert asks_for_code(sign_in(two, user))
     assert AuditEvent.objects.filter(actor=user, action="mfa.trust_forgotten").count() == 1
 
 
-@pytest.mark.parametrize(("url", "status"), [(FORGET[0][0], 302), (FORGET[1][0], 403)])
-def test_forget_needs_a_signed_in_person(url, status):
-    assert APIClient().post(url).status_code == status
+def test_forget_needs_a_signed_in_person():
+    assert APIClient().post(FORGET).status_code == 403
     assert not AuditEvent.objects.filter(action="mfa.trust_forgotten").exists()
 
 

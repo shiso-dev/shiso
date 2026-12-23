@@ -227,6 +227,9 @@ ACCOUNT_EMAIL_VERIFICATION = "none"  # no mail is sent yet
 USERSESSIONS_TRACK_ACTIVITY = True  # last seen time and address of each session
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
 MFA_TOTP_ISSUER = "SHISO"
+# allauth's check guards sites with public sign-up (someone else's address, then two-step). SHISO
+# has none, so an unconfirmed address must not keep a person from setting two-step up.
+MFA_ALLOW_UNVERIFIED_EMAIL = True
 # Remember me trusts the browser after a correct code (decision 0138); the cookie is allauth's own.
 # Whether and for how long is a setting (base.mfa_trust_enabled, base.mfa_trust_days).
 MFA_TRUST_COOKIE_HTTPONLY = True

@@ -21,13 +21,14 @@ from shiso.interface_preferences import (
 )
 
 # Recovery is `reset_sign_in` and a person's sessions are listed by our API, so allauth's emailed
-# password-reset pages and its sessions page are not mounted: one way each (decision 0162).
+# password-reset pages and its sessions page are not mounted: one way each (decision 0162). Nor are
+# its email pages: an administrator changes a person's address (owner, 23 Dec).
 with registering_urls():  # imports allauth's mfa URLs (the trust route)
     allauth_urls = [
         *(
             p
             for p in allauth_account_urls.urlpatterns
-            if "reset" not in (getattr(p, "name", None) or "")
+            if not any(word in (getattr(p, "name", None) or "") for word in ("reset", "email"))
         ),
         path("2fa/", include("allauth.mfa.urls")),
     ]

@@ -5,7 +5,10 @@ An add-on extends sign-in by subclassing `SignIn` and overriding `login` (call
 """
 
 from allauth.account.views import login as allauth_login
+from allauth.mfa.recovery_codes import views as recovery_code_views
+from allauth.mfa.totp.views import activate_totp
 from django.http import HttpRequest, HttpResponse
+from django.views.decorators.cache import never_cache
 
 from base.accounts import api, own_sessions, role_api, session_api, trust_views
 from base.controllers import account_views as views
@@ -25,15 +28,25 @@ class SignIn(Controller):
 
 
 class Accounts(Controller):
-    forget_trusted = route(
-        "accounts/2fa/forget-trusted/",
-        name="forget-trusted",
-        view=trust_views.forget_trusted_browsers,
+    two_step_index = route("accounts/2fa/", name="mfa_index", view=trust_views.two_step_index)
+    turn_off_two_step = route(
+        "accounts/2fa/totp/deactivate/",
+        name="mfa_deactivate_totp",
+        view=trust_views.TurnOffTwoStepView.as_view(),
     )
-    forget_trusted_one = route(
-        "accounts/2fa/forget-trusted/<int:pk>",
-        name="forget-trusted-one",
-        view=trust_views.forget_one_trusted_browser,
+    # allauth's pages that show a secret, never cached.
+    set_up_two_step = route(
+        "accounts/2fa/totp/activate/", name="mfa_activate_totp", view=never_cache(activate_totp)
+    )
+    recovery_codes = route(
+        "accounts/2fa/recovery-codes/",
+        name="mfa_view_recovery_codes",
+        view=never_cache(recovery_code_views.view_recovery_codes),
+    )
+    new_recovery_codes = route(
+        "accounts/2fa/recovery-codes/generate/",
+        name="mfa_generate_recovery_codes",
+        view=never_cache(recovery_code_views.generate_recovery_codes),
     )
     api_trusted_browsers = route(
         "api/v1/session/trusted-browsers",

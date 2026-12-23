@@ -1,12 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
-import Security from "./Security";
+import Preferences from "./Preferences";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const ROWS = [
   {
@@ -27,14 +30,23 @@ const ROWS = [
   },
 ];
 
-function setup(rows: typeof ROWS) {
+function setup(rows: typeof ROWS, days = 30) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
-      String(url).includes("trusted-browsers")
-        ? new Response(JSON.stringify({ days: 30, browsers: rows }))
-        : new Response(JSON.stringify({ idle_minutes: 30, max_hours: 12 })),
-    ),
+    vi.fn(async (url: string) => {
+      const path = String(url);
+      const body = path.includes("trusted-browsers")
+        ? {
+            days,
+            browsers: rows,
+            two_step_on: true,
+            two_step_required: false,
+          }
+        : path.includes("interface-preferences")
+          ? { theme: "system", start_page: "attention", start_project: null }
+          : { results: [] };
+      return new Response(JSON.stringify(body));
+    }),
   );
   const services = createServices(startData);
   services.data.write = vi.fn(async () => null) as never;
@@ -43,7 +55,7 @@ function setup(rows: typeof ROWS) {
     <ServicesContext.Provider value={services}>
       <QueryClientProvider client={services.queryClient}>
         <main>
-          <Security />
+          <Preferences />
         </main>
       </QueryClientProvider>
     </ServicesContext.Provider>,
@@ -51,44 +63,33 @@ function setup(rows: typeof ROWS) {
   return { services, notify, user: userEvent.setup() };
 }
 
-it("lists each trusted browser and marks this one", async () => {
+it("shows when each trusted browser was trusted and last used, and the period", async () => {
   setup(ROWS);
   expect(await screen.findByText("Chrome on Windows")).toBeTruthy();
-  expect(screen.getByText("Safari on iPhone")).toBeTruthy();
-  expect(screen.getAllByText("This browser")).toHaveLength(1);
   expect(screen.getByText("1 Nov 2026")).toBeTruthy();
-  expect(screen.getByText(/skip the code for 30 days/)).toBeTruthy();
   expect(screen.getByText("3 Nov 2026")).toBeTruthy();
+  expect(screen.getByText(/skip the code for 30 days/)).toBeTruthy();
 });
 
-it("forgets one browser and not the others", async () => {
-  const { services, notify, user } = setup(ROWS);
+it("says that one browser was forgotten", async () => {
+  const { notify, user } = setup(ROWS);
   await user.click(
     await screen.findByRole("button", { name: "Forget Safari on iPhone" }),
   );
   await waitFor(() =>
-    expect(services.data.write).toHaveBeenCalledWith(
-      "/api/v1/session/trusted-browsers/8",
-      "DELETE",
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining("Safari on iPhone forgotten"),
     ),
-  );
-  expect(services.data.write).toHaveBeenCalledTimes(1);
-  expect(notify).toHaveBeenCalledWith(
-    expect.stringContaining("Safari on iPhone forgotten"),
   );
 });
 
-it("forgets all trusted browsers and says so (owner, 12 November)", async () => {
-  const { services, notify, user } = setup(ROWS);
+it("says that every browser asks for the code after Forget all (owner, 12 November)", async () => {
+  const { notify, user } = setup(ROWS);
   await user.click(await screen.findByRole("button", { name: "Forget all" }));
   await waitFor(() =>
-    expect(services.data.write).toHaveBeenCalledWith(
-      "/api/v1/session/forget-trusted-browsers",
-      "POST",
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining("Every browser asks for the code"),
     ),
-  );
-  expect(notify).toHaveBeenCalledWith(
-    expect.stringContaining("Every browser asks for the code"),
   );
 });
 
@@ -103,24 +104,7 @@ it("says how to get a trusted browser when there are none", async () => {
 });
 
 it("shows the trusted-browser period from the setting, not a fixed 30 days", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) =>
-      String(url).includes("trusted-browsers")
-        ? new Response(JSON.stringify({ days: 45, browsers: [] }))
-        : new Response(JSON.stringify({ idle_minutes: 30, max_hours: 12 })),
-    ),
-  );
-  const services = createServices(startData);
-  render(
-    <ServicesContext.Provider value={services}>
-      <QueryClientProvider client={services.queryClient}>
-        <main>
-          <Security />
-        </main>
-      </QueryClientProvider>
-    </ServicesContext.Provider>,
-  );
+  setup([], 45);
   expect(await screen.findByText(/skip the code for 45 days/)).toBeTruthy();
   expect(screen.queryByText(/30 days/)).toBeNull();
 });

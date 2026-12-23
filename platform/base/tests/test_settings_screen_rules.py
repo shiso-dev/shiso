@@ -15,7 +15,6 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.test import Client as WebClient
 
 from base.accounts import services as account_services
 from base.accounts import session_timeout
@@ -297,12 +296,9 @@ def test_known_role_codes_are_accepted_with_spaces():
 # 7. The trusted-browser text shows the setting --------------------------------------------------
 
 
-def test_the_two_step_page_shows_the_trusted_browser_days_from_the_setting():
+def test_the_trusted_browsers_list_reports_the_days_from_the_setting():
     admin = make_admin("setting-admin")
-    web = WebClient()
-    web.force_login(admin)
-    page = web.get("/accounts/2fa/").content.decode()
-    assert "skip the code for 30 days" in page
+    api = api_as(admin)
+    assert api.get("/api/v1/session/trusted-browsers").json()["days"] == 30
     change("base.mfa_trust_days", "45")
-    page = web.get("/accounts/2fa/").content.decode()
-    assert "skip the code for 45 days" in page and "30 days" not in page
+    assert api.get("/api/v1/session/trusted-browsers").json()["days"] == 45

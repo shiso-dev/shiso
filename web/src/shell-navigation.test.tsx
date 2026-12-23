@@ -20,7 +20,30 @@ const metadata = {
   form: { type: "form", key: "form", label: "Form", children: [] },
 };
 // The pages load their data before the router moves to them (decision 0175), so the API answers.
-afterEach(() => vi.unstubAllGlobals());
+// A test must not end while its router still loads: React would hear of the result after the
+// test environment is gone ("window is not defined").
+const mounted: ReturnType<typeof makeRouter>[] = [];
+function mount(
+  history: ReturnType<typeof createMemoryHistory>,
+  data: Parameters<typeof App>[0]["startData"] = startData,
+) {
+  const router = makeRouter(history);
+  mounted.push(router);
+  render(<App startData={data} router={router} />);
+  return router;
+}
+async function settleAndUnmount() {
+  for (const router of mounted.splice(0))
+    await waitFor(() => {
+      expect(router.state.isLoading).toBe(false);
+      expect(router.state.status).toBe("idle");
+    });
+  cleanup();
+}
+afterEach(async () => {
+  await settleAndUnmount();
+  vi.unstubAllGlobals();
+});
 const answerApi = vi.fn(async (input: URL) => {
   const path = new URL(input.toString()).pathname;
   const value = path.includes("/views/")
@@ -38,9 +61,8 @@ it("navigates with menu links, keeps history and focuses search with Ctrl K", as
     initialEntries: ["/environments?kind=production"],
   });
   vi.stubGlobal("fetch", answerApi);
-  const router = makeRouter(history);
   const user = userEvent.setup();
-  render(<App startData={startData} router={router} />);
+  mount(history);
   await screen.findByRole(
     "heading",
     { name: "Environments" },
@@ -67,9 +89,6 @@ it("navigates with menu links, keeps history and focuses search with Ctrl K", as
   );
 });
 it("draws supplied wording and gives unknown URLs a useful page", async () => {
-  const router = makeRouter(
-    createMemoryHistory({ initialEntries: ["/environments"] }),
-  );
   const user = {
     ...startData,
     authority: { is_administrator: false },
@@ -98,7 +117,10 @@ it("draws supplied wording and gives unknown URLs a useful page", async () => {
     },
   };
   vi.stubGlobal("fetch", answerApi);
-  render(<App startData={user} router={router} />);
+  const router = mount(
+    createMemoryHistory({ initialEntries: ["/environments"] }),
+    user,
+  );
   await screen.findByRole("heading", { name: "Sites" });
   expect(screen.queryByRole("link", { name: "Clients" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Hosts" })).toBeNull();
@@ -141,11 +163,8 @@ it("shows an app with several entries as a dropdown lit on each of its pages", a
       apps: [{ key: "fleet.menu_servers", label: "Servers", items }],
     },
   });
-  const router = makeRouter(
-    createMemoryHistory({ initialEntries: ["/discovery"] }),
-  );
   const user = userEvent.setup();
-  render(<App startData={tree(servers)} router={router} />);
+  mount(createMemoryHistory({ initialEntries: ["/discovery"] }), tree(servers));
   await screen.findByRole("heading", { name: "Discovery" });
   const trigger = screen.getByRole("button", { name: "Servers" });
   expect(trigger.getAttribute("aria-current")).toBe("page");
@@ -156,13 +175,11 @@ it("shows an app with several entries as a dropdown lit on each of its pages", a
     "Discovery",
   ]);
   expect(entries[1].getAttribute("aria-current")).toBe("page");
-  cleanup();
+  await settleAndUnmount();
   // A person who cannot see Discovery has the one entry, as a plain link.
-  render(
-    <App
-      startData={tree(servers.slice(0, 1))}
-      router={makeRouter(createMemoryHistory({ initialEntries: ["/hosts"] }))}
-    />,
+  mount(
+    createMemoryHistory({ initialEntries: ["/hosts"] }),
+    tree(servers.slice(0, 1)),
   );
   const link = await screen.findByRole("link", { name: "Servers" });
   expect(screen.queryByRole("button", { name: "Servers" })).toBeNull();
@@ -170,7 +187,6 @@ it("shows an app with several entries as a dropdown lit on each of its pages", a
 });
 
 it("draws the icon the menu sends, and none for a menu without one", async () => {
-  cleanup();
   const tree = {
     ...startData,
     navigation: {
@@ -199,10 +215,7 @@ it("draws the icon the menu sends, and none for a menu without one", async () =>
       ],
     },
   };
-  const router = makeRouter(
-    createMemoryHistory({ initialEntries: ["/discovery"] }),
-  );
-  render(<App startData={tree} router={router} />);
+  mount(createMemoryHistory({ initialEntries: ["/discovery"] }), tree);
   await screen.findByRole("heading", { name: "Two" });
   const glyph = (name: string) =>
     screen

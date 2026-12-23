@@ -8230,7 +8230,7 @@
         "/api/v1/session/forget-trusted-browsers": {
             "post": {
                 "operationId": "session_forget_trusted_browsers_create",
-                "description": "The Security settings page's Forget all button (owner, 12 November).",
+                "description": "The Preferences page's Forget all button (owner, 12 November).",
                 "tags": [
                     "session"
                 ],
@@ -16804,11 +16804,19 @@
                         "items": {
                             "$ref": "#/components/schemas/TrustedBrowser"
                         }
+                    },
+                    "two_step_on": {
+                        "type": "boolean"
+                    },
+                    "two_step_required": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "browsers",
-                    "days"
+                    "days",
+                    "two_step_on",
+                    "two_step_required"
                 ]
             },
             "User": {

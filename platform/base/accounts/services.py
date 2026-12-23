@@ -124,11 +124,19 @@ def administrator_exists() -> bool:
     return _unscoped_administrator_grants().exists()
 
 
+def mfa_required_for(user: User) -> bool:
+    """True if the user holds a live grant of an MFA-required role (the setting is read now)."""
+    return _live_grants().filter(user=user, role__key__in=mfa_required_roles()).exists()
+
+
+def has_totp(user: User) -> bool:
+    totp = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP)
+    return bool(totp.exists())
+
+
 def mfa_enrolment_required(user: User) -> bool:
     """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
-    pending = _live_grants().filter(user=user, role__key__in=mfa_required_roles())
-    totp = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP)
-    return pending.exists() and not totp.exists()
+    return mfa_required_for(user) and not has_totp(user)
 
 
 def is_administrator(user: User) -> bool:

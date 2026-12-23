@@ -2,8 +2,10 @@ from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.mfa.adapter import DefaultMFAAdapter
+from allauth.mfa.models import Authenticator
 from django.http import HttpRequest
 
+from base.accounts import services
 from base.vault.crypto import cipher
 
 
@@ -17,6 +19,19 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         user = super().authenticate(request, **credentials)
         return None if getattr(user, "is_service_account", False) else user
 
+    def add_message(
+        self,
+        request: HttpRequest,
+        level: int,
+        message_template: str | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        # Turning two-step off ends on Preferences, which shows no Django messages: allauth's
+        # would turn up later on some other page.
+        if message_template != "mfa/messages/totp_deactivated.txt":
+            super().add_message(request, level, message_template, *args, **kwargs)
+
 
 class MFAAdapter(DefaultMFAAdapter):  # type: ignore[misc]
     """Encrypts TOTP secrets at rest (allauth stores them in the clear by default).
@@ -29,3 +44,8 @@ class MFAAdapter(DefaultMFAAdapter):  # type: ignore[misc]
 
     def decrypt(self, encrypted_text: str) -> str:
         return cipher("mfa").decrypt(encrypted_text.encode()).decode()
+
+    def can_delete_authenticator(self, authenticator: Authenticator) -> bool:
+        """A person whose role requires two-step sign-in cannot turn it off (the setting is read
+        now). An administrator's reset of someone's sign-in does not come through here."""
+        return not services.mfa_required_for(authenticator.user)

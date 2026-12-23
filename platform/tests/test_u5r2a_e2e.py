@@ -456,7 +456,6 @@ def test_walk_the_account_pages(page, live_server, ui_world, mfa_user, scheme, w
     authenticate(page, live_server, mfa_user)
     for name, route in (
         ("sign-out", "/accounts/logout/"),
-        ("two-step", "/accounts/2fa/"),
         ("recovery-codes", "/accounts/2fa/recovery-codes/"),
         ("recovery-codes-new", "/accounts/2fa/recovery-codes/generate/"),
         ("totp-deactivate", "/accounts/2fa/totp/deactivate/"),

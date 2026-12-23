@@ -291,11 +291,6 @@ function ShellFrame() {
               : []),
             ...(phone ? themeItems : []),
             {
-              key: "two-step",
-              label: "Two-step sign-in",
-              href: "/accounts/2fa/",
-            },
-            {
               key: "shortcuts",
               label: "Keyboard shortcuts",
               shortcut: "sheet" as const,

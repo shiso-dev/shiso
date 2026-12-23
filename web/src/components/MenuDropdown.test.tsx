@@ -3,7 +3,46 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { MenuDropdown } from "./MenuDropdown";
 
-vi.mock("../lib/open-action", () => ({ useOpenAction: () => vi.fn() }));
+const open = vi.hoisted(() => vi.fn());
+vi.mock("../lib/open-action", () => ({ useOpenAction: () => open }));
+
+async function choose(href: string) {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  open.mockClear();
+  const user = userEvent.setup();
+  render(
+    <MenuDropdown
+      label="Account menu"
+      trigger={<>Account</>}
+      items={[{ key: "target", label: "Target", href }]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Account menu" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Target" }));
+  vi.unstubAllGlobals();
+  return assign;
+}
+
+it.each([
+  "/accounts/2fa/totp/activate/",
+  "/api/v1/schema/",
+  "/static/licences.txt",
+  "/invite/example-not-a-token",
+])(
+  "an item whose href is the server path %s does a full page load, not a router move",
+  async (href) => {
+    const assign = await choose(href);
+    expect(assign).toHaveBeenCalledWith(href);
+    expect(open).not.toHaveBeenCalled();
+  },
+);
+
+it("an item whose href is an app screen stays in the app", async () => {
+  const assign = await choose("/preferences");
+  expect(open).toHaveBeenCalledWith("/preferences");
+  expect(assign).not.toHaveBeenCalled();
+});
 
 it.each([true, false])(
   "keyboard menu starts on current item, otherwise first (%s)",

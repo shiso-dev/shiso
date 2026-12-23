@@ -1367,7 +1367,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The Security settings page's Forget all button (owner, 12 November). */
+        /** @description The Preferences page's Forget all button (owner, 12 November). */
         post: operations["session_forget_trusted_browsers_create"];
         delete?: never;
         options?: never;
@@ -3814,6 +3814,8 @@ export interface components {
         TrustedBrowsers: {
             days: number;
             browsers: components["schemas"]["TrustedBrowser"][];
+            two_step_on: boolean;
+            two_step_required: boolean;
         };
         User: {
             readonly id: number;

@@ -7,4 +7,5 @@
 {% if can_download_codes %}<a class="btn btn-secondary" href="{% url 'mfa_download_recovery_codes' %}">Download codes</a>{% endif %}
 {% if can_generate_codes %}<a class="btn btn-secondary" href="{% url 'mfa_generate_recovery_codes' %}">Generate new codes</a>{% endif %}
 <a class="btn" href="/">Open SHISO</a>
+{% include "mfa/_back.html" %}
 {% endblock %}

@@ -10,6 +10,7 @@ import {
 } from "react-aria-components";
 import { Popover } from "./ui/Popover";
 import { useOpenAction } from "../lib/open-action";
+import { openHref } from "../lib/server-path";
 import { inSafeTriangle, type Point } from "../lib/safe-triangle";
 import { Icon } from "./views/Icon";
 import { Kbd } from "./ui/Kbd";
@@ -140,13 +141,7 @@ function DropdownMenu({
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <RouterProvider
-      navigate={(href) =>
-        href.startsWith("/accounts/")
-          ? window.location.assign(href)
-          : openAction(href)
-      }
-    >
+    <RouterProvider navigate={(href) => openHref(href, openAction)}>
       <Menu
         ref={menu}
         autoFocus={false}

@@ -17,8 +17,10 @@ from base.audit.models import AuditEvent
 
 def _mfa_event(action: str, outcome: str = AuditEvent.Outcome.SUCCESS) -> Any:
     def handler(sender: Any, user: User, authenticator: Authenticator, **kwargs: Any) -> None:
+        # A removed authenticator's row is gone (and its id with it): the event names the person.
+        target = user if action == "mfa.removed" else authenticator
         audit.record(
-            user, action, authenticator, outcome=outcome, detail={"type": str(authenticator.type)}
+            user, action, target, outcome=outcome, detail={"type": str(authenticator.type)}
         )
 
     return handler
