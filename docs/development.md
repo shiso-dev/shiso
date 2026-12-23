@@ -228,9 +228,9 @@ LGPL-3.0-only. See `LICENSE` and `NOTICE`.
 A managed host runs the Go agent as an unprivileged `shiso-agent` user. An administrator creates a host and a single-use token (`POST /api/v1/models/agents.host/`, `POST /api/v1/models/agents.host/<id>/actions/enrollment-tokens`), and on the host one line does the rest:
 
 ```bash
-curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com
+curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <public key>
 ```
 
 The installer asks for the token on the terminal (hidden); there is deliberately no `--token`, because a command line is readable by every local user (decision 0029). Automation passes a root-only file with `--token-file`.
 
-The platform serves the installer, the agent binary and a SHA-256 manifest from `/agent/v1/`; fill them with `manage.py build_agent_dist` (unsigned until packet A7). Revoking a host (`POST /api/v1/models/agents.host/<id>/actions/revoke`) stops its agent for good at its next request; `shiso-agent rotate-key` replaces its key; the agent refuses to run when its machine ID changes; `manage.py ssh_install` runs the install over SSH with a verified host key. The Debian 12 / Ubuntu 24.04 fixture hosts start with `--profile hosts`. `bash scripts/acceptance/a4_enrolment.sh` runs the acceptance check on the fixtures.
+The platform serves the installer, the agent binary and a SHA-256 manifest from `/agent/v1/`; fill them with `manage.py build_agent_dist` (a build on a developer machine is not signed). Revoking a host (`POST /api/v1/models/agents.host/<id>/actions/revoke`) stops its agent for good at its next request; `shiso-agent rotate-key` replaces its key; the agent refuses to run when its machine ID changes; `manage.py ssh_install` runs the install over SSH with a verified host key. The Debian 12 / Ubuntu 24.04 fixture hosts start with `--profile hosts`. `bash scripts/acceptance/a4_enrolment.sh` runs the acceptance check on the fixtures.

@@ -1,6 +1,6 @@
 # Write your first module
 
-Second draft (MOD7 head start), checked against the code on 17 December 2026 (installing: 23 December). It is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. Everything named here exists in the code. Things that do not exist yet say "coming in MOD5" or "MOD7". Where the code and a decision disagree, the code is described and the gap is listed under "Known differences" at the end.
+Second draft (MOD7 head start), checked against the code on 17 December 2026 (installing: 23 December). It is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. Everything named here exists in the code. Where the code and a decision disagree, the code is described and the gap is listed under "Known differences" at the end.
 
 A copyable add-on is in [`template/`](template/). It is not on any addons path. It declares one permission with its default level, adds one computed field to `tenancy.Client` and shows it on the client form, so it touches each mechanism below once. The template was loaded as an add-on and read through the API on 17 December 2026 (see the last section).
 

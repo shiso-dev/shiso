@@ -1,15 +1,37 @@
 # SHISO documentation
 
-Agent protocol contract: [protocol/agent-v1.md](protocol/agent-v1.md), with schemas and test vectors next to it.
+Pages on `development` describe the next version. Yours is at the tag of your release. What each release changes: [CHANGELOG.md](../CHANGELOG.md).
 
-Signed orders for a server, how it checks them, and the content number of a folder: [protocol/statement-v1.md](protocol/statement-v1.md).
+## Something is wrong
 
-Operating the host agent: [agent-install.md](agent-install.md): enrolment, the install command, revocation, key rotation, the SSH helper, fixture hosts.
+- [Somebody else had access to SHISO](admin/after-a-takeover.md): its server, its keys or an administrator's account.
+- [The key of the vault was lost](admin/after-a-takeover.md#when-the-key-of-the-vault-was-lost), so SHISO cannot read its stored secrets.
+- [An upgrade says that no key opens a secret](admin/after-a-takeover.md#when-an-upgrade-says-that-no-key-opens-a-secret).
+- [An agent stops with `wrong_host`](agent-install.md#wrong-host): its server was cloned, or its files were copied to another server.
+- [An agent has lost its key](agent-install.md#re-enrol-a-lost-key-or-a-replaced-agent), or its folder is gone.
+- [An update of an agent went wrong](agent-install.md#updating-and-rolling-back).
+- [You found a security problem in SHISO](../SECURITY.md): report it in private, not in a public issue.
 
-After somebody took over SHISO, or when the key of the vault was lost: [admin/after-a-takeover.md](admin/after-a-takeover.md).
+## Server admin
 
-The root helper and its wire format: [helper.md](helper.md).
+You run the server that SHISO is on.
 
-Product API contract: [api/openapi.json](api/openapi.json).
+- [After somebody took over SHISO](admin/after-a-takeover.md): new keys and a check of all accounts, in the right order.
 
-Writing a module: [modules/write-your-first-module.md](modules/write-your-first-module.md). Coding rules: [coding-guidelines.md](coding-guidelines.md).
+## Add-on maker
+
+You know Odoo modules, Python and XML.
+
+- [Write your first module](modules/write-your-first-module.md): from an empty folder to an installed add-on.
+- [An add-on to copy](modules/template/).
+- [Coding guidelines](coding-guidelines.md): file names, record IDs, tests, and how pages are written.
+
+## For developers of SHISO
+
+- [Developing SHISO](development.md): the development stack, tests and checks.
+- [Installing, revoking and rotating the agent](agent-install.md), and how its releases are signed.
+- [The root helper](helper.md): what it may do on a server, and its wire format.
+- [Agent protocol](protocol/agent-v1.md), with its schemas and test vectors.
+- [Signed orders for a server](protocol/statement-v1.md): how a server checks them, and the content number of a folder.
+- [Product API](api/openapi.json), as an OpenAPI file.
+- [Alert webhook](api/alert-webhook.md): what SHISO sends to your own program, and how to check its signature.

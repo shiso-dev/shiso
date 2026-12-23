@@ -89,4 +89,37 @@ Records that belong to no model (a client action and its menu) use the module na
 - ruff, including C901 at 10;
 - mypy;
 - `makemigrations --check`;
-- the locked-tests check (`scripts/check_locked_tests.py`).
+- the locked-tests check (`scripts/check_locked_tests.py`);
+- the check of the pages in `docs/` (`tests/test_docs.py`): links, commands, options, variables, screen names, example names, and the index.
+
+## 9. The pages in `docs/`
+[README.md](README.md) in `docs/` is the index. Every page has its line there, under the reader it is for. A page under "Server admin", "SHISO administrator" or "Daily user" is an admin page: its readers are not programmers, and all rules below apply to it. The pages for add-on makers and for developers may use bold freely and name decisions and setting keys.
+
+**Language**
+- Short sentences, about 20 words, one step each. Present tense. Say "you".
+- The result first, then the steps, then how to check.
+- A page starts with who it is for and what you need.
+- One word for one thing (the list below). A page explains environment, adopt, enrol and helper in one sentence where it first uses them.
+- Words of a screen exactly as on the screen, in bold: **Settings > Secrets**. On an admin page bold is used for nothing else. A setting goes by its label, never by its key.
+- What a step deletes, replaces or closes stands in the line before it. A warning is a quote block that starts with "Warning:".
+- No decision or packet numbers, no "simply", no promise, no "coming". No time that was not measured, and no number that a setting decides.
+- English spelling, as the screens use it. No screenshots: the text must work when it is read aloud.
+
+**Words**
+
+| Word | Meaning | Not |
+|---|---|---|
+| server | a computer that runs SHISO or a client's Odoo | host, machine, box |
+| agent | the program on a client's server that talks to SHISO | client, daemon |
+| helper | the small program beside the agent that reads and does the few things only root may | root agent |
+| environment | one Odoo of a client's project: production, staging or development | instance |
+| adopt | tell SHISO to look after something it found on a server | import, claim |
+| enrol | connect a server's agent to SHISO, with a token that works once | register, pair |
+| recovery kit | the file with the keys that open SHISO's own backups | key file, backup key |
+| storage | the place outside the server where backups are kept | bucket, remote |
+
+**Commands**
+- A block that opens with ```` ```sh step ```` is a step that an acceptance script really runs: `page_steps` in `scripts/acceptance/lib.sh` takes the commands from the page. A plain ```` ```sh ```` block is an example: it is checked, not run.
+- Names and addresses are examples: `shiso.example.com`, `192.0.2.7`. The script puts its own in their place.
+- No command that switches a certificate check off, opens a file to everybody, or has a password or token on its line. No page tells anyone to send the recovery kit by mail or chat.
+- A change of a command, a button or a setting's label changes its page in the same commit.

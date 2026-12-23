@@ -56,3 +56,39 @@ install_line() { # install_line OS TOKEN: the documented one-liner, as root in t
   printf '%s\n' "$2" | host "$1" 'umask 077; cat > /root/enrol.token'
   (set -o pipefail; host "$1" "curl -fsSL $PLATFORM/agent/v1/install.sh | sh -s -- --token-file /root/enrol.token --url $PLATFORM --release-key $(release_key)" 2>&1 | redact)
 }
+# page_steps FILE HEADING [EXAMPLE=VALUE ...]: the commands of the ```sh step blocks under one heading
+# of a page, those under its subheadings included, in order and with the example values replaced.
+# It fails, and prints no command, when the heading is missing or there twice, or has no step. Call
+# it as steps=$(page_steps ...) || exit 1; a pipe hides the failure.
+page_steps() {
+  local text pair
+  text=$(HEADING=$2 awk '
+    { sub(/\r$/, "") }
+    fence != "" {
+      line = $0; sub(/^[ >]*/, "", line)
+      if (line ~ /^(```+|~~~+) *$/ && index(line, fence) == 1) { fence = ""; next }
+      for (i = indent; i > 0 && substr($0, 1, 1) == " "; i--) $0 = substr($0, 2)
+      if (step) print
+      next
+    }
+    /^[ >]*(```+|~~~+)[^`]*$/ {
+      fence = $0; sub(/^[ >]*/, "", fence); indent = length($0) - length(fence)
+      info = fence; sub(/^[`~]+ */, "", info); sub(/ +$/, "", info)
+      match(fence, /^[`~]+/); fence = substr(fence, 1, RLENGTH)
+      step = level && info == "sh step"; if (step) steps++
+      next
+    }
+    /^#+ / {
+      deep = index($0, " ") - 1; title = substr($0, deep + 2); gsub(/^ +| *#* *$/, "", title)
+      if (deep <= level) level = 0
+      if (title == ENVIRON["HEADING"]) { level = deep; found++ }
+    }
+    END {
+      if (found != 1) problem = "is there " found + 0 " times, not once"
+      else if (!steps) problem = "has no block that opens with ```sh step"
+      if (problem) { print "page_steps: the heading \"" ENVIRON["HEADING"] "\" " problem ": " FILENAME > "/dev/stderr"; exit 1 }
+    }' "$1") || return 1
+  shift 2
+  for pair in "$@"; do text=${text//"${pair%%=*}"/"${pair#*=}"}; done
+  printf '%s\n' "$text"
+}
