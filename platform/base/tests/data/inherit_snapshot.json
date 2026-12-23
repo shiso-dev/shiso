@@ -158,6 +158,18 @@
    "row_count",
    "truncated"
   ],
+  "mailserver.created": "<time>",
+  "mailserver.deactivated": [],
+  "mailserver.deleted": [],
+  "mailserver.password_removed": [],
+  "mailserver.reactivated": [],
+  "mailserver.test_email_sent": [
+   "ok"
+  ],
+  "mailserver.updated": [
+   "fields",
+   "lines"
+  ],
   "mfa.added": [
    "type"
   ],
@@ -203,6 +215,15 @@
    "event_type",
    "fields"
   ],
+  "monitoring.channel_changed": [
+   "fields",
+   "name"
+  ],
+  "monitoring.channel_created": "<time>",
+  "monitoring.channel_deleted": [
+   "kind",
+   "name"
+  ],
   "monitoring.database_size_watch": [
    "bytes",
    "default_rows",
@@ -222,6 +243,25 @@
   "monitoring.maintenance_window_edited": [
    "fields",
    "scope"
+  ],
+  "monitoring.recipient_added": [
+   "address",
+   "channel",
+   "scope"
+  ],
+  "monitoring.recipient_changed": [
+   "address",
+   "channel",
+   "scope"
+  ],
+  "monitoring.recipient_removed": [
+   "address",
+   "channel",
+   "scope"
+  ],
+  "monitoring.test_email_sent": [
+   "channel",
+   "ok"
   ],
   "operation.canceled": [
    "reason"
@@ -283,6 +323,11 @@
    "cutoff",
    "days",
    "system_days"
+  ],
+  "retention.deliveries_pruned": [
+   "count",
+   "cutoff",
+   "days"
   ],
   "retention.drift_proposals_pruned": [
    "count",

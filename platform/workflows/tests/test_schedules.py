@@ -31,6 +31,9 @@ EVERY = {
     "shiso-monitoring-database-size": timedelta(hours=1),
     "shiso-monitoring-evaluate": timedelta(seconds=60),
     "shiso-monitoring-prune-incidents": timedelta(days=1),
+    "shiso-monitoring-send-due": timedelta(seconds=60),
+    "shiso-monitoring-heartbeat": timedelta(minutes=5),
+    "shiso-monitoring-prune-deliveries": timedelta(days=1),
 }
 # Monitoring's jobs are commands too (M06-2): their names are not `prune_*`, so they are listed.
 MONITORING = {
@@ -38,6 +41,9 @@ MONITORING = {
     "monitoring_database_size": "monitoring",
     "monitoring_evaluate": "monitoring",
     "monitoring_prune_incidents": "monitoring",
+    "monitoring_send_due": "monitoring",
+    "monitoring_heartbeat": "monitoring",
+    "monitoring_prune_deliveries": "monitoring",
 }
 
 
@@ -111,4 +117,7 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "monitoring_database_size": False,
         "monitoring_evaluate": False,
         "monitoring_prune_incidents": False,
+        "monitoring_send_due": False,
+        "monitoring_heartbeat": False,
+        "monitoring_prune_deliveries": False,
     }

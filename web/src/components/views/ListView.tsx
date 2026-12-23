@@ -84,12 +84,17 @@ export function ListView({
   const [widths, setWidths] = useState<Map<string, number>>(new Map());
   const pointer = useRef(false);
   const frame = useRef<HTMLDivElement>(null);
-  const [lastWidth, setLastWidth] = useState(sizes["--column-last-min"]);
+  // A last column of numbers needs no room for text: it keeps the initial column width.
+  const lastMin =
+    columns.at(-1)?.widget === "number"
+      ? sizes["--column-initial"]
+      : sizes["--column-last-min"];
+  const [lastWidth, setLastWidth] = useState(lastMin);
   useLayoutEffect(() => {
     const cells = frame.current?.querySelectorAll(
       "tbody tr td:last-child ." + styles.cell,
     );
-    let natural = sizes["--column-last-min"];
+    let natural = lastMin;
     cells?.forEach((cell) => {
       const child = cell.firstElementChild;
       if (child)

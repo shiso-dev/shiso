@@ -37,21 +37,38 @@ function present(
   form?: RecordForm,
   creating = false,
 ): boolean {
+  // While editing, a condition reads what the form holds now, not only what was saved.
+  const now = form ? { ...record, ...form.values } : record;
   if (form && node.input)
-    return (
-      !node.visible ||
-      evaluateDomain(node.visible, { ...record, ...form.values })
-    );
+    return !node.visible || evaluateDomain(node.visible, now);
   // New shows the record's form empty: read-only fields keep their place and their label
   if (creating && node.field)
-    return !node.visible || evaluateDomain(node.visible, record);
+    return !node.visible || evaluateDomain(node.visible, now);
   if (node.display_field && record[node.display_field] == null) return false;
-  if (node.visible && !evaluateDomain(node.visible, record)) return false;
+  if (node.visible && !evaluateDomain(node.visible, now)) return false;
   if (node.field)
     return record[node.field] !== undefined && record[node.field] !== null;
   return (
     !node.children ||
     node.children.some((child) => present(child, record, form, creating))
+  );
+}
+// The tables that show their own label as a caption.
+const CAPTIONED = new Set(["line_table", "capabilities"]);
+/** A group that holds one such table is titled by the table itself: the heading is said once. */
+function namesItself(
+  group: ViewNode,
+  record: RecordData,
+  form?: RecordForm,
+  creating = false,
+) {
+  const shown = group.children?.filter((child) =>
+    present(child, record, form, creating),
+  );
+  return (
+    shown?.length === 1 &&
+    CAPTIONED.has(shown[0].widget ?? "") &&
+    (Boolean(form) || record[shown[0].field ?? ""] != null)
   );
 }
 function GroupFields({
@@ -376,7 +393,10 @@ export function FormView({
                           <div key={group.key} style={{ order: index }}>
                             {group.label &&
                               group.label !== node.label &&
-                              groups.length > 1 && <h2>{group.label}</h2>}
+                              groups.length > 1 &&
+                              !namesItself(group, record, form, creating) && (
+                                <h2>{group.label}</h2>
+                              )}
                             <GroupFields
                               node={group}
                               record={record}

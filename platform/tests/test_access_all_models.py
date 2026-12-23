@@ -74,14 +74,28 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         # the Modules answer is checked here, the menu by what each person is offered.
         modules = answers["may_open"].pop("modules.Module", None)
         assert modules == (200 if person == "administrator" else 404), person
-        for model in ("configuration.Setting", "vault.Secret", "audit.AuditEvent"):
+        for model in (
+            "configuration.Setting",
+            "vault.Secret",
+            "audit.AuditEvent",
+            "mail_server.MailServer",
+            "monitoring.AlertRule",
+            "monitoring.Channel",
+            "monitoring.AlertRecipient",
+            "monitoring.MaintenanceWindow",
+            "monitoring.Delivery",
+        ):
             assert answers["may_open"].pop(model, None) == (
                 200 if person == "administrator" else 404
             ), (person, model)
         # Incidents (M06-3): open to the six people who see projects or receive alerts, not nobody.
         incidents = answers["may_open"].pop("monitoring.Incident", None)
         assert incidents == (404 if person == "nobody" else 200), person
-        skip = ("/modules", "/configuration", "/incidents", "/secrets", "/audit-log")
+        skip = (
+            "/modules", "/configuration", "/incidents", "/secrets", "/audit-log", "/alert-rules",
+            "/delivery-log", "/channels", "/alert-recipients", "/maintenance-windows",
+            "/mail-servers",
+        )  # fmt: skip
         answers["menu"] = _offered(answers["menu"], skip=skip)
         old[person]["menu"] = _offered(old[person]["menu"])
     assert taken == as_now(old)

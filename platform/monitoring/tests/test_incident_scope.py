@@ -141,7 +141,15 @@ def shown(user: User) -> list[str]:
 
 
 def test_incidents_shows_under_monitoring_only_for_a_person_who_may_open_the_list(world):
-    assert shown(make_admin("boss")) == ["/incidents"]
+    # the alert setup beside it (M06-5) is for administrators only
+    assert shown(make_admin("boss")) == [
+        "/incidents",
+        "/delivery-log",
+        "/alert-rules",
+        "/channels",
+        "/alert-recipients",
+        "/maintenance-windows",
+    ]
     assert shown(person("client-a", client=world.a)) == ["/incidents"]
     assert shown(make_user("nobody")) == []  # no grant: the Monitoring menu is not shown at all
     request = Request(APIRequestFactory().get("/"))

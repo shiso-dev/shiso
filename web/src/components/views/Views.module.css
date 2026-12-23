@@ -946,12 +946,14 @@
   position: relative;
   max-inline-size: 24rem;
 }
-/* A disabled action explains itself in a tooltip, so the control row keeps one height. */
+/* A disabled action explains itself in a tooltip beside it, in the row's free space, so the control
+   row keeps one height and the form below is never covered. */
 .reason {
   position: absolute;
   z-index: var(--layer-raised);
-  inset-block-start: calc(100% + var(--space-1));
-  inset-inline-start: 0;
+  inset-block-start: 50%;
+  inset-inline-start: calc(100% + var(--space-2));
+  transform: translateY(-50%);
   inline-size: max-content;
   max-inline-size: min(20rem, 80vw);
   margin: 0;
@@ -973,6 +975,7 @@
     position: fixed;
     inset-block-start: auto;
     inset-inline-start: var(--space-4);
+    transform: none;
     max-inline-size: min(20rem, calc(100vw - 2 * var(--space-4)));
     margin-block-start: var(--space-1);
   }
@@ -1856,6 +1859,11 @@
 }
 .fieldInput input[type="number"] {
   appearance: textfield;
+}
+/* A boolean's box sits at the start of the value column, where the other fields' values start. */
+.fieldInput input[type="checkbox"] {
+  justify-self: start;
+  align-self: center;
 }
 .select {
   display: block;

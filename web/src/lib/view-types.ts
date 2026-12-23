@@ -77,6 +77,8 @@ export interface InputSchema {
   choices?: { value: string; label: string; description?: string }[];
   endpoint?: string;
   columns?: { name: string; label: string; input: InputSchema }[];
+  /** The model's own starting value for a new record (Odoo's `default_get`). */
+  default?: string | number | boolean;
   /** A lines input whose rows have no saved order: no Move up and Move down. */
   reorderable?: boolean;
 }

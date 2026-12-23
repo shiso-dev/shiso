@@ -26,6 +26,7 @@ import { notifyUndo } from "../../lib/notifications";
 import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
+import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 
@@ -236,9 +237,11 @@ export function RecordPage({
           ? `${text(data.display_name)} was reactivated.`
           : verb === "retry"
             ? "Started a new run."
-            : verb === "scan"
-              ? "Scan started."
-              : "Done.",
+            : verb === "send_test"
+              ? "Test email sent."
+              : verb === "scan"
+                ? "Scan started."
+                : "Done.",
       );
       await refresh();
     } catch (error) {
@@ -257,7 +260,7 @@ export function RecordPage({
   }
   /** A confirmed destructive verb: send it, refresh, and name the record in a toast. Only a
    * verb with a reverse action (deactivate) offers Undo. */
-  async function confirmed(verb: string, name: string) {
+  async function confirmed(verb: string, name: string, label: string) {
     if (!data) return;
     const csrf = services.startData.csrf_token;
     const handler = actions.get(verb);
@@ -269,7 +272,7 @@ export function RecordPage({
     const here = ["record", config.endpoint, String(data.id)];
     // The refetch below changes the status: the toast names the action, not that change.
     lastStatus.current = "";
-    const message = `${name} was ${verb}d.`;
+    const message = actionWords(verb, label, name).toast;
     if (verb === "delete") {
       setGone(true); // the unmount effect removes its cache entry (0175: it stays drawn till then)
       released.current = true;
@@ -388,10 +391,12 @@ export function RecordPage({
       {dialog === "confirm" && confirming && (
         <Suspense fallback={null}>
           <ConfirmDialog
+            words={actionWords(confirming.action ?? "", confirming.label, name)}
             label={confirming.label}
-            name={name}
             sentence={confirming.confirm ?? ""}
-            confirm={() => confirmed(confirming.action ?? "", name)}
+            confirm={() =>
+              confirmed(confirming.action ?? "", name, confirming.label)
+            }
             close={() => setDialog(null)}
           />
         </Suspense>

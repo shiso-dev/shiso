@@ -65,6 +65,7 @@ GROWS: dict[str, tuple[str, str]] = {
     # M06-2: partitioned; the prune drops whole day and month partitions, after the roll-up.
     "monitoring_sample": ("monitoring_partitions", "monitoring.raw_retention_days"),
     "monitoring_sample_average": ("monitoring_partitions", "monitoring.average_retention_days"),
+    "monitoring_delivery": ("monitoring_prune_deliveries", "monitoring.delivery_retention_days"),
     # 0178 point 2: a row that expires, is used or is revoked goes 30 days after it stops.
     "accounts_accounttoken": ("prune_expired_rows", "base.token_retention_days"),
     "accounts_apitoken": ("prune_expired_rows", "base.token_retention_days"),
@@ -85,8 +86,10 @@ BOUNDED = {
     "accounts_role", "accounts_rolecapability", "accounts_savedfilter",
     "accounts_user", "agents_agent", "agents_host",
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
-    "discovery_relation", "discovery_resource", "django_content_type", "mfa_authenticator",
-    "modules_module", "monitoring_metric", "monitoring_probeslot", "operations_resourcefence",
+    "discovery_relation", "discovery_resource", "django_content_type",
+    "mail_server_mailserver", "mfa_authenticator",
+    "modules_module", "monitoring_alertrecipient", "monitoring_channel", "monitoring_metric",
+    "monitoring_probeslot", "operations_resourcefence",
     "tenancy_client", "tenancy_clientcontact",
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
@@ -316,6 +319,24 @@ def one(model: type[Model], **fields: Any) -> QuerySet[Any]:
     return model._default_manager.filter(pk=model._default_manager.create(**fields).pk)
 
 
+def delivery_row(age: timedelta) -> QuerySet[Any]:
+    from base.tenancy.models import Client, Environment, Project
+    from monitoring.models import Channel, Delivery
+    from monitoring.tests.channel_helpers import make_incident
+
+    name = uuid.uuid4().hex[:12]
+    client = Client.objects.create(name=name, slug=name)
+    project = Project.objects.create(name=name, client=client)
+    env = Environment.objects.create(project=project, client=client, name=name, kind="production")
+    row = Delivery.objects.create(
+        channel=Channel.objects.get(kind="in_app"),
+        incident=make_incident(env),
+        message_kind="opened",
+    )
+    Delivery.objects.filter(pk=row.pk).update(created_at=ago(age))
+    return Delivery.objects.filter(pk=row.pk)
+
+
 SEEDERS = {
     "accounts_idempotencyrecord": idempotency_record,
     "django_session": lambda age: one(
@@ -348,6 +369,7 @@ SEEDERS = {
     "agents_enrollmenttoken": lambda age: STOPPED["enrollment-token-expired"](days_of(age)),
     "account_emailconfirmation": lambda age: STOPPED["email-confirmation-sent"](days_of(age)),
     "discovery_driftproposal": lambda age: settled_proposal(days_of(age)),
+    "monitoring_delivery": delivery_row,
     **{table: seed_operation(table) for table in op_family(Operation(pk=uuid.uuid4()))},
 }
 

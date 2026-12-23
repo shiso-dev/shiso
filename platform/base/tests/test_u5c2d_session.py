@@ -276,6 +276,7 @@ def test_an_administrator_sees_the_security_tab(clock):
         "base.accounts_menu_service_accounts",
         "base.accounts_menu_security",
         "base.modules_module_menu",
+        "base.mail_server_mailserver_menu",
         "base.configuration_setting_menu",
         "base.vault_secret_menu",
         "base.audit_auditevent_menu",

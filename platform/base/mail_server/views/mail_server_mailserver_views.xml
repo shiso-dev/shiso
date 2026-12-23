@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="mail_server_mailserver_view_list" model="ir.ui.view">
+    <field name="name">mail_servers.list</field>
+    <field name="model">mail_server.MailServer</field>
+    <field name="arch" type="xml">
+      <list name="mail_servers.list" string="Outgoing mail servers" create_label="New mail server">
+        <field name="name" string="Name" ordering="name" weight="2"/>
+        <field name="host" string="Host" weight="2"/>
+        <field name="security" string="Security"/>
+        <field name="from_address" string="From address" weight="2"/>
+        <field name="sequence" string="Order" ordering="sequence" widget="number"/>
+        <field name="active" string="Active"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="mail_server_mailserver_view_form" model="ir.ui.view">
+    <field name="name">mail_servers.form</field>
+    <field name="model">mail_server.MailServer</field>
+    <field name="arch" type="xml">
+      <form name="mail_servers.form" string="Outgoing mail server" title="name" title_placeholder="e.g. Company SMTP" activity="0">
+        <header>
+          <button name="edit" string="Edit server" class="btn-primary"/>
+          <button name="send_test" string="Send test email"/>
+          <button name="remove_password" string="Remove password" class="btn-menu" destructive="1"
+                  invisible="[('has_password', '=', False)]"
+                  confirm="Mail to a server that needs a password fails until you enter one again."/>
+          <button name="deactivate" string="Turn off" class="btn-menu" destructive="1"
+                  confirm="Mail stops going through this server. You can turn it on again later."/>
+          <button name="reactivate" string="Turn on"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the server and its stored password. It cannot be undone."/>
+        </header>
+        <group name="server" string="Server">
+          <field name="name" string="Name"/>
+          <field name="host" string="Host" help="The address of the SMTP server, for example smtp.example.com."/>
+          <field name="port" string="Port"/>
+          <field name="security" string="Security" help="Use STARTTLS or SSL when a password is set. None is only for a server on this machine."/>
+          <field name="timeout" string="Timeout (seconds)" help="How long to wait for each answer, at most 30 seconds. A whole send may take three times as long, at most 50 seconds."/>
+        </group>
+        <group name="login" string="Sign-in and sender">
+          <field name="user" string="User"/>
+          <field name="password" string="Password" help="Write only. Once saved, the password is never shown again; enter a new one to replace it, or use Remove password in the menu. A new host needs it again."/>
+          <field name="has_password" readonly="1" string="Password stored"/>
+          <field name="from_address" string="From address"/>
+        </group>
+        <group name="use" string="Use">
+          <field name="sequence" string="Order" help="Mail goes through the first active server in this order, lowest first."/>
+          <field name="active" string="Active"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="mail_server_mailserver_view_search" model="ir.ui.view">
+    <field name="name">mail_servers.filters</field>
+    <field name="model">mail_server.MailServer</field>
+    <field name="arch" type="xml">
+      <search name="mail_servers.filters">
+        <field name="name"/>
+        <field name="host"/>
+        <field name="from_address"/>
+        <filter name="security" string="Security" context="{'group_by': 'security'}"/>
+        <filter name="none" string="None" domain="[('security', '=', 'none')]"/>
+        <filter name="starttls" string="STARTTLS" domain="[('security', '=', 'starttls')]"/>
+        <filter name="ssl" string="SSL" domain="[('security', '=', 'ssl')]"/>
+        <filter name="active" string="Active" domain="[('active', '=', True)]"/>
+        <filter name="inactive" string="Inactive" domain="[('active', '=', False)]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="mail_server_mailserver_action" model="ir.actions.act_window">
+    <field name="name">Outgoing mail servers</field>
+    <field name="res_model">mail_server.MailServer</field>
+    <field name="path">/mail-servers</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

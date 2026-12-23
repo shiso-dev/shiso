@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Maintenance windows -->
+  <record id="monitoring_maintenancewindow_view_list" model="ir.ui.view">
+    <field name="name">maintenance_windows.list</field>
+    <field name="model">monitoring.MaintenanceWindow</field>
+    <field name="arch" type="xml">
+      <list name="maintenance_windows.list" string="Maintenance windows" create_label="New window">
+        <field name="reason" string="Reason" weight="3"/>
+        <field name="environment_name" string="Environment"/>
+        <field name="project_name" string="Project"/>
+        <field name="starts_at" string="Starts" widget="time" ordering="starts_at"/>
+        <field name="ends_at" string="Ends" widget="time" ordering="ends_at"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="monitoring_maintenancewindow_view_form" model="ir.ui.view">
+    <field name="name">maintenance_windows.form</field>
+    <field name="model">monitoring.MaintenanceWindow</field>
+    <field name="arch" type="xml">
+      <form name="maintenance_windows.form" string="Maintenance window" title="reason" title_placeholder="e.g. Database upgrade" activity="0">
+        <header>
+          <button name="edit" string="Edit window" class="btn-primary"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the window. It cannot be undone."/>
+        </header>
+        <group name="scope" string="What is under maintenance">
+          <field name="environment" string="Environment" widget="reference" route="/environments"
+                 reference_id="environment" display_field="environment_name"
+                 help="Name an environment or a project, not both."/>
+          <field name="project" string="Project" widget="reference" route="/projects"
+                 reference_id="project" display_field="project_name"/>
+        </group>
+        <group name="when" string="When">
+          <field name="starts_at" string="Starts"/>
+          <field name="ends_at" string="Ends"/>
+          <field name="reason" string="Reason"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="monitoring_maintenancewindow_view_search" model="ir.ui.view">
+    <field name="name">maintenance_windows.filters</field>
+    <field name="model">monitoring.MaintenanceWindow</field>
+    <field name="arch" type="xml">
+      <search name="maintenance_windows.filters">
+        <field name="reason"/>
+        <field name="environment__name"/>
+        <field name="project__name"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="monitoring_maintenancewindow_action" model="ir.actions.act_window">
+    <field name="name">Maintenance windows</field>
+    <field name="res_model">monitoring.MaintenanceWindow</field>
+    <field name="path">/maintenance-windows</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+</odoo>

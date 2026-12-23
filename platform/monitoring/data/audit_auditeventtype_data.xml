@@ -33,5 +33,37 @@
       <field name="action">retention.incidents_pruned</field>
       <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>
     </record>
+    <record id="audit_auditeventtype_retention_deliveries_pruned" model="audit.AuditEventType">
+      <field name="action">retention.deliveries_pruned</field>
+      <field name="detail_keys" eval="['count', 'days', 'cutoff']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_channel_created" model="audit.AuditEventType">
+      <field name="action">monitoring.channel_created</field>
+      <field name="detail_keys" eval="['name', 'kind']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_channel_changed" model="audit.AuditEventType">
+      <field name="action">monitoring.channel_changed</field>
+      <field name="detail_keys" eval="['name', 'fields']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_channel_deleted" model="audit.AuditEventType">
+      <field name="action">monitoring.channel_deleted</field>
+      <field name="detail_keys" eval="['name', 'kind']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_recipient_added" model="audit.AuditEventType">
+      <field name="action">monitoring.recipient_added</field>
+      <field name="detail_keys" eval="['address', 'channel', 'scope']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_recipient_changed" model="audit.AuditEventType">
+      <field name="action">monitoring.recipient_changed</field>
+      <field name="detail_keys" eval="['address', 'channel', 'scope']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_recipient_removed" model="audit.AuditEventType">
+      <field name="action">monitoring.recipient_removed</field>
+      <field name="detail_keys" eval="['address', 'channel', 'scope']"/>
+    </record>
+    <record id="audit_auditeventtype_monitoring_test_email_sent" model="audit.AuditEventType">
+      <field name="action">monitoring.test_email_sent</field>
+      <field name="detail_keys" eval="['channel', 'ok']"/>
+    </record>
   </data>
 </odoo>

@@ -31,6 +31,12 @@ MODELS = {
     "audit-log": "audit.auditevent",
     "configuration": "configuration.setting",
     "incidents": "monitoring.incident",
+    "channels": "monitoring.channel",
+    "delivery-log": "monitoring.delivery",
+    "alert-rules": "monitoring.alertrule",
+    "alert-recipients": "monitoring.alertrecipient",
+    "maintenance-windows": "monitoring.maintenancewindow",
+    "mail-servers": "mail_server.mailserver",
 }
 
 

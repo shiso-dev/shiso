@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Channels -->
+  <record id="monitoring_channel_view_list" model="ir.ui.view">
+    <field name="name">channels.list</field>
+    <field name="model">monitoring.Channel</field>
+    <field name="arch" type="xml">
+      <list name="channels.list" string="Channels" create_label="New channel">
+        <field name="name" string="Name" ordering="name" weight="2"/>
+        <field name="kind_label" string="Kind" ordering="kind"/>
+        <field name="active" string="Active"/>
+        <field name="needs_attention" string="Needs attention"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="monitoring_channel_view_form" model="ir.ui.view">
+    <field name="name">channels.form</field>
+    <field name="model">monitoring.Channel</field>
+    <field name="arch" type="xml">
+      <form name="channels.form" string="Channel" title="name" title_placeholder="e.g. Partner hook" activity="0">
+        <header>
+          <button name="edit" string="Edit channel" class="btn-primary"/>
+          <button name="remove_next_secret" string="Remove next secret" class="btn-menu" destructive="1"
+                  invisible="[('has_next_secret', '=', False)]"
+                  confirm="Messages are signed with the main secret only, so a receiver that has switched to the next one stops verifying them."/>
+          <button name="deactivate" string="Turn off" class="btn-menu" destructive="1"
+                  confirm="Nothing is sent over this channel until you turn it on again."/>
+          <button name="reactivate" string="Turn on"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the channel, its stored secrets and the recipients that name it. It cannot be undone."/>
+        </header>
+        <group name="channel" string="Channel">
+          <field name="name" string="Name"/>
+          <field name="kind" string="Kind" invisible="[('id', '!=', 'new')]"
+                 help="Chosen once: a channel keeps its kind."/>
+          <field name="kind_label" readonly="1" string="Kind" invisible="[('id', '=', 'new')]"
+                 help="Chosen once: a channel keeps its kind."/>
+          <field name="active" string="Active"/>
+          <field name="needs_attention" readonly="1" string="Needs attention"
+                 invisible="['|', ('id', '=', 'new'), ('needs_attention', '=', False)]"
+                 help="The last three messages over this channel all failed."/>
+        </group>
+        <group name="webhook" string="Signed webhook settings" invisible="[('kind', '!=', 'webhook')]">
+          <field name="url" string="URL" help="An https address. Private addresses are refused unless you allow them below."/>
+          <field name="allow_private" string="Allow private addresses"/>
+          <field name="timeout" string="Timeout (seconds)" help="How long to wait for each answer, at most 30 seconds. A whole send may take three times as long, at most 50 seconds."/>
+          <field name="signing_secret" string="Signing secret" help="Write only: a whsec_ secret. Once saved it is never shown again; enter a new one to replace it. A new URL needs it again."/>
+          <field name="signing_secret_next" string="Next signing secret" help="Write only: while set, messages are signed with both secrets; leave it empty to keep it, and a new URL needs it again or Remove next secret first."/>
+          <field name="secrets_set" readonly="1" string="Secrets stored" invisible="[('id', '=', 'new')]"/>
+        </group>
+        <group name="extra_headers" invisible="[('kind', '!=', 'webhook')]">
+          <field name="headers" string="Extra headers" widget="line_table" singular="header" block="1"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="monitoring_channel_view_search" model="ir.ui.view">
+    <field name="name">channels.filters</field>
+    <field name="model">monitoring.Channel</field>
+    <field name="arch" type="xml">
+      <search name="channels.filters">
+        <field name="name"/>
+        <field name="url"/>
+        <filter name="kind" string="Kind" context="{'group_by': 'kind'}" label_field="kind_label"/>
+        <filter name="active" string="Active" domain="[('active', '=', True)]"/>
+        <filter name="inactive" string="Inactive" domain="[('active', '=', False)]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="monitoring_channel_action" model="ir.actions.act_window">
+    <field name="name">Channels</field>
+    <field name="res_model">monitoring.Channel</field>
+    <field name="path">/channels</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+</odoo>

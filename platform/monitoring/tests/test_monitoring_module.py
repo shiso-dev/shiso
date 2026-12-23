@@ -45,15 +45,14 @@ def test_monitoring_declares_receive_alerts_and_fleet_declares_view_logs():
     catalogue = permission_files.catalogue().permissions
     assert {"view_logs", "receive_alerts"} <= set(catalogue)
 
-
-def test_monitoring_has_only_its_catalogue_slots_sample_tables_and_alert_models():
-    """M06-0 had none; M06-2 added the first four; M06-3 adds the four alert models and no other."""
+    """M06-0 had none; M06-2 added the first four; M06-3 the four alert models; M06-5 three more."""
     from django.apps import apps
 
     names = {m.__name__ for m in apps.get_app_config("monitoring").get_models()}
     assert names == {
         "Metric", "ProbeSlot", "Sample", "SampleAverage",
         "AlertRule", "Incident", "MaintenanceWindow", "AlertMute",
+        "Channel", "Delivery", "AlertRecipient",
     }  # fmt: skip
 
 
@@ -112,7 +111,16 @@ def test_the_migration_names_every_view_logs_default_the_module_ships():
 def test_the_monitoring_menu_holds_incidents_and_is_hidden_from_a_person_who_may_not_open_it():
     """M06-0 declared the empty menu; M06-3 (h) gives it its first item."""
     group = next(g for g in xml_views.load().groups if g.key == "monitoring.menu_monitoring")
-    assert group.label == "Monitoring" and [i.label for i in group.items] == ["Incidents"]
+    assert group.label == "Incidents"
+    # Odoo's App > Configuration: the lists a person reads, then the ones that set alerts up
+    assert [i.label for i in group.items] == [
+        "Incidents",
+        "Delivery log",
+        "Rules",
+        "Channels",
+        "Recipients",
+        "Maintenance windows",
+    ]
     request = Request(APIRequestFactory().get("/"))
     request.user = make_user("nobody")  # no grant: the list cannot be opened
     shown = [app["key"] for app in menu.navigation_for(request)["apps"]]

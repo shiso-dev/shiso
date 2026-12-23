@@ -1,0 +1,32 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_mailserver_created" model="audit.AuditEventType">
+      <field name="action">mailserver.created</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_updated" model="audit.AuditEventType">
+      <field name="action">mailserver.updated</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_deleted" model="audit.AuditEventType">
+      <field name="action">mailserver.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_deactivated" model="audit.AuditEventType">
+      <field name="action">mailserver.deactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_reactivated" model="audit.AuditEventType">
+      <field name="action">mailserver.reactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_password_removed" model="audit.AuditEventType">
+      <field name="action">mailserver.password_removed</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mailserver_test_email_sent" model="audit.AuditEventType">
+      <field name="action">mailserver.test_email_sent</field>
+      <field name="detail_keys" eval="['ok']"/>
+    </record>
+  </data>
+</odoo>

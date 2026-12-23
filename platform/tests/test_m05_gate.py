@@ -33,11 +33,12 @@ from discovery.models import Resource
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.tests.agents_helpers import make_agent, make_host
+from monitoring.models import AlertRecipient, AlertRule, Channel, Delivery, MaintenanceWindow
 from monitoring.tests.alerts_helpers import make_incident
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
-from .test_u5b_e2e import settled, viewport_bounds
+from .test_u5b_e2e import seed_alerting, settled, viewport_bounds
 from .test_web_e2e import axe
 from .test_web_e2e import page as page
 from .ui_gates import ui_gate_failures
@@ -112,6 +113,8 @@ def gate_world(ui_world):
         arguments={"message": "Beta only"},
         idempotency_key="m05-beta-operation",
     )[0]
+    incident = make_incident(environment=beta)
+    seed_alerting(beta, incident)
     hidden = {
         "tenancy.Client": beta.client_id,
         "tenancy.Project": beta.project_id,
@@ -120,7 +123,12 @@ def gate_world(ui_world):
         "agents.Host": beta_host.pk,
         "discovery.Resource": resource.pk,
         "discovery.Candidate": resource.pk,
-        "monitoring.Incident": make_incident(environment=beta).pk,
+        "monitoring.Incident": incident.pk,
+        "monitoring.AlertRule": AlertRule.objects.earliest("pk").pk,
+        "monitoring.Channel": Channel.objects.earliest("pk").pk,
+        "monitoring.AlertRecipient": AlertRecipient.objects.get(environment=beta).pk,
+        "monitoring.MaintenanceWindow": MaintenanceWindow.objects.get(environment=beta).pk,
+        "monitoring.Delivery": Delivery.objects.filter(incident=incident).earliest("pk").pk,
     }
     return {**ui_world, "hidden": hidden}
 
@@ -187,6 +195,7 @@ def test_each_role_finds_an_instance_reads_its_environment_and_observation_and_o
 NOT_CLIENT_OWNED = {"accounts.User", "accounts.Role", "modules.Module", "configuration.Setting"}
 # Administrator-only, and an audit event or a secret belongs to no client
 NOT_CLIENT_OWNED |= {"vault.Secret", "audit.AuditEvent"}
+NOT_CLIENT_OWNED |= {"mail_server.MailServer"}  # administrator-only, one list for the whole system
 
 
 def hidden_urls(world: dict[str, Any]) -> list[tuple[str, str, int]]:
@@ -458,7 +467,9 @@ def test_every_menu_item_opens_and_no_page_the_role_may_open_is_missing_from_the
                 " !document.querySelector('[aria-busy=true]')"
             )
             text = page.locator("body").inner_text()
-            opens = not re.search(r"Not [Ff]ound|Not allowed|cannot find that|Could not load", text)
+            opens = not re.search(
+                r"[Nn]ot [Ff]ound|Not allowed|cannot find that|Could not load", text
+            )
             assert opens == (item.label in shown), (role, item.label, text[:200])
 
 

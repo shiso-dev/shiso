@@ -4,3 +4,6 @@ access_incident_receiver,Incidents: whoever receives alerts reads and acknowledg
 access_alertrule_administrator,Alert rules: administrators read and change,monitoring.model_monitoring_alertrule,administrator,,1,1,0,0
 access_maintenancewindow_administrator,Maintenance windows: administrators make edit and delete,monitoring.model_monitoring_maintenancewindow,administrator,,1,1,1,1
 access_alertmute_everyone,Mutes: everyone signed in mutes for themselves,monitoring.model_monitoring_alertmute,,,1,0,1,1
+access_channel_administrator,Channels: administrators make edit and delete,monitoring.model_monitoring_channel,administrator,,1,1,1,1
+access_alertrecipient_administrator,Extra recipients: administrators add and remove,monitoring.model_monitoring_alertrecipient,administrator,,1,1,1,1
+access_delivery_administrator,Deliveries: administrators read the log,monitoring.model_monitoring_delivery,administrator,,1,0,0,0

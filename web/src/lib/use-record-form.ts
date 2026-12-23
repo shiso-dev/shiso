@@ -27,6 +27,21 @@ export function formInputs(form: ViewNode) {
   );
 }
 
+/** What is sent: a password input left empty is left out, because the server never shows a secret
+ * back and holds the stored one (an empty value would be refused, or would clear it). */
+export function savedValues(
+  nodes: ViewNode[],
+  values: Record<string, unknown>,
+) {
+  const blank = nodes
+    .filter((node) => node.input?.type === "password")
+    .map((node) => node.field!)
+    .filter((field) => values[field] === "");
+  return Object.fromEntries(
+    Object.entries(values).filter(([field]) => !blank.includes(field)),
+  );
+}
+
 /** The state of one editable record form: values, validation, saving. The declared form draws
  * itself; this holds what it edits (decisions 0084, 0122). */
 export function useRecordForm({
@@ -48,6 +63,7 @@ export function useRecordForm({
         node.field!,
         record?.[node.field!] ??
           defaults[node.field!] ??
+          (record ? undefined : node.input?.default) ??
           (node.input?.type === "checkbox"
             ? false
             : node.input?.type === "reference"
@@ -93,12 +109,13 @@ export function useRecordForm({
     setErrors({ fields: {}, alert: [] });
     setRawErrors({});
     try {
+      const sent = savedValues(nodes, latest.current.values);
       const result = await writeJSON<RecordData>(
         record ? recordPath(config.endpoint, record.id) : config.endpoint,
         record ? "PATCH" : "POST",
         startData.csrf_token,
-        latest.current.values,
-        intent.current.keyFor(latest.current.values),
+        sent,
+        intent.current.keyFor(sent),
       );
       intent.current.clear();
       done.current = true;

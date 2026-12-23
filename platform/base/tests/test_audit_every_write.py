@@ -130,9 +130,10 @@ def test_the_engine_audits_every_model_that_offers_a_write_or_it_is_listed_here(
         "configuration.Setting", "agents.Host", "modules.Module", "discovery.Resource",
         "discovery.DriftProposal", "operations.Operation", "monitoring.Incident",
         "monitoring.AlertRule", "monitoring.AlertMute", "monitoring.MaintenanceWindow",
+        "monitoring.Channel", "monitoring.AlertRecipient",
         "vault.Secret",
     }  # fmt: skip
-    engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment"}
+    engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment", "mail_server.MailServer"}
     writable = {
         model
         for model, view in VIEWSETS.items()

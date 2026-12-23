@@ -294,6 +294,23 @@ fields.add("line_table", ({ value, node }) => (
 export function FieldValue(props: Omit<FieldProps, "value">) {
   const stored = props.record[props.node.field ?? ""];
   if (stored === undefined || stored === null) return null;
+  // A list of words (the secrets stored) reads as one line.
+  if (
+    (props.node.widget ?? "text") === "text" &&
+    Array.isArray(stored) &&
+    stored.every((item) => typeof item === "string")
+  )
+    return <span>{stored.join(", ")}</span>;
+  // A yes or no is a ticked or empty box, read-only: a list cell and a form in read mode both show it.
+  if (typeof stored === "boolean" && (props.node.widget ?? "text") === "text")
+    return (
+      <input
+        type="checkbox"
+        checked={stored}
+        disabled
+        aria-label={stored ? "Yes" : "No"}
+      />
+    );
   // A choice is read as its label ("Assigned only"), not its stored value ("assigned").
   const value =
     (props.node.widget ?? "text") === "text"

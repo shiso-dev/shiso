@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Delivery log: read only, newest first -->
+  <record id="monitoring_delivery_view_list" model="ir.ui.view">
+    <field name="name">deliveries.list</field>
+    <field name="model">monitoring.Delivery</field>
+    <field name="arch" type="xml">
+      <list name="deliveries.list" string="Delivery log">
+        <field name="subject" string="Incident" weight="3" phone_priority="3"/>
+        <field name="created_at" string="Queued" widget="time" ordering="created_at"/>
+        <field name="channel_name" string="Channel"/>
+        <field name="recipient_name" string="To" weight="2"/>
+        <field name="message_kind" string="Message" phone_priority="3"/>
+        <field name="state" string="State" ordering="state"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="monitoring_delivery_view_form" model="ir.ui.view">
+    <field name="name">deliveries.form</field>
+    <field name="model">monitoring.Delivery</field>
+    <field name="arch" type="xml">
+      <form name="deliveries.form" string="Delivery" title="subject" activity="0">
+        <group name="delivery" string="Delivery">
+          <field name="state" readonly="1" string="State"/>
+          <field name="channel_name" readonly="1" string="Channel"/>
+          <field name="recipient_name" readonly="1" string="To"/>
+          <field name="message_kind" readonly="1" string="Message"/>
+          <field name="attempts" readonly="1" string="Attempts"/>
+          <field name="created_at" readonly="1" string="Queued" widget="time"/>
+          <field name="sent_at" readonly="1" string="Sent" widget="time" invisible="[('sent_at', '=', None)]"/>
+          <field name="next_attempt_at" readonly="1" string="Next attempt" widget="time"
+                 invisible="[('next_attempt_at', '=', None)]"/>
+          <field name="last_error" readonly="1" string="Last error" invisible="[('last_error', '=', '')]"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="monitoring_delivery_view_search" model="ir.ui.view">
+    <field name="name">deliveries.filters</field>
+    <field name="model">monitoring.Delivery</field>
+    <field name="arch" type="xml">
+      <search name="deliveries.filters">
+        <field name="incident__subject"/>
+        <field name="channel__name"/>
+        <field name="message_kind"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="channel" string="Channel" context="{'group_by': 'channel'}"
+                label_field="channel_name"/>
+        <filter name="queued" string="Queued" domain="[('state', '=', 'queued')]"/>
+        <filter name="sent" string="Sent" domain="[('state', '=', 'sent')]"/>
+        <filter name="failed" string="Failed" domain="[('state', 'in', ['failed', 'gave_up'])]"/>
+        <filter name="skipped" string="Skipped" domain="[('state', '=', 'skipped')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="monitoring_delivery_action" model="ir.actions.act_window">
+    <field name="name">Delivery log</field>
+    <field name="res_model">monitoring.Delivery</field>
+    <field name="path">/delivery-log</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

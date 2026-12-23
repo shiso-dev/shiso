@@ -194,6 +194,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         "base.modules",
         "base.configuration",
         "base.vault",
+        "base.mail_server",
         "mail",
         "fleet.agents",
         "fleet.operations",
@@ -208,7 +209,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
 def test_app_labels_are_unchanged():
     from django.apps import apps
 
-    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-13:]]
+    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-14:]]
     assert labels == [
         "tenancy",
         "accounts",
@@ -217,6 +218,7 @@ def test_app_labels_are_unchanged():
         "modules",
         "configuration",
         "vault",
+        "mail_server",
         "mail",
         "agents",
         "operations",

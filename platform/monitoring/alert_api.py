@@ -8,8 +8,10 @@ from django.db import models, transaction
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import visible_environments, visible_projects
 from base.accounts.permission_keys import VIEW_INVENTORY
+from base.accounts.scoping import authority_of
 from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.view_engine.model_api import ModelAPI, model_viewset
@@ -32,17 +34,28 @@ def one_scope(attrs: dict[str, Any], instance: Any) -> None:
         raise serializers.ValidationError("Name an environment or a project, not both or neither.")
 
 
+def view_authority(field: serializers.Field[Any, Any, Any, Any]) -> Any:
+    """The authority the view scoped the rows with; the trimmer builds a serializer with no view."""
+    view, request = field.context.get("view"), field.context.get("request")
+    return view.authority if view else authority_of(request) if request else None
+
+
 class ScopedEnvironmentField(serializers.PrimaryKeyRelatedField[Environment]):
     def get_queryset(self) -> models.QuerySet[Environment]:
-        return visible_environments(self.context["view"].authority)
+        authority = view_authority(self)
+        return visible_environments(authority) if authority else Environment.objects.none()
 
 
 class ScopedProjectField(serializers.PrimaryKeyRelatedField[Project]):
     def get_queryset(self) -> models.QuerySet[Project]:
-        return visible_projects(self.context["view"].authority)
+        authority = view_authority(self)
+        return visible_projects(authority) if authority else Project.objects.none()
 
 
-class AlertRuleSerializer(serializers.ModelSerializer[AlertRule]):
+class AlertRuleSerializer(ActionSerializer[AlertRule]):
+    def get_actions(self, obj: AlertRule) -> dict[str, dict[str, Any]]:
+        return actions(edit=ALERT_RULE_API.edit(self.authority, obj))
+
     def update(self, instance: AlertRule, validated_data: dict[str, Any]) -> AlertRule:
         changed = sorted(n for n, v in validated_data.items() if getattr(instance, n) != v)
         with transaction.atomic():
@@ -60,12 +73,23 @@ class AlertRuleSerializer(serializers.ModelSerializer[AlertRule]):
         model = AlertRule
         fields = [
             "id", "event_type", "label", "metric", "comparator", "threshold", "default_threshold",
-            "severity", "default_severity", "failed_samples", "good_samples", "holdable",
+            "severity", "default_severity", "failed_samples", "good_samples", "holdable", "actions",
         ]  # fmt: skip
         read_only_fields = [f for f in fields if f not in ("threshold", "severity")]
 
 
-class MaintenanceWindowSerializer(serializers.ModelSerializer[MaintenanceWindow]):
+class MaintenanceWindowSerializer(ActionSerializer[MaintenanceWindow]):
+    environment_name = serializers.CharField(
+        source="environment.name", read_only=True, default=None
+    )
+    project_name = serializers.CharField(source="project.name", read_only=True, default=None)
+
+    def get_actions(self, obj: MaintenanceWindow) -> dict[str, dict[str, Any]]:
+        return actions(
+            edit=MAINTENANCE_WINDOW_API.edit(self.authority, obj),
+            delete=MAINTENANCE_WINDOW_API.delete(self.authority, obj),
+        )
+
     environment = ScopedEnvironmentField(
         queryset=Environment.objects.none(), required=False, allow_null=True
     )
@@ -114,7 +138,10 @@ class MaintenanceWindowSerializer(serializers.ModelSerializer[MaintenanceWindow]
 
     class Meta:
         model = MaintenanceWindow
-        fields = ["id", "environment", "project", "starts_at", "ends_at", "reason", "created_by"]
+        fields = [
+            "id", "environment", "environment_name", "project", "project_name", "starts_at",
+            "ends_at", "reason", "created_by", "actions",
+        ]  # fmt: skip
 
 
 class AlertMuteSerializer(serializers.ModelSerializer[AlertMute]):
@@ -168,8 +195,9 @@ ALERT_RULE_API = ModelAPI(
     detail_serializer=AlertRuleSerializer,
     patch_only=True,
     creates=False,
-    declared=False,
     grouped=False,
+    retired=(),
+    filter_text={"severity": "severity"},
     ordering=("event_type",),
     ordering_fields=("id", "event_type"),
     search_fields=("event_type", "label"),
@@ -179,11 +207,13 @@ MAINTENANCE_WINDOW_API = ModelAPI(
     list_serializer=MaintenanceWindowSerializer,
     detail_serializer=MaintenanceWindowSerializer,
     capability=VIEW_INVENTORY,
-    declared=False,
     grouped=False,
+    retired=(),
+    prepare=lambda rows, ctx, action: rows.select_related("environment", "project"),
+    filter_params={"environment": "environment_id", "project": "project_id"},
     ordering=("-starts_at", "-id"),
     ordering_fields=("id", "starts_at", "ends_at"),
-    search_fields=("reason",),
+    search_fields=("reason", "environment__name", "project__name"),
 )
 ALERT_MUTE_API = ModelAPI(
     model="monitoring.AlertMute",
@@ -195,8 +225,6 @@ ALERT_MUTE_API = ModelAPI(
     grouped=False,
     ordering_fields=("id",),
 )
-AlertRuleViewSet = model_viewset(ALERT_RULE_API, standalone=True)
-MaintenanceWindowViewSet = model_viewset(
-    MAINTENANCE_WINDOW_API, standalone=True, perform_destroy=audited_delete
-)
+AlertRuleViewSet = model_viewset(ALERT_RULE_API)
+MaintenanceWindowViewSet = model_viewset(MAINTENANCE_WINDOW_API, perform_destroy=audited_delete)
 AlertMuteViewSet = model_viewset(ALERT_MUTE_API, standalone=True)

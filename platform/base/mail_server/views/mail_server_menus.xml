@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <menuitem id="mail_server_mailserver_menu" name="Outgoing mail" parent="menu_settings"
+            action="mail_server_mailserver_action" sequence="55"/>
+</odoo>

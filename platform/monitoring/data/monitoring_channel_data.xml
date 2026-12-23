@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The in-app channel needs no settings; it stays registered so recipients treat it like any other. -->
+  <data noupdate="1">
+    <record id="monitoring_channel_in_app" model="monitoring.Channel">
+      <field name="name">In app</field>
+      <field name="kind">in_app</field>
+      <field name="active" eval="True"/>
+    </record>
+  </data>
+</odoo>

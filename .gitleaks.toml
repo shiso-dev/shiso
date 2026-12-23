@@ -32,3 +32,9 @@ description = "Fake tokens in the agent redaction test fixtures (older commits, 
 paths = ['''agent/internal/taskrun/service_test\.go''', '''agent/internal/blocks/blocks_test\.go''']
 regexes = ['''^abcdef123456$''', '''^abc123def456$''']
 condition = "AND"
+
+[[allowlists]]
+description = "The Standard Webhooks spec's published test vector, used to prove our signatures match the spec"
+paths = ['''platform/monitoring/tests/channel_helpers\.py''', '''docs/api/alert-webhook\.md''']
+regexes = ['''whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw''']
+condition = "AND"

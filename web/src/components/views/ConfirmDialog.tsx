@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import { reportError } from "../../lib/error-routing";
+import type { ActionWords } from "../../lib/action-words";
 import {
   DialogBody,
   DialogFooter,
@@ -8,17 +9,18 @@ import {
   DialogShell,
 } from "./DialogFrame";
 
-/** The one confirmation of every destructive verb (decision 0176, Q8): "<Verb> <name>?" and
- * the sentence the view's XML declares. `confirm` does the work; the dialog closes when it ends. */
+/** The one confirmation of every destructive verb (decision 0176, Q8): the title and the record's
+ * name come from `actionWords`, then the sentence the view's XML declares. `confirm` does the work;
+ * the dialog closes when it ends. */
 export default function ConfirmDialog({
+  words,
   label,
-  name,
   sentence,
   confirm,
   close,
 }: {
+  words: ActionWords;
   label: string;
-  name: string;
   sentence: string;
   confirm: () => Promise<void>;
   close: () => void;
@@ -47,12 +49,9 @@ export default function ConfirmDialog({
         if (!busy.current) close();
       }}
     >
-      <DialogHeader
-        title={`${label} ${name}?`}
-        close={close}
-        disabled={pending}
-      />
+      <DialogHeader title={words.title} close={close} disabled={pending} />
       <DialogBody>
+        {words.subject && <p>{words.subject}</p>}
         <p>{sentence}</p>
       </DialogBody>
       <DialogFooter>

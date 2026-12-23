@@ -66,6 +66,12 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "base.vault_secret_menu",
     "base.audit_auditevent_menu",
     "monitoring.monitoring_incident_menu",
+    "monitoring.monitoring_delivery_menu",
+    "monitoring.monitoring_alertrule_menu",
+    "monitoring.monitoring_channel_menu",
+    "monitoring.monitoring_alertrecipient_menu",
+    "monitoring.monitoring_maintenancewindow_menu",
+    "base.mail_server_mailserver_menu",
 }
 
 

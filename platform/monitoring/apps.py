@@ -7,6 +7,18 @@ class MonitoringConfig(AppConfig):
 
     def ready(self) -> None:
         from base.accounts import permission_files
-        from monitoring import alert_api, incident_api, permission_keys  # noqa: F401  (register the model APIs)
+        from base.configuration import services as configuration
+        from monitoring import (  # noqa: F401  (register the model APIs)
+            alert_api,
+            channels,
+            delivery,
+            incident_api,
+            permission_keys,
+            settings_api,
+        )
 
+        channels.load()
+        configuration.register_check(
+            "monitoring.delivery_retry_minutes", delivery.check_retry_minutes
+        )
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))

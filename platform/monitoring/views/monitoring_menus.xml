@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- A menu with no item a person may open is not shown, as in Odoo. -->
-  <menuitem id="menu_monitoring" name="Monitoring" sequence="40"/>
+  <menuitem id="menu_monitoring" name="Incidents" sequence="40"/>
   <menuitem id="monitoring_incident_menu" name="Incidents" parent="menu_monitoring"
             action="monitoring_incident_action" sequence="10"/>
+  <menuitem id="monitoring_delivery_menu" name="Delivery log" parent="menu_monitoring"
+            action="monitoring_delivery_action" sequence="20"/>
+  <!-- Alert setup after the lists a person reads, as Odoo's App > Configuration. An item with a
+       model shows when the access rows give the person read on it (administrators only). -->
+  <menuitem id="monitoring_alertrule_menu" name="Rules" parent="menu_monitoring"
+            action="monitoring_alertrule_action" sequence="30"/>
+  <menuitem id="monitoring_channel_menu" name="Channels" parent="menu_monitoring"
+            action="monitoring_channel_action" sequence="40"/>
+  <menuitem id="monitoring_alertrecipient_menu" name="Recipients" parent="menu_monitoring"
+            action="monitoring_alertrecipient_action" sequence="50"/>
+  <menuitem id="monitoring_maintenancewindow_menu" name="Maintenance windows" parent="menu_monitoring"
+            action="monitoring_maintenancewindow_action" sequence="60"/>
 </odoo>

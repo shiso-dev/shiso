@@ -4,6 +4,7 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { Shell } from "./components/Shell";
@@ -79,6 +80,14 @@ export function makeRouter(history?: RouterHistory) {
       getParentRoute: () => root,
       path: "/settings",
       component: () => null,
+    }),
+    // The old Alerts address opens the Rules list.
+    createRoute({
+      getParentRoute: () => root,
+      path: "/alerts",
+      beforeLoad: () => {
+        throw redirect({ to: "/alert-rules" });
+      },
     }),
     page("/$model", () => import("./components/views/GenericModelPage")),
     page("/$model/$id", () => import("./components/views/GenericModelPage")),

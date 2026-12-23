@@ -2,7 +2,10 @@
 (decision 0170)."""
 
 from monitoring.models.alert_mute import AlertMute
+from monitoring.models.alert_recipient import AlertRecipient
 from monitoring.models.alert_rule import AlertRule
+from monitoring.models.channel import Channel
+from monitoring.models.delivery import Delivery
 from monitoring.models.incident import Incident
 from monitoring.models.maintenance_window import MaintenanceWindow
 from monitoring.models.metric import Metric
@@ -12,7 +15,10 @@ from monitoring.models.sample_average import SampleAverage
 
 __all__ = [
     "AlertMute",
+    "AlertRecipient",
     "AlertRule",
+    "Channel",
+    "Delivery",
     "Incident",
     "MaintenanceWindow",
     "Metric",

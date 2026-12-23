@@ -13,7 +13,8 @@ services:
     env_file: ../../.env
     working_dir: /workspaces/shiso/platform
     # gunicorn reads WEB_CONCURRENCY for its process count (set it in .env; gunicorn's own default is 1).
-    command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000"]
+    # --timeout: "Send test email" answers within the request and may take 50 seconds.
+    command: ["gunicorn", "shiso.wsgi", "--bind", "0.0.0.0:8000", "--timeout", "60"]
     ports:
       - "127.0.0.1:8000:8000" # the proxy on this host connects here
     restart: unless-stopped

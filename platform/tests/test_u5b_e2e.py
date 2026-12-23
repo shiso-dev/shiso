@@ -7,14 +7,17 @@ import itertools
 import json
 import re
 import threading
+from datetime import timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import Page, expect
 
 from base.accounts.models import NavigationEntry
+from base.mail_server.models import MailServer
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
 from base.vault import services as vault
@@ -85,12 +88,37 @@ def test_the_viewport_gate_allows_a_row_that_scrolls_inside_itself_but_not_a_loo
             viewport_bounds(page, 375)
 
 
+def seed_alerting(env: Environment, incident: Any) -> None:
+    """A row for each alerting list (channels, recipients, windows, deliveries)."""
+    from monitoring.models import AlertRecipient, Channel, MaintenanceWindow
+    from monitoring.tests.channel_helpers import email_channel, mod
+
+    if not Channel.objects.filter(kind="email").exists():  # environments share the one channel
+        email_channel(1, name="Email")
+    AlertRecipient.objects.get_or_create(address="ops@example.com", environment=env)
+    MaintenanceWindow.objects.get_or_create(
+        environment=env,
+        reason="Database upgrade",
+        defaults={
+            "starts_at": timezone.now(),
+            "ends_at": timezone.now() + timedelta(hours=2),
+        },
+    )
+    mod("dispatch").dispatch(incident, "opened")
+
+
 def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     """Every declared list, form, card and workspace plus every client action and Settings."""
     # The Servers, Resources and Incidents declarations each need a row to open.
     seed_resource(make_host("alpha-host"), "beta-service")
     vault.store(None, "gate.token", "gate-value")  # the Secrets list needs a row to open
-    make_incident(environment=Environment.objects.first())
+    env = Environment.objects.first()
+    assert env
+    incident = make_incident(environment=env)
+    MailServer.objects.get_or_create(
+        name="Outgoing", defaults={"host": "smtp.example.com", "from_address": "ops@example.com"}
+    )
+    seed_alerting(env, incident)
     routes = []
     for declaration in declarations().values():
         response = page.request.get(live_server.url + declaration.endpoint).json()

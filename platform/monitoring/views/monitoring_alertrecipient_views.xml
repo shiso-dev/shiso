@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Extra recipients -->
+  <record id="monitoring_alertrecipient_view_list" model="ir.ui.view">
+    <field name="name">recipients.list</field>
+    <field name="model">monitoring.AlertRecipient</field>
+    <field name="arch" type="xml">
+      <list name="recipients.list" string="Recipients" create_label="New recipient">
+        <field name="address" string="Email address" weight="2"/>
+        <field name="channel_name" string="Channel"/>
+        <field name="environment_name" string="Environment"/>
+        <field name="project_name" string="Project"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="monitoring_alertrecipient_view_form" model="ir.ui.view">
+    <field name="name">recipients.form</field>
+    <field name="model">monitoring.AlertRecipient</field>
+    <field name="arch" type="xml">
+      <form name="recipients.form" string="Recipient" title="address" title_placeholder="e.g. ops@example.com" activity="0">
+        <header>
+          <button name="edit" string="Edit recipient" class="btn-primary"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This recipient is no longer told about incidents. It cannot be undone."/>
+        </header>
+        <group name="who" string="Who is told">
+          <field name="address" string="Email address" help="An email address, or choose a channel that tells a team. Not both."/>
+          <field name="channel" string="Channel" widget="reference" route="/channels"
+                 reference_id="channel" display_field="channel_name"/>
+        </group>
+        <group name="scope" string="About what">
+          <field name="environment" string="Environment" widget="reference" route="/environments"
+                 reference_id="environment" display_field="environment_name"
+                 help="Leave the environment and the project empty to be told about everything."/>
+          <field name="project" string="Project" widget="reference" route="/projects"
+                 reference_id="project" display_field="project_name"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="monitoring_alertrecipient_view_search" model="ir.ui.view">
+    <field name="name">recipients.filters</field>
+    <field name="model">monitoring.AlertRecipient</field>
+    <field name="arch" type="xml">
+      <search name="recipients.filters">
+        <field name="address"/>
+        <field name="channel__name"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="monitoring_alertrecipient_action" model="ir.actions.act_window">
+    <field name="name">Recipients</field>
+    <field name="res_model">monitoring.AlertRecipient</field>
+    <field name="path">/alert-recipients</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+</odoo>

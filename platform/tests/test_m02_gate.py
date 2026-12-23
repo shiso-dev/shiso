@@ -147,6 +147,10 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "alert_rule": AlertRule.objects.values_list("pk", flat=True).earliest("pk"),
         "maintenance_window": 999_001,  # windows and mutes belong to no client: nothing to leak
         "alert_mute": 999_002,
+        "channel": 999_003,  # channels, recipients and deliveries are administrator only
+        "alert_recipient": 999_004,
+        "delivery": 999_005,
+        "mail_server": 999_006,  # administrator only
         "module": ModuleRow.objects.get(name="base").pk,
         "secret": Secret.objects.get_or_create(name="gate.secret")[0].pk,  # administrator only
         "audit_event": AuditEvent.objects.values_list("pk", flat=True).earliest("pk"),

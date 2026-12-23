@@ -60,6 +60,35 @@ for (const verb of ["deactivate", "reactivate"] as const)
       );
   });
 
+actions.add("send_test", async (record, services, endpoint) => {
+  if (!endpoint) throw new Error("send_test needs the model endpoint");
+  const { response, data, error } = await services.api.POST(
+    recordPath(
+      endpoint,
+      "{id}",
+      "{action}",
+    ) as "/api/v1/models/accounts.user/{id}/actions/{action}",
+    {
+      params: {
+        path: { id: Number(record.id), action: "send_test" as "deactivate" },
+      },
+    },
+  );
+  if (!response.ok)
+    throw refused(
+      response.status,
+      error,
+      "Could not send the test email. Refresh and try again.",
+    );
+  const result = data as unknown as { ok?: boolean; error?: string };
+  // The server answers 200 with the outcome: a refused mail is the person's to read.
+  if (!result?.ok)
+    throw new ApiError(
+      409,
+      `The test email was not sent. ${result?.error ?? "The server gave no reason."}`,
+    );
+});
+
 actions.add("cancel_change", async (record, services) => {
   const { response, error } = await services.api.POST(
     "/api/v1/models/modules.module/{id}/actions/{action}",

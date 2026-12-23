@@ -57,5 +57,35 @@
       <field name="maximum">3650</field>
       <field name="ceiling">36500</field>
     </record>
+    <record id="configuration_setting_delivery_retention_days" model="configuration.Setting">
+      <field name="key">monitoring.delivery_retention_days</field>
+      <field name="label">Keep the alert delivery log for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_delivery_retry_minutes" model="configuration.Setting">
+      <field name="key">monitoring.delivery_retry_minutes</field>
+      <field name="label">Retry a failed alert after (minutes, comma separated)</field>
+      <field name="type">text</field>
+      <field name="default">1,5,30,120</field>
+    </record>
+    <record id="configuration_setting_delivery_max_attempts" model="configuration.Setting">
+      <field name="key">monitoring.delivery_max_attempts</field>
+      <field name="label">Give up on an alert after (tries)</field>
+      <field name="type">int</field>
+      <field name="default">5</field>
+      <field name="minimum">1</field>
+      <field name="maximum">20</field>
+      <field name="ceiling">100</field>
+    </record>
+    <record id="configuration_setting_heartbeat_channel" model="configuration.Setting">
+      <field name="key">monitoring.heartbeat_channel</field>
+      <field name="label">Send a heartbeat through this webhook channel (name, blank is off)</field>
+      <field name="type">text</field>
+      <field name="default"></field>
+    </record>
   </data>
 </odoo>

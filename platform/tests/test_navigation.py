@@ -16,7 +16,10 @@ from base.view_engine.menu import declared_groups
 pytestmark = pytest.mark.django_db
 
 # Client-action items (no model, so `groups` decides) whose data is read from an administrator API.
-MODEL_LESS_BEHIND_A_LIST = {"base.accounts_menu_service_accounts", "base.accounts_menu_security"}
+MODEL_LESS_BEHIND_A_LIST = {
+    "base.accounts_menu_service_accounts",
+    "base.accounts_menu_security",
+}
 
 
 def person(world: Any, role: str) -> User:
@@ -63,6 +66,12 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "fleet.agents_host_menu": "hosts",
                 "discovery.discovery_candidate_menu": "discovery",
                 "monitoring.monitoring_incident_menu": "incidents",
+                "monitoring.monitoring_delivery_menu": "delivery-log",
+                "monitoring.monitoring_alertrule_menu": "alert-rules",
+                "monitoring.monitoring_channel_menu": "channels",
+                "monitoring.monitoring_alertrecipient_menu": "alert-recipients",
+                "monitoring.monitoring_maintenancewindow_menu": "maintenance-windows",
+                "base.mail_server_mailserver_menu": "mail-servers",
             }.get(item.key, item.key)
             has_list = bool(item.model) or item.key in MODEL_LESS_BEHIND_A_LIST
             status = api.get(model_url(endpoint)).status_code if has_list else 200
@@ -89,6 +98,12 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.accounts_menu_service_accounts",
             "base.accounts_menu_security",
             "base.modules_module_menu",
+            "monitoring.monitoring_delivery_menu",
+            "monitoring.monitoring_alertrule_menu",
+            "monitoring.monitoring_channel_menu",
+            "monitoring.monitoring_alertrecipient_menu",
+            "monitoring.monitoring_maintenancewindow_menu",
+            "base.mail_server_mailserver_menu",
             "base.vault_secret_menu",
             "base.audit_auditevent_menu",
             "base.configuration_setting_menu",

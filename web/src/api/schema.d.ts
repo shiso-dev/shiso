@@ -614,6 +614,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/mail_server.mailserver/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_mail_server.mailserver_list"];
+        put?: never;
+        post: operations["models_mail_server.mailserver_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/mail_server.mailserver/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_mail_server.mailserver_retrieve"];
+        put: operations["models_mail_server.mailserver_update"];
+        post?: never;
+        delete: operations["models_mail_server.mailserver_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_mail_server.mailserver_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/mail_server.mailserver/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_mail_server.mailserver_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/modules.module/": {
         parameters: {
             query?: never;
@@ -694,6 +742,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/monitoring.alertrecipient/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertrecipient_list"];
+        put?: never;
+        post: operations["models_monitoring.alertrecipient_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.alertrecipient/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.alertrecipient_retrieve"];
+        put: operations["models_monitoring.alertrecipient_update"];
+        post?: never;
+        delete: operations["models_monitoring.alertrecipient_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_monitoring.alertrecipient_partial_update"];
+        trace?: never;
+    };
     "/api/v1/models/monitoring.alertrule/": {
         parameters: {
             query?: never;
@@ -724,6 +804,86 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["models_monitoring.alertrule_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.channel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.channel_list"];
+        put?: never;
+        post: operations["models_monitoring.channel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.channel/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.channel_retrieve"];
+        put: operations["models_monitoring.channel_update"];
+        post?: never;
+        delete: operations["models_monitoring.channel_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_monitoring.channel_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.channel/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_monitoring.channel_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.delivery/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.delivery_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/monitoring.delivery/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_monitoring.delivery_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/models/monitoring.incident/": {
@@ -1366,6 +1526,32 @@ export interface components {
             environment?: number | null;
             project?: number | null;
         };
+        AlertRecipient: {
+            readonly id: number;
+            address?: string;
+            channel?: number | null;
+            readonly channel_name: string;
+            environment?: number | null;
+            readonly environment_name: string;
+            project?: number | null;
+            readonly project_name: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        AlertRecipientRequest: {
+            address?: string;
+            channel?: number | null;
+            environment?: number | null;
+            project?: number | null;
+        };
         AlertRule: {
             readonly id: number;
             readonly event_type: string;
@@ -1381,6 +1567,16 @@ export interface components {
             readonly failed_samples: number;
             readonly good_samples: number;
             readonly holdable: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
         };
         /**
          * @description * `info` - Info
@@ -1520,6 +1716,50 @@ export interface components {
             /** Effect */
             change: string;
         };
+        Channel: {
+            readonly id: number;
+            name: string;
+            kind: components["schemas"]["ChannelKindEnum"];
+            readonly kind_label: string;
+            active?: boolean;
+            url?: string;
+            allow_private?: boolean;
+            timeout?: number;
+            headers?: components["schemas"]["HeaderLine"][];
+            readonly secrets_set: string[];
+            readonly has_next_secret: boolean;
+            /** @description The last three deliveries on this channel all failed. */
+            readonly needs_attention: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        /**
+         * @description * `in_app` - In app
+         *     * `email` - Email
+         *     * `webhook` - Signed webhook
+         * @enum {string}
+         */
+        ChannelKindEnum: "in_app" | "email" | "webhook";
+        ChannelRequest: {
+            name: string;
+            kind: components["schemas"]["ChannelKindEnum"];
+            active?: boolean;
+            url?: string;
+            allow_private?: boolean;
+            timeout?: number;
+            signing_secret?: string;
+            /** Next signing secret */
+            signing_secret_next?: string;
+            headers?: components["schemas"]["HeaderLineRequest"][];
+        };
         ChildList: {
             route: string;
             label: string;
@@ -1644,6 +1884,43 @@ export interface components {
          * @enum {string}
          */
         ComparatorEnum: "gt" | "ge" | "lt" | "le";
+        Delivery: {
+            readonly id: number;
+            readonly channel: number;
+            readonly channel_name: string;
+            readonly incident: number;
+            readonly subject: string;
+            readonly message_kind: string;
+            readonly recipient_name: string;
+            readonly state: components["schemas"]["DeliveryStateEnum"];
+            readonly attempts: number;
+            /** Format: date-time */
+            readonly next_attempt_at: string | null;
+            readonly last_error: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly sent_at: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        /**
+         * @description * `queued` - Queued
+         *     * `sent` - Sent
+         *     * `failed` - Failed
+         *     * `gave_up` - Gave Up
+         *     * `skipped` - Skipped
+         * @enum {string}
+         */
+        DeliveryStateEnum: "queued" | "sent" | "failed" | "gave_up" | "skipped";
         Entry: {
             kind: components["schemas"]["NavigationKindEnum"];
             object_id: number;
@@ -1822,6 +2099,13 @@ export interface components {
             environment?: number | null;
             /** Format: date-time */
             expires_at?: string | null;
+        };
+        HeaderLine: {
+            name: string;
+        };
+        HeaderLineRequest: {
+            name: string;
+            value?: string;
         };
         Host: {
             readonly id: number;
@@ -2035,15 +2319,74 @@ export interface components {
             count: number;
             has_more: boolean;
         };
+        MailServer: {
+            readonly id: number;
+            name: string;
+            host: string;
+            port?: number;
+            security?: components["schemas"]["SecurityEnum"];
+            user?: string;
+            /** Format: email */
+            from_address: string;
+            timeout?: number;
+            sequence?: number;
+            active?: boolean;
+            readonly has_password: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        MailServerListResponse: components["schemas"]["MailServerPage"] | components["schemas"]["ListGroups"];
+        MailServerPage: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["MailServer"][];
+        };
+        MailServerRequest: {
+            name: string;
+            host: string;
+            port?: number;
+            security?: components["schemas"]["SecurityEnum"];
+            user?: string;
+            /** Format: email */
+            from_address: string;
+            timeout?: number;
+            sequence?: number;
+            active?: boolean;
+            /** @description Write only: it can be replaced, never shown again. */
+            password?: string;
+        };
         MaintenanceWindow: {
             readonly id: number;
             environment?: number | null;
+            readonly environment_name: string;
             project?: number | null;
+            readonly project_name: string;
             /** Format: date-time */
             starts_at: string;
             /** Format: date-time */
             ends_at: string;
             reason: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
         };
         MaintenanceWindowRequest: {
             environment?: number | null;
@@ -2338,6 +2681,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["AlertMute"][];
         };
+        PaginatedAlertRecipientList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["AlertRecipient"][];
+        };
         PaginatedAlertRuleList: {
             count: number;
             /**
@@ -2380,6 +2737,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["AuditEventList"][];
         };
+        PaginatedChannelList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Channel"][];
+        };
         PaginatedClientListList: {
             count: number;
             /**
@@ -2393,6 +2764,20 @@ export interface components {
              */
             previous: string | null;
             results: components["schemas"]["ClientList"][];
+        };
+        PaginatedDeliveryList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Delivery"][];
         };
         PaginatedGrantList: {
             count: number;
@@ -2618,10 +3003,28 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["User"][];
         };
+        PatchedAlertRecipientRequest: {
+            address?: string;
+            channel?: number | null;
+            environment?: number | null;
+            project?: number | null;
+        };
         PatchedAlertRuleRequest: {
             /** Format: double */
             threshold?: number;
             severity?: components["schemas"]["AlertSeverityEnum"];
+        };
+        PatchedChannelRequest: {
+            name?: string;
+            kind?: components["schemas"]["ChannelKindEnum"];
+            active?: boolean;
+            url?: string;
+            allow_private?: boolean;
+            timeout?: number;
+            signing_secret?: string;
+            /** Next signing secret */
+            signing_secret_next?: string;
+            headers?: components["schemas"]["HeaderLineRequest"][];
         };
         PatchedClientRequest: {
             name?: string;
@@ -2658,6 +3061,20 @@ export interface components {
                 [key: string]: string;
             };
             theme?: components["schemas"]["ThemeEnum"];
+        };
+        PatchedMailServerRequest: {
+            name?: string;
+            host?: string;
+            port?: number;
+            security?: components["schemas"]["SecurityEnum"];
+            user?: string;
+            /** Format: email */
+            from_address?: string;
+            timeout?: number;
+            sequence?: number;
+            active?: boolean;
+            /** @description Write only: it can be replaced, never shown again. */
+            password?: string;
         };
         PatchedMaintenanceWindowRequest: {
             environment?: number | null;
@@ -3250,6 +3667,13 @@ export interface components {
             /** @description Write only: it can be replaced, never shown again. */
             value: string;
         };
+        /**
+         * @description * `none` - None
+         *     * `starttls` - STARTTLS
+         *     * `ssl` - SSL
+         * @enum {string}
+         */
+        SecurityEnum: "none" | "starttls" | "ssl";
         SecurityRow: {
             /** Effect */
             change: string;
@@ -5136,6 +5560,212 @@ export interface operations {
             };
         };
     };
+    "models_mail_server.mailserver_list": {
+        parameters: {
+            query?: {
+                active?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Group key; dates accept :day, :week, :month (default), :year. */
+                group_by?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                security?: string;
+                /** @description IANA zone for date groups; defaults to the server time zone. */
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerListResponse"];
+                };
+            };
+        };
+    };
+    "models_mail_server.mailserver_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailServerRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+        };
+    };
+    "models_mail_server.mailserver_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+        };
+    };
+    "models_mail_server.mailserver_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailServerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+        };
+    };
+    "models_mail_server.mailserver_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_mail_server.mailserver_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMailServerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+        };
+    };
+    "models_mail_server.mailserver_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "deactivate" | "reactivate" | "remove_password" | "send_test";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "models_modules.module_list": {
         parameters: {
             query?: {
@@ -5336,17 +5966,175 @@ export interface operations {
             };
         };
     };
+    "models_monitoring.alertrecipient_list": {
+        parameters: {
+            query?: {
+                channel?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                environment?: number;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAlertRecipientList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrecipient_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AlertRecipientRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipient"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrecipient_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipient"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrecipient_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AlertRecipientRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipient"];
+                };
+            };
+        };
+    };
+    "models_monitoring.alertrecipient_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.alertrecipient_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAlertRecipientRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipient"];
+                };
+            };
+        };
+    };
     "models_monitoring.alertrule_list": {
         parameters: {
             query?: {
                 /** @description The pagination cursor value. */
                 cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description Number of results to return per page. */
                 page_size?: number;
                 /** @description A search term. */
                 search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                severity?: string;
             };
             header?: never;
             path?: never;
@@ -5406,6 +6194,265 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_list": {
+        parameters: {
+            query?: {
+                active?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                kind?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedChannelList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.channel_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedChannelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+        };
+    };
+    "models_monitoring.channel_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "deactivate" | "reactivate" | "remove_next_secret";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_monitoring.delivery_list": {
+        parameters: {
+            query?: {
+                channel?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDeliveryList"];
+                };
+            };
+        };
+    };
+    "models_monitoring.delivery_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivery"];
                 };
             };
         };
@@ -5533,12 +6580,20 @@ export interface operations {
             query?: {
                 /** @description The pagination cursor value. */
                 cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                environment?: number;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                project?: number;
                 /** @description A search term. */
                 search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
             };
             header?: never;
             path?: never;

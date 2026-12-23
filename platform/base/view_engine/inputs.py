@@ -2,6 +2,8 @@
 
 from typing import Any, cast
 
+from django.core.exceptions import FieldDoesNotExist
+from django.db import models
 from rest_framework import serializers
 
 
@@ -51,8 +53,30 @@ def input_schema(
         data["type"] = "checkbox"
     elif isinstance(field, (serializers.IntegerField, serializers.FloatField)):
         data["type"] = "number"
+    data.update(constraints(field))
+    return data
+
+
+def constraints(field: serializers.Field[Any, Any, Any, Any]) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    if (default := model_default(field)) is not None:
+        data["default"] = default
     for name in ("max_length", "min_length", "min_value", "max_value", "help_text"):
         value = getattr(field, name, None)
         if value is not None and value != "":
             data[name] = str(value) if name == "help_text" else value
     return data
+
+
+def model_default(field: serializers.Field[Any, Any, Any, Any]) -> Any:
+    """The model's own starting value of a plain column, as Odoo's `default_get`; the form starts
+    a new record with it. Only a text, number or yes/no value is sent."""
+    model = getattr(getattr(field.parent, "Meta", None), "model", None)
+    try:
+        column = model._meta.get_field(field.source) if model and field.source else None
+    except FieldDoesNotExist:
+        return None
+    if not isinstance(column, models.Field) or not column.has_default():
+        return None
+    value = column.get_default()
+    return value if isinstance(value, (bool, int, float, str)) and value != "" else None

@@ -6,7 +6,6 @@ view's own writes share one transaction, so a failed request leaves no record an
 again; two identical requests racing wait on the unique index and the loser replays the winner.
 """
 
-import hashlib
 import json
 from collections.abc import Callable
 from datetime import timedelta
@@ -16,6 +15,7 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.renderers import JSONRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -45,9 +45,10 @@ def _checked_key(key: str) -> None:
 def _request_digest(request: Request, canonical: Callable[[Any], Any] | None) -> str:
     data = canonical(request.data) if canonical else request.data
     canonical_request = {"m": request.method, "p": request.path, "d": data}
-    return hashlib.sha256(
-        json.dumps(canonical_request, sort_keys=True, default=str).encode()
-    ).hexdigest()
+    # Keyed, not a plain hash: a request body can hold a secret, and a database dump must not let
+    # anyone test guesses against it offline.
+    text = json.dumps(canonical_request, sort_keys=True, default=str)
+    return salted_hmac("shiso.idempotency.digest", text, algorithm="sha256").hexdigest()
 
 
 def _replay_existing(user: User, key: str, digest: str, failure: IntegrityError) -> Response:
