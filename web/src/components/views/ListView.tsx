@@ -22,6 +22,8 @@ import type { Selection } from "./Selection";
 import { lengthTokens } from "../../lib/length-tokens";
 import { NARROW_COLUMN_WEIGHT } from "../../lib/limits";
 
+const NO_COLUMNS: ViewNode[] = [];
+
 /** A value with nothing to show: a phone card leaves out its labelled row. */
 const blank = (value: unknown) =>
   value == null || value === "" || (Array.isArray(value) && !value.length);
@@ -56,7 +58,7 @@ export function ListView({
   /** Ticking rows, when the list declares a bulk action; rows that cannot take it stay unticked. */
   selection?: Selection;
 }) {
-  const columns = node.children ?? [];
+  const columns = node.children ?? NO_COLUMNS;
   // Tokens do not change while the list is shown: read them once, not on every render.
   const sizes = useMemo(
     () =>
@@ -89,6 +91,7 @@ export function ListView({
     columns.at(-1)?.widget === "number"
       ? sizes["--column-initial"]
       : sizes["--column-last-min"];
+  const lastKey = columns.at(-1)?.key;
   const [lastWidth, setLastWidth] = useState(lastMin);
   useLayoutEffect(() => {
     const cells = frame.current?.querySelectorAll(
@@ -104,7 +107,7 @@ export function ListView({
         );
     });
     setLastWidth((previous) => Math.max(previous, natural));
-  }, [rows, columns.length, columns.at(-1)?.key]);
+  }, [rows, columns.length, lastKey, lastMin, sizes]);
   // Nothing is cut off: each column is at least as wide as its own heading and its widest
   // visible value, up to the column maximum. Where the minimums do not fit the card the list
   // scrolls sideways, as Odoo's does, rather than cut a value.
@@ -255,6 +258,7 @@ export function ListView({
         : (widths.get(col.key) ?? sizes["--column-initial"])),
     0,
   );
+  const hasControl = Boolean(columnControl);
   // The rows are built once per data, so the second render that sets the column widths reuses
   // them instead of building every cell again.
   const rowElements = useMemo(
@@ -324,10 +328,20 @@ export function ListView({
               </div>
             </Cell>
           ))}
-          {columnControl && <Cell />}
+          {hasControl && <Cell />}
         </Row>
       )),
-    [rows, columns, labelField, route, routeField, selection, prefetch, open],
+    [
+      rows,
+      columns,
+      labelField,
+      route,
+      routeField,
+      selection,
+      prefetch,
+      open,
+      hasControl,
+    ],
   );
   return (
     <div

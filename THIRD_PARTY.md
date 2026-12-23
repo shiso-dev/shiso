@@ -45,6 +45,9 @@ are pulled at build/run time.
 | lxml | 6.1.3 | BSD-3-Clause | https://github.com/lxml/lxml | Reads the XML view, menu and action files of modules, with full XPath and line numbers in errors (runtime; decision 0161) |
 | Temporal CLI (`temporal server start-dev`, v1.9.1, bundles server 1.32.0) | 1.9.1 | MIT | https://github.com/temporalio/cli | CI only: Temporal dev server for the integration tests |
 | gitleaks | 8.30.1 | MIT | https://github.com/gitleaks/gitleaks | CI only: secret scan over the full git history |
+| pytest-cov | 7.0.0 | MIT | https://pypi.org/project/pytest-cov/7.0.0/ | CI only: coverage of the test shards |
+| coverage | 7.18.0 | Apache-2.0 | https://pypi.org/project/coverage/7.18.0/ | CI only: coverage data and report |
+| staticcheck (`honnef.co/go/tools`) | v0.8.2 | MIT | https://github.com/dominikh/go-tools | CI only: static checks of the Go agent; not linked into it |
 | actions/checkout, astral-sh/setup-uv (GitHub Actions) | 7.0.1, 10.3.0 | MIT | https://github.com/actions/checkout and https://github.com/astral-sh/setup-uv | CI only: pinned by commit SHA in `.github/workflows/ci.yml` |
 | actions/setup-go (GitHub Action) | 7.0.0 | MIT | https://github.com/actions/setup-go | CI only: installs Go 1.27.5 for the `agent` job; pinned by commit SHA in `.github/workflows/ci.yml` |
 | go.etcd.io/bbolt | v1.5.0 | MIT | https://github.com/etcd-io/bbolt | The agent's task journal (A5, decision 0020); statically linked, no cgo |
@@ -84,6 +87,7 @@ the v3 lockfile, including optional packages for other platforms.
 | openapi-typescript | 7.13.0 | MIT | https://registry.npmjs.org/openapi-typescript/7.13.0 | API type generation (dev) |
 | eslint | 10.13.0 | MIT | https://registry.npmjs.org/eslint/10.13.0 | Lint and import layers (dev) |
 | typescript-eslint | 8.72.1 | MIT | https://registry.npmjs.org/typescript-eslint/8.72.1 | TypeScript lint rules (dev) |
+| eslint-plugin-react-hooks | 7.1.1 | MIT | https://registry.npmjs.org/eslint-plugin-react-hooks/7.1.1 | React hook lint rules (dev) |
 | prettier | 3.9.10 | MIT | https://registry.npmjs.org/prettier/3.9.10 | Formatting (dev) |
 | vitest | 5.0.5 | MIT | https://registry.npmjs.org/vitest/5.0.5 | Unit tests (dev) |
 | jsdom | 30.1.3 | MIT | https://registry.npmjs.org/jsdom/30.1.3 | Unit-test DOM (dev) |
@@ -114,6 +118,7 @@ and BlueOak-1.0.0. All three reuse this package-specific exception table; an unk
 | lru-cache | BlueOak-1.0.0 | 28 October 2026: permissive copyright/patent grants with notice retention; tooling dependency. |
 | minimatch | BlueOak-1.0.0 | 28 October 2026: same permissive terms; ESLint file matching, dev only. |
 | mdn-data | CC0-1.0 | 28 October 2026: public-domain CSS metadata, dev only; preserve upstream dedication. |
+| caniuse-lite | CC-BY-4.0 | 23 December 2026: browser support data, dev only (eslint-plugin-react-hooks, @babel/core, browserslist); not shipped, attribution kept in the package. |
 | lightningcss | MPL-2.0 | 28 October 2026: Vite CSS tooling, dev only; preserve file-level licence and notices, no source modifications. |
 | lightningcss-android-arm64 | MPL-2.0 | 28 October 2026: platform binary of the reviewed lightningcss package, same terms. |
 | lightningcss-darwin-arm64 | MPL-2.0 | 28 October 2026: platform binary of the reviewed lightningcss package, same terms. |

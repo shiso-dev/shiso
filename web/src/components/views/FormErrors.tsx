@@ -21,7 +21,7 @@ export function useFocusProblems(
         ?.querySelector<HTMLElement>("input:not([type=checkbox]), select")
         ?.focus();
     // Only a new set of messages (or the first draw) moves focus.
-  }, [form.errors]);
+  }, [form.errors, root, focusFirst]);
 }
 
 /** The messages of a refused save, each linking to its field. */

@@ -44,6 +44,16 @@ test.each([
   ["features/alpha/a.ts", 'export { value } from "../../components/value";', 0],
   ["components/a.ts", 'export { value } from "../lib/value";', 0],
   ["lib/a.ts", 'export { value } from "../api/value";', 0],
+  [
+    "components/a.ts",
+    'import { useState } from "react"; export function useA(on: boolean) { if (on) useState(0); }',
+    1,
+  ],
+  [
+    "components/a.ts",
+    'import { useEffect } from "react"; export function useA(a: () => void) { useEffect(() => a(), []); }',
+    1,
+  ],
 ])("%s: %s", async (path, source, errors) => {
   const [result] = await eslint.lintText(source, {
     filePath: join(project, "src", path),

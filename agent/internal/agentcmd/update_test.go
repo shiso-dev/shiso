@@ -165,7 +165,9 @@ func TestAnAgentStagesANewerSignedReleaseAtStartAndOnlyWithAKey(t *testing.T) {
 
 	b := newBox(t)
 	b.enroll()
+	b.stub.mu.Lock()
 	b.stub.dist = releaseFiles(t, priv, "0.2.0")
+	b.stub.mu.Unlock()
 	b.cfg.AutoUpdate = true
 	b.env.ReleaseKey = pub
 	stop := b.startRun(t)
@@ -187,7 +189,9 @@ func TestAnAgentStagesANewerSignedReleaseAtStartAndOnlyWithAKey(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := newBox(t)
 			b.enroll()
+			b.stub.mu.Lock()
 			b.stub.dist = releaseFiles(t, priv, "0.2.0")
+			b.stub.mu.Unlock()
 			b.cfg.AutoUpdate = true
 			b.env.ReleaseKey = pub
 			tweak(b)

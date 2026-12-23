@@ -175,7 +175,7 @@ export default function CommandMenu({
   // The hit under the pointer or the arrow keys is the one about to open.
   useEffect(() => {
     if (open && active?.route) prefetch.path(active.route);
-  }, [open, active?.route]);
+  }, [open, active?.route, prefetch]);
   useEffect(() => {
     if (open && rows.length)
       document

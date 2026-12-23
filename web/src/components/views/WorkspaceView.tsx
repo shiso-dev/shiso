@@ -106,7 +106,12 @@ export default function WorkspaceView({
     const breadcrumbs = [
       ...prefix,
       {
-        label: text(parent.data[metadata.form.title ?? "name"]),
+        label: recordName(
+          parent.data,
+          metadata.form.title ?? "name",
+          metadata.form.title_context,
+          true,
+        ),
         href: `${location.pathname}?view=workspace`,
       },
       ...(selected
@@ -125,7 +130,20 @@ export default function WorkspaceView({
     ];
     if (JSON.stringify(breadcrumbs) !== JSON.stringify(trail))
       router.history.replace(location.href, { ...location.state, breadcrumbs });
-  }, [parent.data, selected?.id, location.href, childMetadata.data]);
+  }, [
+    parent.data,
+    selected,
+    childMetadata.data,
+    metadata.form.title,
+    metadata.form.title_context,
+    spec.title,
+    config.label,
+    config.route,
+    location.href,
+    location.pathname,
+    location.state,
+    router.history,
+  ]);
   function choose(child: string, replace = false) {
     void navigate({
       to: location.pathname,

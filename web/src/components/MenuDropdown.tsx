@@ -214,7 +214,7 @@ function DropdownMenu({
       target?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [keyboard]);
   return (
     <RouterProvider navigate={(href) => openHref(href, openAction)}>
       <Menu

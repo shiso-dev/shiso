@@ -1,5 +1,5 @@
 import { reportError } from "../../lib/error-routing";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { WriteError } from "../../api/client";
@@ -154,8 +154,9 @@ export default function AdoptDialog({
     const back = stepOf(fields, last);
     if (back !== null && back !== step) setStep(fixed && back === 1 ? 0 : back);
   }
+  const refused = useEffectEvent(problem);
   useEffect(() => {
-    if (preview.error) problem(preview.error);
+    if (preview.error) refused(preview.error);
   }, [preview.error]);
 
   function change<T>(set: (value: T) => void) {

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
@@ -121,10 +122,63 @@ def test_dependencies_are_updated_weekly_and_scanned_in_ci():
         assert scanner in text
 
 
-def test_the_go_scan_can_fail_the_job():
-    scans = [s for s in WORKFLOW["jobs"]["agent"]["steps"] if "govulncheck" in s.get("run", "")]
+@pytest.mark.parametrize(
+    ("job", "scanner"),
+    [
+        ("agent", "govulncheck"),
+        ("web", "npm audit --audit-level=high"),
+        ("licenses", "pip-audit@2.9.0"),
+    ],
+)
+def test_every_scan_for_known_flaws_can_fail_the_job(job: str, scanner: str):
+    scans = [s for s in WORKFLOW["jobs"][job]["steps"] if scanner in s.get("run", "")]
     assert len(scans) == 1
     assert "continue-on-error" not in scans[0]
+    assert "report only" not in scans[0]["name"]
+
+
+def test_updates_wait_seven_days_after_a_release():
+    dependabot = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text())
+    assert [u["cooldown"] for u in dependabot["updates"]] == [{"default-days": 7}] * 4
+
+
+def _runs(job: str) -> list[str]:
+    return [str(step.get("run", "")).strip() for step in WORKFLOW["jobs"][job]["steps"]]
+
+
+def test_the_formatting_of_python_and_go_is_checked():
+    assert "uv run ruff format --check" in _runs("lint")
+    assert 'test -z "$(gofmt -l . | tee /dev/stderr)"' in _runs("agent")
+
+
+def test_staticcheck_reads_the_agent_with_and_without_its_acceptance_builds():
+    tool = "go run honnef.co/go/tools/cmd/staticcheck@v0.8.2"
+    assert f"{tool} ./..." in _runs("agent")
+    assert f"{tool} -tags a7test ./..." in _runs("agent")
+
+
+def test_the_agent_tests_print_their_coverage():
+    assert "go test -race -cover ./..." in _runs("agent")
+
+
+def test_the_lint_rules_have_their_own_test_in_the_web_job():
+    assert '"eslint.config.test.js"' in (REPO / "web" / "vite.config.ts").read_text()
+
+
+def test_every_shard_measures_coverage_and_one_job_reports_it_without_holding_ci_back():
+    tests = next(s for s in WORKFLOW["jobs"]["test"]["steps"] if "--dist loadfile" in str(s))
+    assert "--cov --cov-report=" in tests["run"]
+    assert "matrix.shard" in tests["env"]["COVERAGE_FILE"]
+    upload = _step("test", name="Upload coverage data")
+    assert upload["with"]["include-hidden-files"] is True
+    assert "matrix.shard" in upload["with"]["name"] and "run_attempt" in upload["with"]["name"]
+    report = _text(WORKFLOW["jobs"]["coverage"])
+    assert '"coverage@$COVERAGE_VERSION" combine' in report
+    assert '"coverage@$COVERAGE_VERSION" report' in report
+    assert "GITHUB_STEP_SUMMARY" in report
+    assert "coverage" not in WORKFLOW["jobs"]["ci-passed"]["needs"]
+    # what writes the data is the version that reads it
+    assert '"coverage==$COVERAGE_VERSION"' in _text(WORKFLOW["jobs"]["test"])
 
 
 def test_every_place_names_the_same_go_version():
@@ -136,3 +190,10 @@ def test_every_place_names_the_same_go_version():
     in_table = re.findall(r"^\| Go \| ([^ ]+) \|", third_party, re.MULTILINE)
     assert in_ci and in_image and in_table
     assert len({*in_ci, *in_image, *in_table}) == 1
+
+
+def test_a_run_with_its_own_settings_is_not_cut_into_shards():
+    """With SHISO_SHARD it would drop the files of the other shards without a word."""
+    own = [s for s in WORKFLOW["jobs"]["test"]["steps"] if "--ds=" in str(s.get("run", ""))]
+    assert own
+    assert [s["run"] for s in own if (s.get("env") or {}).get("SHISO_SHARD") != ""] == []

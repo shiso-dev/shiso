@@ -26,7 +26,7 @@ function Resource({ id }: { id: string }) {
       search: () => Object.fromEntries(new URLSearchParams(query)),
       replace: true,
     });
-  }, [route]);
+  }, [route, navigate]);
   if (route === null || resource.error) return <NotFound />;
   return null;
 }

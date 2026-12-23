@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -152,6 +153,13 @@ func (s *stub) platformKey() string {
 	return s.st.Keys[agentID]
 }
 
+// seen is a copy: the server may still write to the list.
+func (s *stub) seen() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.paths)
+}
+
 func (s *stub) count(path string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -246,7 +254,7 @@ func TestEnrollRefusesAMalformedTokenBeforeTouchingTheDisk(t *testing.T) {
 	if _, statErr := os.Stat(b.cfg.KeyPath); statErr == nil {
 		t.Fatal("a key was generated for a request that could not succeed")
 	}
-	if len(b.stub.paths) != 0 {
+	if len(b.stub.seen()) != 0 {
 		t.Fatal("a malformed token must not reach the platform")
 	}
 }
@@ -288,13 +296,13 @@ func TestEnrollUsesAGeneratedMachineIDWhenTheSystemHasNone(t *testing.T) {
 func TestRunRefusesToStartWhenTheMachineIDChanged(t *testing.T) {
 	b := newBox(t)
 	b.enroll()
-	before := len(b.stub.paths)
+	before := len(b.stub.seen())
 	b.setMachineID(otherID)
 	err := Run(context.Background(), b.env, b.cfg)
 	if Code(err) != ExitWrongHost {
 		t.Fatalf("got %v (code %d), want exit code %d", err, Code(err), ExitWrongHost)
 	}
-	if len(b.stub.paths) != before {
+	if len(b.stub.seen()) != before {
 		t.Fatal("the agent talked to the platform from the wrong host")
 	}
 	logs := b.logs.String()
@@ -316,7 +324,9 @@ func TestRunRefusesWhenNotEnrolled(t *testing.T) {
 func TestRunStopsForGoodWhenTheAgentIsRevoked(t *testing.T) {
 	b := newBox(t)
 	b.enroll()
+	b.stub.mu.Lock()
 	b.stub.st.Revoked[agentID] = true
+	b.stub.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	start := time.Now()
@@ -327,9 +337,8 @@ func TestRunStopsForGoodWhenTheAgentIsRevoked(t *testing.T) {
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("a revoked agent must stop at its first refused request, not keep retrying")
 	}
-	n := len(b.stub.paths)
 	if got := b.stub.count("/agent/v1/heartbeat"); got != 1 || b.stub.count("/agent/v1/tasks/next") != 0 {
-		t.Fatalf("expected exactly one heartbeat and no polling, got %v", b.stub.paths[1:n])
+		t.Fatalf("expected exactly one heartbeat and no polling, got %v", b.stub.seen()[1:])
 	}
 	if !strings.Contains(b.logs.String(), "agent_revoked") {
 		t.Fatalf("the log must say why the agent stopped:\n%s", b.logs.String())
@@ -342,7 +351,9 @@ func TestRunStopsForGoodWhenTheAgentIsRevoked(t *testing.T) {
 func TestRunStopsWhenThePlatformSaysWrongHost(t *testing.T) {
 	b := newBox(t)
 	b.enroll()
+	b.stub.mu.Lock()
 	b.stub.heartbeat = func() (int, string) { return 403, "wrong_host" }
+	b.stub.mu.Unlock()
 	err := Run(context.Background(), b.env, b.cfg)
 	if Code(err) != ExitWrongHost {
 		t.Fatalf("got %v (code %d)", err, Code(err))

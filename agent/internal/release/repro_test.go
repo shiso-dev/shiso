@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -20,7 +19,11 @@ func buildFlags(out, pkg string) []string {
 	}
 }
 
-func goTool() string { return filepath.Join(runtime.GOROOT(), "bin", "go") }
+// `go test` puts its own toolchain first on PATH.
+func goTool() string {
+	path, _ := exec.LookPath("go")
+	return path
+}
 
 // copyModule copies the agent module to a new directory, so that the second build runs from
 // another path (which -trimpath must make irrelevant).
@@ -72,7 +75,7 @@ func TestTheBuildIsReproducible(t *testing.T) {
 		t.Skip("compiles the agent twice")
 	}
 	if _, err := os.Stat(goTool()); err != nil {
-		t.Skip("no go toolchain at GOROOT")
+		t.Skip("no go toolchain on PATH")
 	}
 	warm := os.Getenv("GOCACHE")
 	if warm == "" {

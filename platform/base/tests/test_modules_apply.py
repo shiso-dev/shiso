@@ -102,6 +102,15 @@ def _connect(dbname: str, user: str = "shiso_migrate", password: str = MIGRATE_P
     )
 
 
+def _drop(name: str) -> None:
+    with _connect("shiso_app") as admin:
+        try:
+            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        except psycopg.errors.InsufficientPrivilege:
+            # FORCE may not end an autovacuum worker; the plain command does, and waits for it.
+            admin.execute(f'DROP DATABASE IF EXISTS "{name}"')
+
+
 class Stack:
     """One database, one add-ons folder, one backup folder, one bundle folder."""
 
@@ -185,8 +194,7 @@ class Stack:
         return sorted(self.backups.glob("shiso-*-apply.dump"))
 
     def drop(self) -> None:
-        with _connect("shiso_app") as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
+        _drop(self.name)
 
 
 @pytest.fixture(scope="session")
@@ -225,8 +233,7 @@ def template_db():
     with _connect(name) as db:  # the audit log is append-only for the runtime role
         db.execute("REVOKE UPDATE, DELETE, TRUNCATE ON audit_auditevent FROM shiso_app")
     yield name
-    with _connect("shiso_app") as admin:
-        admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    _drop(name)
 
 
 @pytest.fixture

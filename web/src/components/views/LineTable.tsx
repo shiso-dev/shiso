@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { InputSchema } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
@@ -41,6 +41,14 @@ function indexedError(errors: unknown, index: number): unknown {
   if (Array.isArray(errors)) return errors[index];
   if (errors && typeof errors === "object")
     return (errors as Record<string, unknown>)[String(index)];
+}
+function attach(errors: unknown, rows: Row[]) {
+  return {
+    errors,
+    byRow: new Map(
+      rows.map((row, index) => [row.key, indexedError(errors, index)]),
+    ),
+  };
 }
 function fieldError(error: unknown, name: string): string {
   return error && typeof error === "object" && !Array.isArray(error)
@@ -90,11 +98,9 @@ export default function LineTable({
   const frame = useRef<HTMLDivElement>(null);
   const names = new Set(columns.map((column) => column.name));
   // Keep server errors attached to the submitted rows when the person reorders them.
-  const rowErrors = useMemo(
-    () =>
-      new Map(rows.map((row, index) => [row.key, indexedError(errors, index)])),
-    [errors],
-  );
+  const [attached, setAttached] = useState(() => attach(errors, rows));
+  if (attached.errors !== errors) setAttached(attach(errors, rows));
+  const rowErrors = attached.byRow;
   useEffect(() => {
     if (value !== published.current) {
       published.current = value;

@@ -61,6 +61,13 @@ markers = [
     "web_gate: the web app end to end in a browser: tasks per role, access, keyboard, reflow",
 ]
 
+# Coverage report only, no threshold (audit F30). CI installs pytest-cov itself.
+[tool.coverage.run]
+source = ["platform"]
+omit = ["*/migrations/*", "*/tests/*"]
+relative_files = true  # the shards' data files combine on another runner
+core = "sysmon"  # costs almost nothing; the default tracer of Python 3.12 adds about two thirds
+
 [tool.ruff]
 line-length = 100
 extend-exclude = ["agent", "web", "platform/**/migrations", "deploy/dev/fixtures"]  # generated

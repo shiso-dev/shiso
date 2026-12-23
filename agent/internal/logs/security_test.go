@@ -215,11 +215,10 @@ func TestEncodedReplyStaysUnderThePlatformLimit(t *testing.T) {
 }
 
 type refusingPlatform struct {
-	mu      sync.Mutex
-	asked   bool
-	posted  [][]byte
-	refuse  int
-	release chan struct{}
+	mu     sync.Mutex
+	asked  bool
+	posted [][]byte
+	refuse int
 }
 
 func (p *refusingPlatform) NextLogRead(ctx context.Context) ([]byte, error) {

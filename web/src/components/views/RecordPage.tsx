@@ -103,7 +103,7 @@ export function RecordPage({
             ...location.state.prefill,
           }
         : { id },
-    [creating, id, location.searchStr],
+    [creating, id, location.searchStr, location.state.prefill],
   );
   const pending = useRef(false);
   const lastStatus = useRef("");
@@ -144,7 +144,9 @@ export function RecordPage({
     const crumbs = location.state.breadcrumbs;
     // A workspace child's default trail is parent-first: Projects / <project> / <environment>.
     const parentName = parent ? text(data[`${parent.parent_filter}_name`]) : "";
-    if (parent && parentName && crumbs?.[0]?.href === config.route) {
+    if (compactTitle) {
+      // Inside a workspace: the workspace alone writes the trail.
+    } else if (parent && parentName && crumbs?.[0]?.href === config.route) {
       const trail = [
         { label: parent.label, href: parent.route },
         {
@@ -174,9 +176,17 @@ export function RecordPage({
   }, [
     data,
     metadata.form.title,
+    metadata.form.title_context,
+    config.label,
+    config.route,
+    parent,
     location.href,
-    location.state.breadcrumbs,
+    location.pathname,
+    location.state,
+    router.history,
+    creating,
     editing,
+    compactTitle,
     short,
   ]);
   async function run(verb: string) {

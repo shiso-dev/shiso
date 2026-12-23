@@ -83,9 +83,10 @@ export function ListPager({
     (page
       ? `${page.count === 0 ? 0 : start + 1}–${Math.min(start + page.results.length, page.count)} of ${page.count}`
       : "Loading");
+  const loaded = Boolean(page);
   useEffect(() => {
-    if (page) announce(`${label}: ${range}`);
-  }, [range, label, Boolean(page)]);
+    if (loaded) announce(`${label}: ${range}`);
+  }, [range, label, loaded]);
   return (
     <div className={styles.pager} role="group" aria-label={label}>
       <span className={styles.pageRange} data-page-range>

@@ -85,7 +85,12 @@ export function ListToolbar({
     },
     open,
   );
-  useEffect(() => setSearch(params.get("search") ?? ""), [params.toString()]);
+  // Any change of the address puts its own search back in the field.
+  const address = params.toString();
+  useEffect(
+    () => setSearch(new URLSearchParams(address).get("search") ?? ""),
+    [address],
+  );
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
   const facets = [
     ...active.map((key) => ({

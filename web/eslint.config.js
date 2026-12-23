@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import hooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 const restricted = (regex) => ({
@@ -33,6 +34,14 @@ const featureNames = readdirSync(new URL("./src/features", import.meta.url), {
 export const base = [
   { ignores: ["dist/**", "node_modules/**", "src/api/schema.d.ts"] },
   ...tseslint.configs.recommended,
+  // The two classic hook rules; the compiler rules of the plugin's recommended set are off.
+  {
+    plugins: { "react-hooks": hooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+    },
+  },
 ];
 
 export default [

@@ -40,6 +40,6 @@ export function useScanRunning(
       });
     }
     wasScanning.current = Boolean(scanning.data);
-  }, [scanning.data]);
+  }, [scanning.data, id, recordEndpoint, listEndpoint, services.queryClient]);
   return Boolean(scanning.data);
 }

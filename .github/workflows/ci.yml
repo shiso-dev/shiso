@@ -19,6 +19,7 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   UV_VERSION: "0.13.4" # matches THIRD_PARTY.md / the dev container
+  COVERAGE_VERSION: "7.18.0" # the shards write the data, the coverage job reads it
 
 jobs:
   lint:
@@ -35,6 +36,7 @@ jobs:
       - run: python3 scripts/check_locked_tests.py # locked tests unchanged (0171)
       - run: uv sync --locked
       - run: uv run ruff check
+      - run: uv run ruff format --check
       - run: uv run mypy platform/ # imports settings, hence the env above
       - run: uv run lint-imports # contracts in pyproject.toml (G1)
         env:
@@ -158,12 +160,27 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('uv.lock') }}
       - run: uv run playwright install --with-deps chromium
-      - run: uv run pytest -n 2 --dist loadfile --junitxml=junit/shard-${{ matrix.shard }}.xml
+      # Not `uv run --with`: that is another environment, without the project's own commands beside its Python.
+      - run: uv pip install --python .venv pytest-cov==7.0.0 "coverage==$COVERAGE_VERSION"
+      - run: uv run pytest -n 2 --dist loadfile --cov --cov-report= --junitxml=junit/shard-${{ matrix.shard }}.xml
+        env:
+          COVERAGE_FILE: .coverage.${{ matrix.shard }}
+      - name: Upload coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: .coverage.${{ matrix.shard }}
+          include-hidden-files: true
+          retention-days: 3
       # The sign-in add-on test loads tests/addons through SHISO_ADDONS_PATH (tests/signin_settings.py).
       - if: matrix.shard == 1
+        env:
+          SHISO_SHARD: "" # all of its files, not this shard's part
         run: uv run pytest --junitxml=junit/extra-signin.xml --ds=tests.signin_settings platform/base/tests/test_signin_addon.py platform/base/tests/test_mfa.py platform/fleet/tests/test_mfa_trust.py platform/base/tests/test_trusted_browsers.py
       # The add-on template test copies docs/modules/template to a folder named my_addon (tests/template_addon_settings.py).
       - if: matrix.shard == 1
+        env:
+          SHISO_SHARD: "" # all of its files, not this shard's part
         run: uv run pytest --junitxml=junit/extra-template.xml --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
       # Reports, not gates: they run after a failed test step too. Traces and XML hold only test data
       # (the fake values of .env.example and what the tests make).
@@ -186,6 +203,27 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+  # How much of the platform's code the shards ran, in the run's summary. A report with no threshold:
+  # `ci-passed` does not wait for it.
+  coverage:
+    needs: [test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: shards
+          merge-multiple: true
+      - run: |
+          uvx "coverage@$COVERAGE_VERSION" combine shards
+          uvx "coverage@$COVERAGE_VERSION" report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -207,9 +245,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run api:check
-      - name: Known flaws in npm dependencies (report only)
+      - name: Known flaws in npm dependencies
         run: npm audit --audit-level=high
-        continue-on-error: true
 
   secrets:
     runs-on: ubuntu-24.04
@@ -241,11 +278,10 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
       - run: uv sync --locked
-      - name: Known flaws in Python dependencies (report only)
+      - name: Known flaws in Python dependencies
         run: |
           uv export --locked --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit@2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
-        continue-on-error: true
       - run: uv run python scripts/check_licenses.py
       - run: uv run python scripts/check_npm_licenses.py
 
@@ -262,11 +298,17 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: true
           cache-dependency-path: agent/go.sum
+      - run: test -z "$(gofmt -l . | tee /dev/stderr)" # names the files that are not formatted
+        working-directory: agent
       - run: go vet ./...
         working-directory: agent
-      - run: go test -race ./...
+      - run: go test -race -cover ./...
         working-directory: agent
       - run: go vet -tags a7test ./... # the acceptance script's deliberately broken builds
+        working-directory: agent
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+        working-directory: agent
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags a7test ./...
         working-directory: agent
       # Part of the line above too (it is skipped only with -short); named here because it is the
       # reproducibility claim of decision 0034: two builds, one with an empty build cache, same bytes.

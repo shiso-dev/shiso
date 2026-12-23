@@ -1,5 +1,5 @@
 import { usePageLocation } from "./use-page-location";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServices } from "./services";
@@ -30,15 +30,17 @@ export function useWorkspaceLanding(
     retry: false,
   });
   const route = landing.data?.results[0]?.landing;
-  useEffect(() => {
-    if (typeof route !== "string" || !route.startsWith("/")) return;
-    const target = new URL(route, window.location.origin);
+  // Once per answer: the state the page writes into its address later must not send it here again.
+  const land = useEffectEvent((answer: unknown) => {
+    if (typeof answer !== "string" || !answer.startsWith("/")) return;
+    const target = new URL(answer, window.location.origin);
     void navigate({
       to: target.pathname,
       search: () => Object.fromEntries(target.searchParams),
       replace: true,
       state: { ...location.state, navigationKind: "menu", pointer: false },
     });
-  }, [route]);
+  });
+  useEffect(() => land(route), [route]);
   return enabled && landing.isPending;
 }

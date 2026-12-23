@@ -195,7 +195,7 @@ export function EnvironmentStep({
   // A project without environments (or a new one) can only get a new one.
   useEffect(() => {
     if (mode !== environment.mode) set({ ...environment, mode });
-  }, [mode, environment.mode]);
+  }, [mode, environment, set]);
   return (
     <>
       {canCreate && options.length > 0 && (

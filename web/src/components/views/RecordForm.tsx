@@ -111,7 +111,7 @@ export function RecordFormHost({
     }
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, []);
+  }, [form.latest]);
   usePageCommands(
     form.dirty || creating
       ? [
@@ -140,7 +140,7 @@ export function RecordFormHost({
         if (form.waiting.current && !form.busy.current)
           void keys.current.commit();
       }),
-    [],
+    [form.waiting, form.busy],
   );
   useFocusProblems(root, form, true);
   return (

@@ -41,7 +41,8 @@ export function useModelBreadcrumbs(
     config.route,
     id,
     location.href,
-    location.state.breadcrumbs,
+    location.pathname,
+    location.state,
     router,
   ]);
 }

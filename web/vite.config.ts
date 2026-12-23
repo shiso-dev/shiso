@@ -134,6 +134,7 @@ export default defineConfig({
   test: {
     testTimeout: 10_000,
     include: [
+      "eslint.config.test.js",
       "src/**/*.test.{ts,tsx}",
       "../platform/*/static/src/**/*.test.{ts,tsx}",
     ],

@@ -19,18 +19,19 @@ export function SettingsSection({ children }: { children: ReactNode }) {
   const tabs = navigation.apps
     .filter((app) => app.key === SETTINGS_GROUP)
     .flatMap((app) => app.items);
+  const first = tabs[0];
   const selected = tabs.find((tab) => tab.route === path);
   // Settings names itself once, in the one-row title; the tabs name the sections (decision 0122).
   useFoldedTitle(selected ? "Settings" : null);
   useEffect(() => {
-    if (path === "/settings" && tabs[0])
+    if (path === "/settings" && first)
       void navigate({
-        to: tabs[0].route,
-        search: () => tabs[0].action.parameters,
+        to: first.route,
+        search: () => first.action.parameters,
         replace: true,
         state: { navigationKind: "menu", pointer: false },
       });
-  }, [path]);
+  }, [path, first, navigate]);
   if (path === "/settings") return tabs.length ? null : <NotFound />;
   if (!selected) return children;
   return (

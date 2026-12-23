@@ -1,21 +1,26 @@
 # Decision 0181 point 22: weekly, grouped. Web majors (TypeScript, jsdom, ...) come as their own
 # pull requests, so one breaking major does not hold back the minor updates.
+# A new version waits 7 days before it is proposed; security updates do not wait.
 # Vulnerability scans run in ci.yml.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /
     schedule: {interval: weekly}
+    cooldown: {default-days: 7}
     groups: {python: {patterns: ["*"]}}
   - package-ecosystem: npm
     directory: /web
     schedule: {interval: weekly}
+    cooldown: {default-days: 7}
     groups: {web: {patterns: ["*"], update-types: [minor, patch]}}
   - package-ecosystem: gomod
     directory: /agent
     schedule: {interval: weekly}
+    cooldown: {default-days: 7}
     groups: {go: {patterns: ["*"]}}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    cooldown: {default-days: 7}
     groups: {actions: {patterns: ["*"]}}
