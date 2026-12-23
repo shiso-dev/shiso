@@ -1,0 +1,245 @@
+package recipes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+)
+
+// A backup runs for hours in a unit of its own, so no task waits for it. One starts it and says which
+// run that is, others ask how that run is doing. Nothing is kept in the agent: the journal has the
+// job's output, so a restart of the agent loses nothing.
+
+// JobHost is what the backup recipes call. helper.Client is one.
+type JobHost interface {
+	ServiceAction(ctx context.Context, verb, unit string) error
+	SystemdShow(ctx context.Context, unit string, properties ...string) (string, error)
+	JournalRead(ctx context.Context, unit, cursor string, since, until int64, limit int) (data []byte, more bool, err error)
+}
+
+// output is one line that a run of the job wrote. The run is journald's word, not the job's.
+type output struct {
+	cursor, run, text string
+}
+
+// read calls each with every line the job's runs wrote after the cursor, or with the last ones when
+// there is none, until each answers false. It returns the cursor of the last entry it saw.
+func read(ctx context.Context, h JobHost, unit, cursor string, limit int, each func(output) bool) (string, error) {
+	for {
+		data, more, err := h.JournalRead(ctx, unit, cursor, 0, 0, limit)
+		if err != nil {
+			return cursor, err
+		}
+		before := cursor
+		for _, l := range strings.Split(string(data), "\n") {
+			var e struct {
+				Cursor    string `json:"__CURSOR"`
+				Message   any    `json:"MESSAGE"` // no string when it is not text
+				Unit      string `json:"_SYSTEMD_UNIT"`
+				Run       string `json:"_SYSTEMD_INVOCATION_ID"`
+				Transport string `json:"_TRANSPORT"`
+			}
+			if json.Unmarshal([]byte(l), &e) != nil || e.Cursor == "" {
+				continue
+			}
+			cursor = e.Cursor
+			// systemd's own messages about the unit are in the same journal.
+			if text, ok := e.Message.(string); ok && e.Unit == unit && e.Run != "" && e.Transport == "stdout" && !each(output{e.Cursor, e.Run, text}) {
+				return cursor, nil
+			}
+		}
+		if !more {
+			return cursor, nil
+		}
+		if cursor == before {
+			return cursor, errors.New("the journal has an entry that is too long")
+		}
+	}
+}
+
+func properties(ctx context.Context, h JobHost, unit string) (map[string]string, error) {
+	text, err := h.SystemdShow(ctx, unit, "Description", "ActiveState", "Result", "ExecMainStatus")
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			m[k] = v
+		}
+	}
+	return m, nil
+}
+
+func running(p map[string]string) bool {
+	return p["ActiveState"] != "inactive" && p["ActiveState"] != "failed"
+}
+
+// owned: SHISO holds the lease of this service, so only a job made for it may be touched.
+func owned(ctx context.Context, h JobHost, unit, service string) (map[string]string, error) {
+	p, err := properties(ctx, h, unit)
+	if err == nil && !strings.HasPrefix(p["Description"], jobs.Owner(service)) {
+		err = fmt.Errorf("the job is not allowed on this server, or belongs to another service than the task's resource")
+	}
+	return p, err
+}
+
+// limits are the ends that systemd made, by its word for them.
+var limits = map[string]string{"timeout": "time_limit", "oom-kill": "memory_limit"}
+
+const polls = 3 // how often a unit that has ended may still have nothing in the journal
+
+// StartBackup starts the job and answers which run it is and where in the journal its output begins.
+// While a run is on, a start changes nothing and answers with that one.
+func StartBackup(ctx context.Context, h JobHost, unit, service string, wait, poll time.Duration) (map[string]any, error) {
+	p, err := owned(ctx, h, unit, service)
+	if err != nil {
+		return nil, err
+	}
+	if running(p) {
+		var last output
+		_, err := read(ctx, h, unit, "", helper.MaxLogLines, func(o output) bool {
+			if l, ok := backup.ParseLine(o.text); ok && l.Event == "started" && l.InvocationID == o.run {
+				last = o
+			}
+			return true
+		})
+		if err != nil || last.run == "" {
+			return nil, errors.Join(errors.New("a backup is running and its output cannot be read"), err)
+		}
+		return map[string]any{"result": "already_running", "invocation_id": last.run, "cursor": last.cursor}, nil
+	}
+	cursor, err := read(ctx, h, unit, "", 1, func(output) bool { return true })
+	if err != nil {
+		return nil, err
+	}
+	if err := h.ServiceAction(ctx, "start", unit); err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(wait)
+	for ended := 0; ; {
+		var first output
+		var line backup.Line
+		if _, err := read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
+			l, ok := backup.ParseLine(o.text)
+			if ok && (l.Event == "failed" || l.Event == "started" && l.InvocationID == o.run) {
+				first, line = o, l
+			}
+			return first.run == ""
+		}); err != nil {
+			return nil, err
+		}
+		if line.Event == "started" {
+			return map[string]any{"result": "started", "invocation_id": first.run, "cursor": first.cursor}, nil
+		}
+		if line.Event == "failed" { // it did not even begin
+			return nil, fmt.Errorf("the job refused to start: %s", line.Error)
+		}
+		if p, err = properties(ctx, h, unit); err == nil && !running(p) {
+			ended++
+		}
+		if ended >= polls && time.Now().After(deadline) || time.Now().After(deadline.Add(wait)) {
+			return nil, fmt.Errorf("the job did not start (%s, exit status %s)", p["Result"], p["ExecMainStatus"])
+		}
+		select {
+		case <-time.After(poll):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// BackupStatus says how one run is doing, from its output after the cursor. Only the job's own last line
+// is a result: systemd forgets a unit that ended well, and then reads the same as for one that never ran.
+// Result and the exit status only explain a failure.
+func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll time.Duration) (map[string]any, error) {
+	last := backup.Line{}
+	for ended := 0; ; {
+		p, err := properties(ctx, h, unit) // before the journal: the end line is written before the unit ends
+		if err != nil {
+			return nil, err
+		}
+		end, later := false, false
+		if cursor, err = read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
+			if later = o.run != run; later {
+				return false
+			}
+			if l, ok := backup.ParseLine(o.text); ok && l.Event != "started" {
+				last, end = l, l.Event != "progress"
+			}
+			return !end
+		}); err != nil {
+			return nil, err
+		}
+		if !running(p) {
+			ended++
+		}
+		out := map[string]any{"invocation_id": run, "cursor": cursor}
+		switch {
+		case end:
+			out["state"] = last.Event
+			if limit := limits[p["Result"]]; limit != "" && (last.Error == "stopped" || last.Error == "dump_failed") {
+				last.Error = limit
+			}
+		case later || ended >= polls:
+			out["state"], last.Error = "failed", "ended_without_result"
+			if limit := limits[p["Result"]]; limit != "" && !later {
+				last.Error = limit
+			}
+		case ended == 0:
+			out["state"] = "running"
+		default: // the journal can be a moment behind the unit
+			select {
+			case <-time.After(poll):
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		describe(out, last)
+		return out, nil
+	}
+}
+
+// describe adds what a line says. Every value was checked when the line was read.
+func describe(out map[string]any, l backup.Line) {
+	for k, v := range map[string]string{"phase": l.Phase, "backup": l.Backup, "manifest_sha256": l.ManifestSHA256, "error": l.Error} {
+		if v != "" {
+			out[k] = v
+		}
+	}
+	for k, v := range map[string]int64{"attempt": int64(l.Attempt), "files": int64(l.Files), "files_total": int64(l.FilesTotal), "bytes": l.Bytes,
+		"bytes_total": l.BytesTotal, "missing": int64(l.Missing), "damaged": int64(l.Damaged), "left_out": int64(l.LeftOut), "postgres_major": int64(l.PostgresMajor)} {
+		if v != 0 {
+			out[k] = v
+		}
+	}
+	if l.Complete != nil {
+		out["complete"] = *l.Complete
+	}
+}
+
+// CancelBackup asks one run to stop at its next safe point: an empty file in the folder that the job
+// reads and the agent owns. The run is in the name, so a late request cannot hit the next run.
+func CancelBackup(ctx context.Context, h JobHost, unit, service, run, folder string) (map[string]any, error) {
+	if _, err := owned(ctx, h, unit, service); err != nil {
+		return nil, err
+	}
+	old, _ := filepath.Glob(filepath.Join(folder, "cancel-*"))
+	for _, f := range old {
+		os.Remove(f)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "cancel-"+run), nil, 0o640); err != nil {
+		return nil, err
+	}
+	return map[string]any{"result": "asked"}, nil
+}

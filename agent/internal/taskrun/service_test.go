@@ -64,7 +64,7 @@ func TestServiceArgumentsOutsideTheirTypeAreRefused(t *testing.T) {
 		{}, {"unit": "odoo.service", "container": "acme-odoo-1"}, {"unit": "odoo*.service"}, {"unit": "-x.service"}, {"unit": "a@1.service"},
 		{"unit": "../x.service"}, {"unit": "odoo.service; id"}, {"container": "a"}, {"container": "a b"}, {"container": "../acme"}, {"container": "-acme-odoo-1"},
 		{"unit": "odoo.service", "wait_seconds": int64(0)}, {"unit": "odoo.service", "wait_seconds": int64(121)}, {"unit": "odoo.service", "wait_seconds": 5.5},
-		{"unit": "odoo.service", "x": "y"}, {"unit": 7},
+		{"unit": "odoo.service", "x": "y"}, {"unit": 7}, {"unit": "shiso-job-backup-acme.service"},
 	}
 	for _, a := range bad {
 		if serviceArgs(a) == nil {

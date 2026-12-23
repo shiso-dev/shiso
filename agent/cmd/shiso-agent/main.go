@@ -15,6 +15,7 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/client"
 	"github.com/shiso-dev/shiso/agent/internal/config"
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 )
 
@@ -75,6 +76,17 @@ func main() {
 				err = agentcmd.ApplyUpdate(ctx, env, cfg, *healthTimeout)
 			}
 		}
+	case "job":
+		if len(args) > 0 && args[0] != "run" {
+			err = jobs.Command(ctx, args, os.Stdin, os.Stdout)
+			break
+		}
+		// The agent reads the output of `job run`: JSON lines only, and no error text of ours.
+		code := agentcmd.Job(ctx, args, os.Getenv, os.Stdout)
+		if code == agentcmd.ExitUsage && len(args) < 3 {
+			usage()
+		}
+		os.Exit(code)
 	case "helper-status":
 		err = helper.RunStatus(ctx, args, os.Stdout)
 	default:
@@ -89,6 +101,6 @@ func main() {
 func flagSet(name string) *flag.FlagSet { return flag.NewFlagSet(name, flag.ExitOnError) }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: shiso-agent enroll [--url U] [--token-stdin] | run | rotate-key | apply-update [--health-timeout D] | helper-status [--socket S] | journal-dump FILE | release-key | version  (enroll reads the token from $SHISO_ENROLL_TOKEN or stdin)  [--config /etc/shiso-agent/agent.toml]")
+	fmt.Fprintln(os.Stderr, "usage: shiso-agent enroll [--url U] [--token-stdin] | run | rotate-key | apply-update [--health-timeout D] | job allow backup ... | job list | job remove backup --name N | job run backup ... | helper-status [--socket S] | journal-dump FILE | release-key | version  (enroll reads the token from $SHISO_ENROLL_TOKEN or stdin)  [--config /etc/shiso-agent/agent.toml]")
 	os.Exit(agentcmd.ExitUsage)
 }

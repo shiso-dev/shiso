@@ -38,6 +38,12 @@ def test_no_path_filter_skips_ci():
     assert "paths-ignore" not in (TRIGGERS["pull_request"] or {})
 
 
+def test_ci_passed_waits_for_every_check():
+    waits_not = {"ci-passed", "coverage"}  # coverage only reports a number
+    checks = {name for name in WORKFLOW["jobs"] if not name.startswith("release-")} - waits_not
+    assert set(WORKFLOW["jobs"]["ci-passed"]["needs"]) == checks
+
+
 def test_release_runs_on_tags_after_every_check_in_a_protected_environment():
     assert "refs/tags/" in BUILD["if"]
     assert "refs/heads/main" not in BUILD["if"]

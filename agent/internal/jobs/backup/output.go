@@ -1,0 +1,124 @@
+package backup
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/copydb"
+)
+
+// Line is one line of the job's output, which the agent reads from the journal. It holds numbers and
+// fixed words only: never a name, a path or a server's error text. A backup is complete only when the
+// line says "done" and "complete": true; "not_complete" and "failed" are the other two ends.
+type Line struct {
+	V              int    `json:"v"`
+	Event          string `json:"event"`                   // started, progress, done, not_complete, failed
+	InvocationID   string `json:"invocation_id,omitempty"` // in started only, the first line: it names the run
+	Phase          string `json:"phase,omitempty"`
+	Attempt        int    `json:"attempt,omitempty"`
+	Files          int    `json:"files,omitempty"`
+	FilesTotal     int    `json:"files_total,omitempty"`
+	Bytes          int64  `json:"bytes,omitempty"`
+	BytesTotal     int64  `json:"bytes_total,omitempty"`
+	Missing        int    `json:"missing,omitempty"`
+	Damaged        int    `json:"damaged,omitempty"`
+	LeftOut        int    `json:"left_out,omitempty"` // whole tables that are not in the dump
+	Complete       *bool  `json:"complete,omitempty"` // in done (true) and not_complete (false) only
+	Backup         string `json:"backup,omitempty"`   // the finished folder's name
+	ManifestSHA256 string `json:"manifest_sha256,omitempty"`
+	Error          string `json:"error,omitempty"`
+	PostgresMajor  int    `json:"postgres_major,omitempty"` // with pg_dump_version_missing
+}
+
+const progressEvery = 5 * time.Second
+
+type output struct {
+	w     io.Writer
+	now   func() time.Time
+	last  time.Time
+	ended bool
+}
+
+func (o *output) write(l Line) {
+	l.V = 1
+	b, _ := json.Marshal(l) // a struct of numbers and strings always marshals
+	o.w.Write(append(b, '\n'))
+}
+
+// progress writes at most one line per progressEvery and nothing after the final one.
+func (o *output) progress(l Line) {
+	if o.ended || o.now().Sub(o.last) < progressEvery {
+		return
+	}
+	o.last = o.now()
+	l.Event = "progress"
+	o.write(l)
+}
+
+func (o *output) final(l Line) {
+	o.ended = true
+	o.write(l)
+}
+
+const failureFile = "last-failure.json"
+
+// record writes the failure's details, when there are any, for the server's admin.
+func record(e *copydb.Error, folder, invocation string, at time.Time) {
+	if e.Detail == "" && len(e.Files) == 0 {
+		return
+	}
+	b, _ := json.MarshalIndent(map[string]any{
+		"at": at.UTC(), "invocation_id": invocation, "error": e.Code, "detail": e.Detail, "files": e.Files,
+	}, "", "  ")
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return // best effort: the output has the code
+	}
+	defer root.Close()
+	name := partialPrefix + rand.Text() // a new file that takes the name: others may have put anything there
+	f, err := copydb.CreateFile(root, name)
+	if err != nil {
+		return
+	}
+	f.Write(b)
+	f.Close()
+	if root.Rename(name, failureFile) != nil {
+		root.Remove(name)
+	}
+}
+
+const maxLine = 2048 // bytes
+
+var (
+	word     = regexp.MustCompile(`^[a-z_]{0,40}$`)
+	checksum = regexp.MustCompile(`^[0-9a-f]{64}$`)
+)
+
+// ParseLine reads one line of the job's output for the agent. Anything but a line this job would write
+// is refused: the reader cannot know what else it is, and must neither show it nor take it for a result.
+func ParseLine(text string) (Line, bool) {
+	var l Line
+	d := json.NewDecoder(strings.NewReader(text))
+	d.DisallowUnknownFields()
+	if len(text) > maxLine || d.Decode(&l) != nil || l.V != 1 || !word.MatchString(l.Phase) || !word.MatchString(l.Error) {
+		return Line{}, false
+	}
+	switch l.Event {
+	case "started":
+		return l, invocationID.MatchString(l.InvocationID)
+	case "progress":
+		return l, true
+	case "failed":
+		return l, l.Error != ""
+	case "done", "not_complete":
+		done := l.Event == "done"
+		return l, l.Complete != nil && *l.Complete == done && (l.Missing+l.Damaged+l.LeftOut == 0) == done && checksum.MatchString(l.ManifestSHA256) &&
+			finishedName.MatchString(l.Backup) && strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) != done
+	}
+	return Line{}, false
+}

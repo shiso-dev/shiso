@@ -85,7 +85,7 @@ func configEntry(ctx context.Context, env Env, pr probes, r configRef) M {
 		return e
 	}
 	e["status"] = StatusOK
-	fields, addons, secrets := configFields(parseOptions(data))
+	fields, addons, secrets := configFields(ParseOptions(data))
 	e["fields"], e["fields_source"], e["secret_keys"] = fields, "odoo_conf", secrets
 
 	e["addons"], e["duplicates"] = addonDirs(ctx, env, pr, addons)

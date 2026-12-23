@@ -1,0 +1,32 @@
+package agentcmd
+
+import (
+	"context"
+	"io"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+)
+
+// ExitNotComplete is a backup without some files that no longer exist. It is not success, so nothing
+// that looks only at the exit code can take it for a complete backup.
+const ExitNotComplete = 5
+
+// Job runs `shiso-agent job run <kind>`: the body of a shiso-job-* unit. What the job has to say goes
+// to out, one JSON line at a time, and nothing else does; the caller prints no error of its own.
+func Job(ctx context.Context, args []string, getenv func(string) string, out io.Writer) int {
+	if len(args) < 2 || args[0] != "run" || args[1] != "backup" {
+		return ExitUsage
+	}
+	j, err := backup.New(args[2:], getenv, out)
+	if err != nil {
+		backup.Refuse(out, err)
+		return ExitUsage
+	}
+	switch err := j.Run(ctx); {
+	case err == nil:
+		return 0
+	case err.Error() == "not_complete":
+		return ExitNotComplete
+	}
+	return ExitFailure
+}

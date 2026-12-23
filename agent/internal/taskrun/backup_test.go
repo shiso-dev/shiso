@@ -1,0 +1,60 @@
+package taskrun
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestBackupTasks(t *testing.T) {
+	r := Registry()
+	for name, mutation := range map[string]bool{"core.backup.start": true, "core.backup.status": false, "core.backup.cancel": true} {
+		ty, ok := r[name]
+		if !ok || ty.Mutation != mutation || ty.Version != 1 || ty.Timeout > LongestTimeout(map[string]Type{"x": serviceType("start")}) {
+			t.Errorf("%s: %+v", name, ty)
+		}
+	}
+	const unit = "shiso-job-backup-acme.service"
+	run := strings.Repeat("a", 32)
+	good := map[string][]map[string]any{
+		"core.backup.start":  {{"unit": unit}},
+		"core.backup.status": {{"unit": unit, "invocation_id": run, "cursor": "s=1;i=2"}},
+		"core.backup.cancel": {{"unit": unit, "invocation_id": run}},
+	}
+	for name, list := range good {
+		for _, a := range list {
+			if err := r[name].ValidateArgs(a); err != nil {
+				t.Errorf("%s %v: %v", name, a, err)
+			}
+			for _, bad := range []map[string]any{{"unit": "odoo.service"}, {"unit": "shiso-job-restore-acme.service"}, {"unit": "shiso-job-backup-../x.service"}, {"unit": 7},
+				{"invocation_id": "../x"}, {"cursor": "-x"}, {"cursor": ""}, {"more": "x"}} {
+				args := map[string]any{}
+				for k, v := range a {
+					args[k] = v
+				}
+				for k, v := range bad {
+					args[k] = v
+				}
+				if r[name].ValidateArgs(args) == nil {
+					t.Errorf("%s: %v was accepted", name, args)
+				}
+			}
+			for k := range a {
+				args := map[string]any{}
+				for other, v := range a {
+					if other != k {
+						args[other] = v
+					}
+				}
+				if r[name].ValidateArgs(args) == nil {
+					t.Errorf("%s without %s was accepted", name, k)
+				}
+			}
+		}
+	}
+	// SHISO holds the lease of the Odoo service, so that nobody restarts it meanwhile.
+	for _, resource := range []string{"", "host:1", "service:1", "service:x.odoo.service"} {
+		if _, err := r["core.backup.start"].Run(t.Context(), RunContext{Args: good["core.backup.start"][0], Resource: resource}); err == nil || !strings.Contains(err.Error(), "resource") {
+			t.Errorf("%q: %v", resource, err)
+		}
+	}
+}

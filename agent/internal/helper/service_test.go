@@ -190,3 +190,43 @@ touch ` + marker
 		t.Fatal("the allowed unit was not acted on")
 	}
 }
+
+// A unit that SHISO made as a job is started and nothing else, whatever allow_units says: a stop could
+// cut a restore or a file write in half. Of SHISO's other units only a staging copy's Odoo is a service.
+func TestAJobIsOnlyEverStarted(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "ran")
+	allow := []string{"odoo.service", "shiso-job-backup-acme-prod.service", "shiso-copy-12.service", "shiso-other.service",
+		"shiso-job-backup.service", "shiso-job-Backup-x.service", "shiso-job-backup-X.service", "shiso-copy-.service", "shiso-web.service"}
+	ctl := svcCtl(t, `echo "$4 $6" >>`+marker, allow, nil, "")
+	allowed := map[string]bool{"start shiso-job-backup-acme-prod.service": true}
+	for _, verb := range []string{"restart", "start", "stop"} {
+		allowed[verb+" odoo.service"], allowed[verb+" shiso-copy-12.service"] = true, true
+	}
+	for typ, verb := range map[string]string{TypeServiceRestart: "restart", TypeServiceStart: "start", TypeServiceStop: "stop"} {
+		for _, u := range allow {
+			resp := ctl.run(context.Background(), Request{Type: typ, Unit: u})
+			if want := allowed[verb+" "+u]; resp.OK != want || !want && resp.Error != CodeRefused {
+				t.Errorf("%s %s: %+v", verb, u, resp)
+			}
+		}
+	}
+	ran, _ := os.ReadFile(marker)
+	if got := strings.Count(string(ran), "\n"); got != len(allowed) {
+		t.Errorf("systemctl ran %d times, want %d:\n%s", got, len(allowed), ran)
+	}
+
+	// A job that is another name of an allowed service must not be stopped through it.
+	two := serviceCtl{allowUnits: []string{"odoo.service"}, systemctl: fakeSystemctl(t,
+		`if [ "$3" = show ]; then printf 'Id=odoo.service\nNames=odoo.service shiso-job-deploy-x.service\n'; exit 0; fi; touch `+marker+`2`)}
+	if resp := two.run(context.Background(), Request{Type: TypeServiceStop, Unit: "odoo.service"}); resp.OK || resp.Error != CodeRefused {
+		t.Errorf("a job stopped through another name: %+v", resp)
+	}
+	if _, err := os.Stat(marker + "2"); err == nil {
+		t.Error("systemctl acted on it")
+	}
+
+	// A list that an older helper started with must not stop a newer one, nor the other way round.
+	if c, err := ParseConfig(`allow_units = ["shiso-other.service", "shiso-job-backup-acme-prod.service"]`); err != nil || len(c.AllowUnits) != 2 {
+		t.Errorf("%+v %v", c, err)
+	}
+}

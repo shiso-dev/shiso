@@ -55,7 +55,7 @@ func TestReleaseVersionIsReadByRegexAndNeverRun(t *testing.T) {
 }
 
 func TestOdooINIRules(t *testing.T) {
-	o := parseOptions([]byte("[other]\ndb_user = no\n[options]\n; comment\n# comment\ndb_host = db\naddons_path = /a,\n  /b\nDB_PORT=5432\n[more]\nx=y\n"))
+	o := ParseOptions([]byte("[other]\ndb_user = no\n[options]\n; comment\n# comment\ndb_host = db\naddons_path = /a,\n  /b\nDB_PORT=5432\n[more]\nx=y\n"))
 	same(t, "db_host", o["db_host"], "db")
 	same(t, "case-insensitive key", o["db_port"], "5432")
 	same(t, "other sections are ignored", o["db_user"], "")

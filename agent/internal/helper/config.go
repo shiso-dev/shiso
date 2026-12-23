@@ -217,3 +217,47 @@ func exactList(key, value string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// EditUnits puts a unit into allow_units and allow_log_units of helper.toml's text, or takes it out, and
+// leaves everything else as it is. It answers an error for a text the helper would not start with.
+func EditUnits(text, unit string, allow bool) (string, error) {
+	if _, err := ParseConfig(text); err != nil {
+		return "", err
+	}
+	for _, key := range []string{"allow_units", "allow_log_units"} {
+		lines, found := strings.Split(text, "\n"), false
+		for i, line := range lines {
+			m := lineRe.FindStringSubmatchIndex(line)
+			if m == nil || line[m[2]:m[3]] != key {
+				continue
+			}
+			found = true
+			var items []string
+			for _, it := range itemRe.FindAllStringSubmatch(line[m[4]:m[5]], -1) {
+				if it[1] != unit {
+					items = append(items, it[1])
+				}
+			}
+			if listed := strings.Contains(line[m[4]:m[5]], strconv.Quote(unit)); listed != allow {
+				if allow {
+					items = append(items, unit)
+				}
+				lines[i] = line[:m[4]] + unitArray(items) + line[m[5]:]
+			}
+		}
+		text = strings.Join(lines, "\n")
+		if !found && allow {
+			text = strings.TrimRight(text, "\n") + "\n" + key + " = " + unitArray([]string{unit}) + "\n"
+		}
+	}
+	_, err := ParseConfig(text)
+	return text, err
+}
+
+func unitArray(items []string) string {
+	quoted := make([]string, len(items))
+	for i, it := range items {
+		quoted[i] = strconv.Quote(it)
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
+}

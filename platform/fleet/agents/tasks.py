@@ -26,7 +26,14 @@ MAX_TASK_LIFETIME = timedelta(hours=24)
 # is treated as a mutation, which fails closed. v1: host.facts and the four read-only discover.*
 # types (decision 0038) observe, noop.marker mutates.
 OBSERVATION_TYPES = frozenset(
-    {"host.facts", "discover.systemd", "discover.compose", "discover.odoo_files", "discover.edge"}
+    {
+        "host.facts",
+        "discover.systemd",
+        "discover.compose",
+        "discover.odoo_files",
+        "discover.edge",
+        "core.backup.status",
+    }
 )
 # state reported -> the states that may follow it (section 10.1); "pending" is "nothing reported"
 SUCCESSORS = {

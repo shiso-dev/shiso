@@ -1,0 +1,86 @@
+package jobs
+
+import (
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/shiso-dev/shiso/agent/internal/discover"
+)
+
+// odooSettings is what a backup needs to know of a running Odoo.
+type odooSettings struct {
+	DataDir, Socket, Role string
+	Port                  int
+}
+
+func (s odooSettings) String() string {
+	return fmt.Sprint(s.DataDir, " ", s.Socket, " ", s.Port, " ", s.Role)
+}
+
+// option is the value of a command-line option of Odoo's, in every spelling its parser takes.
+func option(argv []string, short, long string) string {
+	value := ""
+	for i, a := range argv {
+		switch {
+		case (a == long || short != "" && a == short) && i+1 < len(argv):
+			value = argv[i+1]
+		case strings.HasPrefix(a, long+"="):
+			value = a[len(long)+1:]
+		case short != "" && strings.HasPrefix(a, short) && !strings.HasPrefix(a, "--"):
+			if v := strings.TrimPrefix(a, short); v != "" {
+				value = v
+			}
+		}
+	}
+	return value
+}
+
+// configPath is the odoo.conf the process was started with, "" when it names none by its full path.
+func configPath(argv []string) string {
+	if p := option(argv, "-c", "--config"); strings.HasPrefix(p, "/") {
+		return p
+	}
+	return ""
+}
+
+// settings are what the running Odoo uses: its command line first, then its file, then the default.
+func settings(argv []string, conf []byte, user, defaultData string) (odooSettings, error) {
+	opts := discover.ParseOptions(conf)
+	get := func(key, short, long string) string {
+		v := option(argv, short, long)
+		if v == "" {
+			v = opts[key]
+		}
+		if v == "False" || v == "None" {
+			return ""
+		}
+		return v
+	}
+	s := odooSettings{DataDir: get("data_dir", "-D", "--data-dir"), Socket: get("db_host", "", "--db_host"), Role: get("db_user", "-r", "--db_user"), Port: 5432}
+	if s.DataDir == "" {
+		s.DataDir = defaultData
+	}
+	if s.Role == "" {
+		s.Role = user
+	}
+	if s.Role == "postgres" { // the hint of "job allow" would let the client's user log in as this one
+		return s, fmt.Errorf("the database role is postgres, a superuser, with which Odoo itself does not start: give Odoo a role of its own")
+	}
+	switch s.Socket {
+	case "", "localhost", "127.0.0.1", "::1", "/var/run/postgresql": // the server on this machine, through its socket
+		s.Socket = "/run/postgresql"
+	}
+	if !filepath.IsAbs(s.Socket) {
+		return s, fmt.Errorf("the database is on %q: only a PostgreSQL on this server can be backed up by this job", s.Socket)
+	}
+	if p := get("db_port", "", "--db_port"); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return s, fmt.Errorf("db_port %q is not a number", p)
+		}
+		s.Port = n
+	}
+	return s, nil
+}

@@ -163,3 +163,24 @@ func TestRedactionOfADSNAndATokenInAResult(t *testing.T) {
 		t.Errorf("redaction removed too much: %s", all)
 	}
 }
+
+// A job unit starts only from its own core recipe: no block for services takes it, so neither a
+// platform recipe nor "Restart service" can. Its state may be read.
+func TestAJobUnitIsNotAService(t *testing.T) {
+	job := map[string]any{"unit": "shiso-job-backup-acme-prod.service"}
+	h := &fakeHost{show: "ActiveState=active\nSubState=running\n"}
+	for _, verb := range []string{"systemd.start", "systemd.stop", "systemd.restart"} {
+		if _, err := Call(context.Background(), h, verb, job); err == nil {
+			t.Errorf("%s took a job", verb)
+		}
+		if _, err := VetPlatformRecipe("mine", []Step{{verb, job}}); err == nil {
+			t.Errorf("a platform recipe with %s of a job was accepted", verb)
+		}
+	}
+	if len(h.calls) != 0 {
+		t.Errorf("the helper was asked: %v", h.calls)
+	}
+	if _, err := Call(context.Background(), h, "systemd.show", job); err != nil {
+		t.Errorf("reading a job's state: %v", err)
+	}
+}

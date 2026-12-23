@@ -22,6 +22,10 @@
       "mutation": false
     },
     {
+      "name": "core.backup.status",
+      "mutation": false
+    },
+    {
       "name": "core.service.restart",
       "mutation": true
     },
@@ -35,6 +39,14 @@
     },
     {
       "name": "noop.marker",
+      "mutation": true
+    },
+    {
+      "name": "core.backup.start",
+      "mutation": true
+    },
+    {
+      "name": "core.backup.cancel",
       "mutation": true
     }
   ],

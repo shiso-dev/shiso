@@ -369,6 +369,70 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
         working-directory: agent
 
+  # The backup job against real servers: PostgreSQL from the oldest supported version to the newest, its real
+  # unit under systemd, and running Odoos (Docker's official images). Some 5 to 15 minutes each, so only when
+  # the backup job, the helper or install.sh changed, and for every release. `ci-passed` takes no skipped job:
+  # without such a change `backup` runs once and does nothing.
+  backup-needed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.look.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: look
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A ci/ branch is compared with development, not with its last push: that one may have been red.
+          # For a tag, and for a push whose old commit is gone, git fails and everything runs.
+          case $GITHUB_REF in refs/heads/ci/*) BASE=origin/development ;; refs/tags/*) BASE=no-such-commit ;; esac
+          changed=$(git diff --name-only "$BASE...HEAD") || changed=scripts/acceptance/backup_unit.sh
+          runs='[{"run": "none"}]'
+          if grep -E '^(agent/(cmd/|internal/(copydb|helper|jobs)/|internal/(agentcmd/job|recipes/backup))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/backup_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            runs='[
+              {"run": "backup_capture.sh pg postgres:13-bookworm", "images": "postgres:13-bookworm"},
+              {"run": "backup_capture.sh pg postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
+              {"run": "backup_capture.sh pg postgres:18-bookworm", "images": "postgres:18-bookworm"},
+              {"run": "backup_unit.sh debian", "images": "debian:12-slim"},
+              {"run": "backup_unit.sh ubuntu", "images": "ubuntu:24.04"},
+              {"run": "backup_capture.sh 17", "images": "odoo:17.0 postgres:16.15-bookworm"},
+              {"run": "backup_capture.sh 20", "images": "odoo:20.0 postgres:16.15-bookworm"}
+            ]'
+          fi
+          echo "runs=$(tr -d '\n' <<<"$runs")" >> "$GITHUB_OUTPUT"
+
+  backup:
+    needs: [backup-needed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.backup-needed.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.run != 'none'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.run != 'none'
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - name: Pull the images, which Docker Hub sometimes refuses at first
+        if: matrix.run != 'none'
+        run: |
+          for image in ${{ matrix.images }}; do
+            for try in 1 2 3; do docker pull -q "$image" && break; sleep 30; done
+          done
+      - if: matrix.run != 'none'
+        run: bash scripts/acceptance/${{ matrix.run }}
+
   # Release (A7, decisions 0033, 0034 and 0157; audit F06): on a version tag only, after every check above
   # passed (`ci-passed`), in three jobs so that no job both runs the repository's code and holds a power:
   #   release-build    runs repo code (uv, go) with no secret and a read-only token; uploads the files.
@@ -533,7 +597,7 @@ jobs:
   # The release jobs are left out: they run after this one, on version tags only.
   ci-passed:
     if: always()
-    needs: [lint, test, web, secrets, licenses, agent, dco]
+    needs: [lint, test, web, secrets, licenses, agent, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -44,6 +44,9 @@ func Registry() map[string]Type {
 		"core.service.restart": serviceType("restart"),
 		"core.service.start":   serviceType("start"),
 		"core.service.stop":    serviceType("stop"),
+		"core.backup.start":    backupStart(),
+		"core.backup.status":   backupStatus(),
+		"core.backup.cancel":   backupCancel(),
 		"noop.marker": {Name: "noop.marker", Version: 1, Mutation: true, Timeout: 150 * time.Second,
 			ValidateArgs: markerArgs, Run: runMarker},
 	}

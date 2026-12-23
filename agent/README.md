@@ -38,6 +38,26 @@ Exit codes of `run`: `0` stopped by SIGTERM; `1` failure (systemd restarts it); 
 
 Layout: `internal/helper` (the helper server and its client, A6), `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler).
 
+## Backup jobs
+
+A backup runs in a unit of its own, as the Odoo service's user, without network, and with one folder it can write to. The server's administrator installs that unit, once for each environment; SHISO can then start it and change nothing about it.
+
+```
+sudo shiso-agent job allow backup --name acme-prod --environment 41 --unit odoo-17.service --database prod --folder /var/backups/shiso/acme-prod
+sudo shiso-agent job list
+sudo shiso-agent job remove backup --name acme-prod
+```
+
+`job allow` reads the user, the data folder and the database settings from the running Odoo service, prints everything it is going to do and the whole unit, and changes nothing before the answer `yes`. It makes:
+
+- the unit `shiso-job-backup-<name>.service`, and its name in `allow_units` and `allow_log_units` of `helper.toml`;
+- the backup folder, for Odoo's user and the group `shiso-transfer-<environment>`;
+- the folder `/var/lib/shiso-jobs/<unit name>`, where the agent asks a run to stop, and a drop-in that lets the agent's own unit write there.
+
+It then restarts the helper, and the first time the agent. Run it again after Odoo's data folder, user or database settings change. `job remove` leaves the backups, their user and their group.
+
+It works for an Odoo service of systemd with a user of its own, started with `-c /full/path/odoo.conf`, and a PostgreSQL on the same server that lets this user in through its socket without a password. Tests on a real systemd: `scripts/acceptance/backup_unit.sh debian|ubuntu`.
+
 ## Tasks, journal and fencing (A5)
 
 `run` validates each envelope against the contract (`internal/taskrun/envelope.go`; the envelope vectors are a Go test), refuses a task addressed to another agent (`wrong_agent`) or read on another host (machine ID checked before every task, then exit 4) before it writes anything, and journals the rest in `<state_dir>/journal.db` (bbolt, `internal/journal`): `accepted` -> `started` -> `succeeded` / `failed`, or `rejected`, one transaction per change, keyed by `task_id`. The same `task_id` with the same `args_sha256` is a replay and does nothing; with another one it is `task_id_conflict`.

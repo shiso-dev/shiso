@@ -47,7 +47,7 @@ func serviceArgs(args map[string]any) error {
 		}
 	}
 	if hasUnit {
-		if u, ok := args["unit"].(string); !ok || blocks.CheckUnit(u) != nil {
+		if u, ok := args["unit"].(string); !ok || blocks.CheckServiceUnit(u) != nil {
 			return fmt.Errorf("unit is not an exact unit name")
 		}
 	} else if c, ok := args["container"].(string); !ok || blocks.CheckContainer(c) != nil {

@@ -56,9 +56,9 @@ func TestThePlantedSecretReachesNoOutput(t *testing.T) {
 }
 
 func TestSecretBearingNamesAreReportedAsPresentOnly(t *testing.T) {
-	_, _, secrets := configFields(parseOptions([]byte("[options]\nadmin_passwd = " + secret + "\ndb_password = " + secret + "\nsmtp_password =\napi_key = " + secret + "\ndb_user = odoo\n")))
+	_, _, secrets := configFields(ParseOptions([]byte("[options]\nadmin_passwd = " + secret + "\ndb_password = " + secret + "\nsmtp_password =\napi_key = " + secret + "\ndb_user = odoo\n")))
 	same(t, "secrets", fmt.Sprint(secrets), "map[admin_passwd:map[present:true] api_key:map[present:true] db_password:map[present:true] smtp_password:map[present:false]]")
-	fields, _, _ := configFields(parseOptions([]byte("[options]\nadmin_passwd = x\ndb_user = odoo\nunknown_option = " + secret + "\n")))
+	fields, _, _ := configFields(ParseOptions([]byte("[options]\nadmin_passwd = x\ndb_user = odoo\nunknown_option = " + secret + "\n")))
 	same(t, "only allow-listed fields leave", fmt.Sprint(fields), "map[db_user:odoo]")
 }
 

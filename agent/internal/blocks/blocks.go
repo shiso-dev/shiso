@@ -51,6 +51,15 @@ func CheckUnit(u string) error {
 	return nil
 }
 
+// CheckServiceUnit: a unit that may be restarted, started and stopped as a service. A job of SHISO's is
+// none: it starts only from its own core recipe.
+func CheckServiceUnit(u string) error {
+	if helper.IsJobUnit(u) {
+		return fmt.Errorf("unit is a SHISO job, not a service")
+	}
+	return CheckUnit(u)
+}
+
 // CheckContainer: an exact container name, by the helper's rule.
 func CheckContainer(name string) error {
 	if !helper.ValidContainerName(name) {
@@ -77,11 +86,12 @@ func oneString(key string, check func(string) error) func(map[string]any) error 
 
 var (
 	checkUnitArg      = oneString("unit", CheckUnit)
+	checkServiceArg   = oneString("unit", CheckServiceUnit)
 	checkContainerArg = oneString("container", CheckContainer)
 )
 
 func serviceBlock(verb string) Block {
-	return Block{Name: "systemd." + verb, Danger: ChangesState, Check: checkUnitArg,
+	return Block{Name: "systemd." + verb, Danger: ChangesState, Check: checkServiceArg,
 		Run: func(ctx context.Context, h Host, a map[string]any) (map[string]any, error) {
 			return map[string]any{}, h.ServiceAction(ctx, verb, a["unit"].(string))
 		}}

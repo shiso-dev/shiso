@@ -202,13 +202,18 @@ func nextEntry(r *bufio.Reader, framed bool) ([]byte, error) {
 	return entry, err
 }
 
+// JournalFields is all that journal.read answers of an entry, besides journalctl's own __CURSOR and times:
+// the others take hundreds of bytes an entry. The last three tell a job's own lines from systemd's and from
+// those of another run (recipes/backup.go).
+const JournalFields = "MESSAGE,PRIORITY,_LINE_BREAK,_STREAM_ID,_SYSTEMD_UNIT,_SYSTEMD_INVOCATION_ID,_TRANSPORT"
+
 func (c logCtl) journal(ctx context.Context, req Request) Response {
 	if !checkUnitName(req.Unit) || !contains(c.allowUnits, req.Unit) || !only(req, "unit", "since", "until", "limit", "cursor") ||
 		req.Limit < 1 || req.Limit > MaxLogLines || !c.timeRangeOK(req) || (req.Cursor != "" && (req.Cursor[0] == '-' || !logCursorRe.MatchString(req.Cursor))) {
 		return fail(CodeRefused, "unit, cursor or range not allowed")
 	}
-	// Only these fields: the others take about 600 bytes an entry. --all: without it a message over 4,096 bytes is null.
-	args := []string{"--no-pager", "--all", "--output=json", "--output-fields=MESSAGE,PRIORITY,_LINE_BREAK,_STREAM_ID", "--utc", "--unit=" + req.Unit}
+	// --all: without it a message over 4,096 bytes is null.
+	args := []string{"--no-pager", "--all", "--output=json", "--output-fields=" + JournalFields, "--utc", "--unit=" + req.Unit}
 	if req.Since > 0 && req.Cursor == "" { // journalctl refuses a time and a cursor together (systemd: only one of --cursor, --after-cursor, --since)
 		args = append(args, "--since=@"+strconv.FormatInt(req.Since, 10))
 	}

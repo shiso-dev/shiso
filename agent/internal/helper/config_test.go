@@ -83,3 +83,32 @@ func TestInstallScriptWritesTheDefaultAllowList(t *testing.T) {
 		t.Fatalf("install.sh default %q differs from DefaultAllowPaths (%v)", m, err)
 	}
 }
+
+// `job allow` changes its own unit in the two lists and not one byte more, and what it writes is a file
+// this helper and an older one can read.
+func TestEditingTheUnitLists(t *testing.T) {
+	const unit = "shiso-job-backup-acme.service"
+	before := "# mine\nallow_paths = [\"/etc/x/*.conf\"]\nallow_units = [ \"odoo.service\" ] # adopted\n\nagent_user = \"shiso-agent\""
+	after, err := EditUnits(before, unit, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# mine\nallow_paths = [\"/etc/x/*.conf\"]\nallow_units = [\"odoo.service\", \"" + unit + "\"] # adopted\n\nagent_user = \"shiso-agent\"\nallow_log_units = [\"" + unit + "\"]\n"
+	if after != want {
+		t.Errorf("got\n%s\nwant\n%s", after, want)
+	}
+	if twice, err := EditUnits(after, unit, true); err != nil || twice != after {
+		t.Errorf("twice: %v\n%s", err, twice)
+	}
+	c, err := ParseConfig(after)
+	if err != nil || len(c.AllowUnits) != 2 || len(c.AllowLogUnits) != 1 {
+		t.Errorf("%+v %v", c, err)
+	}
+	gone, err := EditUnits(after, unit, false)
+	if want := strings.Replace(strings.Replace(after, ", \""+unit+"\"", "", 1), "[\""+unit+"\"]", "[]", 1); err != nil || gone != want {
+		t.Errorf("removed: %v\n%s", err, gone)
+	}
+	if _, err := EditUnits("allow_units = [\"sshd.service\"]\n", unit, true); err == nil {
+		t.Error("a file the helper does not start with was changed")
+	}
+}

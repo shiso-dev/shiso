@@ -8,10 +8,10 @@ import (
 // odooFields is D1's allow-list for odoo.conf, plus list_db (F2 expects it; it carries no secret).
 var odooFields = []string{"addons_path", "data_dir", "db_host", "db_port", "db_user", "db_name", "dbfilter", "list_db", "http_port", "proxy_mode"}
 
-// parseOptions reads the [options] section of an Odoo configuration (ConfigParser rules: `key = value`,
+// ParseOptions reads the [options] section of an Odoo configuration (ConfigParser rules: `key = value`,
 // `#` and `;` comments, indented lines continue the value). It returns every key; callers pick fields
 // with configFields and must never forward the map.
-func parseOptions(data []byte) map[string]string {
+func ParseOptions(data []byte) map[string]string {
 	opts := map[string]string{}
 	in, last := false, ""
 	for _, raw := range strings.Split(string(data), "\n") {

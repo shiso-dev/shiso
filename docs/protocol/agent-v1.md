@@ -610,7 +610,28 @@ Decisions 0155 and 0170. Core recipes embedded in the signed agent; they run onl
 
 Steps, always the same: read the state, act through one fixed helper request, wait by polling (never by a guessed sleep) until the state is the wanted one or `wait_seconds` pass, read the state again, report. A restart of a service that is not running is a start; a start of a running service and a stop of a stopped one do nothing and say so in `result`. After a restart the new state must also show a new start time, so the old running state is not mistaken for success. A restart that fails after the stop ends `failed` / `execution_error` with the real state in the message (`state after: failed/failed`), never as a success. The output is `{action, target, kind, before, after, result}` with `before` and `after` `{active, settled, state, since}`; every string in it, and in an error message, goes through value redaction (DSN passwords, bearer tokens, `name=value` secrets).
 
-A service the helper does not have as adopted on this host (its `allow_units` or `allow_containers`), or one on its refusal list, fails at the first step with the helper's `refused`; nothing changed before it. Recipes the platform sends (a future `recipe.run`) are vetted by the agent against the compiled block table: only `safe` and `changes_state` blocks, `changes_state` only with a lease, fencing generation and approval, never a `core.` name; a block that reads secrets or can run code is refused whatever the platform says.
+A service the helper does not have as adopted on this host (its `allow_units` or `allow_containers`), or one on its refusal list, fails at the first step with the helper's `refused`; nothing changed before it. A job of SHISO's (`shiso-job-*`) is not a service: it is refused here. Recipes the platform sends (a future `recipe.run`) are vetted by the agent against the compiled block table: only `safe` and `changes_state` blocks, `changes_state` only with a lease, fencing generation and approval, never a `core.` name; a block that reads secrets or can run code is refused whatever the platform says.
+
+### E.8 `core.backup.start`, `core.backup.status`, `core.backup.cancel` (`type_version` 1)
+
+A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`, which the server's administrator installs and allows with `shiso-agent job allow backup`. SHISO can start that unit and nothing more: the database, the files and the folder are written in the unit. No task waits for the backup.
+
+| Type | `args` | Mutation | Result |
+|---|---|---|---|
+| `core.backup.start` | `unit` | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor` |
+| `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump); at the end `complete`, `backup` (the folder's name), `manifest_sha256`; `error`, a word |
+| `core.backup.cancel` | `unit`, `invocation_id` | yes | `result` `asked`; the run stops at its next safe point and ends `failed` / `cancelled` |
+
+The `resource` of `start` and `cancel` is that of the Odoo service, `service:<host id>.<Odoo unit>`, the same as for E.6, so that nothing restarts Odoo during its backup. The agent refuses a job that was not made for that service. A run that is over has a result only by the job's own last line in the journal, written by that run: anything else is `failed`, with `error` `time_limit` or `memory_limit` when systemd ended it, or `ended_without_result`. A cursor may be used again. An agent that was restarted answers the same.
+
+`failed` with `error` `table_locked` means that the backup had to wait for locked tables for more than a minute and let go, so that Odoo does not wait behind it; `last-failure.json` in the backup folder names them. `folder_changed` means that somebody replaced the folder the backup was being written to. `table_changed` means that in each of three attempts a table was emptied, rewritten, renamed or replaced (`TRUNCATE`, many an `ALTER TABLE`) just when the backup began, or a schema or a sequence was renamed, replaced or dropped while the dump was made; the dump could then lack rows, or have those of something else. `GRANT` and other changes of the definition cost an attempt too.
+
+`done` means that the rows of every table and every attachment file are in the backup, as they were at one moment. Two things it does not check; the manifest names them in `not_checked`:
+
+- `extension_members`: a view, a function, a type or a whole schema that somebody added to a PostgreSQL extension by hand (`ALTER EXTENSION ... ADD`) is not in the dump. Tables and sequences are noticed (`left_out`).
+- `changed_definitions`: a type, a function or a view that somebody changes while the dump is made is in it in its new form, with the values of an enum or a composite type, or in a form that does not load.
+
+So `done` does not say that the dump loads or can be restored. Only the full check can, which loads it. The value of a sequence is the one it had when the dump read it. On PostgreSQL 17 and older, a sequence that is swapped for another one, restarted and put back while the dump runs is not noticed: the dump can have the other one's value. A script that gives rights to a schema or to all sequences more often than one dump takes makes every attempt end as `table_changed`; no new backup is made, and the older one stays.
 
 ### E.7 Log reads (decision 0170)
 

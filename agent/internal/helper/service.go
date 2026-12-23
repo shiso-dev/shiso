@@ -53,6 +53,30 @@ func unitRefused(u string) bool {
 	return false
 }
 
+// The units SHISO itself makes on a server. A job, shiso-job-<kind>-<name>, does one thing and ends
+// (a backup, a restore, writing files). A kind has no hyphen, so two jobs never share a name. A staging
+// copy's own Odoo, shiso-copy-<id>, is a service like any other.
+const jobPrefix = "shiso-job-"
+
+var (
+	jobUnitRe  = regexp.MustCompile(`^` + jobPrefix + `[a-z]+-[a-z0-9][a-z0-9-]{0,39}\.service$`)
+	copyUnitRe = regexp.MustCompile(`^shiso-copy-[a-z0-9][a-z0-9-]{0,39}\.service$`)
+)
+
+// IsJobUnit: the unit belongs to SHISO's jobs, well named or not.
+func IsJobUnit(u string) bool { return strings.HasPrefix(u, jobPrefix) }
+
+// verbRefused is the refusal list for one verb. A job is started and nothing else: a stop could cut a
+// restore or a file write in half. Any other unit of SHISO's is refused. These two rules hold for every
+// request, not for the configuration: a list that names such a unit must not keep the helper from
+// starting after an update.
+func verbRefused(verb, u string) bool {
+	if unitRefused(u) {
+		return true
+	}
+	return strings.HasPrefix(u, "shiso-") && !copyUnitRe.MatchString(u) && !(verb == "start" && jobUnitRe.MatchString(u))
+}
+
 // serviceCtl holds what the helper was started with; it is read once from helper.toml.
 type serviceCtl struct {
 	allowUnits, allowContainers []string
@@ -89,11 +113,11 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 		return fail(CodeRefused, "this request takes a unit and nothing else")
 	}
 	u := req.Unit
-	if !checkUnitName(u) || unitRefused(u) || !contains(c.allowUnits, u) {
+	if !checkUnitName(u) || verbRefused(verb, u) || !contains(c.allowUnits, u) {
 		return fail(CodeRefused, "unit not allowed")
 	}
 	// The refusal list is also applied to the unit systemd resolves the name to (review F2).
-	if resolved, err := c.resolve(ctx, u); err != nil {
+	if resolved, err := c.resolve(ctx, verb, u); err != nil {
 		return fail(CodeUnavailable, "cannot read the unit's identity")
 	} else if resolved != "" {
 		return fail(CodeRefused, resolved)
@@ -147,8 +171,8 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 
 // resolve asks systemd for the unit's Id and all its names. It returns a refusal text when the name
 // is an alias (Id differs, so allow_units must name the real unit) or when the Id or any name is on
-// the refusal list; "" when the unit may be acted on. The error is "could not ask systemd".
-func (c serviceCtl) resolve(ctx context.Context, u string) (string, error) {
+// the refusal list for this verb; "" when the unit may be acted on. The error is "could not ask systemd".
+func (c serviceCtl) resolve(ctx context.Context, verb, u string) (string, error) {
 	cmd := exec.CommandContext(ctx, c.systemctl, "--no-pager", "--no-ask-password", "show", "--property=Id,Names", "--", u)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 	out := &capped{max: 4 << 10}
@@ -169,7 +193,7 @@ func (c serviceCtl) resolve(ctx context.Context, u string) (string, error) {
 		return "unit not allowed: name the unit itself, not an alias", nil
 	}
 	for _, n := range append(names, id) {
-		if unitRefused(n) {
+		if verbRefused(verb, n) {
 			return "unit not allowed", nil
 		}
 	}

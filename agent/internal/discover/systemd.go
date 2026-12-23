@@ -4,6 +4,8 @@ import (
 	"context"
 	"strconv"
 	"strings"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
 )
 
 const (
@@ -27,6 +29,9 @@ func Systemd(ctx context.Context, env Env) (M, error) {
 		pr.note("units", classify(err, "", kindExact))
 	}
 	for _, u := range list.Units {
+		if helper.IsJobUnit(u.Name) { // it may carry an Odoo service's name
+			continue
+		}
 		if !strings.Contains(strings.ToLower(u.Name), "odoo") && !runsOdooBin(ctx, env, u.Name) {
 			continue
 		}

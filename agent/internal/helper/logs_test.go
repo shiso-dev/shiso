@@ -161,7 +161,7 @@ func TestJournalReadRunsOneFixedArgv(t *testing.T) {
 		t.Fatalf("%+v", resp)
 	}
 	b, _ := os.ReadFile(out)
-	want := "--no-pager\n--all\n--output=json\n--output-fields=MESSAGE,PRIORITY,_LINE_BREAK,_STREAM_ID\n--utc\n--unit=odoo-17.service\n--until=@200\n--after-cursor=s=abc;i=1\n" // journalctl refuses --since with a cursor
+	want := "--no-pager\n--all\n--output=json\n--output-fields=MESSAGE,PRIORITY,_LINE_BREAK,_STREAM_ID,_SYSTEMD_UNIT,_SYSTEMD_INVOCATION_ID,_TRANSPORT\n--utc\n--unit=odoo-17.service\n--until=@200\n--after-cursor=s=abc;i=1\n" // journalctl refuses --since with a cursor
 	if string(b) != want {
 		t.Fatalf("argv:\n%s\nwant:\n%s", b, want)
 	}

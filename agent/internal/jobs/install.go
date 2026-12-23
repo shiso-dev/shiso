@@ -1,0 +1,555 @@
+package jobs
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unicode"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
+)
+
+const (
+	usage = `usage: shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
+       shiso-agent job list
+       shiso-agent job remove backup --name N`
+
+	agentUnit  = "shiso-agent.service"
+	helperUnit = "shiso-agent-helper.service"
+	// agentDropIn lets the agent, whose unit an update does not change, write requests for the jobs.
+	agentDropIn     = unitDir + "/shiso-agent.service.d/shiso-jobs.conf"
+	agentDropInText = "[Service]\nReadWritePaths=-" + requestDir + "\n"
+)
+
+var environmentID = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
+
+// Command is `shiso-agent job allow|list|remove`, which the server's administrator runs as root. It
+// shows what it is going to do and does nothing before the answer yes.
+func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 1 && args[0] == "list" {
+		return list(out)
+	}
+	if len(args) < 2 || args[1] != "backup" || args[0] != "allow" && args[0] != "remove" {
+		return errors.New(usage)
+	}
+	var u backupUnit
+	var environment string
+	f := flag.NewFlagSet("job", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	f.StringVar(&u.Name, "name", "", "")
+	if args[0] == "allow" {
+		f.StringVar(&environment, "environment", "", "")
+		f.StringVar(&u.Service, "unit", "", "")
+		f.StringVar(&u.Database, "database", "", "")
+		f.StringVar(&u.Folder, "folder", "", "")
+	}
+	if err := f.Parse(args[2:]); err != nil || f.NArg() > 0 {
+		return errors.New(usage)
+	}
+	if !jobName.MatchString(u.Name) {
+		return fmt.Errorf("--name %q: up to 40 small letters, digits and hyphens", u.Name)
+	}
+	if os.Geteuid() != 0 {
+		return errors.New("run this as root")
+	}
+	syscall.Umask(0o022)
+	conf, err := helper.LoadConfig(helper.DefaultConfig)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(unitDir + "/" + helperUnit); err != nil {
+		return errors.New("the root helper is not installed on this server, and SHISO starts jobs through it")
+	}
+	if state := show(ctx, u.unit()+".service")["ActiveState"]; state != "" && state != "inactive" && state != "failed" {
+		return fmt.Errorf("%s is running: wait until it has ended", u.unit())
+	}
+	if args[0] == "remove" {
+		return remove(ctx, u, in, out)
+	}
+	if err := allow(ctx, u, environment, conf.AgentUser, in, out); err != nil {
+		return errors.New(plain(err.Error()))
+	}
+	return nil
+}
+
+// plain is a text without control characters: an error can repeat what the client's odoo.conf, command line or
+// links say, and this one goes to root's terminal. What is printed otherwise has passed check.
+func plain(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return ' '
+	}, s)
+}
+
+// systemctl runs with a fixed environment and returns what it printed.
+func systemctl(ctx context.Context, args ...string) (string, error) {
+	return run(ctx, "systemctl", args...)
+}
+
+func run(ctx context.Context, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
+	b, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(b)))
+	}
+	return string(b), nil
+}
+
+func show(ctx context.Context, unit string) map[string]string {
+	text, _ := systemctl(ctx, "show", "--property=Id,LoadState,ActiveState,MainPID,User", "--", unit)
+	m := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			m[k] = v
+		}
+	}
+	return m
+}
+
+// inspect fills in what the running service says about itself.
+func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
+	if !service.MatchString(u.Service) {
+		return nil, fmt.Errorf("--unit %q is not the name of a service", u.Service)
+	}
+	props := show(ctx, u.Service)
+	if props["LoadState"] != "loaded" || props["Id"] != u.Service {
+		return nil, fmt.Errorf("%s is not a service of this server, or only another name of one", u.Service)
+	}
+	if props["User"] == "" {
+		return nil, fmt.Errorf("%s runs as root: a backup does not. Give the service a user of its own first", u.Service)
+	}
+	who, err := user.Lookup(props["User"])
+	if err != nil {
+		return nil, err
+	}
+	if who.Uid == "0" {
+		return nil, fmt.Errorf("%s runs as root: a backup does not. Give the service a user of its own first", u.Service)
+	}
+	if props["MainPID"] == "" || props["MainPID"] == "0" {
+		return nil, fmt.Errorf("%s is not running: start it, its settings are read from the running service", u.Service)
+	}
+	raw, err := os.ReadFile("/proc/" + props["MainPID"] + "/cmdline")
+	if err != nil {
+		return nil, err
+	}
+	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
+	if u.Conf = configPath(argv); u.Conf == "" {
+		return nil, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", u.Service)
+	}
+	conf, err := os.ReadFile(u.Conf)
+	if err != nil {
+		return nil, err
+	}
+	data := "/var/lib/odoo" // Odoo's default without a home folder
+	if info, err := os.Stat(who.HomeDir); err == nil && info.IsDir() {
+		data = filepath.Join(who.HomeDir, ".local/share/Odoo")
+	}
+	s, err := settings(argv, conf, who.Username, data)
+	if err != nil {
+		return nil, err
+	}
+	u.User, u.Role, u.Socket, u.Port = who.Username, s.Role, s.Socket, s.Port
+	if info, err := os.Lstat(s.Socket); err != nil || !info.IsDir() || filesRoot(s.Socket) != s.Socket {
+		return nil, fmt.Errorf("the socket folder %s is not there, is a link, or somebody other than root can replace it: Odoo's db_host must name the server's own folder, such as /run/postgresql", s.Socket)
+	}
+	if info, err := os.Stat(fmt.Sprintf("%s/.s.PGSQL.%d", s.Socket, s.Port)); err != nil || info.Mode()&fs.ModeSocket == 0 {
+		return nil, fmt.Errorf("no PostgreSQL socket in %s for port %d: a database in a container or on another server cannot be backed up by this job", s.Socket, s.Port)
+	}
+	if !database.MatchString(u.Database) {
+		return nil, fmt.Errorf("--database %q is not a name that Odoo accepts", u.Database)
+	}
+	// The one time a link is followed: a filestore on another disk. The result is shown to the administrator.
+	store, err := filepath.EvalSymlinks(filepath.Join(s.DataDir, "filestore"))
+	if err != nil {
+		return nil, fmt.Errorf("the filestore of %s: %w", u.Service, err)
+	}
+	if info, err := os.Lstat(filepath.Join(store, u.Database)); err != nil || !info.IsDir() {
+		return nil, fmt.Errorf("%s has no folder for the database %q (a link is not one)", store, u.Database)
+	}
+	// systemd opens the job's folders as root, also below one that is closed to Odoo's user.
+	for _, path := range []string{s.Socket, filepath.Join(store, u.Database)} {
+		if err := reaches(who, path); err != nil {
+			return nil, fmt.Errorf("the user %s cannot reach %s, which its Odoo is set to use: %w", who.Username, path, err)
+		}
+	}
+	u.FilesRoot = filesRoot(store)
+	u.Filestore, err = filepath.Rel(u.FilesRoot, store)
+	return who, err
+}
+
+// reaches is an error when who cannot get into the folder at path. No program is started as who for that: it
+// would run in root's terminal and folder, and who could stop it, look into it, take it over, or answer for it.
+// A thread of this process asks instead, with who's rights to files and still root's in everything else. It is
+// locked and never given back, so it ends with the question.
+func reaches(who *user.User, path string) error {
+	uid, err1 := strconv.Atoi(who.Uid)
+	gid, err2 := strconv.Atoi(who.Gid)
+	names, err3 := who.GroupIds()
+	if err := errors.Join(err1, err2, err3); err != nil {
+		return err
+	}
+	groups := []uint32{uint32(gid)}
+	for _, name := range names {
+		g, err := strconv.Atoi(name)
+		if err != nil {
+			return err
+		}
+		groups = append(groups, uint32(g))
+	}
+	answer := make(chan error)
+	go func() {
+		runtime.LockOSThread()
+		answer <- func() error {
+			// The raw call: Go's own would change every thread.
+			if _, _, e := unix.RawSyscall(unix.SYS_SETGROUPS, uintptr(len(groups)), uintptr(unsafe.Pointer(&groups[0])), 0); e != 0 {
+				return e
+			}
+			unix.SetfsgidRetGid(gid)
+			unix.SetfsuidRetUid(uid)
+			g, err1 := unix.SetfsgidRetGid(-1) // these calls do not say whether they worked
+			u, err2 := unix.SetfsuidRetUid(-1)
+			if err := errors.Join(err1, err2); err != nil || g != gid || u != uid {
+				return fmt.Errorf("the rights of %s could not be taken: %w", who.Username, errors.Join(err, unix.EPERM))
+			}
+			return unix.Stat(path+"/.", new(unix.Stat_t)) // needs the right to enter path itself
+		}()
+	}()
+	return <-answer
+}
+
+// rootOnly: a real folder in which only root can create, rename or replace anything.
+func rootOnly(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0o022 != 0 {
+		return false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && st.Uid == 0
+}
+
+// filesRoot is the deepest folder on the way to path of which only root can change what it is.
+func filesRoot(path string) string {
+	at := "/"
+	for _, name := range strings.Split(strings.Trim(path, "/"), "/") {
+		if !rootOnly(at) {
+			break
+		}
+		at = filepath.Join(at, name)
+	}
+	return at
+}
+
+// inside: a is b or lies below it.
+func inside(a, b string) bool { return a == b || strings.HasPrefix(a, b+"/") }
+
+// checkFolder looks at the backup folder before anything is made. What is there already must be a backup
+// folder of this job or empty: the command gives the folder away.
+func checkFolder(u backupUnit, uid, gid string) error {
+	if err := checkPath("--folder", u.Folder); err != nil {
+		return err
+	}
+	store := filepath.Join(u.FilesRoot, u.Filestore)
+	if inside(u.Folder, store) || inside(store, u.Folder) {
+		return errors.New("--folder must be outside Odoo's filestore")
+	}
+	for _, other := range installed() {
+		if other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
+			return fmt.Errorf("--folder is used by %s", other.unit)
+		}
+	}
+	for at := filepath.Dir(u.Folder); ; at = filepath.Dir(at) {
+		if _, err := os.Lstat(at); err == nil && !rootOnly(at) {
+			return fmt.Errorf("--folder: %s is a link, or somebody other than root can write there", at)
+		}
+		if at == "/" {
+			break
+		}
+	}
+	info, err := os.Lstat(u.Folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("--folder %s is a link or a file", u.Folder)
+	}
+	entries, err := os.ReadDir(u.Folder)
+	if err != nil {
+		return err
+	}
+	st := info.Sys().(*syscall.Stat_t)
+	if ours := strconv.Itoa(int(st.Uid)) == uid && strconv.Itoa(int(st.Gid)) == gid; len(entries) > 0 && !ours {
+		return fmt.Errorf("--folder %s is not empty and not a backup folder of this environment", u.Folder)
+	}
+	return nil
+}
+
+// ownFolder makes a folder, or takes one that is there, and gives it an owner. Its parents are root's.
+// The owner and mode are set on the opened folder, so never on what a link points at.
+func ownFolder(path string, uid, gid string, mode uint32) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if !rootOnly(filepath.Dir(path)) {
+		return fmt.Errorf("%s: somebody other than root can write there", filepath.Dir(path))
+	}
+	if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("%s is a link or a file: %w", path, err)
+	}
+	defer unix.Close(fd)
+	u, err1 := strconv.Atoi(uid)
+	g, err2 := strconv.Atoi(gid)
+	if err := errors.Join(err1, err2); err != nil {
+		return err
+	}
+	if err := unix.Fchown(fd, u, g); err != nil {
+		return err
+	}
+	return unix.Fchmod(fd, mode)
+}
+
+func confirmed(in io.Reader, out io.Writer) error {
+	fmt.Fprint(out, "\nType yes to go on: ")
+	line, _ := bufio.NewReader(in).ReadString('\n')
+	if strings.TrimSpace(line) != "yes" {
+		return errors.New("nothing was changed")
+	}
+	return nil
+}
+
+// loginHint names one role. Without its quotes a role called all would mean every role, the superuser too.
+func (u backupUnit) loginHint() string {
+	return fmt.Sprintf(`
+The user %[1]s has to log in to PostgreSQL as %[2]s without a password. Unless it can already, add
+  to pg_ident.conf:                                      shiso-%[4]s  %[1]s  "%[2]s"
+  to pg_hba.conf, above the other lines that say local:  local  "%[3]s"  "%[2]s"  peer  map=shiso-%[4]s
+with the quotes, and reload PostgreSQL. Do not do this when %[2]s is a superuser or the role of another client: whatever
+runs as %[1]s then gets everything that role can reach.
+`, u.User, u.Role, u.Database, u.Name)
+}
+
+func allow(ctx context.Context, u backupUnit, environment, agent string, in io.Reader, out io.Writer) error {
+	if !environmentID.MatchString(environment) {
+		return fmt.Errorf("--environment %q is not the number of an environment in SHISO", environment)
+	}
+	who, err := inspect(ctx, &u)
+	if err != nil {
+		return err
+	}
+	agentUser, err := user.Lookup(agent)
+	if err != nil {
+		return err
+	}
+	transfer := "shiso-transfer-" + environment
+	gid := "" // none yet
+	if g, err := user.LookupGroup(transfer); err == nil {
+		gid = g.Gid
+		// name:password:number:members. A member could read and delete the backups.
+		line, err := run(ctx, "getent", "group", transfer)
+		if err != nil {
+			return err
+		}
+		if f := strings.Split(strings.TrimSpace(line), ":"); f[len(f)-1] != "" {
+			return fmt.Errorf("the group %s has members (%s): only the user of the same name may be in it", transfer, f[len(f)-1])
+		}
+	}
+	if err := checkFolder(u, who.Uid, gid); err != nil {
+		return err
+	}
+	if err := u.check(); err != nil {
+		return err
+	}
+	unit := u.unit() + ".service"
+	// Before anything is made: a refusal leaves nothing behind.
+	for _, dir := range []string{requestDir, RequestFolder(unit)} {
+		info, err := os.Lstat(dir)
+		if err == nil && (!info.IsDir() || dir == requestDir && !rootOnly(dir)) {
+			return fmt.Errorf("%s is a link or a file, or somebody other than root can write there", dir)
+		}
+	}
+	text := u.render()
+	fmt.Fprintf(out, `SHISO may start this backup, and nothing else about it:
+
+  service      %s, whose user %s runs the backup
+  database     %s on %s, port %d, as role %s
+  attachments  %s, read-only
+  backups go   %s, group %s
+
+Everything that runs as %s on this server, another Odoo too, can read these backups.
+This command makes the user and group %s and the two folders %s and %s,
+allows %s in %s, and restarts the helper. The unit, %s/%s:
+
+%s`, u.Service, u.User, u.Database, u.Socket, u.Port, u.Role, filepath.Join(u.FilesRoot, u.Filestore, u.Database), u.Folder, transfer, u.User,
+		transfer, u.Folder, RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
+	if u.Role != u.User {
+		fmt.Fprint(out, u.loginHint())
+	}
+	if err := confirmed(in, out); err != nil {
+		return err
+	}
+
+	if _, err := user.Lookup(transfer); err != nil {
+		if _, err := run(ctx, "useradd", "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", transfer); err != nil {
+			return err
+		}
+	}
+	group, err := user.LookupGroup(transfer)
+	if err != nil {
+		return err
+	}
+	if err := ownFolder(u.Folder, who.Uid, group.Gid, 0o2770); err != nil {
+		return err
+	}
+	if err := ownFolder(requestDir, "0", "0", 0o755); err != nil {
+		return err
+	}
+	if err := ownFolder(RequestFolder(unit), agentUser.Uid, who.Gid, 0o750); err != nil {
+		return err
+	}
+	if err := replaceFile(filepath.Join(unitDir, unit), text); err != nil {
+		return err
+	}
+	old, _ := os.ReadFile(agentDropIn)
+	if string(old) != agentDropInText {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(agentDropIn), 0o755), replaceFile(agentDropIn, agentDropInText)); err != nil {
+			return err
+		}
+	}
+	if err := listUnit(ctx, unit, true); err != nil {
+		return err
+	}
+	if string(old) != agentDropInText {
+		if _, err := systemctl(ctx, "try-restart", agentUnit); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(out, "\nSHISO can now start %s.\n", unit)
+	return nil
+}
+
+// listUnit puts the unit on the helper's two lists or takes it off, and restarts the helper. When the
+// helper does not come back, it gets its old lists again.
+func listUnit(ctx context.Context, unit string, allow bool) error {
+	before, err := os.ReadFile(helper.DefaultConfig)
+	if err != nil {
+		return err
+	}
+	after, err := helper.EditUnits(string(before), unit, allow)
+	if err != nil {
+		return fmt.Errorf("%s: %w", helper.DefaultConfig, err)
+	}
+	if after != string(before) {
+		if err := replaceFile(helper.DefaultConfig, after); err != nil {
+			return err
+		}
+	}
+	if _, err := systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	if err := restartHelper(ctx); err != nil {
+		return errors.Join(err, replaceFile(helper.DefaultConfig, string(before)), restartHelper(ctx))
+	}
+	return nil
+}
+
+func restartHelper(ctx context.Context) error {
+	if _, err := systemctl(ctx, "restart", helperUnit); err != nil {
+		return err
+	}
+	time.Sleep(time.Second) // a helper that refuses its configuration ends at once
+	_, err := systemctl(ctx, "is-active", helperUnit)
+	return err
+}
+
+// replaceFile writes a file of root's in a folder of root's, whole or not at all.
+func replaceFile(path, text string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.WriteString(text)
+	if err := errors.Join(err, f.Chmod(0o644), f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+type installedJob struct{ unit, description, folder string }
+
+var (
+	descriptionLine = regexp.MustCompile(`(?m)^Description=(.*)$`)
+	folderLine      = regexp.MustCompile(`(?m)^BindPaths=(.*):/run/shiso-job/folder$`)
+)
+
+func installed() (jobs []installedJob) {
+	files, _ := filepath.Glob(unitDir + "/shiso-job-*.service")
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		j := installedJob{unit: strings.TrimSuffix(filepath.Base(f), ".service")}
+		if m := descriptionLine.FindSubmatch(b); m != nil {
+			j.description = string(m[1])
+		}
+		if m := folderLine.FindSubmatch(b); m != nil {
+			j.folder = string(m[1])
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs
+}
+
+func list(out io.Writer) error {
+	for _, j := range installed() {
+		fmt.Fprintf(out, "%s  %s, in %s\n", j.unit, j.description, j.folder)
+	}
+	return nil
+}
+
+// remove takes the unit away and leaves the backups, and with them the group they belong to: the next
+// group on this server could otherwise get its number, and with it the backups.
+func remove(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) error {
+	unit := u.unit() + ".service"
+	var found *installedJob
+	for _, j := range installed() {
+		if j.unit == u.unit() {
+			found = &j
+		}
+	}
+	if found == nil {
+		return fmt.Errorf("there is no %s", unit)
+	}
+	fmt.Fprintf(out, "%s: %s.\nIts unit goes and SHISO can no longer start it. The backups in %s stay, with their user and group.\n", unit, found.description, found.folder)
+	if err := confirmed(in, out); err != nil {
+		return err
+	}
+	if err := errors.Join(os.Remove(filepath.Join(unitDir, unit)), os.RemoveAll(RequestFolder(unit))); err != nil {
+		return err
+	}
+	return listUnit(ctx, unit, false)
+}
