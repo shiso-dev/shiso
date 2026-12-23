@@ -1,8 +1,9 @@
 """What fleet brings to the shell (`base/shell_parts.py`): servers and operations."""
 
+from collections.abc import Iterable
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from rest_framework.request import Request
 
 from base.shell_parts import (
@@ -13,6 +14,7 @@ from base.shell_parts import (
     Pin,
     SearchKind,
     attention_item,
+    no_clients,
 )
 from base.view_engine.looks import look
 from fleet.agents import services as agent_services
@@ -20,7 +22,7 @@ from fleet.agents.api import HostViewSet, latest_agent
 from fleet.controllers import agent_views
 from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
-from fleet.operations.models import OperationTarget
+from fleet.operations.models import Operation, OperationTarget
 
 _OPERATION_KINDS = {
     "failed": "failed_operation",
@@ -43,13 +45,22 @@ def _operation_targets(operations: list[Any]) -> tuple[dict[Any, set[int]], set[
     return clients, production
 
 
-def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
-    operations = list(
-        view.get_queryset().filter(
-            Q(state__in=["waiting_for_approval", "failed", "needs_attention"])
-            | Q(state="rejected", principal=request.user)  # the requester must act
-        )
+def _waiting_operations(request: Request, view: Any) -> QuerySet[Operation]:
+    found: QuerySet[Operation] = view.get_queryset().filter(
+        Q(state__in=["waiting_for_approval", "failed", "needs_attention"])
+        | Q(state="rejected", principal=request.user)  # the requester must act
     )
+    return found
+
+
+def _operation_clients(request: Request, view: Any) -> Iterable[int | None]:
+    targets = OperationTarget.objects.filter(operation__in=_waiting_operations(request, view))
+    pairs = targets.values_list("operation_id", "client_id").distinct()
+    return [client for _, client in pairs]
+
+
+def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    operations = list(_waiting_operations(request, view))
     clients, production = _operation_targets(operations)
     serializer = OperationSerializer(operations, many=True, context={"request": request})
     reasons = decisions.rejection_reasons(operations)
@@ -100,11 +111,13 @@ ATTENTION = [
             AttentionKind("rejected_operation", "Rejected", URGENT, "danger", "cross"),
         ),
         viewset=OperationViewSet,
+        clients=_operation_clients,
     ),
     AttentionSource(
         _host_items,
         (AttentionKind("offline_host", "Offline", URGENT, "danger", "cross"),),
         viewset=HostViewSet,
+        clients=no_clients,
     ),
 ]
 

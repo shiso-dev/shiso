@@ -9,13 +9,11 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework.request import Request
 
-from base.accounts.list_permissions import list_view
 from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent, Host
 from mail.thread import MailThread
 from monitoring import health, ingest, probes
-from monitoring.incident_api import IncidentViewSet
 from monitoring.models import ProbeSlot, Sample
 from monitoring.models.metric import SubjectKind
 
@@ -68,24 +66,6 @@ class HostMonitoring(Extends):
     def health(cls, records: Sequence[Host], request: Request) -> dict[Any, Any]:
         """The agent connection, the server's values and its clock skew."""
         return health.for_hosts(records)
-
-
-class ClientMonitoring(Extends):
-    _inherit = "tenancy.Client"
-
-    @classmethod
-    def attention_count(cls, records: Sequence[Any], request: Request) -> dict[int, int]:
-        """Open, unacknowledged incidents, by their environment's client."""
-        counts: dict[int, int] = super().attention_count(records, request)  # type: ignore[misc]
-        if view := list_view(request, IncidentViewSet):
-            for client in (
-                view.get_queryset()
-                .filter(state="open")
-                .values_list("environment__client_id", flat=True)
-            ):
-                if client in counts:
-                    counts[client] += 1
-        return counts
 
 
 def _panel(subject: str, allowed: bool, sources: list[Any]) -> dict[str, Any]:

@@ -14,7 +14,7 @@ from base.accounts import permission_keys
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
 from base.inheritance import Extends, compute, computed
-from base.tenancy.models import Client, Environment
+from base.tenancy.models import Environment
 from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
 from discovery.host_clients import with_client_summary
@@ -196,20 +196,6 @@ class EnvironmentDiscovery(Extends):
             "observation": observation_data(resources, sampled),
             "latest_operation": latest_operation_for(env, ctx, {"request": request}),
         }
-
-
-class ClientDiscovery(Extends):
-    _inherit = "tenancy.Client"
-
-    @classmethod
-    def attention_count(cls, records: Sequence[Client], request: Request) -> dict[int, int]:
-        from discovery.attention import attention_clients
-
-        counts: dict[int, int] = super().attention_count(records, request)  # type: ignore[misc]
-        for client in attention_clients(request):
-            if client in counts:
-                counts[client] += 1
-        return counts
 
 
 class OperationDiscovery(Extends):

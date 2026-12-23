@@ -7,23 +7,8 @@ from typing import Any
 from rest_framework.request import Request
 
 from base.inheritance import Extends, computed
-from base.tenancy.models import Client
 from mail import followers
 from mail.thread import MailThread
-
-
-class ClientFleet(Extends):
-    _inherit = "tenancy.Client"
-
-    @classmethod
-    def attention_count(cls, records: Sequence[Client], request: Request) -> dict[int, int]:
-        from fleet.operations.attention_counts import attention_clients
-
-        counts: dict[int, int] = super().attention_count(records, request)  # type: ignore[misc]
-        for client in attention_clients(request):
-            if client in counts:
-                counts[client] += 1
-        return counts
 
 
 class OperationFleet(Extends):

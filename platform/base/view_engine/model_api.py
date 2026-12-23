@@ -401,11 +401,13 @@ class DeclaredModelViewSet(ScopedModelViewSet):
     def authority(self) -> AuthorityContext:
         if not self.api.capability:
             return authority_of(self.request)
-        ctx: AuthorityContext | None = getattr(self.request, "capability_authority", None)
-        if ctx is None:
+        # One for each permission: a request can ask lists that need different ones.
+        found: dict[str, AuthorityContext] = getattr(self.request, "capability_authorities", {})
+        if self.api.capability not in found:
             ctx = AuthorityContext.for_user(self.request.user, self.api.capability)
-            self.request.capability_authority = ctx  # type: ignore[attr-defined]
-        return ctx
+            found = {**found, self.api.capability: ctx}
+            self.request.capability_authorities = found  # type: ignore[attr-defined]
+        return found[self.api.capability]
 
     def get_serializer_context(self) -> dict[str, Any]:
         context = dict(super().get_serializer_context())

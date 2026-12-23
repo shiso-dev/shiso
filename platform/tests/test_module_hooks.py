@@ -106,7 +106,8 @@ def test_view_parts_come_from_discovery_and_fleet():
     assert [tab.key for tab in env.form.children if isinstance(tab, Tab)][-1] == "operations"
 
 
-def test_attention_count_comes_from_base_fleet_and_discovery(world):
+def test_attention_count_comes_from_the_sources_of_every_module(world):
+    """`base` adds up what the modules declare in `shell.py`; `test_attention_counts_once.py`."""
     rows = api_as(make_admin()).get("/api/v1/models/tenancy.client/").json()["results"]
     assert rows and all(isinstance(row["attention_count"], int) for row in rows)
 

@@ -6,6 +6,7 @@ jobs: `ATTENTION`, `SEARCH`, `PINS` and, for a core module only, `SERVER_ERROR`.
 per start, in dependency order. A wrong declaration stops the start and names the module.
 """
 
+import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -21,8 +22,11 @@ from django.urls import URLPattern
 from rest_framework.request import Request
 
 from base.accounts.level_sets import LEVELS
+from base.accounts.list_permissions import list_view
 from base.accounts.models import ADMINISTRATOR, NavigationEntry
 from base.view_engine import access
+
+logger = logging.getLogger(__name__)
 
 # How soon a kind of attention needs a person; the first sorts on top.
 URGENT, SOON, LATER = 0, 1, 2
@@ -45,12 +49,17 @@ class AttentionSource:
     Who sees them is declared, never decided inside `items`: `viewset` for the rows of a list (the
     caller must be able to read that list, and `view` is that list for them), or `permission` for
     something about the installation itself (`administrator`, or a permission that is only "all" or
-    "none"; `view` is None)."""
+    "none"; `view` is None).
+
+    The number on a client is the number of its rows. `clients(request, view)` gives it without
+    building them: the client of each row, once for each pair of row and client. Without it the
+    rows are built and counted."""
 
     items: Callable[[Request, Any], list[dict[str, Any]]]
     kinds: tuple[AttentionKind, ...]
     viewset: Any = None
     permission: str = ""
+    clients: Callable[[Request, Any], Iterable[int | None]] | None = None
 
 
 def attention_item(
@@ -72,6 +81,49 @@ def attention_item(
         "production": production,
         "key": f"{raised.isoformat()}|{kind}|{obj.pk}",
     }
+
+
+def no_clients(request: Request, view: Any) -> Iterable[int | None]:
+    """The `clients` of a source whose rows belong to no client."""
+    return ()
+
+
+def _source_view(request: Request, source: AttentionSource) -> tuple[bool, Any]:
+    """Whether the caller may see the source, and its `view` for them. The one check: a source is
+    asked for rows or clients only after it."""
+    from base.accounts.scoping import authority_of
+
+    if source.viewset is not None:
+        view = list_view(request, source.viewset)
+        return view is not None, view
+    return access.who_passes(source.permission, "all", authority_of(request)), None
+
+
+def _declared_rows(request: Request, source: AttentionSource, view: Any) -> list[dict[str, Any]]:
+    declared = {kind.key for kind in source.kinds}
+    rows = []
+    for row in source.items(request, view):
+        if row["kind"] in declared:
+            rows.append(row)
+        else:
+            logger.error("Attention: a row of the kind %r, which its source lacks", row["kind"])
+    return rows
+
+
+def attention_rows(request: Request, source: AttentionSource) -> list[dict[str, Any]]:
+    """The rows of one source, or none when the caller may not see it; then it is not asked."""
+    allowed, view = _source_view(request, source)
+    return _declared_rows(request, source, view) if allowed else []
+
+
+def attention_clients(request: Request, source: AttentionSource) -> Iterable[int | None]:
+    """The client of each of the rows that `attention_rows` gives this caller."""
+    allowed, view = _source_view(request, source)
+    if not allowed:
+        return ()
+    if source.clients is not None:
+        return source.clients(request, view)
+    return [client for row in _declared_rows(request, source, view) for client in row["clients"]]
 
 
 @dataclass(frozen=True)
@@ -134,6 +186,8 @@ def _permission_error(permission: str) -> str | None:
 def _source_error(source: AttentionSource) -> str | None:
     if (source.viewset is None) == (not source.permission):
         return "must declare a viewset or a permission, and not both"
+    if source.clients is not None and not callable(source.clients):
+        return "needs a function as `clients`"
     if source.permission:
         return _permission_error(source.permission)
     return _viewset_error(source.viewset)

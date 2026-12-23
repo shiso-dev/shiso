@@ -1,15 +1,26 @@
 """What monitoring brings to the shell (`base/shell_parts.py`): open incidents."""
 
+from collections.abc import Iterable
 from typing import Any
 
+from django.db.models import QuerySet
 from rest_framework.request import Request
 
 from base.shell_parts import URGENT, AttentionKind, AttentionSource, attention_item
 from monitoring.incident_api import IncidentViewSet
+from monitoring.models import Incident
+
+
+def _open_incidents(view: Any) -> QuerySet[Incident]:
+    found: QuerySet[Incident] = view.get_queryset().filter(state="open")
+    return found
+
+
+def _incident_clients(request: Request, view: Any) -> Iterable[int | None]:
+    return _open_incidents(view).values_list("environment__client_id", flat=True)
 
 
 def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
-    """Open incidents only; the client counts come from `monitoring.extensions`."""
     return [
         attention_item(
             "open_incident",
@@ -20,7 +31,7 @@ def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
             {incident.environment.client_id} if incident.environment else set(),
             incident.environment is not None and incident.environment.kind == "production",
         )
-        for incident in view.get_queryset().filter(state="open").select_related("environment")
+        for incident in _open_incidents(view).select_related("environment")
     ]
 
 
@@ -29,5 +40,6 @@ ATTENTION = [
         _incident_items,
         (AttentionKind("open_incident", "Open incident", URGENT, "danger", "warning"),),
         viewset=IncidentViewSet,
+        clients=_incident_clients,
     )
 ]

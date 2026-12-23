@@ -102,19 +102,18 @@ In Odoo a module adds fields and methods to a model with `_inherit`. SHISO does 
 A real one, from `platform/fleet/extensions.py`:
 
 ```python
-from base.inheritance import Extends
-from base.tenancy.models import Client
+from mail.thread import MailThread
 
 
-class ClientFleet(Extends):
-    _inherit = "tenancy.Client"
+class HostThread(MailThread):
+    _inherit = "agents.Host"
+    tracked_fields = ("name", "location", "provider", "state")
 
-    @classmethod
-    def attention_count(cls, records, request):
-        counts = super().attention_count(records, request)
-        ...
-        return counts
+    def track_subtype(self, changed):
+        return "agents.host.state" if "state" in changed else super().track_subtype(changed)
 ```
+
+`MailThread` is an `Extends` that gives the model messages and followers. This class adds its own rule: a change of `state` is told to the followers of that subtype, and `super()` answers for every other change.
 
 - **The model name** is `app_label.ModelName` (`tenancy.Client`). The model must belong to your module or to a module you depend on. Otherwise start stops, naming your module.
 - **Method override.** Write the method and call `super()` (plain Python `super()`). It reaches the model's own code. Several modules that override one method chain in a fixed order: dependency order, then module name, and the later module runs first. There is no hook list to register in.
@@ -294,7 +293,7 @@ The main worker reads `jobs.py` at its start; the web process never does. Exampl
 
 A module lists its parts of the shell in a `shell.py` at its root. The dataclasses are in `platform/base/shell_parts.py`; the lists are read once per start, in dependency order. Real examples: `platform/base/shell.py` and `platform/fleet/shell.py`.
 
-- **`ATTENTION`**: one `AttentionSource` for each source of rows. It has a function `items(request, view)` that returns `attention_item(...)` rows, its kinds (`AttentionKind`: key, wording, `URGENT`, `SOON` or `LATER`, and the colour and icon of the wording), and who may see it. That is a `viewset` for the rows of a list: the person must be able to read the list, and `view.get_queryset()` holds only their rows. For something about the installation itself it is a `permission`: `administrator`, or a permission whose only level besides "none" is "all".
+- **`ATTENTION`**: one `AttentionSource` for each source of rows. It has a function `items(request, view)` that returns `attention_item(...)` rows, its kinds (`AttentionKind`: key, wording, `URGENT`, `SOON` or `LATER`, and the colour and icon of the wording), and who may see it. That is a `viewset` for the rows of a list: the person must be able to read the list, and `view.get_queryset()` holds only their rows. For something about the installation itself it is a `permission`: `administrator`, or a permission whose only level besides "none" is "all". The number on a client (`attention_count`) comes from the same source: it is the number of its rows, so there is nothing more to write. If the rows are slow to build, add `clients(request, view)`, which gives only the client of each row, once for each pair of row and client. Leave out rows of a kind that the source does not declare: Attention does not show them. When `clients` fails, the number leaves out your rows and the error stands in the log; Attention itself then fails, so that missing rows never look like "all well".
 - **`SEARCH`**: one `SearchKind` for each kind of record the global search finds, with its page, its viewset and a `sequence` (base, fleet and discovery use 10 to 60). It searches the fields the viewset's own list search uses.
 - **`PINS`**: one `Pin` for each kind of page a person can pin. The kind has at most 10 characters.
 

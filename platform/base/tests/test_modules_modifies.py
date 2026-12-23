@@ -211,7 +211,7 @@ def test_discovery_lists_what_it_adds_to_environment_and_host():
     assert {"observation", "summary", "sharing_resources"} <= fields["tenancy.Environment"]
     assert fields["agents.Host"] == {"sole_client", "client_count", "scanned"}
     methods = {c.target: c.detail for c in of(core("discovery"), "model_methods")}
-    assert methods["tenancy.Client"] == ("attention_count",)
+    assert "tenancy.Client" not in methods  # its rows on Attention say what counts (`shell.py`)
     assert methods["agents.Host"] == ("shape",)
     assert methods["operations.Operation"] == (
         "audit_targets",
@@ -221,9 +221,8 @@ def test_discovery_lists_what_it_adds_to_environment_and_host():
     )
 
 
-def test_fleet_changes_the_attention_count_of_clients():
-    methods = {c.target: c.detail for c in of(core("fleet"), "model_methods")}
-    assert methods == {"tenancy.Client": ("attention_count",)}
+def test_fleet_overrides_no_method_and_adds_what_an_operation_allows():
+    assert of(core("fleet"), "model_methods") == []
     assert {"can_revise", "can_cancel"} <= set(
         next(
             c.detail

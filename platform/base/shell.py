@@ -17,6 +17,7 @@ from base.shell_parts import (
     Pin,
     SearchKind,
     attention_item,
+    no_clients,
 )
 from base.tenancy.api import ClientViewSet, EnvironmentViewSet, ProjectViewSet
 
@@ -51,6 +52,7 @@ ATTENTION = [
         _scheduled_work,
         (AttentionKind("scheduled_work", "Not running", URGENT, "danger", "cross"),),
         permission=ADMINISTRATOR,
+        clients=no_clients,
     )
 ]
 

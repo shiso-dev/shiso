@@ -1,8 +1,10 @@
 """What discovery brings to the shell (`base/shell_parts.py`): environments that nobody checked,
 suggested changes, and resources that need a person."""
 
+from collections.abc import Iterable
 from typing import Any
 
+from django.db.models import QuerySet
 from rest_framework.request import Request
 
 from base.shell import environment_address
@@ -16,42 +18,57 @@ from base.shell_parts import (
     attention_item,
 )
 from base.tenancy.api import EnvironmentViewSet
+from base.tenancy.models import Environment
 from discovery import adoption, workspace
 from discovery.api import ProposalViewSet, ResourceViewSet
 from discovery.attention import separations
-from discovery.models import Resource
+from discovery.models import DriftProposal, Resource
 from discovery.observation import environment_resources, observation, sampled_for
 from fleet.permission_keys import DISCOVER_HOSTS
 
 
-def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
-    items = []
+def _unchecked_environments(view: Any) -> list[tuple[Environment, dict[str, Any]]]:
+    """The environments whose last check is too old or missing, each with its observation."""
     environments = list(view.get_queryset())
     grouped = environment_resources([env.pk for env in environments])
     sampled = sampled_for([r for rows in grouped.values() for r in rows])
-    for env in environments:
-        obs = observation(grouped[env.pk], sampled=sampled)
-        if obs["freshness"] in ("stale", "unknown"):
-            route = environment_address(env)
-            items.append(
-                attention_item(
-                    f"{obs['freshness']}_environment",
-                    env,
-                    env.name,
-                    obs["observed_at"] or env.client.created_at,
-                    route,
-                    {env.client_id},
-                    env.kind == "production",
-                )
-            )
-    return items
+    observed = [(env, observation(grouped[env.pk], sampled=sampled)) for env in environments]
+    return [(env, obs) for env, obs in observed if obs["freshness"] in ("stale", "unknown")]
+
+
+def _environment_clients(request: Request, view: Any) -> Iterable[int | None]:
+    return [env.client_id for env, _ in _unchecked_environments(view)]
+
+
+def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    return [
+        attention_item(
+            f"{obs['freshness']}_environment",
+            env,
+            env.name,
+            obs["observed_at"] or env.client.created_at,
+            environment_address(env),
+            {env.client_id},
+            env.kind == "production",
+        )
+        for env, obs in _unchecked_environments(view)
+    ]
+
+
+def _open_proposals(view: Any) -> QuerySet[DriftProposal]:
+    found: QuerySet[DriftProposal] = view.get_queryset().filter(state="open")
+    return found
+
+
+def _proposal_clients(request: Request, view: Any) -> Iterable[int | None]:
+    return _open_proposals(view).values_list("resource__environment__client_id", flat=True)
 
 
 def _proposal_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
-    for proposal in view.get_queryset().filter(state="open"):
+    for proposal in _open_proposals(view):
         resource = proposal.resource
-        client_id = resource.environment.client_id if resource.environment_id else None
+        client_id = resource.environment.client_id if resource.environment else None
         route = _resource_route(view.authority, resource)
         items.append(
             attention_item(
@@ -64,6 +81,11 @@ def _proposal_items(request: Request, view: Any) -> list[dict[str, Any]]:
             )
         )
     return items
+
+
+def _resource_clients(request: Request, view: Any) -> Iterable[int | None]:
+    """Of the shared services; a database that nobody adopted belongs to no client."""
+    return [client for _, members in separations(view) for client in {m["client"] for m in members}]
 
 
 def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
@@ -124,11 +146,13 @@ ATTENTION = [
             AttentionKind("unknown_environment", "Not checked yet", SOON, "neutral", "unknown"),
         ),
         viewset=EnvironmentViewSet,
+        clients=_environment_clients,
     ),
     AttentionSource(
         _proposal_items,
         (AttentionKind("open_proposal", "Suggested change", LATER, "info", "bell"),),
         viewset=ProposalViewSet,
+        clients=_proposal_clients,
     ),
     AttentionSource(
         _resource_items,
@@ -144,6 +168,7 @@ ATTENTION = [
             ),
         ),
         viewset=ResourceViewSet,
+        clients=_resource_clients,
     ),
 ]
 

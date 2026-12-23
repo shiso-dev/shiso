@@ -1,7 +1,6 @@
 """One attention computation for the overview and scoped client counts. What needs attention comes
 from the modules: each lists its sources and their kinds as `ATTENTION` in its `shell.py`."""
 
-import logging
 from typing import Any, cast
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -13,12 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from base import shell_parts
-from base.accounts.list_permissions import list_view
 from base.accounts.lists import ListPagination
-from base.accounts.scoping import authority_of
-from base.view_engine.access import who_passes
-
-logger = logging.getLogger(__name__)
 
 SOURCES = shell_parts.load().attention
 KIND = {kind.key: kind for source in SOURCES for kind in source.kinds}
@@ -30,32 +24,15 @@ def _priority(row: dict[str, Any]) -> int:
     return KIND[row["kind"]].urgency * 2 + (not row["production"])
 
 
-def _rows(request: Request, source: shell_parts.AttentionSource) -> list[dict[str, Any]]:
-    """The rows of one source, or none when the caller may not see it; then it is not asked."""
-    view = None
-    if source.viewset is not None:
-        view = list_view(request, source.viewset)
-        if not view:
-            return []
-    elif not who_passes(source.permission, "all", authority_of(request)):
-        return []
-    declared = {kind.key for kind in source.kinds}
-    rows = []
-    for row in source.items(request, view):
-        if row["kind"] in declared:
-            rows.append(row)
-        else:
-            logger.error("Attention: a row of the kind %r, which its source lacks", row["kind"])
-    return rows
-
-
 def attention_items(request: Request) -> list[dict[str, Any]]:
     # shortcut: materialise the visible collection; use a projection if measured poll cost grows.
     cached: list[dict[str, Any]] | None = getattr(request, "attention_items", None)
     if cached is not None:
         return cached
     items = [
-        {**row, "priority": _priority(row)} for source in SOURCES for row in _rows(request, source)
+        {**row, "priority": _priority(row)}
+        for source in SOURCES
+        for row in shell_parts.attention_rows(request, source)
     ]
     request.attention_items = items  # type: ignore[attr-defined]
     return items

@@ -250,6 +250,12 @@ def refusal(modules: list[Any], core_dir: Path = CORE) -> str:
     return str(err.value)
 
 
+def test_the_clients_of_a_source_are_asked_with_a_function(module):
+    who = ", permission='administrator', clients=[1]"
+    text = refusal([module("part_list", shell=SOURCE.format(kind="list_kind", who=who))])
+    assert "part_list" in text and "clients" in text
+
+
 def test_a_source_must_say_who_may_see_it(module):
     text = refusal([module("part_open", shell=SOURCE.format(kind="open_kind", who=""))])
     assert "part_open" in text and "open_kind" in text
