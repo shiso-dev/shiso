@@ -178,7 +178,8 @@ older() {
 # from the platform and must not pass for the installer's own words.
 as_agent() {
     as_rc=0
-    setsid -w env -i PATH="$PATH" runuser -u "$AGENT_USER" -- "$@" >"$TMP/agent.out" 2>&1 \
+    # From `/`: the agent's user may have no right to the caller's folder, or it may be gone.
+    (cd / && setsid -w env -i PATH="$PATH" runuser -u "$AGENT_USER" -- "$@") >"$TMP/agent.out" 2>&1 \
         3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- || as_rc=$?
     tr -cd '[:print:]\n' <"$TMP/agent.out" | fold -s -w 68 | sed 's/^/  agent: /' || true
     return "$as_rc"

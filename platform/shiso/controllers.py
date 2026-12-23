@@ -6,7 +6,7 @@ controller: the loader combines them into one class, the later module first, so 
 through all (decision 0160). "Later" is dependency order, then module name. Unrelated modules
 that override the same route are chained and logged as a warning naming both. Two modules that
 declare one new path must depend on each other, or startup stops with a message naming both.
-The agent protocol (`agent/`) is core only.
+The agent protocol (`agent/`) is core only: an add-on's route never answers such an address.
 """
 
 import importlib
@@ -16,7 +16,7 @@ import pkgutil
 import sys
 from pathlib import Path
 
-from django.urls import URLPattern, path, re_path
+from django.urls import ResolverMatch, URLPattern, path, re_path
 
 from base.accounts.session_timeout import view_exempt
 from base.http import Controller
@@ -125,6 +125,14 @@ def _served(
     return list(dict.fromkeys(_effective(c, children, order, needs) for c in roots))
 
 
+class AddOnPattern(URLPattern):
+    """An add-on's route. It is asked by address, not judged by its text: a pattern can be spelled
+    in too many ways to see from it which addresses it fits."""
+
+    def resolve(self, path: str) -> ResolverMatch | None:
+        return None if path.startswith("agent/") else super().resolve(path)
+
+
 def _patterns(
     served: list[type[Controller]],
     core: set[str],
@@ -148,6 +156,10 @@ def _patterns(
                     "its view skips the session checks (decision 0186)"
                 )
             pattern = make(route.path, view, route.kwargs, name=route.name)
+            if module not in core:
+                pattern = AddOnPattern(
+                    pattern.pattern, pattern.callback, pattern.default_args, pattern.name
+                )
             if route.path in entries:
                 other = entries[route.path][0]
                 if not _related(needs, other, module):
