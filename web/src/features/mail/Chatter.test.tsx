@@ -282,19 +282,16 @@ it("previews images and downloads everything else, an SVG too", async () => {
   expect(link.getAttribute("href")).toBe("/api/v1/mail/attachments/8/download");
 });
 
-it("opens one box for a message and for a note, and says who is told", async () => {
+it("opens one box for a message and for a note, and says who can read it", async () => {
   open();
   await userEvent.click(
     await screen.findByRole("button", { name: "Send message" }),
   );
-  expect(
-    screen.getByText("The followers of this record are told."),
-  ).toBeTruthy();
+  const hint = "Everybody who can open this record can read it.";
+  expect(screen.getByText(hint)).toBeTruthy();
   await userEvent.type(textbox(), "kept");
   await userEvent.click(screen.getByRole("button", { name: "Log note" }));
-  expect(
-    screen.getByText("Only people inside SHISO whom you mention are told."),
-  ).toBeTruthy();
+  expect(screen.getByText(hint)).toBeTruthy();
   expect((textbox() as HTMLTextAreaElement).value).toBe("kept");
   await userEvent.click(screen.getByRole("button", { name: "Log" }));
   await waitFor(() => expect(sent).toHaveLength(1));

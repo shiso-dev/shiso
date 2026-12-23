@@ -1,6 +1,6 @@
 # Write your first module
 
-Second draft (MOD7 head start), checked against the code on 17 December 2026 (installing: 23 December). It is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. Everything named here exists in the code. Where the code and a decision disagree, the code is described and the gap is listed under "Known differences" at the end.
+Second draft, checked against the code on 17 December 2026 (installing: 23 December). It is written for Odoo partners. You know `__manifest__.py`, `_inherit`, XML views, `ir.model.access.csv`, record rules and data files, so each part below starts from the Odoo piece and then says what SHISO does differently. Everything named here exists in the code. Where the code and a decision disagree, the code is described and the gap is listed under "Known differences" at the end.
 
 A copyable add-on is in [`template/`](template/). It is not on any addons path. It declares one permission with its default level, adds one computed field to `tenancy.Client` and shows it on the client form, so it touches each mechanism below once. The template was loaded as an add-on and read through the API on 17 December 2026 (see the last section).
 
@@ -341,7 +341,7 @@ This is `platform/tests/addons/signin_example/controllers/signin.py`. Its test i
 
 ## 10. Browser code
 
-Decisions 0168 and 0169 (point 1). The mechanisms are built ; no module uses them yet, so there is no real add-on to copy. The template has no browser code.
+Decisions 0168 and 0169 (point 1). The mechanisms are built, but no module uses them yet, so there is no real add-on to copy. The template has no browser code.
 
 - List files in the manifest, in Odoo's shape: `"assets": {"web.assets_backend": ["my_addon/static/src/**/*"]}`. `web.assets_backend` is the only bundle. Each pattern starts with your module's own folder name and stays inside it. `..`, an absolute path, another module's folder or a symlink that leaves the module stops the build. Test files (`*.test.*`) and files that are not `.ts .tsx .js .jsx .mjs .css` are skipped.
 - `manage.py build_assets` writes `web/.shiso/assets.json`; the Vite build imports the files. Core declares none.
@@ -354,7 +354,7 @@ Decisions 0168 and 0169 (point 1). The mechanisms are built ; no module uses the
 
 ## 11. What the Modules screen shows about your module
 
-Settings, Modules (administrators only) lists every module found, core and add-on. Nothing is declared by hand for it: the loader works the page out from your files, and no module code runs to do it (`platform/base/modules/changes.py`, MOD6).
+Settings, Modules (administrators only) lists every module found, core and add-on. Nothing is declared by hand for it: the loader works the page out from your files, and no module code runs to do it (`platform/base/modules/changes.py`).
 
 - **List and form:** name, summary, version, author, licence, origin (core or add-on), state and `depends`. Install, Disable and Delete record the wanted state and show the plan (the modules to install, the modules that depend on yours, the tables a Delete would drop); core modules offer neither Disable nor Delete. `scripts/apply_modules.sh` applies the change (section 1).
 - **Description page.** `static/description/index.html` is shown in a sandboxed frame: no script runs, and the page may load only images (`.png .jpg .jpeg .gif .webp .svg`) and style sheets (`.css`) from its own `static/description/` folder. Write plain HTML and CSS.

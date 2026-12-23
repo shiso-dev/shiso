@@ -33,16 +33,18 @@ export interface Draft {
    * answer was lost is sent again with its key, also after the box was closed. */
   intent: ReturnType<typeof createIntent>;
 }
+/** Nobody is told yet: the bell and the emails come with a later version, and the hint with them. */
+const HINT = "Everybody who can open this record can read it.";
 const WORDS = {
   message: {
     label: "Message",
-    hint: "The followers of this record are told.",
+    hint: HINT,
     send: "Send",
     done: "Message sent.",
   },
   note: {
     label: "Note",
-    hint: "Only people inside SHISO whom you mention are told.",
+    hint: HINT,
     send: "Log",
     done: "Note logged.",
   },

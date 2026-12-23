@@ -393,7 +393,7 @@ jobs:
           case $GITHUB_REF in refs/heads/ci/*) BASE=origin/development ;; refs/tags/*) BASE=no-such-commit ;; esac
           changed=$(git diff --name-only "$BASE...HEAD") || changed=scripts/acceptance/backup_unit.sh
           runs='[{"run": "none"}]'
-          if grep -E '^(agent/(cmd/|internal/(copydb|helper|jobs)/|internal/(agentcmd/job|recipes/backup))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/backup_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+          if grep -E '^(agent/(cmd/|internal/(copydb|helper|jobs)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/backup))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/backup_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
             runs='[
               {"run": "backup_capture.sh pg postgres:13-bookworm", "images": "postgres:13-bookworm"},
               {"run": "backup_capture.sh pg postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
