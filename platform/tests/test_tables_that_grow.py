@@ -87,6 +87,7 @@ BOUNDED = {
     "accounts_role", "accounts_rolecapability", "accounts_savedfilter",
     "accounts_user", "agents_agent", "agents_host",
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
+    "configuration_settingvalue",
     "discovery_relation", "discovery_resource", "django_content_type",
     "mail_server_mailserver", "mfa_authenticator",
     "modules_module", "monitoring_alertrecipient", "monitoring_channel", "monitoring_metric",

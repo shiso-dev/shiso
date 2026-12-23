@@ -1,11 +1,15 @@
 from django.db import models
 
+from base.configurable import ENVIRONMENT, Configurable
 from base.tenancy.models.client import Client
 from base.tenancy.models.project import Project
 from base.tracking import Trackable
 
 
-class Environment(Trackable, models.Model):
+class Environment(Trackable, Configurable, models.Model):
+    settings_level = ENVIRONMENT
+    settings_parents = ("project", "client")
+
     class Kind(models.TextChoices):
         PRODUCTION = "production"
         STAGING = "staging"

@@ -1,12 +1,13 @@
 """Changing a setting: only an impossible value is refused (decision 0173), and it is audited."""
 
 from collections.abc import Callable
+from typing import Any
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 
 from base.audit import services as audit
-from base.configuration.models import Setting
+from base.configuration.models import Setting, SettingValue
 
 # A module that owns a setting with rules beyond its type (role codes that must exist) registers
 # one check for the key; it raises ValueError saying what is wrong.
@@ -38,3 +39,11 @@ def change(actor: AbstractBaseUser, setting: Setting, raw: str) -> Setting:
                 detail["out_of_range"] = True
             audit.record(actor, "setting.changed", setting, detail=detail)
     return setting
+
+
+def remove_own_values(sender: Any, instance: Any, using: str, **kwargs: Any) -> None:
+    """A deleted record takes its own values with it, in the transaction that deletes it."""
+    # shortcut: one query for each deleted record; one for all if such records go in thousands.
+    SettingValue.objects.using(using).filter(
+        model=sender._meta.label, record_id=str(instance.pk)
+    ).delete()

@@ -2,10 +2,13 @@ from django.conf import settings
 from django.db import models
 
 from base.accounts.authority import AuthorityContext
+from base.configurable import SERVER, Configurable
 from base.tracking import Trackable
 
 
-class Host(Trackable, models.Model):
+class Host(Trackable, Configurable, models.Model):
+    settings_level = SERVER
+
     class State(models.TextChoices):
         PENDING = "pending", "Waiting to enrol"
         ENROLLED = "enrolled"

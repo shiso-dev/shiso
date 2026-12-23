@@ -39,7 +39,7 @@ def upgrade_from(before, prepare) -> None:
 
 def as_installed_with_changed_limits(apps) -> None:
     """An install whose administrator changed both limits; the rows do not exist yet."""
-    Setting.objects.filter(key__in=[IDLE, MAX]).delete()
+    apps.get_model("configuration", "Setting").objects.filter(key__in=[IDLE, MAX]).delete()
     row = apps.get_model("tenancy", "PartnerInstallation").objects.get()
     row.idle_timeout_minutes, row.max_session_hours = 30, 8
     row.save()

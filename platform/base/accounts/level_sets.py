@@ -19,6 +19,8 @@ SAME_CHOICE = {
     "description": "Uses the level from this person's role.",
 }
 
+LEVELS: dict[str, frozenset[str]]  # only its type: the value comes from `__getattr__`
+
 
 def __getattr__(name: str) -> Any:
     try:

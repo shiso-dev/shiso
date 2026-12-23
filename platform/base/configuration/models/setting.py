@@ -2,6 +2,8 @@ from typing import Any
 
 from django.db import models
 
+from base.configurable import LEVELS, PROTECTS_SHISO, SERVER
+
 INT, BOOL, TEXT = "int", "bool", "text"
 TRUE_WORDS, FALSE_WORDS = ("true", "1"), ("false", "0")
 
@@ -17,6 +19,10 @@ class Setting(models.Model):
     Decision 0173: the suggested range only warns. `floor` and `ceiling` are the limits of what
     can work at all (a count below 1, a task that outlives the agent's own cap); nothing outside
     them is stored.
+
+    `levels` names the records that can have a value of their own (client, project, environment,
+    server); a setting without levels has one value for everybody. `section` is the subject it
+    belongs to, `heading` and `sequence` its place there.
     """
 
     natural_key_fields = ("key",)
@@ -35,6 +41,10 @@ class Setting(models.Model):
     floor = models.IntegerField(default=1)  # a whole number below this cannot work
     ceiling = models.IntegerField(null=True, blank=True)  # a whole number above this cannot work
     sensitive = models.BooleanField(default=False)  # a security setting: the stronger warning
+    section = models.CharField(max_length=50, blank=True)
+    heading = models.CharField(max_length=100, blank=True)
+    sequence = models.PositiveIntegerField(default=10)
+    levels = models.JSONField(default=list, blank=True)
     value = models.CharField(max_length=500, blank=True, null=True)
 
     class Meta:
@@ -77,6 +87,25 @@ class Setting(models.Model):
             )
         except ValueError as exc:
             return f"default {exc}"
+        return cls.levels_error(values)
+
+    @staticmethod
+    def levels_error(values: dict[str, Any]) -> str | None:
+        from base.configuration.values import SERVERS  # it imports this module
+
+        key, levels = values.get("key", ""), values.get("levels", [])
+        if not isinstance(levels, list):
+            return "levels takes a list"
+        if unknown := [level for level in levels if level not in LEVELS]:
+            return f"unknown level {unknown[0]!r} (expected {', '.join(LEVELS)})"
+        if len(set(levels)) != len(levels):
+            return "a level is named twice"
+        if levels and not values.get("section"):
+            return "a setting with levels needs a section"
+        if levels and key in PROTECTS_SHISO:
+            return f"{key} protects SHISO, so it has one value for everybody"
+        if SERVER in levels and len(levels) > 1 and key not in SERVERS:
+            return f"{key} has the level server beside another, but no module registered its server"
         return None
 
     @property
