@@ -4,13 +4,13 @@
     <field name="name">audit_events.list</field>
     <field name="model">audit.AuditEvent</field>
     <field name="arch" type="xml">
-      <list name="audit_events.list" string="Audit log">
+      <list name="audit_events.list" string="Audit log" items="audit entries">
         <field name="action" string="Event" ordering="action" weight="2"/>
         <field name="occurred_at" string="When" widget="time" ordering="occurred_at"/>
         <field name="actor_name" string="Who"/>
         <field name="target_type" string="Target type"/>
         <field name="target_id" string="Target"/>
-        <field name="outcome" string="Outcome" ordering="outcome"/>
+        <field name="outcome" string="Outcome" ordering="outcome" widget="status"/>
       </list>
     </field>
   </record>
@@ -24,14 +24,14 @@
           <field name="occurred_at" readonly="1" string="When" widget="time"/>
           <field name="actor_name" readonly="1" string="Who"/>
           <field name="action" readonly="1" string="Event"/>
-          <field name="outcome" readonly="1" string="Outcome"/>
+          <field name="outcome" readonly="1" string="Outcome" widget="status"/>
           <field name="target_type" readonly="1" string="Target type"/>
           <field name="target_id" readonly="1" string="Target"/>
           <field name="correlation_id" readonly="1" string="Correlation"/>
           <field name="policy_revision" readonly="1" string="Policy revision"/>
         </group>
         <group name="detail_group" string="Detail">
-          <field name="detail" readonly="1" string="Detail" widget="json" block="1"/>
+          <field name="detail" readonly="1" string="Detail" widget="detail_rows" block="1"/>
         </group>
       </form>
     </field>

@@ -1637,8 +1637,11 @@ export interface components {
             readonly label: string;
             readonly metric: string;
             readonly comparator: components["schemas"]["ComparatorEnum"];
+            readonly comparator_label: string;
             /** Format: double */
             threshold?: number;
+            readonly unit: string;
+            readonly opens_when: string;
             /** Format: double */
             readonly default_threshold: number;
             severity?: components["schemas"]["AlertSeverityEnum"];
@@ -1731,6 +1734,8 @@ export interface components {
             id: string;
             label: string;
             readonly status: string;
+            readonly tone: string;
+            readonly icon: string;
             /** Format: date-time */
             raised_at: string;
             route: string;
@@ -1969,7 +1974,7 @@ export interface components {
             readonly channel_name: string;
             readonly incident: number;
             readonly subject: string;
-            readonly message_kind: string;
+            readonly message_kind: components["schemas"]["MessageKindEnum"];
             readonly recipient_name: string;
             readonly state: components["schemas"]["DeliveryStateEnum"];
             readonly attempts: number;
@@ -1995,7 +2000,7 @@ export interface components {
          * @description * `queued` - Queued
          *     * `sent` - Sent
          *     * `failed` - Failed
-         *     * `gave_up` - Gave Up
+         *     * `gave_up` - Gave up
          *     * `skipped` - Skipped
          * @enum {string}
          */
@@ -2084,6 +2089,7 @@ export interface components {
             readonly health: {
                 /** @enum {string} */
                 status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status_label: string;
                 agent: {
                     connected: boolean;
                     /** Format: date-time */
@@ -2094,6 +2100,11 @@ export interface components {
                     label: string;
                     /** @enum {string} */
                     state: "ok" | "failed" | "unknown" | "off";
+                    look: {
+                        label: string;
+                        tone: string;
+                        icon: string;
+                    };
                 }[];
                 values: {
                     key: string;
@@ -2228,6 +2239,7 @@ export interface components {
             readonly health: {
                 /** @enum {string} */
                 status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status_label: string;
                 agent: {
                     connected: boolean;
                     /** Format: date-time */
@@ -2238,6 +2250,11 @@ export interface components {
                     label: string;
                     /** @enum {string} */
                     state: "ok" | "failed" | "unknown" | "off";
+                    look: {
+                        label: string;
+                        tone: string;
+                        icon: string;
+                    };
                 }[];
                 values: {
                     key: string;
@@ -2278,7 +2295,7 @@ export interface components {
             results: components["schemas"]["Host"][];
         };
         /**
-         * @description * `pending` - Pending
+         * @description * `pending` - Waiting to enrol
          *     * `enrolled` - Enrolled
          *     * `revoked` - Revoked
          * @enum {string}
@@ -2521,6 +2538,13 @@ export interface components {
             key: string;
             label: string;
         };
+        /**
+         * @description * `opened` - Opened
+         *     * `reminder` - Reminder
+         *     * `recovered` - Recovered
+         * @enum {string}
+         */
+        MessageKindEnum: "opened" | "reminder" | "recovered";
         Module: {
             readonly id: number;
             readonly name: string;
@@ -2627,6 +2651,7 @@ export interface components {
             readonly requester?: components["schemas"]["OperationRequester"];
             readonly title: string;
             readonly summary: string;
+            readonly status_look: components["schemas"]["OperationStatusLook"];
             readonly status: components["schemas"]["OperationStatusEnum"];
         };
         OperationAudit: {
@@ -2675,10 +2700,12 @@ export interface components {
             readonly requester?: components["schemas"]["OperationRequester"];
             readonly title: string;
             readonly summary: string;
+            readonly status_look: components["schemas"]["OperationStatusLook"];
             readonly approvals: components["schemas"]["Approval"][];
             readonly steps?: components["schemas"]["OperationStep"][];
             readonly result?: unknown;
             readonly latest_plan?: components["schemas"]["LatestPlan"] | null;
+            readonly plan_identifiers: unknown;
             readonly blocked_resources: string[];
             readonly rejection_reason: string;
             readonly has_blocked_resources: boolean;
@@ -2726,6 +2753,11 @@ export interface components {
          * @enum {string}
          */
         OperationStatusEnum: "Queued" | "Running" | "Waiting for approval" | "Needs attention" | "Failed" | "Cancelled" | "Rejected" | "Succeeded";
+        OperationStatusLook: {
+            label: string;
+            tone: string;
+            icon: string;
+        };
         OperationStep: {
             /** Format: uuid */
             id: string;
@@ -6523,6 +6555,7 @@ export interface operations {
                 domain?: string;
                 /** @description Comma-separated server-declared filter keys (AND). */
                 filter?: string;
+                message_kind?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description Number of results to return per page. */

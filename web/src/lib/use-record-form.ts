@@ -4,6 +4,7 @@ import { formErrors, lineErrors } from "./form-errors";
 import { isNetworkError, plainError } from "../api/connection";
 import { createIntent } from "./intent";
 import { reportError } from "./error-routing";
+import { fromLocalInput, toLocalInput } from "./local-time";
 import { useServices } from "./services";
 import type {
   ModelConfig,
@@ -28,17 +29,32 @@ export function formInputs(form: ViewNode) {
 }
 
 /** What is sent: a password input left empty is left out, because the server never shows a secret
- * back and holds the stored one (an empty value would be refused, or would clear it). */
+ * back and holds the stored one (an empty value would be refused, or would clear it). A date with a
+ * time was typed in the person's own time zone and is sent as an exact moment; a time nobody
+ * touched is sent as it was stored, to the last digit. */
 export function savedValues(
   nodes: ViewNode[],
   values: Record<string, unknown>,
+  stored?: RecordData,
 ) {
   const blank = nodes
     .filter((node) => node.input?.type === "password")
     .map((node) => node.field!)
     .filter((field) => values[field] === "");
+  const moments = nodes
+    .filter((node) => node.input?.type === "datetime")
+    .map((node) => node.field!);
   return Object.fromEntries(
-    Object.entries(values).filter(([field]) => !blank.includes(field)),
+    Object.entries(values)
+      .filter(([field]) => !blank.includes(field))
+      .map(([field, value]) => [
+        field,
+        !moments.includes(field)
+          ? value
+          : stored?.[field] && value === toLocalInput(stored[field])
+            ? stored[field]
+            : fromLocalInput(value),
+      ]),
   );
 }
 
@@ -59,9 +75,9 @@ export function useRecordForm({
   const nodes = formInputs(metadata.form);
   const [initial] = useState(() =>
     Object.fromEntries(
-      nodes.map((node) => [
-        node.field!,
-        record?.[node.field!] ??
+      nodes.map((node) => {
+        const value =
+          record?.[node.field!] ??
           defaults[node.field!] ??
           (record ? undefined : node.input?.default) ??
           (node.input?.type === "checkbox"
@@ -70,8 +86,12 @@ export function useRecordForm({
               ? null
               : node.input?.type === "lines"
                 ? []
-                : ""),
-      ]),
+                : "");
+        return [
+          node.field!,
+          node.input?.type === "datetime" ? toLocalInput(value) : value,
+        ];
+      }),
     ),
   );
   const [values, setValues] = useState<Record<string, unknown>>(initial);
@@ -109,7 +129,7 @@ export function useRecordForm({
     setErrors({ fields: {}, alert: [] });
     setRawErrors({});
     try {
-      const sent = savedValues(nodes, latest.current.values);
+      const sent = savedValues(nodes, latest.current.values, record);
       const result = await writeJSON<RecordData>(
         record ? recordPath(config.endpoint, record.id) : config.endpoint,
         record ? "PATCH" : "POST",

@@ -6,15 +6,19 @@ import styles from "./Views.module.css";
  * is for a search or filter that excludes everything, as opposed to nothing existing yet. */
 export function EmptyState({
   match = false,
+  list,
   children,
 }: {
   match?: boolean;
-  children: ReactNode;
+  /** The list that is empty: the sentence is written here, once. */
+  list?: { label: string; items?: string };
+  children?: ReactNode;
 }) {
   return (
     <p className={styles.emptyState} data-match={match || undefined}>
       <Icon name={match ? "search" : "list"} />
-      {children}
+      {children ??
+        `No ${list?.items ?? list?.label.toLowerCase()} ${match ? "match these filters." : "yet."}`}
     </p>
   );
 }

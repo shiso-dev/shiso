@@ -19,6 +19,7 @@ from typing import Any
 from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
+from django.db import models
 from lxml import etree
 
 from base.accounts import permission_files
@@ -44,6 +45,7 @@ from base.view_engine.declarations import (
     Workspace,
 )
 from base.view_engine.domains import parse as parse_domain
+from base.view_engine.looks import choice_labels, looks_of
 from base.view_engine.menu import Group as MenuGroup
 from base.view_engine.menu import Item
 
@@ -393,7 +395,8 @@ def collect(
     """The attributes of one tag as keyword arguments of its declaration class. `skip` names
     declaration fields the tag cannot set; `ignore` names attributes the caller reads itself."""
     hints = typing.get_type_hints(cls)
-    allowed = {f.name for f in fields(cls)} - {"children", "visible", "source", *skip}
+    set_by_engine = {"children", "visible", "source", "labels", "looks"}
+    allowed = {f.name for f in fields(cls)} - {*set_by_engine, *skip}
     result: dict[str, Any] = {"source": where(el)} if "source" in hints else {}
     for name, value in el.attrib.items():
         if name == SRC or name in ignore:
@@ -558,7 +561,23 @@ def field_node(el: etree._Element, ctx: Context, widgets: frozenset[str]) -> Fie
         raise fail(el, f"model {ctx.model} has no field {attrs['field']!r} here")
     if attrs.get("widget", "text") not in widgets:
         raise fail(el, f"unknown widget {attrs['widget']!r}")
-    return cls(key=claim(el, ctx, attrs["field"]), optional=optional == "hide", **attrs)
+    name = attrs["field"]
+    if "widget" not in attrs and isinstance(model_field(ctx.model, name), models.DateTimeField):
+        attrs["widget"] = "time"
+    return cls(
+        key=claim(el, ctx, name),
+        optional=optional == "hide",
+        labels=choice_labels(ctx.model, name),
+        looks=looks_of(ctx.model, name),
+        **attrs,
+    )
+
+
+def model_field(model: str, name: str) -> Any:
+    try:
+        return apps.get_model(model)._meta.get_field(name)
+    except FieldDoesNotExist:  # an annotation of the list
+        return None
 
 
 def search_view(
@@ -583,15 +602,6 @@ def search_view(
         else:
             raise fail(child, f"unknown tag <{child.tag}> in <search>")
     return tuple(search), tuple(group_by), Filters(children=tuple(filters), **attrs)
-
-
-def choice_labels(model: str, name: str) -> dict[str, str]:
-    """The labels of a choices field, as the model declares them (as in Odoo)."""
-    try:
-        field = apps.get_model(model)._meta.get_field(name)
-    except FieldDoesNotExist:  # an annotation of the list: no choices
-        return {}
-    return {str(value): str(label) for value, label in getattr(field, "flatchoices", ())}
 
 
 def empty_label(model: str, name: str, label: str, labels: dict[str, str]) -> dict[str, str]:
@@ -822,11 +832,16 @@ def model_views(model: str, views: dict[str, etree._Element], rec: Registry) -> 
         actions=actions,
         verbs=verbs(api),
         create_label=views["list"].get("create_label", ""),
-        card=Card(**collect(card, Card, {})) if card is not None else None,
+        card=card_of(model, card) if card is not None else None,
         view_mode=check_view_mode(window, views),
         workspace=workspace,
         opens_in=window.text("opens_in"),
     )
+
+
+def card_of(model: str, el: etree._Element) -> Card:
+    attrs = collect(el, Card, {})
+    return Card(looks=looks_of(model, attrs.get("statuses", "")), **attrs)
 
 
 def walk(children: Sequence[Node]) -> Iterator[Node]:

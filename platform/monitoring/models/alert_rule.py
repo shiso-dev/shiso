@@ -13,6 +13,13 @@ class AlertRule(models.Model):
         WARNING = "warning"
         CRITICAL = "critical"
 
+    SEVERITY_LOOK = {
+        "info": ("info", "bell"),
+        "warning": ("warning", "warning"),
+        "critical": ("danger", "warning"),
+    }
+    status_look = {"severity": SEVERITY_LOOK, "default_severity": SEVERITY_LOOK}
+
     class Comparator(models.TextChoices):
         GT = "gt", "above"
         GE = "ge", "at or above"
@@ -26,6 +33,7 @@ class AlertRule(models.Model):
     # A catalogue key (`probe.state`, `host.uptime_s`, ...) or one `readings.py` derives.
     metric = models.CharField(max_length=60, default="")
     comparator = models.CharField(max_length=2, choices=Comparator.choices, default="gt")
+    unit = models.CharField(max_length=20, default="", blank=True)  # of the threshold: "%", "days"
     default_threshold = models.FloatField(default=0)
     threshold = models.FloatField(default=0)
     default_severity = models.CharField(max_length=10, choices=Severity.choices, default="warning")
@@ -41,6 +49,11 @@ class AlertRule(models.Model):
                 name="alertrule_counts_ge1",
             )
         ]
+
+    @property
+    def opens_when(self) -> str:
+        """In words, such as "above 85 %"."""
+        return f"{self.get_comparator_display()} {self.threshold:g} {self.unit}".rstrip()
 
     def __str__(self) -> str:
         return self.label or self.event_type

@@ -11,6 +11,26 @@ class Module(models.Model):
         TO_UNINSTALL = "to_uninstall"
         FAILED = "failed"
 
+    STATE_LABEL_LOOK = {
+        "Installed": ("success", "check"),
+        "Available": ("neutral", "clock"),
+        "To install": ("warning", "clock"),
+        "To uninstall": ("warning", "clock"),
+        "Failed": ("danger", "cross"),
+        "Not found": ("danger", "warning"),
+    }
+    status_look = {
+        "state_label": STATE_LABEL_LOOK,
+        "summary": STATE_LABEL_LOOK,  # the form's header draws the state beside the summary
+        "state": {
+            "installed": ("success", "check"),
+            "available": ("neutral", "clock"),
+            "to_install": ("warning", "clock"),
+            "to_uninstall": ("warning", "clock"),
+            "failed": ("danger", "cross"),
+        },
+    }
+
     name = models.CharField(max_length=100, unique=True)
     version = models.CharField(max_length=50)
     summary = models.CharField(max_length=500)

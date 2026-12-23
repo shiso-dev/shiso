@@ -1,16 +1,19 @@
 import { useId } from "react";
-import { fields, object, text, type FieldProps } from "./Fields";
+import { fields, object, Status, text, type FieldProps } from "./Fields";
 import styles from "./Views.module.css";
 
 /** The module's icon (when it has one), its summary and its state, beside the title: Odoo's module form. */
-function ModuleHeader({ record }: FieldProps) {
+function ModuleHeader({ record, node }: FieldProps) {
   const icon = text(record.icon_url);
   return (
     <div className={styles.moduleHeader}>
       {icon && <img src={icon} alt={`${text(record.name)} icon`} />}
       <span className={styles.sr}>{text(record.name)}</span>
       <span>{text(record.summary)}</span>
-      <span className={styles.chip}>{text(record.state_label)}</span>
+      <Status
+        value={record.state_label}
+        look={node.looks?.[text(record.state_label)]}
+      />
     </div>
   );
 }

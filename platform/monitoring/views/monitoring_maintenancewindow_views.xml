@@ -33,8 +33,9 @@
                  reference_id="project" display_field="project_name"/>
         </group>
         <group name="when" string="When">
-          <field name="starts_at" string="Starts"/>
-          <field name="ends_at" string="Ends"/>
+          <field name="starts_at" string="Starts" help="In your own time zone."/>
+          <field name="ends_at" string="Ends"
+                 help="Until then incidents are still recorded, only their messages are held back."/>
           <field name="reason" string="Reason"/>
         </group>
       </form>

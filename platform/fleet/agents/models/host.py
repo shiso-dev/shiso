@@ -7,9 +7,21 @@ from base.tracking import Trackable
 
 class Host(Trackable, models.Model):
     class State(models.TextChoices):
-        PENDING = "pending"
+        PENDING = "pending", "Waiting to enrol"
         ENROLLED = "enrolled"
         REVOKED = "revoked"
+
+    LOOK = {
+        "pending": ("neutral", "clock", "Waiting to enrol"),
+        "enrolled": ("success", "check", "Enrolled"),
+        "offline": ("danger", "cross", "Offline"),
+        "revoked": ("danger", "cross", "Revoked"),
+    }
+    status_look = {
+        "state": LOOK,
+        "card_status": LOOK,
+        "state_label": {word: (tone, icon) for tone, icon, word in LOOK.values()},
+    }
 
     name = models.CharField(max_length=140)
     machine_id = models.CharField(max_length=32, blank=True)  # recorded at enrolment (section 8)

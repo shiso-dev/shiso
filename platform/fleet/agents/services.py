@@ -47,6 +47,19 @@ def agent_status(agent: Agent) -> str:
     return "online" if is_live(agent.last_seen) else "stale"
 
 
+def host_status(host: Host) -> str:
+    """The one state a person is told: `Host.LOOK` has its word. An enrolled server whose agent
+    is not heard from is "offline"."""
+    if host.state != Host.State.ENROLLED:
+        return str(host.state)
+    live = any(a.revoked_at is None and is_live(a.last_seen) for a in host.agents.all())
+    return "enrolled" if live else "offline"
+
+
+def host_word(host: Host) -> str:
+    return Host.LOOK[host_status(host)][2]
+
+
 # --- administrator operations --------------------------------------------------------------------
 
 

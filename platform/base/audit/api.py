@@ -1,7 +1,7 @@
 """Settings > Audit log: administrators read audit events (decision 0170 point 8). Read only: there
 is no create, edit or delete route, and the runtime database role cannot change an event anyway."""
 
-import json
+from typing import Any
 
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
@@ -47,9 +47,9 @@ class AuditEventSerializer(AuditEventListSerializer):
         read_only_fields = fields
 
     @extend_schema_field(serializers.JSONField())
-    def get_detail(self, obj: AuditEvent) -> str:
+    def get_detail(self, obj: AuditEvent) -> Any:
         # Scrubbed again on read, so a row written before a key was kept stays safe to show.
-        return json.dumps(scrub_document(obj.detail), indent=2, sort_keys=True)
+        return scrub_document(obj.detail)
 
 
 def prepare_events(

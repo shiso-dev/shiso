@@ -549,22 +549,38 @@
        {
         "key": "process",
         "label": "Process",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "endpoint",
         "label": "Endpoint",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "business",
         "label": "Business check",
+        "look": {
+         "icon": "cross",
+         "label": "Off",
+         "tone": "neutral"
+        },
         "state": "off"
        }
       ],
       "probe_at": "<time>",
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Agent gone: no heartbeat",
       "values": []
      },
      "id": 1,
@@ -656,6 +672,11 @@
        },
        "state": "waiting_for_approval",
        "status": "Waiting for approval",
+       "status_look": {
+        "icon": "clock",
+        "label": "Waiting for approval",
+        "tone": "warning"
+       },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
        "summary": "Echo test on alpha-TAG-staging.",
        "targets": [
@@ -713,22 +734,38 @@
        {
         "key": "process",
         "label": "Process",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "endpoint",
         "label": "Endpoint",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "business",
         "label": "Business check",
+        "look": {
+         "icon": "cross",
+         "label": "Off",
+         "tone": "neutral"
+        },
         "state": "off"
        }
       ],
       "probe_at": "<time>",
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Agent gone: no heartbeat",
       "values": []
      },
      "id": 1,
@@ -831,6 +868,11 @@
        },
        "state": "waiting_for_approval",
        "status": "Waiting for approval",
+       "status_look": {
+        "icon": "clock",
+        "label": "Waiting for approval",
+        "tone": "warning"
+       },
        "status_url": "/api/v1/models/operations.operation/<uuid 2>",
        "summary": "Echo test on zzbravo-TAG-staging.",
        "targets": [
@@ -1012,6 +1054,7 @@
       "layers": [],
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Waiting to enrol",
       "values": []
      },
      "id": 1,
@@ -1040,7 +1083,7 @@
      "scanned": true,
      "sole_client": null,
      "state": "pending",
-     "state_label": "Pending"
+     "state_label": "Waiting to enrol"
     },
     "status": 200
    },
@@ -1097,6 +1140,7 @@
       "layers": [],
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Waiting to enrol",
       "values": []
      },
      "id": 1,
@@ -1125,7 +1169,7 @@
      "scanned": true,
      "sole_client": 1,
      "state": "pending",
-     "state_label": "Pending"
+     "state_label": "Waiting to enrol"
     },
     "status": 200
    },
@@ -1202,6 +1246,7 @@
         "layers": [],
         "sampled_at": "<time>",
         "status": "agent_gone",
+        "status_label": "Waiting to enrol",
         "values": []
        },
        "id": 1,
@@ -1230,7 +1275,7 @@
        "scanned": true,
        "sole_client": null,
        "state": "pending",
-       "state_label": "Pending"
+       "state_label": "Waiting to enrol"
       },
       {
        "actions": {
@@ -1284,6 +1329,7 @@
         "layers": [],
         "sampled_at": "<time>",
         "status": "agent_gone",
+        "status_label": "Waiting to enrol",
         "values": []
        },
        "id": 2,
@@ -1312,7 +1358,7 @@
        "scanned": true,
        "sole_client": 1,
        "state": "pending",
-       "state_label": "Pending"
+       "state_label": "Waiting to enrol"
       }
      ]
     },
@@ -1422,22 +1468,38 @@
        {
         "key": "process",
         "label": "Process",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "endpoint",
         "label": "Endpoint",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "business",
         "label": "Business check",
+        "look": {
+         "icon": "cross",
+         "label": "Off",
+         "tone": "neutral"
+        },
         "state": "off"
        }
       ],
       "probe_at": "<time>",
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Agent gone: no heartbeat",
       "values": []
      },
      "id": 1,
@@ -1519,6 +1581,11 @@
        },
        "state": "waiting_for_approval",
        "status": "Waiting for approval",
+       "status_look": {
+        "icon": "clock",
+        "label": "Waiting for approval",
+        "tone": "warning"
+       },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
        "summary": "Echo test on alpha-TAG-staging.",
        "targets": [
@@ -1713,22 +1780,38 @@
        {
         "key": "process",
         "label": "Process",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "endpoint",
         "label": "Endpoint",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "business",
         "label": "Business check",
+        "look": {
+         "icon": "cross",
+         "label": "Off",
+         "tone": "neutral"
+        },
         "state": "off"
        }
       ],
       "probe_at": "<time>",
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Agent gone: no heartbeat",
       "values": []
      },
      "id": 1,
@@ -1810,6 +1893,11 @@
        },
        "state": "waiting_for_approval",
        "status": "Waiting for approval",
+       "status_look": {
+        "icon": "clock",
+        "label": "Waiting for approval",
+        "tone": "warning"
+       },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
        "summary": "Echo test on alpha-TAG-staging.",
        "targets": [
@@ -2060,22 +2148,38 @@
        {
         "key": "process",
         "label": "Process",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "endpoint",
         "label": "Endpoint",
+        "look": {
+         "icon": "unknown",
+         "label": "Unknown",
+         "tone": "neutral"
+        },
         "state": "unknown"
        },
        {
         "key": "business",
         "label": "Business check",
+        "look": {
+         "icon": "cross",
+         "label": "Off",
+         "tone": "neutral"
+        },
         "state": "off"
        }
       ],
       "probe_at": "<time>",
       "sampled_at": "<time>",
       "status": "agent_gone",
+      "status_label": "Agent gone: no heartbeat",
       "values": []
      },
      "id": 1,
@@ -2157,6 +2261,11 @@
        },
        "state": "waiting_for_approval",
        "status": "Waiting for approval",
+       "status_look": {
+        "icon": "clock",
+        "label": "Waiting for approval",
+        "tone": "warning"
+       },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
        "summary": "Echo test on alpha-TAG-staging.",
        "targets": [

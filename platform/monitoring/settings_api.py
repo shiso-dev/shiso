@@ -483,8 +483,8 @@ DELIVERY_API = ModelAPI(
     ordering=("-id",),
     ordering_fields=("id", "state", "created_at"),
     filter_params={"channel": "channel_id"},
-    filter_text={"state": "state"},
-    search_fields=("incident__subject", "channel__name", "message_kind", "last_error"),
+    filter_text={"state": "state", "message_kind": "message_kind"},
+    search_fields=("incident__subject", "channel__name", "last_error"),
 )
 ChannelViewSet = model_viewset(CHANNEL_API, perform_destroy=audited_delete_channel)
 AlertRecipientViewSet = model_viewset(ALERT_RECIPIENT_API, perform_destroy=audited_delete_recipient)

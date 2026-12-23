@@ -19,7 +19,7 @@
         <field name="version" string="Version"/>
         <field name="author" string="Author" weight="2"/>
         <field name="origin" string="Origin" ordering="is_core"/>
-        <field name="state_label" string="State" ordering="state"/>
+        <field name="state_label" string="State" ordering="state" widget="status"/>
       </list>
     </field>
   </record>

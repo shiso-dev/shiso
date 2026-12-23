@@ -129,6 +129,7 @@ def _affected(inventory: AuthorityContext, selected: list[Resource]) -> list[dic
             "host_name": r.host.name if inventory.holds(DISCOVER_HOSTS, "all") else None,
             "isolation": r.derived.get("isolation", "unknown"),
             "isolation_label": workspace.isolation_label(r),
+            "isolation_look": workspace.isolation_look(r),
             "members": [targets[m["environment"]] for m in derived[r.pk].get("members", [])],
         }
         for r in found

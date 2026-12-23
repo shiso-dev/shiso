@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { readJSON } from "../../api/client";
 import type { ListPage } from "../../lib/view-types";
+import type { Look } from "../../lib/view-types";
 import { fields, Status, text, Time, type FieldProps } from "./Fields";
 import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
@@ -50,7 +51,7 @@ function RecentOperations({ node, record }: FieldProps) {
         <ul className={styles.stepList}>
           {rows.map((row) => (
             <li key={String(row.id)}>
-              <Status value={row.status} />{" "}
+              <Status value={row.status} look={row.status_look as Look} />{" "}
               <RecordLink
                 to={`/operations/${text(row.id)}`}
                 label={text(row.summary)}

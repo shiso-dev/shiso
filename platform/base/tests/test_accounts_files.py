@@ -81,6 +81,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Be told when an environment or server in scope has an incident.",
             )
             children.insert(keys.index("view_logs") + 1, alerts)
+    expected["accounts.User"]["list"]["items"] = "people"  # the word of the empty list
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

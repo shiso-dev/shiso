@@ -42,7 +42,7 @@ def test_repeated_identical_request_returns_the_same_operation(world):
     assert set(data) == {
         "id", "state", "action_type", "action_version", "targets", "plan_revision",
         "status_url", "actions",
-        "created_at", "updated_at", "requester", "title", "summary", "status",
+        "created_at", "updated_at", "requester", "title", "summary", "status", "status_look",
     }  # fmt: skip
 
     second = post(api, payload)

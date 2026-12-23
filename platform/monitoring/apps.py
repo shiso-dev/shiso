@@ -12,6 +12,7 @@ class MonitoringConfig(AppConfig):
             alert_api,
             channels,
             delivery,
+            heartbeat,
             incident_api,
             permission_keys,
             settings_api,
@@ -21,4 +22,5 @@ class MonitoringConfig(AppConfig):
         configuration.register_check(
             "monitoring.delivery_retry_minutes", delivery.check_retry_minutes
         )
+        configuration.register_check("monitoring.heartbeat_channel", heartbeat.check_channel)
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))

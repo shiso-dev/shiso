@@ -62,13 +62,16 @@
             <field name="steps" readonly="1" string="Steps" widget="timeline"/>
           </page>
           <page name="plan" string="Plan">
-            <field name="latest_plan" readonly="1" string="Latest plan" widget="json"/>
+            <!-- the digest and the ids are on Technical details -->
+            <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows"
+                   hide="digest,id"/>
           </page>
           <page name="approvals_tab" string="Approvals">
             <field name="approvals" readonly="1" string="Approvals" widget="timeline"/>
           </page>
           <page name="technical" string="Technical details">
-            <field name="result" readonly="1" string="Result" widget="json"/>
+            <field name="plan_identifiers" readonly="1" string="Plan identifiers" widget="detail_rows"/>
+            <field name="result" readonly="1" string="Result" widget="detail_rows"/>
           </page>
         </notebook>
       </form>

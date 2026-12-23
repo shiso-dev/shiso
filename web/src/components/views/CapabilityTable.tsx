@@ -1,4 +1,4 @@
-import { fields, object, text } from "./Fields";
+import { fields, object, Status, text } from "./Fields";
 import styles from "./Views.module.css";
 
 const word = (value: string) =>
@@ -29,7 +29,10 @@ fields.add("capabilities", ({ value, node }) => (
             </td>
             <td>
               <span className={styles.cell}>
-                {word(text(object(item).state))}
+                <Status
+                  value={word(text(object(item).state))}
+                  look={node.looks?.[text(object(item).state)]}
+                />
               </span>
             </td>
             <td>

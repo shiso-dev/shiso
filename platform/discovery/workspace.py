@@ -6,6 +6,7 @@ from typing import Any
 from django.db.models import Q, QuerySet
 
 from base.tenancy.models import Environment
+from base.view_engine.looks import look
 from discovery.capabilities import effective_value
 from discovery.models import Relation, Resource
 from discovery.read_serializers import resource_status
@@ -30,6 +31,7 @@ ISOLATION_LABELS: dict[tuple[str, str], str] = {
     (K.POSTGRES_SERVER, "same_project_not_approved"): "Same project and host, not approved",
 }
 NOT_KNOWN = "Not known yet"
+ISOLATION_LOOK = Resource.status_look["isolation_label"]
 
 
 def workspace_group(resource: Resource) -> str:
@@ -54,6 +56,11 @@ def isolation_label(resource: Resource) -> str | None:
     if resource.kind not in (K.RUNTIME, K.POSTGRES_SERVER):
         return None
     return ISOLATION_LABELS.get((resource.kind, resource.derived.get("isolation")), NOT_KNOWN)
+
+
+def isolation_look(resource: Resource) -> dict[str, str] | None:
+    label = isolation_label(resource)
+    return None if label is None else look("discovery.Resource", "isolation_label", label)
 
 
 def environment_targets(ids: Iterable[int]) -> dict[int, dict[str, Any]]:

@@ -81,7 +81,7 @@ function Shared({ item }: { item: Affected }) {
         {item.host_name ? ` on ${item.host_name}` : ""}
       </span>
       <div>
-        <Status value={item.isolation_label} />
+        <Status value={item.isolation_label} look={item.isolation_look} />
         {item.members.length > 1 && (
           <span className={styles.muted}>
             {" "}

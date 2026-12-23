@@ -232,9 +232,15 @@ export default function ComponentsPage() {
       <section>
         <h2>Status</h2>
         <div className={`${views.card} ${styles.row}`}>
-          <Status value="Own Odoo service" />
-          <Status value="Not known yet" />
-          <Status value="Needs separation" />
+          <Status
+            value="Own Odoo service"
+            look={{ label: "Own Odoo service", tone: "success", icon: "check" }}
+          />
+          <Status value="Not known yet" look={undefined} />
+          <Status
+            value="Needs separation"
+            look={{ label: "Needs separation", tone: "danger", icon: "cross" }}
+          />
         </div>
       </section>
       <section>

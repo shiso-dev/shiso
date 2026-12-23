@@ -24,7 +24,10 @@ def plain(value: Any) -> Any:
             **{
                 f.name: plain(getattr(value, f.name))
                 for f in dataclasses.fields(value)
+                # nor are the labels and looks the model gives, or an attribute left unset
                 if f.name != "source"
+                and (f.name not in ("labels", "looks") or type(value).__name__ == "GroupBy")
+                and (f.name not in ("items", "hide") or getattr(value, f.name))
             },
         }
     if isinstance(value, type):

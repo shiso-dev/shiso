@@ -31,6 +31,19 @@ class Operation(models.Model):
         REJECTED = "rejected"
         NEEDS_ATTENTION = "needs_attention", "Needs attention"
 
+    status_look = {  # of the words of `status_choices`
+        "status": {
+            "Queued": ("neutral", "clock"),
+            "Running": ("info", "running"),
+            "Waiting for approval": ("warning", "clock"),
+            "Needs attention": ("warning", "warning"),
+            "Failed": ("danger", "cross"),
+            "Cancelled": ("neutral", "cross"),
+            "Rejected": ("danger", "cross"),
+            "Succeeded": ("success", "check"),
+        }
+    }
+
     # The id later names the Temporal workflow: operation:<installation-id>:<operation-id>.
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # A human or a service account; PROTECT keeps the history attributable.

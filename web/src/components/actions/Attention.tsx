@@ -16,30 +16,18 @@ import { RequestState } from "../views/RequestState";
 import { useState } from "react";
 import type { ListPage } from "../../lib/view-types";
 import styles from "../views/Views.module.css";
-import { fields, FieldValue, Status, type FieldProps } from "../views/Fields";
+import { fields, Status, type FieldProps } from "../views/Fields";
 
 function AttentionState({ record }: FieldProps) {
-  const kind = String(record.kind);
-  const freshness = (
-    {
-      offline_host: "offline",
-      stale_environment: "stale",
-      unknown_environment: "unknown",
-    } as Record<string, string>
-  )[kind];
-  return freshness ? (
-    <FieldValue
-      node={{
-        type: "field",
-        key: "observed",
-        field: "observation",
-        widget: "observed",
-        label: "State",
+  return (
+    <Status
+      value={record.status}
+      look={{
+        label: String(record.status),
+        tone: String(record.tone),
+        icon: String(record.icon),
       }}
-      record={{ ...record, observation: { freshness } }}
     />
-  ) : (
-    <Status value={String(record.status ?? "Needs attention")} />
   );
 }
 fields.add("attention_state", AttentionState);
@@ -127,6 +115,7 @@ export default function Attention() {
               type: "list",
               key: "attention",
               label: "Attention",
+              items: "items needing attention",
               children: [
                 {
                   type: "field",

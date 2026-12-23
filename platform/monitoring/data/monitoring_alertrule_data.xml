@@ -97,6 +97,7 @@
       <field name="label">Disk almost full</field>
       <field name="metric">host.disk_used_percent</field>
       <field name="comparator">gt</field>
+      <field name="unit">%</field>
       <field name="default_threshold">85</field>
       <field name="default_severity">warning</field>
       <field name="failed_samples">3</field>
@@ -117,6 +118,7 @@
       <field name="label">Database size over the limit</field>
       <field name="metric">platform.database_limit_percent</field>
       <field name="comparator">gt</field>
+      <field name="unit">%</field>
       <field name="default_threshold">100</field>
       <field name="default_severity">warning</field>
       <field name="failed_samples">3</field>
@@ -157,6 +159,7 @@
       <field name="label">Job not run in time</field>
       <field name="metric">schedule.missed_runs</field>
       <field name="comparator">gt</field>
+      <field name="unit">missed runs</field>
       <field name="default_threshold">3</field>
       <field name="default_severity">warning</field>
       <field name="failed_samples">1</field>  <!-- the metric already counts missed runs in a row (Q-M06-3-a) -->
@@ -177,6 +180,7 @@
       <field name="label">Disk filling up</field>
       <field name="metric">host.disk_full_days</field>
       <field name="comparator">lt</field>
+      <field name="unit">days</field>
       <field name="default_threshold">7</field>
       <field name="default_severity">warning</field>
       <field name="failed_samples">3</field>

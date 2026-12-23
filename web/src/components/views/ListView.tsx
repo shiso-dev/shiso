@@ -491,13 +491,7 @@ export function ListView({
             )}
           </TableHeader>
           <TableBody
-            renderEmptyState={() => (
-              <EmptyState match={filtered}>
-                {filtered
-                  ? `No ${node.label.toLowerCase()} match these filters.`
-                  : `No ${node.label.toLowerCase()} yet.`}
-              </EmptyState>
-            )}
+            renderEmptyState={() => <EmptyState match={filtered} list={node} />}
           >
             {rowElements}
           </TableBody>

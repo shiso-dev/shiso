@@ -53,6 +53,9 @@ class ScopedProjectField(serializers.PrimaryKeyRelatedField[Project]):
 
 
 class AlertRuleSerializer(ActionSerializer[AlertRule]):
+    comparator_label = serializers.CharField(source="get_comparator_display", read_only=True)
+    opens_when = serializers.CharField(read_only=True)
+
     def get_actions(self, obj: AlertRule) -> dict[str, dict[str, Any]]:
         return actions(edit=ALERT_RULE_API.edit(self.authority, obj))
 
@@ -72,8 +75,9 @@ class AlertRuleSerializer(ActionSerializer[AlertRule]):
     class Meta:
         model = AlertRule
         fields = [
-            "id", "event_type", "label", "metric", "comparator", "threshold", "default_threshold",
-            "severity", "default_severity", "failed_samples", "good_samples", "holdable", "actions",
+            "id", "event_type", "label", "metric", "comparator", "comparator_label",
+            "threshold", "unit", "opens_when", "default_threshold", "severity", "default_severity",
+            "failed_samples", "good_samples", "holdable", "actions",
         ]  # fmt: skip
         read_only_fields = [f for f in fields if f not in ("threshold", "severity")]
 

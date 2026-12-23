@@ -143,7 +143,7 @@ export function FieldInput({
           <input
             {...props}
             placeholder={placeholder}
-            type={spec.type}
+            type={spec.type === "datetime" ? "datetime-local" : spec.type}
             // a record form is never a login: browsers must not fill saved logins into it
             autoComplete={spec.type === "password" ? "new-password" : "off"}
             value={

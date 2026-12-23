@@ -21,6 +21,15 @@ class User(Trackable, AbstractUser):
     # A data file may name a person (the system actor, decision 0170): matched by username.
     natural_key_fields = ("username",)
 
+    status_look = {  # the words of the person's `status`
+        "status": {
+            "Active": ("success", "check"),
+            "Inactive": ("neutral", "cross"),
+            "Invited": ("warning", "clock"),
+            "Not invited": ("neutral", "clock"),
+        }
+    }
+
     class Meta(AbstractUser.Meta):
         constraints = [
             models.CheckConstraint(

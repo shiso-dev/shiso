@@ -21,6 +21,7 @@ from discovery.models import Resource
 from discovery.observation import environment_resources, observation, sampled_for
 from fleet.agents import services as agent_services
 from fleet.agents.api import HostViewSet
+from fleet.agents.models import Host
 from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import OperationTarget
@@ -57,6 +58,22 @@ STATUS = {
     "needs_separation": "Needs separation",
     "same_project_not_approved": "Same project and host, not approved",
     "open_incident": "Open incident",
+}
+
+# The look of each kind's word, as (tone, icon).
+LOOKS = {
+    "waiting_for_approval": ("warning", "clock"),
+    "failed_operation": ("danger", "cross"),
+    "operation_needs_attention": ("warning", "warning"),
+    "rejected_operation": ("danger", "cross"),
+    "offline_host": ("danger", "cross"),
+    "stale_environment": ("warning", "clock"),
+    "unknown_environment": ("neutral", "unknown"),
+    "open_proposal": ("info", "bell"),
+    "unassigned_database": ("neutral", "clock"),
+    "needs_separation": ("danger", "cross"),
+    "same_project_not_approved": ("warning", "warning"),
+    "open_incident": ("danger", "warning"),
 }
 
 _URGENT = {
@@ -161,7 +178,11 @@ def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
             or agent_services.agent_status(agent) != "online"
         ):
             raised = agent.last_seen if agent and agent.last_seen else host.created_at
-            items.append(_item("offline_host", host, host.name, raised, f"/hosts/{host.pk}", set()))
+            item = _item("offline_host", host, host.name, raised, f"/hosts/{host.pk}", set())
+            state = agent_services.host_status(host)
+            # listed for its agent even when another agent of it answers: then it reads offline
+            tone, icon, word = Host.LOOK["offline" if state == "enrolled" else state]
+            items.append({**item, "status": word, "look": (tone, icon)})
     return items
 
 
@@ -294,16 +315,29 @@ def resource_route(ctx: Any, resource: Any) -> str:
     return route or f"/resources/{resource.pk}"
 
 
+def _word(row: dict[str, Any]) -> str:
+    """A server says its own state; every other kind has one word."""
+    return str(row.get("status", STATUS[row["kind"]]))
+
+
 class AttentionSerializer(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=KINDS)
     id = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
     status = serializers.SerializerMethodField()
+    tone = serializers.SerializerMethodField()
+    icon = serializers.SerializerMethodField()
     raised_at = serializers.DateTimeField()
     route = serializers.CharField()
 
     def get_status(self, row: dict[str, Any]) -> str:
-        return STATUS[row["kind"]]
+        return _word(row)
+
+    def get_tone(self, row: dict[str, Any]) -> str:
+        return str(row.get("look", LOOKS[row["kind"]])[0])
+
+    def get_icon(self, row: dict[str, Any]) -> str:
+        return str(row.get("look", LOOKS[row["kind"]])[1])
 
 
 class AttentionPagination(ListPagination):
@@ -385,7 +419,7 @@ class AttentionView(APIView):
             rows = [
                 row
                 for row in rows
-                if needle in row["label"].lower() or needle in STATUS[row["kind"]].lower()
+                if needle in row["label"].lower() or needle in _word(row).lower()
             ]
         paginator = AttentionPagination()
         page = paginator.paginate_queryset(rows, request, self)

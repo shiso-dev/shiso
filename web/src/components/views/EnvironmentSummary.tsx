@@ -1,3 +1,4 @@
+import type { Look } from "../../lib/view-types";
 import { RecordLink } from "./RecordLink";
 import { fields, object, Status, text, type FieldProps } from "./Fields";
 import styles from "./Views.module.css";
@@ -68,7 +69,10 @@ function EnvironmentSummary({ value }: FieldProps) {
               to={`/operations/${text(operation.id)}`}
               label={text(operation.summary)}
             />{" "}
-            <Status value={operation.status} />
+            <Status
+              value={operation.status}
+              look={operation.status_look as Look | undefined}
+            />
           </>
         ) : (
           "No operations yet"

@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { registry } from "../../lib/registry";
-import type { RecordData, ViewNode } from "../../lib/view-types";
+import type { Look, RecordData, ViewNode } from "../../lib/view-types";
 import { KIND_ICONS, STAGE_ICONS } from "../../lib/icon-names";
 import { Icon } from "./Icon";
 import layout from "./MobileRows.module.css";
@@ -41,18 +41,20 @@ export function text(value: unknown): string {
 export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
   const date = new Date(text(value));
   if (!Number.isFinite(date.getTime())) return <span>Not checked yet</span>;
-  const minutes = Math.max(
-    0,
-    Math.floor((Date.now() - date.getTime()) / MS_PER_MINUTE),
-  );
+  const past = Date.now() - date.getTime();
+  // Round away the seconds since the value was made: "in 2 h", not "in 119 min".
+  const minutes =
+    past >= 0
+      ? Math.floor(past / MS_PER_MINUTE)
+      : Math.round(-past / MS_PER_MINUTE);
+  const span =
+    minutes < MINUTES_PER_HOUR
+      ? `${minutes} min`
+      : minutes < MINUTES_PER_DAY
+        ? `${Math.floor(minutes / MINUTES_PER_HOUR)} h`
+        : `${Math.floor(minutes / MINUTES_PER_DAY)} ${minutes < 2 * MINUTES_PER_DAY ? "day" : "days"}`;
   const age =
-    minutes < 1
-      ? "Just now"
-      : minutes < MINUTES_PER_HOUR
-        ? `${minutes} min ago`
-        : minutes < MINUTES_PER_DAY
-          ? `${Math.floor(minutes / MINUTES_PER_HOUR)} h ago`
-          : `${Math.floor(minutes / MINUTES_PER_DAY)} ${minutes < 2 * MINUTES_PER_DAY ? "day" : "days"} ago`;
+    minutes < 1 ? "Just now" : past < 0 ? `in ${span}` : `${span} ago`;
   const exact = date.toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -64,68 +66,36 @@ export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
     </time>
   );
 }
-const status: Record<string, [string, string]> = {
-  Succeeded: ["success", "check"],
-  Failed: ["danger", "cross"],
-  Rejected: ["danger", "cross"],
-  Running: ["info", "running"],
-  "Waiting for approval": ["warning", "clock"],
-  "Needs attention": ["warning", "warning"],
-  Queued: ["neutral", "clock"],
-  Pending: ["neutral", "clock"],
-  Enrolled: ["success", "check"],
-  Active: ["success", "check"],
-  Inactive: ["neutral", "cross"],
-  Invited: ["warning", "clock"],
-  "Not invited": ["neutral", "clock"],
-  Revoked: ["danger", "cross"],
-  Installed: ["success", "check"],
-  "To install": ["warning", "clock"],
-  "To uninstall": ["warning", "clock"],
-  Adopted: ["success", "check"],
-  Candidate: ["neutral", "clock"],
-  Gone: ["neutral", "cross"],
-  Cancelled: ["neutral", "cross"],
-  "Own Odoo service": ["success", "check"],
-  "Own PostgreSQL server": ["success", "check"],
-  "Needs separation": ["danger", "cross"],
-  "Same project and host, not approved": ["warning", "warning"],
-  "Not known yet": ["neutral", "unknown"],
-  OK: ["success", "check"],
-  Failing: ["danger", "cross"],
-  Unknown: ["neutral", "unknown"],
-  Off: ["neutral", "cross"],
-};
-export function Status({ value }: Pick<FieldProps, "value">) {
-  const word = text(value);
-  const [tone, icon] = status[word] ?? ["neutral", "unknown"];
+/** One status as the server describes it; a value without a look reads as itself, grey. */
+export function Status({
+  value,
+  look,
+}: {
+  value: unknown;
+  look: Look | null | undefined;
+}) {
   return (
-    <span className={styles.status} data-tone={tone}>
-      <Icon name={icon} />
-      {word}
+    <span className={styles.status} data-tone={look?.tone ?? "neutral"}>
+      <Icon name={look?.icon ?? "unknown"} />
+      {look?.label ?? text(value)}
     </span>
   );
 }
-function Observed({ value }: FieldProps) {
+function Observed({ value, node }: FieldProps) {
   const data = object(value);
-  const tones: Record<string, [string, string, string]> = {
-    fresh: ["Up to date", "success", "check"],
-    stale: ["Out of date", "warning", "clock"],
-    offline: ["Offline", "danger", "cross"],
-    unknown: ["Not checked yet", "neutral", "unknown"],
-  };
-  const [word, tone, icon] = tones[text(data.freshness)] ?? tones.unknown;
+  const freshness = text(data.freshness) || "unknown";
+  const look = node.looks?.[freshness];
   return (
-    <span className={styles.observed} data-tone={tone}>
-      <Icon name={icon} />
-      {word}
+    <span className={styles.observed} data-tone={look?.tone ?? "neutral"}>
+      <Icon name={look?.icon ?? "unknown"} />
+      {look?.label ?? freshness}
       {data.observed_at != null && (
         <span className={styles.muted}>
           {" "}
           · <Time value={data.observed_at} />
         </span>
       )}
-      {data.complete === false && data.freshness !== "unknown" && (
+      {data.complete === false && freshness !== "unknown" && (
         <span className={styles.muted}> · Incomplete check</span>
       )}
     </span>
@@ -196,9 +166,9 @@ function Reference({ value, node, record }: FieldProps) {
 function Person({ value }: FieldProps) {
   return <span>{text(object(value).display_name)}</span>;
 }
-function Timeline({ value, detail }: FieldProps) {
+function Timeline({ value, node, detail }: FieldProps) {
   if (!Array.isArray(value) || value.length === 0)
-    return <p className={styles.muted}>No events yet.</p>;
+    return <p className={styles.muted}>No {node.label.toLowerCase()} yet.</p>;
   return (
     <ol className={styles.timeline}>
       {value.map((item, index) => {
@@ -231,7 +201,9 @@ fields.add("text", ({ value }) => <span>{text(value)}</span>);
 fields.add("number", ({ value }) => (
   <span className={styles.number}>{text(value)}</span>
 ));
-fields.add("status", Status);
+fields.add("status", ({ value, node }) => (
+  <Status value={value} look={node.looks?.[text(value)]} />
+));
 fields.add("kind", ({ value, record }) => {
   const icon = (KIND_ICONS as Record<string, string>)[text(record.kind)];
   return (
@@ -248,8 +220,53 @@ fields.add("time", Time);
 fields.add("person", Person);
 fields.add("timeline", Timeline);
 fields.add("mono", ({ value }) => <code>{text(value)}</code>);
-fields.add("json", ({ value }) => (
-  <pre className={styles.json}>{JSON.stringify(value, null, 2)}</pre>
+/** An object as rows of a readable label and its value; nested ones are indented. */
+function Rows({ value, hide }: { value: unknown; hide: string[] }) {
+  if (Array.isArray(value))
+    return value.length === 0 ? (
+      "None"
+    ) : (
+      <ul className={styles.detailList}>
+        {value.map((item, index) => (
+          <li key={index}>
+            <Rows value={item} hide={hide} />
+          </li>
+        ))}
+      </ul>
+    );
+  if (value !== null && typeof value === "object") {
+    const rows = Object.entries(value).filter(([key]) => !hide.includes(key));
+    return rows.length === 0 ? (
+      "None"
+    ) : (
+      <dl className={styles.detailRows}>
+        {rows.map(([key, item]) => (
+          <div key={key}>
+            <dt>{readable(key)}</dt>
+            <dd>
+              <Rows value={item} hide={hide} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (value === null || value === "") return "None";
+  return /^\d{4}-\d\d-\d\dT/.test(String(value)) ? (
+    <Time value={value} />
+  ) : (
+    String(value)
+  );
+}
+export function readable(key: string) {
+  const words = key.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+fields.add("detail_rows", ({ value, node }) => (
+  <section aria-label={node.label}>
+    <Rows value={value} hide={node.hide?.split(",") ?? []} />
+  </section>
 ));
 fields.add("line_table", ({ value, node }) => (
   <div
@@ -270,6 +287,13 @@ fields.add("line_table", ({ value, node }) => (
         </tr>
       </thead>
       <tbody>
+        {Array.isArray(value) && value.length === 0 && (
+          <tr>
+            <td colSpan={node.columns?.length} className={styles.muted}>
+              No {node.label.toLowerCase()} yet.
+            </td>
+          </tr>
+        )}
         {Array.isArray(value) &&
           value.map((row, index) => (
             <tr key={index}>
@@ -315,7 +339,9 @@ export function FieldValue(props: Omit<FieldProps, "value">) {
   const value =
     (props.node.widget ?? "text") === "text"
       ? (props.node.input?.choices?.find((choice) => choice.value === stored)
-          ?.label ?? stored)
+          ?.label ??
+        props.node.labels?.[text(stored)] ??
+        stored)
       : stored;
   const Widget = fields.get(props.node.widget ?? "text");
   return Widget ? <Widget {...props} value={value} /> : null;

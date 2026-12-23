@@ -7,8 +7,8 @@
     <field name="arch" type="xml">
       <list name="alert_rules.list" string="Alert rules">
         <field name="label" string="Rule" ordering="event_type" weight="3"/>
-        <field name="severity" string="Severity"/>
-        <field name="threshold" string="Threshold" widget="number"/>
+        <field name="severity" string="Severity" widget="status"/>
+        <field name="opens_when" string="Opens when"/>
         <field name="failed_samples" string="Samples to open" widget="number" phone_priority="3"/>
         <field name="good_samples" string="Samples to recover" widget="number" phone_priority="3"/>
       </list>
@@ -29,15 +29,18 @@
           <field name="metric" readonly="1" string="Reads"/>
         </group>
         <group name="limits" string="When it opens">
-          <field name="threshold" string="Threshold" help="The value that makes a sample fail."/>
+          <field name="comparator_label" readonly="1" string="When the value is"/>
+          <field name="threshold" string="Threshold" help="A measurement beyond this value counts as failed."/>
+          <field name="unit" readonly="1" string="Unit" invisible="[('unit', '=', '')]"/>
           <field name="default_threshold" readonly="1" string="Shipped threshold"/>
-          <field name="severity" string="Severity"/>
-          <field name="default_severity" readonly="1" string="Shipped severity"/>
+          <field name="severity" string="Severity" widget="status"/>
+          <field name="default_severity" readonly="1" string="Shipped severity" widget="status"/>
         </group>
         <group name="samples" string="Samples in a row">
           <field name="failed_samples" readonly="1" string="To open"/>
           <field name="good_samples" readonly="1" string="To recover"/>
-          <field name="holdable" readonly="1" string="Held in a maintenance window"/>
+          <field name="holdable" readonly="1" string="Held in a maintenance window"
+                 help="Yes means no messages during a window; incidents about a whole server are always sent."/>
         </group>
       </form>
     </field>

@@ -1,30 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Status, text, Time } from "./Fields";
 import type { CollectionProps } from "./CollectionView";
+import type { Look } from "../../lib/view-types";
 import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import styles from "./Layouts.module.css";
 
-const words: Record<string, string> = {
-  fresh: "Up to date",
-  stale: "Out of date",
-  offline: "Offline",
-  unknown: "Not checked yet",
-  pending: "Waiting to enrol",
-  enrolled: "Enrolled",
-  revoked: "Revoked",
-};
-const icons: Record<string, string> = {
-  fresh: "check",
-  stale: "clock",
-  offline: "cross",
-  unknown: "unknown",
-  pending: "clock",
-  enrolled: "check",
-  revoked: "cross",
-};
 const COMPACT_OVER = 8;
-function statusIcons(statuses: string[]) {
+function statusIcons(statuses: string[], looks: Record<string, Look> = {}) {
   // More than COMPACT_OVER entries: one icon per distinct status with its count.
   const compact = statuses.length > COMPACT_OVER;
   const counts = new Map<string, number>();
@@ -33,19 +16,26 @@ function statusIcons(statuses: string[]) {
     ? [...counts]
     : statuses.map((s) => [s, null]);
   return entries.map(([status, count], index) => {
-    const word = words[status] ?? status;
+    const look = looks[status];
+    const word = look?.label ?? status;
     const label = count === null ? word : `${count} ${word.toLowerCase()}`;
     return (
-      <span key={index} className={styles.dotGroup} data-status={status}>
+      <span
+        key={index}
+        className={styles.dotGroup}
+        data-status={status}
+        data-tone={look?.tone ?? "neutral"}
+      >
         <span
           className={styles.statusIcon}
           role="img"
           aria-label={label}
           title={label}
         >
-          <Icon name={icons[status] ?? "unknown"} />
+          <Icon name={look?.icon ?? "unknown"} />
         </span>
-        {count !== null && <span aria-hidden="true">{count}</span>}
+        {/* a count never stands without its word */}
+        {count !== null && <span aria-hidden="true">{label}</span>}
         {/* a lone icon also shows its word, so colour is never the only cue */}
         {statuses.length === 1 && <span aria-hidden="true">{word}</span>}
       </span>
@@ -97,13 +87,11 @@ export default function CardView({
                 aria-label={card.status_label ?? "Status"}
               >
                 {Array.isArray(row[card.statuses]) ? (
-                  statusIcons(row[card.statuses] as string[])
+                  statusIcons(row[card.statuses] as string[], card.looks)
                 ) : (
                   <Status
-                    value={
-                      words[text(row[card.statuses])] ??
-                      text(row[card.statuses])
-                    }
+                    value={row[card.statuses]}
+                    look={card.looks?.[text(row[card.statuses])]}
                   />
                 )}
               </span>
@@ -127,9 +115,6 @@ export default function CardView({
       ))}
     </ul>
   ) : (
-    <EmptyState match={filtered}>
-      No {node.label.toLowerCase()}
-      {filtered ? " match these filters." : " yet."}
-    </EmptyState>
+    <EmptyState match={filtered} list={node} />
   );
 }

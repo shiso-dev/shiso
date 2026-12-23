@@ -5,13 +5,13 @@
     <field name="name">deliveries.list</field>
     <field name="model">monitoring.Delivery</field>
     <field name="arch" type="xml">
-      <list name="deliveries.list" string="Delivery log">
+      <list name="deliveries.list" string="Delivery log" items="messages">
         <field name="subject" string="Incident" weight="3" phone_priority="3"/>
-        <field name="created_at" string="Queued" widget="time" ordering="created_at"/>
+        <field name="created_at" string="When" widget="time" ordering="created_at"/>
         <field name="channel_name" string="Channel"/>
         <field name="recipient_name" string="To" weight="2"/>
         <field name="message_kind" string="Message" phone_priority="3"/>
-        <field name="state" string="State" ordering="state"/>
+        <field name="state" string="State" ordering="state" widget="status"/>
       </list>
     </field>
   </record>
@@ -22,12 +22,12 @@
     <field name="arch" type="xml">
       <form name="deliveries.form" string="Delivery" title="subject" activity="0">
         <group name="delivery" string="Delivery">
-          <field name="state" readonly="1" string="State"/>
+          <field name="state" readonly="1" string="State" widget="status"/>
           <field name="channel_name" readonly="1" string="Channel"/>
           <field name="recipient_name" readonly="1" string="To"/>
           <field name="message_kind" readonly="1" string="Message"/>
           <field name="attempts" readonly="1" string="Attempts"/>
-          <field name="created_at" readonly="1" string="Queued" widget="time"/>
+          <field name="created_at" readonly="1" string="When" widget="time"/>
           <field name="sent_at" readonly="1" string="Sent" widget="time" invisible="[('sent_at', '=', None)]"/>
           <field name="next_attempt_at" readonly="1" string="Next attempt" widget="time"
                  invisible="[('next_attempt_at', '=', None)]"/>
@@ -44,14 +44,17 @@
       <search name="deliveries.filters">
         <field name="incident__subject"/>
         <field name="channel__name"/>
-        <field name="message_kind"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="channel" string="Channel" context="{'group_by': 'channel'}"
                 label_field="channel_name"/>
+        <filter name="message_kind" string="Message" context="{'group_by': 'message_kind'}"/>
         <filter name="queued" string="Queued" domain="[('state', '=', 'queued')]"/>
         <filter name="sent" string="Sent" domain="[('state', '=', 'sent')]"/>
         <filter name="failed" string="Failed" domain="[('state', 'in', ['failed', 'gave_up'])]"/>
         <filter name="skipped" string="Skipped" domain="[('state', '=', 'skipped')]"/>
+        <filter name="opened" string="Opened" domain="[('message_kind', '=', 'opened')]"/>
+        <filter name="reminder" string="Reminder" domain="[('message_kind', '=', 'reminder')]"/>
+        <filter name="recovered" string="Recovered" domain="[('message_kind', '=', 'recovered')]"/>
       </search>
     </field>
   </record>

@@ -864,8 +864,28 @@
   color: var(--text-muted);
   font-size: var(--text-13);
 }
+.detailRows > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+}
+.detailRows dt {
+  color: var(--text-muted);
+  min-inline-size: 12rem;
+}
+.detailRows dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.detailRows .detailRows,
+.detailList {
+  padding-inline-start: var(--space-4);
+}
 .status,
 .observed {
+  vertical-align: middle;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -904,6 +924,8 @@
   background: var(--status-info-bg);
 }
 .chip {
+  /* an inline flex box takes its baseline from the icon, which lifts the badge above the text */
+  vertical-align: middle;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -1228,14 +1250,6 @@
   block-size: var(--space-half);
   border-radius: var(--space-half);
   background: var(--accent);
-}
-.json {
-  margin: 0;
-  max-inline-size: 100%;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: var(--text-13)/var(--line-height) var(--font-mono);
 }
 .timeline {
   list-style: none;

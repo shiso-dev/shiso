@@ -44,9 +44,8 @@ def cell(node: dict[str, Any], record: dict[str, Any]) -> str:
         # The serializer's name rule has already withheld names the caller cannot open.
         return ", ".join(str(item.get("name", item.get("type", ""))) for item in value)
     if widget == "observed" and isinstance(value, dict):
-        word = {"fresh": "Up to date", "stale": "Out of date", "offline": "Offline"}.get(
-            str(value.get("freshness", "")), "Not checked yet"
-        )
+        freshness = str(value.get("freshness", ""))
+        word = str(node.get("looks", {}).get(freshness, {}).get("label", "Not checked yet"))
         return word + (f" · {value['observed_at']}" if value.get("observed_at") else "")
     # Time values are already ISO 8601 from the serializer. Never dump objects as JSON.
     return str(value) if isinstance(value, (str, int, float, bool)) else ""

@@ -7,8 +7,8 @@
     <field name="arch" type="xml">
       <list name="monitoring.incident.list" string="Incidents">
         <field name="subject" string="Incident" weight="3"/>
-        <field name="severity" string="Severity" ordering="severity"/>
-        <field name="state" string="State" ordering="state"/>
+        <field name="severity" string="Severity" widget="status" ordering="severity"/>
+        <field name="state" string="State" widget="status" ordering="state"/>
         <field name="count" string="Times seen" ordering="count" phone_priority="3"/>
         <field name="last_seen_at" string="Last seen" widget="time" ordering="last_seen_at"/>
         <field name="client_name" string="Client" phone_priority="2"/>
@@ -25,8 +25,8 @@
           <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
         </header>
         <group name="details" string="Incident">
-          <field name="state" readonly="1" string="State"/>
-          <field name="severity" readonly="1" string="Severity"/>
+          <field name="state" readonly="1" string="State" widget="status"/>
+          <field name="severity" readonly="1" string="Severity" widget="status"/>
           <field name="event_label" readonly="1" string="Kind"/>
           <field name="count" readonly="1" string="Times seen"/>
           <field name="opened_at" readonly="1" string="Opened" widget="time"/>

@@ -1,4 +1,5 @@
 /** The shapes and rules of the guided adoption dialog (decision 0127). */
+import type { Look } from "./view-types";
 
 export interface Related {
   id: number;
@@ -14,6 +15,7 @@ export interface Affected {
   host_name: string | null;
   isolation: string;
   isolation_label: string | null;
+  isolation_look: Look | null;
   members: { id: number; name: string; project: number }[];
 }
 export interface Plan {

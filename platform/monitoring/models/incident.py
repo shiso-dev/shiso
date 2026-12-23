@@ -19,6 +19,15 @@ class Incident(Trackable, models.Model):
         ACKNOWLEDGED = "acknowledged"
         RECOVERED = "recovered"
 
+    status_look = {
+        "severity": AlertRule.SEVERITY_LOOK,
+        "state": {
+            "open": ("danger", "warning"),
+            "acknowledged": ("warning", "clock"),
+            "recovered": ("success", "check"),
+        },
+    }
+
     rule = models.ForeignKey(AlertRule, on_delete=models.PROTECT, related_name="+")
     environment = models.ForeignKey(
         Environment, null=True, blank=True, on_delete=models.CASCADE, related_name="+"

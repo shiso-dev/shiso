@@ -9,27 +9,13 @@ import {
   Time,
   type FieldProps,
 } from "../../components/views/Fields";
+import type { Look } from "../../lib/view-types";
 import styles from "./HealthPanel.module.css";
 
 // The chart loads when a Health tab opens, not with the first screen (decision 0150).
 const SeriesChart = lazy(() => import("../../components/ui/SeriesChart"));
 
 const RANGES = ["6h", "24h", "7d", "90d"] as const;
-const STATUS_WORDS: Record<string, string> = {
-  healthy: "Healthy",
-  service_stopped: "Service stopped",
-  odoo_hung: "Odoo hung: running, but not answering",
-  business_failed: "Business check failed",
-  agent_gone: "Agent gone: no heartbeat",
-  unknown: "Not known yet",
-};
-const LAYER_WORDS: Record<string, string> = {
-  ok: "OK",
-  failed: "Failing",
-  unknown: "Unknown",
-  off: "Off",
-};
-
 function array(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(object) : [];
 }
@@ -76,9 +62,7 @@ function HealthPanel({ value }: FieldProps) {
   const charts = array(health.charts);
   return (
     <div className={styles.panel}>
-      <p className={styles.headline}>
-        {STATUS_WORDS[text(health.status)] ?? "Not known yet"}
-      </p>
+      <p className={styles.headline}>{text(health.status_label)}</p>
       <dl className={styles.facts}>
         <dt>Agent</dt>
         <dd>
@@ -94,7 +78,7 @@ function HealthPanel({ value }: FieldProps) {
           <div key={text(layer.key)} className={styles.row}>
             <dt>{text(layer.label)}</dt>
             <dd>
-              <Status value={LAYER_WORDS[text(layer.state)] ?? ""} />
+              <Status value={layer.state} look={layer.look as Look} />
             </dd>
           </div>
         ))}

@@ -32,6 +32,7 @@ interface Props {
   recordField?: string;
   columnControl?: React.ReactNode;
   selection?: Selection;
+  filtered: boolean;
 }
 
 function Group({
@@ -172,9 +173,7 @@ export default function GroupedList({ page, ...props }: Props) {
         </p>
       )}
       {page.groups.length === 0 && (
-        <EmptyState match>
-          No {props.node.label.toLowerCase()} match these filters.
-        </EmptyState>
+        <EmptyState match={props.filtered} list={props.node} />
       )}
       {page.groups.map((group) => (
         <Group

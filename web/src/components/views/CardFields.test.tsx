@@ -45,7 +45,13 @@ it("shows the title, the secondary line and the time of a card", () => {
 it("shows a single status value of a record (a text, not a list) with its word", () => {
   show(
     { summary: "Update", status: "enrolled" },
-    { title: "summary", statuses: "status" },
+    {
+      title: "summary",
+      statuses: "status",
+      looks: {
+        enrolled: { label: "Enrolled", tone: "success", icon: "check" },
+      },
+    },
   );
   expect(screen.getByText("Enrolled")).toBeTruthy();
 });

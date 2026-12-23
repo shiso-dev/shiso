@@ -66,7 +66,7 @@ class HostSerializer(ActionSerializer[Host]):
     last_heartbeat = serializers.SerializerMethodField()
     agent_version = serializers.SerializerMethodField()
     card_status = serializers.SerializerMethodField()
-    state_label = serializers.CharField(source="get_state_display", read_only=True)
+    state_label = serializers.SerializerMethodField()
     place = serializers.SerializerMethodField()
 
     def get_actions(self, obj: Host) -> dict[str, dict[str, Any]]:
@@ -132,7 +132,10 @@ class HostSerializer(ActionSerializer[Host]):
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_card_status(self, host: Host) -> list[str]:
-        return [host.state]
+        return [services.host_status(host)]
+
+    def get_state_label(self, host: Host) -> str:
+        return services.host_word(host)
 
 
 class HostCreateSerializer(serializers.Serializer[Any]):

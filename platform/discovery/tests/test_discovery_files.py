@@ -99,8 +99,34 @@ def test_the_declarations_equal_the_snapshot_after_the_rename_map():
         expected[model]["actions"] = by_action_key(expected[model]["actions"])
         taken[model]["actions"] = by_action_key(taken[model]["actions"])
     expected["tenancy.Environment"]["actions"] = []
+    state_as_status(expected)
     assert dump(taken) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"
+
+
+def state_as_status(node: Any) -> None:
+    """A resource's state is a badge now; the snapshot drew it as text. A server not yet
+    enrolled is worded as the card words it."""
+    if isinstance(node, dict):
+        if node.get("field") == "state_label":
+            node["widget"] = "status"
+        if "pending" in (node.get("value"), node.get("key")) and node.get("label") == "Pending":
+            node["label"] = "Waiting to enrol"
+    for value in (
+        node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+    ):
+        state_as_status(value)
+
+
+def without_model_words(node: Any) -> Any:
+    """The labels and looks the model gives a field or a card are not part of the screen's
+    declaration (a group-by's labels are, and stay)."""
+    if isinstance(node, list):
+        return [without_model_words(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    given = {"labels", "looks"} if node.get("type") == "field" or "statuses" in node else set()
+    return {k: without_model_words(v) for k, v in node.items() if k not in given}
 
 
 def load_plain(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -128,6 +154,8 @@ def test_every_person_is_sent_the_same_screens_after_the_rename_map(world):  # n
         for answer in models.values():
             if "actions" in answer:
                 answer["actions"] = by_action_key(answer["actions"])
+    state_as_status(expected)
+    taken = without_model_words(taken)
     # `weight="2"` is 2.0 in XML and 2 in Python: the same number on the wire.
     assert dump(same_kinds(whole_numbers(taken))) == dump(same_kinds(whole_numbers(expected)))
 

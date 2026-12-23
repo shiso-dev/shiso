@@ -12,7 +12,7 @@ from monitoring.channels import contract
 from monitoring.models import AlertRecipient, Channel, Delivery, Incident
 
 log = logging.getLogger(__name__)
-KINDS = ("opened", "reminder", "recovered")
+KINDS = Delivery.MessageKind.values
 
 
 def send(recipient: User, incident: Incident, kind: str) -> None:

@@ -53,6 +53,8 @@ def input_schema(
         data["type"] = "checkbox"
     elif isinstance(field, (serializers.IntegerField, serializers.FloatField)):
         data["type"] = "number"
+    elif isinstance(field, serializers.DateTimeField):
+        data["type"] = "datetime"
     data.update(constraints(field))
     return data
 

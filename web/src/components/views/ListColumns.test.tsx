@@ -44,6 +44,13 @@ it.each([
               field: "value",
               label: "Details",
               widget,
+              looks: {
+                unknown: {
+                  label: "Not checked yet",
+                  tone: "neutral",
+                  icon: "unknown",
+                },
+              },
             },
           ],
         },

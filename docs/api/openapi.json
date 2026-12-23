@@ -5156,6 +5156,14 @@
                         "description": "Comma-separated server-declared filter keys (AND)."
                     },
                     {
+                        "name": "message_kind",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "name": "ordering",
                         "required": false,
                         "in": "query",
@@ -8991,9 +8999,21 @@
                         ],
                         "readOnly": true
                     },
+                    "comparator_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "threshold": {
                         "type": "number",
                         "format": "double"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "opens_when": {
+                        "type": "string",
+                        "readOnly": true
                     },
                     "default_threshold": {
                         "type": "number",
@@ -9069,6 +9089,7 @@
                 "required": [
                     "actions",
                     "comparator",
+                    "comparator_label",
                     "default_severity",
                     "default_threshold",
                     "event_type",
@@ -9077,7 +9098,9 @@
                     "holdable",
                     "id",
                     "label",
-                    "metric"
+                    "metric",
+                    "opens_when",
+                    "unit"
                 ]
             },
             "AlertSeverityEnum": {
@@ -9342,6 +9365,14 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "tone": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "icon": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "raised_at": {
                         "type": "string",
                         "format": "date-time"
@@ -9351,12 +9382,14 @@
                     }
                 },
                 "required": [
+                    "icon",
                     "id",
                     "kind",
                     "label",
                     "raised_at",
                     "route",
-                    "status"
+                    "status",
+                    "tone"
                 ]
             },
             "AttentionKindEnum": {
@@ -10283,7 +10316,11 @@
                         "readOnly": true
                     },
                     "message_kind": {
-                        "type": "string",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MessageKindEnum"
+                            }
+                        ],
                         "readOnly": true
                     },
                     "recipient_name": {
@@ -10392,7 +10429,7 @@
                     "skipped"
                 ],
                 "type": "string",
-                "description": "* `queued` - Queued\n* `sent` - Sent\n* `failed` - Failed\n* `gave_up` - Gave Up\n* `skipped` - Skipped"
+                "description": "* `queued` - Queued\n* `sent` - Sent\n* `failed` - Failed\n* `gave_up` - Gave up\n* `skipped` - Skipped"
             },
             "Entry": {
                 "type": "object",
@@ -10745,6 +10782,7 @@
                         "type": "object",
                         "required": [
                             "status",
+                            "status_label",
                             "agent",
                             "layers",
                             "values",
@@ -10761,6 +10799,9 @@
                                     "agent_gone",
                                     "unknown"
                                 ]
+                            },
+                            "status_label": {
+                                "type": "string"
                             },
                             "agent": {
                                 "type": "object",
@@ -10785,7 +10826,8 @@
                                     "required": [
                                         "key",
                                         "label",
-                                        "state"
+                                        "state",
+                                        "look"
                                     ],
                                     "properties": {
                                         "key": {
@@ -10802,6 +10844,25 @@
                                                 "unknown",
                                                 "off"
                                             ]
+                                        },
+                                        "look": {
+                                            "type": "object",
+                                            "required": [
+                                                "label",
+                                                "tone",
+                                                "icon"
+                                            ],
+                                            "properties": {
+                                                "label": {
+                                                    "type": "string"
+                                                },
+                                                "tone": {
+                                                    "type": "string"
+                                                },
+                                                "icon": {
+                                                    "type": "string"
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -11313,6 +11374,7 @@
                         "type": "object",
                         "required": [
                             "status",
+                            "status_label",
                             "agent",
                             "layers",
                             "values",
@@ -11329,6 +11391,9 @@
                                     "agent_gone",
                                     "unknown"
                                 ]
+                            },
+                            "status_label": {
+                                "type": "string"
                             },
                             "agent": {
                                 "type": "object",
@@ -11353,7 +11418,8 @@
                                     "required": [
                                         "key",
                                         "label",
-                                        "state"
+                                        "state",
+                                        "look"
                                     ],
                                     "properties": {
                                         "key": {
@@ -11370,6 +11436,25 @@
                                                 "unknown",
                                                 "off"
                                             ]
+                                        },
+                                        "look": {
+                                            "type": "object",
+                                            "required": [
+                                                "label",
+                                                "tone",
+                                                "icon"
+                                            ],
+                                            "properties": {
+                                                "label": {
+                                                    "type": "string"
+                                                },
+                                                "tone": {
+                                                    "type": "string"
+                                                },
+                                                "icon": {
+                                                    "type": "string"
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -11553,7 +11638,7 @@
                     "revoked"
                 ],
                 "type": "string",
-                "description": "* `pending` - Pending\n* `enrolled` - Enrolled\n* `revoked` - Revoked"
+                "description": "* `pending` - Waiting to enrol\n* `enrolled` - Enrolled\n* `revoked` - Revoked"
             },
             "Incident": {
                 "type": "object",
@@ -12484,6 +12569,15 @@
                     "label"
                 ]
             },
+            "MessageKindEnum": {
+                "enum": [
+                    "opened",
+                    "reminder",
+                    "recovered"
+                ],
+                "type": "string",
+                "description": "* `opened` - Opened\n* `reminder` - Reminder\n* `recovered` - Recovered"
+            },
             "Module": {
                 "type": "object",
                 "properties": {
@@ -12952,6 +13046,14 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "status_look": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OperationStatusLook"
+                            }
+                        ],
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -12969,6 +13071,7 @@
                     "id",
                     "plan_revision",
                     "status",
+                    "status_look",
                     "status_url",
                     "summary",
                     "targets",
@@ -13151,6 +13254,14 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "status_look": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OperationStatusLook"
+                            }
+                        ],
+                        "readOnly": true
+                    },
                     "approvals": {
                         "type": "array",
                         "items": {
@@ -13175,6 +13286,10 @@
                                 "$ref": "#/components/schemas/LatestPlan"
                             }
                         ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "plan_identifiers": {
                         "nullable": true,
                         "readOnly": true
                     },
@@ -13221,9 +13336,11 @@
                     "created_at",
                     "has_blocked_resources",
                     "id",
+                    "plan_identifiers",
                     "plan_revision",
                     "rejection_reason",
                     "status",
+                    "status_look",
                     "status_url",
                     "summary",
                     "targets",
@@ -13317,6 +13434,25 @@
                 ],
                 "type": "string",
                 "description": "* `Queued` - Queued\n* `Running` - Running\n* `Waiting for approval` - Waiting for approval\n* `Needs attention` - Needs attention\n* `Failed` - Failed\n* `Cancelled` - Cancelled\n* `Rejected` - Rejected\n* `Succeeded` - Succeeded"
+            },
+            "OperationStatusLook": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "tone": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "icon",
+                    "label",
+                    "tone"
+                ]
             },
             "OperationStep": {
                 "type": "object",

@@ -22,6 +22,7 @@ from base.accounts.authority import (
 )
 from base.accounts.scoping import authority_of
 from base.audit.redaction import scrub_document, scrub_secrets
+from base.view_engine.looks import look
 from fleet import permission_keys
 from fleet.agents import operation_recovery as recovery
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
@@ -37,6 +38,16 @@ class OperationSerializer(ActionSerializer[Operation]):
     summary = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
     requester = serializers.SerializerMethodField()
+    status_look = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationStatusLook",
+            fields={key: serializers.CharField() for key in ("label", "tone", "icon")},
+        )
+    )
+    def get_status_look(self, obj: Operation) -> dict[str, str]:
+        return look("operations.Operation", "status", STATUS_WORDS[obj.state])
 
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
@@ -167,7 +178,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         fields = [
             "id", "state", "action_type", "action_version", "targets", "plan_revision",
             "status_url", "actions",
-            "created_at", "updated_at", "requester", "title", "summary",
+            "created_at", "updated_at", "requester", "title", "summary", "status_look",
         ]  # fmt: skip
 
     def get_status_url(self, obj: Operation) -> str:
@@ -202,6 +213,7 @@ class OperationDetailSerializer(OperationSerializer):
     steps = serializers.SerializerMethodField()
     result = serializers.SerializerMethodField()
     latest_plan = serializers.SerializerMethodField()
+    plan_identifiers = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
@@ -242,7 +254,7 @@ class OperationDetailSerializer(OperationSerializer):
             or full.granted_client_ids
             or full.granted_project_ids
         ):
-            fields -= {"result", "latest_plan"}
+            fields -= {"result", "latest_plan", "plan_identifiers"}
         if not (
             sanitized.is_administrator
             or sanitized.environment_ids
@@ -258,9 +270,18 @@ class OperationDetailSerializer(OperationSerializer):
         if level != "full":
             data.pop("result", None)
             data.pop("latest_plan", None)
+            data.pop("plan_identifiers", None)
         if level == "own":
             data.pop("steps", None)
         return data
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_plan_identifiers(self, obj: Operation) -> dict[str, Any] | None:
+        """The digest an approval binds to and the ids of its targets, for Technical details."""
+        plan = self.get_latest_plan(obj)
+        if plan is None:
+            return None
+        return {"digest": plan["digest"], "targets": plan["content"].get("targets", [])}
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_result(self, obj: Operation) -> Any:
@@ -341,7 +362,7 @@ class OperationDetailSerializer(OperationSerializer):
     class Meta(OperationSerializer.Meta):
         fields = [
             *OperationSerializer.Meta.fields,
-            "approvals", "steps", "result", "latest_plan", "blocked_resources",
+            "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources",
         ]  # fmt: skip
 

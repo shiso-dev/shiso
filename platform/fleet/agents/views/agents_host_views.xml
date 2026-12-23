@@ -74,7 +74,7 @@
         <filter name="provider" string="Provider" context="{'group_by': 'provider'}"/>
         <filter name="client" string="Client" context="{'group_by': 'client'}"
                 label_field="client_name"/>
-        <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+        <filter name="pending" string="Waiting to enrol" domain="[('state', '=', 'pending')]"/>
         <filter name="enrolled" string="Enrolled" domain="[('state', '=', 'enrolled')]"/>
         <filter name="revoked" string="Revoked" domain="[('state', '=', 'revoked')]"/>
       </search>

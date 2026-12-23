@@ -20,7 +20,7 @@
         <field name="kind_label" string="Kind" widget="kind" ordering="kind" weight="1.6"/>
         <field name="host_name" string="Server" widget="reference" route="/hosts"
                reference_id="host"/>
-        <field name="state_label" string="Status" ordering="state"/>
+        <field name="state_label" string="Status" ordering="state" widget="status"/>
         <field name="observation" string="Last checked" widget="observed" phone_priority="2"/>
       </list>
     </field>
@@ -36,7 +36,7 @@
           <field name="flavor" readonly="1" string="Flavor"/>
           <field name="host_name" readonly="1" string="Server" widget="reference"
                  route="/hosts" reference_id="host"/>
-          <field name="state_label" readonly="1" string="Status"/>
+          <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="environment_link" readonly="1" string="Environment" widget="reference"/>
           <field name="observation" readonly="1" string="Last checked" widget="observed"/>
           <field name="isolation_label" readonly="1" string="Separation" widget="status"/>

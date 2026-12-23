@@ -38,6 +38,11 @@ class Field(Node):
     optional: bool = False
     # The word for one line of a lines input ("person"), so its button reads "Add person".
     singular: str = ""
+    # The keys a `detail_rows` value leaves out ("digest,id"), because another field shows them.
+    hide: str = ""
+    # From the model, never from the XML: the labels of its choices, and how each value looks.
+    labels: dict[str, str] = data_field(default_factory=dict)
+    looks: dict[str, dict[str, str]] = data_field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,6 +120,8 @@ class List(Group):
     search: tuple[str, ...] = ()
     group_by: tuple[GroupBy, ...] = ()
     bulk: Bulk | None = None
+    # The plural noun of its empty sentence, where `string` does not make one ("messages").
+    items: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -161,6 +168,7 @@ class Card:
     time: str = ""
     time_label: str = ""
     status_label: str = "Status"
+    looks: dict[str, dict[str, str]] = data_field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)

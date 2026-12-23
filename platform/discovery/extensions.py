@@ -83,8 +83,20 @@ def observation_data(
     return dict(ObservationSerializer(observed.observation(resources, sampled=sampled)).data)
 
 
+class ProjectDiscovery(Extends):
+    """The project card counts its environments by how fresh their last check is."""
+
+    _inherit = "tenancy.Project"
+    status_look = {"environment_statuses": Resource.status_look["observation"]}
+
+
 class EnvironmentDiscovery(Extends):
     _inherit = "tenancy.Environment"
+    status_look = {
+        "observation": Resource.status_look["observation"],
+        "runtime_sharing": workspace.ISOLATION_LOOK,
+        "server_sharing": workspace.ISOLATION_LOOK,
+    }
 
     @computed(schema={"$ref": "#/components/schemas/Observation"})
     def observation(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:

@@ -11,16 +11,31 @@ class Delivery(models.Model):
     written in the incident's own transaction; `delivery.send_due` sends it later. `attempts` is
     raised BEFORE the send, so a worker that dies mid-send leaves a count, never a silent send."""
 
+    status_look = {
+        "state": {
+            "queued": ("neutral", "clock"),
+            "sent": ("success", "check"),
+            "failed": ("warning", "warning"),
+            "gave_up": ("danger", "cross"),
+            "skipped": ("neutral", "cross"),
+        }
+    }
+
     class State(models.TextChoices):
         QUEUED = "queued"
         SENT = "sent"
         FAILED = "failed"
-        GAVE_UP = "gave_up"
+        GAVE_UP = "gave_up", "Gave up"
         SKIPPED = "skipped"  # its channel was switched off: not tried, not left queued
+
+    class MessageKind(models.TextChoices):
+        OPENED = "opened"
+        REMINDER = "reminder"
+        RECOVERED = "recovered"
 
     channel = models.ForeignKey(Channel, on_delete=models.CASCADE, related_name="+")
     incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="+")
-    message_kind = models.CharField(max_length=10)
+    message_kind = models.CharField(max_length=10, choices=MessageKind.choices)
     recipient_user = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

@@ -67,7 +67,8 @@ def test_servers_cards_list_grouping_and_add_server(page, live_server, ui_world,
     expect(first).to_contain_text("Muscat, Contabo")
     expect(first).to_contain_text("1 adopted resource")
     expect(first).to_contain_text("Last heartbeat")
-    expect(first.get_by_role("img", name="Enrolled")).to_be_visible()
+    # enrolled, but its agent never reported
+    expect(first.get_by_role("img", name="Offline")).to_be_visible()
     if width == 1280:
         expect(
             page.get_by_role("navigation", name="Main menu").get_by_role("button", name="Servers")

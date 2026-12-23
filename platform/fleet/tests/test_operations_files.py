@@ -71,6 +71,17 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     form["reject"]["visible"] = ["!", ["state", "!=", "waiting_for_approval"]]
     for key in ("fail", "retry"):
         form[key]["visible"] = ["!", ["state", "!=", "needs_attention"]]
+    # The result and the plan are drawn as rows, never as JSON; the plan's digest sits with the
+    # other technical details.
+    form["latest_plan"]["widget"] = form["result"]["widget"] = "detail_rows"
+    form["latest_plan"]["hide"] = "digest,id"
+    page = next(
+        node
+        for node in walk_plain(declaration["form"])
+        if form["result"] in node.get("children", [])
+    )
+    ids = {**form["result"], "key": "plan_identifiers", "field": "plan_identifiers"}
+    page["children"].insert(0, {**ids, "label": "Plan identifiers"})
     # The verbs now come from the model API, in the order its registration lists them.
     declaration["verbs"] = ["delete", "approve", "reject", "revise", "cancel", "fail", "retry"]
     return expected

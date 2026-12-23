@@ -1,3 +1,4 @@
+import { isFiltered } from "../../lib/filtered";
 import { usePageLocation } from "../../lib/use-page-location";
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -213,6 +214,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     });
   }
   const grouped = params.has("group_by");
+  const filtered = isFiltered(params, metadata.data?.list.filter_options ?? []);
   const pending =
     (grouped ? groups.isPending : page.isPending) ||
     (switchable && preferences.isPending);
@@ -377,6 +379,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
                   open={open}
                   prefetch={prefetch}
                   selection={selection}
+                  filtered={filtered}
                 />
               </Suspense>
             )
@@ -394,10 +397,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
                 ) : undefined
               }
               recordField={metadata.data.list.children?.[0]?.field}
-              filtered={[...params.keys()].some(
-                (key) =>
-                  !["ordering", "page_size", "cursor", "start"].includes(key),
-              )}
+              filtered={filtered}
               node={list!}
               rows={page.data?.results ?? []}
               route={config.route}

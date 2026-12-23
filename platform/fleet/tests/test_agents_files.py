@@ -50,6 +50,10 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     # `states` is gone (decision 0169, point 7): Revoke hides by `invisible` over the `state`.
     revoke = next(n for n in dicts(expected[MODEL]["form"]) if n.get("key") == "revoke")
     revoke["visible"] = ["!", ["state", "not in", ["enrolled", "pending"]]]
+    # A server not yet enrolled reads the same word everywhere, the filter included.
+    next(n for n in dicts(expected[MODEL]) if n.get("key") == "pending")["label"] = (
+        "Waiting to enrol"
+    )
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"
 

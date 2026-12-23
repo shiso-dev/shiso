@@ -18,6 +18,14 @@ class AuditEvent(models.Model):
         DENIED = "denied"
         FAILED = "failed"
 
+    status_look = {
+        "outcome": {
+            "success": ("success", "check"),
+            "denied": ("warning", "warning"),
+            "failed": ("danger", "cross"),
+        }
+    }
+
     occurred_at = models.DateTimeField(default=timezone.now, db_index=True)
     # Null for system actions (e.g. the setup_admin command).
     actor = models.ForeignKey(

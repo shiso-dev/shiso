@@ -3,7 +3,20 @@ export interface RecordData {
   actions?: Record<string, { allowed: boolean; reason?: string }>;
   [field: string]: unknown;
 }
+/** A value as the server says it is shown: its word, colour and icon. */
+export interface Look {
+  label: string;
+  tone: string;
+  icon: string;
+}
 export interface ViewNode {
+  /** A list's plural noun, where its label does not make "No <label> yet." */
+  items?: string;
+  /** The keys a `detail_rows` value leaves out, separated by commas. */
+  hide?: string;
+  /** The labels of the field's choices and the looks of its values, both from the model. */
+  labels?: Record<string, string>;
+  looks?: Record<string, Look>;
   type: string;
   key: string;
   label: string;
@@ -64,6 +77,7 @@ export interface InputSchema {
     | "text"
     | "password"
     | "number"
+    | "datetime"
     | "checkbox"
     | "select"
     | "reference"
@@ -110,6 +124,7 @@ export interface ViewMetadata {
     time?: string;
     time_label?: string;
     status_label?: string;
+    looks?: Record<string, Look>;
   };
   workspace?: {
     model: string;

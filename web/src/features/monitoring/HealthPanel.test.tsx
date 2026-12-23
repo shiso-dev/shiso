@@ -15,11 +15,22 @@ vi.mock("../../api/client", () => ({
 
 const health = {
   status: "odoo_hung",
+  status_label: "Odoo hung: running, but not answering",
   agent: { connected: true, last_seen: "2026-12-17T10:00:00Z" },
   layers: [
-    { key: "process", label: "Process", state: "ok" },
-    { key: "endpoint", label: "Endpoint", state: "failed" },
-    { key: "business", label: "Business check", state: "off" },
+    { key: "process", label: "Process", state: "ok", look: { label: "OK" } },
+    {
+      key: "endpoint",
+      label: "Endpoint",
+      state: "failed",
+      look: { label: "Failing" },
+    },
+    {
+      key: "business",
+      label: "Business check",
+      state: "off",
+      look: { label: "Off" },
+    },
   ],
   values: [
     { key: "host.cpu_permille", label: "CPU load", unit: "‰", value: 120 },
@@ -58,6 +69,7 @@ it("names the state, the three layers and the clock problem", async () => {
 it("shows only what is known when nothing has arrived", () => {
   show({
     status: "unknown",
+    status_label: "Not known yet",
     agent: { connected: false },
     layers: [],
     values: [],

@@ -41,6 +41,41 @@ class Resource(models.Model):
         REJECTED = "rejected"
         GONE = "gone"
 
+    status_look = {
+        "state": {
+            "candidate": ("neutral", "clock"),
+            "adopted": ("success", "check"),
+            "rejected": ("danger", "cross"),
+            "gone": ("neutral", "cross"),
+        },
+        "state_label": {
+            "Not adopted": ("neutral", "clock"),
+            "Adopted": ("success", "check"),
+            "Rejected": ("danger", "cross"),
+            "Gone": ("neutral", "cross"),
+        },
+        "observation": {  # the words of `discovery.observation.FRESHNESS_LOOK`
+            "fresh": ("success", "check", "Up to date"),
+            "stale": ("warning", "clock", "Out of date"),
+            "offline": ("danger", "cross", "Offline"),
+            "unknown": ("neutral", "unknown", "Not checked yet"),
+        },
+        "isolation_label": {  # the words of `discovery.workspace.ISOLATION_LABELS`
+            "Own Odoo service": ("success", "check"),
+            "Own PostgreSQL server": ("success", "check"),
+            "Needs separation": ("danger", "cross"),
+            "Same project and host, not approved": ("warning", "warning"),
+            "Not known yet": ("neutral", "unknown"),
+        },
+        "capabilities": {
+            "enabled": ("success", "check", "Enabled"),
+            "available": ("info", "clock", "Available"),
+            "degraded": ("warning", "warning", "Degraded"),
+            "unsupported": ("neutral", "cross", "Unsupported"),
+            "unknown": ("neutral", "unknown", "Unknown"),
+        },
+    }
+
     kind = models.CharField(max_length=20, choices=Kind.choices)
     flavor = models.CharField(max_length=20, blank=True)  # systemd | compose | nginx | ...
     identity = models.CharField(max_length=500)  # decision 0040; never a container ID

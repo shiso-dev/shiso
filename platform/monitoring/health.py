@@ -21,7 +21,7 @@ from base.tenancy.models import Environment
 from discovery.models import Resource
 from discovery.observation import sample_stale_after
 from fleet.agents.models import Agent, Host
-from fleet.agents.services import is_live
+from fleet.agents.services import host_word, is_live
 from monitoring import catalogue
 from monitoring.ingest import environment_uuid
 from monitoring.models import Metric, ProbeSlot
@@ -29,9 +29,14 @@ from monitoring.models.metric import SubjectKind
 
 LOOKBACK = timedelta(days=1)  # how far back "the newest sample" is looked for
 NULLABLE_TIME = {"type": "string", "format": "date-time", "nullable": True}
+LOOK_SCHEMA = {
+    "type": "object",
+    "required": ["label", "tone", "icon"],
+    "properties": {key: {"type": "string"} for key in ("label", "tone", "icon")},
+}
 SCHEMA = {
     "type": "object",
-    "required": ["status", "agent", "layers", "values", "charts"],
+    "required": ["status", "status_label", "agent", "layers", "values", "charts"],
     "properties": {
         "status": {
             "type": "string",
@@ -44,6 +49,7 @@ SCHEMA = {
                 "unknown",
             ],
         },
+        "status_label": {"type": "string"},
         "agent": {
             "type": "object",
             "required": ["connected"],
@@ -53,11 +59,12 @@ SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "required": ["key", "label", "state"],
+                "required": ["key", "label", "state", "look"],
                 "properties": {
                     "key": {"type": "string"},
                     "label": {"type": "string"},
                     "state": {"type": "string", "enum": ["ok", "failed", "unknown", "off"]},
+                    "look": LOOK_SCHEMA,
                 },
             },
         },
@@ -92,6 +99,21 @@ SCHEMA = {
             },
         },
     },
+}
+# (tone, icon, word) of each health status and layer state, as `base.view_engine.looks` draws them.
+STATUS_LOOKS = {
+    "healthy": ("success", "check", "Healthy"),
+    "service_stopped": ("danger", "cross", "Service stopped"),
+    "odoo_hung": ("danger", "cross", "Odoo hung: running, but not answering"),
+    "business_failed": ("danger", "cross", "Business check failed"),
+    "agent_gone": ("danger", "cross", "Agent gone: no heartbeat"),
+    "unknown": ("neutral", "unknown", "Not known yet"),
+}
+LAYER_LOOKS = {
+    "ok": ("success", "check", "OK"),
+    "failed": ("danger", "cross", "Failing"),
+    "unknown": ("neutral", "unknown", "Unknown"),
+    "off": ("neutral", "cross", "Off"),
 }
 LAYERS = (("process", "Process"), ("endpoint", "Endpoint"), ("business", "Business check"))
 HOST_CHARTS = ("host.cpu_permille", "host.mem_used_bytes")
@@ -154,6 +176,11 @@ def status_of(connected: bool, layers: dict[str, str]) -> str:
     if layers["business"] == "failed":
         return "business_failed"
     return "healthy" if "ok" in (layers["process"], layers["endpoint"]) else "unknown"
+
+
+def _look(looks: dict[str, tuple[str, str, str]], key: str) -> dict[str, str]:
+    tone, icon, label = looks[key]
+    return {"label": label, "tone": tone, "icon": icon}
 
 
 def _fresh(received_at: datetime, now: datetime) -> bool:
@@ -234,6 +261,7 @@ def for_hosts(hosts: Sequence[Host]) -> dict[int, dict[str, Any]]:
         result[host.pk] = {
             **part,
             "status": "healthy" if part["agent"]["connected"] else "agent_gone",
+            "status_label": host_word(host),  # a server reads the same word on every screen
             "layers": [],
             "charts": [_chart(f"host:{host.pk}", key, labels) for key in HOST_CHARTS],
         }
@@ -269,10 +297,20 @@ def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str,
             _probe_values(row, slots[env.pk]) if row else [],
             row is not None and _fresh(row.received_at, now),
         )
+        status = status_of(part["agent"]["connected"], states) if hosts[env.pk] else "unknown"
         result[env.pk] = {
             **part,
-            "status": status_of(part["agent"]["connected"], states) if hosts[env.pk] else "unknown",
-            "layers": [{"key": k, "label": label, "state": states[k]} for k, label in LAYERS],
+            "status": status,
+            "status_label": STATUS_LOOKS[status][2],
+            "layers": [
+                {
+                    "key": k,
+                    "label": label,
+                    "state": states[k],
+                    "look": _look(LAYER_LOOKS, states[k]),
+                }
+                for k, label in LAYERS
+            ],
             "probe_at": _iso(row.received_at) if row else None,
             "charts": [
                 _chart(f"environment:{env.pk}", "probe.http_ms", labels, f"{slot.probe_id}.http_ms")
