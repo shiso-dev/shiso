@@ -223,6 +223,7 @@
   "adopt_inventory",
   "approve_prod_change",
   "discover_hosts",
+  "receive_alerts",
   "view_inventory",
   "view_logs"
  ],
@@ -758,6 +759,43 @@
      "effective_level": "assigned",
      "role": "Developer",
      "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "receive_alerts",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Be told when an environment or server in scope has an incident.",
+   "label": "Receive alerts",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
     }
    ],
    "override": null

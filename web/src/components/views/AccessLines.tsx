@@ -6,7 +6,7 @@ const AccessGrants = lazy(() => import("./AccessGrants"));
 /** A person's access as lines (role, limited to, expires) with Revoke, and Grant access. The
  * lines and their dialogs load with the person form, not with the first screen. */
 fields.add("access", (props: FieldProps) => (
-  <Suspense fallback={<p role="status">Loading access…</p>}>
+  <Suspense fallback={null}>
     <AccessGrants {...props} />
   </Suspense>
 ));

@@ -35,7 +35,7 @@ def test_delete_reason_names_the_client_and_project_count(world, count):
     assert reason == {
         "allowed": False,
         "reason": f"This client still has {count} {'project' if count == 1 else 'projects'}. "
-        f"Delete or move {'it' if count == 1 else 'them'} first.",
+        "Archive it instead: choose Deactivate.",
     }
 
 

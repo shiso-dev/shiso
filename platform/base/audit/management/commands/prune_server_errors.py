@@ -1,32 +1,21 @@
-from typing import Any
-
-from django.core.management.base import BaseCommand, CommandError, CommandParser
-
+from base import retention
 from base.audit.retention import prune_server_errors
 from base.configuration.values import settings_value
-from base.retention import require_privilege
 
 
-class Command(BaseCommand):
+class Command(retention.PruneCommand):
     help = (
         "Delete recorded server errors older than --days. The runtime role may not delete them "
         "(they are evidence), so run it as the schema owner: scripts/prune_server_errors.sh "
         "(decision 0132)."
     )
+    takes_days = True
+    privileges = (("audit_servererror", "DELETE"),)
+    script = "scripts/prune_server_errors.sh"
+    noun = "server errors"
 
-    def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument(
-            "--days", type=int, default=None, help="default: setting base.error_retention_days"
-        )
-        parser.add_argument("--dry-run", action="store_true", help="only count what would go")
+    def default_days(self) -> int:
+        return int(settings_value("base.error_retention_days"))
 
-    def handle(self, *args: Any, **options: Any) -> None:
-        if options["days"] is None:
-            options["days"] = settings_value("base.error_retention_days")
-        if options["days"] < 1:
-            raise CommandError("--days must be at least 1.")
-        if not options["dry_run"]:
-            require_privilege("audit_servererror", "DELETE", "scripts/prune_server_errors.sh")
-        count = prune_server_errors(options["days"], dry_run=options["dry_run"])
-        verb = "would delete" if options["dry_run"] else "deleted"
-        self.stdout.write(f"{verb} (older than {options['days']} days): {count} server errors")
+    def prune(self, *, days: int, batch_size: int, dry_run: bool) -> int:
+        return prune_server_errors(days, batch_size=batch_size, dry_run=dry_run)

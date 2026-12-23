@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from base.tests.invitations_grants_helpers import api_as
-from base.tests.tenancy_snapshot import plain, without_icons
+from base.tests.tenancy_snapshot import plain, without_added_tabs, without_icons
 
 DATA = Path(__file__).parent / "data"
 VIEWS_FILE = DATA / "agents_views.json"
@@ -20,7 +20,7 @@ GROUPS = ("servers", "fleet.menu_servers")  # the key before and after the renam
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {MODEL: plain(declarations[MODEL])}
+    return {MODEL: without_added_tabs(plain(declarations[MODEL]))}
 
 
 def menu_snapshot(people: dict[str, Any]) -> dict[str, Any]:

@@ -10,6 +10,8 @@ docker compose -f deploy/dev/compose.yaml exec dev bash -lc \
   'for f in /workspaces/shiso/deploy/dev/postgres-init/*.sh; do sh "$f"; done'
 ```
 
+The platform refuses to start without `SHISO_MFA_ENCRYPTION_KEY`, `SHISO_VAULT_KEYS` and `SHISO_IDEMPOTENCY_KEYS` (one Fernet key each, never shared). An older `.env` that lacks the last two: copy those lines from `.env.example`, then `up -d` again. For a real deployment generate your own (command in `.env.example`); a https `SHISO_BASE_URL` refuses the placeholders.
+
 The scripts connect over TCP with the standard libpq variables: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`. Without `PGUSER` they use `POSTGRES_USER` (and `POSTGRES_PASSWORD`), which is the case inside the dev container and the postgres container.
 
 | Role | Purpose | Rights on database `shiso_app` |
@@ -57,4 +59,4 @@ Two stacks side by side (a second checkout): `docker compose -p <name> -f deploy
 
 ## Workers
 
-The dev compose file does not run the Temporal workers; start them by hand in the dev container. Two commands: `uv run python platform/manage.py run_worker` (operations, discovery, lease sweep and the prunes that need no special role; it also reconciles the schedules) and `uv run python platform/manage.py run_prune_worker` (the owner-role prunes on queue `<SHISO_TASK_QUEUE>:prune`). Only the second needs `SHISO_MIGRATE_DB_PASSWORD` (the `shiso_migrate` password from the init scripts above), and it refuses to start without it while a prune schedule is enabled. Set `SHISO_PRUNE_SCHEDULES=false` to run neither the schedules nor the prune worker in dev.
+The dev container starts everything itself at every start (`deploy/dev/run-platform.sh`): it builds the web app, runs the migrations, then runs the platform on `dev:8000`, the dispatcher (`run_dispatcher`) and two workers, and starts any of them again when it stops. Their output is in the container's log. The postgres, temporal and dev services restart with Docker (`restart: unless-stopped`). The two workers are `uv run python platform/manage.py run_worker` (operations, discovery, lease sweep and the prunes that need no special role; it also reconciles the schedules) and `uv run python platform/manage.py run_prune_worker` (the owner-role prunes on queue `<SHISO_TASK_QUEUE>:prune`). Only the second needs `SHISO_MIGRATE_DB_PASSWORD` (the `shiso_migrate` password from the init scripts above), and it refuses to start without it while a prune schedule is enabled. Set `SHISO_PRUNE_SCHEDULES=false` to run neither the schedules nor the prune worker in dev.

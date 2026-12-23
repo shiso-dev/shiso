@@ -33,6 +33,7 @@ from discovery.models import Resource
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.tests.agents_helpers import make_agent, make_host
+from monitoring.tests.alerts_helpers import make_incident
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
@@ -119,6 +120,7 @@ def gate_world(ui_world):
         "agents.Host": beta_host.pk,
         "discovery.Resource": resource.pk,
         "discovery.Candidate": resource.pk,
+        "monitoring.Incident": make_incident(environment=beta).pk,
     }
     return {**ui_world, "hidden": hidden}
 
@@ -166,12 +168,16 @@ def test_each_role_finds_an_instance_reads_its_environment_and_observation_and_o
     if role != "administrator":
         assert "Beta" not in page.locator("main").inner_text()
     page.keyboard.press("Control+k")
-    page.get_by_role("combobox", name="Search projects, servers and everything else").fill("Beta")
+    # wait for the search answer, not a fixed sleep: its time varies under load
+    with page.expect_response(lambda r: "/api/v1/search?q=Beta" in r.url):
+        page.get_by_role("combobox", name="Search projects, servers and everything else").fill(
+            "Beta"
+        )
     beta = page.get_by_role("option").filter(has_text="Beta")
     if role == "administrator":
-        expect(beta.first).to_be_visible()  # waits for the search, unlike a fixed sleep
+        expect(beta.first).to_be_visible()  # the answer is rendered
     else:
-        page.wait_for_timeout(600)
+        expect(page.get_by_text("Nothing matches this search.")).to_be_visible()
         assert beta.count() == 0
 
 
@@ -179,6 +185,8 @@ def test_each_role_finds_an_instance_reads_its_environment_and_observation_and_o
 
 # Models whose records belong to no client, so there is no other client's record to guess.
 NOT_CLIENT_OWNED = {"accounts.User", "accounts.Role", "modules.Module", "configuration.Setting"}
+# Administrator-only, and an audit event or a secret belongs to no client
+NOT_CLIENT_OWNED |= {"vault.Secret", "audit.AuditEvent"}
 
 
 def hidden_urls(world: dict[str, Any]) -> list[tuple[str, str, int]]:
@@ -446,7 +454,8 @@ def test_every_menu_item_opens_and_no_page_the_role_may_open_is_missing_from_the
             # a page the server itself refuses is a plain 404 with no app around it
             page.wait_for_function(
                 "() => /\\w/.test(document.body.innerText) &&"
-                " !/Loading|Opening/.test(document.body.innerText)"
+                " !/Loading|Opening/.test(document.body.innerText) &&"
+                " !document.querySelector('[aria-busy=true]')"
             )
             text = page.locator("body").inner_text()
             opens = not re.search(r"Not [Ff]ound|Not allowed|cannot find that|Could not load", text)
@@ -463,6 +472,7 @@ def test_the_record_pager_follows_the_filtered_list_and_a_breadcrumb_returns_to_
     page.get_by_role("button", name="Waiting for approval", exact=True).click()
     page.keyboard.press("Escape")
     page.get_by_role("columnheader", name=re.compile("^Status")).click()
+    settled(page)
     total = 4 if role == "administrator" else 3  # the administrator also sees the other client's
     expect(page.get_by_text(f"1–{total} of {total}", exact=True)).to_be_visible()
     listed = page.url

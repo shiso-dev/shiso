@@ -31,7 +31,7 @@ def make_module(root: Path, name: str, apps: list[str] | None = None, **manifest
         "version": "0.0.1.0.0",
         "summary": f"{name} for tests",
         "author": "The SHISO Authors",
-        "license": "AGPL-3.0-only",
+        "license": "LGPL-3.0-only",
         "depends": [],
         "contract": 1,
     }
@@ -193,6 +193,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         "base.view_engine",
         "base.modules",
         "base.configuration",
+        "base.vault",
         "fleet.agents",
         "fleet.operations",
         "discovery",
@@ -206,7 +207,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
 def test_app_labels_are_unchanged():
     from django.apps import apps
 
-    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-11:]]
+    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-12:]]
     assert labels == [
         "tenancy",
         "accounts",
@@ -214,6 +215,7 @@ def test_app_labels_are_unchanged():
         "view_engine",
         "modules",
         "configuration",
+        "vault",
         "agents",
         "operations",
         "discovery",

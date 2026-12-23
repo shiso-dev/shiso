@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from dataclasses import field as data_field
-from typing import Any, NoReturn, cast
+from typing import Any, NamedTuple, NoReturn, cast
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -58,8 +58,19 @@ from base.view_engine.registry import declarations
 ACTION_HANDLERS = ("run_action", "run_list_action")
 
 
-def mentions_archived(request: Request, ui_model: str) -> bool:
-    """True when a chosen search filter or the custom domain has a leaf on `is_archived`."""
+class RetiredRule(NamedTuple):
+    """The flag that retires a row and the value that does so (Odoo's `_active_name`)."""
+
+    flag: str
+    value: bool = True
+    list_only: bool = False
+
+
+def mentions_retired(request: Request, ui_model: str, flag: str) -> bool:
+    """True when a chosen search filter, the custom domain or a plain `?<flag>=` parameter asks
+    about the model's retired flag."""
+    if flag in request.query_params:
+        return True
     declaration = declarations().get(ui_model)
     domains = [
         node.domain
@@ -68,17 +79,25 @@ def mentions_archived(request: Request, ui_model: str) -> bool:
     ]
     try:
         domains.append(json.loads(request.query_params.get("domain", "[]")))
-        return any(name == "is_archived" for d in domains for name, _, _ in leaves(d))
+        return any(name == flag for d in domains for name, _, _ in leaves(d))
     except (ValueError, TypeError, RecursionError):
         return False
 
 
-def hide_archived(queryset: QuerySet[Any], request: Request, ui_model: str) -> QuerySet[Any]:
-    """Odoo's `active_test`: a model with an `is_archived` flag hides archived rows unless the
-    list's own domain (a search filter or custom condition) mentions `is_archived`."""
-    if not any(f.name == "is_archived" for f in queryset.model._meta.get_fields()):
-        return queryset
-    return queryset if mentions_archived(request, ui_model) else queryset.filter(is_archived=False)
+def hide_retired(
+    queryset: QuerySet[Any], request: Request, ui_model: str, api: "ModelAPI", action: str | None
+) -> QuerySet[Any]:
+    """Odoo's `active_test`: a model hides its retired rows (each of `api.retired`) unless the
+    list's own domain (a filter, custom condition or parameter) mentions the flag. An archived row
+    is gone from every route; a merely inactive one (`list_only`) leaves the list only. A flag is a
+    model field or an annotation `prepare` added."""
+    fields = {f.name for f in queryset.model._meta.get_fields()} | set(queryset.query.annotations)
+    for rule in api.retired:
+        if rule.flag not in fields or (rule.list_only and action != "list"):
+            continue
+        if not mentions_retired(request, ui_model, rule.flag):
+            queryset = queryset.filter(**{rule.flag: not rule.value})
+    return queryset
 
 
 # A check returns the reason an action is refused, or None. The object is None for a create or a
@@ -108,6 +127,8 @@ class ModelAction:
     denial: str = ""
     # A list-level action may be a read (`get`); a detail action is always a POST.
     method: str = "post"
+    # The audit action written after `run` succeeds (decision 0176 R3); empty: `run` audits itself.
+    audit: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -140,6 +161,9 @@ class ModelAPI:
     creates: bool = True
     # Only DELETE writes a record (a grant is revoked, never edited).
     delete_only: bool = False
+    # The engine writes `<model>.created|updated|deleted` for every write (decision 0176 R3); False:
+    # the model's own service writes its audit rows.
+    audited: bool = False
     # False: no `ModelViews` declaration (no domain filter or field search), only plain search and
     # ordering; the routes are then built from `model_viewset(..., standalone=True)`.
     declared: bool = True
@@ -151,7 +175,12 @@ class ModelAPI:
     # is a state refusal (409).
     permission_reasons: frozenset[str] = frozenset({reasons.ADMINISTRATOR})
     actions: tuple[ModelAction, ...] = ()
-    append_only: bool = False
+    # The reason a record cannot be deleted; set, the model is append-only (DELETE answers 405).
+    append_only: str = ""
+    # The rules that retire a row; the list hides such rows until its own domain asks. A `list_only`
+    # rule leaves them reachable by id (a client is deactivated and reactivated; an archived person
+    # is gone).
+    retired: tuple[RetiredRule, ...] = (RetiredRule("is_archived"),)
     grouped: bool = True
     pk_type: str = "int"
     filter_params: Mapping[str, str] = data_field(default_factory=dict)
@@ -223,6 +252,39 @@ class ModelAPI:
     @property
     def label(self) -> str:
         return self.model.split(".")[1]
+
+
+def save_audited(serializer: serializers.BaseSerializer[Any], user: Any) -> Any:
+    """Save, and write the one audit row of the write, in one transaction. The row names the fields
+    that changed (a create: those given), never their values; a serializer may add `audit_lines`,
+    the text of what changed in its nested lines."""
+    data = serializer.validated_data
+    fields = {
+        name: field
+        for name, field in cast(Any, serializer).fields.items()
+        if name in data and not isinstance(field, serializers.BaseSerializer)
+    }
+    before = (
+        {name: getattr(serializer.instance, name) for name in fields}
+        if serializer.instance
+        else None
+    )
+    with transaction.atomic():
+        saved = serializer.save()
+        changed = [
+            name
+            for name in fields
+            if (data[name] != before[name] if before is not None else data[name] not in ("", None))
+        ]
+        detail = {
+            "fields": ",".join(sorted(changed)),
+            "lines": getattr(serializer, "audit_lines", ""),
+        }
+        if before is not None and not changed and not detail["lines"]:
+            return saved  # an update that changed nothing leaves no row
+        verb = "created" if before is None else "updated"
+        audit.record(user, f"{saved._meta.model_name}.{verb}", saved, detail=detail)
+    return saved
 
 
 class Denied(PermissionDenied):
@@ -346,7 +408,30 @@ class DeclaredModelViewSet(ScopedModelViewSet):
 
     def scoped_queryset(self, ctx: AuthorityContext) -> QuerySet[Any]:
         queryset = self.api.rows(ctx, getattr(self, "action", None))
-        return hide_archived(queryset, self.request, self.ui_model)
+        return hide_retired(
+            queryset, self.request, self.ui_model, self.api, getattr(self, "action", None)
+        )
+
+    def perform_create(self, serializer: Any) -> None:
+        if self.api.audited:
+            save_audited(serializer, self.request.user)
+        else:
+            super().perform_create(serializer)
+
+    def perform_update(self, serializer: Any) -> None:
+        if self.api.audited:
+            save_audited(serializer, self.request.user)
+        else:
+            super().perform_update(serializer)
+
+    def perform_destroy(self, instance: Any) -> None:
+        if not self.api.audited:
+            return super().perform_destroy(instance)
+        with transaction.atomic():  # the row goes first (it names the pk); a refusal rolls it back
+            audit.record(
+                cast(Any, self.request.user), f"{instance._meta.model_name}.deleted", instance
+            )
+            super().perform_destroy(instance)
 
     @property
     def allowed_methods(self) -> list[str]:
@@ -373,8 +458,8 @@ class DeclaredModelViewSet(ScopedModelViewSet):
     @idempotent()
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         if self.api.append_only:
-            obj = self.get_object()  # scoped: another client's record is a 404 first
-            raise MethodNotAllowed("DELETE", detail=self.api.delete(self.authority, obj))
+            self.get_object()  # scoped: another client's record is a 404 first
+            raise MethodNotAllowed("DELETE", detail=self.api.append_only)
         return super().destroy(request, *args, **kwargs)
 
     # `action` only marks the methods for the schema generator; the routes are built by hand.
@@ -417,6 +502,8 @@ class DeclaredModelViewSet(ScopedModelViewSet):
         data = dict(arguments.validated_data)
         with transaction.atomic() if spec.atomic else nullcontext():
             result = spec.run(request, obj, data)
+            if spec.audit:
+                audit.record(cast(Any, request.user), spec.audit, cast(Any, obj))
             return result if isinstance(result, Response) else Response(result or {})
 
 

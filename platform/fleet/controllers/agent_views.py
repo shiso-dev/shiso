@@ -130,7 +130,7 @@ class HeartbeatView(AgentView):
         return self.reply(
             agent,
             probes=agent.probe_list(),
-            interval_s=settings.SHISO_SAMPLE_INTERVAL_SECONDS,
+            interval_s=agent.sample_interval(),
         )
 
 

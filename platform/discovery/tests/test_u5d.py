@@ -24,11 +24,9 @@ from .m02_world import world as world
 
 
 def _to_latest() -> None:
-    """Back to the newest accounts migration, so later tests on this worker see every table."""
+    """Every app back to its newest migration, so later tests on this worker see every table."""
     executor = MigrationExecutor(connection)
-    executor.migrate(
-        executor.loader.graph.leaf_nodes("accounts") + executor.loader.graph.leaf_nodes("tenancy")
-    )
+    executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 pytestmark = pytest.mark.django_db

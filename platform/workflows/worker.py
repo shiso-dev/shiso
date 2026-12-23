@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import connections
 from temporalio.client import (
     Client,
     Schedule,
@@ -34,7 +35,6 @@ from workflows.prune import PruneWorkflow
 from workflows.rescan import RescanWorkflow
 from workflows.sweep import LeaseSweepWorkflow
 
-ACTIVITY_THREADS = 8
 GRACEFUL_SHUTDOWN = timedelta(seconds=15)
 SCHEDULE_PREFIX = schedule_id("")  # the ids of this installation's schedules
 WORKFLOWS = [
@@ -109,6 +109,11 @@ async def reconcile_schedules(client: Client) -> None:
 
 async def serve() -> None:
     """Poll until SIGTERM/SIGINT, then let running activities finish (up to GRACEFUL_SHUTDOWN)."""
+    # A polling activity keeps its connection while it sleeps, so every slot may hold one: the pool
+    # must reach slots + 1, whatever SHISO_DB_POOL_MAX_SIZE says (it is read at the first query).
+    pool = connections["default"].settings_dict["OPTIONS"].get("pool")
+    if isinstance(pool, dict):
+        pool["max_size"] = max(pool["max_size"], settings.SHISO_WORKER_ACTIVITY_SLOTS + 1)
     client = await asyncio.wait_for(
         Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
         CONNECT_TIMEOUT,
@@ -118,14 +123,14 @@ async def serve() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    with ThreadPoolExecutor(max_workers=ACTIVITY_THREADS) as pool:
+    with ThreadPoolExecutor(max_workers=settings.SHISO_WORKER_ACTIVITY_SLOTS) as pool:
         async with Worker(
             client,
             task_queue=TASK_QUEUE,
             workflows=WORKFLOWS,
             activities=ACTIVITIES,
             activity_executor=pool,
-            max_concurrent_activities=ACTIVITY_THREADS,
+            max_concurrent_activities=settings.SHISO_WORKER_ACTIVITY_SLOTS,
             graceful_shutdown_timeout=GRACEFUL_SHUTDOWN,
         ):
             print(f"worker polling {TASK_QUEUE}", flush=True)

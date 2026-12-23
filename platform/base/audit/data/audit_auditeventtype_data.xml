@@ -20,6 +20,50 @@
       <field name="action">client.updated</field>
       <field name="detail_keys" eval="['fields', 'lines']"/>
     </record>
+    <record id="audit_auditeventtype_emergency_admin_login" model="audit.AuditEventType">
+      <field name="action">emergency_admin.login</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_mfa_browser_trusted" model="audit.AuditEventType">
+      <field name="action">mfa.browser_trusted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_deleted" model="audit.AuditEventType">
+      <field name="action">client.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_deactivated" model="audit.AuditEventType">
+      <field name="action">client.deactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_client_reactivated" model="audit.AuditEventType">
+      <field name="action">client.reactivated</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_project_created" model="audit.AuditEventType">
+      <field name="action">project.created</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_project_updated" model="audit.AuditEventType">
+      <field name="action">project.updated</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_project_deleted" model="audit.AuditEventType">
+      <field name="action">project.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_environment_created" model="audit.AuditEventType">
+      <field name="action">environment.created</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_environment_updated" model="audit.AuditEventType">
+      <field name="action">environment.updated</field>
+      <field name="detail_keys" eval="['fields']"/>
+    </record>
+    <record id="audit_auditeventtype_environment_deleted" model="audit.AuditEventType">
+      <field name="action">environment.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
     <record id="audit_auditeventtype_grant_created" model="audit.AuditEventType">
       <field name="action">grant.created</field>
       <field name="detail_keys" eval="['role', 'scope_id', 'scope_type', 'user_id']"/>
@@ -100,17 +144,21 @@
       <field name="action">person.reactivated</field>
       <field name="detail_keys" eval="['username']"/>
     </record>
+    <record id="audit_auditeventtype_person_sign_in_reset" model="audit.AuditEventType">
+      <field name="action">person.sign_in_reset</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
+    <record id="audit_auditeventtype_person_signed_out_everywhere" model="audit.AuditEventType">
+      <field name="action">person.signed_out_everywhere</field>
+      <field name="detail_keys" eval="['username']"/>
+    </record>
     <record id="audit_auditeventtype_person_updated" model="audit.AuditEventType">
       <field name="action">person.updated</field>
       <field name="detail_keys" eval="['changed', 'previous_username', 'username']"/>
     </record>
-    <record id="audit_auditeventtype_retention_account_tokens_pruned" model="audit.AuditEventType">
-      <field name="action">retention.account_tokens_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
-    </record>
-    <record id="audit_auditeventtype_retention_api_tokens_pruned" model="audit.AuditEventType">
-      <field name="action">retention.api_tokens_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    <record id="audit_auditeventtype_retention_expired_rows_pruned" model="audit.AuditEventType">
+      <field name="action">retention.expired_rows_pruned</field>
+      <field name="detail_keys" eval="['cutoff', 'days', 'tables']"/>
     </record>
     <record id="audit_auditeventtype_retention_server_errors_pruned" model="audit.AuditEventType">
       <field name="action">retention.server_errors_pruned</field>
@@ -118,7 +166,7 @@
     </record>
     <record id="audit_auditeventtype_retention_audit_events_pruned" model="audit.AuditEventType">
       <field name="action">retention.audit_events_pruned</field>
-      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days', 'system_days']"/>
     </record>
     <record id="audit_auditeventtype_role_capability_changed" model="audit.AuditEventType">
       <field name="action">role.capability_changed</field>
@@ -158,7 +206,7 @@
     </record>
     <record id="audit_auditeventtype_setting_changed" model="audit.AuditEventType">
       <field name="action">setting.changed</field>
-      <field name="detail_keys" eval="['key', 'new', 'old']"/>
+      <field name="detail_keys" eval="['key', 'new', 'old', 'out_of_range']"/>
     </record>
     <record id="audit_auditeventtype_setup_admin_created" model="audit.AuditEventType">
       <field name="action">setup_admin.created</field>

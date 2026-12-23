@@ -90,6 +90,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit server",
@@ -98,10 +101,63 @@
       },
       {
        "_type": "Button",
+       "action": "scan",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
+       "key": "scan",
+       "kind": "primary",
+       "label": "Scan this server",
+       "permission": "",
+       "visible": [
+        "!",
+        "|",
+        [
+         "scanned",
+         "=",
+         true
+        ],
+        [
+         "state",
+         "!=",
+         "enrolled"
+        ]
+       ]
+      },
+      {
+       "_type": "Button",
+       "action": "scan",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
+       "key": "scan:secondary",
+       "kind": "secondary",
+       "label": "Scan this server",
+       "permission": "",
+       "visible": [
+        "!",
+        "|",
+        [
+         "scanned",
+         "=",
+         false
+        ],
+        [
+         "state",
+         "!=",
+         "enrolled"
+        ]
+       ]
+      },
+      {
+       "_type": "Button",
        "action": "revoke",
+       "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+       "destructive": true,
+       "dialog": "",
        "key": "revoke",
        "kind": "menu",
-       "label": "Revoke server",
+       "label": "Revoke",
        "permission": "",
        "visible": [
         "!",
@@ -588,9 +644,7 @@
    "parent_filter": "host",
    "problem": "observation",
    "rank": "workspace_rank",
-   "scan_action": "scan",
    "scan_group": "Found but not adopted",
-   "scan_label": "Scan this server",
    "show_empty_groups": true,
    "title": "name"
   }
@@ -1553,6 +1607,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit environment",
@@ -1562,9 +1619,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the environment. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete environment",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -2065,6 +2125,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit project",
@@ -2074,6 +2137,9 @@
       {
        "_type": "Button",
        "action": "project.adopt",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "project.adopt",
        "kind": "secondary",
        "label": "Add existing environment",
@@ -2083,9 +2149,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the project. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete project",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -2294,9 +2363,7 @@
    "parent_filter": "project",
    "problem": "observation",
    "rank": "",
-   "scan_action": "",
    "scan_group": "",
-   "scan_label": "",
    "show_empty_groups": true,
    "title": "name"
   }

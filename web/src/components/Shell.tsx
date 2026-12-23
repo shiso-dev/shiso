@@ -1,15 +1,21 @@
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useServices, pollInterval } from "../lib/services";
 import {
   OUTSIDE_THE_MENUS,
   SETTINGS_GROUP,
+  showsList,
   type Crumb,
 } from "../lib/navigation";
 import styles from "./Shell.module.css";
 import { ConnectionBanner } from "./ConnectionBanner";
+import {
+  PageLocationProvider,
+  usePageLocation,
+} from "../lib/use-page-location";
+import { LoadingIndicator, useLoading } from "./LoadingIndicator";
 import { Toasts } from "./Toasts";
 import { GlobalSearch } from "./GlobalSearch";
 import { ShortcutSheet, openShortcutSheet } from "./ShortcutSheet";
@@ -29,10 +35,20 @@ const initials = (name: string) =>
     .map((part) => part[0].toUpperCase())
     .join("");
 
+/** The frame follows the screen that is showing, not the address being loaded (decision 0175). */
 export function Shell() {
+  return (
+    <PageLocationProvider>
+      <ShellFrame />
+    </PageLocationProvider>
+  );
+}
+
+function ShellFrame() {
   const { startData, navigation, data, queryClient } = useServices();
   const prefetch = usePrefetch();
-  const location = useLocation();
+  const loading = useLoading();
+  const location = usePageLocation();
   const logout = useRef<HTMLFormElement>(null);
   const themeItems = useThemeItems("theme");
   const [phone, setPhone] = useState(
@@ -71,13 +87,34 @@ export function Shell() {
   const direct = items.find((item) => within(item.route));
   const current =
     direct ?? items.find((item) => item.action.child_routes?.some(within));
+  // A list reached through a menu item without a menu item of its own (Clients, Environments):
+  // the menu declares its title and trail, so its first frame is the final one.
+  const child = current?.action.child_lists?.find(
+    (list) => list.route === location.pathname,
+  );
+  // A record's New is on the control panel's first row: its place is kept from the first frame.
+  const recordCreates = items.some(
+    (item) =>
+      (within(item.route) && item.action.creates) ||
+      item.action.child_lists?.some(
+        (list) => within(list.route) && list.creates,
+      ),
+  );
   const defaultTrail: Crumb[] = current
     ? [{ label: current.label, href: current.route }]
     : (OUTSIDE_THE_MENUS[location.pathname] ?? []);
+  if (current && child)
+    defaultTrail.splice(
+      0,
+      1,
+      ...(child.nested ? [{ label: current.label, href: current.route }] : []),
+      { label: child.label, href: child.route },
+    );
   // The owner of a child list is known from the menu, so its crumb is there while the page loads
   // and the title does not move when the page's own data arrives (feature 1).
   if (
     current &&
+    !child &&
     ((!direct && location.pathname !== current.route) ||
       (location.pathname !== current.route && within(current.route)))
   )
@@ -86,6 +123,31 @@ export function Shell() {
       href: location.href,
     });
   const trail = location.state.breadcrumbs ?? defaultTrail;
+  // A menu page's own address is a list: its title, and New's place when its model offers New,
+  // are known now, so the first frame is already the final one.
+  const listing = child
+    ? {
+        title: child.label,
+        creates: child.creates,
+        newLabel: child.creates ? child.create_label : undefined,
+        list: true,
+      }
+    : trail.length === 1 && current && location.pathname === current.route
+      ? {
+          title: tabs.some((tab) => tab.key === current.key)
+            ? "Settings"
+            : current.label,
+          creates: current.action.creates ?? false,
+          newLabel: current.action.creates
+            ? current.action.create_label
+            : undefined,
+          list: showsList(current),
+        }
+      : undefined;
+  const inSettings = Boolean(
+    current && tabs.some((tab) => tab.key === current.key) && !child,
+  );
+  const heading = listing?.title ?? null;
   const menuItems = (entries: typeof items) =>
     entries.map((item) => ({
       key: item.key,
@@ -120,10 +182,15 @@ export function Shell() {
       {item.icon && <Icon name={item.icon} />}
       {item.label}
       {item.action?.tag === "attention" &&
-        attention.data &&
-        attention.data.count > 0 && (
-          <span className={styles.count}>{attention.data.count}</span>
-        )}
+        (attention.data ? (
+          attention.data.count > 0 && (
+            <span className={styles.count}>{attention.data.count}</span>
+          )
+        ) : (
+          <span className={styles.count} data-pending="" aria-hidden="true">
+            00
+          </span>
+        ))}
     </Link>
   );
   return (
@@ -268,14 +335,26 @@ export function Shell() {
       </header>
       <ConnectionBanner />
       <main id="main" className={styles.content} tabIndex={-1}>
-        <PageFrame trail={trail}>
-          <div className={styles.pageBody}>
+        <PageFrame
+          trail={trail}
+          heading={heading}
+          creates={listing?.creates ?? recordCreates}
+          newLabel={listing?.newLabel}
+          ghostBar={listing?.list ?? false}
+          barRow={!inSettings}
+        >
+          {/* The page being replaced is what is busy (0175), inside the main landmark. */}
+          <div
+            className={styles.pageBody}
+            aria-busy={loading.busy || undefined}
+          >
             <SettingsSection>
               <Outlet />
             </SettingsSection>
           </div>
         </PageFrame>
       </main>
+      <LoadingIndicator loading={loading} />
       <SessionTimeout signOut={() => logout.current?.requestSubmit()} />
       <Toasts page={current ? `${current.label} page` : "Page"} />
     </div>

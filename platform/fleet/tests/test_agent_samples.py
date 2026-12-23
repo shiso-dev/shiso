@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from base.tests.agents_helpers import MACHINE_ID, PROTOCOL
 from fleet.agents import services
+from fleet.agents.models import Agent
 from fleet.agents.protocol import schema_problem
 
 from .agents_helpers import make_agent
@@ -66,7 +67,7 @@ def test_eleven_samples_are_refused():
 
 def test_samples_reach_on_samples_with_the_agent_and_the_platform_time(monkeypatch):
     seen: list[Any] = []
-    monkeypatch.setattr(services, "on_samples", lambda *args: seen.append(args))
+    monkeypatch.setattr(Agent, "on_samples", lambda *args: seen.append(args))
     agent, client = make_agent()
     client.post("/agent/v1/heartbeat", beat([sample()]))
     assert len(seen) == 1 and seen[0][0].pk == agent.pk and len(seen[0][1]) == 1 and seen[0][2]
@@ -77,7 +78,7 @@ def test_a_big_clock_skew_is_counted_and_the_sample_is_still_taken():
     agent, _ = make_agent()
     now = timezone.now()
     far = {"at_ms": int(now.timestamp() * 1000) - 10 * 60 * 1000, "values": {"host.uptime_s": 1}}
-    services.on_samples(agent, [far, sample()], now)
+    agent.on_samples([far, sample()], now)
     assert services.sample_counters["samples"] == 2 and services.sample_counters["skewed"] >= 1
 
 

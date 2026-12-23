@@ -3,10 +3,10 @@
 A missing required variable raises ImproperlyConfigured naming the variable, never its value.
 """
 
+import itertools
 import os
 import sys
 import tomllib
-from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -48,6 +48,13 @@ def _env_int(name: str, default: int) -> int:
         raise ImproperlyConfigured(f"Environment variable {name} must be an integer") from None
 
 
+def _env_min_int(name: str, default: int, minimum: int) -> int:
+    value = _env_int(name, default)
+    if value < minimum:
+        raise ImproperlyConfigured(f"Environment variable {name} must be at least {minimum}")
+    return value
+
+
 def _env_range(name: str, default: tuple[int, int]) -> tuple[int, int]:
     value = _env(name, f"{default[0]}-{default[1]}")
     try:
@@ -78,7 +85,20 @@ DATABASES = {
         "NAME": _env("SHISO_DB_NAME"),
         "USER": _env("SHISO_DB_USER"),
         "PASSWORD": _env("SHISO_DB_PASSWORD"),
-        "OPTIONS": {"connect_timeout": 2},  # readiness must answer fast when PostgreSQL is down
+        # connect_timeout and the pool's timeout: readiness must answer fast when PostgreSQL is down
+        # (the pool alone would wait 30 s). The pool is Django's own (it cannot be combined with
+        # CONN_MAX_AGE, which stays 0). Every SHISO process (web, worker, prune worker, dispatcher)
+        # holds up to SHISO_DB_POOL_MAX_SIZE connections: all of them x that value, plus Temporal's
+        # own, < max_connections. The main worker raises its own pool to SHISO_WORKER_ACTIVITY_SLOTS
+        # + 1 when this value is lower (workflows/worker.py), so count it as that many.
+        "OPTIONS": {
+            "connect_timeout": 2,
+            "pool": {
+                "min_size": 1,
+                "max_size": _env_min_int("SHISO_DB_POOL_MAX_SIZE", 10, 1),
+                "timeout": 2,
+            },
+        },
     }
 }
 
@@ -86,8 +106,16 @@ TEMPORAL_ADDRESS = _env("SHISO_TEMPORAL_ADDRESS")
 TEMPORAL_NAMESPACE = _env("SHISO_TEMPORAL_NAMESPACE", "default")
 
 SHISO_BASE_URL = _env("SHISO_BASE_URL", "http://localhost:8000").rstrip("/")
+# Proxies in front of SHISO that append to X-Forwarded-For. allauth's rate limits then count the
+# real client address and ignore entries a client forged. 0 trusts no header.
+ALLAUTH_TRUSTED_PROXY_COUNT = _env_min_int("SHISO_TRUSTED_PROXY_COUNT", 0, 0)
 # Cookies are Secure only when the public URL is https, so plain-http dev still works.
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SHISO_BASE_URL.startswith("https://")
+if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminating proxy
+    CSRF_TRUSTED_ORIGINS = [SHISO_BASE_URL]
+    SECURE_HSTS_SECONDS = 31536000
+    if ALLAUTH_TRUSTED_PROXY_COUNT > 0:  # trust the scheme header only when a proxy is declared
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Core modules come from platform/, add-ons from the folders in SHISO_ADDONS_PATH (os.pathsep
 # separated; empty by default). An add-on loads only when its `Module` row in the database says
@@ -119,6 +147,7 @@ THIRD_PARTY_APPS = [
     "allauth",
     "allauth.account",
     "allauth.mfa",
+    "allauth.usersessions",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -134,6 +163,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "allauth.usersessions.middleware.UserSessionsMiddleware",
     "base.accounts.session_timeout.SessionTimeoutMiddleware",  # before the MFA gate: expiry ends it
     "base.accounts.middleware.RequireMfaEnrolmentMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -194,25 +224,56 @@ ACCOUNT_SESSION_REMEMBER = (
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"  # no mail is sent yet
+USERSESSIONS_TRACK_ACTIVITY = True  # last seen time and address of each session
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
 MFA_TOTP_ISSUER = "SHISO"
-# "Trust this browser" at the code step skips the code next time (decision 0138).
-MFA_TRUST_ENABLED = True
-MFA_TRUST_COOKIE_AGE = timedelta(days=30)
+# Remember me trusts the browser after a correct code (decision 0138); the cookie is allauth's own.
+# Whether and for how long is a setting (base.mfa_trust_enabled, base.mfa_trust_days).
 MFA_TRUST_COOKIE_HTTPONLY = True
 MFA_TRUST_COOKIE_SAMESITE = "Lax"
 MFA_FORMS = {"authenticate": "base.accounts.forms.AuthenticateForm"}
 MFA_ADAPTER = "base.accounts.adapters.MFAAdapter"  # encrypts TOTP secrets at rest
-SHISO_MFA_ENCRYPTION_KEY = _env("SHISO_MFA_ENCRYPTION_KEY")  # Fernet key
-try:
-    Fernet(SHISO_MFA_ENCRYPTION_KEY)  # fail at startup, not at the first TOTP login
-except ValueError:
-    raise ImproperlyConfigured(
-        "SHISO_MFA_ENCRYPTION_KEY must be a Fernet key (32 url-safe base64-encoded bytes)"
-    ) from None
 
+
+def _fernet_keys(name: str) -> list[str]:
+    """Comma separated, newest first: during a rotation the old key follows the new one."""
+    keys = [k.strip() for k in _env(name).split(",") if k.strip()]
+    try:
+        if not keys:
+            raise ValueError(name)
+        for key in keys:
+            Fernet(key)  # fail at startup, not at the first use
+    except ValueError:
+        raise ImproperlyConfigured(
+            f"{name} must be Fernet keys (32 url-safe base64-encoded bytes, comma separated)"
+        ) from None
+    return keys
+
+
+# The one key ring (AR51, SEC-11): one list per purpose, so no purpose reuses another's key.
+# `base.vault.crypto` reads it; a rotation puts the new key first and keeps the old one until
+# `rotate_secret_keys` has re-encrypted every row.
+SHISO_KEYS = {
+    "mfa": _fernet_keys("SHISO_MFA_ENCRYPTION_KEY"),  # TOTP secrets and recovery-code seeds
+    "vault": _fernet_keys("SHISO_VAULT_KEYS"),
+    "idempotency": _fernet_keys("SHISO_IDEMPOTENCY_KEYS"),
+}
+# Old Django keys keep sessions and signed links valid while SHISO_SECRET_KEY changes.
+SECRET_KEY_FALLBACKS = [
+    k.strip() for k in _env("SHISO_SECRET_KEY_FALLBACKS", "").split(",") if k.strip()
+]
+_PURPOSE_KEYS = {purpose.upper(): set(keys) for purpose, keys in SHISO_KEYS.items()}
+for _a, _b in itertools.combinations(_PURPOSE_KEYS, 2):
+    if _PURPOSE_KEYS[_a] & _PURPOSE_KEYS[_b]:
+        raise ImproperlyConfigured(f"The {_a} and {_b} keys must not share a key")
+
+# The .env.example Fernet keys (all zeros, 2s and 3s).
+_PLACEHOLDER_FERNET_KEYS = {
+    "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+    "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=",
+    "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+}
 # Anything but a local debug run is a real deployment: refuse the .env.example placeholders there.
-_ZERO_FERNET_KEY = "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 _REAL_INSTALL = SHISO_BASE_URL.startswith("https://") or (
     not DEBUG
@@ -225,9 +286,12 @@ if _REAL_INSTALL:
     for _name, _value in (
         ("SHISO_SECRET_KEY", SECRET_KEY),
         ("SHISO_DB_PASSWORD", str(DATABASES["default"]["PASSWORD"])),
-        ("SHISO_MFA_ENCRYPTION_KEY", SHISO_MFA_ENCRYPTION_KEY),
+        *(("SHISO_MFA_ENCRYPTION_KEY", k) for k in SHISO_KEYS["mfa"]),
+        *(("SHISO_VAULT_KEYS", k) for k in SHISO_KEYS["vault"]),
+        *(("SHISO_IDEMPOTENCY_KEYS", k) for k in SHISO_KEYS["idempotency"]),
+        *(("SHISO_SECRET_KEY_FALLBACKS", k) for k in SECRET_KEY_FALLBACKS),
     ):
-        if _value.startswith("change-me") or _value == _ZERO_FERNET_KEY:
+        if _value.startswith("change-me") or _value in _PLACEHOLDER_FERNET_KEYS:
             raise ImproperlyConfigured(f"{_name} still has its .env.example placeholder value")
 
 # Shared by all workers: allauth's TOTP replay protection and rate limits live in the cache, so a
@@ -238,13 +302,6 @@ CACHES = {
         "LOCATION": "shiso_cache",
     },
 }
-
-# An agent with no authenticated request for this long is stale and offered no task (section 6.2).
-SHISO_AGENT_STALE_SECONDS = _env_int("SHISO_AGENT_STALE_SECONDS", 90)
-
-# How often an agent samples the host and its probes, in seconds (decision 0170, point 1): one
-# installation setting, never below 30 s (the agent clamps the same way).
-SHISO_SAMPLE_INTERVAL_SECONDS = max(30, _env_int("SHISO_SAMPLE_INTERVAL_SECONDS", 60))
 
 # Agent protocol ranges (agent-v1.md section 3, decision 0036), "min-max". An agent whose range
 # overlaps ACCEPTED authenticates, heartbeats and gets observations; only one whose version on the
@@ -265,11 +322,15 @@ if not (
 # `manage.py build_agent_dist`. The default is the gitignored dist/ at the repo root.
 SHISO_AGENT_DIST_DIR = Path(_env("SHISO_AGENT_DIST_DIR", str(BASE_DIR.parent / "dist")))
 
-# Agent steps (A5): how long a task issued by a workflow lives, and whether the worker creates the
-# Temporal Schedule that sweeps expired leases every minute (decision 0026). The tests switch the
-# schedule off for every worker but their own, because it sweeps whatever database the worker uses.
+# Activity slots of the main Temporal worker (a free value). Each
+# slot is a thread that may hold one Django DB connection, so keep slots well below the database's
+# max_connections (the dev stack allows 300). Prunes have their own small worker.
+SHISO_WORKER_ACTIVITY_SLOTS = _env_int("SHISO_WORKER_ACTIVITY_SLOTS", 32)
+
+# Whether the worker creates the Temporal Schedule that sweeps expired leases every minute
+# (decision 0026). The tests switch the schedule off for every worker but their own, because it
+# sweeps whatever database the worker uses.
 SHISO_TASK_QUEUE = _env("SHISO_TASK_QUEUE", "shiso-operations-v1")
-SHISO_AGENT_TASK_TTL_SECONDS = _env_int("SHISO_AGENT_TASK_TTL_SECONDS", 600)
 SHISO_LEASE_SWEEP_SCHEDULE = _env_bool("SHISO_LEASE_SWEEP_SCHEDULE", True)
 
 # Whether the worker creates the Temporal Schedule that re-scans every host with adopted resources
@@ -280,20 +341,13 @@ SHISO_DISCOVERY_SCHEDULE = _env_bool("SHISO_DISCOVERY_SCHEDULE", True)
 # tests switch it off like the lease sweep: a schedule prunes whatever database its worker uses.
 SHISO_PRUNE_SCHEDULES = _env_bool("SHISO_PRUNE_SCHEDULES", True)
 
-# Grants of these roles count only once the user has a TOTP authenticator (comma-separated).
-SHISO_MFA_REQUIRED_ROLES = [
-    r.strip() for r in _env("SHISO_MFA_REQUIRED_ROLES", "administrator").split(",") if r.strip()
-]
-
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": f"django.contrib.auth.password_validation.{name}"}
-    for name in (
-        "UserAttributeSimilarityValidator",
-        "MinimumLengthValidator",
-        "CommonPasswordValidator",
-        "NumericPasswordValidator",
-    )
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    # the shortest length is a setting (base.password_min_length)
+    {"NAME": "base.accounts.live_settings.SettingsMinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 ROOT_URLCONF = "shiso.urls"
@@ -341,7 +395,6 @@ LOGGING = {
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"global_search": "60/min"},
     "DEFAULT_PAGINATION_CLASS": "base.accounts.lists.ListPagination",
     "DEFAULT_FILTER_BACKENDS": [
         "base.accounts.lists.ListSearchFilter",
@@ -371,6 +424,7 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "NavigationKindEnum": "shiso.openapi.navigation_kinds",
+        "AlertSeverityEnum": "shiso.openapi.alert_severities",
         **enum_groups(
             permission_files.read(SHISO_MODULES)
         ),  # one enum per distinct permission level set

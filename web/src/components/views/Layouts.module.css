@@ -262,11 +262,3 @@
     order: -1;
   }
 }
-/* On a phone the pane sits below the content. While that content is still a skeleton its final
- * height is unknown, so the pane stays hidden until it is known: it then appears without moving
- * (feature 1: no layout shift). */
-@media (max-width: 45rem) {
-  .workspace:has([data-skeleton]) .pane {
-    visibility: hidden;
-  }
-}

@@ -32,10 +32,19 @@
   background: transparent;
   box-shadow: none;
 }
-/* The toolbar sits inside the list card (the mock): one row, the card's left inset, its search on
-   the sunken ground with no border, and the pager and view switch at the end. */
+/* On a model page the bar sits on the page in every view, at the same place. */
+.card[data-bare] > .toolbar {
+  padding-inline: 0;
+  border-block-end: 0;
+}
+/* A bar hosted in the control panel (or in Settings' row below its tabs) is bare: the host gives it its height. */
+[data-bar-host] .toolbar {
+  min-block-size: 0;
+  padding: 0;
+  border-block-end: 0;
+}
+/* One row: the search, then the pager and view switch at the end, all white with the light border. */
 .toolbar {
-  --control-ground: var(--surface-sunken);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -43,9 +52,6 @@
   min-block-size: calc(var(--row-height) + var(--space-3));
   padding: var(--space-2) var(--space-3) var(--space-2) var(--sheet-padding);
   border-block-end: 1px solid var(--border);
-}
-.toolbar .searchBox {
-  box-shadow: none;
 }
 .toolbar .searchBox:has(input:focus) {
   background: var(--surface-selected);
@@ -789,6 +795,10 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+/* A number column's heading sits over its right-aligned values, as in Odoo. */
+.table th[data-number] .columnTitle {
+  text-align: end;
+}
 .cell,
 .columnTitle {
   display: block;
@@ -914,12 +924,6 @@
   padding: var(--space-6);
   color: var(--text-muted);
   text-align: center;
-}
-.skeleton {
-  block-size: var(--row-height);
-  background: var(--surface-sunken);
-  border-radius: var(--radius-small);
-  margin-block: var(--space-2);
 }
 .header {
   display: flex;
@@ -1513,6 +1517,10 @@
   font-size: var(--title-size);
   font-weight: var(--title-weight);
   letter-spacing: var(--tracking-heading);
+}
+/* The title is as wide as its text: its error mark sits just after the input, never over the text. */
+.titleField .fieldEnd {
+  inset-inline-end: calc(-1 * var(--space-6));
 }
 .titleField input::placeholder {
   color: var(--text-muted);

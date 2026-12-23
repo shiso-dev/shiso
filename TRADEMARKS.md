@@ -1,10 +1,10 @@
 # SHISO trademark policy
 
-SHISO™, the name `shiso` and the lowercase shiso wordmark are trademarks of Umar Shahzad, who created SHISO and maintains it. They aren't registered. The marks are claimed through use, and we keep dated records of that use.
+SHISO™, the name `shiso` and the lowercase shiso wordmark are trademarks of Umar Shahzad, SHISO's author and sole owner. They aren't registered. The marks are claimed through use, and we keep dated records of that use.
 
 ## The code and the name are separate
 
-SHISO's source code is licensed under the [GNU Affero General Public License v3.0](LICENSE). That licence covers the code only. It gives you no rights to the SHISO name or logo. You're free to use, change and redistribute the code under the AGPL. Using the name and logo is what this policy covers.
+SHISO's source code is licensed under the [GNU Lesser General Public License v3.0](LICENSE). That licence covers the code only. It gives you no rights to the SHISO name or logo. You're free to use, change and redistribute the code under the LGPL. Using the name and logo is what this policy covers.
 
 ## What you can do without asking
 
@@ -22,7 +22,7 @@ SHISO's source code is licensed under the [GNU Affero General Public License v3.
 
 ## Forks
 
-Forks are welcome; that's what the AGPL is for. A fork has to have its own name and logo, and remove or replace the SHISO marks from its interface, packages and published images. "Based on SHISO" in the README or about page is fine and appreciated.
+Forks are welcome; that's what the LGPL is for. A fork has to have its own name and logo, and remove or replace the SHISO marks from its interface, packages and published images. "Based on SHISO" in the README or about page is fine and appreciated.
 
 ## Asking for permission
 

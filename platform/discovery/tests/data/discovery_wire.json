@@ -78,16 +78,70 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -623,9 +677,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -1681,6 +1733,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -1688,9 +1743,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -2247,6 +2305,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -2254,6 +2315,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -2262,9 +2326,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -2487,9 +2554,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -2575,16 +2640,70 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -3120,9 +3239,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -4179,6 +4296,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -4186,9 +4306,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -4746,6 +4869,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -4753,6 +4879,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -4761,9 +4890,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -4986,9 +5118,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -5074,16 +5204,70 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -5619,9 +5803,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -6678,6 +6860,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -6685,9 +6870,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -7245,6 +7433,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -7252,6 +7443,9 @@
        },
        {
         "action": "project.adopt",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "project.adopt",
         "kind": "secondary",
         "label": "Add existing environment",
@@ -7260,9 +7454,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -7485,9 +7682,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -7679,25 +7874,6 @@
         "block": false,
         "context": "",
         "display_field": "",
-        "field": "host_name",
-        "help": "",
-        "key": "host",
-        "label": "Server",
-        "optional": false,
-        "ordering": "",
-        "phone_priority": 1,
-        "reference_id": "host",
-        "route": "/hosts",
-        "singular": "",
-        "start": "",
-        "target_filter": "",
-        "type": "field",
-        "widget": "reference"
-       },
-       {
-        "block": false,
-        "context": "",
-        "display_field": "",
         "field": "state_label",
         "help": "",
         "key": "state",
@@ -7869,25 +8045,6 @@
       "type": "field",
       "weight": 1.6,
       "widget": "kind"
-     },
-     {
-      "block": false,
-      "context": "",
-      "display_field": "",
-      "field": "host_name",
-      "help": "",
-      "key": "host",
-      "label": "Server",
-      "optional": false,
-      "ordering": "",
-      "phone_priority": 1,
-      "reference_id": "host",
-      "route": "/hosts",
-      "singular": "",
-      "start": "",
-      "target_filter": "",
-      "type": "field",
-      "widget": "reference"
      },
      {
       "block": false,
@@ -8162,6 +8319,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -8169,9 +8329,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -8721,6 +8884,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -8728,9 +8894,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -8953,9 +9122,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -9041,16 +9208,70 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit server",
         "type": "button"
        },
        {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan",
+        "kind": "primary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          true
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
+        "action": "scan",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
+        "key": "scan:secondary",
+        "kind": "secondary",
+        "label": "Scan this server",
+        "type": "button",
+        "visible": [
+         "!",
+         "|",
+         [
+          "scanned",
+          "=",
+          false
+         ],
+         [
+          "state",
+          "!=",
+          "enrolled"
+         ]
+        ]
+       },
+       {
         "action": "revoke",
+        "confirm": "Its agent stops being trusted and no new work can run on this server. This cannot be undone; adding the server again starts from a new install.",
+        "destructive": true,
+        "dialog": "",
         "key": "revoke",
         "kind": "menu",
-        "label": "Revoke server",
+        "label": "Revoke",
         "type": "button",
         "visible": [
          "!",
@@ -9586,9 +9807,7 @@
      "model": "discovery.Resource",
      "route": "/resources"
     },
-    "scan_action": "scan",
     "scan_group": "Found but not adopted",
-    "scan_label": "Scan this server",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -10641,6 +10860,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -10648,9 +10870,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -11200,6 +11425,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -11207,9 +11435,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -11432,9 +11663,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -11626,25 +11855,6 @@
         "block": false,
         "context": "",
         "display_field": "",
-        "field": "host_name",
-        "help": "",
-        "key": "host",
-        "label": "Server",
-        "optional": false,
-        "ordering": "",
-        "phone_priority": 1,
-        "reference_id": "host",
-        "route": "/hosts",
-        "singular": "",
-        "start": "",
-        "target_filter": "",
-        "type": "field",
-        "widget": "reference"
-       },
-       {
-        "block": false,
-        "context": "",
-        "display_field": "",
         "field": "state_label",
         "help": "",
         "key": "state",
@@ -11816,25 +12026,6 @@
       "type": "field",
       "weight": 1.6,
       "widget": "kind"
-     },
-     {
-      "block": false,
-      "context": "",
-      "display_field": "",
-      "field": "host_name",
-      "help": "",
-      "key": "host",
-      "label": "Server",
-      "optional": false,
-      "ordering": "",
-      "phone_priority": 1,
-      "reference_id": "host",
-      "route": "/hosts",
-      "singular": "",
-      "start": "",
-      "target_filter": "",
-      "type": "field",
-      "widget": "reference"
      },
      {
       "block": false,
@@ -12109,6 +12300,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -12116,9 +12310,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -12668,6 +12865,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -12675,9 +12875,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -12900,9 +13103,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -13094,25 +13295,6 @@
         "block": false,
         "context": "",
         "display_field": "",
-        "field": "host_name",
-        "help": "",
-        "key": "host",
-        "label": "Server",
-        "optional": false,
-        "ordering": "",
-        "phone_priority": 1,
-        "reference_id": "host",
-        "route": "/hosts",
-        "singular": "",
-        "start": "",
-        "target_filter": "",
-        "type": "field",
-        "widget": "reference"
-       },
-       {
-        "block": false,
-        "context": "",
-        "display_field": "",
         "field": "state_label",
         "help": "",
         "key": "state",
@@ -13284,25 +13466,6 @@
       "type": "field",
       "weight": 1.6,
       "widget": "kind"
-     },
-     {
-      "block": false,
-      "context": "",
-      "display_field": "",
-      "field": "host_name",
-      "help": "",
-      "key": "host",
-      "label": "Server",
-      "optional": false,
-      "ordering": "",
-      "phone_priority": 1,
-      "reference_id": "host",
-      "route": "/hosts",
-      "singular": "",
-      "start": "",
-      "target_filter": "",
-      "type": "field",
-      "widget": "reference"
      },
      {
       "block": false,
@@ -13577,6 +13740,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -13584,9 +13750,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -14136,6 +14305,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -14143,9 +14315,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -14368,9 +14543,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }
@@ -14562,25 +14735,6 @@
         "block": false,
         "context": "",
         "display_field": "",
-        "field": "host_name",
-        "help": "",
-        "key": "host",
-        "label": "Server",
-        "optional": false,
-        "ordering": "",
-        "phone_priority": 1,
-        "reference_id": "host",
-        "route": "/hosts",
-        "singular": "",
-        "start": "",
-        "target_filter": "",
-        "type": "field",
-        "widget": "reference"
-       },
-       {
-        "block": false,
-        "context": "",
-        "display_field": "",
         "field": "state_label",
         "help": "",
         "key": "state",
@@ -14752,25 +14906,6 @@
       "type": "field",
       "weight": 1.6,
       "widget": "kind"
-     },
-     {
-      "block": false,
-      "context": "",
-      "display_field": "",
-      "field": "host_name",
-      "help": "",
-      "key": "host",
-      "label": "Server",
-      "optional": false,
-      "ordering": "",
-      "phone_priority": 1,
-      "reference_id": "host",
-      "route": "/hosts",
-      "singular": "",
-      "start": "",
-      "target_filter": "",
-      "type": "field",
-      "widget": "reference"
      },
      {
       "block": false,
@@ -15045,6 +15180,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit environment",
@@ -15052,9 +15190,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the environment. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete environment",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -15604,6 +15745,9 @@
       "children": [
        {
         "action": "edit",
+        "confirm": "",
+        "destructive": false,
+        "dialog": "",
         "key": "edit",
         "kind": "primary",
         "label": "Edit project",
@@ -15611,9 +15755,12 @@
        },
        {
         "action": "delete",
+        "confirm": "This permanently deletes the project. It cannot be undone.",
+        "destructive": true,
+        "dialog": "",
         "key": "delete",
-        "kind": "secondary",
-        "label": "Delete project",
+        "kind": "menu",
+        "label": "Delete",
         "type": "button"
        }
       ],
@@ -15836,9 +15983,7 @@
      "model": "tenancy.Environment",
      "route": "/environments"
     },
-    "scan_action": "",
     "scan_group": "",
-    "scan_label": "",
     "show_empty_groups": true,
     "title": "name"
    }

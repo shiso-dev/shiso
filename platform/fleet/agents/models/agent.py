@@ -1,7 +1,10 @@
 import uuid
+from datetime import datetime
+from typing import Any
 
 from django.db import models
 
+from base.configuration.values import settings_value
 from fleet.agents.models.host import Host
 
 
@@ -38,6 +41,23 @@ class Agent(models.Model):
                 condition=models.Q(protocol_min__lte=models.F("protocol_max")),
             ),
         ]
+
+    @classmethod
+    def with_last_sample(cls, agents: models.QuerySet["Agent"]) -> models.QuerySet["Agent"]:
+        """The agents with `last_sample`, the platform time of their newest sample. Core has none:
+        `monitoring` overrides this (decision 0163), so a list costs no query of its own."""
+        return agents
+
+    def sample_interval(self) -> int:
+        """Seconds between the agent's samples, as the heartbeat reply asks: the one setting."""
+        return int(settings_value("fleet.sample_interval_seconds"))
+
+    def on_samples(self, samples: list[dict[str, Any]], received_at: datetime) -> None:
+        """The samples of one heartbeat, already checked against sample.json. Core only counts
+        them; `monitoring` extends this to store them (decision 0163)."""
+        from fleet.agents.services import count_samples
+
+        count_samples(samples, received_at)
 
     def probe_list(self) -> list[dict[str, str]]:
         """The probes this agent is asked to run, as the heartbeat reply carries them

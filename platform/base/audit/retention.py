@@ -1,64 +1,69 @@
-"""Retention of recorded server errors (decision 0132, on the model of 0059).
+"""Retention of recorded server errors and of audit events (decisions 0132, 0170, 0176, 0178).
 
-`audit_servererror` is insert-and-select only for the runtime role, so `prune_server_errors`
-runs as the schema owner: `scripts/prune_server_errors.sh`.
+`audit_servererror` and `audit_auditevent` are insert-and-select only for the runtime role, so
+their prunes run as the schema owner: `scripts/prune_server_errors.sh`,
+`scripts/prune_audit_events.sh`.
 """
 
 from datetime import datetime, timedelta
 
-from django.db import transaction
+from django.db import models
 from django.utils import timezone
 
+from base import retention
 from base.accounts.services import system_actor
-from base.audit import services as audit
 from base.audit.models import AuditEvent, ServerError
 
 AUDIT_ACTION = "retention.server_errors_pruned"
+AUDIT_EVENTS_ACTION = "retention.audit_events_pruned"
 
 
-def prune_server_errors(days: int, *, dry_run: bool = False, now: datetime | None = None) -> int:
+def prune_server_errors(
+    days: int, *, batch_size: int = retention.BATCH_SIZE, dry_run: bool = False,
+    now: datetime | None = None,
+) -> int:  # fmt: skip
     """Delete errors older than `days`; with `dry_run` only count them. Writes one audit event
     when anything was deleted."""
     cutoff = (now or timezone.now()) - timedelta(days=days)
     old = ServerError.objects.filter(occurred_at__lt=cutoff)
     if dry_run:
         return old.count()
-    count = old.delete()[0]
+    count = retention.delete_in_batches(old, batch_size)
     if count:
-        audit.record(
-            system_actor(),
-            AUDIT_ACTION,
-            ("server_error", "prune"),
-            detail={"count": count, "days": days, "cutoff": cutoff.isoformat()},
-        )
+        detail = {"count": count, "days": days, "cutoff": cutoff.isoformat()}
+        retention.record(AUDIT_ACTION, "server_error", detail)
     return count
 
 
-AUDIT_EVENTS_ACTION = "retention.audit_events_pruned"
-
-
 def prune_audit_events(
-    days: int, *, batch_size: int = 5000, dry_run: bool = False, now: datetime | None = None
+    days: int,
+    system_days: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+    now: datetime | None = None,
 ) -> int:
-    """Delete audit events older than `days`, `batch_size` rows per transaction (a large first run
-    holds no long lock and keeps its progress if interrupted). Writes one audit event when
-    anything was deleted, after the deletion, so the record of it is not itself deleted."""
-    cutoff = (now or timezone.now()) - timedelta(days=days)
-    old = AuditEvent.objects.filter(occurred_at__lt=cutoff)
+    """Delete audit events older than `days`, and the routine ones of the system actor older than
+    `system_days` (its failures and its own `retention.*` records keep the long period: people must
+    see those). Writes one audit event when anything was deleted, after the deletion, so the record
+    of it is not itself deleted."""
+    now = now or timezone.now()
+    cutoff = now - timedelta(days=days)
+    # The short machine period covers only routine system rows. The system actor's failures and its
+    # own `retention.*` rows are excluded, so they keep the long period: the record of what was
+    # deleted must outlive the deletion (decision 0178).
+    routine = (
+        models.Q(actor=system_actor(), occurred_at__lt=now - timedelta(days=system_days))
+        & ~models.Q(outcome=AuditEvent.Outcome.FAILED)
+        & ~models.Q(action__startswith="retention.")
+    )
+    old = AuditEvent.objects.filter(models.Q(occurred_at__lt=cutoff) | routine)
     if dry_run:
         return old.count()
-    total = 0
-    while True:
-        with transaction.atomic():
-            ids = list(old.order_by("pk").values_list("pk", flat=True)[:batch_size])
-            if not ids:
-                break
-            total += AuditEvent.objects.filter(pk__in=ids).delete()[0]
+    total = retention.delete_in_batches(old, batch_size)
     if total:
-        audit.record(
-            system_actor(),
-            AUDIT_EVENTS_ACTION,
-            ("audit_event", "prune"),
-            detail={"count": total, "days": days, "cutoff": cutoff.isoformat()},
+        detail = {"count": total, "days": days, "system_days": system_days}
+        retention.record(
+            AUDIT_EVENTS_ACTION, "audit_event", detail | {"cutoff": cutoff.isoformat()}
         )
     return total

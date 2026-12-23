@@ -31,7 +31,7 @@ from base.accounts.services import system_actor
 from base.audit.models import AuditEvent, ServerError
 from base.configuration.values import settings_value
 from base.tests.authority_helpers import make_user
-from discovery.models import Scan
+from discovery.models import DriftProposal, Scan
 from discovery.tests.test_prune_rescans import history, resource
 from fleet.agents import protocol
 from fleet.agents.models import AgentNonce, AgentTask, AgentTaskResult
@@ -44,6 +44,7 @@ from fleet.operations.models import (
     ResourceLease,
 )
 from fleet.tests.agents_helpers import make_agent
+from tests.test_expired_rows_prune import STOPPED
 
 # table -> (prune command, the setting that holds its retention, or "fixed" with the reason)
 GROWS: dict[str, tuple[str, str]] = {
@@ -60,27 +61,36 @@ GROWS: dict[str, tuple[str, str]] = {
     "operations_outboxevent": ("prune_operations", "fleet.operation_retention_days"),
     "operations_resourcelease": ("prune_operations", "fleet.operation_retention_days"),
     "operations_approval": ("prune_operations", "fleet.operation_retention_days"),
-    "discovery_scan": ("prune_rescans", "base.rescan_retention_days"),
-    # BASE-18: a token row is kept for the retention period after it is used, revoked or expires.
-    "accounts_accounttoken": ("prune_account_tokens", "base.token_retention_days"),
-    "accounts_apitoken": ("prune_api_tokens", "base.token_retention_days"),
-    "accounts_trustedbrowser": ("prune_trusted_browsers", "fixed: each row's own expiry"),
+    "discovery_scan": ("prune_rescans", "discovery.rescan_retention_days"),
+    # M06-2: partitioned; the prune drops whole day and month partitions, after the roll-up.
+    "monitoring_sample": ("monitoring_partitions", "monitoring.raw_retention_days"),
+    "monitoring_sample_average": ("monitoring_partitions", "monitoring.average_retention_days"),
+    # 0178 point 2: a row that expires, is used or is revoked goes 30 days after it stops.
+    "accounts_accounttoken": ("prune_expired_rows", "base.token_retention_days"),
+    "accounts_apitoken": ("prune_expired_rows", "base.token_retention_days"),
+    "accounts_trustedbrowser": ("prune_expired_rows", "base.token_retention_days"),
+    "usersessions_usersession": ("prune_sessions", "fixed: goes with its session"),
+    "agents_enrollmenttoken": ("prune_expired_rows", "base.token_retention_days"),
+    "account_emailconfirmation": ("prune_expired_rows", "base.token_retention_days"),
+    # 0178 point 3: a settled proposal lets go of its scan and goes after the operation retention.
+    "discovery_driftproposal": ("prune_drift_proposals", "fleet.operation_retention_days"),
 }
 
 # Tables whose size follows what people configure (clients, servers, roles, views), not use; one
 # row per thing that exists. A growing table does not belong here.
 BOUNDED = {
-    "account_emailaddress", "account_emailconfirmation",
+    "account_emailaddress",
     "accounts_columnpreference", "accounts_externalid", "accounts_grant",
     "accounts_interfacepreference", "accounts_navigationentry", "accounts_personcapability",
     "accounts_role", "accounts_rolecapability", "accounts_savedfilter",
-    "accounts_user", "agents_agent", "agents_enrollmenttoken", "agents_host",
+    "accounts_user", "agents_agent", "agents_host",
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
-    "discovery_driftproposal",
     "discovery_relation", "discovery_resource", "django_content_type", "mfa_authenticator",
-    "modules_module", "operations_resourcefence", "tenancy_client", "tenancy_clientcontact",
+    "modules_module", "monitoring_metric", "monitoring_probeslot", "operations_resourcefence",
+    "tenancy_client", "tenancy_clientcontact",
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
+    "vault_secret",  # one row per named secret: replace overwrites it, delete removes it
 }  # fmt: skip
 
 # MW-19: tables no model owns (the cache table, Django's bookkeeping). A new one is noticed only
@@ -91,7 +101,6 @@ RAW_BOUNDED = {"shiso_cache", "django_migrations"}
 # record of something. Each exception says why.
 KEPT_AFTER_EXPIRY = {
     "accounts_grant": "an expired grant stays as the record of who could do what",
-    "agents_enrollmenttoken": "one row per enrolled host; follows the number of hosts",
 }
 
 
@@ -101,9 +110,10 @@ def tables() -> set[str]:
 
 def database_tables() -> set[str]:
     with connection.cursor() as cursor:
+        # A partition belongs to the table it partitions, not a table of its own.
         cursor.execute(
-            "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
         )
         return {name for (name,) in cursor.fetchall()}
 
@@ -193,8 +203,8 @@ def test_every_growing_table_has_a_scheduled_prune_and_a_retention_period():
 
 @pytest.mark.django_db
 def test_the_retention_periods_the_owner_chose():
-    assert settings_value("base.audit_retention_days") == 365
-    assert settings_value("fleet.operation_retention_days") == 365
+    assert settings_value("base.audit_retention_days") == 455
+    assert settings_value("fleet.operation_retention_days") == 455
     assert settings_value("fleet.task_output_retention_days") == 90
 
 
@@ -210,19 +220,17 @@ def test_no_log_line_is_stored_in_any_table():
 # ---- R4: every growing table, an old row goes whatever its state, unless a hold applies ----
 
 # Run every few minutes or hourly on rows that simply expire: no audit row each time.
-NO_AUDIT_ROW = {
-    "prune_agent_nonces", "prune_sessions", "prune_idempotency_keys", "prune_trusted_browsers",
-}  # fmt: skip
+NO_AUDIT_ROW = {"prune_agent_nonces", "prune_sessions", "prune_idempotency_keys"}
 FIXED_AGES = {  # table -> (old, fresh): how long ago the row was written, or expired
     "accounts_idempotencyrecord": (timedelta(hours=25), timedelta(hours=23)),
     "django_session": (timedelta(hours=1), -timedelta(hours=1)),
+    "usersessions_usersession": (timedelta(hours=1), -timedelta(hours=1)),
     "agents_agentnonce": (
         timedelta(seconds=protocol.NONCE_RETENTION_SECONDS + 60),
         timedelta(seconds=1),
     ),
-    "accounts_trustedbrowser": (timedelta(hours=1), -timedelta(hours=1)),
 }
-OLD_OPERATION = {"operations": 366, "rescans": 31}  # days; the retentions are 365 and 30
+OLD_OPERATION = {"operations": 456, "rescans": 31}  # days; the retentions are 455 and 30
 KINDS = {"operations": ("prune_operations", "op-{}"), "rescans": ("prune_rescans", "rescan:{}")}
 
 
@@ -266,6 +274,23 @@ def seed_operation(table: str):
         return op_family(op)[table]
 
     return seed
+
+
+def days_of(age: timedelta) -> float:
+    return age.total_seconds() / 86400
+
+
+def settled_proposal(days: float) -> QuerySet[Any]:
+    host = make_agent()[0].host
+    scan, other = history(host, age=1)[1], history(host, age=1)[1]
+    row = DriftProposal.objects.create(
+        resource=resource(host, first=other, last=other, name=uuid.uuid4().hex),
+        scan=scan,
+        changes={},
+        state=DriftProposal.State.ACCEPTED,
+        resolved_at=ago(timedelta(days=days)),
+    )
+    return DriftProposal.objects.filter(pk=row.pk)
 
 
 def user() -> User:
@@ -313,11 +338,23 @@ SEEDERS = {
         AccountToken, token_hash=uuid.uuid4().hex, user=user(), expires_at=ago(age)
     ),
     "accounts_apitoken": api_token,
+    "usersessions_usersession": lambda age: (
+        one(Session, session_key=(key := uuid.uuid4().hex), session_data="", expire_date=ago(age)),
+        one(apps.get_model("usersessions", "UserSession"), user=user(), session_key=key, ip="::1"),
+    )[1],
     "accounts_trustedbrowser": lambda age: one(
         TrustedBrowser, user=user(), token_hash=uuid.uuid4().hex, label="b", expires_at=ago(age)
     ),
+    "agents_enrollmenttoken": lambda age: STOPPED["enrollment-token-expired"](days_of(age)),
+    "account_emailconfirmation": lambda age: STOPPED["email-confirmation-sent"](days_of(age)),
+    "discovery_driftproposal": lambda age: settled_proposal(days_of(age)),
     **{table: seed_operation(table) for table in op_family(Operation(pk=uuid.uuid4()))},
 }
+
+
+# M06-2: a partitioned table loses whole partitions, not rows; monitoring/tests/test_partitions.py
+# runs the same old-goes, young-stays check on partitions, after their roll-up.
+PARTITIONED = {"monitoring_sample", "monitoring_sample_average"}
 
 
 def retention_ages(table: str) -> tuple[timedelta, timedelta]:
@@ -335,11 +372,11 @@ def alive(rows: QuerySet[Any]) -> bool:
 
 
 def test_every_growing_table_has_a_seeder():
-    assert set(SEEDERS) == set(GROWS), "add a seeder for each growing table"
+    assert set(SEEDERS) == set(GROWS) - PARTITIONED, "add a seeder for each growing table"
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("table", sorted(GROWS))
+@pytest.mark.parametrize("table", sorted(set(GROWS) - PARTITIONED))
 def test_a_row_older_than_its_retention_is_pruned_and_a_younger_one_kept(table):
     command, _ = GROWS[table]
     old_age, fresh_age = retention_ages(table)
@@ -414,8 +451,7 @@ def test_a_used_account_token_and_a_revoked_api_token_go_before_they_expire():
         service_account=who, created_by=who, prefix="live0001", token_hash="l" * 64
     )
 
-    call_command("prune_account_tokens")
-    call_command("prune_api_tokens")
+    call_command("prune_expired_rows")
 
     assert not AccountToken.objects.filter(pk=used.pk).exists()
     assert not ApiToken.objects.filter(pk=revoked.pk).exists()
@@ -438,8 +474,24 @@ def test_a_token_used_or_revoked_inside_the_grace_period_is_kept():
         revoked_at=inside,
     )
 
-    call_command("prune_account_tokens")
-    call_command("prune_api_tokens")
+    call_command("prune_expired_rows")
 
     assert AccountToken.objects.filter(pk=used.pk).exists()
     assert ApiToken.objects.filter(pk=revoked.pk).exists()
+
+
+@pytest.mark.django_db
+def test_the_monitoring_tables_fail_the_check_when_their_prune_is_not_scheduled(monkeypatch):
+    """M06-2 (g): proof that the scheduled-prune check reads the new tables: without the job
+    `monitoring_partitions` it fails, with it it passes."""
+    every_job = scheduling.prune_jobs()
+    assert {"monitoring_sample", "monitoring_sample_average"} <= set(GROWS)
+    assert "monitoring_partitions" in {job.command for job in every_job}
+    test_every_growing_table_has_a_scheduled_prune_and_a_retention_period()
+    monkeypatch.setattr(
+        scheduling,
+        "prune_jobs",
+        lambda: [j for j in every_job if j.command != "monitoring_partitions"],
+    )
+    with pytest.raises(AssertionError, match="monitoring_partitions is not scheduled"):
+        test_every_growing_table_has_a_scheduled_prune_and_a_retention_period()

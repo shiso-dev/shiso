@@ -1,10 +1,10 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Tabs, TabList, Tab, TabPanel } from "react-aria-components";
 import { useServices } from "../lib/services";
 import { useOpenAction } from "../lib/open-action";
 import { NotFound } from "./NotFound";
-import { TitleOwned, useFoldedTitle } from "./PageFrame";
+import { BarHost, TitleOwned, useFoldedTitle } from "./PageFrame";
 import styles from "./SettingsSection.module.css";
 import viewStyles from "./views/Views.module.css";
 import { SETTINGS_GROUP } from "../lib/navigation";
@@ -14,6 +14,8 @@ export function SettingsSection({ children }: { children: ReactNode }) {
   const path = useLocation({ select: (location) => location.pathname });
   const open = useOpenAction();
   const navigate = useNavigate();
+  // Settings' tabs sit under its title, so the section's own list bar goes below them.
+  const [listBar, setListBar] = useState<HTMLElement | null>(null);
   const tabs = navigation.apps
     .filter((app) => app.key === SETTINGS_GROUP)
     .flatMap((app) => app.items);
@@ -29,8 +31,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
         state: { navigationKind: "menu", pointer: false },
       });
   }, [path]);
-  if (path === "/settings")
-    return tabs.length ? <p role="status">Opening Settings…</p> : <NotFound />;
+  if (path === "/settings") return tabs.length ? null : <NotFound />;
   if (!selected) return children;
   return (
     <TitleOwned.Provider value>
@@ -52,11 +53,14 @@ export function SettingsSection({ children }: { children: ReactNode }) {
               </Tab>
             ))}
           </TabList>
-          {tabs.map((tab) => (
-            <TabPanel key={tab.key} id={tab.key}>
-              {children}
-            </TabPanel>
-          ))}
+          <div ref={setListBar} className={styles.listBar} data-bar-host="" />
+          <BarHost.Provider value={listBar}>
+            {tabs.map((tab) => (
+              <TabPanel key={tab.key} id={tab.key}>
+                {children}
+              </TabPanel>
+            ))}
+          </BarHost.Provider>
         </Tabs>
       </section>
     </TitleOwned.Provider>

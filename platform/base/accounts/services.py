@@ -5,10 +5,12 @@ An administrator is a user with an active, unexpired, unscoped grant of the admi
 """
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from allauth.mfa.models import Authenticator
-from django.conf import settings
+from allauth.usersessions.models import UserSession
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, models, transaction
 from django.utils import timezone
@@ -16,8 +18,6 @@ from django.utils import timezone
 from base.accounts import action_reasons, trusted_browsers
 from base.accounts.models import (
     ADMINISTRATOR,
-    API_TOKEN_MAX_LIFETIME,
-    INVITE_TOKEN_LIFETIME,
     SETUP_TOKEN_LIFETIME,
     AccountToken,
     ApiToken,
@@ -27,7 +27,9 @@ from base.accounts.models import (
     User,
     hash_token,
 )
+from base.accounts.models.api_token import token_lifetimes
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.tenancy.models import Client, Environment, Project
 
 Scope = Client | Project | Environment | None
@@ -42,6 +44,26 @@ def _live_grants() -> models.QuerySet[Grant]:
     )
 
 
+def mfa_required_roles() -> list[str]:
+    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles)."""
+    named = [r.strip() for r in str(settings_value("base.mfa_required_roles")).split(",")]
+    named = [r for r in named if r]
+    # read rule (0187 point 3): a stored value from a shell or data file never drops it
+    return named if "administrator" in named else ["administrator", *named]
+
+
+def check_mfa_required_roles(raw: str) -> None:
+    """The setting names real roles (ValueError names the unknown ones)."""
+    named = [r.strip() for r in raw.split(",") if r.strip()]
+    unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))
+    if unknown:
+        raise ValueError(f"names unknown roles: {', '.join(unknown)}")
+    if "administrator" not in named:
+        raise ValueError(
+            "must keep the administrator role (administrators always use two-step sign-in)"
+        )
+
+
 def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     """Grants of MFA-required roles count only while the user has a TOTP authenticator.
 
@@ -51,7 +73,7 @@ def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     has_totp = models.Exists(
         Authenticator.objects.filter(user=models.OuterRef("user"), type=Authenticator.Type.TOTP)
     )
-    required = settings.SHISO_MFA_REQUIRED_ROLES
+    required = mfa_required_roles()
     return grants.filter(~models.Q(role__key__in=required) | models.Q(has_totp))
 
 
@@ -103,7 +125,7 @@ def administrator_exists() -> bool:
 
 def mfa_enrolment_required(user: User) -> bool:
     """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
-    pending = _live_grants().filter(user=user, role__key__in=settings.SHISO_MFA_REQUIRED_ROLES)
+    pending = _live_grants().filter(user=user, role__key__in=mfa_required_roles())
     totp = Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP)
     return pending.exists() and not totp.exists()
 
@@ -125,7 +147,11 @@ def _require_administrator(actor: User) -> None:
 def issue_token(user: User, purpose: AccountToken.Purpose) -> str:
     """Store a hashed single-use token for `user` and return the raw token (shown once)."""
     setup = purpose == AccountToken.Purpose.SETUP
-    lifetime = SETUP_TOKEN_LIFETIME if setup else INVITE_TOKEN_LIFETIME
+    lifetime = (
+        SETUP_TOKEN_LIFETIME
+        if setup
+        else timedelta(hours=int(settings_value("base.invite_link_hours")))
+    )
     raw = secrets.token_urlsafe(32)
     AccountToken.objects.create(
         user=user, token_hash=hash_token(raw), purpose=purpose, expires_at=timezone.now() + lifetime
@@ -280,7 +306,6 @@ def create_grant(
         actor,
         "grant.created",
         grant,
-        client=audit.client_of(scope),
         detail={"role": role.key, "user_id": user.pk, **audit.scope_detail(scope)},
     )
     return grant
@@ -305,7 +330,6 @@ def revoke_grant(actor: User, grant: Grant) -> None:
         actor,
         "grant.revoked",
         grant,
-        client=audit.client_of(scope),
         detail={"role": grant.role.key, "user_id": grant.user_id, **audit.scope_detail(scope)},
     )
     grant.delete()
@@ -358,8 +382,9 @@ def issue_api_token(
     if not sa.is_service_account or not sa.is_active:
         raise ValidationError("Tokens can only be issued to an active service account.")
     now = timezone.now()
-    if expires_at is not None and not now < expires_at <= now + API_TOKEN_MAX_LIFETIME:
-        raise ValidationError("expires_at must be in the future and within 365 days.")
+    longest = token_lifetimes()[1]
+    if expires_at is not None and not now < expires_at <= now + longest:
+        raise ValidationError(f"expires_at must be in the future and within {longest.days} days.")
     prefix = secrets.token_hex(4)
     while ApiToken.objects.filter(prefix=prefix).exists():
         prefix = secrets.token_hex(4)
@@ -424,3 +449,49 @@ def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[Use
     """Annotate `holds_administrator`, so a list of people checks it without a query per row."""
     held = _unscoped_administrator_grants().filter(user=models.OuterRef("pk"))
     return users.annotate(holds_administrator=models.Exists(held))
+
+
+def end_sessions(person: User) -> None:
+    """Sign a person out everywhere: their session rows go, and allauth's list of them."""
+    # shortcut: scans every session, because Django keeps no user column; index it if they grow.
+    keys = [
+        s.session_key
+        for s in Session.objects.iterator()
+        if s.get_decoded().get(SESSION_KEY) == str(person.pk)
+    ]
+    Session.objects.filter(session_key__in=keys).delete()
+    UserSession.objects.filter(user=person).delete()
+
+
+@audit.audit_denial("person.sign_in_reset", "accounts.user")
+@transaction.atomic
+def reset_sign_in(actor: User, person: User) -> str:
+    """Account recovery: remove the password, the authenticators, trusted browsers and sessions,
+    and issue a new invitation link. The person stays active; the raw token is returned once."""
+    from base.accounts import action_checks
+
+    if not is_system_actor(actor):  # the command acts for the last administrator
+        _require_administrator(actor)
+    person = User.objects.select_for_update().get(pk=person.pk)
+    if reason := action_checks.reset_refusal(person, actor.pk):
+        raise ValidationError(reason)
+    person.set_unusable_password()
+    person.mfa_trust_epoch += 1
+    person.save(update_fields=["password", "mfa_trust_epoch"])
+    Authenticator.objects.filter(user=person).delete()
+    trusted_browsers.clear(person)
+    end_sessions(person)
+    person.tokens.filter(purpose=AccountToken.Purpose.INVITE, used_at__isnull=True).delete()
+    audit.record(actor, "person.sign_in_reset", person, detail={"username": person.username})
+    return issue_token(person, AccountToken.Purpose.INVITE)
+
+
+@audit.audit_denial("person.signed_out_everywhere", "accounts.user")
+@transaction.atomic
+def sign_out_everywhere(actor: User, person: User) -> None:
+    """Every session of the person ends; the password and authenticators stay."""
+    _require_administrator(actor)
+    end_sessions(person)
+    audit.record(
+        actor, "person.signed_out_everywhere", person, detail={"username": person.username}
+    )

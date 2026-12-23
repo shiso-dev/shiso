@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- noupdate: an upgrade never overwrites a value an administrator chose. Read with
+       `settings_value`; no environment variable overrides one. -->
+  <data noupdate="1">
+    <record id="configuration_setting_raw_retention_days" model="configuration.Setting">
+      <field name="key">monitoring.raw_retention_days</field>
+      <field name="label">Keep one reading a minute for (days)</field>
+      <field name="type">int</field>
+      <field name="default">7</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_average_retention_days" model="configuration.Setting">
+      <field name="key">monitoring.average_retention_days</field>
+      <field name="label">Keep five-minute averages for (days)</field>
+      <field name="type">int</field>
+      <field name="default">90</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_database_size_limit_mb" model="configuration.Setting">
+      <field name="key">monitoring.database_size_limit_mb</field>
+      <field name="label">Database size that raises an alert (MB)</field>
+      <field name="type">int</field>
+      <field name="default">20480</field>
+      <field name="minimum">1</field>
+      <field name="maximum">1000000</field>
+      <field name="ceiling">1000000</field>
+    </record>
+    <record id="configuration_setting_clock_skew_seconds" model="configuration.Setting">
+      <field name="key">monitoring.clock_skew_seconds</field>
+      <field name="label">Flag a server clock that is off by more than (seconds)</field>
+      <field name="type">int</field>
+      <field name="default">300</field>
+      <field name="minimum">1</field>
+      <field name="maximum">86400</field>
+      <field name="ceiling">86400</field>
+    </record>
+    <record id="configuration_setting_reminder_interval_hours" model="configuration.Setting">
+      <field name="key">monitoring.reminder_interval_hours</field>
+      <field name="label">Remind about an open incident every (hours)</field>
+      <field name="type">int</field>
+      <field name="default">4</field>
+      <field name="minimum">1</field>
+      <field name="maximum">168</field>
+      <field name="ceiling">876000</field>
+    </record>
+    <record id="configuration_setting_incident_retention_days" model="configuration.Setting">
+      <field name="key">monitoring.incident_retention_days</field>
+      <field name="label">Keep incident history for (days)</field>
+      <field name="type">int</field>
+      <field name="default">455</field>
+      <field name="minimum">365</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+  </data>
+</odoo>

@@ -40,7 +40,7 @@ ACTIONS = (
     ModelAction(key="sweep", check=check_sweep, run=run_sweep, detail=False),
 )
 ACTION_VIEW = model_viewset(replace(PROJECT_API, actions=ACTIONS, grouped=False))
-APPEND_ONLY_VIEW = model_viewset(replace(PROJECT_API, append_only=True, grouped=False))
+APPEND_ONLY_VIEW = model_viewset(replace(PROJECT_API, append_only="kept as history", grouped=False))
 
 urlpatterns = [*model_routes(ACTION_VIEW), path("", include("shiso.urls"))]
 append_only_urlpatterns = [*model_routes(APPEND_ONLY_VIEW), path("", include("shiso.urls"))]

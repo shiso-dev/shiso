@@ -27,13 +27,18 @@
     <field name="name">people.form</field>
     <field name="model">accounts.User</field>
     <field name="arch" type="xml">
-      <form name="people.form" string="Person" title="display_name" activity="0">
+      <form name="people.form" string="Person" title="display_name">
         <header>
           <button name="edit" string="Edit person" class="btn-primary"/>
           <button name="send_invitation" string="Send invitation" class="btn-primary"/>
           <button name="send_invitation_again" string="Send invitation again" class="btn-primary"/>
-          <button name="deactivate" string="Deactivate"/>
+          <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
+                  confirm="This person can no longer sign in. You can reactivate them later."/>
           <button name="reactivate" string="Reactivate"/>
+          <button name="reset_sign_in" string="Reset sign-in" class="btn-menu" destructive="1"
+                  confirm="This removes their password and two-step codes and signs them out. They get a new link to set a password."/>
+          <button name="sign_out_everywhere" string="Sign out everywhere" class="btn-menu" destructive="1"
+                  confirm="Every browser this person is signed in on is signed out. Their password is kept."/>
         </header>
         <group name="details" string="Person">
           <field name="first_name" string="First name"/>

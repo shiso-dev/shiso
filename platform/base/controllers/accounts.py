@@ -7,7 +7,7 @@ An add-on extends sign-in by subclassing `SignIn` and overriding `login` (call
 from allauth.account.views import login as allauth_login
 from django.http import HttpRequest, HttpResponse
 
-from base.accounts import api, role_api, session_api, trust_views
+from base.accounts import api, own_sessions, role_api, session_api, trust_views
 from base.controllers import account_views as views
 from base.http import Controller, route
 
@@ -44,6 +44,16 @@ class Accounts(Controller):
         "api/v1/session/trusted-browsers/<int:pk>",
         name="api-trusted-browser",
         view=trust_views.TrustedBrowserView.as_view(),
+    )
+    api_own_sessions = route(
+        "api/v1/session/sessions",
+        name="api-own-sessions",
+        view=own_sessions.OwnSessionsView.as_view(),
+    )
+    api_own_session = route(
+        "api/v1/session/sessions/<int:pk>",
+        name="api-own-session",
+        view=own_sessions.OwnSessionView.as_view(),
     )
     api_forget_trusted_browsers = route(
         "api/v1/session/forget-trusted-browsers",

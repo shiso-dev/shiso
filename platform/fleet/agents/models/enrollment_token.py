@@ -4,19 +4,20 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from base.configuration.values import settings_value
 from fleet.agents.models.agent import Agent
 from fleet.agents.models.host import Host
 
-ENROLLMENT_TOKEN_LIFETIME = timedelta(minutes=30)
-
 
 def _token_expiry() -> datetime:
-    return timezone.now() + ENROLLMENT_TOKEN_LIFETIME
+    return timezone.now() + timedelta(minutes=int(settings_value("fleet.enrollment_link_minutes")))
 
 
 class EnrollmentToken(models.Model):
-    """Single use, 30 minutes, bound to one host. `public_key` and `machine_id` record what
+    """Single use, bound to one host. `public_key` and `machine_id` record what
     consumed it, so a repeat of the identical enrolment (lost response) can be answered again."""
+
+    pruned_when_unusable = True  # `prune_expired_rows` deletes it 30 days after it stops (0178)
 
     host = models.ForeignKey(Host, on_delete=models.PROTECT, related_name="tokens")
     token_hash = models.CharField(max_length=64, unique=True)

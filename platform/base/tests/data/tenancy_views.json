@@ -41,7 +41,22 @@
   "endpoint": "/api/v1/models/tenancy.client/",
   "filters": {
    "_type": "Filters",
-   "children": [],
+   "children": [
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "is_active",
+       "=",
+       false
+      ]
+     ],
+     "groups": "",
+     "key": "inactive",
+     "label": "Inactive",
+     "visible": null
+    }
+   ],
    "key": "clients.filters",
    "label": "",
    "permission": "",
@@ -57,6 +72,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit client",
@@ -66,15 +84,45 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the client. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete client",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       },
       {
        "_type": "Button",
+       "action": "deactivate",
+       "confirm": "This client and its people can no longer sign in. You can reactivate it later.",
+       "destructive": true,
+       "dialog": "",
+       "groups": "",
+       "key": "deactivate",
+       "kind": "menu",
+       "label": "Deactivate",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "reactivate",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
+       "groups": "",
+       "key": "reactivate",
+       "kind": "secondary",
+       "label": "Reactivate",
+       "visible": null
+      },
+      {
+       "_type": "Button",
        "action": "client.new_project",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "new_project",
        "kind": "secondary",
        "label": "New project",
@@ -573,7 +621,9 @@
   "route": "/clients",
   "verbs": [
    "edit",
-   "delete"
+   "delete",
+   "deactivate",
+   "reactivate"
   ],
   "view": "base.view_engine.model_api.ClientViewSet",
   "view_mode": [
@@ -674,6 +724,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit environment",
@@ -683,9 +736,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the environment. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete environment",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -1186,6 +1242,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit project",
@@ -1195,6 +1254,9 @@
       {
        "_type": "Button",
        "action": "project.adopt",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "adopt",
        "kind": "secondary",
        "label": "Add existing environment",
@@ -1204,9 +1266,12 @@
       {
        "_type": "Button",
        "action": "delete",
+       "confirm": "This permanently deletes the project. It cannot be undone.",
+       "destructive": true,
+       "dialog": "",
        "key": "delete",
-       "kind": "secondary",
-       "label": "Delete project",
+       "kind": "menu",
+       "label": "Delete",
        "permission": "",
        "visible": null
       }
@@ -1415,9 +1480,7 @@
    "parent_filter": "project",
    "problem": "observation",
    "rank": "",
-   "scan_action": "",
    "scan_group": "",
-   "scan_label": "",
    "show_empty_groups": true,
    "title": "name"
   }

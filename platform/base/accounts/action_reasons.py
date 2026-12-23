@@ -27,6 +27,11 @@ def referenced(noun: str, count: int, singular: str, plural: str) -> str:
             f"This {noun} is used by {count} {'operation' if count == 1 else 'operations'}. "
             "Its history must be kept."
         )
+    if noun == "client":  # a client with history is archived, never deleted (decision 0176 Q3)
+        return (
+            f"This client still has {count} {singular if count == 1 else plural}. "
+            "Archive it instead: choose Deactivate."
+        )
     if singular == "grant":
         return (
             f"This {noun} still has {count} access {'rule' if count == 1 else 'rules'}. "
@@ -41,6 +46,7 @@ def referenced(noun: str, count: int, singular: str, plural: str) -> str:
 LAST_ADMINISTRATOR = "You cannot remove the last administrator's access."
 SELF_DEACTIVATE = "You cannot deactivate yourself."
 LAST_ADMINISTRATOR_DEACTIVATE = "You cannot deactivate the last administrator."
+SELF_RESET = "You cannot reset your own sign-in. Ask another administrator."
 SERVICE_ACCOUNT = "This action requires a service account."
 HOST_REVOKED = "A revoked host cannot be enrolled."
 ADOPTION = "Your role does not allow adopting databases."
@@ -54,6 +60,7 @@ OPERATION_STATE = "This operation cannot be approved with its current status."
 OPERATION_HISTORY = "Operations are kept as history and cannot be deleted."
 READ_ONLY = "This record is read only."
 SCAN_ROLE = "Your role does not allow scanning servers."
+SCAN_RUNNING = "A scan is already running on this server."
 HOST_NOT_ENROLLED = "Only an enrolled server can be scanned."
 HOST_ALREADY_REVOKED = "This server is already revoked."
 ROLE_PERMISSIONS = "Only an administrator can change role permissions."

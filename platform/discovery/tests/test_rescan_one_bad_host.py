@@ -5,6 +5,7 @@ failed, target the host id) and the loop goes on."""
 import pytest
 from django.core.exceptions import ValidationError
 
+from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from discovery import rescan
 from discovery.tests.test_system_actor_rescan import due_now, live_adopted_host
@@ -30,3 +31,4 @@ def test_a_host_that_fails_does_not_block_the_hosts_after_it(monkeypatch):
     assert not Operation.objects.filter(idempotency_key__startswith=f"rescan:{bad.pk}:").exists()
     event = AuditEvent.objects.get(action="rescan.host_failed")
     assert event.target_id == str(bad.pk) and event.outcome == AuditEvent.Outcome.FAILED
+    assert event.actor_id == system_actor().pk

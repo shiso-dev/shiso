@@ -9,7 +9,7 @@ resource; accept or reject a drift proposal; the guided list-level actions) foll
 """
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 from django.db.models import Count, IntegerField, OuterRef, Prefetch, QuerySet, Subquery
 from django.db.models.functions import Coalesce
@@ -23,7 +23,6 @@ from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
-from base.accounts.models import User
 from base.accounts.scoping import authority_of
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from discovery import adoption, visibility
@@ -38,6 +37,7 @@ from discovery.read_serializers import (
     resource_status,
 )
 from discovery.resource_fields import ResourceListSerializer, ResourceWorkspaceFields
+from fleet.permission_keys import DISCOVER_HOSTS
 
 
 class ScanSerializer(ActionSerializer[Scan]):
@@ -67,6 +67,11 @@ class ScanSerializer(ActionSerializer[Scan]):
 
 
 class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
+    def visible_fields(self) -> set[str]:
+        # Server names are the discoverers': search and grouping read this, not only the row.
+        fields = super().visible_fields()
+        return fields if self.authority.holds(DISCOVER_HOSTS, "all") else fields - {"host_name"}
+
     def get_actions(self, obj: Resource) -> dict[str, dict[str, Any]]:
         ctx = self.context["adopt_ctx"]
         return actions(
@@ -108,8 +113,6 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
     def to_representation(self, instance: Resource) -> dict[str, Any]:
         data = super().to_representation(instance)
         ctx = self.context["ctx"]
-        if not ctx.holds("discover_hosts", "all"):
-            data.pop("host_name", None)
         if instance.kind == Resource.Kind.RUNTIME and not ctx.is_administrator:
             data["also_serves_outside_scope"] = any(
                 entry["environment"] not in ctx.environment_ids
@@ -168,9 +171,7 @@ def adopt_authority(request: Request) -> AuthorityContext:
 
 
 def adopter(ctx: AuthorityContext) -> AuthorityContext:
-    # shortcut: one extra query to hand the adoption context its user; pass the user through the
-    # check signature if more models need it.
-    return adoption.adopt_context(User.objects.get(pk=cast(int, ctx.user_id)))
+    return adoption.adopt_context(ctx.user())
 
 
 def inventory_context(request: Request, ctx: AuthorityContext) -> dict[str, Any]:

@@ -30,10 +30,11 @@
     <field name="arch" type="xml">
       <form name="modules.form" string="Module" title="name" activity="0">
         <header>
-          <button name="install" string="Install" class="btn-primary"/>
+          <button name="install" string="Install" class="btn-primary" dialog="module"/>
           <button name="cancel_change" string="Cancel change"/>
-          <button name="disable" string="Disable"/>
-          <button name="delete_data" string="Delete module and data" class="btn-menu"/>
+          <button name="disable" string="Disable" dialog="module"/>
+          <button name="delete_data" string="Delete module and data" class="btn-menu" destructive="1" dialog="module"
+                  confirm="This permanently deletes the module and its data. It cannot be undone."/>
           <field name="summary" readonly="1" string="Summary" widget="module_header"/>
         </header>
         <notebook>

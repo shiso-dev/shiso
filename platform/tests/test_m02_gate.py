@@ -24,6 +24,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from allauth.usersessions.models import UserSession
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.utils import timezone
@@ -42,6 +43,7 @@ from base.accounts.models import (
 from base.audit.models import AuditEvent, ServerError
 from base.configuration.models import Setting
 from base.modules.models import Module as ModuleRow
+from base.tenancy.models import Environment
 from base.tests.environment import PLATFORM_DIR
 from base.tests.m02_sweep import SEGMENT_KIND, Route, discover
 from base.tests.m02_world import Resp, World, bearer_client, ok
@@ -59,10 +61,13 @@ from base.tests.workflow_helpers import rejections as rejections
 from base.tests.workflow_helpers import start_worker as start_worker
 from base.tests.workflow_helpers import wait_phase as wait_phase
 from base.tests.workflow_helpers import wait_until as wait_until
+from base.vault.models import Secret
 from discovery.tests.m02_world import world as world
 from fleet.operations import approvals, leases
 from fleet.operations.models import Approval, Operation, OutboxEvent
 from fleet.tests.m02_world import reap as reap
+from monitoring.models import AlertRule
+from monitoring.tests.alerts_helpers import make_incident
 
 pytestmark = pytest.mark.m02_gate
 
@@ -132,12 +137,19 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "scan": side.scan_id,
         "resource": side.resource_id,
         "proposal": side.proposal_id,
+        "incident": side.incident_id,
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
         "trusted_browser": side.trusted_browser_id,
+        "user_session": side.user_session_id,
         "server_error": side.server_error_id,
         "setting": Setting.objects.values_list("pk", flat=True).earliest("pk"),
+        "alert_rule": AlertRule.objects.values_list("pk", flat=True).earliest("pk"),
+        "maintenance_window": 999_001,  # windows and mutes belong to no client: nothing to leak
+        "alert_mute": 999_002,
         "module": ModuleRow.objects.get(name="base").pk,
+        "secret": Secret.objects.get_or_create(name="gate.secret")[0].pk,  # administrator only
+        "audit_event": AuditEvent.objects.values_list("pk", flat=True).earliest("pk"),
         "module_name": "base",
         "module_file": "icon.svg",
     }
@@ -268,6 +280,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
             model="tenancy.Environment",
             presets=[],
         ).pk
+        side.incident_id = make_incident(
+            environment=Environment.objects.get(pk=side.envs["staging"]["id"])
+        ).pk
         side.navigation_entry_id = NavigationEntry.objects.create(
             user=side.dev, kind="project", object_id=side.project["id"], pinned=True
         ).pk
@@ -276,6 +291,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
             token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
             label="Chrome on Windows",
             expires_at=timezone.now() + timedelta(days=30),
+        ).pk
+        side.user_session_id = UserSession.objects.create(
+            user=side.dev, session_key=uuid.uuid4().hex, ip="127.0.0.1"
         ).pk
         side.server_error_id = ServerError.objects.create(
             error_id=uuid.uuid4().hex, user=side.dev, method="GET", path="/api/v1/x", version="1",
@@ -353,6 +371,8 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys):
             url = route.url(b_ids)
             if route.collection == "search":
                 url += f"?q={w.marker}"
+            if route.name == "api-monitoring-series":
+                url += f"?subject=environment:{b_ids['environment']}&metric=http.up&range=6h"
             if route.name == "api-saved-filters":
                 url += "?model=tenancy.Environment"
             for method in METHODS:

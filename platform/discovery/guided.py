@@ -22,8 +22,10 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.list_permissions import may_use_list
 from base.tenancy.api import EnvironmentSerializer, ProjectSerializer, ProjectViewSet
 from base.tenancy.models import Client, Environment
+from base.view_engine.model_api import save_audited
 from discovery import adoption, visibility, workspace
 from discovery.models import Relation, Resource
+from fleet.permission_keys import DISCOVER_HOSTS
 
 K = Resource.Kind
 MAX_RESOURCES = 200
@@ -54,7 +56,7 @@ def _save(serializer: serializers.BaseSerializer[Any], renames: dict[str, str]) 
         raise ValidationError(
             {renames.get(key, key): [str(e) for e in v] for key, v in errors.items()}
         )
-    return serializer.save()
+    return save_audited(serializer, cast(Request, serializer.context["request"]).user)
 
 
 def _project(request: Request, spec: Any) -> Any:
@@ -124,7 +126,7 @@ def _affected(inventory: AuthorityContext, selected: list[Resource]) -> list[dic
             "kind": r.kind,
             "kind_label": workspace.KIND_LABELS[r.kind],
             "host": r.host_id,
-            "host_name": r.host.name if inventory.holds("discover_hosts", "all") else None,
+            "host_name": r.host.name if inventory.holds(DISCOVER_HOSTS, "all") else None,
             "isolation": r.derived.get("isolation", "unknown"),
             "isolation_label": workspace.isolation_label(r),
             "members": [targets[m["environment"]] for m in derived[r.pk].get("members", [])],

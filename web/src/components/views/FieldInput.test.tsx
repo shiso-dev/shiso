@@ -92,3 +92,15 @@ it("a read-only choice shows its label, not the stored value", () => {
   expect(screen.getByText("Assigned only")).toBeTruthy();
   expect(screen.queryByText("assigned")).toBeNull();
 });
+
+it("a secret value is a new-password input and no other input invites a saved login", () => {
+  const secret = { ...node(false), input: { type: "password" } } as ViewNode;
+  const { rerender } = render(<FieldInput node={secret} form={form()} />);
+  expect(document.querySelector("input")?.getAttribute("autocomplete")).toBe(
+    "new-password",
+  );
+  rerender(<FieldInput node={node(false)} form={form()} />);
+  expect(document.querySelector("input")?.getAttribute("autocomplete")).toBe(
+    "off",
+  );
+});

@@ -1,13 +1,14 @@
-import { lazy, Suspense } from "react";
+import { usePageLocation } from "../../lib/use-page-location";
+import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
 import { listBreadcrumbs } from "../../lib/navigation";
 import {
   listQuery,
   groupsQuery,
   columnsQuery,
-  loadViews,
+  viewsQuery,
   pageAddress,
 } from "../../lib/view-data";
 import { usePrefetch } from "../../lib/prefetch";
@@ -18,7 +19,11 @@ import type {
   RecordTrail,
 } from "../../lib/view-types";
 import { ListToolbar } from "./ListToolbar";
-import { CollectionView, Workspace } from "./CollectionView";
+import {
+  CollectionView,
+  LazyGrouped as GroupedList,
+  Workspace,
+} from "./CollectionView";
 import { collectionViews, ViewSwitcher } from "./ViewSwitcher";
 import { SelectionBar, useSelection } from "./Selection";
 import { preferencesQuery } from "../../lib/interface-state";
@@ -35,26 +40,22 @@ import { useFoldedTitle, useIsFolded } from "../PageFrame";
 import { notify } from "../Toasts";
 import { ErrorNotice } from "./ErrorNotice";
 import styles from "./Views.module.css";
-import { pageShape, Skeleton } from "./Skeleton";
-import { STALE_SLOW_MS } from "../../lib/limits";
 import { canCreate } from "./CreateButton";
 
-const GroupedList = lazy(() => import("./GroupedList"));
 export function ModelPage({ config }: { config: ModelConfig }) {
   const services = useServices();
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
+  const router = useRouter();
   const matchesRoute =
     location.pathname === config.route ||
     location.pathname.startsWith(config.route + "/");
   const id = matchesRoute
     ? location.pathname.slice(config.route.length + 1)
     : "";
-  const metadata = useQuery({
-    queryKey: ["views", config.model],
-    queryFn: () => loadViews(config.model, services.viewCache),
-    staleTime: STALE_SLOW_MS,
-  });
+  const metadata = useQuery(
+    viewsQuery(config.route.slice(1), services.viewCache),
+  );
   const params = new URLSearchParams(location.searchStr);
   const selection = useSelection(metadata.data?.list.bulk?.key);
   const folded = useIsFolded();
@@ -118,7 +119,14 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     config.label;
   useFoldedTitle(matchesRoute && !id ? label : null);
   function change(values: Record<string, string | undefined>) {
-    const next = new URLSearchParams(location.searchStr);
+    // While the last change still loads, the screen shows the address before it (0175): build on
+    // the newest address of this list, so a filter and then a sort both stay.
+    const latest = router.latestLocation;
+    const next = new URLSearchParams(
+      latest.pathname === location.pathname
+        ? latest.searchStr
+        : location.searchStr,
+    );
     next.delete("cursor");
     next.delete("start");
     if (
@@ -223,13 +231,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         {!folded && (!id || error) && (
           <h1 className={styles.title}>{error ? errorTitle(error) : label}</h1>
         )}
-        <RequestState
-          label={label.toLowerCase()}
-          error={error}
-          retry={() => void metadata.refetch()}
-          buttons={Boolean(id) && id !== "new"}
-          shape={pageShape(id, params.get("view"))}
-        />
+        <RequestState error={error} retry={() => void metadata.refetch()} />
       </section>
     );
   if (id === "new")
@@ -251,13 +253,19 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         </p>
       </section>
     );
-  if (landing) return <Skeleton shape="form" buttons />;
-  if (id)
+  if (landing) return null;
+  if (id) {
+    const inWorkspace =
+      metadata.data.workspace && params.get("view") === "workspace";
     return (
       <>
-        <RecordPager titleField={metadata.data.form.title ?? "name"} />
-        {metadata.data.workspace && params.get("view") === "workspace" ? (
-          <Suspense fallback={<Skeleton shape="workspace" buttons />}>
+        {/* A workspace places its own frame once its data is in; its pager waits for that, so a
+            click never lands on a pager that is about to move. */}
+        {!inWorkspace && (
+          <RecordPager titleField={metadata.data.form.title ?? "name"} />
+        )}
+        {inWorkspace ? (
+          <Suspense fallback={null}>
             <Workspace config={config} id={id} metadata={metadata.data} />
           </Suspense>
         ) : (
@@ -270,6 +278,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         )}
       </>
     );
+  }
   return (
     <section>
       <ListHeader
@@ -290,11 +299,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           }
         />
       )}
-      <div
-        className={styles.card}
-        data-bare={card ? "" : undefined}
-        aria-busy={pending}
-      >
+      <div className={styles.card} data-bare="" aria-busy={pending}>
         <ListToolbar
           viewChoice={
             <ViewSwitcher
@@ -343,70 +348,67 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           selection={selection}
           label={metadata.data.list.bulk?.label ?? ""}
         />
-        {pending ? (
-          <RequestState
-            label={label.toLowerCase()}
-            retry={() => void (grouped ? groups.refetch() : page.refetch())}
-            shape={grouped ? "grouped" : card ? "cards" : "list"}
-          />
-        ) : grouped ? (
-          groups.data && (
-            <Suspense fallback={<Skeleton shape="grouped" />}>
-              <GroupedList
-                card={metadata.data.card}
-                view={view}
-                columnControl={
-                  (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                    <ColumnOptions
-                      model={config.model}
-                      columns={metadata.data.list.children ?? []}
-                      selected={
-                        list?.children?.map((column) => column.key) ?? []
-                      }
-                    />
-                  ) : undefined
-                }
-                recordField={metadata.data.list.children?.[0]?.field}
-                node={list!}
-                page={groups.data}
-                params={params}
-                route={config.route}
-                endpoint={config.endpoint}
-                change={change}
-                open={open}
-                prefetch={prefetch}
-                selection={selection}
-              />
-            </Suspense>
-          )
-        ) : (
-          <CollectionView
-            card={metadata.data.card}
-            view={view}
-            columnControl={
-              (metadata.data.list.children?.length ?? 0) >= 2 ? (
-                <ColumnOptions
-                  model={config.model}
-                  columns={metadata.data.list.children ?? []}
-                  selected={list?.children?.map((column) => column.key) ?? []}
+        {/* A list is its own white card below the bar; cards sit on the page. */}
+        <div className={card ? undefined : styles.card}>
+          {pending ? null : grouped ? (
+            groups.data && (
+              <Suspense fallback={null}>
+                <GroupedList
+                  card={metadata.data.card}
+                  view={view}
+                  columnControl={
+                    (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                      <ColumnOptions
+                        model={config.model}
+                        columns={metadata.data.list.children ?? []}
+                        selected={
+                          list?.children?.map((column) => column.key) ?? []
+                        }
+                      />
+                    ) : undefined
+                  }
+                  recordField={metadata.data.list.children?.[0]?.field}
+                  node={list!}
+                  page={groups.data}
+                  params={params}
+                  route={config.route}
+                  endpoint={config.endpoint}
+                  change={change}
+                  open={open}
+                  prefetch={prefetch}
+                  selection={selection}
                 />
-              ) : undefined
-            }
-            recordField={metadata.data.list.children?.[0]?.field}
-            filtered={[...params.keys()].some(
-              (key) =>
-                !["ordering", "page_size", "cursor", "start"].includes(key),
-            )}
-            node={list!}
-            rows={page.data?.results ?? []}
-            route={config.route}
-            ordering={params.get("ordering") ?? ""}
-            sort={(ordering) => change({ ordering })}
-            open={open}
-            prefetch={prefetch}
-            selection={selection}
-          />
-        )}
+              </Suspense>
+            )
+          ) : (
+            <CollectionView
+              card={metadata.data.card}
+              view={view}
+              columnControl={
+                (metadata.data.list.children?.length ?? 0) >= 2 ? (
+                  <ColumnOptions
+                    model={config.model}
+                    columns={metadata.data.list.children ?? []}
+                    selected={list?.children?.map((column) => column.key) ?? []}
+                  />
+                ) : undefined
+              }
+              recordField={metadata.data.list.children?.[0]?.field}
+              filtered={[...params.keys()].some(
+                (key) =>
+                  !["ordering", "page_size", "cursor", "start"].includes(key),
+              )}
+              node={list!}
+              rows={page.data?.results ?? []}
+              route={config.route}
+              ordering={params.get("ordering") ?? ""}
+              sort={(ordering) => change({ ordering })}
+              open={open}
+              prefetch={prefetch}
+              selection={selection}
+            />
+          )}
+        </div>
       </div>
     </section>
   );

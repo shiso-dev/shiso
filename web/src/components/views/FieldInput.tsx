@@ -98,7 +98,7 @@ export function FieldInput({
               text(value)}
           </div>
         ) : spec.type === "reference" ? (
-          <Suspense fallback={<p role="status">Loading picker…</p>}>
+          <Suspense fallback={null}>
             <ReferencePicker
               id={id}
               label={inputLabel(node)}
@@ -113,7 +113,7 @@ export function FieldInput({
             />
           </Suspense>
         ) : spec.type === "lines" ? (
-          <Suspense fallback={<p role="status">Loading rows…</p>}>
+          <Suspense fallback={null}>
             <LineTable
               id={id}
               label={node.label}
@@ -144,6 +144,8 @@ export function FieldInput({
             {...props}
             placeholder={placeholder}
             type={spec.type}
+            // a record form is never a login: browsers must not fill saved logins into it
+            autoComplete={spec.type === "password" ? "new-password" : "off"}
             value={
               spec.type === "checkbox"
                 ? undefined

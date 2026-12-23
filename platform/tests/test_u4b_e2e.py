@@ -7,11 +7,13 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from base.accounts.models import User
 from base.tenancy.models import Client
 from base.tests.outbox_helpers import committed
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
+from .test_u5b_e2e import settled
 from .test_web_e2e import axe, no_overflow
 from .test_web_e2e import page as page
 from .ui_gates import FIRST_SCREEN_JS_MAX
@@ -94,10 +96,39 @@ def test_client_create_validation_edit_and_delete(page, live_server, ui_world):
     expect(opener).to_be_focused()
     opener.click()
     page.get_by_role("menuitem", name="Delete", exact=True).click()
-    dialog.get_by_role("button", name="Delete client", exact=True).click()
+    dialog.get_by_role("button", name="Delete", exact=True).click()
     expect(page.get_by_role("heading", name="Clients", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="Browser client edited", exact=True)).to_have_count(0)
     assert not Client.objects.filter(slug="u4b-browser-client").exists()
+
+
+def test_client_deactivate_and_reactivate_act_on_the_client(page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    acme = Client.objects.get(slug="u4a-acme")
+    page.goto(f"{live_server.url}/clients/{acme.pk}")
+    page.get_by_role("button", name="Record actions", exact=True).click()
+    page.get_by_role("menuitem", name="Deactivate", exact=True).click()
+    page.get_by_role("dialog").get_by_role("button", name="Deactivate", exact=True).click()
+    expect(
+        page.get_by_role("status").filter(has_text="Acme Trading was deactivated")
+    ).to_be_visible()
+    # The dialog closes after the verb and its refresh, then pops its history entry
+    # (history.go(-1)); a goto before that is aborted (net::ERR_ABORTED).
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    settled(page)
+    acme.refresh_from_db()
+    assert not acme.is_active
+    assert not User.objects.filter(is_active=False).exists()
+    page.goto(f"{live_server.url}/clients")
+    expect(page.get_by_role("link", name="Beta Foods", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="Acme Trading", exact=True)).to_have_count(0)
+    page.goto(f"{live_server.url}/clients/{acme.pk}")
+    page.get_by_role("button", name="Reactivate", exact=True).click()
+    expect(page.get_by_role("button", name="Reactivate", exact=True)).to_have_attribute(
+        "aria-disabled", "true"
+    )
+    acme.refresh_from_db()
+    assert acme.is_active
 
 
 @pytest.mark.parametrize("role", ["administrator", "developer", "functional_consultant"])
@@ -121,7 +152,7 @@ def test_visual_fixes_and_first_screen(page, live_server, ui_world, role):
     assert not any(
         chunk in url
         for url in scripts
-        for chunk in ("RecordForm", "DeleteDialog", "DialogForm", "ReferencePicker", "LineTable")
+        for chunk in ("RecordForm", "ConfirmDialog", "DialogForm", "ReferencePicker", "LineTable")
     )
     (ARTIFACTS / f"javascript-{role}.json").write_text(
         json.dumps({"gzip_bytes": sum(sizes.values()), "scripts": sizes}, indent=2)

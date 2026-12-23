@@ -8,8 +8,6 @@ import { SHORTCUTS } from "./shortcuts";
  * a second registry, so this fails. Each exception below says why it is not a shortcut. */
 const ALLOWED: Record<string, string> = {
   "lib/shortcuts.ts": "the registry: its one window listener",
-  "lib/input-modality.ts":
-    "records whether the last input was keyboard or pointer; acts on no key",
   "components/SessionTimeout.tsx":
     "any key counts as the person being active; acts on no key",
   "components/views/CardView.tsx":

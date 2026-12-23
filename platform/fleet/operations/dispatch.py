@@ -26,7 +26,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from temporalio.client import Client, WorkflowExecutionStatus
-from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+from temporalio.common import Priority, WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -36,6 +36,8 @@ from fleet.operations.models import OutboxEvent
 logger = logging.getLogger(__name__)
 
 WORKFLOW_TYPE = "OperationWorkflow"  # workflows/operation.py
+# Less urgent than the default key 3 (1 most urgent .. 5): scans queue behind people's operations.
+WORKFLOW_PRIORITY = {"HostDiscoveryWorkflow": Priority(priority_key=4)}
 # SHISO_TASK_QUEUE lets a deployment (and each parallel test worker) keep to its own queue.
 TASK_QUEUE = settings.SHISO_TASK_QUEUE
 if ":" in TASK_QUEUE:  # schedule ids and the prune queue are `<queue>:<name>`
@@ -87,15 +89,17 @@ class Dispatcher:
         payload: dict[str, Any] = event.payload
         run = self.loop.run_until_complete
         if event.kind == OutboxEvent.Kind.START_WORKFLOW:
+            workflow_type = payload.get("workflow_type", WORKFLOW_TYPE)  # older events: no type
             try:
                 run(
                     client.start_workflow(
-                        payload.get("workflow_type", WORKFLOW_TYPE),  # older events: no type
+                        workflow_type,
                         payload["operation_id"],
                         id=payload["workflow_id"],
                         task_queue=TASK_QUEUE,
                         id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                         id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                        priority=WORKFLOW_PRIORITY.get(workflow_type, Priority.default),
                         rpc_timeout=RPC_TIMEOUT,
                     )
                 )

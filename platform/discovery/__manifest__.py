@@ -3,7 +3,7 @@
     "version": "0.0.1.0.0",
     "summary": "Scans, resources and adoption of what runs on a server",
     "author": "The SHISO Authors",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": ["base", "fleet"],
     "data": [
         "security/ir.model.access.csv",
@@ -12,6 +12,7 @@
         "security/discovery_candidate_security.xml",
         "security/discovery_relation_security.xml",
         "security/discovery_driftproposal_security.xml",
+        "data/configuration_setting_data.xml",
         "data/audit_auditeventtype_data.xml",
         "data/accounts_rolecapability_data.xml",
         "views/accounts_role_views.xml",

@@ -52,6 +52,7 @@ from rest_framework.test import APIClient  # noqa: E402
 
 from base.accounts.models import ADMINISTRATOR, Grant, Role, User  # noqa: E402
 from base.audit.models import AuditEvent  # noqa: E402
+from base.configuration.models import Setting  # noqa: E402
 from discovery.models import Resource, Scan  # noqa: E402
 from fleet.agents.models import Agent, AgentTask, AgentTaskResult, EnrollmentToken, Host  # noqa: E402
 from fleet.agents.tasks import OBSERVATION_TYPES, issue_task  # noqa: E402
@@ -237,7 +238,16 @@ def history(api: APIClient, args: list[str]) -> None:
         print(task.pk, task.type, task.status, steps)
 
 
+def setting(api: APIClient, args: list[str]) -> None:
+    """Change a setting as the administrator does: `setting <key> <value>`."""
+    pk = Setting.objects.get(key=args[0]).pk
+    checked(
+        api.patch(f"/api/v1/models/configuration.setting/{pk}", {"value": args[1]}, format="json")
+    )
+
+
 COMMANDS = {
+    "setting": setting,
     "new-host": new_host,
     "new-token": token,
     "status": status,

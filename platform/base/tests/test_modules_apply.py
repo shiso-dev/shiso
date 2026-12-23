@@ -71,7 +71,7 @@ def make_addon(root: Path, *, broken: bool = False) -> None:
         "version": "0.0.1.0.0",
         "summary": "widgetry for tests",
         "author": "The SHISO Authors",
-        "license": "AGPL-3.0-only",
+        "license": "LGPL-3.0-only",
         "depends": [],
         "contract": 1,
         "data": ["data/widgetry_data.xml"],

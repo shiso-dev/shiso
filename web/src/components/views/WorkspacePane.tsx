@@ -1,4 +1,5 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { usePageLocation } from "../../lib/use-page-location";
+import { Link } from "@tanstack/react-router";
 import type { Crumb } from "../../lib/navigation";
 import type { RecordData, ViewMetadata } from "../../lib/view-types";
 import { recordName } from "../../lib/record-name";
@@ -41,13 +42,7 @@ export function WorkspacePane({
   choose: (child: string) => void;
   add?: (group: string) => void;
   /** What an unscanned server shows in its `group` instead of "None yet". */
-  scan?: {
-    group: string;
-    label: string;
-    allowed: boolean;
-    started: boolean;
-    run: () => void;
-  };
+  scan?: { group: string; started: boolean };
   /** A link to the full list of a group that is too long for the pane. */
   more?: {
     group: string;
@@ -59,7 +54,7 @@ export function WorkspacePane({
     crumb: Crumb;
   };
 }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const fixed = spec.groups.length > 0;
   const named = (row: RecordData) => recordName(row, spec.title, context, true);
   const groups = fixed
@@ -204,11 +199,9 @@ function ScanPrompt({
 }: {
   scan: NonNullable<Parameters<typeof WorkspacePane>[0]["scan"]>;
 }) {
-  if (scan.started) return <p className={viewStyles.muted}>Scan running…</p>;
-  if (!scan.allowed) return <p className={viewStyles.muted}>Not scanned yet</p>;
   return (
-    <button type="button" className={viewStyles.button} onClick={scan.run}>
-      {scan.label}
-    </button>
+    <p className={viewStyles.muted}>
+      {scan.started ? "Scan running…" : "Not scanned yet"}
+    </p>
   );
 }

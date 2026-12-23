@@ -1,17 +1,10 @@
-from typing import Any
-
-from django.core.management.base import BaseCommand, CommandParser
-
+from base import retention
 from base.accounts.retention import prune_sessions
 
 
-class Command(BaseCommand):
+class Command(retention.PruneCommand):
     help = "Delete expired sign-in sessions (decision 0170). Runs as the runtime role."
+    noun = "expired sessions"
 
-    def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("--dry-run", action="store_true", help="only count what would go")
-
-    def handle(self, *args: Any, **options: Any) -> None:
-        count = prune_sessions(dry_run=options["dry_run"])
-        verb = "would delete" if options["dry_run"] else "deleted"
-        self.stdout.write(f"{verb} expired sessions: {count}")
+    def prune(self, *, days: int, batch_size: int, dry_run: bool) -> int:
+        return prune_sessions(batch_size=batch_size, dry_run=dry_run)

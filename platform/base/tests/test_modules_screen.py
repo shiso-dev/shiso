@@ -31,7 +31,7 @@ def add_on(tmp_path: Path, name: str = "example", page: str | None = PAGE) -> Si
         "version": "0.0.1.0.0",
         "summary": "An example",
         "author": "Someone",
-        "license": "AGPL-3.0-only",
+        "license": "LGPL-3.0-only",
         "depends": ["base"],
     }
     # what `sync_modules` reads of a `shiso.modules.Module`; base does not import the loader

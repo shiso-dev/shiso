@@ -41,7 +41,10 @@ const metadata: ViewMetadata = {
             type: "button",
             key: "delete",
             action: "delete",
-            label: "Delete client",
+            label: "Delete",
+            kind: "menu",
+            destructive: true,
+            confirm: "This permanently deletes the client.",
           },
         ],
       },
@@ -369,9 +372,7 @@ it("deletes from the gear menu and shows a referenced-record conflict", async ()
   });
   expect(dialog.contains(document.activeElement)).toBe(true);
   writeError = { detail: "This client still has projects. Delete them first." };
-  await user.click(
-    within(dialog).getByRole("button", { name: "Delete client" }),
-  );
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
   // The refusal is the plain error dialog; the confirmation stays under it.
   const refusal = await screen.findByRole("dialog", {
     name: "Could not do that",
@@ -391,7 +392,7 @@ it("deletes from the gear menu and shows a referenced-record conflict", async ()
   await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
   await user.click(
     within(await screen.findByRole("dialog")).getByRole("button", {
-      name: "Delete client",
+      name: "Delete",
     }),
   );
   await screen.findByRole("heading", { name: "Clients", level: 1 });

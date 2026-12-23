@@ -18,8 +18,11 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from base import scheduling
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from monitoring import schedule_runs
 from workflows.activities import _db, _non_retryable
 from workflows.prune import COMMAND_ERROR
 
@@ -33,6 +36,8 @@ def _execute(command: str, env: dict[str, str]) -> str:
     """Run `manage.py <command>` with `env`; no secret goes on the command line. Returns its last
     line; a non-zero exit raises a non-retryable error."""
     argv = [sys.executable, str(MANAGE), command]
+    # A backlog may need more than the runtime role's 30 s statement limit; PGOPTIONS overrides it.
+    env = env | {"PGOPTIONS": "-c statement_timeout=0"}
     try:
         done = subprocess.run(
             argv, env=env, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
@@ -51,10 +56,14 @@ def _execute(command: str, env: dict[str, str]) -> str:
 def _recorded(command: str, run: Callable[[], str]) -> str:
     """`run()`, and an audit event when it fails: a prune that stops working must not be silent."""
     try:
-        return run()
+        line = run()
+        for job in scheduling.prune_jobs():
+            if job.command == command:
+                schedule_runs.record(job.id)  # DAT-4: the last good run
+        return line
     except Exception as exc:
         audit.record(
-            None, "retention.prune_failed", ("command", command),
+            system_actor(), "retention.prune_failed", ("command", command),
             outcome=AuditEvent.Outcome.FAILED, detail={"command": command, "reason": str(exc)},
         )  # fmt: skip
         raise

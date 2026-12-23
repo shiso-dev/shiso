@@ -7,6 +7,7 @@ administrator-only. Anyone else gets 403, whatever client they belong to. Agent 
 """
 
 from typing import Any, cast
+from uuid import uuid4
 
 from django.conf import settings
 from django.db.models import QuerySet
@@ -20,11 +21,12 @@ from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.idempotency import idempotent
 from base.accounts.models import User
-from base.accounts.scoping import authority_of
+from base.accounts.scoping import Conflict, authority_of
 from base.view_engine.model_api import Check, ModelAction, ModelAPI, model_viewset
 from fleet.agents import action_checks, protocol, services
 from fleet.agents.access import may_add_servers
 from fleet.agents.models import Agent, Host
+from fleet.operations import services as operations
 
 SKEW_WARNING_SECONDS = 30  # agent-v1.md section 12
 EDITABLE = ("name", "location", "provider")
@@ -144,9 +146,7 @@ def not_a_service_account(operation: str) -> Check:
     a service account never adds or edits servers (decision 0117)."""
 
     def check(ctx: AuthorityContext, host: Host | None) -> str | None:
-        # shortcut: one extra query to see the kind of account; add it to the context if more
-        # models need it.
-        if User.objects.get(pk=cast(int, ctx.user_id)).is_service_account:
+        if ctx.user().is_service_account:
             return reasons.not_allowed(operation, "agents.Host")
         return None
 
@@ -176,15 +176,31 @@ def run_revoke(request: Request, host: Host, data: dict[str, Any]) -> dict[str, 
     return dict(HostSerializer(fresh, context={"request": request}).data)
 
 
+def run_scan(request: Request, host: Host, data: dict[str, Any]) -> dict[str, Any]:
+    """A scan is an ordinary `host.discover` operation, the one the 15-minute re-scan starts.
+    The server's row is locked first, so two requests at the same moment start one scan."""
+    Host.objects.select_for_update().get(pk=host.pk)
+    if action_checks.open_scans().filter(target_host=host).exists():
+        raise Conflict(reasons.SCAN_RUNNING)
+    operations.create_operation(
+        cast(User, request.user), action_type="host.discover", action_version=1, arguments={},
+        targets=[{"type": "host", "id": host.pk}], idempotency_key=f"scan:{host.pk}:{uuid4()}",
+    )  # fmt: skip
+    fresh = HOST_API.rows(authority_of(request)).get(pk=host.pk)
+    return dict(HostSerializer(fresh, context={"request": request}).data)
+
+
 HOST_API = ModelAPI(
     model="agents.Host",
-    prepare=lambda rows, ctx, action: Host.shape(rows, ctx),
+    prepare=lambda rows, ctx, action: action_checks.with_open_scan(Host.shape(rows, ctx)),
     list_serializer=HostSerializer,
     detail_serializer=HostSerializer,
     create=not_a_service_account("create"),
     edit=not_a_service_account("write"),
     patch_only=True,
-    permission_reasons=frozenset({reasons.ADMINISTRATOR, action_checks.ADD_SERVERS}),
+    permission_reasons=frozenset(
+        {reasons.ADMINISTRATOR, action_checks.ADD_SERVERS, reasons.SCAN_ROLE}
+    ),
     actions=(
         ModelAction(
             key="enrollment-tokens",
@@ -193,6 +209,8 @@ HOST_API = ModelAPI(
             operation="create",
         ),
         ModelAction(key="revoke", run=run_revoke, operation="unlink"),
+        # Whoever runs scans reads servers: the read row, then the scan permission and state.
+        ModelAction(key="scan", check=action_checks.check_scan, run=run_scan, operation="read"),
     ),
     filter_params={"created_by": "created_by_id", "client": "client_group"},
     filter_text={"state": "state", "location": "location", "provider": "provider"},

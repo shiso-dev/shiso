@@ -17,5 +17,5 @@ export default function StartPage() {
           : "/attention";
     void navigate({ to, replace: true });
   }, [preferences.data, preferences.isPending, navigate]);
-  return <p role="status">Opening your start page…</p>;
+  return null;
 }

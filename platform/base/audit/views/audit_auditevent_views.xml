@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="audit_auditevent_view_list" model="ir.ui.view">
+    <field name="name">audit_events.list</field>
+    <field name="model">audit.AuditEvent</field>
+    <field name="arch" type="xml">
+      <list name="audit_events.list" string="Audit log">
+        <field name="action" string="Event" ordering="action" weight="2"/>
+        <field name="occurred_at" string="When" widget="time" ordering="occurred_at"/>
+        <field name="actor_name" string="Who"/>
+        <field name="target_type" string="Target type"/>
+        <field name="target_id" string="Target"/>
+        <field name="outcome" string="Outcome" ordering="outcome"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="audit_auditevent_view_form" model="ir.ui.view">
+    <field name="name">audit_events.form</field>
+    <field name="model">audit.AuditEvent</field>
+    <field name="arch" type="xml">
+      <form name="audit_events.form" string="Audit event" title="action" activity="0">
+        <group name="event" string="Event">
+          <field name="occurred_at" readonly="1" string="When" widget="time"/>
+          <field name="actor_name" readonly="1" string="Who"/>
+          <field name="action" readonly="1" string="Event"/>
+          <field name="outcome" readonly="1" string="Outcome"/>
+          <field name="target_type" readonly="1" string="Target type"/>
+          <field name="target_id" readonly="1" string="Target"/>
+          <field name="correlation_id" readonly="1" string="Correlation"/>
+          <field name="policy_revision" readonly="1" string="Policy revision"/>
+        </group>
+        <group name="detail_group" string="Detail">
+          <field name="detail" readonly="1" string="Detail" widget="json" block="1"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="audit_auditevent_view_search" model="ir.ui.view">
+    <field name="name">audit_events.filters</field>
+    <field name="model">audit.AuditEvent</field>
+    <field name="arch" type="xml">
+      <search name="audit_events.filters">
+        <field name="action"/>
+        <field name="target_type"/>
+        <field name="target_id"/>
+        <filter name="denied" string="Denied" domain="[('outcome', '=', 'denied')]"/>
+        <filter name="failed" string="Failed" domain="[('outcome', '=', 'failed')]"/>
+        <filter name="outcome" string="Outcome" context="{'group_by': 'outcome'}"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="audit_auditevent_action" model="ir.actions.act_window">
+    <field name="name">Audit log</field>
+    <field name="res_model">audit.AuditEvent</field>
+    <field name="path">/audit-log</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

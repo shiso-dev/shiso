@@ -12,6 +12,7 @@ from base.accounts.models import User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client
 
+from .invitations_grants_helpers import require_mfa_for
 from .mfa_flow_helpers import ACTIVATE, AUTHENTICATE, logged_in, login, make_user
 from .mfa_helpers import add_totp, clock, code_at
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
@@ -180,7 +181,7 @@ def test_existing_session_loses_admin_access_when_mfa_is_reset(admin):
 # --- roles that need MFA are configurable ----------------------------------------------------
 
 
-def test_roles_outside_the_setting_work_without_mfa_until_added_to_it(settings):
+def test_roles_outside_the_setting_work_without_mfa_until_added_to_it():
     acme = Client.objects.create(name="Acme", slug="acme")
     dev = make_user("dev", "developer", acme)
     client = login(dev)
@@ -188,7 +189,7 @@ def test_roles_outside_the_setting_work_without_mfa_until_added_to_it(settings):
     assert len(services.active_grants(dev)) == 1
     assert not services.mfa_enrolment_required(dev)
 
-    settings.SHISO_MFA_REQUIRED_ROLES = ["administrator", "developer"]
+    require_mfa_for("administrator", "developer")
     assert client.get("/api/v1/roles").status_code == 403
     assert list(services.active_grants(dev)) == []
     assert client.get("/no/such/page")["Location"] == ACTIVATE

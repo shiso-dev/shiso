@@ -85,7 +85,7 @@ it("shows the role level per access line and marks a differing permission", () =
       .textContent,
   ).toContain("Same as role");
 });
-it("names each role in a row when there are several access lines", () => {
+it("shows a Scope and Level table, one row per access line, when there are several", () => {
   const two = permissions.map((p) => ({
     ...p,
     lines: [
@@ -109,9 +109,14 @@ it("names each role in a row when there are several access lines", () => {
     two,
   );
   expect(screen.queryByText(/^From /)).toBeNull();
-  expect(
-    screen.getAllByText("Developer: Assigned only · Auditor: None"),
-  ).toHaveLength(2);
+  const tables = screen.getAllByRole("table");
+  expect(tables).toHaveLength(2);
+  const rows = within(tables[0]).getAllByRole("row");
+  expect(rows.map((r) => r.textContent)).toEqual([
+    "ScopeLevel",
+    "Developer on Acme TradingAssigned only",
+    "AuditorNone",
+  ]);
 });
 it("raises by keyboard and clears back to Same as role", async () => {
   const { user, write } = mount();

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Dev only: the dev container runs this at start (compose.yaml). It prepares the checkout, then runs the
+# platform (port 8000) and its three workers, and restarts any of them that stops. Output goes to the log
+# file the container follows, so `docker logs` shows it.
+set -u
+cd /workspaces/shiso || exit 1
+log=${SHISO_LOG_FILE:-/tmp/shiso.log}
+export UV_PROJECT_ENVIRONMENT=/tmp/venv PATH=/tmp/venv/bin:$PATH
+[ -x /tmp/venv/bin/python ] || uv sync --locked >>"$log" 2>&1
+# The server checks view XML against the widgets the built web app provides, so build before migrate.
+(cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build) >>"$log" 2>&1
+bash scripts/migrate.sh >>"$log" 2>&1
+
+keep() {
+  while true; do
+    "$@" >>"$log" 2>&1
+    echo "$(date -u +%FT%TZ) run-platform: '$*' stopped with $?; starting it again in 5 s" >>"$log"
+    sleep 5
+  done
+}
+keep python platform/manage.py runserver 0.0.0.0:8000 &
+keep python platform/manage.py run_worker &
+keep python platform/manage.py run_prune_worker &
+keep python platform/manage.py run_dispatcher &
+wait

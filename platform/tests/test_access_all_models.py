@@ -49,6 +49,8 @@ def as_now(old: dict[str, Any]) -> dict[str, Any]:
             for (name, group, key), (before, after) in TEXTS.items():
                 if name == model and answers[group].get(key) == before:
                     answers[group][key] = after
+            if model == "operations.Operation":  # append-only: the model offers no delete check
+                answers["allows"]["delete"] = "This record is read only."
             if answers["allows"]["read"]:  # may not read: refused before the method is looked at
                 for key in ("create", "edit", "delete"):
                     if answers["http"][key] == [
@@ -72,9 +74,15 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         # the Modules answer is checked here, the menu by what each person is offered.
         modules = answers["may_open"].pop("modules.Module", None)
         assert modules == (200 if person == "administrator" else 404), person
-        settings = answers["may_open"].pop("configuration.Setting", None)
-        assert settings == (200 if person == "administrator" else 404), person
-        answers["menu"] = _offered(answers["menu"], skip=("/modules", "/configuration"))
+        for model in ("configuration.Setting", "vault.Secret", "audit.AuditEvent"):
+            assert answers["may_open"].pop(model, None) == (
+                200 if person == "administrator" else 404
+            ), (person, model)
+        # Incidents (M06-3): open to the six people who see projects or receive alerts, not nobody.
+        incidents = answers["may_open"].pop("monitoring.Incident", None)
+        assert incidents == (404 if person == "nobody" else 200), person
+        skip = ("/modules", "/configuration", "/incidents", "/secrets", "/audit-log")
+        answers["menu"] = _offered(answers["menu"], skip=skip)
         old[person]["menu"] = _offered(old[person]["menu"])
     assert taken == as_now(old)
 

@@ -8,3 +8,4 @@ A module that declares its own permission keeps its constant in its own package.
 VIEW_INVENTORY = "view_inventory"
 APPROVE_PROD_CHANGE = "approve_prod_change"
 OVERWRITE_PROD = "overwrite_prod"
+RESTART_SERVICE = "restart_service"

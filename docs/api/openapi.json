@@ -41,6 +41,13 @@
                             "minimum": 1,
                             "maximum": 100
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "tags": [
@@ -157,7 +164,7 @@
         "/api/v1/exports/{model}": {
             "get": {
                 "operationId": "exports_retrieve",
-                "description": "Export the scoped list with personal visible columns; limited to 10,000 rows. Equality filters use the ordinary list parameters.",
+                "description": "Export the scoped list with personal visible columns; limited to the setting Most rows in one export. Equality filters use the ordinary list parameters.",
                 "parameters": [
                     {
                         "in": "query",
@@ -1859,9 +1866,11 @@
                                 "clear_permission",
                                 "deactivate",
                                 "reactivate",
+                                "reset_sign_in",
                                 "send_invitation",
                                 "send_invitation_again",
-                                "set_permission"
+                                "set_permission",
+                                "sign_out_everywhere"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -2201,7 +2210,8 @@
                             "type": "string",
                             "enum": [
                                 "enrollment-tokens",
-                                "revoke"
+                                "revoke",
+                                "scan"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -2257,6 +2267,188 @@
                     },
                     "409": {
                         "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/audit.auditevent/": {
+            "get": {
+                "operationId": "models_audit.auditevent_list",
+                "parameters": [
+                    {
+                        "name": "action",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "actor_name",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "name": "occurred_at",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "outcome",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "target_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "target_type",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedAuditEventListList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/audit.auditevent/{id}": {
+            "get": {
+                "operationId": "models_audit.auditevent_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuditEvent"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
@@ -3482,6 +3674,864 @@
                 }
             }
         },
+        "/api/v1/models/monitoring.alertmute/": {
+            "get": {
+                "operationId": "models_monitoring.alertmute_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedAlertMuteList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_monitoring.alertmute_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertMuteRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertMute"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.alertmute/{id}": {
+            "get": {
+                "operationId": "models_monitoring.alertmute_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertMute"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_monitoring.alertmute_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.alertrule/": {
+            "get": {
+                "operationId": "models_monitoring.alertrule_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedAlertRuleList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.alertrule/{id}": {
+            "get": {
+                "operationId": "models_monitoring.alertrule_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_monitoring.alertrule_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedAlertRuleRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.incident/": {
+            "get": {
+                "operationId": "models_monitoring.incident_list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "client",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "in": "query",
+                        "name": "environment",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "event_type",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "group_by",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Group key; dates accept :day, :week, :month (default), :year."
+                    },
+                    {
+                        "in": "query",
+                        "name": "host",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "project",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "severity",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "state",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "timezone",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "IANA zone for date groups; defaults to the server time zone."
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IncidentListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.incident/{id}": {
+            "get": {
+                "operationId": "models_monitoring.incident_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Incident"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.incident/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_monitoring.incident_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "acknowledge"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.maintenancewindow/": {
+            "get": {
+                "operationId": "models_monitoring.maintenancewindow_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedMaintenanceWindowList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_monitoring.maintenancewindow_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MaintenanceWindowRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MaintenanceWindow"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/monitoring.maintenancewindow/{id}": {
+            "get": {
+                "operationId": "models_monitoring.maintenancewindow_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MaintenanceWindow"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "models_monitoring.maintenancewindow_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MaintenanceWindowRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MaintenanceWindow"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_monitoring.maintenancewindow_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedMaintenanceWindowRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MaintenanceWindow"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_monitoring.maintenancewindow_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/operations.operation/": {
             "get": {
                 "operationId": "models_operations.operation_list",
@@ -3911,6 +4961,14 @@
                         }
                     },
                     {
+                        "name": "is_active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "ordering",
                         "required": false,
                         "in": "query",
@@ -4164,6 +5222,77 @@
                 ],
                 "responses": {
                     "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/tenancy.client/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_tenancy.client_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "deactivate",
+                                "reactivate"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
                         "description": "No response body"
                     }
                 }
@@ -4818,6 +5947,296 @@
                 }
             }
         },
+        "/api/v1/models/vault.secret/": {
+            "get": {
+                "operationId": "models_vault.secret_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedSecretList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_vault.secret_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SecretRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Secret"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/vault.secret/{id}": {
+            "get": {
+                "operationId": "models_vault.secret_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Secret"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "models_vault.secret_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SecretRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Secret"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_vault.secret_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedSecretRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Secret"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_vault.secret_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/modules/{name}/description/": {
             "get": {
                 "operationId": "modules_description_retrieve",
@@ -4895,6 +6314,65 @@
                                 "schema": {
                                     "type": "string",
                                     "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/monitoring/series/": {
+            "get": {
+                "operationId": "monitoring_series_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "metric",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "`<probe id>.<name>` or `host.<name>`"
+                    },
+                    {
+                        "in": "query",
+                        "name": "range",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "24h",
+                                "6h",
+                                "7d",
+                                "90d"
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "subject",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "`environment:<id>` or `host:<id>`"
+                    }
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Series"
                                 }
                             }
                         },
@@ -5353,6 +6831,7 @@
         "/api/v1/session-limits": {
             "get": {
                 "operationId": "session_limits_retrieve",
+                "description": "The sign-out limits are settings (Settings, Configuration); this page edits the same two.",
                 "tags": [
                     "session-limits"
                 ],
@@ -5369,7 +6848,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/SessionLimits"
+                                    "$ref": "#/components/schemas/SessionLimitsShown"
                                 }
                             }
                         },
@@ -5379,6 +6858,7 @@
             },
             "patch": {
                 "operationId": "session_limits_partial_update",
+                "description": "The sign-out limits are settings (Settings, Configuration); this page edits the same two.",
                 "tags": [
                     "session-limits"
                 ],
@@ -5404,7 +6884,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/SessionLimits"
+                                    "$ref": "#/components/schemas/SessionLimitsShown"
                                 }
                             }
                         },
@@ -5439,6 +6919,65 @@
             "post": {
                 "operationId": "session_forget_trusted_browsers_create",
                 "description": "The Security settings page's Forget all button (owner, 12 November).",
+                "tags": [
+                    "session"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/session/sessions": {
+            "get": {
+                "operationId": "session_sessions_retrieve",
+                "tags": [
+                    "session"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OwnSessions"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/session/sessions/{id}": {
+            "delete": {
+                "operationId": "session_sessions_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
                 "tags": [
                     "session"
                 ],
@@ -5695,6 +7234,12 @@
                             "type": "string"
                         }
                     },
+                    "creates": {
+                        "type": "boolean"
+                    },
+                    "create_label": {
+                        "type": "string"
+                    },
                     "tag": {
                         "type": "string"
                     },
@@ -5708,6 +7253,12 @@
                         "type": "array",
                         "items": {
                             "type": "string"
+                        }
+                    },
+                    "child_lists": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChildList"
                         }
                     }
                 },
@@ -5783,6 +7334,122 @@
                 ],
                 "type": "string",
                 "description": "* `online` - online\n* `stale` - stale\n* `revoked` - revoked\n* `never_seen` - never_seen"
+            },
+            "AlertMute": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "AlertMuteRequest": {
+                "type": "object",
+                "properties": {
+                    "environment": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                }
+            },
+            "AlertRule": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "readOnly": true,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
+                    },
+                    "label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "metric": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "comparator": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ComparatorEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "default_threshold": {
+                        "type": "number",
+                        "format": "double",
+                        "readOnly": true
+                    },
+                    "severity": {
+                        "$ref": "#/components/schemas/AlertSeverityEnum"
+                    },
+                    "default_severity": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AlertSeverityEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "failed_samples": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "good_samples": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "holdable": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "comparator",
+                    "default_severity",
+                    "default_threshold",
+                    "event_type",
+                    "failed_samples",
+                    "good_samples",
+                    "holdable",
+                    "id",
+                    "label",
+                    "metric"
+                ]
+            },
+            "AlertSeverityEnum": {
+                "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                ],
+                "type": "string",
+                "description": "* `info` - Info\n* `warning` - Warning\n* `critical` - Critical"
             },
             "ApiToken": {
                 "type": "object",
@@ -6033,6 +7700,10 @@
                     "label": {
                         "type": "string"
                     },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "raised_at": {
                         "type": "string",
                         "format": "date-time"
@@ -6046,7 +7717,8 @@
                     "kind",
                     "label",
                     "raised_at",
-                    "route"
+                    "route",
+                    "status"
                 ]
             },
             "AttentionKindEnum": {
@@ -6061,10 +7733,11 @@
                     "open_proposal",
                     "unassigned_database",
                     "needs_separation",
-                    "same_project_not_approved"
+                    "same_project_not_approved",
+                    "open_incident"
                 ],
                 "type": "string",
-                "description": "* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved"
+                "description": "* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident"
             },
             "AttentionPage": {
                 "type": "object",
@@ -6095,6 +7768,116 @@
                     "next",
                     "previous",
                     "results"
+                ]
+            },
+            "AuditEvent": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "actor_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "action": {
+                        "type": "string",
+                        "readOnly": true,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
+                    },
+                    "target_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "outcome": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OutcomeEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "correlation_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "policy_revision": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "detail": {
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "action",
+                    "actor_name",
+                    "correlation_id",
+                    "detail",
+                    "id",
+                    "occurred_at",
+                    "outcome",
+                    "policy_revision",
+                    "target_id",
+                    "target_type"
+                ]
+            },
+            "AuditEventList": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "actor_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "action": {
+                        "type": "string",
+                        "readOnly": true,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
+                    },
+                    "target_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "outcome": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OutcomeEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "action",
+                    "actor_name",
+                    "id",
+                    "occurred_at",
+                    "outcome",
+                    "target_id",
+                    "target_type"
                 ]
             },
             "CandidateListResponse": {
@@ -6148,6 +7931,33 @@
                 },
                 "required": [
                     "change"
+                ]
+            },
+            "ChildList": {
+                "type": "object",
+                "properties": {
+                    "route": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "creates": {
+                        "type": "boolean"
+                    },
+                    "create_label": {
+                        "type": "string"
+                    },
+                    "nested": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "create_label",
+                    "creates",
+                    "label",
+                    "nested",
+                    "route"
                 ]
             },
             "Client": {
@@ -6235,6 +8045,10 @@
                         "format": "date-time",
                         "readOnly": true
                     },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -6298,6 +8112,7 @@
                     "created_at",
                     "environment_count",
                     "id",
+                    "is_active",
                     "name",
                     "project_count",
                     "slug"
@@ -6438,6 +8253,10 @@
                         "format": "date-time",
                         "readOnly": true
                     },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -6501,6 +8320,7 @@
                     "created_at",
                     "environment_count",
                     "id",
+                    "is_active",
                     "name",
                     "project_count",
                     "slug"
@@ -6605,6 +8425,16 @@
                 "required": [
                     "columns"
                 ]
+            },
+            "ComparatorEnum": {
+                "enum": [
+                    "gt",
+                    "ge",
+                    "lt",
+                    "le"
+                ],
+                "type": "string",
+                "description": "* `gt` - above\n* `ge` - at or above\n* `lt` - below\n* `le` - at or below"
             },
             "Entry": {
                 "type": "object",
@@ -6948,15 +8778,158 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "probed": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "health": {
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "agent",
+                            "layers",
+                            "values",
+                            "charts"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "healthy",
+                                    "service_stopped",
+                                    "odoo_hung",
+                                    "business_failed",
+                                    "agent_gone",
+                                    "unknown"
+                                ]
+                            },
+                            "agent": {
+                                "type": "object",
+                                "required": [
+                                    "connected"
+                                ],
+                                "properties": {
+                                    "connected": {
+                                        "type": "boolean"
+                                    },
+                                    "last_seen": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    }
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "state"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "failed",
+                                                "unknown",
+                                                "off"
+                                            ]
+                                        }
+                                    }
+                                }
+                            },
+                            "values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    }
+                                }
+                            },
+                            "sampled_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "probe_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "clock_skew_seconds": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "clock_skewed": {
+                                "type": "boolean"
+                            },
+                            "charts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "subject",
+                                        "metric",
+                                        "label",
+                                        "unit"
+                                    ],
+                                    "properties": {
+                                        "subject": {
+                                            "type": "string"
+                                        },
+                                        "metric": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "client",
+                    "health",
                     "id",
                     "kind",
                     "name",
                     "observation",
+                    "probed",
                     "project",
                     "runtime_sharing",
                     "server_sharing",
@@ -7338,6 +9311,143 @@
                     "scanned": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "health": {
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "agent",
+                            "layers",
+                            "values",
+                            "charts"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "healthy",
+                                    "service_stopped",
+                                    "odoo_hung",
+                                    "business_failed",
+                                    "agent_gone",
+                                    "unknown"
+                                ]
+                            },
+                            "agent": {
+                                "type": "object",
+                                "required": [
+                                    "connected"
+                                ],
+                                "properties": {
+                                    "connected": {
+                                        "type": "boolean"
+                                    },
+                                    "last_seen": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    }
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "state"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "failed",
+                                                "unknown",
+                                                "off"
+                                            ]
+                                        }
+                                    }
+                                }
+                            },
+                            "values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    }
+                                }
+                            },
+                            "sampled_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "probe_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "clock_skew_seconds": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "clock_skewed": {
+                                "type": "boolean"
+                            },
+                            "charts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "subject",
+                                        "metric",
+                                        "label",
+                                        "unit"
+                                    ],
+                                    "properties": {
+                                        "subject": {
+                                            "type": "string"
+                                        },
+                                        "metric": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -7351,6 +9461,7 @@
                     "created_at",
                     "created_by",
                     "enrolled_at",
+                    "health",
                     "id",
                     "last_heartbeat",
                     "machine_id",
@@ -7436,6 +9547,239 @@
                 ],
                 "type": "string",
                 "description": "* `pending` - Pending\n* `enrolled` - Enrolled\n* `revoked` - Revoked"
+            },
+            "Incident": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "event_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/IncidentStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "severity": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AlertSeverityEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "subject": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "opened_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "environment_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "project_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "host": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "host_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "acknowledged_by_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "acknowledged_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "acknowledged_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "recovered_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "during_maintenance": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "acknowledged_at",
+                    "acknowledged_by_name",
+                    "acknowledged_note",
+                    "actions",
+                    "client",
+                    "client_name",
+                    "count",
+                    "during_maintenance",
+                    "environment",
+                    "environment_name",
+                    "event_label",
+                    "event_type",
+                    "host",
+                    "host_name",
+                    "id",
+                    "last_seen_at",
+                    "opened_at",
+                    "project",
+                    "project_name",
+                    "recovered_at",
+                    "severity",
+                    "state",
+                    "subject"
+                ]
+            },
+            "IncidentListResponse": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/IncidentPage"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ListGroups"
+                    }
+                ]
+            },
+            "IncidentPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "previous": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Incident"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ]
+            },
+            "IncidentStateEnum": {
+                "enum": [
+                    "open",
+                    "acknowledged",
+                    "recovered"
+                ],
+                "type": "string",
+                "description": "* `open` - Open\n* `acknowledged` - Acknowledged\n* `recovered` - Recovered"
             },
             "Interface": {
                 "type": "object",
@@ -7675,6 +10019,72 @@
                     "count",
                     "groups",
                     "has_more"
+                ]
+            },
+            "MaintenanceWindow": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "ends_at",
+                    "id",
+                    "reason",
+                    "starts_at"
+                ]
+            },
+            "MaintenanceWindowRequest": {
+                "type": "object",
+                "properties": {
+                    "environment": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "ends_at",
+                    "reason",
+                    "starts_at"
                 ]
             },
             "MenuApp": {
@@ -8661,6 +11071,119 @@
                 "type": "string",
                 "description": "* `success` - Success\n* `denied` - Denied\n* `failed` - Failed"
             },
+            "OwnSession": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "ip": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "current": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "current",
+                    "id",
+                    "ip",
+                    "label",
+                    "last_seen_at"
+                ]
+            },
+            "OwnSessions": {
+                "type": "object",
+                "properties": {
+                    "sessions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OwnSession"
+                        }
+                    }
+                },
+                "required": [
+                    "sessions"
+                ]
+            },
+            "PaginatedAlertMuteList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AlertMute"
+                        }
+                    }
+                }
+            },
+            "PaginatedAlertRuleList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AlertRule"
+                        }
+                    }
+                }
+            },
             "PaginatedApiTokenList": {
                 "type": "object",
                 "required": [
@@ -8690,6 +11213,39 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ApiToken"
+                        }
+                    }
+                }
+            },
+            "PaginatedAuditEventListList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuditEventList"
                         }
                     }
                 }
@@ -8756,6 +11312,39 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Grant"
+                        }
+                    }
+                }
+            },
+            "PaginatedMaintenanceWindowList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MaintenanceWindow"
                         }
                     }
                 }
@@ -9090,6 +11679,39 @@
                     }
                 }
             },
+            "PaginatedSecretList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Secret"
+                        }
+                    }
+                }
+            },
             "PaginatedServiceAccountList": {
                 "type": "object",
                 "required": [
@@ -9186,6 +11808,18 @@
                         "items": {
                             "$ref": "#/components/schemas/User"
                         }
+                    }
+                }
+            },
+            "PatchedAlertRuleRequest": {
+                "type": "object",
+                "properties": {
+                    "threshold": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "severity": {
+                        "$ref": "#/components/schemas/AlertSeverityEnum"
                     }
                 }
             },
@@ -9337,6 +11971,32 @@
                     },
                     "theme": {
                         "$ref": "#/components/schemas/ThemeEnum"
+                    }
+                }
+            },
+            "PatchedMaintenanceWindowRequest": {
+                "type": "object",
+                "properties": {
+                    "environment": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                     }
                 }
             },
@@ -9511,18 +12171,36 @@
                     }
                 }
             },
+            "PatchedSecretRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z][a-z0-9_.-]*$",
+                        "maxLength": 100
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "value": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "minLength": 1,
+                        "description": "Write only: it can be replaced, never shown again.",
+                        "maxLength": 10000
+                    }
+                }
+            },
             "PatchedSessionLimitsRequest": {
                 "type": "object",
                 "properties": {
                     "idle_minutes": {
-                        "type": "integer",
-                        "maximum": 120,
-                        "minimum": 5
+                        "type": "integer"
                     },
                     "max_hours": {
-                        "type": "integer",
-                        "maximum": 24,
-                        "minimum": 1
+                        "type": "integer"
                     }
                 }
             },
@@ -10060,7 +12738,8 @@
                     },
                     "scan": {
                         "type": "integer",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "changes": {
                         "readOnly": true
@@ -10160,6 +12839,37 @@
                 "required": [
                     "max",
                     "min"
+                ]
+            },
+            "Range": {
+                "type": "object",
+                "description": "What the store says about one field: the suggestion (warns) and the hard range (refuses).",
+                "properties": {
+                    "minimum": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "maximum": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "floor": {
+                        "type": "integer"
+                    },
+                    "ceiling": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "warning": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "ceiling",
+                    "floor",
+                    "maximum",
+                    "minimum",
+                    "warning"
                 ]
             },
             "Relation": {
@@ -11188,6 +13898,103 @@
                     "results"
                 ]
             },
+            "Secret": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_.-]*$",
+                        "maxLength": 100
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "id",
+                    "name",
+                    "updated_at"
+                ]
+            },
+            "SecretRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z][a-z0-9_.-]*$",
+                        "maxLength": 100
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "value": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "minLength": 1,
+                        "description": "Write only: it can be replaced, never shown again.",
+                        "maxLength": 10000
+                    }
+                },
+                "required": [
+                    "name",
+                    "value"
+                ]
+            },
             "SecurityRow": {
                 "type": "object",
                 "properties": {
@@ -11202,6 +14009,38 @@
                 "required": [
                     "change",
                     "group"
+                ]
+            },
+            "Series": {
+                "type": "object",
+                "properties": {
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SeriesPoint"
+                        }
+                    }
+                },
+                "required": [
+                    "points"
+                ]
+            },
+            "SeriesPoint": {
+                "type": "object",
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "value": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "at",
+                    "value"
                 ]
             },
             "ServerError": {
@@ -11336,23 +14175,26 @@
                     "owner"
                 ]
             },
-            "SessionLimits": {
+            "SessionLimitsShown": {
                 "type": "object",
                 "properties": {
                     "idle_minutes": {
-                        "type": "integer",
-                        "maximum": 120,
-                        "minimum": 5
+                        "type": "integer"
                     },
                     "max_hours": {
-                        "type": "integer",
-                        "maximum": 24,
-                        "minimum": 1
+                        "type": "integer"
+                    },
+                    "ranges": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/Range"
+                        }
                     }
                 },
                 "required": [
                     "idle_minutes",
-                    "max_hours"
+                    "max_hours",
+                    "ranges"
                 ]
             },
             "Setting": {
@@ -11438,6 +14280,18 @@
                         "readOnly": true,
                         "nullable": true
                     },
+                    "sensitive": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "warning_level": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "warning": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "value": {
                         "type": "string",
                         "maxLength": 500
@@ -11452,8 +14306,11 @@
                     "label",
                     "maximum",
                     "minimum",
+                    "sensitive",
                     "type",
-                    "value"
+                    "value",
+                    "warning",
+                    "warning_level"
                 ]
             },
             "SettingList": {

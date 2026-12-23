@@ -10,7 +10,7 @@ from base.tenancy.api import EnvironmentViewSet
 from discovery import visibility
 from discovery.api import ProposalViewSet, ResourceViewSet
 from discovery.models import Resource
-from discovery.observation import environment_resources, observation
+from discovery.observation import environment_resources, observation, sampled_for
 
 SHARED_KINDS = (Resource.Kind.RUNTIME, Resource.Kind.POSTGRES_SERVER)
 
@@ -34,8 +34,9 @@ def attention_clients(request: Request) -> Iterator[int | None]:
     if view := list_view(request, EnvironmentViewSet):
         environments = list(view.get_queryset())
         resources = environment_resources([env.pk for env in environments])
+        sampled = sampled_for([r for rows in resources.values() for r in rows])
         for env in environments:
-            if observation(resources[env.pk])["freshness"] in {"stale", "unknown"}:
+            if observation(resources[env.pk], sampled=sampled)["freshness"] in {"stale", "unknown"}:
                 yield env.client_id
     if view := list_view(request, ProposalViewSet):
         yield from (

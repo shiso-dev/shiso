@@ -14,7 +14,7 @@ from rest_framework.test import APIRequestFactory
 
 from base.accounts import permission_files
 from base.accounts.models import ExternalId, RoleCapability
-from base.tests.invitations_grants_helpers import make_admin
+from base.tests.invitations_grants_helpers import make_admin, make_user
 from base.view_engine import menu, xml_views
 
 BEFORE = [("accounts", "0030_levels_from_records")]
@@ -38,17 +38,23 @@ def test_monitoring_loads_after_the_modules_it_depends_on():
     assert module.manifest["depends"] == ["base", "fleet", "discovery"]
 
 
-def test_monitoring_declares_exactly_two_permissions_and_base_no_longer_declares_view_logs():
-    assert declared_by("monitoring") == {"view_logs", "receive_alerts"}
+def test_monitoring_declares_receive_alerts_and_fleet_declares_view_logs():
+    assert declared_by("monitoring") == {"receive_alerts"}
+    assert "view_logs" in declared_by("fleet")
     assert "view_logs" not in declared_by("base")
     catalogue = permission_files.catalogue().permissions
     assert {"view_logs", "receive_alerts"} <= set(catalogue)
 
 
-def test_monitoring_has_no_models():
+def test_monitoring_has_only_its_catalogue_slots_sample_tables_and_alert_models():
+    """M06-0 had none; M06-2 added the first four; M06-3 adds the four alert models and no other."""
     from django.apps import apps
 
-    assert list(apps.get_app_config("monitoring").get_models()) == []
+    names = {m.__name__ for m in apps.get_app_config("monitoring").get_models()}
+    assert names == {
+        "Metric", "ProbeSlot", "Sample", "SampleAverage",
+        "AlertRule", "Incident", "MaintenanceWindow", "AlertMute",
+    }  # fmt: skip
 
 
 @pytest.mark.django_db(transaction=True)
@@ -91,23 +97,28 @@ def test_loading_after_the_move_keeps_stored_grants_and_makes_no_duplicates():
             name__startswith="accounts_rolecapability_", name__endswith="_view_logs"
         ).values_list("module", flat=True)
     )
-    assert owners == {"monitoring"}
+    assert owners == {"fleet"}
 
 
 def test_the_migration_names_every_view_logs_default_the_module_ships():
     table = import_module(MIGRATION).MOVED
-    module = next(m for m in settings.SHISO_MODULES if m.name == "monitoring")
-    text = (module.path / "data" / "accounts_rolecapability_data.xml").read_text("utf-8")
+    module = next(m for m in settings.SHISO_MODULES if m.name == "fleet")
+    text = (module.path / "agents" / "data" / "accounts_rolecapability_data.xml").read_text("utf-8")
     shipped = {r for r in re.findall(r'<record id="(\w+)"', text) if r.endswith("_view_logs")}
     assert set(table) == shipped
 
 
 @pytest.mark.django_db
-def test_the_empty_monitoring_menu_is_declared_but_not_shown():
+def test_the_monitoring_menu_holds_incidents_and_is_hidden_from_a_person_who_may_not_open_it():
+    """M06-0 declared the empty menu; M06-3 (h) gives it its first item."""
     group = next(g for g in xml_views.load().groups if g.key == "monitoring.menu_monitoring")
-    assert group.label == "Monitoring" and group.items == ()
+    assert group.label == "Monitoring" and [i.label for i in group.items] == ["Incidents"]
     request = Request(APIRequestFactory().get("/"))
-    request.user = make_admin()
+    request.user = make_user("nobody")  # no grant: the list cannot be opened
     shown = [app["key"] for app in menu.navigation_for(request)["apps"]]
     assert "monitoring.menu_monitoring" not in shown
-    assert shown  # the other menus are there
+    request = Request(APIRequestFactory().get("/"))  # a request caches its user's authority
+    request.user = make_admin()
+    assert "monitoring.menu_monitoring" in [
+        app["key"] for app in menu.navigation_for(request)["apps"]
+    ]

@@ -1,0 +1,17 @@
+# Paths that never reach the public repository (shiso-dev/shiso), one git pathspec per line.
+# Read by scripts/hooks/pre-push (refuses a push that touches one) and by scripts/land/ci-first.sh
+# (leaves them out of the port). Decision notes stay private (D6); the test lock files under
+# docs/evidence/locks/ are public test data, so only the top level of docs/evidence is listed.
+# Every line must be a :(glob) pathspec: ci-first.sh turns each into :(exclude,glob).
+:(glob)docs/decisions/**
+:(glob)docs/evidence/*
+:(glob)docs/design/**/*.md
+:(glob)docs/org-profile/**
+:(glob).tmp/**
+:(glob).claude/**
+:(glob).impeccable/**
+:(glob)PRODUCT.md
+:(glob)DESIGN.md
+:(glob)sync.sh
+# The landing scripts name private main and the private worktrees. Drop this line at the D5 cut-over.
+:(glob)scripts/land/**

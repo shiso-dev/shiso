@@ -17,6 +17,7 @@ from django.utils import timezone
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_secrets
@@ -26,6 +27,8 @@ from fleet.operations import approvals, leases, services
 from fleet.operations.actions import agent_step, needs_approval
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
+from fleet.schedules import LEASE_SWEEP
+from monitoring import schedule_runs
 from workflows.operation import MAX_ID, MAX_REASON, NON_RETRYABLE
 
 S = Operation.State
@@ -154,7 +157,7 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         return
     services.transition(operation, S.NEEDS_ATTENTION)
     audit.record(
-        None,
+        system_actor(),
         "operation.needs_attention",
         operation,
         client=services.audit_client(operation),
@@ -188,7 +191,7 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             return ""
         services.transition(operation, S.FAILED)
         audit.record(
-            None,
+            system_actor(),
             "operation.failed",
             operation,
             client=services.audit_client(operation),
@@ -211,9 +214,10 @@ def run_agent_task(
     """Run one step on a host's agent and wait for its word (decision 0019: through the database,
     with Temporal heartbeats; nothing here is called from the web process).
 
-    Leases the resource, creates the step's task once (a retry finds it), then polls until the
-    task is terminal, flagged, or past its deadline. Returns {"outcome": succeeded | failed |
-    needs_attention, "reason"}. A result that is stale or whose outcome is unknown becomes
+    Leases the resource (a mutation only; an observation takes no lease), creates the step's task
+    once (a retry finds it), then polls until the task is terminal, flagged, or past its deadline.
+    Returns {"outcome": succeeded | failed | needs_attention, "reason"}. A result that is stale or
+    whose outcome is unknown becomes
     needs_attention, never success; only a succeeded, current result stores `Operation.result`.
     """
     operation = Operation.objects.get(pk=operation_id)
@@ -255,7 +259,9 @@ def run_agent_task(
 @_db
 def sweep_leases() -> int:
     """The scheduled lease sweep (decision 0026): returns how many leases it expired."""
-    return leases.expire_leases()
+    expired = leases.expire_leases()
+    schedule_runs.record(LEASE_SWEEP.id)  # DAT-4: the last good run
+    return expired
 
 
 ALL: list[Callable[..., Any]] = [

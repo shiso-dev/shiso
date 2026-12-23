@@ -1,8 +1,8 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
-import { listQuery } from "../../lib/view-data";
-import { text } from "./Fields";
+import { listQuery, smartButtonSearch } from "../../lib/view-data";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
 
@@ -15,14 +15,8 @@ export function SmartButton({
   record: RecordData;
   action: ViewAction;
 }) {
-  const location = useLocation();
-  const parameters = Object.fromEntries(
-    Object.entries(action.parameters).map(([key, value]) => [
-      key,
-      value.startsWith("$") ? text(record[value.slice(1)]) : value,
-    ]),
-  );
-  const search = "?" + new URLSearchParams(parameters);
+  const location = usePageLocation();
+  const { parameters, search } = smartButtonSearch(action, record);
   const target = action.route + search;
   const query = useQuery(listQuery(action.endpoint, search));
   return (

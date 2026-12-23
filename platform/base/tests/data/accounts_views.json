@@ -28,7 +28,7 @@
   },
   "form": {
    "_type": "Form",
-   "activity": false,
+   "activity": true,
    "children": [
     {
      "_type": "Header",
@@ -36,6 +36,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit role",
@@ -369,7 +372,7 @@
   },
   "form": {
    "_type": "Form",
-   "activity": false,
+   "activity": true,
    "children": [
     {
      "_type": "Header",
@@ -377,6 +380,9 @@
       {
        "_type": "Button",
        "action": "edit",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "edit",
        "kind": "primary",
        "label": "Edit person",
@@ -386,6 +392,9 @@
       {
        "_type": "Button",
        "action": "send_invitation",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "send_invitation",
        "kind": "primary",
        "label": "Send invitation",
@@ -395,6 +404,9 @@
       {
        "_type": "Button",
        "action": "send_invitation_again",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "send_invitation_again",
        "kind": "primary",
        "label": "Send invitation again",
@@ -404,8 +416,11 @@
       {
        "_type": "Button",
        "action": "deactivate",
+       "confirm": "This person can no longer sign in. You can reactivate them later.",
+       "destructive": true,
+       "dialog": "",
        "key": "deactivate",
-       "kind": "secondary",
+       "kind": "menu",
        "label": "Deactivate",
        "permission": "",
        "visible": null
@@ -413,9 +428,36 @@
       {
        "_type": "Button",
        "action": "reactivate",
+       "confirm": "",
+       "destructive": false,
+       "dialog": "",
        "key": "reactivate",
        "kind": "secondary",
        "label": "Reactivate",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "reset_sign_in",
+       "confirm": "This removes their password and two-step codes and signs them out. They get a new link to set a password.",
+       "destructive": true,
+       "dialog": "",
+       "key": "reset_sign_in",
+       "kind": "menu",
+       "label": "Reset sign-in",
+       "permission": "",
+       "visible": null
+      },
+      {
+       "_type": "Button",
+       "action": "sign_out_everywhere",
+       "confirm": "Every browser this person is signed in on is signed out. Their password is kept.",
+       "destructive": true,
+       "dialog": "",
+       "key": "sign_out_everywhere",
+       "kind": "menu",
+       "label": "Sign out everywhere",
        "permission": "",
        "visible": null
       }
@@ -750,6 +792,8 @@
    "send_invitation",
    "send_invitation_again",
    "deactivate",
+   "reset_sign_in",
+   "sign_out_everywhere",
    "reactivate"
   ],
   "view": "base.view_engine.model_api.UserViewSet",

@@ -29,6 +29,8 @@ from django.apps import apps
 from django.db import transaction
 
 from base.accounts.models import RoleCapability
+from base.configuration.models import Setting
+from base.configuration.values import forget
 from base.tests.a5_harness import make_worker, platform, wait_until
 from base.tests.environment import PLATFORM_DIR
 from base.tests.m02_world import World, ok
@@ -147,7 +149,7 @@ def test_scans_of_the_debian_and_ubuntu_fixtures_give_the_expected_candidates_wi
 ):
     w, (deb, ubu) = world, hosts
     make_worker()
-    leases_before = ResourceLease.objects.count()  # the scans lease their host (one task at a time)
+    leases_before = ResourceLease.objects.count()  # a scan observes only: it leases nothing (MR6)
     with (
         answering(deb, recorded("debian", "odoo_files-mirrored")),
         answering(ubu, recorded("ubuntu")),
@@ -169,7 +171,7 @@ def test_scans_of_the_debian_and_ubuntu_fixtures_give_the_expected_candidates_wi
     tasks = AgentTask.objects.filter(operation__in=[first.operation, second.operation])
     assert tasks.count() == 8 and set(tasks.values_list("type", flat=True)) <= OBSERVATION_TYPES
     held = ResourceLease.objects.filter(released_at__isnull=True)
-    assert not held.exists() and ResourceLease.objects.count() - leases_before == 8
+    assert not held.exists() and ResourceLease.objects.count() == leases_before
     assert not Approval.objects.filter(operation__in=[first.operation, second.operation]).exists()
 
     # partial and unsupported stay usable inventory
@@ -377,7 +379,9 @@ def test_an_agent_that_never_asks_for_the_task_fails_the_scan_with_the_ttl_reaso
     world, reap, make_worker, hosts
 ):
     w, (deb, _) = world, hosts
-    make_worker(SHISO_AGENT_TASK_TTL_SECONDS="2")
+    Setting.objects.filter(key="fleet.task_ttl_seconds").update(value="2")  # a task lives 2 s
+    forget()  # a bare update fires no save signal; the cached value would still be the old one
+    make_worker()
     operation = start_scan(w, deb.host_id)  # nothing polls: the agent is offline
     assert outcome(workflow_id_of(operation)) == "failed"
     scan = Scan.objects.get(operation=operation)

@@ -11,7 +11,8 @@ from playwright.sync_api import Page, expect
 
 from base.accounts.models import Grant, Role, User
 from base.audit.models import AuditEvent
-from base.tenancy.models import Client, PartnerInstallation
+from base.configuration.values import settings_value
+from base.tenancy.models import Client
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD
 
@@ -169,10 +170,10 @@ def test_security_tab_changes_both_limits(page, live_server, ui_world, settings,
     ui_gates(page, "security", "/security", width, failures)
     assert failures == []
     capture(page, "security", width)
-    idle.fill("4")
+    idle.fill("0")
     save.click()
-    expect(page.get_by_text("greater than or equal to 5")).to_be_visible()
-    assert PartnerInstallation.objects.get().idle_timeout_minutes == 60
+    expect(page.get_by_text("must be at least 1")).to_be_visible()
+    assert settings_value("base.session_idle_minutes") == 60
     idle.fill("30")
     longest.fill("8")
     save.click()
@@ -180,7 +181,10 @@ def test_security_tab_changes_both_limits(page, live_server, ui_world, settings,
     page.reload()
     expect(idle).to_have_value("30")
     expect(longest).to_have_value("8")
-    row = PartnerInstallation.objects.get()
-    assert (row.idle_timeout_minutes, row.max_session_hours) == (30, 8)
-    assert AuditEvent.objects.filter(action="session_limits.changed").count() == 1
+
+    assert (
+        settings_value("base.session_idle_minutes"),
+        settings_value("base.session_max_hours"),
+    ) == (30, 8)
+    assert AuditEvent.objects.filter(action="setting.changed").count() == 2
     axe(page)

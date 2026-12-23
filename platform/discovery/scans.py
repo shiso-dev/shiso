@@ -10,6 +10,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
+from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.redaction import scrub_secrets
 from discovery.ingest import ingest
@@ -66,12 +67,12 @@ def finish_scan(operation: Operation, reason: str) -> str:
         scan.finished_at = timezone.now()
         scan.save()
         detail = {"scan_id": scan.pk, "reason": scan.reason}
-        audit.record(None, "discovery.scan_failed", scan, detail=detail)
+        audit.record(system_actor(), "discovery.scan_failed", scan, detail=detail)
         return str(scan.state)
     ingest(scan, outputs)
     Operation.objects.filter(pk=operation.pk).update(
         result={"scan_id": scan.pk, "partial": scan.partial, "summary": scan.summary}
     )
     detail = {"scan_id": scan.pk, "partial": scan.partial}
-    audit.record(None, "discovery.scan_recorded", scan, detail=detail)
+    audit.record(system_actor(), "discovery.scan_recorded", scan, detail=detail)
     return str(scan.state)

@@ -57,9 +57,12 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "base.tenancy_project_menu": "projects",
                 "fleet.operations_operation_menu": "operations",
                 "base.modules_module_menu": "modules",
+                "base.vault_secret_menu": "secrets",
+                "base.audit_auditevent_menu": "audit-log",
                 "base.configuration_setting_menu": "configuration",
                 "fleet.agents_host_menu": "hosts",
                 "discovery.discovery_candidate_menu": "discovery",
+                "monitoring.monitoring_incident_menu": "incidents",
             }.get(item.key, item.key)
             has_list = bool(item.model) or item.key in MODEL_LESS_BEHIND_A_LIST
             status = api.get(model_url(endpoint)).status_code if has_list else 200
@@ -75,6 +78,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
         "base.tenancy_project_menu",
         "fleet.operations_operation_menu",
         "preferences",
+        "monitoring.monitoring_incident_menu",
     }
     if role == "administrator":
         expected |= {
@@ -85,6 +89,8 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.accounts_menu_service_accounts",
             "base.accounts_menu_security",
             "base.modules_module_menu",
+            "base.vault_secret_menu",
+            "base.audit_auditevent_menu",
             "base.configuration_setting_menu",
         }
     assert set(items) == expected
@@ -94,11 +100,18 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.menu_projects",
             "fleet.menu_servers",
             "fleet.menu_operations",
+            "monitoring.menu_monitoring",
             "base.menu_settings",
             "account",
         ]
         if role == "administrator"
-        else ["attention", "base.menu_projects", "fleet.menu_operations", "account"]
+        else [
+            "attention",
+            "base.menu_projects",
+            "fleet.menu_operations",
+            "monitoring.menu_monitoring",
+            "account",
+        ]
     )
     if role == "administrator":  # Discovery is a second entry under Servers (decision 0127)
         servers = next(group for group in tree["apps"] if group["key"] == "fleet.menu_servers")

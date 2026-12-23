@@ -4,8 +4,11 @@ import type { ListPage, ViewNode } from "../../lib/view-types";
 import { Icon } from "./Icon";
 import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
-import { DEFAULT_PAGE_SIZE } from "../../lib/limits";
 import { useShortcut } from "../../lib/shortcuts";
+import { useServices } from "../../lib/services";
+import { arrivedByReturn } from "../../lib/navigation";
+import { createPortal } from "react-dom";
+import { useRecordFrameHost } from "../PageFrame";
 
 const SearchPanel = lazy(() => import("./SearchPanel"));
 interface Props {
@@ -41,12 +44,19 @@ export function ListToolbar({
   applySaved,
   viewChoice,
 }: Props) {
+  const { startData } = useServices();
+  const host = useRecordFrameHost("bar");
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [search, setSearch] = useState(params.get("search") ?? "");
   const input = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
+  useEffect(() => {
+    if (arrivedByReturn(window.history.state?.navigationKind))
+      input.current?.focus({ preventScroll: true });
+    // when the page first shows, and again if the bar moves into the control panel's row
+  }, [host]);
   // The one focus return for every way the panel closes: a second, earlier one would fire after
   // the person (or a test) has already moved focus on.
   useEffect(() => {
@@ -228,13 +238,13 @@ export function ListToolbar({
             : undefined
         }
         start={start}
-        size={Number(params.get("page_size") ?? DEFAULT_PAGE_SIZE)}
+        size={Number(params.get("page_size") ?? startData.page_size)}
         step={step}
         resize={(page_size) => change({ page_size })}
       />
       {viewChoice}
     </div>
   );
-  // The search, pager and view switch sit inside the list card (the mock, 4 November).
-  return bar;
+  // The search, pager and view switch sit in the control panel's second row, on the page.
+  return host ? createPortal(bar, host) : bar;
 }

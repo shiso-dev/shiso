@@ -13,6 +13,7 @@ it("downloads the current filter and sort without a cursor and reports truncatio
         "Content-Disposition":
           'attachment; filename="environments-2026-10-30.csv"',
         "X-Export-Truncated": "true",
+        "X-Export-Row-Limit": "10000",
       },
     });
   });

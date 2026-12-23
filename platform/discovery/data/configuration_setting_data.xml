@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- noupdate: an upgrade never overwrites a value an administrator chose. The minimum and
+       maximum only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="1">
+    <record id="configuration_setting_rescan_retention_days" model="configuration.Setting">
+      <field name="key">discovery.rescan_retention_days</field>
+      <field name="label">Keep scheduled re-scans for (days)</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_rescan_interval_minutes" model="configuration.Setting">
+      <field name="key">discovery.rescan_interval_minutes</field>
+      <field name="label">Re-scan adopted servers every (minutes)</field>
+      <field name="type">int</field>
+      <field name="default">15</field>
+      <field name="minimum">5</field>
+      <field name="maximum">60</field>
+      <field name="ceiling">52560000</field>
+    </record>
+  </data>
+</odoo>

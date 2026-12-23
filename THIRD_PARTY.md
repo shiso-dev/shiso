@@ -19,6 +19,8 @@ are pulled at build/run time.
 | uv | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Python dependency management |
 | Django | 5.2.18 | BSD-3-Clause | https://www.djangoproject.com/ | Platform web framework (runtime) |
 | psycopg + psycopg-binary | 3.3.6 | LGPL-3.0-only | https://psycopg.org/ | PostgreSQL driver for Django (runtime); the binary wheel bundles libpq (PostgreSQL License) |
+| psycopg-pool (`psycopg[pool]`) | 3.3.4 | LGPL-3.0-only | https://pypi.org/project/psycopg-pool/3.3.4/ | Bounded PostgreSQL connection pool for the web process (runtime) |
+| gunicorn | 27.0.1 | MIT | https://pypi.org/project/gunicorn/27.0.1/ | Production WSGI server for the web process (runtime) |
 | temporalio (Temporal Python SDK) | 1.34.0 | MIT | https://github.com/temporalio/sdk-python | Temporal client for the readiness check; workflows from M02 (runtime) |
 | djangorestframework | 3.18.3 | BSD-3-Clause | https://www.django-rest-framework.org/ | JSON API for invitations and grants (runtime) |
 | django-allauth (`django-allauth[mfa]`) | 65.20.1 | MIT | https://allauth.org/ | Login by username, TOTP and recovery codes (`allauth.account`, `allauth.mfa`); no social accounts or OIDC yet (M16). The `mfa` extra adds the three rows below |
@@ -96,7 +98,7 @@ the v3 lockfile, including optional packages for other platforms.
 
 The three gates (`scripts/check_licenses.py`, `scripts/check_npm_licenses.py` and
 `scripts/check_go_licenses.py`) read one allowlist, `scripts/allowed_licenses.py`: MIT, 0BSD,
-BSD-2/3/4-Clause, Apache-2.0, ISC, PSF-2.0, Python-2.0, LGPL-2.1/3.0, MPL-2.0, AGPL-3.0, Unlicense
+BSD-2/3/4-Clause, Apache-2.0, ISC, PSF-2.0, Python-2.0, LGPL-2.1/3.0, MPL-2.0, Unlicense
 and BlueOak-1.0.0. All three reuse this package-specific exception table; an unknown licence fails.
 
 | package | license | reviewed on and reason |

@@ -1,8 +1,8 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { Fragment } from "react";
-import { lastInputWasPointer } from "../../lib/input-modality";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
@@ -142,7 +142,7 @@ function GroupFields({
 }
 /** Buttons shown in the record's gear menu: destructive or rarely used verbs. */
 function inMenu(node: ViewNode) {
-  return node.action === "delete" || node.kind === "menu";
+  return node.kind === "menu";
 }
 export function FormView({
   node,
@@ -162,7 +162,7 @@ export function FormView({
   form?: RecordForm;
   creating?: boolean;
 }) {
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
   const children = (node.children ?? []).filter(
     (child) =>
@@ -420,7 +420,6 @@ export function FormView({
                   replace: true,
                   state: (previous) => ({
                     ...previous,
-                    pointer: lastInputWasPointer(),
                     navigationKind: "context",
                   }),
                 });

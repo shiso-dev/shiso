@@ -1,7 +1,8 @@
+import { usePageLocation } from "../../lib/use-page-location";
 import { reportError } from "../../lib/error-routing";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { pollInterval, useServices } from "../../lib/services";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
@@ -11,6 +12,7 @@ import type {
   ModelConfig,
   RecordData,
   ViewMetadata,
+  ViewNode,
 } from "../../lib/view-types";
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
@@ -19,22 +21,31 @@ import { text, views } from "./Fields";
 import styles from "./Views.module.css";
 import { ErrorNotice } from "./ErrorNotice";
 import { errorTitle, RequestState } from "./RequestState";
-import { Skeleton } from "./Skeleton";
 import { notify, notifyStatus } from "../Toasts";
+import { notifyUndo } from "../../lib/notifications";
+import { useScanRunning } from "../../lib/use-scan-running";
 import { useRecentRecord } from "../../lib/use-recent-record";
 import { recordName } from "../../lib/record-name";
+import { writeJSON } from "../../api/client";
+import { recordPath } from "../../api/model-path";
 
 const RecordFormHost = lazy(() =>
   import("./RecordForm").then((module) => ({ default: module.RecordFormHost })),
 );
-const DeleteDialog = lazy(() => import("./DeleteDialog"));
-const RevokeDialog = lazy(() => import("./RevokeDialog"));
+const ConfirmDialog = lazy(() => import("./ConfirmDialog"));
 const AdoptDialog = lazy(() => import("./AdoptDialog"));
 const InviteDialog = lazy(() => import("./InviteDialog"));
 const OperationDialog = lazy(() => import("./OperationDialogs"));
 const ModuleDialog = lazy(() => import("./ModuleDialog"));
-const DIALOG_VERBS = ["approve", "reject", "revise", "cancel", "fail"];
-const MODULE_VERBS = ["install", "disable", "delete_data"];
+
+/** The form's button for a verb, wherever the XML put it. */
+function buttonFor(node: ViewNode, verb: string): ViewNode | undefined {
+  if (node.type === "button" && node.action === verb) return node;
+  for (const child of node.children ?? []) {
+    const found = buttonFor(child, verb);
+    if (found) return found;
+  }
+}
 
 export function RecordPage({
   config,
@@ -42,6 +53,7 @@ export function RecordPage({
   metadata,
   compactTitle = false,
   showNew = true,
+  watchScan = true,
 }: {
   config: ModelConfig;
   id: string;
@@ -49,9 +61,11 @@ export function RecordPage({
   compactTitle?: boolean;
   /** A workspace draws its own New (the workspace model's), not its selected child's. */
   showNew?: boolean;
+  /** The server form follows its scan, so Scan is allowed again when it ends; a workspace does it. */
+  watchScan?: boolean;
 }) {
   const services = useServices();
-  const location = useLocation();
+  const location = usePageLocation();
   const router = useRouter();
   const navigate = useNavigate();
   const openCreate = useOpenCreate();
@@ -59,11 +73,26 @@ export function RecordPage({
   const creating = id === "new";
   const [editing, setEditing] = useState(creating);
   const [dialog, setDialog] = useState<
-    "delete" | "revoke" | "adopt" | "invite" | "operation" | "module" | null
+    "confirm" | "adopt" | "invite" | "operation" | "module" | null
   >(null);
+  // The destructive button waiting for its confirmation (decision 0176, Q8).
+  const [confirming, setConfirming] = useState<ViewNode | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
+  // A deleted record stays drawn while the list loads, so it is not read again (it would be a 404);
+  // its cache entry goes once the page has gone.
+  const [gone, setGone] = useState(false);
+  const { queryClient } = services;
+  useEffect(
+    () => () => {
+      if (released.current)
+        queryClient.removeQueries({
+          queryKey: ["record", config.endpoint, String(id)],
+        });
+    },
+    [queryClient, config.endpoint, id],
+  );
   const prefill = useMemo<RecordData>(
     () =>
       creating
@@ -79,12 +108,17 @@ export function RecordPage({
   const lastStatus = useRef("");
   const record = useQuery({
     ...recordQuery(config.endpoint, id),
-    enabled: !creating,
+    enabled: !creating && !gone,
     refetchInterval: (query) =>
       config.model === "operations.Operation"
         ? pollInterval("operation", text(query.state.data?.state))
         : false,
   });
+  useScanRunning(
+    config.endpoint,
+    id,
+    watchScan && !creating && Boolean(metadata.workspace?.scan_group),
+  );
   const data = creating ? prefill : record.data;
   // A workspace child's trail names its parent, so its own title drops the parent's name.
   const parent = metadata.workspace_parent;
@@ -136,7 +170,14 @@ export function RecordPage({
     if (lastStatus.current && lastStatus.current !== data.status)
       notifyStatus(`${title} is now ${text(data.status)}.`);
     lastStatus.current = text(data.status);
-  }, [data, metadata.form.title, location.href, editing, short]);
+  }, [
+    data,
+    metadata.form.title,
+    location.href,
+    location.state.breadcrumbs,
+    editing,
+    short,
+  ]);
   async function run(verb: string) {
     const openAction = metadata.actions.find((action) => action.key === verb);
     if (data && openAction) {
@@ -173,41 +214,94 @@ export function RecordPage({
       setDialog("invite");
       return;
     }
-    if (MODULE_VERBS.includes(verb)) {
+    const declared = buttonFor(metadata.form, verb);
+    if (declared?.dialog) {
       setOperationVerb(verb);
-      setDialog("module");
+      setConfirming(declared);
+      setDialog(declared.dialog);
       return;
     }
-    if (DIALOG_VERBS.includes(verb)) {
-      setOperationVerb(verb);
-      setDialog("operation");
-      return;
-    }
-    if (verb === "delete" || verb === "revoke") {
-      setDialog(verb);
+    if (declared?.destructive) {
+      setConfirming(declared);
+      setDialog("confirm");
       return;
     }
     const handler = actions.get(verb);
     if (!handler) return;
     pending.current = true;
     try {
-      await handler(data, services);
+      await handler(data, services, config.endpoint);
       notify(
-        verb === "deactivate" || verb === "reactivate"
-          ? `${text(data.display_name)} was ${verb}d.`
+        verb === "reactivate"
+          ? `${text(data.display_name)} was reactivated.`
           : verb === "retry"
             ? "Started a new run."
-            : "Done.",
+            : verb === "scan"
+              ? "Scan started."
+              : "Done.",
       );
-      // Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does.
-      await services.queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== "views",
-      });
+      await refresh();
     } catch (error) {
       reportError(error);
     } finally {
       pending.current = false;
     }
+  }
+  /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. */
+  function refresh(skip?: string[]) {
+    return services.queryClient.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] !== "views" &&
+        !skip?.every((part, i) => query.queryKey[i] === part),
+    });
+  }
+  /** A confirmed destructive verb: send it, refresh, and name the record in a toast. Only a
+   * verb with a reverse action (deactivate) offers Undo. */
+  async function confirmed(verb: string, name: string) {
+    if (!data) return;
+    const csrf = services.startData.csrf_token;
+    const handler = actions.get(verb);
+    if (verb === "delete")
+      await writeJSON(recordPath(config.endpoint, data.id), "DELETE", csrf);
+    else if (handler) await handler(data, services, config.endpoint);
+    else
+      await writeJSON(recordPath(config.endpoint, data.id, verb), "POST", csrf);
+    const here = ["record", config.endpoint, String(data.id)];
+    // The refetch below changes the status: the toast names the action, not that change.
+    lastStatus.current = "";
+    const message = `${name} was ${verb}d.`;
+    if (verb === "delete") {
+      setGone(true); // the unmount effect removes its cache entry (0175: it stays drawn till then)
+      released.current = true;
+      void navigate({
+        to: config.route,
+        search: {},
+        state: {
+          recordTrail: undefined,
+          breadcrumbs: [{ label: config.label, href: config.route }],
+        },
+      });
+    }
+    if (verb === "deactivate")
+      notifyUndo(message, {
+        undo: () =>
+          void (async () => {
+            try {
+              await actions.get("reactivate")?.(
+                data,
+                services,
+                config.endpoint,
+              );
+              lastStatus.current = "";
+              notify(`${name} was reactivated.`);
+              await refresh();
+            } catch (error) {
+              reportError(error);
+            }
+          })(),
+      });
+    else notify(message);
+    await refresh(verb === "delete" ? here : undefined);
   }
   function leave(href: string, state: Record<string, unknown>) {
     const [path, query = ""] = href.split("?");
@@ -264,14 +358,16 @@ export function RecordPage({
           <h1 className={styles.title}>{errorTitle(record.error)}</h1>
         )}
         <RequestState
-          label="details"
-          shape="form"
-          buttons
           error={record.error}
           retry={() => void record.refetch()}
         />
       </section>
     );
+  const name = recordName(
+    data,
+    metadata.form.title ?? "name",
+    metadata.form.title_context,
+  );
   const Override = views.get(config.model);
   const formView = (state?: Parameters<typeof FormView>[0]["form"]) => (
     <FormView
@@ -289,29 +385,19 @@ export function RecordPage({
       {showNew && !creating && (
         <RecordNew config={config} metadata={metadata} />
       )}
-      {dialog === "delete" && (
-        <Suspense fallback={<p role="status">Loading confirmation…</p>}>
-          <DeleteDialog
-            config={config}
-            record={data}
-            metadata={metadata}
+      {dialog === "confirm" && confirming && (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            label={confirming.label}
+            name={name}
+            sentence={confirming.confirm ?? ""}
+            confirm={() => confirmed(confirming.action ?? "", name)}
             close={() => setDialog(null)}
-            deleted={() => {
-              released.current = true;
-              void navigate({
-                to: config.route,
-                search: {},
-                state: {
-                  recordTrail: undefined,
-                  breadcrumbs: [{ label: config.label, href: config.route }],
-                },
-              });
-            }}
           />
         </Suspense>
       )}
       {dialog === "adopt" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <AdoptDialog
             project={{ id: Number(data.id) }}
             close={() => setDialog(null)}
@@ -320,7 +406,7 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "invite" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <InviteDialog
             config={config}
             record={data}
@@ -330,9 +416,10 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "module" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <ModuleDialog
             verb={operationVerb}
+            sentence={confirming?.confirm ?? ""}
             config={config}
             record={data}
             close={() => setDialog(null)}
@@ -340,25 +427,12 @@ export function RecordPage({
         </Suspense>
       )}
       {dialog === "operation" && (
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={null}>
           <OperationDialog
             verb={operationVerb}
             record={data}
+            endpoint={config.endpoint}
             close={() => setDialog(null)}
-          />
-        </Suspense>
-      )}
-      {dialog === "revoke" && (
-        <Suspense fallback={<p role="status">Loading confirmation…</p>}>
-          <RevokeDialog
-            config={config}
-            record={data}
-            metadata={metadata}
-            close={() => setDialog(null)}
-            revoked={() => {
-              setDialog(null);
-              notify(`${text(data.name)} was revoked.`);
-            }}
           />
         </Suspense>
       )}
@@ -367,7 +441,7 @@ export function RecordPage({
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
       )}
-      <Suspense fallback={<Skeleton shape="form" buttons />}>
+      <Suspense fallback={null}>
         {editing ? (
           <RecordFormHost
             config={config}

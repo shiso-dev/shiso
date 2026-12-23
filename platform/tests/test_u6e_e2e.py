@@ -120,7 +120,8 @@ def test_list_and_form_script_sizes(page, live_server, ui_world, servers):
         page.goto(live_server.url + route)
         settled(page)
         sizes[name] = sum(
-            len(gzip.compress(page.request.get(u).body(), compresslevel=6, mtime=0)) for u in seen
+            len(gzip.compress(page.request.get(u).body(), compresslevel=6, mtime=0))
+            for u in list(seen)
         )
         assert sizes[name] < FIRST_SCREEN_JS_MAX, (name, sizes[name])
     (OUT / "sizes.json").write_text(json.dumps(sizes, indent=2))

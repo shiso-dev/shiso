@@ -1,11 +1,14 @@
 {
  "form": {
-  "activity": false,
+  "activity": true,
   "children": [
    {
     "children": [
      {
       "action": "edit",
+      "confirm": "",
+      "destructive": false,
+      "dialog": "",
       "groups": "",
       "key": "edit",
       "kind": "primary",
@@ -71,6 +74,27 @@
       "help": "Read logs from environments, servers and operations.",
       "key": "view_logs",
       "label": "View logs",
+      "optional": false,
+      "ordering": "",
+      "phone_priority": 1,
+      "reference_id": "",
+      "route": "",
+      "singular": "",
+      "start": "",
+      "target_filter": "",
+      "visible": null,
+      "weight": null,
+      "widget": "text"
+     },
+     {
+      "block": false,
+      "context": "",
+      "display_field": "",
+      "field": "receive_alerts",
+      "groups": "",
+      "help": "Be told when an environment or server in scope has an incident.",
+      "key": "receive_alerts",
+      "label": "Receive alerts",
       "optional": false,
       "ordering": "",
       "phone_priority": 1,

@@ -28,6 +28,11 @@ export interface ViewNode {
   kind?: string;
   stages?: string[];
   visible?: unknown[];
+  /** A destructive verb asks first with this sentence, and a toast names the record after. */
+  destructive?: boolean;
+  confirm?: string;
+  /** The dialog this button opens in place of acting at once ("operation", "module"). */
+  dialog?: "operation" | "module";
   activity?: boolean;
   input?: InputSchema;
   columns?: { name: string; label: string; input: InputSchema }[];
@@ -55,7 +60,14 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
-  type: "text" | "number" | "checkbox" | "select" | "reference" | "lines";
+  type:
+    | "text"
+    | "password"
+    | "number"
+    | "checkbox"
+    | "select"
+    | "reference"
+    | "lines";
   required: boolean;
   max_length?: number;
   min_length?: number;
@@ -111,8 +123,6 @@ export interface ViewMetadata {
     create_in_group: boolean;
     landing: string;
     scan_group: string;
-    scan_action: string;
-    scan_label: string;
     more_group: string;
     more_action: string;
     more_label: string;

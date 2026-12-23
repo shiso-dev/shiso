@@ -38,22 +38,55 @@ def plain(value: Any) -> Any:
     return value
 
 
+def without_added_tabs(node: Any) -> Any:
+    """The screens as the snapshots knew them: the Health tab `monitoring` adds is left out."""
+    if isinstance(node, list):
+        return [without_added_tabs(n) for n in node if not is_added_tab(n)]
+    if isinstance(node, dict):
+        return {k: without_added_tabs(v) for k, v in node.items()}
+    return node
+
+
+def is_added_tab(node: Any) -> bool:
+    # a declaration says `_type`, the wire says `type`
+    return (
+        isinstance(node, dict)
+        and (node.get("_type") == "Tab" or node.get("type") == "tab")
+        and node.get("key") == "health_tab"
+    )
+
+
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
-    return {model: plain(declarations[model]) for model in TENANCY_MODELS}
+    return {model: without_added_tabs(plain(declarations[model])) for model in TENANCY_MODELS}
 
 
 ADDED_MENU_ITEMS = {  # after the snapshot
     "base.modules_module_menu",
     "base.configuration_setting_menu",
+    "base.vault_secret_menu",
+    "base.audit_auditevent_menu",
+    "monitoring.monitoring_incident_menu",
 }
 
 
 def without_icons(apps: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The menu as the snapshots knew it, before menu items carried an icon."""
+    """The menu as the snapshots knew it, before menu items carried an icon and a window
+    action said whether its model offers New (`creates`, `create_label`, `child_lists`)."""
+
+    def action(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            k: v
+            for k, v in item["action"].items()
+            if k not in ("creates", "create_label", "child_lists")
+        }
+
     return [
         {
             **{k: v for k, v in app.items() if k != "icon"},
-            "items": [{k: v for k, v in i.items() if k != "icon"} for i in app["items"]],
+            "items": [
+                {k: (action(i) if k == "action" else v) for k, v in i.items() if k != "icon"}
+                for i in app["items"]
+            ],
         }
         for app in apps
     ]
@@ -64,9 +97,11 @@ def without_added_items(trees: dict[str, Any]) -> dict[str, Any]:
     return {
         name: {
             **{k: v for k, v in tree.items() if k != "hash"},  # the hash covers the added items
-            "apps": [
-                {**app, "items": [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS]}
+            "apps": [  # an app whose only items were added later is left out too
+                {**app, "items": kept}
                 for app in without_icons(tree["apps"])
+                if (kept := [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS])
+                or not app["items"]
             ],
         }
         for name, tree in trees.items()

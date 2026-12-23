@@ -57,7 +57,7 @@ function Picker({
 }) {
   return (
     <Row name={name} label={label} errors={errors}>
-      <Suspense fallback={<p role="status">Loading picker…</p>}>
+      <Suspense fallback={null}>
         <ReferencePicker
           id={`adopt-${name}`}
           label={label}
@@ -211,9 +211,6 @@ export function EnvironmentStep({
           }
         />
       )}
-      {existing && found.isPending && (
-        <p role="status">Loading environments…</p>
-      )}
       {found.isError && (
         <p role="alert" className={styles.notice}>
           Could not load the environments of this project.
@@ -227,6 +224,8 @@ export function EnvironmentStep({
               label="Environment"
               value={environment.id}
               placeholder="Choose an environment"
+              disabled={found.isPending}
+              busy={found.isPending}
               invalid={Boolean(errors.environment)}
               options={options.map((item) => ({
                 value: String(item.id),

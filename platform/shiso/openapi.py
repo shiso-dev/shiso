@@ -8,6 +8,7 @@ from base.accounts.models import NavigationEntry
 from base.configuration.models import Setting
 from base.tenancy.models import Environment
 from fleet.operations.models import Operation
+from monitoring.models import AlertRule
 
 
 def setting_types() -> list[tuple[str, str]]:
@@ -62,3 +63,7 @@ class ApiTokenScheme(OpenApiAuthenticationExtension):  # type: ignore[no-untyped
 
     def get_security_definition(self, auto_schema: Any) -> dict[str, str]:
         return {"type": "http", "scheme": "bearer", "bearerFormat": "shiso_<prefix>_<secret>"}
+
+
+def alert_severities() -> list[tuple[str, str]]:
+    return AlertRule.Severity.choices

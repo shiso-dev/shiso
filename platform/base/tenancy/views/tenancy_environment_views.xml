@@ -33,7 +33,8 @@
             title_context="project_name" title_placeholder="e.g. Staging 2">
         <header>
           <button name="edit" string="Edit environment" class="btn-primary"/>
-          <button name="delete" string="Delete environment"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the environment. It cannot be undone."/>
         </header>
         <group name="details" string="Environment">
           <field name="name" string="Name"/>

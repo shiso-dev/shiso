@@ -2,9 +2,9 @@ from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.mfa.adapter import DefaultMFAAdapter
-from cryptography.fernet import Fernet
-from django.conf import settings
 from django.http import HttpRequest
+
+from base.vault.crypto import cipher
 
 
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
@@ -25,7 +25,7 @@ class MFAAdapter(DefaultMFAAdapter):  # type: ignore[misc]
     """
 
     def encrypt(self, text: str) -> str:
-        return Fernet(settings.SHISO_MFA_ENCRYPTION_KEY).encrypt(text.encode()).decode()
+        return cipher("mfa").encrypt(text.encode()).decode()
 
     def decrypt(self, encrypted_text: str) -> str:
-        return Fernet(settings.SHISO_MFA_ENCRYPTION_KEY).decrypt(encrypted_text.encode()).decode()
+        return cipher("mfa").decrypt(encrypted_text.encode()).decode()

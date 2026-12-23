@@ -3,7 +3,7 @@
   "tenancy.Client": {
    "allows": {
     "create": null,
-    "delete": "This client still has 2 projects. Delete or move them first.",
+    "delete": "This client still has 2 projects. Archive it instead: choose Deactivate.",
     "edit": null,
     "read": null
    },

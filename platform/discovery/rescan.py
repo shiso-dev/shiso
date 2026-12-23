@@ -26,18 +26,21 @@ from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from discovery.models import Resource
+from discovery.observation import rescan_interval
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import stale_after
 from fleet.operations import services
 from fleet.operations.models import Operation
 
-SLOT_SECONDS = 15 * 60
+
+def slot_seconds() -> int:
+    return int(rescan_interval().total_seconds())
 
 
 def offset(host_id: int) -> int:
     """Seconds into each slot at which this host becomes due: stable, and spread evenly even for
     consecutive ids (Knuth's multiplicative hash)."""
-    return host_id * 2654435761 % 2**32 % SLOT_SECONDS
+    return host_id * 2654435761 % 2**32 % slot_seconds()
 
 
 def start_rescans(at: datetime | None = None) -> int:
@@ -51,7 +54,7 @@ def start_rescans(at: datetime | None = None) -> int:
         .distinct()
     )
     principal = system_actor()
-    slot, into = divmod(int((at or timezone.now()).timestamp()), SLOT_SECONDS)
+    slot, into = divmod(int((at or timezone.now()).timestamp()), slot_seconds())
     started = 0
     done = set(  # one query instead of a no-op idempotent call per started host and minute
         Operation.objects.filter(
@@ -68,7 +71,7 @@ def start_rescans(at: datetime | None = None) -> int:
             )  # fmt: skip
         except ValidationError as exc:  # one host that cannot be scanned must not stop the rest
             audit.record(
-                None, "rescan.host_failed", ("host", str(host_id)),
+                principal, "rescan.host_failed", ("host", str(host_id)),
                 outcome=AuditEvent.Outcome.FAILED, detail={"reason": "; ".join(exc.messages)},
             )  # fmt: skip
             continue

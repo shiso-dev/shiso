@@ -2,7 +2,8 @@
 
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 from django.db import models
@@ -17,10 +18,11 @@ from base.tenancy.models import Client, Environment
 from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
 from discovery.host_clients import with_client_summary
-from discovery.models import Resource, Scan
+from discovery.models import DriftProposal, Resource, Scan
 from discovery.read_serializers import ObservationSerializer
 from fleet.agents.models import Host
 from fleet.operations.models import Operation
+from fleet.permission_keys import DISCOVER_HOSTS
 
 SUMMARY = {
     "type": "object",
@@ -75,8 +77,10 @@ SHARING_RESOURCES = {
 }
 
 
-def observation_data(resources: list[Any]) -> dict[str, Any]:
-    return dict(ObservationSerializer(observed.observation(resources)).data)
+def observation_data(
+    resources: list[Any], sampled: Mapping[int, datetime] | None = None
+) -> dict[str, Any]:
+    return dict(ObservationSerializer(observed.observation(resources, sampled=sampled)).data)
 
 
 class EnvironmentDiscovery(Extends):
@@ -86,20 +90,23 @@ class EnvironmentDiscovery(Extends):
     def observation(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """When each environment was last checked, from the resources adopted into it."""
         resources = observed.environment_resources([env.pk for env in records])
-        return {env.pk: observation_data(resources[env.pk]) for env in records}
+        sampled = observed.sampled_for([r for rows in resources.values() for r in rows])
+        return {env.pk: observation_data(resources[env.pk], sampled) for env in records}
 
     @computed(schema=SUMMARY, detail_only=True)
     def summary(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """The runtime, databases, observation and newest operation the environment page shows."""
         ctx = authority_of(request)
         resources = observed.environment_resources([env.pk for env in records])
+        sampled = observed.sampled_for([r for rows in resources.values() for r in rows])
         permitted = set(
             visibility.visible_resources(cls._inventory(request))
             .filter(pk__in=[r.pk for rs in resources.values() for r in rs])
             .values_list("pk", flat=True)
         )
         return {
-            env.pk: cls._summary(env, resources[env.pk], permitted, ctx, request) for env in records
+            env.pk: cls._summary(env, resources[env.pk], permitted, ctx, request, sampled)
+            for env in records
         }
 
     @computed(schema=SHARING, detail_only=True)
@@ -137,6 +144,7 @@ class EnvironmentDiscovery(Extends):
         permitted: set[int],
         ctx: AuthorityContext,
         request: Request,
+        sampled: Mapping[int, datetime],
     ) -> dict[str, Any]:
         runtimes = sorted(
             (r for r in resources if r.kind == "runtime" and r.pk in permitted),
@@ -150,13 +158,13 @@ class EnvironmentDiscovery(Extends):
                 "edition": capabilities.effective_value(resource, "edition"),
             }
             runtime.update(id=resource.pk, name=resource.name)
-            if ctx.holds("discover_hosts", "all"):
+            if ctx.holds(DISCOVER_HOSTS, "all"):
                 runtime.update(host=resource.host_id, host_name=resource.host.name)
         databases = [
             {
                 "id": r.pk,
                 "name": r.name,
-                **({"host": r.host_id} if ctx.holds("discover_hosts", "all") else {}),
+                **({"host": r.host_id} if ctx.holds(DISCOVER_HOSTS, "all") else {}),
             }
             for r in sorted(resources, key=lambda r: r.pk)  # a stable order, not the query's
             if r.kind == "database" and r.pk in permitted
@@ -166,7 +174,7 @@ class EnvironmentDiscovery(Extends):
         return {
             "runtime": runtime,
             "databases": databases,
-            "observation": observation_data(resources),
+            "observation": observation_data(resources, sampled),
             "latest_operation": latest_operation_for(env, ctx, {"request": request}),
         }
 
@@ -202,8 +210,11 @@ class OperationDiscovery(Extends):
 
     @classmethod
     def delete_children(cls, ids: Sequence[uuid.UUID]) -> Counter[str]:
-        """Also their scans."""
+        """Also their scans; a settled proposal lets go of its scan first and keeps its summary."""
         counts: Counter[str] = super().delete_children(ids)  # type: ignore[misc]
+        DriftProposal.objects.filter(scan__operation_id__in=ids).exclude(
+            state=DriftProposal.State.OPEN
+        ).update(scan=None)
         counts["scans"] = Scan.objects.filter(operation_id__in=ids).delete()[0]
         return counts
 

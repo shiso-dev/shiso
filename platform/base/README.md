@@ -17,6 +17,7 @@ Nothing. Every other module depends on this one.
 
 ## Settings
 
-- `SHISO_MFA_ENCRYPTION_KEY`: key that encrypts TOTP secrets at rest.
-- `SHISO_MFA_REQUIRED_ROLES`: comma-separated roles that need two-step sign-in (default `administrator`).
+- `SHISO_MFA_ENCRYPTION_KEY`, `SHISO_VAULT_KEYS`, `SHISO_IDEMPOTENCY_KEYS`: Fernet keys (comma separated, newest first) for TOTP secrets, the secrets vault and stored Idempotency-Key responses; `manage.py rotate_secret_keys` re-encrypts all three after a new key is put first. `SHISO_SECRET_KEY_FALLBACKS` lists old Django keys.
+- Roles that need two-step sign-in: the setting `base.mfa_required_roles` (comma separated, default `administrator`; Settings screen).
 - Server errors are kept for the setting `base.error_retention_days` (Settings screen).
+- Retention (decision 0178), all Settings: people's audit events `base.audit_retention_days` (455, never below 365), routine events of the system actor `base.system_audit_retention_days` (30; its failures and `retention.*` rows keep the long period), and `base.token_retention_days` (30): `prune_expired_rows` deletes every token, link, email confirmation and trusted browser that long after it expired, was used or was revoked.

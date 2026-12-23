@@ -18,12 +18,14 @@ from discovery import adoption, workspace
 from discovery.api import ProposalViewSet, ResourceViewSet
 from discovery.attention import separations
 from discovery.models import Resource
-from discovery.observation import environment_resources, observation
+from discovery.observation import environment_resources, observation, sampled_for
 from fleet.agents import services as agent_services
 from fleet.agents.api import HostViewSet
 from fleet.operations import decisions
 from fleet.operations.api import OperationSerializer, OperationViewSet
 from fleet.operations.models import OperationTarget
+from fleet.permission_keys import DISCOVER_HOSTS
+from monitoring.incident_api import IncidentViewSet
 
 KINDS = (
     "waiting_for_approval",
@@ -37,8 +39,25 @@ KINDS = (
     "unassigned_database",
     "needs_separation",
     "same_project_not_approved",
+    "open_incident",
 )
 
+
+# The wording of each kind in the Status column; the search box matches it too.
+STATUS = {
+    "waiting_for_approval": "Waiting for approval",
+    "failed_operation": "Failed",
+    "operation_needs_attention": "Needs attention",
+    "rejected_operation": "Rejected",
+    "offline_host": "Offline",
+    "stale_environment": "Out of date",
+    "unknown_environment": "Not checked yet",
+    "open_proposal": "Suggested change",
+    "unassigned_database": "Not adopted",
+    "needs_separation": "Needs separation",
+    "same_project_not_approved": "Same project and host, not approved",
+    "open_incident": "Open incident",
+}
 
 _URGENT = {
     "failed_operation",
@@ -46,6 +65,7 @@ _URGENT = {
     "offline_host",
     "operation_needs_attention",
     "needs_separation",
+    "open_incident",
 }
 _SOON = {
     "waiting_for_approval",
@@ -61,11 +81,9 @@ _OPERATION_KINDS = {
 
 
 def _priority(kind: str, production: bool) -> int:
-    if production:
-        return 0
-    if kind in _URGENT:
-        return 1
-    return 2 if kind in _SOON else 3
+    """Incidents and failures first, then what can wait; production first within each."""
+    rank = 0 if kind in _URGENT else 1 if kind in _SOON else 2
+    return rank * 2 + (not production)
 
 
 def _item(
@@ -151,8 +169,9 @@ def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
     environments = list(view.get_queryset())
     grouped = environment_resources([env.pk for env in environments])
+    sampled = sampled_for([r for rows in grouped.values() for r in rows])
     for env in environments:
-        obs = observation(grouped[env.pk])
+        obs = observation(grouped[env.pk], sampled=sampled)
         if obs["freshness"] in ("stale", "unknown"):
             route = f"/projects/{env.project_id}?view=workspace&child={env.pk}"
             items.append(
@@ -215,12 +234,29 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
+    """Open incidents only; the client counts come from `monitoring.extensions`."""
+    return [
+        _item(
+            "open_incident",
+            incident,
+            incident.subject,
+            incident.opened_at,
+            f"/incidents/{incident.pk}",
+            {incident.environment.client_id} if incident.environment else set(),
+            incident.environment is not None and incident.environment.kind == "production",
+        )
+        for incident in view.get_queryset().filter(state="open").select_related("environment")
+    ]
+
+
 _SOURCES = (
     (OperationViewSet, _operation_items),
     (HostViewSet, _host_items),
     (EnvironmentViewSet, _environment_items),
     (ProposalViewSet, _proposal_items),
     (ResourceViewSet, _resource_items),
+    (IncidentViewSet, _incident_items),
 )
 
 
@@ -253,7 +289,7 @@ def resource_route(ctx: Any, resource: Any) -> str:
     """The server workspace with the resource selected, else the address that finds it."""
     env = resource.environment if resource.environment_id else None
     route = workspace.resource_route(
-        resource, servers=ctx.holds("discover_hosts", "all"), project=env and env.project_id
+        resource, servers=ctx.holds(DISCOVER_HOSTS, "all"), project=env and env.project_id
     )
     return route or f"/resources/{resource.pk}"
 
@@ -262,8 +298,12 @@ class AttentionSerializer(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=KINDS)
     id = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
+    status = serializers.SerializerMethodField()
     raised_at = serializers.DateTimeField()
     route = serializers.CharField()
+
+    def get_status(self, row: dict[str, Any]) -> str:
+        return STATUS[row["kind"]]
 
 
 class AttentionPagination(ListPagination):
@@ -318,6 +358,7 @@ class AttentionView(APIView):
             OpenApiParameter("cursor", str),
             OpenApiParameter("page_size", {"type": "integer", "minimum": 1, "maximum": 100}),
             OpenApiParameter("client", int),
+            OpenApiParameter("search", str),
             OpenApiParameter("ordering", str, enum=["urgency"]),
         ],
         responses=inline_serializer(
@@ -340,6 +381,12 @@ class AttentionView(APIView):
             except ValueError:
                 raise ValidationError({"client": "Must be an integer."}) from None
             rows = [row for row in rows if client in row["clients"]]
+        if needle := request.query_params.get("search", "").strip().lower():
+            rows = [
+                row
+                for row in rows
+                if needle in row["label"].lower() or needle in STATUS[row["kind"]].lower()
+            ]
         paginator = AttentionPagination()
         page = paginator.paginate_queryset(rows, request, self)
         return paginator.get_paginated_response(AttentionSerializer(page, many=True).data)

@@ -18,9 +18,11 @@ For the web client, run `npm run build`, `npm test` and `npm run lint` in `web/`
 
 A change that fixes a bug or adds behaviour comes with a test. Do not weaken, skip or delete an existing test to make a change pass.
 
-## Sign-off
+## Ownership and contributions
 
-Every commit must carry a sign-off (the Developer Certificate of Origin, https://developercertificate.org). Add it with `git commit -s`; it appends a `Signed-off-by:` line with your own name and email.
+SHISO, its code and its name are owned by Umar Shahzad, its author and sole owner.
+
+SHISO does not accept outside code contributions yet. Before it does, every contributor will sign a written copyright assignment agreement, so that SHISO keeps a single owner. Every commit must still carry a sign-off (`git commit -s`, which adds `Signed-off-by: Your Name <you@example.com>`): it certifies the Developer Certificate of Origin 1.1 (https://developercertificate.org). CI fails a pull request that has a commit without one.
 
 ## Pull requests
 

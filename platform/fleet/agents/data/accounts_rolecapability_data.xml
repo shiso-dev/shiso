@@ -25,5 +25,53 @@
       <field name="level">none</field>
       <field name="note">Administrator by default; an administrator can raise it (decision 0117)</field>
     </record>
+    <record id="accounts_rolecapability_administrator_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">view_logs</field>
+      <field name="level">all</field>
+      <field name="note">All, sensitive reads controlled</field>
+    </record>
+    <record id="accounts_rolecapability_developer_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">view_logs</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned technical logs</field>
+    </record>
+    <record id="accounts_rolecapability_operations_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">view_logs</field>
+      <field name="level">assigned</field>
+      <field name="note">Assigned technical logs</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_view_logs" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">view_logs</field>
+      <field name="level">sanitized</field>
+      <field name="note">Assigned sanitized summaries</field>
+    </record>
+    <record id="accounts_rolecapability_administrator_discover_hosts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_administrator"/>
+      <field name="capability">discover_hosts</field>
+      <field name="level">all</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
+    </record>
+    <record id="accounts_rolecapability_developer_discover_hosts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_developer"/>
+      <field name="capability">discover_hosts</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
+    </record>
+    <record id="accounts_rolecapability_operations_discover_hosts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_operations"/>
+      <field name="capability">discover_hosts</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
+    </record>
+    <record id="accounts_rolecapability_functional_consultant_discover_hosts" model="accounts.RoleCapability">
+      <field name="role" ref="base.accounts_role_functional_consultant"/>
+      <field name="capability">discover_hosts</field>
+      <field name="level">none</field>
+      <field name="note">Administrator by default; an administrator can raise it (decision 0049)</field>
+    </record>
   </data>
 </odoo>

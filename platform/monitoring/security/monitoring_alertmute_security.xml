@@ -1,0 +1,9 @@
+<odoo>
+  <!-- A person sees and changes only their own mutes. -->
+  <record id="monitoring_alertmute_rule_user" model="ir.rule">
+    <field name="name">Mutes: a person's own</field>
+    <field name="model_id" ref="monitoring.model_monitoring_alertmute"/>
+    <field name="domain_force">[('user_id', '=', user_id)]</field>
+    <field name="groups">user</field>
+  </record>
+</odoo>

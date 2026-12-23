@@ -1,3 +1,4 @@
+import importlib
 import json
 import logging
 import socket
@@ -42,72 +43,59 @@ def test_post_not_allowed(client):
     assert client.post("/healthz").status_code == 405
 
 
-@pytest.fixture
-def temporal_ok():
-    with mock.patch.object(health, "_check_temporal"):
-        yield
+@pytest.fixture(autouse=True)
+def fresh_health():
+    importlib.reload(health)  # forget any migration answer kept from an earlier test
 
 
 @pytest.mark.django_db
-def test_readyz_ready_with_database_and_mocked_temporal(client, temporal_ok):
+def test_readyz_ready_with_database_and_migrations_only(client):
     response = client.get("/readyz")
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ready",
-        "checks": {"database": "ok", "migrations": "ok", "temporal": "ok"},
-    }
+    assert response.json() == {"status": "ready", "checks": {"database": "ok", "migrations": "ok"}}
 
 
 @pytest.mark.django_db
-def test_readyz_temporal_down_lists_temporal_without_leaking_detail(client, caplog):
-    boom = OSError("cannot reach temporal.internal:7233 token=sekrit")
-    with mock.patch.object(socket, "create_connection", side_effect=boom):
+def test_readyz_stays_ready_when_temporal_is_down(client):
+    with mock.patch.object(socket, "create_connection", side_effect=OSError("down")) as connect:
+        response = client.get("/readyz")
+    assert response.status_code == 200
+    assert "temporal" not in response.json()["checks"]
+    connect.assert_not_called()  # the web tier only writes to the outbox
+
+
+def test_health_module_has_no_temporal_check():
+    assert not hasattr(health, "_check_temporal")
+    assert not hasattr(health, "TEMPORAL_TIMEOUT")
+
+
+@pytest.mark.django_db
+def test_readyz_failure_is_logged_without_leaking_detail(client, caplog):
+    boom = OSError("cannot reach db.internal token=sekrit")
+    with mock.patch.object(health, "_check_database", side_effect=boom):
         with caplog.at_level(logging.WARNING, logger="shiso.health"):
             response = client.get("/readyz")
     assert response.status_code == 503
-    assert response.json() == {"status": "not_ready", "failing": ["temporal"]}
     assert "sekrit" not in response.content.decode()
-    assert "readiness check temporal failed" in caplog.text
+    assert "readiness check database failed" in caplog.text
 
 
 @pytest.mark.django_db
-def test_readyz_passes_timeout_to_temporal_connect(client):
-    with mock.patch.object(socket, "create_connection", side_effect=TimeoutError) as connect:
-        response = client.get("/readyz")
-    assert connect.call_args.kwargs["timeout"] == health.TEMPORAL_TIMEOUT
-    assert response.status_code == 503
-    assert response.json()["failing"] == ["temporal"]
-
-
-def test_web_process_does_not_load_temporalio(run_python):
-    """The temporalio native runtime crashed web processes at exit; /readyz must not import it."""
-    code = (
-        "import sys, django; django.setup();"
-        "from django.test import Client; Client(SERVER_NAME='localhost').get('/readyz');"
-        "print('temporalio' in sys.modules)"
-    )
-    proc = run_python(code)
-    assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.splitlines()[-1] == "False"
-
-
-@pytest.mark.parametrize(
-    ("address", "expected"),
-    [("temporal:7233", ("temporal", 7233)), ("[::1]:7233", ("::1", 7233))],
-)
-def test_temporal_address_parsing(settings, address, expected):
-    settings.TEMPORAL_ADDRESS = address
-    with mock.patch.object(socket, "create_connection") as connect:
-        health._check_temporal()
-    assert connect.call_args.args[0] == expected
+def test_readyz_builds_the_migration_plan_at_most_once(client):
+    with mock.patch.object(MigrationExecutor, "migration_plan", return_value=[]) as plan:
+        statuses = [client.get("/readyz").status_code for _ in range(3)]
+    assert statuses == [200, 200, 200]
+    assert plan.call_count <= 1
 
 
 @pytest.mark.django_db
-def test_readyz_unapplied_migrations_listed(client, temporal_ok):
+def test_readyz_unapplied_migrations_listed_and_rechecked_until_applied(client):
     with mock.patch.object(MigrationExecutor, "migration_plan", return_value=[("a", False)]):
         response = client.get("/readyz")
     assert response.status_code == 503
     assert response.json() == {"status": "not_ready", "failing": ["migrations"]}
+    with mock.patch.object(MigrationExecutor, "migration_plan", return_value=[]):
+        assert client.get("/readyz").status_code == 200  # only a good answer is kept
 
 
 def test_scrub_removes_secrets(settings, monkeypatch):
@@ -118,7 +106,7 @@ def test_scrub_removes_secrets(settings, monkeypatch):
 
 @pytest.mark.integration
 @pytest.mark.django_db
-def test_readyz_ready_against_real_postgres_and_temporal(client):
+def test_readyz_ready_against_real_postgres(client):
     response = client.get("/readyz")
     assert response.status_code == 200, response.content
-    assert response.json()["checks"] == {"database": "ok", "migrations": "ok", "temporal": "ok"}
+    assert response.json()["checks"] == {"database": "ok", "migrations": "ok"}

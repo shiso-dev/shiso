@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is measured. The names come from docs/protocol/schemas/sample.json and the order of the
+     host names there is the array order of layout 1; the positions are defined here and nowhere
+     else. Adding a metric is one record with the next free position: an old row reads the new
+     position as NULL. A retired metric keeps its position. subject_kind: 1 host, 2 environment
+     (the position is inside one probe slot), 3 platform. -->
+<odoo>
+  <data noupdate="1">
+    <record id="monitoring_metric_host_cpu_permille" model="monitoring.Metric">
+      <field name="key">host.cpu_permille</field>
+      <field name="label">CPU load</field>
+      <field name="unit">‰</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">0</field>
+    </record>
+    <record id="monitoring_metric_host_load1_centi" model="monitoring.Metric">
+      <field name="key">host.load1_centi</field>
+      <field name="label">Load, 1 minute</field>
+      <field name="unit">×0.01</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">1</field>
+    </record>
+    <record id="monitoring_metric_host_load5_centi" model="monitoring.Metric">
+      <field name="key">host.load5_centi</field>
+      <field name="label">Load, 5 minutes</field>
+      <field name="unit">×0.01</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">2</field>
+    </record>
+    <record id="monitoring_metric_host_load15_centi" model="monitoring.Metric">
+      <field name="key">host.load15_centi</field>
+      <field name="label">Load, 15 minutes</field>
+      <field name="unit">×0.01</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">3</field>
+    </record>
+    <record id="monitoring_metric_host_mem_total_bytes" model="monitoring.Metric">
+      <field name="key">host.mem_total_bytes</field>
+      <field name="label">Memory, total</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">4</field>
+    </record>
+    <record id="monitoring_metric_host_mem_used_bytes" model="monitoring.Metric">
+      <field name="key">host.mem_used_bytes</field>
+      <field name="label">Memory, used</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">5</field>
+    </record>
+    <record id="monitoring_metric_host_mem_available_bytes" model="monitoring.Metric">
+      <field name="key">host.mem_available_bytes</field>
+      <field name="label">Memory, available</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">6</field>
+    </record>
+    <record id="monitoring_metric_host_swap_used_bytes" model="monitoring.Metric">
+      <field name="key">host.swap_used_bytes</field>
+      <field name="label">Swap, used</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">7</field>
+    </record>
+    <record id="monitoring_metric_host_disk_total_bytes" model="monitoring.Metric">
+      <field name="key">host.disk_total_bytes</field>
+      <field name="label">Disk, total</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">8</field>
+    </record>
+    <record id="monitoring_metric_host_disk_used_bytes" model="monitoring.Metric">
+      <field name="key">host.disk_used_bytes</field>
+      <field name="label">Disk, used</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">9</field>
+    </record>
+    <record id="monitoring_metric_host_disk_free_bytes" model="monitoring.Metric">
+      <field name="key">host.disk_free_bytes</field>
+      <field name="label">Disk, free</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">10</field>
+    </record>
+    <record id="monitoring_metric_host_inodes_used_permille" model="monitoring.Metric">
+      <field name="key">host.inodes_used_permille</field>
+      <field name="label">Inodes used</field>
+      <field name="unit">‰</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">11</field>
+    </record>
+    <record id="monitoring_metric_host_disk_read_bps" model="monitoring.Metric">
+      <field name="key">host.disk_read_bps</field>
+      <field name="label">Disk read</field>
+      <field name="unit">bytes/s</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">12</field>
+    </record>
+    <record id="monitoring_metric_host_disk_write_bps" model="monitoring.Metric">
+      <field name="key">host.disk_write_bps</field>
+      <field name="label">Disk write</field>
+      <field name="unit">bytes/s</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">13</field>
+    </record>
+    <record id="monitoring_metric_host_net_in_bps" model="monitoring.Metric">
+      <field name="key">host.net_in_bps</field>
+      <field name="label">Network in</field>
+      <field name="unit">bytes/s</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">14</field>
+    </record>
+    <record id="monitoring_metric_host_net_out_bps" model="monitoring.Metric">
+      <field name="key">host.net_out_bps</field>
+      <field name="label">Network out</field>
+      <field name="unit">bytes/s</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">15</field>
+    </record>
+    <record id="monitoring_metric_host_uptime_s" model="monitoring.Metric">
+      <field name="key">host.uptime_s</field>
+      <field name="label">Uptime</field>
+      <field name="unit">s</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">16</field>
+    </record>
+    <record id="monitoring_metric_host_processes" model="monitoring.Metric">
+      <field name="key">host.processes</field>
+      <field name="label">Processes</field>
+      <field name="unit"></field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">17</field>
+    </record>
+    <record id="monitoring_metric_host_open_files" model="monitoring.Metric">
+      <field name="key">host.open_files</field>
+      <field name="label">Open files</field>
+      <field name="unit"></field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">18</field>
+    </record>
+    <record id="monitoring_metric_host_agent_queue" model="monitoring.Metric">
+      <field name="key">host.agent_queue</field>
+      <field name="label">Agent sample queue</field>
+      <field name="unit"></field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">19</field>
+    </record>
+    <record id="monitoring_metric_host_agent_rss_bytes" model="monitoring.Metric">
+      <field name="key">host.agent_rss_bytes</field>
+      <field name="label">Agent memory</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">1</field>
+      <field name="layout">1</field>
+      <field name="position">20</field>
+    </record>
+    <record id="monitoring_metric_probe_state" model="monitoring.Metric">
+      <field name="key">probe.state</field>
+      <field name="label">Service state (1 running)</field>
+      <field name="unit"></field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">0</field>
+    </record>
+    <record id="monitoring_metric_probe_restarts" model="monitoring.Metric">
+      <field name="key">probe.restarts</field>
+      <field name="label">Restarts</field>
+      <field name="unit"></field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">1</field>
+    </record>
+    <record id="monitoring_metric_probe_memory_bytes" model="monitoring.Metric">
+      <field name="key">probe.memory_bytes</field>
+      <field name="label">Service memory</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">2</field>
+    </record>
+    <record id="monitoring_metric_probe_http_status" model="monitoring.Metric">
+      <field name="key">probe.http_status</field>
+      <field name="label">HTTP status</field>
+      <field name="unit"></field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">3</field>
+    </record>
+    <record id="monitoring_metric_probe_http_ms" model="monitoring.Metric">
+      <field name="key">probe.http_ms</field>
+      <field name="label">HTTP response time</field>
+      <field name="unit">ms</field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">4</field>
+    </record>
+    <record id="monitoring_metric_probe_tcp_ok" model="monitoring.Metric">
+      <field name="key">probe.tcp_ok</field>
+      <field name="label">TCP port open (1 yes)</field>
+      <field name="unit"></field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">5</field>
+    </record>
+    <record id="monitoring_metric_probe_tcp_ms" model="monitoring.Metric">
+      <field name="key">probe.tcp_ms</field>
+      <field name="label">TCP connect time</field>
+      <field name="unit">ms</field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">6</field>
+    </record>
+    <record id="monitoring_metric_probe_check_ok" model="monitoring.Metric">
+      <field name="key">probe.check_ok</field>
+      <field name="label">Business check (1 passed)</field>
+      <field name="unit"></field>
+      <field name="subject_kind">2</field>
+      <field name="layout">1</field>
+      <field name="position">7</field>
+    </record>
+    <record id="monitoring_metric_platform_database_bytes" model="monitoring.Metric">
+      <field name="key">platform.database_bytes</field>
+      <field name="label">Database size</field>
+      <field name="unit">bytes</field>
+      <field name="subject_kind">3</field>
+      <field name="layout">1</field>
+      <field name="position">0</field>
+    </record>
+  </data>
+</odoo>

@@ -1,15 +1,43 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { startData } from "./test-data";
 import { makeRouter } from "./router";
+
+const metadata = {
+  create: { allowed: false, reason: "No." },
+  hash: "navigation",
+  actions: [],
+  filters: { type: "filters", key: "filters", label: "Filters", children: [] },
+  list: {
+    type: "list",
+    key: "list",
+    label: "List",
+    children: [{ type: "field", key: "name", field: "name", label: "Name" }],
+  },
+  form: { type: "form", key: "form", label: "Form", children: [] },
+};
+// The pages load their data before the router moves to them (decision 0175), so the API answers.
+afterEach(() => vi.unstubAllGlobals());
+const answerApi = vi.fn(async (input: URL) => {
+  const path = new URL(input.toString()).pathname;
+  const value = path.includes("/views/")
+    ? metadata
+    : path.includes("/view-preferences/")
+      ? { columns: ["name"] }
+      : { count: 0, next: null, previous: null, results: [] };
+  return new Response(JSON.stringify(value), {
+    headers: { "Content-Type": "application/json" },
+  });
+});
 
 it("navigates with menu links, keeps history and focuses search with Ctrl K", async () => {
   const history = createMemoryHistory({
     initialEntries: ["/environments?kind=production"],
   });
+  vi.stubGlobal("fetch", answerApi);
   const router = makeRouter(history);
   const user = userEvent.setup();
   render(<App startData={startData} router={router} />);
@@ -69,6 +97,7 @@ it("draws supplied wording and gives unknown URLs a useful page", async () => {
       ],
     },
   };
+  vi.stubGlobal("fetch", answerApi);
   render(<App startData={user} router={router} />);
   await screen.findByRole("heading", { name: "Sites" });
   expect(screen.queryByRole("link", { name: "Clients" })).toBeNull();

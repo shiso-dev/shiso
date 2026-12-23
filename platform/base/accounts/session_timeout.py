@@ -16,14 +16,12 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 
 from base.accounts.models import User
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.http import NO_SESSION
-from base.tenancy.models import PartnerInstallation
 
 SIGNED_IN_AT = "signed_in_at"
 LAST_ACTIVITY = "last_activity"
 BACKGROUND_HEADER = "X-SHISO-Background"
-IDLE_MINUTES = (5, 120)
-MAX_HOURS = (1, 24)
 
 
 def view_exempt(view: Callable[..., Any]) -> bool:
@@ -52,8 +50,8 @@ def limits_seconds() -> tuple[int, int]:
     override: tuple[int, int] | None = getattr(settings, "SHISO_SESSION_LIMITS_SECONDS", None)
     if override:  # tests only: seconds
         return override
-    row = PartnerInstallation.objects.values_list("idle_timeout_minutes", "max_session_hours")
-    idle, hours = row.first() or (60, 12)
+    idle = int(settings_value("base.session_idle_minutes"))
+    hours = int(settings_value("base.session_max_hours"))
     return idle * 60, hours * 3600
 
 

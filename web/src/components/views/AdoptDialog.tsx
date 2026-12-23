@@ -266,7 +266,6 @@ export default function AdoptDialog({
                 if (!set.delete(id)) set.add(id);
                 setChecked(set);
               })}
-              loading={related.isFetching}
               failed={related.isError}
             />
           </>
@@ -281,7 +280,6 @@ export default function AdoptDialog({
               if (!set.delete(id)) set.add(id);
               setChecked(set);
             })}
-            loading={related.isPending}
             failed={related.isError}
           />
         )}

@@ -19,3 +19,11 @@ if (typeof window !== "undefined")
       },
     }),
   });
+
+// jsdom has no layout, so nothing to observe: a column fit runs once, when the list mounts.
+if (typeof window !== "undefined" && !window.ResizeObserver)
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };

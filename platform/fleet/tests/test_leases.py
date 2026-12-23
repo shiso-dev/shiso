@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import make_admin, make_user
@@ -161,7 +162,7 @@ def test_expired_lease_needs_reconciliation_until_an_administrator_clears_it():
     expired = AuditEvent.objects.filter(action="lease.expired")
     assert expired.count() == 2
     event = expired.get(target_id=str(ResourceLease.objects.get(resource=R1, generation=1).pk))
-    assert event.actor is None
+    assert event.actor == system_actor()
     assert event.detail == {"resource": R1, "operation_id": str(old.pk), "generation": 1}
     ok = AuditEvent.objects.get(action="lease.reconciled", outcome=AuditEvent.Outcome.SUCCESS)
     assert ok.actor == admin

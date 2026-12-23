@@ -16,13 +16,14 @@ from django.db import IntegrityError, models, transaction
 from base.accounts.authority import TARGET_MODELS, AuthorityContext, has_capability
 from base.accounts.models import User
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.tenancy.models import Client
 from fleet.operations import outbox
 from fleet.operations.actions import ACTIONS, needs_approval, production_class
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
+from fleet.permission_keys import DISCOVER_HOSTS
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
-MAX_TARGETS = 100
 MAX_KEY_LENGTH = 200
 
 
@@ -58,8 +59,9 @@ def sha256_hex(value: Any) -> str:
 
 def canonical_targets(raw: Any) -> list[dict[str, Any]]:
     """Validate the shape; return the targets sorted and deduplicated."""
-    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_TARGETS:
-        raise ValidationError({"targets": [f"Expected 1 to {MAX_TARGETS} targets."]})
+    limit = int(settings_value("fleet.max_targets_per_operation"))
+    if not isinstance(raw, list) or not 1 <= len(raw) <= limit:
+        raise ValidationError({"targets": [f"Expected 1 to {limit} targets."]})
     for t in raw:
         if (
             not isinstance(t, dict)
@@ -87,7 +89,7 @@ def _resolve_targets(ctx: AuthorityContext, targets: list[dict[str, Any]]) -> li
             .objects.filter(id__in=host_ids)
             .values_list("id", flat=True)
         )
-        if not ctx.holds("discover_hosts", "all") or found_hosts != set(host_ids):
+        if not ctx.holds(DISCOVER_HOSTS, "all") or found_hosts != set(host_ids):
             raise _unknown_target()
         rows += [OperationTarget(client=None, target_host_id=i) for i in host_ids]
     for kind, model in TARGET_MODELS.items():

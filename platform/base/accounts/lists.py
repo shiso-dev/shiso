@@ -5,12 +5,14 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q, QuerySet
+from django.db.models import BooleanField, Q, QuerySet
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import Cursor, CursorPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
+
+from base.configuration.values import settings_value
 
 
 class ListOrderingFilter(OrderingFilter):
@@ -34,6 +36,17 @@ class ListOrderingFilter(OrderingFilter):
         return (*ordering, "pk")
 
 
+def _is_boolean(queryset: QuerySet[Any], lookup: str) -> bool:
+    """Only a boolean field (or annotation) reads true and false as 1 and 0."""
+    if lookup in queryset.query.annotations:
+        return isinstance(queryset.query.annotations[lookup].output_field, BooleanField)
+    meta = queryset.model._meta
+    *path, last = lookup.split("__")
+    for name in path:
+        meta = meta.get_field(name).related_model._meta
+    return isinstance(meta.get_field(last), BooleanField)
+
+
 class ListSearchFilter(SearchFilter):
     """Integer equality filters and DRF search, always narrowing the supplied queryset."""
 
@@ -43,7 +56,10 @@ class ListSearchFilter(SearchFilter):
         for parameter, lookup in getattr(view, "filter_params", {}).items():
             if parameter in request.query_params:
                 try:
-                    value = int(request.query_params[parameter])
+                    raw = request.query_params[parameter]
+                    if _is_boolean(queryset, lookup):
+                        raw = {"true": "1", "false": "0"}.get(raw.lower(), raw)
+                    value = int(raw)
                 except ValueError:
                     raise ValidationError({parameter: "Must be an integer."}) from None
                 queryset = queryset.filter(**{lookup: value})
@@ -67,14 +83,13 @@ class ListSearchFilter(SearchFilter):
 
 
 class ListPagination(CursorPagination):
-    page_size = 25
     page_size_query_param = "page_size"
     max_page_size = 100
     ordering: tuple[str, ...] = ("pk",)
 
     def get_page_size(self, request: Request) -> int:
         try:
-            size = int(request.query_params.get("page_size", self.page_size))
+            size = int(request.query_params.get("page_size", settings_value("base.list_page_size")))
         except ValueError:
             raise ValidationError({"page_size": "Must be an integer from 1 to 100."}) from None
         if not 1 <= size <= self.max_page_size:
@@ -172,5 +187,5 @@ class ListPagination(CursorPagination):
 
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
         parameters = super().get_schema_operation_parameters(view)
-        parameters[1]["schema"].update(minimum=1, maximum=100, default=25)
+        parameters[1]["schema"].update(minimum=1, maximum=100, default=25)  # the shipped default
         return parameters

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Refuses a push to the public repository (shiso-dev/shiso) that carries private history or private paths
+# (audit F01). Other remotes pass. Install with scripts/install-hooks.sh. Bypass is deliberate: there is none.
+set -u
+url=$2
+case "$url" in *[Ss]hiso-dev/shiso*) ;; *) exit 0 ;; esac
+
+root=4ab94e60 # the private root commit: public history must never contain it
+here=$(cd "$(dirname "$0")" && pwd)
+mapfile -t private < <(grep -v -e '^#' -e '^$' "$here/../private-paths.txt")
+[ "${#private[@]}" -gt 0 ] || { echo "pre-push: no private paths read from $here/../private-paths.txt" >&2; exit 1; }
+root_sha=$(git rev-parse -q --verify "$root^{commit}" 2>/dev/null || true)
+
+bad=0
+while read -r _ local_sha _ _; do
+  [ -n "$local_sha" ] && [ "${local_sha//0/}" != "" ] || continue # a deletion pushes nothing
+  if [ -n "$root_sha" ] && git merge-base --is-ancestor "$root_sha" "$local_sha"; then
+    echo "pre-push: REFUSED. $local_sha has private root commit $root as an ancestor." >&2; bad=1; continue
+  fi
+  for c in $(git rev-list "$local_sha" --not --remotes=public); do
+    hit=$(git diff-tree --no-commit-id --name-only -r -m --root "$c" -- "${private[@]}")
+    [ -z "$hit" ] || { echo "pre-push: REFUSED. commit ${c:0:8} touches private paths:" >&2; echo "$hit" | sed 's/^/  /' >&2; bad=1; }
+  done
+done
+exit $bad

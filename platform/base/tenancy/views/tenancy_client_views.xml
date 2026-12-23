@@ -31,7 +31,11 @@
       <form name="clients.form" string="Client" title="name">
         <header>
           <button name="edit" string="Edit client" class="btn-primary"/>
-          <button name="delete" string="Delete client"/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the client. It cannot be undone."/>
+          <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
+                  confirm="This client and its people can no longer sign in. You can reactivate it later."/>
+          <button name="reactivate" string="Reactivate"/>
           <button name="client.new_project" string="New project"/>
         </header>
         <group name="address">
@@ -69,6 +73,7 @@
         <field name="slug"/>
         <field name="email"/>
         <field name="tax_id"/>
+        <filter name="inactive" string="Inactive" domain="[('is_active', '=', False)]"/>
       </search>
     </field>
   </record>

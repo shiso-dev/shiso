@@ -39,7 +39,7 @@ def world(tmp_path: Path):
             "version": "0.0.1.0.0",
             "summary": name,
             "author": "x",
-            "license": "AGPL-3.0-only",
+            "license": "LGPL-3.0-only",
             "depends": [f"{prefix}{d}" for d in depends],
             "contract": 1,
         }

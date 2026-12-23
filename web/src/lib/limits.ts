@@ -7,6 +7,8 @@ export const MINUTES_PER_DAY = 1440;
 /** How long cached views stay fresh. */
 export const STALE_FRESH_MS = 30_000;
 export const STALE_SLOW_MS = MS_PER_MINUTE;
+/** A client page's permission check outlives the gap between the route loader and the page mounting. */
+export const CLIENT_ACTION_GC_MS = 10_000;
 
 /** How long the pointer or focus must rest on a link before its data is prefetched. The router
  * uses the same delay for its own route preload, so a fast sweep over a list starts nothing. */
@@ -22,12 +24,13 @@ export const TOAST_MS = 4000;
 export const UNDO_MS = 6000;
 /** A "done" button shows its past-tense label this long, then reverts. */
 export const DONE_MS = 2500;
+/** A load shorter than this shows no indicator at all (decision 0175). */
+export const LOADING_DELAY_MS = 250;
 /** After this long a pending request offers a retry. */
 export const SLOW_REQUEST_MS = 10_000;
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 200;
 export const PICKER_DEBOUNCE_MS = 250;
 
-export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 export const MAX_PINS = 20;
 export const MAX_FILTER_NAME = 100;

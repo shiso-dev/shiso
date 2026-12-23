@@ -140,8 +140,10 @@ def test_the_committed_testdata_signature_verifies_in_python_too(tmp_path):
 
 
 def test_the_committed_release_key_is_the_failing_closed_placeholder_until_the_real_one_is_set():
-    key = (REPO / "agent" / "release-key.pub").read_text().strip()
-    assert key == PLACEHOLDER or len(base64.b64decode(key, validate=True)) == 32
+    keys = (REPO / "agent" / "release-key.pub").read_text().split()
+    if keys != [PLACEHOLDER]:  # the release key and, from F07, the offline spare
+        assert 1 <= len(keys) <= 2 and len(set(keys)) == len(keys)
+        assert all(len(base64.b64decode(k, validate=True)) == 32 for k in keys)
 
 
 # --- build_agent_dist, with the real toolchain ----
@@ -184,7 +186,7 @@ def test_two_builds_are_byte_identical_and_the_manifest_says_what_it_is_for(tmp_
 @needs_go
 def test_the_default_build_carries_the_committed_key_and_a_test_key_build_carries_its_own(tmp_path):
     default = built(tmp_path, "default")
-    committed = (REPO / "agent" / "release-key.pub").read_text().strip()
+    committed = ",".join((REPO / "agent" / "release-key.pub").read_text().split())
     shown = subprocess.run(
         [str(default / "shiso-agent-linux-amd64"), "release-key"], capture_output=True, text=True
     )

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Incidents: what went wrong, once; read only, with Acknowledge (decision 0170, Q17). -->
+<odoo>
+  <record id="monitoring_incident_view_list" model="ir.ui.view">
+    <field name="name">monitoring.incident.list</field>
+    <field name="model">monitoring.Incident</field>
+    <field name="arch" type="xml">
+      <list name="monitoring.incident.list" string="Incidents">
+        <field name="subject" string="Incident" weight="3"/>
+        <field name="severity" string="Severity" ordering="severity"/>
+        <field name="state" string="State" ordering="state"/>
+        <field name="count" string="Times seen" ordering="count" phone_priority="3"/>
+        <field name="last_seen_at" string="Last seen" widget="time" ordering="last_seen_at"/>
+        <field name="client_name" string="Client" phone_priority="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="monitoring_incident_view_form" model="ir.ui.view">
+    <field name="name">monitoring.incident.form</field>
+    <field name="model">monitoring.Incident</field>
+    <field name="arch" type="xml">
+      <form name="monitoring.incident.form" string="Incident" title="subject" activity="0">
+        <header>
+          <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
+        </header>
+        <group name="details" string="Incident">
+          <field name="state" readonly="1" string="State"/>
+          <field name="severity" readonly="1" string="Severity"/>
+          <field name="event_label" readonly="1" string="Kind"/>
+          <field name="count" readonly="1" string="Times seen"/>
+          <field name="opened_at" readonly="1" string="Opened" widget="time"/>
+          <field name="last_seen_at" readonly="1" string="Last seen" widget="time"/>
+          <field name="recovered_at" readonly="1" string="Recovered" widget="time"
+                 invisible="[('recovered_at', '=', None)]"/>
+          <field name="during_maintenance" readonly="1" string="During maintenance"
+                 invisible="[('during_maintenance', '=', False)]"/>
+          <field name="client_name" readonly="1" string="Client"
+                 invisible="[('client_name', '=', None)]"/>
+          <field name="project_name" readonly="1" string="Project"
+                 invisible="[('project_name', '=', None)]"/>
+          <field name="environment_name" readonly="1" string="Environment"
+                 invisible="[('environment_name', '=', None)]"/>
+          <field name="host_name" readonly="1" string="Server"
+                 invisible="[('host_name', '=', None)]"/>
+          <field name="acknowledged_by_name" readonly="1" string="Acknowledged by"
+                 invisible="[('acknowledged_by_name', '=', None)]"/>
+          <field name="acknowledged_note" readonly="1" string="Note"
+                 invisible="[('acknowledged_note', '=', '')]"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="monitoring_incident_view_search" model="ir.ui.view">
+    <field name="name">monitoring.incident.filters</field>
+    <field name="model">monitoring.Incident</field>
+    <field name="arch" type="xml">
+      <search name="monitoring.incident.filters">
+        <field name="subject"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="severity" string="Severity" context="{'group_by': 'severity'}"/>
+        <filter name="event_type" string="Kind" context="{'group_by': 'event_type'}"
+                label_field="event_label"/>
+        <filter name="environment" string="Environment" context="{'group_by': 'environment'}"
+                label_field="environment_name"/>
+        <filter name="project" string="Project" context="{'group_by': 'project'}"
+                label_field="project_name"/>
+        <filter name="client" string="Client" context="{'group_by': 'client'}"
+                label_field="client_name"/>
+        <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
+        <filter name="acknowledged" string="Acknowledged" domain="[('state', '=', 'acknowledged')]"/>
+        <filter name="recovered" string="Recovered" domain="[('state', '=', 'recovered')]"/>
+        <filter name="critical" string="Critical" domain="[('severity', '=', 'critical')]"/>
+        <filter name="warning" string="Warning" domain="[('severity', '=', 'warning')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="monitoring_incident_action" model="ir.actions.act_window">
+    <field name="name">Incidents</field>
+    <field name="res_model">monitoring.Incident</field>
+    <field name="path">/incidents</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

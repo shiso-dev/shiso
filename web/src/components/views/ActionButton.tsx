@@ -4,6 +4,7 @@ import { registry } from "../../lib/registry";
 import type { Services } from "../../lib/services";
 import styles from "./Views.module.css";
 import { ApiError } from "../../api/client";
+import { recordPath } from "../../api/model-path";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
  * dialog, any other refusal shows these words in the plain one. */
@@ -11,9 +12,9 @@ const refused = (status: number, body: unknown, words: string) =>
   new ApiError(status, status >= 500 ? body : words);
 
 export const actions =
-  registry.category<(record: RecordData, services: Services) => Promise<void>>(
-    "button_actions",
-  );
+  registry.category<
+    (record: RecordData, services: Services, endpoint?: string) => Promise<void>
+  >("button_actions");
 actions.add("retry", async (record, services) => {
   const { response, error } = await services.api.POST(
     "/api/v1/models/operations.operation/{id}/actions/{action}",
@@ -26,19 +27,10 @@ actions.add("retry", async (record, services) => {
       "Could not retry this operation. Refresh and try again.",
     );
 });
-// A scan is an ordinary host.discover operation, the same one the 15-minute re-scan starts.
 actions.add("scan", async (record, services) => {
   const { response, error } = await services.api.POST(
-    "/api/v1/models/operations.operation/",
-    {
-      params: { header: { "Idempotency-Key": crypto.randomUUID() } },
-      body: {
-        action_type: "host.discover",
-        action_version: 1,
-        targets: [{ type: "host", id: Number(record.id) }],
-        arguments: {},
-      },
-    },
+    "/api/v1/models/agents.host/{id}/actions/{action}",
+    { params: { path: { id: Number(record.id), action: "scan" } } },
   );
   if (!response.ok)
     throw refused(
@@ -49,16 +41,22 @@ actions.add("scan", async (record, services) => {
 });
 
 for (const verb of ["deactivate", "reactivate"] as const)
-  actions.add(verb, async (record, services) => {
+  actions.add(verb, async (record, services, endpoint) => {
+    // The record's own model endpoint: people and clients both declare these verbs.
+    if (!endpoint) throw new Error(`${verb} needs the model endpoint`);
     const { response, error } = await services.api.POST(
-      "/api/v1/models/accounts.user/{id}/actions/{action}",
+      recordPath(
+        endpoint,
+        "{id}",
+        "{action}",
+      ) as "/api/v1/models/accounts.user/{id}/actions/{action}",
       { params: { path: { id: Number(record.id), action: verb } } },
     );
     if (!response.ok)
       throw refused(
         response.status,
         error,
-        `Could not ${verb} this person. Refresh and try again.`,
+        `Could not ${verb} this record. Refresh and try again.`,
       );
   });
 
@@ -102,8 +100,7 @@ export function ActionButton({
           if (allowed) run(node.action ?? "");
         }}
       >
-        {!node.open_action &&
-        ["edit", "delete", "approve"].includes(node.action ?? "")
+        {!node.open_action && ["edit", "approve"].includes(node.action ?? "")
           ? node.label.split(" ")[0]
           : node.label}
       </button>

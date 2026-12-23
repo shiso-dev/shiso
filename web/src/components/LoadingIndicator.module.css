@@ -1,0 +1,16 @@
+/* Decision 0175 (amended 21 Dec 2026): a small badge in the bottom right corner. It never takes layout space. */
+.badge {
+  position: fixed;
+  inset-inline-end: max(var(--space-4), var(--safe-right));
+  inset-block-end: max(var(--space-4), var(--safe-bottom));
+  z-index: var(--layer-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+}

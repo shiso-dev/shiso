@@ -244,6 +244,8 @@ def test_settings_and_account_entries_are_separate_and_permission_trimmed(world,
         "base.accounts_menu_security",
         "base.modules_module_menu",
         "base.configuration_setting_menu",
+        "base.vault_secret_menu",
+        "base.audit_auditevent_menu",
     ]
     assert groups["base.menu_settings"]["items"][0]["route"] == "/access"
     assert "more" not in groups  # Resources are gone and Discovery is under Servers (0127)
@@ -279,6 +281,8 @@ def test_navigation_hash_covers_removing_only_the_settings_tab(world, users):
         "base.accounts_menu_security",
         "base.modules_module_menu",
         "base.configuration_setting_menu",
+        "base.vault_secret_menu",
+        "base.audit_auditevent_menu",
     }
 
     def without_settings(item, request):

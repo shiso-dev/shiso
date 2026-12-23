@@ -18,11 +18,15 @@
     <field name="model">configuration.Setting</field>
     <field name="arch" type="xml">
       <form name="settings.form" string="Configuration value" title="label" activity="0">
+        <header>
+          <button name="edit" string="Edit setting" class="btn-primary"/>
+        </header>
         <group name="value_group" string="Value">
           <field name="value" string="Value"/>
+          <field name="warning" readonly="1" string="Notice" invisible="[('warning', '=', '')]"/>
           <field name="default" readonly="1" string="Default"/>
-          <field name="minimum" readonly="1" string="Lowest"/>
-          <field name="maximum" readonly="1" string="Highest"/>
+          <field name="minimum" readonly="1" string="Suggested minimum"/>
+          <field name="maximum" readonly="1" string="Suggested maximum"/>
         </group>
         <group name="about_group" string="About">
           <field name="key" readonly="1" string="Key"/>

@@ -17,10 +17,12 @@ from playwright.sync_api import Page, expect
 from base.accounts.models import NavigationEntry
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
+from base.vault import services as vault
 from base.view_engine.menu import declared_groups
 from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
+from monitoring.tests.alerts_helpers import make_incident
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
@@ -85,8 +87,10 @@ def test_the_viewport_gate_allows_a_row_that_scrolls_inside_itself_but_not_a_loo
 
 def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     """Every declared list, form, card and workspace plus every client action and Settings."""
-    # The Servers and Resources declarations each need a row to open.
+    # The Servers, Resources and Incidents declarations each need a row to open.
     seed_resource(make_host("alpha-host"), "beta-service")
+    vault.store(None, "gate.token", "gate-value")  # the Secrets list needs a row to open
+    make_incident(environment=Environment.objects.first())
     routes = []
     for declaration in declarations().values():
         response = page.request.get(live_server.url + declaration.endpoint).json()
@@ -170,7 +174,7 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
                 page.keyboard.press("Escape")
         sizes[name] = sum(
             len(gzip.compress(page.request.get(url).body(), compresslevel=6, mtime=0))
-            for url in scripts
+            for url in list(scripts)  # a late chunk may still arrive while this runs
         )
         assert sizes[name] < FIRST_SCREEN_JS_MAX, (name, sizes[name])
     assert failures == [], "\n".join(failures)

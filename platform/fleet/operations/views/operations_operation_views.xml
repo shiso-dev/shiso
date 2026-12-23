@@ -31,14 +31,15 @@
     <field name="arch" type="xml">
       <form name="operations.form" string="Operation" title="title">
         <header>
-          <button name="delete" string="Delete"/>
-          <button name="approve" string="Approve operation" class="btn-primary"
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="This permanently deletes the operation. It cannot be undone."/>
+          <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
                   invisible="[('state', 'not in', ['waiting_for_approval', 'queued'])]"/>
-          <button name="reject" string="Reject"
+          <button name="reject" dialog="operation" string="Reject"
                   invisible="[('state', '!=', 'waiting_for_approval')]"/>
-          <button name="revise" string="Revise" invisible="[('can_revise', '=', False)]"/>
-          <button name="cancel" string="Cancel operation" invisible="[('can_cancel', '=', False)]"/>
-          <button name="fail" string="Close as failed"
+          <button name="revise" dialog="operation" string="Revise" invisible="[('can_revise', '=', False)]"/>
+          <button name="cancel" dialog="operation" string="Cancel operation" invisible="[('can_cancel', '=', False)]"/>
+          <button name="fail" dialog="operation" string="Close as failed"
                   invisible="[('state', '!=', 'needs_attention')]"/>
           <button name="retry" string="Retry"
                   invisible="[('state', '!=', 'needs_attention')]"/>

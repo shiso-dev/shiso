@@ -16,4 +16,5 @@ def trusted_browser_rows(context: Any) -> list[dict[str, Any]]:
 
 @register.simple_tag
 def trusted_browser_days() -> int:
+    """How long a browser stays trusted (the setting), for the sentence above the list."""
     return trusted_browsers.lifetime_days()

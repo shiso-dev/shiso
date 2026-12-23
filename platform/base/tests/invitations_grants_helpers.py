@@ -9,7 +9,10 @@ from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
 
 def make_user(username: str) -> User:
-    return User.objects.create_user(username, f"{username}@example.com", PASSWORD)
+    # The same name gives the same person back (a test that changes settings twice as "changer").
+    return User.objects.filter(username=username).first() or User.objects.create_user(
+        username, f"{username}@example.com", PASSWORD
+    )
 
 
 def make_admin(username: str = "boss") -> User:
@@ -23,3 +26,12 @@ def api_as(user: User) -> APIClient:
     client = APIClient()
     client.force_authenticate(user)
     return client
+
+
+def require_mfa_for(*roles: str) -> None:
+    """Set the roles that need two-step sign-in, as the setting base.mfa_required_roles."""
+    from base.configuration.models import Setting
+    from base.configuration.values import forget
+
+    Setting.objects.filter(key="base.mfa_required_roles").update(value=",".join(roles))
+    forget()

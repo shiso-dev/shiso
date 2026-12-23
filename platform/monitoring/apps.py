@@ -7,6 +7,6 @@ class MonitoringConfig(AppConfig):
 
     def ready(self) -> None:
         from base.accounts import permission_files
-        from monitoring import permission_keys
+        from monitoring import alert_api, incident_api, permission_keys  # noqa: F401  (register the model APIs)
 
-        permission_files.require(permission_keys.VIEW_LOGS)
+        permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))

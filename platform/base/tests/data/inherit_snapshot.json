@@ -47,6 +47,9 @@
    "reason"
   ],
   "client.created": "<time>",
+  "client.deactivated": [],
+  "client.deleted": [],
+  "client.reactivated": [],
   "client.updated": [
    "fields",
    "lines"
@@ -113,9 +116,15 @@
    "partial",
    "scan_id"
   ],
+  "emergency_admin.login": [],
   "enrollment_token.issued": [
    "expires_at",
    "host_id"
+  ],
+  "environment.created": "<time>",
+  "environment.deleted": [],
+  "environment.updated": [
+   "fields"
   ],
   "grant.created": "<time>",
   "grant.revoked": [
@@ -152,6 +161,7 @@
   "mfa.added": [
    "type"
   ],
+  "mfa.browser_trusted": [],
   "mfa.failed": [
    "type"
   ],
@@ -186,6 +196,33 @@
   "module.install_requested": [
    "modules"
   ],
+  "monitoring.alert_mute_set": [
+   "scope"
+  ],
+  "monitoring.alert_rule_changed": [
+   "event_type",
+   "fields"
+  ],
+  "monitoring.database_size_watch": [
+   "bytes",
+   "default_rows",
+   "largest",
+   "limit"
+  ],
+  "monitoring.incident_acknowledged": [
+   "event_type",
+   "subject"
+  ],
+  "monitoring.maintenance_window_created": "<time>",
+  "monitoring.maintenance_window_deleted": [
+   "ends_at",
+   "scope",
+   "starts_at"
+  ],
+  "monitoring.maintenance_window_edited": [
+   "fields",
+   "scope"
+  ],
   "operation.canceled": [
    "reason"
   ],
@@ -195,6 +232,9 @@
   ],
   "operation.failed_by_hand": [
    "note"
+  ],
+  "operation.needs_attention": [
+   "reason"
   ],
   "operation.plan_revised": [
    "plan_revision"
@@ -219,25 +259,42 @@
   "person.reactivated": [
    "username"
   ],
+  "person.sign_in_reset": [
+   "username"
+  ],
+  "person.signed_out_everywhere": [
+   "username"
+  ],
   "person.updated": [
    "changed",
    "previous_username",
    "username"
   ],
+  "project.created": "<time>",
+  "project.deleted": [],
+  "project.updated": [
+   "fields"
+  ],
   "rescan.host_failed": [
    "reason"
   ],
-  "retention.account_tokens_pruned": [
-   "count",
-   "cutoff",
-   "days"
-  ],
-  "retention.api_tokens_pruned": [
-   "count",
-   "cutoff",
-   "days"
-  ],
   "retention.audit_events_pruned": [
+   "count",
+   "cutoff",
+   "days",
+   "system_days"
+  ],
+  "retention.drift_proposals_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
+  "retention.expired_rows_pruned": [
+   "cutoff",
+   "days",
+   "tables"
+  ],
+  "retention.incidents_pruned": [
    "count",
    "cutoff",
    "days"
@@ -281,6 +338,15 @@
    "model",
    "name"
   ],
+  "secret.deleted": [
+   "name"
+  ],
+  "secret.replaced": [
+   "name"
+  ],
+  "secret.set": [
+   "name"
+  ],
   "service_account.created": "<time>",
   "service_account.deactivated": [
    "owner_id",
@@ -301,7 +367,8 @@
   "setting.changed": [
    "key",
    "new",
-   "old"
+   "old",
+   "out_of_range"
   ],
   "setup_admin.created": "<time>",
   "workflow.signal_rejected": [
@@ -317,12 +384,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": true
+        },
         "delete": {
          "allowed": false,
-         "reason": "This client still has 1 project. Delete or move it first."
+         "reason": "This client still has 1 project. Archive it instead: choose Deactivate."
         },
         "edit": {
          "allowed": true
+        },
+        "reactivate": {
+         "allowed": false,
+         "reason": "This action is not available with the resource's current status."
         }
        },
        "attention_count": 5,
@@ -332,6 +406,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -345,12 +420,19 @@
       },
       {
        "actions": {
+        "deactivate": {
+         "allowed": true
+        },
         "delete": {
          "allowed": false,
-         "reason": "This client still has 1 project. Delete or move it first."
+         "reason": "This client still has 1 project. Archive it instead: choose Deactivate."
         },
         "edit": {
          "allowed": true
+        },
+        "reactivate": {
+         "allowed": false,
+         "reason": "This action is not available with the resource's current status."
         }
        },
        "attention_count": 5,
@@ -360,6 +442,7 @@
        "email": "",
        "environment_count": 2,
        "id": 2,
+       "is_active": true,
        "name": "zzbravo-TAG",
        "phone": "",
        "postal_code": "",
@@ -388,6 +471,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -396,6 +509,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -510,6 +624,36 @@
      },
      "client": 2,
      "client_name": "zzbravo-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "zzbravo-TAG-staging",
@@ -518,6 +662,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 2,
      "project_name": "zzbravo-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -755,6 +900,32 @@
      "created_at": "<time>",
      "created_by": 2,
      "enrolled_at": "<time>",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [
+       {
+        "label": "CPU load",
+        "metric": "host.cpu_permille",
+        "subject": "host:1",
+        "unit": "\u2030"
+       },
+       {
+        "label": "Memory, used",
+        "metric": "host.mem_used_bytes",
+        "subject": "host:1",
+        "unit": "bytes"
+       }
+      ],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [],
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "last_heartbeat": null,
      "location": "",
@@ -799,6 +970,32 @@
      "created_at": "<time>",
      "created_by": 2,
      "enrolled_at": "<time>",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [
+       {
+        "label": "CPU load",
+        "metric": "host.cpu_permille",
+        "subject": "host:2",
+        "unit": "\u2030"
+       },
+       {
+        "label": "Memory, used",
+        "metric": "host.mem_used_bytes",
+        "subject": "host:2",
+        "unit": "bytes"
+       }
+      ],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [],
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "last_heartbeat": null,
      "location": "",
@@ -863,6 +1060,32 @@
        "created_at": "<time>",
        "created_by": 2,
        "enrolled_at": "<time>",
+       "health": {
+        "agent": {
+         "connected": false,
+         "last_seen": "<time>"
+        },
+        "charts": [
+         {
+          "label": "CPU load",
+          "metric": "host.cpu_permille",
+          "subject": "host:1",
+          "unit": "\u2030"
+         },
+         {
+          "label": "Memory, used",
+          "metric": "host.mem_used_bytes",
+          "subject": "host:1",
+          "unit": "bytes"
+         }
+        ],
+        "clock_skew_seconds": null,
+        "clock_skewed": false,
+        "layers": [],
+        "sampled_at": "<time>",
+        "status": "agent_gone",
+        "values": []
+       },
        "id": 1,
        "last_heartbeat": null,
        "location": "",
@@ -904,6 +1127,32 @@
        "created_at": "<time>",
        "created_by": 2,
        "enrolled_at": "<time>",
+       "health": {
+        "agent": {
+         "connected": false,
+         "last_seen": "<time>"
+        },
+        "charts": [
+         {
+          "label": "CPU load",
+          "metric": "host.cpu_permille",
+          "subject": "host:2",
+          "unit": "\u2030"
+         },
+         {
+          "label": "Memory, used",
+          "metric": "host.mem_used_bytes",
+          "subject": "host:2",
+          "unit": "bytes"
+         }
+        ],
+        "clock_skew_seconds": null,
+        "clock_skewed": false,
+        "layers": [],
+        "sampled_at": "<time>",
+        "status": "agent_gone",
+        "values": []
+       },
        "id": 2,
        "last_heartbeat": null,
        "location": "",
@@ -959,11 +1208,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -975,6 +1232,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -1004,6 +1262,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1012,6 +1300,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -1204,11 +1493,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -1220,6 +1517,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -1249,6 +1547,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1257,6 +1585,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",
@@ -1505,11 +1834,19 @@
      "results": [
       {
        "actions": {
+        "deactivate": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
         "delete": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
+         "allowed": false,
+         "reason": "Only an administrator can make this change."
+        },
+        "reactivate": {
          "allowed": false,
          "reason": "Only an administrator can make this change."
         }
@@ -1521,6 +1858,7 @@
        "email": "",
        "environment_count": 2,
        "id": 1,
+       "is_active": true,
        "name": "alpha-TAG",
        "phone": "",
        "postal_code": "",
@@ -1550,6 +1888,36 @@
      },
      "client": 1,
      "client_name": "alpha-TAG",
+     "health": {
+      "agent": {
+       "connected": false,
+       "last_seen": "<time>"
+      },
+      "charts": [],
+      "clock_skew_seconds": null,
+      "clock_skewed": false,
+      "layers": [
+       {
+        "key": "process",
+        "label": "Process",
+        "state": "unknown"
+       },
+       {
+        "key": "endpoint",
+        "label": "Endpoint",
+        "state": "unknown"
+       },
+       {
+        "key": "business",
+        "label": "Business check",
+        "state": "off"
+       }
+      ],
+      "probe_at": "<time>",
+      "sampled_at": "<time>",
+      "status": "agent_gone",
+      "values": []
+     },
      "id": 1,
      "kind": "staging",
      "name": "alpha-TAG-staging",
@@ -1558,6 +1926,7 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "runtime_sharing": "Needs separation",

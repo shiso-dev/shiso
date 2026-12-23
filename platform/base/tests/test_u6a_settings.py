@@ -16,6 +16,8 @@ TABS = {
     "base.accounts_menu_service_accounts",
     "base.accounts_menu_security",
     "base.modules_module_menu",
+    "base.vault_secret_menu",
+    "base.audit_auditevent_menu",
     "base.configuration_setting_menu",
 }
 
@@ -195,6 +197,8 @@ def test_send_invitation_shows_the_link_once_and_again_replaces_it(world):
         "edit",
         "set_permission",
         "deactivate",
+        "reset_sign_in",
+        "sign_out_everywhere",
     }
 
 
@@ -251,6 +255,8 @@ def test_deactivate_and_reactivate_keep_access_audit_and_end_the_session(world):
         "edit",
         "set_permission",
         "deactivate",
+        "reset_sign_in",
+        "sign_out_everywhere",
     }
     assert (
         api.post(f"/api/v1/models/accounts.user/{person.pk}/actions/deactivate").status_code == 200

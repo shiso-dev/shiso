@@ -1,7 +1,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -12,7 +12,8 @@ import { Icon } from "./views/Icon";
 import { usePrefetch } from "../lib/prefetch";
 import styles from "./Shell.module.css";
 
-type Slot = "actions" | "buttons" | "create" | "pager" | "save" | "tracker";
+type Slot =
+  "actions" | "bar" | "buttons" | "create" | "pager" | "save" | "tracker";
 const FrameContext = createContext<
   | ({
       placeFrame: (host: HTMLDivElement | null) => void;
@@ -25,20 +26,37 @@ const FrameContext = createContext<
 /** The same record frame serves ordinary pages and the workspace's content column. */
 export function PageFrame({
   trail,
+  heading = null,
+  creates = false,
+  newLabel,
+  ghostBar = false,
+  barRow = true,
   children,
 }: {
   trail: Crumb[];
+  /** The title a list page shows from the first frame, before the page names itself. */
+  heading?: string | null;
+  /** The model offers New, shown or not, so the title keeps the same place. */
+  creates?: boolean;
+  /** The list's New button, worded, so its place is kept at the button's own width. */
+  newLabel?: string;
+  /** A model list's bar is on its way: its row holds the search box's shape meanwhile. */
+  ghostBar?: boolean;
+  /** False where the page keeps its list bar below something of its own (Settings' tabs). */
+  barRow?: boolean;
   children: ReactNode;
 }) {
   const prefetch = usePrefetch();
   const [host, placeFrame] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [buttons, setButtons] = useState<HTMLElement | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
   const [create, setCreate] = useState<HTMLElement | null>(null);
   const [tracker, setTracker] = useState<HTMLElement | null>(null);
   const [pager, setPager] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<HTMLElement | null>(null);
-  const [title, fold] = useState<string | null>(null);
+  const [named, fold] = useState<string | null>(null);
+  const title = named ?? heading;
   // A list's title row replaces its current crumb, whatever the trail length: the parent crumbs
   // stay as small links above it (decision 0128), so the page is named once.
   const folded = title !== null;
@@ -63,11 +81,15 @@ export function PageFrame({
       ))}
     </ol>
   );
-  // Decision 0119: a list is "buttons, title, gear"; a record is two rows, "New, stacked
-  // breadcrumb, pager" over "record buttons, step tracker".
+  // Decision 0119: a list is "buttons, title, gear"; a record is two rows, "New, one-line
+  // breadcrumb, gear, pager" over "record buttons, step tracker".
   const frame =
     trail.length > 0 ? (
-      <div className={styles.controlPanel} data-page-frame>
+      <div
+        className={styles.controlPanel}
+        data-page-frame
+        data-single-row={barRow ? undefined : ""}
+      >
         {folded ? (
           <>
             {parents.length > 0 && (
@@ -79,18 +101,35 @@ export function PageFrame({
               <div
                 id="record-buttons"
                 className={styles.titleButtons}
+                data-new={newLabel}
                 ref={setButtons}
               />
               <h1 className={styles.crumbTitle}>{title}</h1>
               <span id="record-actions" ref={setActions} />
             </div>
+            {/* A list's second row: search, pager and view switch, on the page background. */}
+            {barRow && (
+              <div
+                id="record-bar"
+                data-bar-host=""
+                className={styles.panelBar}
+                data-ghost={ghostBar || undefined}
+                ref={setBar}
+              />
+            )}
           </>
         ) : (
           <>
             <div className={styles.panelTop}>
-              <div id="record-create" ref={setCreate} />
+              <div
+                id="record-create"
+                className={styles.recordCreate}
+                data-new={creates ? "New" : undefined}
+                ref={setCreate}
+              />
               <nav aria-label="Breadcrumb" className={styles.crumbs}>
                 {parentLinks}
+                {parents.length > 0 && <Icon name="next" />}
                 <div className={styles.current}>
                   <span aria-current="page">{trail.at(-1)!.label}</span>
                   <span
@@ -133,6 +172,7 @@ export function PageFrame({
         placeFrame,
         actions,
         buttons,
+        bar,
         create,
         tracker,
         pager,
@@ -150,8 +190,12 @@ export function PageFrame({
 export function useFramePlacement() {
   return useContext(FrameContext)?.placeFrame;
 }
+/** Where a list's bar goes when its page keeps it below something of its own (Settings' tabs). */
+export const BarHost = createContext<HTMLElement | null>(null);
 export function useRecordFrameHost(slot: Slot) {
   const frame = useContext(FrameContext);
+  const own = useContext(BarHost);
+  if (slot === "bar" && own) return own;
   return frame ? frame[slot] : document.getElementById(`record-${slot}`);
 }
 /** On a list whose trail is only itself, the title row (with the list's own label, which may be
@@ -162,7 +206,8 @@ export const TitleOwned = createContext(false);
 export function useFoldedTitle(title: string | null) {
   const fold = useContext(FrameContext)?.fold;
   const owned = useContext(TitleOwned);
-  useEffect(() => {
+  // Before paint: the control panel changes shape with the title, so it must not do it afterwards.
+  useLayoutEffect(() => {
     if (!fold || title === null || owned) return;
     fold(title);
     return () => fold(null);

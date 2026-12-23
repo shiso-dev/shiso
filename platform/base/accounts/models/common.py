@@ -1,8 +1,4 @@
 import hashlib
-from datetime import timedelta
-
-INVITE_TOKEN_LIFETIME = timedelta(hours=72)
-
 
 ADMINISTRATOR = "administrator"
 

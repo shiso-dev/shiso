@@ -60,6 +60,13 @@ class AuthorityContext:
         order = list(permission_files.catalogue().level_labels)
         return self.is_administrator or self.ranks.get(permission, -1) >= order.index(level)
 
+    def user(self) -> User:
+        """The person this context belongs to, for a check that needs more than the scope (another
+        capability's authority, the kind of account)."""
+        # shortcut: one extra query per check that calls it; pass the user through the check
+        # signature if more models need it.
+        return User.objects.get(pk=cast(int, self.user_id))
+
     @classmethod
     def for_user(
         cls, user: object, capability: str | None = None, levels: frozenset[str] | None = None

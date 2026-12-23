@@ -17,6 +17,10 @@ SELECT 'CREATE ROLE shiso_app LOGIN'
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'shiso_app') \gexec
 ALTER ROLE shiso_migrate WITH LOGIN CREATEDB NOSUPERUSER NOCREATEROLE PASSWORD :'mpw';
 ALTER ROLE shiso_app WITH LOGIN NOCREATEDB NOSUPERUSER NOCREATEROLE PASSWORD :'apw';
+-- Limits on the runtime role only (DAT-6); a migration may run long but waits at most 5 s for a lock (DAT-16).
+ALTER ROLE shiso_app SET statement_timeout = '30s';
+ALTER ROLE shiso_app SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE shiso_migrate SET lock_timeout = '5s';
 ALTER DATABASE shiso_app OWNER TO shiso_migrate;
 REVOKE CONNECT ON DATABASE shiso_app FROM PUBLIC;
 GRANT CONNECT ON DATABASE shiso_app TO shiso_migrate, shiso_app;

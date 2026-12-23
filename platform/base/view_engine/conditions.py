@@ -37,7 +37,10 @@ LABELS = {
 def query_field(model: Any, lookup: str) -> Any:
     field: Any = None
     for part in lookup.split("__"):
-        field = model._meta.get_field(part.removesuffix("_id"))
+        try:
+            field = model._meta.get_field(part)  # a plain column that ends in _id (target_id)
+        except FieldDoesNotExist:
+            field = model._meta.get_field(part.removesuffix("_id"))  # the `project_id` of a link
         if field.is_relation:
             model = field.related_model
     return field.target_field if isinstance(field, models.ForeignKey) else field

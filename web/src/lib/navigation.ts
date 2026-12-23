@@ -17,6 +17,11 @@ declare module "@tanstack/history" {
   }
 }
 
+/** A menu item whose page is a list: a model's window, or Attention (a client action that lists). */
+export const showsList = (item: {
+  action: { type: string; tag?: string };
+}): boolean => item.action.type === "window" || item.action.tag === "attention";
+
 /** Pages that are in no menu keep a way back (the walk forbids a dead end). */
 export const OUTSIDE_THE_MENUS: Record<string, Crumb[]> = {
   "/design/components": [
@@ -50,4 +55,19 @@ export function listBreadcrumbs(
   return filterLabel
     ? [...base, { label: filterLabel, href }]
     : [...base.slice(0, -1), { label, href }];
+}
+
+let lastAction = "";
+/** Remembers how the page now showing was reached (history action). Call once per router. */
+export function trackArrival(history: {
+  subscribe: (cb: (event: { action: { type: string } }) => void) => unknown;
+}) {
+  history.subscribe(({ action }) => (lastAction = action.type));
+}
+/** Back, Forward and a breadcrumb put the person where they were: focus belongs in the page's
+ * search box (as in Odoo), not on the control they used. */
+export function arrivedByReturn(kind: NavigationKind | undefined) {
+  return (
+    kind === "breadcrumb" || ["POP", "BACK", "FORWARD"].includes(lastAction)
+  );
 }

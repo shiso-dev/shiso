@@ -31,6 +31,7 @@ export function Select({
   invalid = false,
   required = false,
   disabled = false,
+  busy = false,
   describedBy,
 }: {
   id?: string;
@@ -43,6 +44,8 @@ export function Select({
   invalid?: boolean;
   required?: boolean;
   disabled?: boolean;
+  /** Its options are still being read. */
+  busy?: boolean;
   describedBy?: string;
 }) {
   return (
@@ -61,6 +64,7 @@ export function Select({
         className={styles.selectButton}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
+        aria-busy={busy || undefined}
       >
         <SelectValue className={styles.selectValue} />
         <Icon name="caret" />

@@ -1,9 +1,11 @@
+from allauth.account import urls as allauth_account_urls
 from django.conf import settings
 from django.urls import include, path, re_path
 
 import base.accounts.people_api  # noqa: F401  (each registers its generic routes on import)
 import base.view_engine.saved_filters  # noqa: F401
 import discovery.api  # noqa: F401
+from base.accounts.live_settings import registering_urls
 from base.view_engine import shell as views
 from base.view_engine.api import ViewsView
 from base.view_engine.csv_export import CsvExportView
@@ -17,6 +19,18 @@ from shiso.interface_preferences import (
     NavigationEntriesView,
     NavigationEntryView,
 )
+
+# Recovery is `reset_sign_in` and a person's sessions are listed by our API, so allauth's emailed
+# password-reset pages and its sessions page are not mounted: one way each (decision 0162).
+with registering_urls():  # imports allauth's mfa URLs (the trust route)
+    allauth_urls = [
+        *(
+            p
+            for p in allauth_account_urls.urlpatterns
+            if "reset" not in (getattr(p, "name", None) or "")
+        ),
+        path("2fa/", include("allauth.mfa.urls")),
+    ]
 
 urlpatterns = [
     *generic_routes(),
@@ -51,7 +65,7 @@ urlpatterns = [
     ),
     # Every module's controllers, before allauth: sign-in and the trust step take its paths.
     *build_patterns(settings.SHISO_MODULES, settings.BASE_DIR),
-    path("accounts/", include("allauth.urls")),
+    path("accounts/", include(allauth_urls)),
     path("design/components", views.design_components, name="design-components"),
     path("settings", views.settings_shell, name="settings"),
     path("access", views.settings_shell, name="settings-access"),

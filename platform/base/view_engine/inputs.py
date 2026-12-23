@@ -45,6 +45,8 @@ def input_schema(
                 if not item.read_only
             ],
         )
+    elif field.style.get("input_type") == "password":
+        data["type"] = "password"  # a write-only secret is typed masked
     elif isinstance(field, serializers.BooleanField):
         data["type"] = "checkbox"
     elif isinstance(field, (serializers.IntegerField, serializers.FloatField)):

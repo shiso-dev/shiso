@@ -1,15 +1,20 @@
+import type { ComponentType } from "react";
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   lazyRouteComponent,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { Shell } from "./components/Shell";
+import { FirstFrame } from "./components/FirstFrame";
 import { NotFound } from "./components/NotFound";
 import { RouteError } from "./components/ErrorBoundary";
 import { PREFETCH_INTENT_MS } from "./lib/limits";
-import { installPageTransition } from "./lib/use-page-transition";
+import { trackArrival } from "./lib/navigation";
+import type { createPrefetch } from "./lib/prefetch";
+import { loadViews } from "./components/views/CollectionView";
+import type { ModelConfig } from "./lib/view-types";
 
 declare global {
   interface Window {
@@ -20,8 +25,13 @@ declare global {
 // A layer's Back must not reach the router, and listeners run in the order they were added.
 window.addEventListener("popstate", (event) => window.layerPop?.(event), true);
 
+export interface RouterContext {
+  /** The reads a page needs, awaited so the router keeps the old screen meanwhile (0175). */
+  load?: ReturnType<typeof createPrefetch>["load"];
+}
+
 export function makeRouter(history?: RouterHistory) {
-  const root = createRootRoute({
+  const root = createRootRouteWithContext<RouterContext>()({
     validateSearch: (search: Record<string, unknown>) =>
       Object.fromEntries(
         Object.entries(search).map(([key, value]) => [key, String(value)]),
@@ -29,26 +39,49 @@ export function makeRouter(history?: RouterHistory) {
     component: Shell,
     notFoundComponent: NotFound,
   });
+  /** A page that reads data: the router holds the current screen until its first reads are in. */
+  const page = (
+    path: string,
+    module: () => Promise<{ default: ComponentType; config?: ModelConfig }>,
+  ) =>
+    createRoute({
+      getParentRoute: () => root,
+      path,
+      component: lazyRouteComponent(module),
+      loaderDeps: ({ search }) => search,
+      loader: async ({ context, location }) => {
+        // The view chunks, the page chunk and the page's reads all start at once, so the swap
+        // is one step and nothing waits on another.
+        await Promise.all([
+          context.load?.(
+            location.pathname,
+            location.searchStr,
+            module().then((loaded) => loaded.config),
+          ),
+          ...loadViews(location.pathname, location.searchStr),
+        ]);
+      },
+    });
+  /** A client page's loader reads its permission check, so the screen is held meanwhile. */
+  const clientLoader = async ({
+    context,
+    location,
+  }: {
+    context: RouterContext;
+    location: { pathname: string; searchStr: string };
+  }) => {
+    // The page chunk registers the client pages; the loader needs them to name the page's reads.
+    await import("./components/actions/registry");
+    return context.load?.(location.pathname, location.searchStr);
+  };
   const routeTree = root.addChildren([
     createRoute({
       getParentRoute: () => root,
       path: "/settings",
       component: () => null,
     }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/$model",
-      component: lazyRouteComponent(
-        () => import("./components/views/GenericModelPage"),
-      ),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/$model/$id",
-      component: lazyRouteComponent(
-        () => import("./components/views/GenericModelPage"),
-      ),
-    }),
+    page("/$model", () => import("./components/views/GenericModelPage")),
+    page("/$model/$id", () => import("./components/views/GenericModelPage")),
     createRoute({
       getParentRoute: () => root,
       path: "/",
@@ -64,6 +97,7 @@ export function makeRouter(history?: RouterHistory) {
           component: lazyRouteComponent(
             () => import("./components/actions/ClientActionPage"),
           ),
+          loader: clientLoader,
         }),
     ),
     createRoute({
@@ -72,67 +106,26 @@ export function makeRouter(history?: RouterHistory) {
       component: lazyRouteComponent(
         () => import("./components/actions/ClientActionPage"),
       ),
+      loader: clientLoader,
     }),
     createRoute({
       getParentRoute: () => root,
       path: "/design/components",
       component: lazyRouteComponent(() => import("./features/design/page")),
     }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/clients",
-      component: lazyRouteComponent(() => import("./features/clients/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/projects",
-      component: lazyRouteComponent(() => import("./features/projects/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/environments",
-      component: lazyRouteComponent(
-        () => import("./features/environments/page"),
-      ),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/resources",
-      component: lazyRouteComponent(() => import("./features/resources/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/hosts",
-      component: lazyRouteComponent(() => import("./features/hosts/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/discovery",
-      component: lazyRouteComponent(() => import("./features/discovery/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/operations",
-      component: lazyRouteComponent(() => import("./features/operations/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/clients/$id",
-      component: lazyRouteComponent(() => import("./features/clients/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/projects/$id",
-      component: lazyRouteComponent(() => import("./features/projects/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/environments/$id",
-      component: lazyRouteComponent(
-        () => import("./features/environments/page"),
-      ),
-    }),
-    ...["/resources/$id", "/discovery/$id"].map((path) =>
+    page("/clients", () => import("./features/clients/page")),
+    page("/projects", () => import("./features/projects/page")),
+    page("/environments", () => import("./features/environments/page")),
+    page("/hosts", () => import("./features/hosts/page")),
+    page("/discovery", () => import("./features/discovery/page")),
+    page("/operations", () => import("./features/operations/page")),
+    page("/clients/$id", () => import("./features/clients/page")),
+    page("/projects/$id", () => import("./features/projects/page")),
+    page("/environments/$id", () => import("./features/environments/page")),
+    page("/hosts/$id", () => import("./features/hosts/page")),
+    page("/operations/$id", () => import("./features/operations/page")),
+    // A resource has no data page: its address redirects (decision 0127), so it has no loader.
+    ...["/resources", "/resources/$id", "/discovery/$id"].map((path) =>
       createRoute({
         getParentRoute: () => root,
         path,
@@ -141,16 +134,6 @@ export function makeRouter(history?: RouterHistory) {
         ),
       }),
     ),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/hosts/$id",
-      component: lazyRouteComponent(() => import("./features/hosts/page")),
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/operations/$id",
-      component: lazyRouteComponent(() => import("./features/operations/page")),
-    }),
   ]);
   const router = createRouter({
     parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
@@ -169,7 +152,16 @@ export function makeRouter(history?: RouterHistory) {
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
     defaultErrorComponent: RouteError,
+    // Decision 0175: only the first load shows a pending page, so the app frame appears at
+    // once. Once the first page is in, a load keeps the current screen: the shell's indicator
+    // speaks for it.
+    defaultPendingMs: 0,
+    defaultPendingComponent: FirstFrame,
   });
-  installPageTransition(router);
+  const stopFirstLoad = router.subscribe("onResolved", () => {
+    router.update({ defaultPendingMs: Infinity });
+    stopFirstLoad();
+  });
+  trackArrival(router.history);
   return router;
 }

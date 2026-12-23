@@ -320,19 +320,21 @@ def test_an_environment_resolves_to_the_host_of_its_adopted_runtime(c: Ctx):
 def slot_end() -> datetime:
     """The last second of the current 15-minute slot, when every host is due."""
     now = int(timezone.now().timestamp())
-    return datetime.fromtimestamp(now - now % rescan.SLOT_SECONDS + rescan.SLOT_SECONDS - 1, UTC)
+    return datetime.fromtimestamp(
+        now - now % rescan.slot_seconds() + rescan.slot_seconds() - 1, UTC
+    )
 
 
 def test_rescans_are_spread_over_the_slot_and_a_host_starts_only_once_its_offset_passed(
     c: Ctx, monkeypatch: pytest.MonkeyPatch
 ):
     offsets = [rescan.offset(i) for i in range(1, 501)]
-    assert all(0 <= o < rescan.SLOT_SECONDS for o in offsets)
+    assert all(0 <= o < rescan.slot_seconds() for o in offsets)
     per_minute = [sum(o // 60 == m for o in offsets) for m in range(15)]
     assert max(per_minute) - min(per_minute) <= 12, per_minute  # 500 hosts: about 33 a minute
     make_agent(host=c.host)
     c.post(c.admin_api, res("runtime", "odoo19.service"), "accept")
-    start = slot_end() - timedelta(seconds=rescan.SLOT_SECONDS - 1)
+    start = slot_end() - timedelta(seconds=rescan.slot_seconds() - 1)
     due = start + timedelta(seconds=rescan.offset(c.host.pk))
     if rescan.offset(c.host.pk):
         assert rescan.start_rescans(at=due - timedelta(seconds=1)) == 0  # not due yet

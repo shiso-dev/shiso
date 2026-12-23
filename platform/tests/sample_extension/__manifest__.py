@@ -3,7 +3,7 @@
     "version": "0.0.1.0.0",
     "summary": "Test add-on: a model with screens, and XML inheritance of the Environment screens",
     "author": "The SHISO Authors",
-    "license": "AGPL-3.0-only",
+    "license": "LGPL-3.0-only",
     "depends": ["base"],
     "data": [
         "security/ir.model.access.csv",

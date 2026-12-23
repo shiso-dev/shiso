@@ -102,7 +102,7 @@ def test_invitation_and_grant_changes_are_audited():
         assert (event.actor, event.action, event.target_type, event.target_id) == (
             admin, action, "accounts.grant", grant_id,
         )  # fmt: skip
-        assert event.client == acme and event.detail == expected
+        assert event.client is None and event.detail == expected
 
 
 # Not transaction=True (its flush would wipe the seeded roles for later tests). The service's own

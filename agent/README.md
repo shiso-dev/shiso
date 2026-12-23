@@ -36,7 +36,7 @@ Exit codes of `run`: `0` stopped by SIGTERM; `1` failure (systemd restarts it); 
 
 `rotate-key` writes the new key to `agent.key.pending` (0600) before asking the platform, and replaces `agent.key` (one rename) only after a signed request with the new key succeeded. Run it again after an interruption: it finds the pending key and settles which key the platform holds. A running agent that sees `invalid_signature` re-reads `agent.key` and carries on with the new key.
 
-Layout: `internal/helper` (the helper server and its client, A6), `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... Layout: `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler).Layout: `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler). go test -race ./...` (the race detector needs a C compiler).
+Layout: `internal/helper` (the helper server and its client, A6), `internal/agentcmd` (the commands), `internal/signing` (RFC 9421 signer; `signingtest` is the test-only verifier), `internal/canonicaljson`, `internal/client` (loop, skew, backoff, enrol, rotate), `internal/config`, `internal/state` (key, machine ID, enrolment record). Tests load the vectors in `docs/protocol/vectors/`; run them with `go vet ./... && go test -race ./...` (the race detector needs a C compiler).
 
 ## Tasks, journal and fencing (A5)
 
@@ -52,7 +52,7 @@ At start-up, before the first poll: an `accepted` task is checked again and run 
 
 ## Updates and releases (A7)
 
-Decisions [0033](../docs/decisions/0033-updates-are-staged-by-the-agent-and-applied-by-a-root-oneshot.md) to [0036](../docs/decisions/0036-the-platform-has-an-accepted-and-a-mutation-protocol-range.md); operator guide in [docs/agent-install.md](../docs/agent-install.md).
+Operator guide in [docs/agent-install.md](../docs/agent-install.md).
 
 - `internal/release`: the release key (`release.PublicKey`, a linker variable set from `release-key.pub`; the default is not a key, so a build nobody gave one never updates), Ed25519 verification of `manifest.json` over its raw bytes, semantic-version order, the file checks. `shiso-agent release-key` prints the compiled-in key.
 - `internal/update`: `Stager` (the unprivileged half: check, verify, stage) and `Applier` (the root half, `shiso-agent apply-update`, run by `shiso-agent-update.service`: copy, verify again, snapshot the journal, swap agent and helper, probation, commit or roll back). `Layout` holds every path.

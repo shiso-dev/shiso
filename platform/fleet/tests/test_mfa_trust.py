@@ -11,15 +11,18 @@ from rest_framework.test import APIClient
 from base.accounts import services
 from base.accounts.models import User
 from base.audit.models import AuditEvent
+from base.configuration.models import Setting
+from base.configuration.values import forget
 from base.tests.authority_helpers import world as world
 from base.tests.mfa_flow_helpers import AUTHENTICATE, logged_in, make_user
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.mfa_trust_helpers import asks_for_code, enter_code, sign_in
+from base.tests.mfa_trust_helpers import trust_route as trust_route
 from base.tests.operations_helpers import body, client_target, post
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 from fleet.operations.models import Operation
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("trust_route")]
 
 TRUST_COOKIE = "mfa_trusted"
 
@@ -80,9 +83,11 @@ def test_an_untrusted_browser_gets_the_code_step_with_the_box(person):
     assert "Trust this browser" in code_page(browser, user)
 
 
-def test_the_period_in_the_help_text_follows_the_setting(person, settings):
+def test_the_period_in_the_help_text_follows_the_setting(person):
     user, _ = person
-    settings.MFA_TRUST_COOKIE_AGE = timedelta(days=7)
+    # the store, not Django settings
+    Setting.objects.filter(key="base.mfa_trust_days").update(value="7")
+    forget()
     assert "7 days" in code_page(APIClient(), user)
 
 

@@ -75,15 +75,9 @@ export default function PermissionsSection({ value, record }: FieldProps) {
       setBusy(null);
     }
   }
-  // One access line is named once under the title; several are named per row, by role (by role and
-  // scope when two lines share a role).
+  // One access line is named once under the title; several are a Scope and Level table per permission.
   const first = (rows[0]?.lines as unknown[]).map(object);
   const single = first.length === 1;
-  const roles = first.map((line) => text(line.role));
-  const nameOf = (line: Record<string, unknown>) =>
-    roles.filter((role) => role === text(line.role)).length > 1
-      ? (where.get(text(line.grant)) ?? text(line.role))
-      : text(line.role);
   const groups = [...new Set(rows.map((row) => text(row.group)))];
   return (
     <div>
@@ -144,21 +138,19 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                           Differs from role
                                         </span>
                                       )}
-                                      <p
-                                        className={`${styles.muted} ${layout.levels}`}
-                                      >
-                                        {(row.lines as unknown[])
-                                          .map((raw) => {
-                                            const line = object(raw);
-                                            const level = name(
-                                              text(line.role_level),
-                                            );
-                                            return single
-                                              ? level
-                                              : `${nameOf(line)}: ${level}`;
-                                          })
-                                          .join(" · ")}
-                                      </p>
+                                      {single && (
+                                        <p
+                                          className={`${styles.muted} ${layout.levels}`}
+                                        >
+                                          {name(
+                                            text(
+                                              (row.lines as unknown[]).map(
+                                                object,
+                                              )[0].role_level,
+                                            ),
+                                          )}
+                                        </p>
+                                      )}
                                     </>
                                   }
                                 >
@@ -172,6 +164,32 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                       void change(capability, next)
                                     }
                                   />
+                                  {!single && (
+                                    <table className={layout.levelTable}>
+                                      <thead>
+                                        <tr>
+                                          <th scope="col">Scope</th>
+                                          <th scope="col">Level</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {(row.lines as unknown[]).map((raw) => {
+                                          const line = object(raw);
+                                          return (
+                                            <tr key={text(line.grant)}>
+                                              <td>
+                                                {where.get(text(line.grant)) ??
+                                                  text(line.role)}
+                                              </td>
+                                              <td>
+                                                {name(text(line.role_level))}
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  )}
                                 </FieldRow>
                               );
                             })}

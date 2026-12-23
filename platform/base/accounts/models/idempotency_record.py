@@ -6,9 +6,10 @@ from base.accounts.models.user import User
 class IdempotencyRecord(models.Model):
     """The first successful response to a request that carried an Idempotency-Key (0133).
 
-    One row per (user, key). `payload` is the Fernet-encrypted JSON of status, body and headers,
-    because a body can hold a one-time secret (invitation link, API token). It is empty while the
-    first request is still running; a row that never got a payload cannot be committed.
+    One row per (user, key). `payload` is the Fernet-encrypted JSON of status, body and headers
+    (under the idempotency key of `base.vault.crypto`, not the MFA key), because a body can hold a
+    one-time secret (invitation link, API token). It is empty while the first request is still
+    running; a row that never got a payload cannot be committed.
     """
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="idempotency_records")

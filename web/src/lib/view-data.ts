@@ -1,9 +1,18 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import type { ComponentType } from "react";
 import { readJSON } from "../api/client";
 import { refetching } from "./background";
-import type { GroupPage, ListPage, ViewMetadata } from "./view-types";
-import { STALE_FRESH_MS, STALE_SLOW_MS } from "./limits";
+import type {
+  GroupPage,
+  ListPage,
+  RecordData,
+  ViewAction,
+  ViewMetadata,
+} from "./view-types";
+import { CLIENT_ACTION_GC_MS, STALE_FRESH_MS, STALE_SLOW_MS } from "./limits";
+import type { Services } from "./services";
 import { recordPath } from "../api/model-path";
+import { registry } from "./registry";
 
 export function columnsQuery(model: string) {
   return queryOptions({
@@ -60,6 +69,59 @@ export function recordQuery(
     staleTime: STALE_FRESH_MS,
   });
 }
+/** A workspace's own reads besides its record: the children (every scoped cursor page, kept apart
+ * from the ordinary list caches) and the children's view metadata. The workspace and the route
+ * loader share them (decision 0175), so the screen is held until they are in. */
+export function workspaceQueries(
+  { data, viewCache }: Pick<Services, "data" | "viewCache">,
+  spec: NonNullable<ViewMetadata["workspace"]>,
+  model: string,
+  id: string,
+) {
+  const first = `${spec.resource.endpoint}?${new URLSearchParams({ [spec.parent_filter]: id, page_size: "100" })}`;
+  return [
+    queryOptions({
+      queryKey: [
+        "list",
+        spec.resource.endpoint,
+        "workspace",
+        model,
+        spec.parent_filter,
+        id,
+      ],
+      queryFn: async (context) => {
+        let url: string | null = first;
+        const rows: RecordData[] = [];
+        while (url) {
+          const page: ListPage = await data.read(url, refetching(context));
+          rows.push(...page.results);
+          url = page.next;
+        }
+        return {
+          count: rows.length,
+          next: null,
+          previous: null,
+          results: rows,
+        };
+      },
+      staleTime: STALE_FRESH_MS,
+    }),
+    viewsQuery(spec.model, viewCache),
+  ] as const;
+}
+/** A page's view metadata, keyed by its route slug; the page, its prefetch and its loader share it. */
+export function viewsQuery(
+  slug: string,
+  cache: Map<string, ViewMetadata>,
+  background = false,
+) {
+  return queryOptions({
+    queryKey: ["views", slug],
+    queryFn: () => loadViews(slug, cache, background),
+    staleTime: STALE_SLOW_MS, // view metadata changes only on deploy
+    retry: false,
+  });
+}
 export async function loadViews(
   model: string,
   cache: Map<string, ViewMetadata>,
@@ -78,4 +140,66 @@ export function pageAddress(link: string, route: string, start: number) {
   const params = new URL(link, window.location.origin).searchParams;
   params.set("start", String(Math.max(0, start)));
   return { route, search: Object.fromEntries(params) };
+}
+
+/** A client page's permission check (decision 0175). The route loader reads it fresh on every
+ * arrival; the page shows what the loader read, and refetches when it goes stale or is invalidated. */
+export function clientActionQuery(
+  { data }: Pick<Services, "data">,
+  tag: string,
+  route: string,
+) {
+  return queryOptions({
+    queryKey: ["client-action", tag, route],
+    queryFn: () =>
+      data.read<{
+        type: string;
+        tag: string;
+        parameters: Record<string, string>;
+      }>(
+        `/api/v1/client-actions/${encodeURIComponent(tag)}?${new URLSearchParams({ route })}`,
+      ),
+    gcTime: CLIENT_ACTION_GC_MS,
+    retry: false,
+  });
+}
+
+/** What a client page's module gives the loader (decision 0175): the page, and the reads it needs
+ * on arrival, so the router keeps the screen being left until the page's own data is in. */
+export interface ClientActionModule {
+  default: ComponentType<{ parameters: Record<string, string> }>;
+  queries?: (
+    services: Pick<Services, "data">,
+    queryClient: QueryClient,
+  ) => Promise<unknown>[];
+}
+
+/** A registered page's module, imported once the permission check allows it. The loader ensures
+ * it and the page reads the same query, so the page draws without suspending after the swap. */
+export const clientModuleQuery = (tag: string) =>
+  queryOptions({
+    queryKey: ["client-module", tag],
+    queryFn: async () =>
+      (await registry
+        .category<() => Promise<ClientActionModule>>("actions")
+        .get(tag)?.()) ?? null,
+  });
+
+/** The list a smart button counts: its action's parameters, `$field` taken from the record. The
+ * button and the route loader share it, so the loader can hold the screen for the count. */
+export function smartButtonSearch(action: ViewAction, record: RecordData) {
+  const parameters = Object.fromEntries(
+    Object.entries(action.parameters).map(([key, value]) => {
+      const field = record[value.slice(1)];
+      return [
+        key,
+        value.startsWith("$")
+          ? typeof field === "string" || typeof field === "number"
+            ? String(field)
+            : ""
+          : value,
+      ];
+    }),
+  );
+  return { parameters, search: "?" + new URLSearchParams(parameters) };
 }

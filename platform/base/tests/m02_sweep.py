@@ -23,6 +23,7 @@ SEGMENT_KIND = {
     "operations": "operation",  # the audit-events route (0154, point 6)
     "navigation-entries": "navigation_entry",
     "trusted-browsers": "trusted_browser",
+    "sessions": "user_session",  # a person's own signed-in sessions (SEC-13)
     "errors": "server_error",
     # the generic model routes (decision 0153): /api/v1/models/<model>/<id>
     "tenancy.client": "client",
@@ -33,6 +34,10 @@ SEGMENT_KIND = {
     "discovery.scan": "scan",
     "discovery.resource": "resource",
     "discovery.driftproposal": "proposal",
+    "monitoring.incident": "incident",
+    "monitoring.alertrule": "alert_rule",
+    "monitoring.maintenancewindow": "maintenance_window",
+    "monitoring.alertmute": "alert_mute",
     "accounts.user": "user",
     "accounts.grant": "grant",
     "accounts.role": "role",
@@ -41,6 +46,8 @@ SEGMENT_KIND = {
     "accounts.savedfilter": "saved_filter",
     "modules.module": "module",
     "configuration.setting": "setting",
+    "vault.secret": "secret",
+    "audit.auditevent": "audit_event",
     "modules": "module_name",  # the description page of a module
     "description": "module_file",  # an image or style sheet of that page
 }

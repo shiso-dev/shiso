@@ -36,6 +36,10 @@
       <field name="action">retention.rescans_pruned</field>
       <field name="detail_keys" eval="['cutoff', 'days', 'operations']"/>
     </record>
+    <record id="audit_auditeventtype_retention_drift_proposals_pruned" model="audit.AuditEventType">
+      <field name="action">retention.drift_proposals_pruned</field>
+      <field name="detail_keys" eval="['count', 'cutoff', 'days']"/>
+    </record>
     <record id="audit_auditeventtype_rescan_host_failed" model="audit.AuditEventType">
       <field name="action">rescan.host_failed</field>
       <field name="detail_keys" eval="['reason']"/>

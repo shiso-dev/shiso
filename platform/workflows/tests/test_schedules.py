@@ -25,9 +25,19 @@ EVERY = {
     "shiso-prune-audit-events": timedelta(days=1),
     "shiso-prune-operations": timedelta(days=1),
     "shiso-prune-task-outputs": timedelta(days=1),
-    "shiso-prune-trusted-browsers": timedelta(hours=1),
-    "shiso-prune-account-tokens": timedelta(days=1),
-    "shiso-prune-api-tokens": timedelta(days=1),
+    "shiso-prune-expired-rows": timedelta(days=1),
+    "shiso-prune-drift-proposals": timedelta(days=1),
+    "shiso-monitoring-partitions": timedelta(hours=1),
+    "shiso-monitoring-database-size": timedelta(hours=1),
+    "shiso-monitoring-evaluate": timedelta(seconds=60),
+    "shiso-monitoring-prune-incidents": timedelta(days=1),
+}
+# Monitoring's jobs are commands too (M06-2): their names are not `prune_*`, so they are listed.
+MONITORING = {
+    "monitoring_partitions": "monitoring",
+    "monitoring_database_size": "monitoring",
+    "monitoring_evaluate": "monitoring",
+    "monitoring_prune_incidents": "monitoring",
 }
 
 
@@ -51,12 +61,11 @@ def test_every_prune_command_has_a_schedule_in_its_own_module():
         "prune_audit_events",
         "prune_operations",
         "prune_task_outputs",
-        "prune_trusted_browsers",
-        "prune_account_tokens",
-        "prune_api_tokens",
+        "prune_expired_rows",
+        "prune_drift_proposals",
     }
     declared = {job.command: job.owner_module for job in schedules.prune_jobs()}
-    assert declared == commands
+    assert declared == {**commands, **MONITORING}
 
 
 def test_the_listed_schedules_and_their_intervals_are_these():
@@ -96,7 +105,10 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "prune_audit_events": True,
         "prune_operations": True,
         "prune_task_outputs": True,
-        "prune_trusted_browsers": False,
-        "prune_account_tokens": False,
-        "prune_api_tokens": False,
+        "prune_expired_rows": False,
+        "prune_drift_proposals": False,
+        "monitoring_partitions": True,
+        "monitoring_database_size": False,
+        "monitoring_evaluate": False,
+        "monitoring_prune_incidents": False,
     }

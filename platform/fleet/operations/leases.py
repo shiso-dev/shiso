@@ -24,7 +24,7 @@ from django.utils import timezone
 
 from base.accounts import action_reasons
 from base.accounts.models import User
-from base.accounts.services import is_administrator
+from base.accounts.services import is_administrator, system_actor
 from base.audit import services as audit
 from fleet.operations.models import Operation, OperationTarget, ResourceFence, ResourceLease
 
@@ -158,7 +158,7 @@ def expire_leases(now: datetime | None = None) -> int:
                 update_fields=["needs_reconciliation", "reconciliation_reason", "updated_at"]
             )
             audit.record(
-                None,
+                system_actor(),
                 "lease.expired",
                 lease,
                 detail={

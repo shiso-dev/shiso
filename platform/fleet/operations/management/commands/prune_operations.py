@@ -1,38 +1,23 @@
-from typing import Any
+from collections import Counter
 
-from django.core.management.base import BaseCommand, CommandError, CommandParser
-
+from base import retention
 from base.configuration.values import settings_value
-from base.retention import require_privilege
 from fleet.operations.retention import prune_operations
 
 
-class Command(BaseCommand):
+class Command(retention.PruneCommand):
     help = (
         "Delete finished operations older than --days (default: setting "
-        "fleet.operation_retention_days, "
-        "one year; decision 0170) with their tasks, results, plan revisions, approvals and scan; "
-        "keeps any scan the inventory still references. Runs as the schema owner: "
-        "scripts/prune_operations.sh, or the scheduled job."
+        "fleet.operation_retention_days, 455; decision 0178) with their tasks, results, plan "
+        "revisions, approvals and scan; keeps any scan the inventory still references. Runs as "
+        "the schema owner: scripts/prune_operations.sh, or the scheduled job."
     )
+    takes_days = True
+    privileges = (("agents_agenttaskresult", "DELETE"),)
+    script = "scripts/prune_operations.sh"
 
-    def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument(
-            "--days", type=int, default=None, help="default: setting fleet.operation_retention_days"
-        )
-        parser.add_argument("--batch-size", type=int, default=500)
-        parser.add_argument("--dry-run", action="store_true", help="only count what would go")
+    def default_days(self) -> int:
+        return int(settings_value("fleet.operation_retention_days"))
 
-    def handle(self, *args: Any, **options: Any) -> None:
-        if options["days"] is None:
-            options["days"] = settings_value("fleet.operation_retention_days")
-        if options["days"] < 1 or options["batch_size"] < 1:
-            raise CommandError("--days and --batch-size must be at least 1.")
-        if not options["dry_run"]:
-            require_privilege("agents_agenttaskresult", "DELETE", "scripts/prune_operations.sh")
-        counts = prune_operations(
-            options["days"], batch_size=options["batch_size"], dry_run=options["dry_run"]
-        )
-        verb = "would delete" if options["dry_run"] else "deleted"
-        detail = ", ".join(f"{n} {name}" for name, n in sorted(counts.items())) or "nothing"
-        self.stdout.write(f"{verb} (older than {options['days']} days): {detail}")
+    def prune(self, *, days: int, batch_size: int, dry_run: bool) -> Counter[str]:
+        return prune_operations(days, batch_size=batch_size, dry_run=dry_run)

@@ -7,8 +7,10 @@ from django.db import transaction
 from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.request import Request
 from rest_framework.validators import UniqueValidator
 
+from base.accounts import action_reasons as reasons
 from base.accounts import inventory_actions
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import (
@@ -18,10 +20,11 @@ from base.accounts.authority import (
     visible_projects,
 )
 from base.accounts.scoping import authority_of
-from base.audit import services as audit
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
-from base.view_engine.model_api import ModelAPI, model_viewset
+from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
+
+INACTIVE_CLIENT = "This client is inactive. Reactivate it first."
 
 
 class ContactLines(serializers.ListSerializer[ClientContact]):
@@ -65,6 +68,7 @@ CLIENT_DETAILS = (
 
 class ClientSerializer(ActionSerializer[Client]):
     contacts = ClientContactSerializer(many=True, required=False)
+    audit_lines = ""  # what changed in `contacts`, read by the engine's audit row
     project_count = serializers.IntegerField(read_only=True, default=0)
     environment_count = serializers.IntegerField(read_only=True, default=0)
 
@@ -72,6 +76,8 @@ class ClientSerializer(ActionSerializer[Client]):
         return actions(
             edit=CLIENT_API.edit(self.authority, obj),
             delete=CLIENT_API.delete(self.authority, obj),
+            deactivate=_client_check(False)(self.authority, obj),
+            reactivate=_client_check(True)(self.authority, obj),
         )
 
     def validate_contacts(self, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -92,30 +98,15 @@ class ClientSerializer(ActionSerializer[Client]):
         lines = validated_data.pop("contacts", [])
         with transaction.atomic():
             client = super().create(validated_data)
-            summary = self.save_contacts(client, lines)
-            fields = ",".join(f for f in CLIENT_DETAILS if validated_data.get(f))
-            self.audit("client.created", client, fields, summary)
+            self.audit_lines = self.save_contacts(client, lines)
         return client
 
     def update(self, instance: Client, validated_data: dict[str, Any]) -> Client:
         lines = validated_data.pop("contacts", None)
         with transaction.atomic():
-            before = {name: getattr(instance, name) for name in validated_data}
             client = super().update(instance, validated_data)
-            fields = ",".join(sorted(n for n, v in validated_data.items() if before[n] != v))
-            summary = self.save_contacts(client, lines) if lines is not None else ""
-            self.audit("client.updated", client, fields, summary)
+            self.audit_lines = self.save_contacts(client, lines) if lines is not None else ""
         return client
-
-    def audit(self, action: str, client: Client, fields: str, lines: str) -> None:
-        if fields or lines:
-            audit.record(
-                self.context["request"].user,
-                action,
-                client,
-                # No client link: AuditEvent.client is PROTECT and would block deleting the client.
-                detail={"fields": fields, "lines": lines},
-            )
 
     @staticmethod
     def save_contacts(client: Client, lines: list[dict[str, Any]]) -> str:
@@ -159,11 +150,12 @@ class ClientSerializer(ActionSerializer[Client]):
             *CLIENT_DETAILS,
             "contacts",
             "created_at",
+            "is_active",
             "actions",
             "project_count",
             "environment_count",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "created_at", "is_active"]
         extra_kwargs = {
             "slug": {
                 "error_messages": {"invalid": "Use letters, numbers, underscores or hyphens."},
@@ -241,6 +233,8 @@ class ProjectSerializer(ActionSerializer[Project]):
         # Environments carry a denormalised client; moving a project would orphan them.
         if self.instance and value != self.instance.client:
             raise serializers.ValidationError("A project cannot move to another client.")
+        if not value.is_active and not self.instance:
+            raise serializers.ValidationError(INACTIVE_CLIENT)
         return value
 
 
@@ -273,6 +267,8 @@ class EnvironmentSerializer(ActionSerializer[Environment]):
     def validate_project(self, value: Project) -> Project:
         if self.instance and value != self.instance.project:
             raise serializers.ValidationError("An environment cannot move to another project.")
+        if not value.client.is_active and not self.instance:
+            raise serializers.ValidationError(INACTIVE_CLIENT)
         return value
 
     def create(self, validated_data: dict[str, Any]) -> Environment:
@@ -319,20 +315,56 @@ class EnvironmentDetailSerializer(EnvironmentSerializer):
 
 # Who may read and write inventory is `security/ir.model.access.csv`, what each person sees is
 # `security/<model>_security.xml` (decision 0161).
+def _client_check(active: bool) -> Any:
+    """Like a person's Deactivate and Reactivate: an administrator, a client not yet in `active`."""
+
+    def check(ctx: AuthorityContext, client: Client) -> str | None:
+        return inventory_actions.check_edit(ctx, client) or (
+            reasons.RESOURCE_STATE if client.is_active == active else None
+        )
+
+    return check
+
+
+def _client_run(active: bool) -> Any:
+    def run(request: Request, client: Client, data: dict[str, Any]) -> dict[str, Any]:
+        Client.objects.filter(pk=client.pk).update(is_active=active)
+        return {"id": client.pk, "is_active": active}
+
+    return run
+
+
 CLIENT_API = ModelAPI(
     model="tenancy.Client",
     prepare=prepare_clients,
     list_serializer=ClientListSerializer,
     detail_serializer=ClientSerializer,
     delete=inventory_actions.check_references,
+    audited=True,
+    actions=(
+        ModelAction(
+            key="deactivate",
+            check=_client_check(False),
+            run=_client_run(False),
+            audit="client.deactivated",
+        ),
+        ModelAction(
+            key="reactivate",
+            check=_client_check(True),
+            run=_client_run(True),
+            audit="client.reactivated",
+        ),
+    ),
     grouped=False,
-    filter_params={"id": "id"},
+    retired=(RetiredRule("is_active", False, list_only=True),),
+    filter_params={"id": "id", "is_active": "is_active"},
     ordering_fields=("id", "name", "slug", "email", "phone", "created_at"),
     search_fields=("name", "slug", "email", "tax_id"),
 )
 PROJECT_API = ModelAPI(
     model="tenancy.Project",
     prepare=prepare_projects,
+    audited=True,
     list_serializer=ProjectSerializer,
     detail_serializer=ProjectSerializer,
     delete=inventory_actions.check_references,
@@ -343,6 +375,7 @@ PROJECT_API = ModelAPI(
 ENVIRONMENT_API = ModelAPI(
     model="tenancy.Environment",
     prepare=prepare_environments,
+    audited=True,
     list_serializer=EnvironmentSerializer,
     detail_serializer=EnvironmentDetailSerializer,
     write_serializer=EnvironmentSerializer,
@@ -352,6 +385,8 @@ ENVIRONMENT_API = ModelAPI(
     ordering_fields=("id", "name", "kind", "project_id", "client_id"),
     search_fields=("name", "kind"),
 )
+
+
 ClientViewSet = model_viewset(CLIENT_API)
 ProjectViewSet = model_viewset(PROJECT_API)
 EnvironmentViewSet = model_viewset(ENVIRONMENT_API)

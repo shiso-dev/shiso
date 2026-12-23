@@ -12,6 +12,8 @@ from django.test.utils import CaptureQueriesContext
 
 from base.accounts.models import ColumnPreference
 from base.audit.models import AuditEvent
+from base.configuration.models import Setting
+from base.configuration.values import forget
 from base.tenancy.models import Environment
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
@@ -110,10 +112,9 @@ def test_csv_formula_prefixing_and_quoting(world, prefix):
 
 def test_cap_notice_in_file_and_header_and_audited_actual_rows(world):
     api = api_as(make_admin("cap-export-admin"))
-    with (
-        patch("base.view_engine.csv_export.ROW_LIMIT", 3),
-        patch("base.view_engine.csv_export.BATCH_SIZE", 2),
-    ):
+    Setting.objects.filter(key="base.export_row_limit").update(value="3")
+    forget()
+    with patch("base.view_engine.csv_export.BATCH_SIZE", 2):
         response, rows = exported(api, "tenancy.Environment")
     assert response["X-Export-Truncated"] == "true"
     assert response["X-Export-Row-Limit"] == "3"
