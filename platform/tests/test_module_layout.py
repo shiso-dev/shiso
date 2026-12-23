@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from django.apps import apps
 from django.apps.config import AppConfig
+from django.conf import settings
 from django.db import models
 
 from shiso.modules import Module, load_modules
@@ -74,6 +75,8 @@ def test_every_model_is_importable_from_models(config: AppConfig) -> None:
         )
 
 
-@pytest.mark.parametrize("module", load_modules(PLATFORM, [], "0.0"), ids=lambda m: m.name)
+@pytest.mark.parametrize(
+    "module", load_modules(PLATFORM, [], settings.SHISO_SERIES), ids=lambda m: m.name
+)
 def test_every_module_has_a_tests_package(module: Module) -> None:
     assert (module.path / "tests" / "__init__.py").is_file(), f"{module.name}: no tests/ package"

@@ -16,6 +16,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from django.conf import settings
 
 PLATFORM = Path(__file__).resolve().parents[2]
 HOST = os.environ.get("SHISO_DB_HOST", "postgres")
@@ -68,7 +69,7 @@ def make_addon(root: Path, *, broken: bool = False) -> None:
     folder.mkdir()
     manifest = {
         "name": "widgetry",
-        "version": "0.0.1.0.0",
+        "version": f"{settings.SHISO_SERIES}.1.0.0",
         "summary": "widgetry for tests",
         "author": "The SHISO Authors",
         "license": "LGPL-3.0-only",

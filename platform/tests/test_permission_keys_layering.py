@@ -9,12 +9,13 @@ import csv
 from collections.abc import Iterator
 from pathlib import Path
 
+from django.conf import settings
 from lxml import etree
 
 from shiso.modules import Module, load_modules
 
 PLATFORM = Path(__file__).resolve().parent.parent
-SERIES = "0.0"
+SERIES = settings.SHISO_SERIES
 PROJECT_PACKAGE = PLATFORM / "shiso"
 SKIPPED_DIRS = {"__pycache__", "migrations", "tests"}
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from django.conf import settings as project
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -290,7 +291,8 @@ def test_a_wrong_role_stops_every_process_of_shiso(tmp_path):
     folder = tmp_path / "wrongrole"
     folder.mkdir()
     manifest = {
-        "name": "wrongrole", "version": "0.0.1.0.0", "summary": "x", "author": "x",
+        "name": "wrongrole", "version": f"{project.SHISO_SERIES}.1.0.0",
+        "summary": "x", "author": "x",
         "license": "LGPL-3.0-only", "depends": ["base"], "contract": 1,
     }  # fmt: skip
     files = {

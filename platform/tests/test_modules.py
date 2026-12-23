@@ -15,7 +15,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 PLATFORM = Path(__file__).resolve().parent.parent
-SERIES = "0.0"
+SERIES = settings.SHISO_SERIES
 
 
 def _modules() -> Any:
@@ -28,7 +28,7 @@ def make_module(root: Path, name: str, apps: list[str] | None = None, **manifest
     folder.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, object] = {
         "name": name,
-        "version": "0.0.1.0.0",
+        "version": f"{SERIES}.1.0.0",
         "summary": f"{name} for tests",
         "author": "The SHISO Authors",
         "license": "LGPL-3.0-only",

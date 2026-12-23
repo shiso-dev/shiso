@@ -10,11 +10,12 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from django.conf import settings
 
 from shiso.modules import Module, load_modules
 
 PLATFORM = Path(__file__).resolve().parent.parent
-SERIES = "0.0"
+SERIES = settings.SHISO_SERIES
 PROJECT_PACKAGE = "shiso"
 WHOLE_PLATFORM_TESTS = "tests"  # platform/tests, the whole-platform suite (MOD1 part 4b)
 
@@ -64,7 +65,6 @@ def test_no_module_reaches_a_module_it_does_not_depend_on() -> None:
 
 
 def test_loaded_add_ons_are_scanned_too() -> None:
-    from django.conf import settings
 
     core = {m.name for m in load_modules(PLATFORM, [], SERIES)}
     assert core <= {m.name for m in settings.SHISO_MODULES}
@@ -81,7 +81,7 @@ def test_a_module_may_import_what_its_dependencies_depend_on(tmp_path: Path) -> 
             repr(
                 {
                     "name": name,
-                    "version": "0.0.1.0.0",
+                    "version": f"{SERIES}.1.0.0",
                     "summary": name,
                     "author": "x",
                     "license": "LGPL-3.0-only",
@@ -104,7 +104,7 @@ def test_the_check_refuses_a_lower_module_importing_a_higher_one(tmp_path: Path)
             repr(
                 {
                     "name": name,
-                    "version": "0.0.1.0.0",
+                    "version": f"{SERIES}.1.0.0",
                     "summary": name,
                     "author": "x",
                     "license": "LGPL-3.0-only",
@@ -131,7 +131,7 @@ def test_a_module_file_may_not_import_the_whole_platform_tests(tmp_path: Path) -
         repr(
             {
                 "name": "low",
-                "version": "0.0.1.0.0",
+                "version": f"{SERIES}.1.0.0",
                 "summary": "low",
                 "author": "x",
                 "license": "LGPL-3.0-only",

@@ -138,12 +138,12 @@ if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminat
 # SHISO_LOAD_ADDONS=none, which loads only `base`.
 _ADDON_DIRS = addon_dirs_from(os.environ.get("SHISO_ADDONS_PATH", ""))
 sys.path.extend(str(d) for d in _ADDON_DIRS if str(d) not in sys.path)
-_SERIES = ".".join(
-    tomllib.loads((BASE_DIR.parent / "pyproject.toml").read_text())["project"]["version"].split(
-        "."
-    )[:2]
-)
-SHISO_FOUND_MODULES = load_modules(BASE_DIR, _ADDON_DIRS, _SERIES)  # every module in the folders
+# The version, spelled as the release tag. Every module's version starts with its first two numbers.
+_PYPROJECT = tomllib.loads((BASE_DIR.parent / "pyproject.toml").read_text())
+SHISO_VERSION = _PYPROJECT["project"]["version"]
+SHISO_SERIES = ".".join(SHISO_VERSION.split(".")[:2])
+# Every module in the folders.
+SHISO_FOUND_MODULES = load_modules(BASE_DIR, _ADDON_DIRS, SHISO_SERIES)
 # With no add-on folder there is nothing to ask the database, so nothing here can fail to start.
 _LOAD_ADDONS = _env("SHISO_LOAD_ADDONS", "installed")
 SHISO_MODULES = (
@@ -462,9 +462,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "SHISO API",
-    "VERSION": tomllib.loads((BASE_DIR.parent / "pyproject.toml").read_text())["project"][
-        "version"
-    ],
+    "VERSION": SHISO_VERSION,
     "PREPROCESSING_HOOKS": ["shiso.openapi.api_endpoints"],
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",

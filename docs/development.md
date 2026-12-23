@@ -79,6 +79,22 @@ Those settings set `SHISO_LOAD_ADDONS=none`, which loads only `base` and does no
 
 `lint-imports` needs `platform/` on the path, hence the `PYTHONPATH`; its contracts are in `pyproject.toml` under `[tool.importlinter]`.
 
+## Versions, changelog and release notes
+
+`pyproject.toml` holds SHISO's version, written exactly as its release tag (`1.0.0-beta.1`, no `v`). The settings read it from there, and every module's version starts with its first two numbers. Until the first release it stays `0.0.0`. Only `uv.lock` uses Python's own spelling (`1.0.0b1`).
+
+A change that an administrator notices gets a line in `CHANGELOG.md` under "Unreleased", in plain words. To prepare a release, in the dev container and in a normal checkout (Git there cannot read a worktree made on Windows):
+
+```bash
+git fetch --tags                                            # the version must be newer than the last tag
+# in CHANGELOG.md: put "## [1.0.0-beta.1]" under "## [Unreleased]", above the lines of this release; commit it
+uv run python scripts/release/prepare.py 1.0.0-beta.1       # changes the files; makes no commit and no tag
+```
+
+It changes the version in `pyproject.toml`, `uv.lock`, the web client's package files and the API file, the series in every core module, in the add-on template with its guide and in the two example modules, and the date in the changelog. It refuses a version that is not newer than the last tag, an empty section and uncommitted changes. If anything is refused or fails, no file is changed. Then run the checks and commit.
+
+`scripts/release/notes.py` prints the notes of a release from its section in the changelog, with the fingerprint of the release key and the image digests. `--help` lists its options.
+
 ## Create the first administrator
 
 There is no default account or password. On a fresh database (after `scripts/migrate.sh`) run:

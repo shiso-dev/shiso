@@ -474,7 +474,7 @@ jobs:
           tag = os.environ["GITHUB_REF_NAME"]
           with open("pyproject.toml", "rb") as f:
               want = tomllib.load(f)["project"]["version"]
-          # the tag is SemVer (1.0.0-beta.1), pyproject.toml is PEP 440 (1.0.0b1): same version, two spellings
+          # pyproject.toml holds the text of the tag (scripts/release/prepare.py); only uv.lock has the PEP 440 spelling
           assert Version(tag) == Version(want), f"tag {tag} is not pyproject.toml version {want}"
           PY
       - name: Build the release twice and require identical bytes

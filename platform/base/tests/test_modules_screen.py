@@ -28,7 +28,7 @@ def add_on(tmp_path: Path, name: str = "example", page: str | None = PAGE) -> Si
         (folder / "static" / "description" / "index.html").write_text(page, encoding="utf-8")
     manifest = {
         "name": name,
-        "version": "0.0.1.0.0",
+        "version": f"{settings.SHISO_SERIES}.1.0.0",
         "summary": "An example",
         "author": "Someone",
         "license": "LGPL-3.0-only",
@@ -77,7 +77,7 @@ def test_a_second_migrate_updates_rows_and_keeps_their_state(monkeypatch, tmp_pa
     ModuleRow.objects.filter(name="example").update(state="to_uninstall", version="old")
     call_command("migrate", verbosity=0)
     row = ModuleRow.objects.get(name="example")
-    assert (row.version, row.state) == ("0.0.1.0.0", "to_uninstall")
+    assert (row.version, row.state) == (f"{settings.SHISO_SERIES}.1.0.0", "to_uninstall")
 
 
 # (d) a module that disappears is marked, not deleted -------------------------------------------
