@@ -49,15 +49,15 @@ testpaths = [
 ]
 addopts = "--strict-markers"
 markers = [
+    "smoke: the fast tier (scripts/smoke.sh): every-surface walk, cross-client access sweep, action parity, OpenAPI, view engine",
     "quarantine: a flaky test being fixed: it runs, but its failure does not fail the run (tests/quarantine.py)",
-    "smoke: the fast packet-end tier (scripts/smoke.sh): every-surface walk, A01 sweep, action parity, OpenAPI, view engine",
     "e2e: real-browser journeys against the platform (Python Playwright)",
     "integration: needs the compose PostgreSQL and Temporal services",
     "replay: replays saved workflow histories against the current workflow code (no server)",
-    "m02_gate: the M02 exit-gate suite; runs inside the CI test job (the separate m02-gate job was removed on 16 November, audit AR73)",
-    "m04_gate: the M04 exit-gate suite; runs inside the CI test job (the separate m04-gate job was removed on 16 November, audit AR73)",
-    "m03_gate: the M03 exit-gate suite; runs inside the CI test job (the separate m03-gate job was removed on 16 November, audit AR73)",
-    "m05_gate: the M05 exit-gate suite; runs inside the CI test job (no separate m05-gate job, decision 0152)",
+    "operations_gate: operations end to end: client isolation, approvals, worker and dispatcher restarts",
+    "agent_gate: the agent end to end: enrolment, operations, revocation, outages",
+    "discovery_gate: discovery end to end: scans, redaction of secrets, the helper's allow-list",
+    "web_gate: the web app end to end in a browser: tasks per role, access, keyboard, reflow",
 ]
 
 [tool.ruff]

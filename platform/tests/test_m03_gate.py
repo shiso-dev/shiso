@@ -1,4 +1,4 @@
-"""M03 exit gate (`pytest -m m03_gate`; runs in the CI test job), docs/evidence/M03.md.
+"""Discovery, end to end (`pytest -m discovery_gate`; runs in the CI test job).
 
 The part of the M03 exit that runs without systemd, Docker or the owner's Odoo images. Scans are
 started through `/api/v1/` by the M02 world's administrator, run by the real dispatcher, Temporal
@@ -48,7 +48,7 @@ from fleet.tests.discovery_workflow_helpers import answering
 from fleet.tests.m02_world import reap
 from fleet.tests.outbox_helpers import workflow_id_of
 
-pytestmark = [pytest.mark.m03_gate, pytest.mark.integration]
+pytestmark = [pytest.mark.discovery_gate, pytest.mark.integration]
 world, reap = world, reap
 make_worker, platform = make_worker, platform  # fixtures
 

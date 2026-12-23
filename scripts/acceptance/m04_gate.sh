@@ -2,7 +2,7 @@
 # M04 exit gate, the part that needs systemd: install, revoke with the real unit, wrong host with
 # the real unit, the helper, a platform outage with an Odoo unit that must stay up, and a failed
 # agent upgrade that must keep the operation history. The rest of the gate runs without systemd in
-# `pytest -m m04_gate` (platform/tests/test_m04_gate.py); docs/evidence/M04.md maps every item.
+# `pytest -m agent_gate` (platform/tests/test_m04_gate.py); docs/evidence/M04.md maps every item.
 #
 # Run from the repository root on the Windows host (Git Bash) or any shell with `docker compose`:
 #     bash scripts/acceptance/m04_gate.sh

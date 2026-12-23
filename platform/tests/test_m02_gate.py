@@ -1,4 +1,4 @@
-"""P17: the M02 exit gate (`pytest -m m02_gate`, CI job `m02-gate`).
+"""Operations, end to end (`pytest -m operations_gate`; runs in the CI test job).
 
 End to end through the public API with real worker and dispatcher subprocesses. The world
 (`m02_world.py`) is two clients with a project and two environments each, an MFA-enrolled
@@ -69,7 +69,7 @@ from fleet.tests.m02_world import reap as reap
 from monitoring.models import AlertRule
 from monitoring.tests.alerts_helpers import make_incident
 
-pytestmark = pytest.mark.m02_gate
+pytestmark = pytest.mark.operations_gate
 
 
 @pytest.fixture(autouse=True)

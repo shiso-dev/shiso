@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (the page scripts are one JavaScript line per statement)
-"""M05 exit gate (`pytest -m m05_gate`; runs in the CI test job), docs/evidence/M05.md.
+"""The web app, end to end (`pytest -m web_gate`; runs in the CI test job).
 
 The built web app against the live server, in Python Playwright, with committed data and the
 three staff roles (administrator, developer, functional consultant). It reuses the browser
@@ -42,7 +42,7 @@ from .test_web_e2e import axe
 from .test_web_e2e import page as page
 from .ui_gates import ui_gate_failures
 
-pytestmark = [pytest.mark.m05_gate, pytest.mark.e2e, committed]
+pytestmark = [pytest.mark.web_gate, pytest.mark.e2e, committed]
 ROOT = Path(__file__).resolve().parents[2]
 ROLES = ["administrator", "developer", "functional_consultant"]
 SCOPED = ROLES[1:]

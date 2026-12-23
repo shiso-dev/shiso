@@ -1,4 +1,4 @@
-"""M04 exit gate (`pytest -m m04_gate`; runs in the CI test job), docs/evidence/M04.md.
+"""The agent, end to end (`pytest -m agent_gate`; runs in the CI test job).
 
 End to end with real processes: the platform (`runserver`), a Temporal worker, the dispatcher
 (`run_dispatcher --once`), and the built Go agent enrolled over HTTP; the dev Temporal server.
@@ -39,7 +39,7 @@ from fleet.tests.m02_world import reap
 from .test_a5_agent_e2e import lease_task, reload, states
 from .test_m02_gate import approve, detail, workflow_of
 
-pytestmark = [pytest.mark.m04_gate, pytest.mark.integration]
+pytestmark = [pytest.mark.agent_gate, pytest.mark.integration]
 world, reap = world, reap
 make_worker, platform = make_worker, platform  # fixtures
 
