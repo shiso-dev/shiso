@@ -9,6 +9,7 @@ from django.test import Client as WebClient
 
 from base.accounts import services
 from base.accounts.models import User
+from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client
 
@@ -260,6 +261,36 @@ def test_mfa_enrolment_use_and_failure_are_audited(admin, django_capture_on_comm
     assert ("mfa.added", "success", {"type": "totp"}) in events
     assert ("mfa.used", "success", {"type": "totp"}) in events
     assert ("mfa.failed", "failed", {"type": "totp"}) in events
+
+
+def added(user: User) -> list[str]:
+    rows = AuditEvent.objects.filter(actor=user, action="mfa.added")
+    return sorted(row.detail["type"] for row in rows)
+
+
+def test_two_step_is_added_together_with_its_audit_row(admin):
+    """The row is part of the same transaction: no commit callback runs in this test."""
+    enrol(login(admin))
+    assert added(admin) == ["totp"]
+
+
+def test_each_added_method_has_one_audit_row(admin, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        enrol(login(admin))
+    assert added(admin) == ["recovery_codes", "totp"]
+
+
+def test_two_step_is_not_added_when_its_audit_row_cannot_be_written(admin, monkeypatch):
+    def refuse(actor, action, *args, **kwargs):
+        if action == "mfa.added":
+            raise RuntimeError("no audit")
+        return record(actor, action, *args, **kwargs)
+
+    client, record = login(admin), audit.record
+    monkeypatch.setattr(audit, "record", refuse)
+    with pytest.raises(RuntimeError, match="no audit"):
+        enrol(client)
+    assert not Authenticator.objects.filter(user=admin).exists()
 
 
 def test_emergency_admin_login_is_audited(admin):

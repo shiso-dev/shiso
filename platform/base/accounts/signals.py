@@ -6,6 +6,7 @@ from allauth.account.signals import password_changed, password_reset
 from allauth.mfa import signals as mfa
 from allauth.mfa.models import Authenticator
 from django.contrib.auth.signals import user_logged_in
+from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.http import HttpRequest
 
@@ -26,8 +27,27 @@ def _mfa_event(action: str, outcome: str = AuditEvent.Outcome.SUCCESS) -> Any:
     return handler
 
 
+_added = _mfa_event("mfa.added")
+
+
+@receiver(post_save, sender=Authenticator)
+def _method_added(sender: Any, instance: Authenticator, created: bool, **kwargs: Any) -> None:
+    """Written with the method itself: allauth tells of a new one only after the commit, when a
+    failed write would leave two-step sign-in on without its row."""
+    if created and instance.type != Authenticator.Type.RECOVERY_CODES:
+        _added(sender, instance.user, instance)
+
+
+@receiver(mfa.authenticator_added)
+def _recovery_codes_added(
+    sender: Any, user: User, authenticator: Authenticator, **kwargs: Any
+) -> None:
+    """Codes that replace old ones are saved the same way, so only allauth can tell them apart."""
+    if authenticator.type == Authenticator.Type.RECOVERY_CODES:
+        _added(sender, user, authenticator)
+
+
 # weak=False: the handlers are closures with no other reference.
-mfa.authenticator_added.connect(_mfa_event("mfa.added"), weak=False)
 mfa.authenticator_removed.connect(_mfa_event("mfa.removed"), weak=False)
 mfa.authenticator_reset.connect(_mfa_event("mfa.reset"), weak=False)
 mfa.authenticator_used.connect(_mfa_event("mfa.used"), weak=False)

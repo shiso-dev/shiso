@@ -15,10 +15,11 @@ NOW = 1_800_000_000  # seconds; the TOTP period is 30
 
 
 def add_totp(user: User) -> str:
-    """Give `user` a TOTP authenticator directly (for tests that are not about enrolment)."""
+    """Give `user` a TOTP authenticator directly (for tests that are not about enrolment). In bulk,
+    because a saved one writes the audit row of somebody adding it."""
     secret: str = generate_totp_secret()
-    Authenticator.objects.create(
-        user=user, type=Authenticator.Type.TOTP, data={"secret": encrypt(secret)}
+    Authenticator.objects.bulk_create(
+        [Authenticator(user=user, type=Authenticator.Type.TOTP, data={"secret": encrypt(secret)})]
     )
     return secret
 
