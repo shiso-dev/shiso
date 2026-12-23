@@ -34,5 +34,5 @@ def clear_registry() -> None:
 
 @receiver(setting_changed)
 def reset_registry(sender: object, setting: str, **kwargs: object) -> None:
-    if setting == "INSTALLED_APPS":
+    if setting in ("INSTALLED_APPS", "SHISO_MODULES"):
         clear_registry()
