@@ -149,6 +149,8 @@ def _failure(exc: Exception, handed_over: bool, password: str) -> str:
         refused = getattr(exc, "recipients", {}).values()
         code = next((code for code, _ in refused), None) or getattr(exc, "smtp_code", "")
         return f"{type(exc).__name__}: the server answered {code}."
+    if password and type(exc) is smtplib.SMTPException:  # signing in; may quote the server too
+        return "SMTPException: the sign-in failed."
     text = f"{type(exc).__name__}: {exc}"
     return (text.replace(password, "***") if password else text)[:MAX_ERROR]
 

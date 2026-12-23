@@ -112,6 +112,27 @@ def test_a_server_that_echoes_the_sign_in_leaves_no_password_in_the_error():
     assert encoded not in sent.error and PASSWORD not in sent.error
 
 
+def test_a_server_that_keeps_asking_with_the_sign_in_leaves_no_password_in_the_error():
+    """smtplib gives up after a few rounds and quotes the server's last answer in its error."""
+
+    def ask_again(conn: socket.socket, line: bytes) -> None:
+        reader = conn.makefile("rb")
+        echo = line.split()[-1]
+        while line:
+            conn.sendall(b"334 " + echo + b"\r\n")
+            line = reader.readline()
+
+    with peer(smtp_answers({b"AUTH": ask_again})) as found:
+        server = server_for(found)
+        server.user = "ops"
+        server.save()
+        server.set_password(PASSWORD)
+        sent = mail.deliver(server, "to@example.com", "s", "b")
+    encoded = base64.b64encode(f"\0ops\0{PASSWORD}".encode()).decode()
+    assert not sent.ok and encoded not in sent.error
+    assert sent.error == "SMTPException: the sign-in failed."
+
+
 def test_a_server_without_a_password_still_says_why_it_refused():
     def refuse(conn: socket.socket, line: bytes) -> None:
         conn.sendall(b"550 no such mailbox here\r\n")
