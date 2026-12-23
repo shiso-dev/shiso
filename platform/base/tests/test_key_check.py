@@ -1,0 +1,233 @@
+"""`rotate_secret_keys --check`: which stored values each key opens, without changing or showing
+any of them, and the fingerprint that names a key."""
+
+import base64
+import hashlib
+import logging
+import traceback
+from io import StringIO
+from typing import Any
+
+import pytest
+from allauth.mfa.models import Authenticator
+from cryptography.fernet import Fernet
+from django.core.management import CommandError, call_command
+from django.db import InternalError
+
+from base.accounts.models import IdempotencyRecord
+from base.tests.authority_helpers import make_user
+from base.vault import crypto
+from base.vault.management.commands import rotate_secret_keys
+from base.vault.models import Secret
+
+pytestmark = pytest.mark.django_db
+
+PURPOSES = ("vault", "idempotency", "mfa")
+PLAIN = "plain-value-never-shown-51c7"
+
+
+def made_up_key(letter: str) -> str:
+    return base64.urlsafe_b64encode(letter.encode() * 32).decode()
+
+
+FIRST = {purpose: made_up_key(letter) for purpose, letter in zip(PURPOSES, "abc", strict=True)}
+OLDER = {purpose: made_up_key(letter) for purpose, letter in zip(PURPOSES, "def", strict=True)}
+UNKNOWN = made_up_key("x")
+
+
+@pytest.fixture(autouse=True)
+def rings(settings):
+    settings.SHISO_KEYS = {purpose: [FIRST[purpose], OLDER[purpose]] for purpose in PURPOSES}
+
+
+def sealed(key: str) -> str:
+    return Fernet(key).encrypt(PLAIN.encode()).decode()
+
+
+def secret(name: str, ciphertext: str) -> Secret:
+    return Secret.objects.create(name=name, ciphertext=ciphertext)
+
+
+def answer(key: str, payload: str) -> IdempotencyRecord:
+    user = make_user(f"answer-{key}")
+    return IdempotencyRecord.objects.create(user=user, key=key, request_hash="h", payload=payload)
+
+
+def sign_in(name: str, **data) -> Authenticator:
+    return Authenticator.objects.create(
+        user=make_user(name), type=Authenticator.Type.RECOVERY_CODES, data=data
+    )
+
+
+def check() -> tuple[str, CommandError | None]:
+    """What the check printed, and the error that ends it (exit code 1) if there was one."""
+    out = StringIO()
+    try:
+        call_command("rotate_secret_keys", "--check", stdout=out, stderr=out)
+    except CommandError as error:
+        return out.getvalue(), error
+    return out.getvalue(), None
+
+
+def counts(purpose: str, rows: int, first: int, older: int, none: int) -> str:
+    return (
+        f"{purpose}: {rows} rows, {first} opened by the first key, "
+        f"{older} by an older key, {none} by no key\n"
+    )
+
+
+def stored() -> list[Any]:
+    return [
+        list(m.objects.order_by("pk").values()) for m in (Secret, IdempotencyRecord, Authenticator)
+    ]
+
+
+# What it never shows ---------------------------------------------------------------------------
+
+
+def test_no_key_and_no_stored_value_is_shown_also_for_a_broken_row(caplog):
+    caplog.set_level(logging.DEBUG)
+    values = [sealed(FIRST["vault"]), sealed(OLDER["vault"]), sealed(UNKNOWN), PLAIN, f"é{PLAIN}"]
+    broken = [secret(f"s{number}", value) for number, value in enumerate(values)][2:]
+    unreadable = answer("unreadable", PLAIN)
+    values += [sealed(UNKNOWN), sealed(FIRST["mfa"])]
+    odd = sign_in("odd", secret=values[-2], seed=918273645, migrated_codes=[values[-1], None, 5])
+    out, error = check()
+    assert error is not None and error.returncode == 1
+    assert counts("vault", 5, 1, 1, 3) in out
+    assert f"no key opens Secret {', '.join(str(row.pk) for row in broken)}\n" in out
+    assert f"no key opens IdempotencyRecord {unreadable.pk}\n" in out
+    assert f"no key opens Authenticator {odd.pk}\n" in out
+    shown = out + "".join(traceback.format_exception(error)) + caplog.text
+    keys = [*FIRST.values(), *OLDER.values(), UNKNOWN]
+    for hidden in (*keys, *values, PLAIN, "918273645"):
+        assert hidden not in shown
+
+
+def test_a_fingerprint_holds_no_part_of_the_key_and_differs_by_purpose():
+    key = Fernet.generate_key().decode()
+    prints = {purpose: crypto.fingerprint(purpose, key) for purpose in PURPOSES}
+    assert len(set(prints.values())) == len(PURPOSES)
+    parts = {key[start : start + 8] for start in range(len(key) - 7)}
+    parts |= {base64.urlsafe_b64decode(key).hex()[start : start + 8] for start in range(57)}
+    for shown in prints.values():
+        assert not any(part in shown for part in parts)
+
+
+# What it counts --------------------------------------------------------------------------------
+
+
+def test_each_row_counts_under_the_key_that_opens_it():
+    keys = (FIRST["vault"], FIRST["vault"], OLDER["vault"], UNKNOWN, UNKNOWN)
+    secrets = [secret(f"s{number}", sealed(key)) for number, key in enumerate(keys)]
+    bad = {"Secret": [row.pk for row in secrets[3:]]}
+    answer("a", sealed(FIRST["idempotency"]))
+    answer("b", sealed(OLDER["idempotency"]))
+    answer("running", "")
+    bad["IdempotencyRecord"] = [answer("c", sealed(UNKNOWN)).pk]
+    sign_in("one", seed=sealed(FIRST["mfa"]), used_mask=0)
+    sign_in("two", secret=sealed(OLDER["mfa"]))
+    bad["Authenticator"] = [sign_in("three", seed=sealed(UNKNOWN)).pk]
+    out, error = check()
+    assert counts("vault", 5, 2, 1, 2) in out
+    assert counts("idempotency", 3, 1, 1, 1) in out
+    assert counts("mfa", 3, 1, 1, 1) in out
+    for model, numbers in bad.items():
+        assert f"no key opens {model} {', '.join(map(str, numbers))}\n" in out
+    assert error is not None and error.returncode == 1
+    assert str(error) == "4 rows are opened by no key; nothing was changed"
+
+
+def test_rows_that_every_key_of_the_ring_opens_pass():
+    secret("one", sealed(FIRST["vault"]))
+    secret("two", sealed(OLDER["vault"]))
+    out, error = check()
+    assert error is None
+    assert counts("vault", 2, 1, 1, 0) in out
+    assert "no key opens" not in out
+
+
+def test_empty_tables_pass():
+    out, error = check()
+    assert error is None
+    assert all(counts(purpose, 0, 0, 0, 0) in out for purpose in PURPOSES)
+
+
+def test_a_sign_in_method_counts_once_by_its_worst_value():
+    first, older = sealed(FIRST["mfa"]), sealed(OLDER["mfa"])
+    sign_in("older-code", seed=first, migrated_codes=[first, older])
+    worst = sign_in("unknown-code", secret=first, seed=older, migrated_codes=[sealed(UNKNOWN)])
+    out, error = check()
+    assert counts("mfa", 2, 0, 1, 1) in out
+    assert f"no key opens Authenticator {worst.pk}\n" in out
+    assert error is not None
+
+
+# What it leaves alone --------------------------------------------------------------------------
+
+
+def test_the_check_writes_nothing_and_the_database_would_refuse_it(monkeypatch):
+    secret("one", sealed(OLDER["vault"]))
+    answer("a", sealed(OLDER["idempotency"]))
+    sign_in("person", seed=sealed(OLDER["mfa"]))
+    before = stored()
+    out, error = check()
+    assert error is None
+    assert all(counts(purpose, 1, 0, 1, 0) in out for purpose in PURPOSES)
+    assert stored() == before
+    with monkeypatch.context() as patch:
+        patch.setattr(rotate_secret_keys, "fingerprint", lambda *_: secret("written", "x"))
+        with pytest.raises(InternalError, match="read-only transaction"):
+            check()
+    assert stored() == before
+    secret("after", sealed(FIRST["vault"]))  # the caller's own transaction can still write
+
+
+# Together with the rotation --------------------------------------------------------------------
+
+
+def test_after_a_rotation_every_row_counts_under_the_first_key():
+    secret("one", sealed(OLDER["vault"]))
+    answer("a", sealed(OLDER["idempotency"]))
+    sign_in("person", secret=sealed(OLDER["mfa"]), migrated_codes=[sealed(OLDER["mfa"])] * 2)
+    call_command("rotate_secret_keys", stdout=StringIO())
+    out, error = check()
+    assert error is None
+    assert all(counts(purpose, 1, 1, 0, 0) in out for purpose in PURPOSES)
+
+
+def test_the_check_and_the_rotation_both_skip_empty_values():
+    empty = sign_in("nothing", secret="", migrated_codes=[])
+    mixed = sign_in("mixed", seed=sealed(OLDER["mfa"]), migrated_codes=["", sealed(OLDER["mfa"])])
+    out, error = check()
+    assert error is None
+    assert counts("mfa", 1, 0, 1, 0) in out
+    call_command("rotate_secret_keys", stdout=StringIO())
+    empty.refresh_from_db()
+    mixed.refresh_from_db()
+    assert empty.data == {"secret": "", "migrated_codes": []}
+    assert mixed.data["migrated_codes"][0] == ""
+    assert counts("mfa", 1, 1, 0, 0) in check()[0]
+
+
+# The fingerprints ------------------------------------------------------------------------------
+
+
+def test_a_fingerprint_is_made_from_the_purpose_and_the_key_only(settings):
+    # Written out on purpose: backups keep fingerprints, so the way they are made cannot change.
+    expected = hashlib.sha256(f"vault:{FIRST['vault']}".encode()).hexdigest()[:16]
+    assert crypto.fingerprint("vault", FIRST["vault"]) == expected
+    settings.SECRET_KEY = "another-made-up-session-key"
+    assert crypto.fingerprint("vault", FIRST["vault"]) == expected
+
+
+def test_the_check_prints_the_fingerprint_of_every_key_in_ring_order(settings):
+    def printed(purpose: str, ring: list[str]) -> str:
+        lines = [f"  key {n}: {crypto.fingerprint(purpose, k)}\n" for n, k in enumerate(ring, 1)]
+        return counts(purpose, 0, 0, 0, 0) + "".join(lines)
+
+    out, _ = check()
+    assert all(printed(p, [FIRST[p], OLDER[p]]) in out for p in PURPOSES)
+    settings.SHISO_KEYS = {p: [OLDER[p], FIRST[p]] for p in PURPOSES}
+    out, _ = check()
+    assert all(printed(p, [OLDER[p], FIRST[p]]) in out for p in PURPOSES)

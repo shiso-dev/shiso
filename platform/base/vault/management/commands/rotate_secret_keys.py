@@ -2,24 +2,33 @@
 stored Idempotency-Key responses, and the phone-app (TOTP) secrets and recovery-code seeds. Put the
 new key first in `SHISO_VAULT_KEYS` / `SHISO_IDEMPOTENCY_KEYS` / `SHISO_MFA_ENCRYPTION_KEY`, restart
 every SHISO process with the new ring (a worker still on the old ring can write under the old key
-after the run), run this, then drop the old key: after that the old key decrypts nothing."""
+after the run), run this, then drop the old key: after that the old key decrypts nothing.
+With `--check` it changes nothing and says how many rows each key opens."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from allauth.mfa.models import Authenticator
-from cryptography.fernet import InvalidToken
-from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from cryptography.fernet import Fernet, InvalidToken
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError, CommandParser
+from django.db import connection, transaction
 
 from base.accounts.models import IdempotencyRecord
-from base.vault.crypto import cipher
+from base.vault.crypto import cipher, fingerprint
 from base.vault.models import Secret
 
+STORES: list[tuple[str, Any, str]] = [
+    ("vault", Secret, "ciphertext"),
+    ("idempotency", IdempotencyRecord, "payload"),
+]
 # Authenticator.data fields holding ciphertext (a list for migrated recovery codes).
 MFA_FIELDS = ("secret", "seed", "migrated_codes")
 
 
 def _rotate(purpose: str, token: str, where: str) -> str:
+    if not token:
+        return token
     try:
         return cipher(purpose).rotate(token.encode()).decode()
     except InvalidToken:
@@ -28,16 +37,81 @@ def _rotate(purpose: str, token: str, where: str) -> str:
         ) from None
 
 
+def _opened_by(ring: list[Fernet], value: Any) -> int:
+    """The place in the ring of the key that opens the value; `len(ring)` when none does."""
+    if isinstance(value, str):
+        for place, key in enumerate(ring):
+            try:
+                key.decrypt(value.encode())
+            except InvalidToken:
+                continue
+            return place
+    return len(ring)
+
+
+def _stored_values() -> Iterator[tuple[str, str, Iterator[tuple[int, list[Any]]]]]:
+    """Per purpose the model's name and, for each row, its number and what it holds encrypted."""
+    for purpose, model, column in STORES:
+        rows = model.objects.order_by("pk").values_list("pk", column)
+        yield purpose, model.__name__, ((pk, [value]) for pk, value in rows.iterator())
+    methods = Authenticator.objects.order_by("pk").values_list("pk", "data")
+    yield "mfa", "Authenticator", ((pk, _mfa_values(data)) for pk, data in methods.iterator())
+
+
+def _mfa_values(data: dict[str, Any]) -> list[Any]:
+    fields = [data.get(field) for field in MFA_FIELDS]
+    return [v for field in fields for v in (field if isinstance(field, list) else [field])]
+
+
 class Command(BaseCommand):
     help = __doc__
 
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument(
+            "--check",
+            action="store_true",
+            help="Change nothing: count the rows each key opens and name those no key opens.",
+        )
+
     def handle(self, *args: Any, **options: Any) -> None:
+        if options["check"]:
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION READ ONLY")
+                self.report_keys()
+        else:
+            self.rotate()
+
+    def report_keys(self) -> None:
+        lost = 0
+        for purpose, model, rows in _stored_values():
+            keys = settings.SHISO_KEYS[purpose]
+            ring = [Fernet(key) for key in keys]
+            first = older = 0
+            unopened: list[str] = []
+            for pk, values in rows:
+                places = [_opened_by(ring, value) for value in values if value not in (None, "")]
+                worst = max(places, default=None)  # one value nobody can open spoils the row
+                if worst == len(ring):
+                    unopened.append(str(pk))
+                elif worst == 0:
+                    first += 1
+                elif worst is not None:
+                    older += 1
+            self.stdout.write(
+                f"{purpose}: {first + older + len(unopened)} rows, {first} opened by the first "
+                f"key, {older} by an older key, {len(unopened)} by no key"
+            )
+            for number, key in enumerate(keys, 1):
+                self.stdout.write(f"  key {number}: {fingerprint(purpose, key)}")
+            if unopened:
+                self.stdout.write(f"  no key opens {model} {', '.join(unopened)}")
+            lost += len(unopened)
+        if lost:
+            raise CommandError(f"{lost} rows are opened by no key; nothing was changed")
+
+    def rotate(self) -> None:
         with transaction.atomic():
-            stores: list[tuple[str, Any, str]] = [
-                ("vault", Secret, "ciphertext"),
-                ("idempotency", IdempotencyRecord, "payload"),
-            ]
-            for purpose, model, column in stores:
+            for purpose, model, column in STORES:
                 rows = list(model.objects.exclude(**{column: ""}).select_for_update())
                 for row in rows:
                     setattr(
