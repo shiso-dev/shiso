@@ -58,6 +58,16 @@ It then restarts the helper, and the first time the agent. Run it again after Od
 
 It works for an Odoo service of systemd with a user of its own, started with `-c /full/path/odoo.conf`, and a PostgreSQL on the same server that lets this user in through its socket without a password. Tests on a real systemd: `scripts/acceptance/backup_unit.sh debian|ubuntu`.
 
+## Deploy jobs
+
+`shiso-agent job allow deploy` lets a server take the deploys of one environment; for the administrator: [docs/admin/allow-deploys.md](../docs/admin/allow-deploys.md). In `internal/jobs`:
+
+- `list.go`: the list, `/etc/shiso-agent/jobs/deploy-<name>.json`. `readList` is the one way to it: a file that somebody else could have written, or that is not exactly what the command writes, is an error.
+- `judge.go`: `look` reads the running service and decides "equal to root" and "shared". Whatever acts on the list later has to ask it again. `containers.go` has the same rules for a container; the command does not prepare one yet.
+- `deploy.go`: the command, the drop-in and the unit. The unit reads its list and changes nothing yet.
+
+What changes with every run stands in `/var/lib/shiso-deploy/<environment>/state.json`, because the job may not write in `/etc`. "None yet" is written out there. The number of the last order never goes back, but for one case: when a key is taken away it becomes the server's clock.
+
 ## Tasks, journal and fencing (A5)
 
 `run` validates each envelope against the contract (`internal/taskrun/envelope.go`; the envelope vectors are a Go test), refuses a task addressed to another agent (`wrong_agent`) or read on another host (machine ID checked before every task, then exit 4) before it writes anything, and journals the rest in `<state_dir>/journal.db` (bbolt, `internal/journal`): `accepted` -> `started` -> `succeeded` / `failed`, or `rejected`, one transaction per change, keyed by `task_id`. The same `task_id` with the same `args_sha256` is a replay and does nothing; with another one it is `task_id_conflict`.

@@ -559,7 +559,8 @@ func TestHost6TheTimeLimitAndAKill(t *testing.T) {
 	}
 	unitOverride(t, "")
 	run := begin(t)
-	sh(t, "systemctl kill -s KILL "+unit)
+	// While systemd still makes the unit's group, it cannot send the signal: try again.
+	sh(t, "for _ in $(seq 10); do systemctl kill -s KILL "+unit+" || true; case $(systemctl is-active "+unit+") in activating | active) sleep 0.5 ;; *) exit 0 ;; esac; done; exit 1")
 	if s := ended(t, run); s["state"] != "failed" || s["error"] != "ended_without_result" {
 		t.Errorf("killed: %v", s)
 	}

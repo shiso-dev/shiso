@@ -1,0 +1,172 @@
+package jobs
+
+// The command run a second time: for another service, while a run is unfinished, and after a run of the command
+// itself was cut off.
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
+)
+
+const (
+	odooDev   = "odoo-dev.service"
+	dropInDev = "/etc/systemd/system/odoo-dev.service.d/shiso.conf"
+)
+
+func twoOdoos(t *testing.T) *world {
+	w := newWorld(t)
+	w.users["dev"] = "4043 dev"
+	w.write("/etc/odoo/dev.conf", "[options]\ndb_name = prod\n")
+	w.service(odooDev, "dev", "/usr/bin/odoo -c /etc/odoo/dev.conf")
+	return w
+}
+
+// Only one Odoo loads the packages of an environment: the drop-in of the service that was named before is still there.
+func TestDeployAnotherServiceBefore(t *testing.T) {
+	w := twoOdoos(t)
+	w.mustAllow(argsOf("--kind", "staging"))
+	dev := argsOf("--kind", "staging", "--unit", odooDev)
+	w.refuses("a corrected --unit", dropIn17, dev)
+	if _, err := w.remove("yes"); err != nil {
+		t.Fatal(err)
+	}
+	w.refuses("removed, then allowed with another unit", dropIn17, dev)
+	w.refuses("the way out", "restart "+odoo, dev)
+
+	// The file is gone, but that Odoo was not restarted and still loads them.
+	os.Remove(w.s.at(dropIn17))
+	w.write("/proc/100/environ", "PYTHONPATH="+ourPath+"\x00")
+	w.refuses("not restarted", odoo+" still loads", append(dev, "--accept-rules"))
+	w.write("/proc/100/environ", "")
+	if out := w.mustAllow(append(dev, "--accept-rules")); strings.Contains(out, "SHARED") || !strings.Contains(w.read(dropInDev), ourPath) {
+		t.Error(out)
+	}
+	// The service before is back while the question waits.
+	os.RemoveAll(w.s.at("/etc/shiso-agent/jobs"))
+	before := w.read(dropInDev)
+	err := w.s.allowDeploy(context.Background(), dev, "shiso-agent", &during{func() { w.write(dropIn17, dropIn(odoo, ourPath, true)) }, strings.NewReader("yes\n")}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), dropIn17) || w.read(dropInDev) != before || w.read(list41) != "" {
+		t.Errorf("while the question waits: %v", err)
+	}
+	// Environment 4 is not environment 41, and the other way round.
+	w = twoOdoos(t)
+	w.write(dropIn17, dropIn(odoo, "/opt/shiso/envs/4/current/python", true))
+	w.mustAllow(dev)
+	w.write(dropIn17, dropIn(odoo, "/opt/shiso/envs/411/current/python", true))
+	w.mustAllow(dev)
+}
+
+// An unfinished run, or one that began while the question waited, is not disturbed by either command.
+func TestDeployClosedOrRunning(t *testing.T) {
+	mark := helper.ClosedMark("systemd:" + odoo)
+	const unit = "shiso-job-deploy-acme-prod.service"
+	runs := func(w *world, state string) {
+		w.units[unit] = map[string]string{"Id": unit, "LoadState": "loaded", "ActiveState": state, "MainPID": "0"}
+	}
+	w := newWorld(t)
+	w.write(mark, "")
+	w.refuses("closed", mark, argsOf())
+	os.Remove(w.s.at(mark))
+	w.mustAllow(argsOf())
+	runs(w, "active")
+	w.refuses("running", "running", argsOf("--submodule", "git@git.example.com:a/b"))
+
+	for name, change := range map[string]func(*world){"running": func(w *world) { runs(w, "active") }, mark: func(w *world) { w.write(mark, "") }} {
+		for verb, command := range map[string]func(*world, *during) error{
+			"allow": func(w *world, answer *during) error {
+				return w.s.allowDeploy(context.Background(), argsOf("--submodule", "git@git.example.com:a/b"), "shiso-agent", answer, &bytes.Buffer{})
+			},
+			"remove": func(w *world, answer *during) error {
+				return w.s.removeDeploy(context.Background(), []string{"--name", "acme-prod"}, answer, &bytes.Buffer{})
+			},
+		} {
+			w := newWorld(t)
+			w.mustAllow(argsOf())
+			runs(w, "inactive")
+			var before string
+			err := command(w, &during{func() { change(w); before = w.tree() }, strings.NewReader("yes\n")})
+			if err == nil || !strings.Contains(err.Error(), name) || w.tree() != before {
+				t.Errorf("%s, and it is %s when the answer comes: %v", verb, name, err)
+			}
+		}
+	}
+	// The service that was named before has an unfinished run, and the command would name another.
+	w = twoOdoos(t)
+	w.mustAllow(argsOf())
+	w.write(mark, "")
+	w.refuses("the one before is closed", mark, argsOf("--unit", odooDev))
+}
+
+// A run that wrote its files and ended before systemd read them is finished by the next one.
+func TestDeployCutOffBeforeSystemdReadIt(t *testing.T) {
+	for _, unit := range []string{"shiso-job-deploy-acme-prod.service", odoo, agentUnit} {
+		w := newWorld(t)
+		w.mustAllow(argsOf())
+		w.units[odoo]["DropInPaths"] = dropIn17
+		if w.units[unit] == nil {
+			w.units[unit] = map[string]string{"Id": unit, "LoadState": "loaded", "ActiveState": "inactive", "MainPID": "0"}
+		}
+		w.units[unit]["NeedDaemonReload"] = "yes"
+		w.calls = nil
+		out, err := w.allow("yes", argsOf())
+		if err != nil || strings.Contains(out, "nothing changes") || !slices.Contains(w.calls, "systemctl daemon-reload") || !slices.Contains(w.calls, "systemctl restart "+helperUnit) {
+			t.Errorf("%s: %v %v\n%s", unit, err, w.calls, out)
+		}
+		if unit == agentUnit && !slices.Contains(w.calls, "systemctl try-restart "+agentUnit) {
+			t.Errorf("the agent does not know its new setting: %v", w.calls)
+		}
+	}
+}
+
+// What the agent may read of a client's code is the manifests; the folders can be listed, to count the modules.
+func TestDeployWhatTheAgentReads(t *testing.T) {
+	w := newWorld(t)
+	w.mustAllow(argsOf())
+	conf, err := helper.ParseConfig(w.read("/etc/shiso-agent/helper.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ours []string
+	for _, p := range conf.AllowPaths {
+		if strings.HasPrefix(p, "/opt/shiso/") {
+			ours = append(ours, p)
+		}
+	}
+	const code = "/opt/shiso/envs/41/releases/*/code"
+	if want := []string{code + "/__manifest__.py", code + "/*/__manifest__.py", code + "/*/*/__manifest__.py", code + "/*/*/*/__manifest__.py"}; !slices.Equal(ours, want) {
+		t.Errorf("%q", ours)
+	}
+	const release = "/opt/shiso/envs/41/releases/r2/code/"
+	for path, want := range map[string]bool{
+		"sale_acme/__manifest__.py":                    true,
+		"OCA/server-tools/base_x/__manifest__.py":      true, // a module of a submodule
+		"OCA/server-tools/base_x/models.py":            false,
+		"OCA/server-tools/base_x/data/__manifest__.py": false,
+		".git/config": false,
+	} {
+		if got := slices.ContainsFunc(ours, func(p string) bool { ok, _ := filepath.Match(p, release+path); return ok }); got != want {
+			t.Errorf("%s can be read: %v", path, got)
+		}
+	}
+}
+
+// A hand-changed backup unit may use any folder, so a new one is not chosen beside it; a deploy unit has none.
+func TestBackupFolderBesideAChangedUnit(t *testing.T) {
+	was := here
+	defer func() { here = was }()
+	w := newWorld(t)
+	here = w.s
+	u := good()
+	u.Name, u.Folder = "new", "/var/backups/new"
+	w.write("/etc/systemd/system/shiso-job-backup-old.service", "[Unit]\nDescription=SHISO backup of x\n")
+	if err := checkFolder(u, "1", "1"); err == nil || !strings.Contains(err.Error(), "shiso-job-backup-old") {
+		t.Errorf("%v", err)
+	}
+}

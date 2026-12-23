@@ -85,6 +85,7 @@ func verbRefused(verb, u string) bool {
 type serviceCtl struct {
 	allowUnits, allowContainers []string
 	systemctl, dockerSock       string
+	closed                      string // ClosedDir; the tests have another
 }
 
 var serviceVerbs = map[string]string{
@@ -126,6 +127,9 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 	} else if resolved != "" {
 		return fail(CodeRefused, resolved)
 	}
+	if refusal := c.refuseClosed(verb, "systemd:"+u); refusal != nil {
+		return *refusal
+	}
 	// --no-block: the agent waits for the state it wants, so this call cannot outlast the helper's own limit.
 	cmd := exec.CommandContext(ctx, c.systemctl, "--no-pager", "--no-ask-password", "--no-block", verb, "--", u)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -156,6 +160,9 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 		return fail(CodeUnavailable, "cannot read the container's labels")
 	} else if doc.Config.Labels["com.docker.compose.project"] == ownComposeProject {
 		return fail(CodeRefused, "container not allowed: it belongs to SHISO")
+	}
+	if refusal := c.refuseClosed(verb, "docker:"+req.Container); refusal != nil {
+		return *refusal
 	}
 	// The URL is built from the ID the Engine gave and a fixed verb; no body. Docker waits up to its own
 	// stop timeout (default 10 s, or the container's own) before it answers a stop or restart, so a

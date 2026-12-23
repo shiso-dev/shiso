@@ -47,7 +47,7 @@ func NewServer(cfg Config, version string, agentUID uint32, log *slog.Logger) *S
 		dockerSock: cfg.DockerSocket,
 		systemctl:  findSystemctl(),
 	}
-	s.service = serviceCtl{allowUnits: cfg.AllowUnits, allowContainers: cfg.AllowContainers, systemctl: s.systemctl, dockerSock: cfg.DockerSocket}
+	s.service = serviceCtl{allowUnits: cfg.AllowUnits, allowContainers: cfg.AllowContainers, systemctl: s.systemctl, dockerSock: cfg.DockerSocket, closed: ClosedDir}
 	s.logs = logCtl{allowUnits: cfg.AllowLogUnits, allowContainers: cfg.AllowLogContainers, files: fileReader{patterns: expandPatterns(cfg.AllowLogPaths)}, journalctl: findJournalctl(), dockerSock: cfg.DockerSocket}
 	return s
 }

@@ -13,6 +13,7 @@ import (
 type odooSettings struct {
 	DataDir, Socket, Role string
 	Port                  int
+	Databases             []string // db_name; none: Odoo serves every database its role owns
 }
 
 func (s odooSettings) String() string {
@@ -47,6 +48,15 @@ func configPath(argv []string) string {
 
 // settings are what the running Odoo uses: its command line first, then its file, then the default.
 func settings(argv []string, conf []byte, user, defaultData string) (odooSettings, error) {
+	s, err := readSettings(argv, conf, user, defaultData)
+	if err == nil && !filepath.IsAbs(s.Socket) {
+		return s, fmt.Errorf("the database is on %q: only a PostgreSQL on this server can be backed up by this job", s.Socket)
+	}
+	return s, err
+}
+
+// readSettings is settings also for a database on another server, whose name is then in Socket.
+func readSettings(argv []string, conf []byte, user, defaultData string) (odooSettings, error) {
 	opts := discover.ParseOptions(conf)
 	get := func(key, short, long string) string {
 		v := option(argv, short, long)
@@ -72,8 +82,10 @@ func settings(argv []string, conf []byte, user, defaultData string) (odooSetting
 	case "", "localhost", "127.0.0.1", "::1", "/var/run/postgresql": // the server on this machine, through its socket
 		s.Socket = "/run/postgresql"
 	}
-	if !filepath.IsAbs(s.Socket) {
-		return s, fmt.Errorf("the database is on %q: only a PostgreSQL on this server can be backed up by this job", s.Socket)
+	for _, d := range strings.Split(get("db_name", "-d", "--database"), ",") {
+		if d = strings.TrimSpace(d); d != "" {
+			s.Databases = append(s.Databases, d)
+		}
 	}
 	if p := get("db_port", "", "--db_port"); p != "" {
 		n, err := strconv.Atoi(p)

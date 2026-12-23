@@ -1,0 +1,565 @@
+package jobs
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"text/template"
+
+	"github.com/shiso-dev/shiso/agent/internal/helper"
+)
+
+// deployCommand is `job allow deploy` and `job remove deploy` on a real server.
+func deployCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
+	l, _, err := deployArguments(args, verb == "allow")
+	if err != nil {
+		return errors.New(plain(err.Error()))
+	}
+	conf, err := ready(ctx, l.unitName())
+	if err != nil {
+		return err
+	}
+	if verb == "remove" {
+		err = here.removeDeploy(ctx, args, in, out)
+	} else {
+		err = here.allowDeploy(ctx, args, conf.AgentUser, in, out)
+	}
+	if err != nil {
+		return errors.New(plain(err.Error()))
+	}
+	return nil
+}
+
+type several []string
+
+func (s *several) String() string     { return "" }
+func (s *several) Set(v string) error { *s = append(*s, v); return nil }
+
+// deployArguments reads the command line into a list that has passed its checks. The arguments are what SHISO's
+// page shows, so they are taken for hostile; SHISO itself is never asked.
+func deployArguments(args []string, allow bool) (l List, container string, err error) {
+	l = List{Version: 1, Also: []string{}, Submodules: []string{}, HostKeys: []string{}}
+	var environment, unit string
+	f := flag.NewFlagSet("job", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	f.StringVar(&l.Name, "name", "", "")
+	if allow {
+		f.StringVar(&environment, "environment", "", "")
+		f.StringVar(&l.Kind, "kind", "", "")
+		f.StringVar(&unit, "unit", "", "")
+		f.StringVar(&container, "container", "", "")
+		f.StringVar(&l.Repository, "repository", "", "")
+		f.BoolVar(&l.AcceptsRules, "accept-rules", false, "")
+		f.Var((*several)(&l.Keys), "approval-key", "")
+		f.Var((*several)(&l.Submodules), "submodule", "")
+		f.Var((*several)(&l.HostKeys), "host-key", "")
+		f.Var((*several)(&l.Also), "also", "")
+	}
+	if err := f.Parse(args); err != nil || f.NArg() > 0 {
+		return l, "", errors.New(usage)
+	}
+	if !allow {
+		if !jobName.MatchString(l.Name) {
+			return l, "", fmt.Errorf("--name %q: up to 40 small letters, digits and hyphens", l.Name)
+		}
+		return l, "", nil
+	}
+	if !environmentID.MatchString(environment) {
+		return l, "", fmt.Errorf("--environment %q is not the number of an environment in SHISO", environment)
+	}
+	l.Environment, _ = strconv.ParseInt(environment, 10, 64) // at most 16 digits
+	if container != "" {
+		if unit != "" || !helper.ValidContainerName(container) {
+			return l, "", fmt.Errorf("--container %q: the name of one container, without --unit", container)
+		}
+		unit = "container.service" // the other checks are the same
+	}
+	l.Service = "systemd:" + unit
+	for _, list := range []*[]string{&l.Keys, &l.Also, &l.Submodules, &l.HostKeys} {
+		slices.Sort(*list)
+		*list = slices.Compact(*list)
+	}
+	return l, container, l.checkArguments()
+}
+
+// allowDeploy lets this server take the deploys of one environment. It refuses before it asks, and it asks
+// before it changes anything.
+func (s server) allowDeploy(ctx context.Context, args []string, agent string, in io.Reader, out io.Writer) error {
+	l, container, err := deployArguments(args, true)
+	if err != nil {
+		return err
+	}
+	if container != "" {
+		return s.judgeContainer(ctx, container, l.AcceptsRules)
+	}
+	old, err := s.beside(l)
+	if err != nil {
+		return err
+	}
+	services := []List{l}
+	if old != nil {
+		services = append(services, *old) // it may name another service
+	}
+	if err := s.free(ctx, services...); err != nil {
+		return err
+	}
+	shared, err := s.look(ctx, &l)
+	if err != nil {
+		return err
+	}
+	if l.AcceptsRules {
+		switch {
+		case l.Kind == "production":
+			return errors.New("--accept-rules: production always needs a person")
+		case strings.HasPrefix(l.systemd(), "shiso-copy-"):
+			return errors.New("--accept-rules: a staging copy (shiso-copy-) holds real data, so it always needs a person")
+		case len(shared) > 0:
+			return fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(shared, "; "))
+		}
+	}
+	for _, j := range s.installed() {
+		if strings.HasPrefix(j.description, Owner(l.systemd())) {
+			l.Backups = j.folder
+		}
+	}
+	if err := l.check(); err != nil {
+		return err
+	}
+	w, err := s.plan(ctx, l, old, agent)
+	if err != nil {
+		return err
+	}
+	w.print(out, old, shared)
+	if len(w.changed) == 0 && !w.unread {
+		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
+		return nil
+	}
+	if err := confirmed(in, out); err != nil {
+		return err
+	}
+	// The question may have waited for hours, and a deploy may have run since: look at the files again.
+	if err := errors.Join(s.free(ctx, services...), s.onlyOdoo(l)); err != nil {
+		return err
+	}
+	if w, err = s.plan(ctx, l, old, agent); err != nil {
+		return err
+	}
+	return s.make(ctx, w, out)
+}
+
+// beside compares the list with those that are there: one environment has one service and one name here.
+func (s server) beside(l List) (old *List, err error) {
+	lists, err := s.lists()
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range lists {
+		same := other.Name == l.Name
+		switch {
+		case same && other.Environment != l.Environment:
+			return nil, fmt.Errorf("--name %s belongs to environment %d here: take another name, or remove that one first", l.Name, other.Environment)
+		case !same && other.Environment == l.Environment:
+			return nil, fmt.Errorf("--environment %d is allowed here already, as %s", l.Environment, other.unitName())
+		case !same && (other.Service == l.Service || slices.Contains(other.Also, l.systemd())):
+			return nil, fmt.Errorf("--unit %s belongs to environment %d here, as %s", l.systemd(), other.Environment, other.unitName())
+		case same:
+			old = &other
+		}
+	}
+	return old, nil
+}
+
+// free: no run of a job is changing these services now, and none has to repair them first.
+func (s server) free(ctx context.Context, services ...List) error {
+	for _, l := range services {
+		if err := s.idle(ctx, l.unitName()); err != nil {
+			return err
+		}
+		mark := helper.ClosedMark(l.Service)
+		if _, err := os.Lstat(s.at(mark)); !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s is closed (%s): a run of SHISO's is not finished. Start %s.service, which repairs it, and then run this command again", l.systemd(), mark, l.unitName())
+		}
+	}
+	return nil
+}
+
+// onlyOdoo is an error while another service still has the drop-in for this environment. It stays after a
+// `job remove`, because Odoo needs it, and also when the command names another service than before.
+func (s server) onlyOdoo(l List) error {
+	files, _ := filepath.Glob(s.at(unitDir) + "/*.d/shiso.conf")
+	for _, f := range files {
+		path := strings.TrimPrefix(f, s.root)
+		if path == dropInPath(l.systemd()) {
+			continue
+		}
+		text, _, err := s.readSmall(path, 0)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(text), l.folder()+"/") {
+			other := strings.TrimSuffix(filepath.Base(filepath.Dir(path)), ".d")
+			return fmt.Errorf("%s makes %s load the packages of environment %d. Take that file away, run systemctl daemon-reload, restart %s, and then run this command again", path, other, l.Environment, other)
+		}
+	}
+	return nil
+}
+
+type file struct {
+	path, text string
+	mode       os.FileMode
+}
+
+type folder struct {
+	path, uid, gid string
+	mode           uint32
+}
+
+// work is everything one run of the command makes.
+type work struct {
+	list    List
+	folders []folder
+	files   []file
+	changed []string // the paths that are not yet as they will be
+	unread  bool     // systemd has not read the units since they changed
+}
+
+func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
+
+// dropIn is what a job of SHISO's adds to an Odoo service: it does not start while it is closed, and it finds the
+// packages of the release beside its code. Either line can be there without the other.
+func dropIn(unit, python string, closable bool) string {
+	text := "# Made by \"shiso-agent job allow\".\n"
+	if closable {
+		text += "[Unit]\nConditionPathExists=!" + helper.ClosedMark("systemd:"+unit) + "\n"
+	}
+	return text + "[Service]\nEnvironment=PYTHONPATH=" + python + "\n"
+}
+
+// Below a release's code, a module lies at most three levels deep: OCA/server-tools/<module> is one of a submodule.
+// The agent may list these folders and read the manifests, and nothing else of the client's code. The helper matches
+// the real path, so the link that names the running release is of no use here.
+func (l List) readable() []string {
+	code := l.folder() + "/releases/*/code"
+	return []string{code + "/__manifest__.py", code + "/*/__manifest__.py", code + "/*/*/__manifest__.py", code + "/*/*/*/__manifest__.py"}
+}
+
+func (s server) plan(ctx context.Context, l List, old *List, agent string) (work, error) {
+	w := work{list: l}
+	agentUser, err := s.account(ctx, agent)
+	if err != nil {
+		return w, err
+	}
+	unit := l.unitName() + ".service"
+	root, group := strconv.Itoa(s.uid), strconv.Itoa(s.gid)
+	w.folders = []folder{
+		{envDir, root, group, 0o755}, {l.folder(), root, group, 0o755}, {l.stateFolder(), root, group, 0o700},
+		{helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
+		{requestDir, root, group, 0o755}, {RequestFolder(unit), agentUser.uid, group, 0o750},
+	}
+	for _, f := range w.folders {
+		if err := s.parents(f.path); err != nil {
+			return w, err
+		}
+		info, err := os.Lstat(s.at(f.path))
+		if errors.Is(err, os.ErrNotExist) {
+			w.changed = append(w.changed, f.path)
+		} else if err != nil || !info.IsDir() || f.uid == root && !s.rootOnly(f.path) {
+			return w, fmt.Errorf("%s is a link or a file, or somebody other than root can write there", f.path)
+		}
+	}
+	state, err := s.state(l, old)
+	if err != nil {
+		return w, err
+	}
+	conf, err := os.ReadFile(s.at(helper.DefaultConfig))
+	if err != nil {
+		return w, err
+	}
+	allowed, err := listed(string(conf), unit, true, l.readable())
+	if err != nil {
+		return w, err
+	}
+	// The state before the list: a list without its state would be a fault.
+	w.files = []file{
+		{l.stateFolder() + "/state.json", state, 0o600}, {listPath(l.Name), l.text(), 0o644},
+		{dropInPath(l.systemd()), dropIn(l.systemd(), l.python(), true), 0o644}, {unitDir + "/" + unit, l.render(), 0o644},
+		{helper.DefaultConfig, allowed, 0o644},
+	}
+	for _, f := range w.files {
+		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
+			w.changed = append(w.changed, f.path)
+		}
+	}
+	if text, _ := os.ReadFile(s.at(agentDropIn)); string(text) != agentDropInText {
+		w.changed = append(w.changed, agentDropIn)
+	}
+	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
+		w.changed = append(w.changed, wanted(unit))
+	}
+	w.unread, err = s.unread(ctx, unit, l.systemd(), agentUnit)
+	return w, err
+}
+
+// unread: systemd still works with older text of one of these units, because a run of the command was cut off.
+func (s server) unread(ctx context.Context, units ...string) (bool, error) {
+	text, err := s.systemctl(ctx, append([]string{"show", "--property=NeedDaemonReload", "--"}, units...)...)
+	return strings.Contains(text, "NeedDaemonReload=yes"), err
+}
+
+func wanted(unit string) string { return unitDir + "/multi-user.target.wants/" + unit }
+
+// lines are the list as the administrator reads it. A key of a list with several values comes once for each.
+func (l List) lines() (all [][2]string) {
+	add := func(what string, values ...string) {
+		for _, v := range values {
+			all = append(all, [2]string{what, v})
+		}
+	}
+	rules := "no: a person approves each deploy"
+	if l.AcceptsRules {
+		rules = "YES: SHISO deploys here without a person when its rules say so"
+	}
+	add("environment", fmt.Sprintf("%d, %s", l.Environment, l.Kind))
+	add("service", l.systemd())
+	add("also", l.Also...)
+	add("user", l.User)
+	add("settings", l.Conf)
+	add("databases", l.Databases...)
+	add("PostgreSQL", fmt.Sprintf("%s, port %d, as role %s", l.Socket, l.Port, l.Role))
+	if l.Backups != "" {
+		add("backups in", l.Backups)
+	}
+	add("approval key", l.Keys...)
+	add("without a person", rules)
+	add("code from", l.Repository)
+	add("submodule", l.Submodules...)
+	for _, k := range l.HostKeys {
+		host, print, _ := hostKeyOf(k)
+		add("key of "+host, print)
+	}
+	return all
+}
+
+// print is the whole list the first time, and later only what changes.
+func (w work) print(out io.Writer, old *List, shared []string) {
+	line := func(sign string, l [2]string) { fmt.Fprintf(out, "%s%-16s %s\n", sign, l[0], l[1]) }
+	now := w.list.lines()
+	if old == nil {
+		fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders that one of these keys signed, and nothing else:\n\n")
+		for _, l := range now {
+			line("  ", l)
+		}
+		fmt.Fprintf(out, `
+Compare the approval key with the one that SHISO shows, and the keys of the Git hosts with those that the hosts publish.
+This Odoo gets a drop-in, and is not restarted now:
+
+%s
+`, dropIn(w.list.systemd(), w.list.python(), true))
+	} else {
+		was := old.lines()
+		for _, l := range was {
+			if !slices.Contains(now, l) {
+				line("- ", l)
+			}
+		}
+		for _, l := range now {
+			if !slices.Contains(was, l) {
+				line("+ ", l)
+			}
+		}
+	}
+	if len(shared) > 0 {
+		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
+		for _, who := range shared {
+			fmt.Fprintf(out, "  %s\n", plain(who))
+		}
+	}
+	if len(w.changed) > 0 {
+		fmt.Fprintf(out, "\nWritten by this command:\n  %s\n", strings.Join(w.changed, "\n  "))
+	}
+	if w.unread {
+		fmt.Fprintln(out, "\nThe units changed since systemd read them: it reads them again.")
+	}
+	if len(w.changed) > 0 || w.unread {
+		restarted := "the helper"
+		if slices.Contains(w.changed, agentDropIn) {
+			restarted += " and the agent"
+		}
+		fmt.Fprintf(out, "Restarted: %s of SHISO.\n", restarted)
+	}
+}
+
+// make writes everything. A run that is cut off is finished by the next one, which compares every file again.
+func (s server) make(ctx context.Context, w work, out io.Writer) error {
+	unit := w.list.unitName() + ".service"
+	for _, f := range w.folders {
+		if err := s.ownFolder(f.path, f.uid, f.gid, f.mode); err != nil {
+			return err
+		}
+	}
+	for _, f := range w.files {
+		if f.path == helper.DefaultConfig || !slices.Contains(w.changed, f.path) {
+			continue // startable writes it, and takes it back when the helper does not start with it
+		}
+		if err := writeFile(s.at(f.path), f.text, f.mode); err != nil {
+			return err
+		}
+	}
+	if err := s.startable(ctx, unit, w.list.readable()...); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
+		if _, err := s.systemctl(ctx, "enable", "--", unit); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(out, "\nThis server now takes deploys for environment %d. %s uses its new setting from its next start on.\n", w.list.Environment, w.list.systemd())
+	return nil
+}
+
+// removeDeploy takes the permission back. What Odoo needs for its next start stays, and is named.
+func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	l, _, err := deployArguments(args, false)
+	if err != nil {
+		return err
+	}
+	if l, err = s.readList(l.Name); err != nil {
+		return err
+	}
+	if err := s.free(ctx, l); err != nil {
+		return err
+	}
+	unit, closable := l.unitName()+".service", s.closedByOthers(l)
+	fmt.Fprintf(out, `%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go.
+
+These stay, because Odoo needs them for its next start:
+  %s, with the code that runs now
+  %s, the PYTHONPATH line
+  %s, as it is
+Before you take away the first, change addons_path in odoo.conf, take the drop-in away, run systemctl daemon-reload and
+restart %s.
+`, unit, l.systemd(), l.Environment, l.folder(), dropInPath(l.systemd()), l.Conf, l.systemd())
+	if err := confirmed(in, out); err != nil {
+		return err
+	}
+	if err := s.free(ctx, l); err != nil { // the question may have waited for hours
+		return err
+	}
+	// Any of this may be gone already, when an earlier try was cut off.
+	if _, err := os.Lstat(s.at(unitDir + "/" + unit)); err == nil {
+		if _, err := s.systemctl(ctx, "disable", "--", unit); err != nil {
+			return err
+		}
+	}
+	if err := errors.Join(writeFile(s.at(dropInPath(l.systemd())), dropIn(l.systemd(), l.python(), closable), 0o644),
+		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
+		return err
+	}
+	if err := s.listUnit(ctx, unit, false); err != nil {
+		return err
+	}
+	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
+}
+
+func gone(err error) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// closedByOthers: the list of another kind of job names the same service, so the line that keeps it closed stays.
+func (s server) closedByOthers(l List) bool {
+	files, _ := filepath.Glob(s.at(listDir) + "/*.json")
+	for _, f := range files {
+		text, _ := os.ReadFile(f)
+		if !strings.HasPrefix(filepath.Base(f), "deploy-") && strings.Contains(string(text), strconv.Quote(l.Service)) {
+			return true
+		}
+	}
+	return false
+}
+
+// RunDeploy is `job run deploy`: the body of a deploy unit.
+func RunDeploy(args []string, out io.Writer) int { return here.runDeploy(args, out) }
+
+// runDeploy reads its list as every run will, and there is nothing yet that it could be asked for: it changes
+// nothing.
+func (s server) runDeploy(args []string, out io.Writer) int {
+	w := bufio.NewWriter(out)
+	defer w.Flush()
+	l, _, err := deployArguments(args, false)
+	if err == nil {
+		_, err = s.readList(l.Name)
+	}
+	if err != nil {
+		fmt.Fprintln(w, `{"v":1,"event":"failed","error":"bad_list"}`)
+		return 1
+	}
+	fmt.Fprintln(w, `{"v":1,"event":"done"}`)
+	return 0
+}
+
+func (l List) render() string {
+	var b strings.Builder
+	unit := l.unitName()
+	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit)}); err != nil {
+		panic(err) // the template and the fields are both compiled in
+	}
+	return b.String()
+}
+
+// It is the one unit of a job that starts with the server: a run that a power cut ended is repaired by the next
+// start. It has only After=, so nothing of its own ever stops or starts another unit.
+// shortcut: two minutes and no rights are enough to read the list; the run itself will need more of both.
+var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
+[Unit]
+Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
+After=postgresql.service docker.service
+
+[Service]
+Type=exec
+User=root
+ExecStart=/usr/local/bin/shiso-agent job run deploy --name {{.L.Name}}
+RuntimeMaxSec=2min
+TimeoutStopSec=60
+KillMode=control-group
+UMask=0077
+
+ProtectSystem=strict
+ReadWritePaths={{.Folder}} {{.State}}
+ReadOnlyPaths={{.Request}}
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
+`))

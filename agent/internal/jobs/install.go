@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -28,8 +30,11 @@ import (
 
 const (
 	usage = `usage: shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
+       shiso-agent job allow deploy --name N --environment ID --kind production|staging|development --unit U.service
+             --approval-key KEY [--approval-key KEY] --repository ADDRESS [--submodule ADDRESS]...
+             [--host-key "HOST TYPE KEY"]... [--also OTHER.service]... [--accept-rules]
        shiso-agent job list
-       shiso-agent job remove backup --name N`
+       shiso-agent job remove backup|deploy --name N`
 
 	agentUnit  = "shiso-agent.service"
 	helperUnit = "shiso-agent-helper.service"
@@ -46,8 +51,11 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	if len(args) == 1 && args[0] == "list" {
 		return list(out)
 	}
-	if len(args) < 2 || args[1] != "backup" || args[0] != "allow" && args[0] != "remove" {
+	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" {
 		return errors.New(usage)
+	}
+	if args[1] == "deploy" {
+		return deployCommand(ctx, args[0], args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -66,25 +74,39 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	if !jobName.MatchString(u.Name) {
 		return fmt.Errorf("--name %q: up to 40 small letters, digits and hyphens", u.Name)
 	}
-	if os.Geteuid() != 0 {
-		return errors.New("run this as root")
-	}
-	syscall.Umask(0o022)
-	conf, err := helper.LoadConfig(helper.DefaultConfig)
+	conf, err := ready(ctx, u.unit())
 	if err != nil {
 		return err
-	}
-	if _, err := os.Stat(unitDir + "/" + helperUnit); err != nil {
-		return errors.New("the root helper is not installed on this server, and SHISO starts jobs through it")
-	}
-	if state := show(ctx, u.unit()+".service")["ActiveState"]; state != "" && state != "inactive" && state != "failed" {
-		return fmt.Errorf("%s is running: wait until it has ended", u.unit())
 	}
 	if args[0] == "remove" {
 		return remove(ctx, u, in, out)
 	}
 	if err := allow(ctx, u, environment, conf.AgentUser, in, out); err != nil {
 		return errors.New(plain(err.Error()))
+	}
+	return nil
+}
+
+// ready: root asks, the helper is there, and the job does not run now.
+func ready(ctx context.Context, unit string) (helper.Config, error) {
+	if os.Geteuid() != 0 {
+		return helper.Config{}, errors.New("run this as root")
+	}
+	syscall.Umask(0o022)
+	conf, err := helper.LoadConfig(helper.DefaultConfig)
+	if err != nil {
+		return conf, err
+	}
+	if _, err := os.Stat(unitDir + "/" + helperUnit); err != nil {
+		return conf, errors.New("the root helper is not installed on this server, and SHISO starts jobs through it")
+	}
+	return conf, here.idle(ctx, unit)
+}
+
+func (s server) idle(ctx context.Context, unit string) error {
+	text, _ := s.systemctl(ctx, "show", "--property=ActiveState", "--", unit+".service")
+	if state := strings.TrimPrefix(strings.TrimSpace(text), "ActiveState="); state != "" && state != "inactive" && state != "failed" {
+		return fmt.Errorf("%s is running: wait until it has ended", unit)
 	}
 	return nil
 }
@@ -101,22 +123,65 @@ func plain(s string) string {
 }
 
 // systemctl runs with a fixed environment and returns what it printed.
-func systemctl(ctx context.Context, args ...string) (string, error) {
-	return run(ctx, "systemctl", args...)
+func (s server) systemctl(ctx context.Context, args ...string) (string, error) {
+	return s.run(ctx, 0, "systemctl", args...)
 }
 
-func run(ctx context.Context, name string, args ...string) (string, error) {
+// run starts a program as root, or as another user of the server: then in a session of its own, so that
+// nothing of root's terminal or folder is in its reach, and not for longer than a moment.
+func run(ctx context.Context, uid int, name string, args ...string) (string, error) {
+	if uid != 0 {
+		short, stop := context.WithTimeout(ctx, 20*time.Second)
+		defer stop()
+		ctx = short
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
+	if uid != 0 {
+		who, err := user.LookupId(strconv.Itoa(uid))
+		if err != nil {
+			return "", err
+		}
+		gid, err := strconv.Atoi(who.Gid)
+		if err != nil {
+			return "", err
+		}
+		cmd.Dir, cmd.WaitDelay = "/", time.Second
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
+	}
 	b, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(b)))
+		said := strings.TrimSpace(string(b))
+		return "", failedRun{fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, said), cmp.Or(said, err.Error())}
 	}
 	return string(b), nil
 }
 
+// failedRun is the error of run, with what the program itself said.
+type failedRun struct {
+	error
+	said string
+}
+
+func (f failedRun) Unwrap() error { return f.error }
+
+var passwords = regexp.MustCompile(`(?i)(password\s*[=:]\s*|://[^\s:/@]*:)[^\s@]+`)
+
+// reason is what the program said, in one line of at most 300 letters and without a password.
+func reason(err error) string {
+	text := err.Error()
+	if f, ok := errors.AsType[failedRun](err); ok {
+		text = f.said
+	}
+	text = strings.Join(strings.Fields(plain(passwords.ReplaceAllString(text, "$1***"))), " ")
+	if letters := []rune(text); len(letters) > 300 {
+		text = string(letters[:300]) + "..."
+	}
+	return text
+}
+
 func show(ctx context.Context, unit string) map[string]string {
-	text, _ := systemctl(ctx, "show", "--property=Id,LoadState,ActiveState,MainPID,User", "--", unit)
+	text, _ := here.systemctl(ctx, "show", "--property=Id,LoadState,ActiveState,MainPID,User", "--", unit)
 	m := map[string]string{}
 	for _, line := range strings.Split(text, "\n") {
 		if k, v, ok := strings.Cut(line, "="); ok {
@@ -148,7 +213,7 @@ func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
 	if props["MainPID"] == "" || props["MainPID"] == "0" {
 		return nil, fmt.Errorf("%s is not running: start it, its settings are read from the running service", u.Service)
 	}
-	raw, err := os.ReadFile("/proc/" + props["MainPID"] + "/cmdline")
+	raw, _, err := here.readSmall("/proc/"+props["MainPID"]+"/cmdline", 0)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +221,7 @@ func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
 	if u.Conf = configPath(argv); u.Conf == "" {
 		return nil, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", u.Service)
 	}
-	conf, err := os.ReadFile(u.Conf)
+	conf, _, err := here.readSmall(u.Conf, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -238,13 +303,15 @@ func reaches(who *user.User, path string) error {
 }
 
 // rootOnly: a real folder in which only root can create, rename or replace anything.
-func rootOnly(path string) bool {
-	info, err := os.Lstat(path)
+func rootOnly(path string) bool { return here.rootOnly(path) }
+
+func (s server) rootOnly(path string) bool {
+	info, err := os.Lstat(s.at(path))
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0o022 != 0 {
 		return false
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
-	return ok && st.Uid == 0
+	return ok && int(st.Uid) == s.uid
 }
 
 // filesRoot is the deepest folder on the way to path of which only root can change what it is.
@@ -272,18 +339,18 @@ func checkFolder(u backupUnit, uid, gid string) error {
 	if inside(u.Folder, store) || inside(store, u.Folder) {
 		return errors.New("--folder must be outside Odoo's filestore")
 	}
-	for _, other := range installed() {
-		if other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
+	for _, own := range []string{"/opt/shiso", stateDir, requestDir, listDir, helper.ClosedDir} {
+		if inside(u.Folder, own) {
+			return fmt.Errorf("--folder must be outside %s, which is SHISO's own", own)
+		}
+	}
+	for _, other := range here.installed() {
+		if deploy := strings.HasPrefix(other.unit, "shiso-job-deploy-"); !deploy && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
 			return fmt.Errorf("--folder is used by %s", other.unit)
 		}
 	}
-	for at := filepath.Dir(u.Folder); ; at = filepath.Dir(at) {
-		if _, err := os.Lstat(at); err == nil && !rootOnly(at) {
-			return fmt.Errorf("--folder: %s is a link, or somebody other than root can write there", at)
-		}
-		if at == "/" {
-			break
-		}
+	if err := here.parents(u.Folder); err != nil {
+		return fmt.Errorf("--folder: %w", err)
 	}
 	info, err := os.Lstat(u.Folder)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -306,15 +373,28 @@ func checkFolder(u backupUnit, uid, gid string) error {
 	return nil
 }
 
+// parents: every folder above path that is there already belongs to root alone.
+func (s server) parents(path string) error {
+	for at := filepath.Dir(path); ; at = filepath.Dir(at) {
+		if _, err := os.Lstat(s.at(at)); err == nil && !s.rootOnly(at) {
+			return fmt.Errorf("%s is a link, or somebody other than root can write there", at)
+		}
+		if at == "/" {
+			return nil
+		}
+	}
+}
+
 // ownFolder makes a folder, or takes one that is there, and gives it an owner. Its parents are root's.
 // The owner and mode are set on the opened folder, so never on what a link points at.
-func ownFolder(path string, uid, gid string, mode uint32) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+func (s server) ownFolder(path string, uid, gid string, mode uint32) error {
+	if err := os.MkdirAll(filepath.Dir(s.at(path)), 0o755); err != nil {
 		return err
 	}
-	if !rootOnly(filepath.Dir(path)) {
+	if !s.rootOnly(filepath.Dir(path)) {
 		return fmt.Errorf("%s: somebody other than root can write there", filepath.Dir(path))
 	}
+	path = s.at(path)
 	if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
@@ -371,7 +451,7 @@ func allow(ctx context.Context, u backupUnit, environment, agent string, in io.R
 	if g, err := user.LookupGroup(transfer); err == nil {
 		gid = g.Gid
 		// name:password:number:members. A member could read and delete the backups.
-		line, err := run(ctx, "getent", "group", transfer)
+		line, err := run(ctx, 0, "getent", "group", transfer)
 		if err != nil {
 			return err
 		}
@@ -415,7 +495,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	}
 
 	if _, err := user.Lookup(transfer); err != nil {
-		if _, err := run(ctx, "useradd", "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", transfer); err != nil {
+		if _, err := run(ctx, 0, "useradd", "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", transfer); err != nil {
 			return err
 		}
 	}
@@ -423,79 +503,109 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	if err != nil {
 		return err
 	}
-	if err := ownFolder(u.Folder, who.Uid, group.Gid, 0o2770); err != nil {
+	if err := here.ownFolder(u.Folder, who.Uid, group.Gid, 0o2770); err != nil {
 		return err
 	}
-	if err := ownFolder(requestDir, "0", "0", 0o755); err != nil {
+	if err := here.ownFolder(requestDir, "0", "0", 0o755); err != nil {
 		return err
 	}
-	if err := ownFolder(RequestFolder(unit), agentUser.Uid, who.Gid, 0o750); err != nil {
+	if err := here.ownFolder(RequestFolder(unit), agentUser.Uid, who.Gid, 0o750); err != nil {
 		return err
 	}
 	if err := replaceFile(filepath.Join(unitDir, unit), text); err != nil {
 		return err
 	}
-	old, _ := os.ReadFile(agentDropIn)
-	if string(old) != agentDropInText {
-		if err := errors.Join(os.MkdirAll(filepath.Dir(agentDropIn), 0o755), replaceFile(agentDropIn, agentDropInText)); err != nil {
-			return err
-		}
-	}
-	if err := listUnit(ctx, unit, true); err != nil {
+	if err := here.startable(ctx, unit); err != nil {
 		return err
-	}
-	if string(old) != agentDropInText {
-		if _, err := systemctl(ctx, "try-restart", agentUnit); err != nil {
-			return err
-		}
 	}
 	fmt.Fprintf(out, "\nSHISO can now start %s.\n", unit)
 	return nil
 }
 
-// listUnit puts the unit on the helper's two lists or takes it off, and restarts the helper. When the
-// helper does not come back, it gets its old lists again.
-func listUnit(ctx context.Context, unit string, allow bool) error {
-	before, err := os.ReadFile(helper.DefaultConfig)
+// startable lets the agent write requests for the unit, and the helper start it.
+func (s server) startable(ctx context.Context, unit string, readable ...string) error {
+	old, _ := os.ReadFile(s.at(agentDropIn))
+	restart, err := s.unread(ctx, agentUnit)
 	if err != nil {
 		return err
 	}
-	after, err := helper.EditUnits(string(before), unit, allow)
-	if err != nil {
-		return fmt.Errorf("%s: %w", helper.DefaultConfig, err)
-	}
-	if after != string(before) {
-		if err := replaceFile(helper.DefaultConfig, after); err != nil {
+	if string(old) != agentDropInText {
+		restart = true
+		if err := errors.Join(os.MkdirAll(filepath.Dir(s.at(agentDropIn)), 0o755), replaceFile(s.at(agentDropIn), agentDropInText)); err != nil {
 			return err
 		}
 	}
-	if _, err := systemctl(ctx, "daemon-reload"); err != nil {
+	if err := s.listUnit(ctx, unit, true, readable...); err != nil {
 		return err
 	}
-	if err := restartHelper(ctx); err != nil {
-		return errors.Join(err, replaceFile(helper.DefaultConfig, string(before)), restartHelper(ctx))
+	if restart {
+		if _, err := s.systemctl(ctx, "try-restart", agentUnit); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func restartHelper(ctx context.Context) error {
-	if _, err := systemctl(ctx, "restart", helperUnit); err != nil {
+// listUnit puts the unit on the helper's two lists or takes it off, adds the patterns that it may read from now
+// on, and restarts the helper. When the helper does not come back, it gets its old lists again.
+func (s server) listUnit(ctx context.Context, unit string, allow bool, readable ...string) error {
+	conf := s.at(helper.DefaultConfig)
+	before, err := os.ReadFile(conf)
+	if err != nil {
 		return err
 	}
-	time.Sleep(time.Second) // a helper that refuses its configuration ends at once
-	_, err := systemctl(ctx, "is-active", helperUnit)
+	after, err := listed(string(before), unit, allow, readable)
+	if err != nil {
+		return err
+	}
+	if after != string(before) {
+		if err := replaceFile(conf, after); err != nil {
+			return err
+		}
+	}
+	if _, err := s.systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	if err := s.restartHelper(ctx); err != nil {
+		return errors.Join(err, replaceFile(conf, string(before)), s.restartHelper(ctx))
+	}
+	return nil
+}
+
+// listed is the text of helper.toml with the unit and the patterns, or without the unit.
+func listed(text, unit string, allow bool, readable []string) (string, error) {
+	text, err := helper.EditUnits(text, unit, allow)
+	for _, pattern := range readable {
+		if err == nil {
+			text, err = helper.AllowPath(text, pattern)
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", helper.DefaultConfig, err)
+	}
+	return text, nil
+}
+
+func (s server) restartHelper(ctx context.Context) error {
+	if _, err := s.systemctl(ctx, "restart", helperUnit); err != nil {
+		return err
+	}
+	time.Sleep(s.settle) // a helper that refuses its configuration ends at once
+	_, err := s.systemctl(ctx, "is-active", helperUnit)
 	return err
 }
 
 // replaceFile writes a file of root's in a folder of root's, whole or not at all.
-func replaceFile(path, text string) error {
+func replaceFile(path, text string) error { return writeFile(path, text, 0o644) }
+
+func writeFile(path, text string, mode fs.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
 	_, err = f.WriteString(text)
-	if err := errors.Join(err, f.Chmod(0o644), f.Sync(), f.Close()); err != nil {
+	if err := errors.Join(err, f.Chmod(mode), f.Sync(), f.Close()); err != nil {
 		return err
 	}
 	return os.Rename(f.Name(), path)
@@ -508,8 +618,8 @@ var (
 	folderLine      = regexp.MustCompile(`(?m)^BindPaths=(.*):/run/shiso-job/folder$`)
 )
 
-func installed() (jobs []installedJob) {
-	files, _ := filepath.Glob(unitDir + "/shiso-job-*.service")
+func (s server) installed() (jobs []installedJob) {
+	files, _ := filepath.Glob(s.at(unitDir) + "/shiso-job-*.service")
 	for _, f := range files {
 		b, _ := os.ReadFile(f)
 		j := installedJob{unit: strings.TrimSuffix(filepath.Base(f), ".service")}
@@ -525,8 +635,12 @@ func installed() (jobs []installedJob) {
 }
 
 func list(out io.Writer) error {
-	for _, j := range installed() {
-		fmt.Fprintf(out, "%s  %s, in %s\n", j.unit, j.description, j.folder)
+	for _, j := range here.installed() {
+		in := ""
+		if j.folder != "" {
+			in = ", in " + j.folder
+		}
+		fmt.Fprintf(out, "%s  %s%s\n", j.unit, j.description, in)
 	}
 	return nil
 }
@@ -536,7 +650,7 @@ func list(out io.Writer) error {
 func remove(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) error {
 	unit := u.unit() + ".service"
 	var found *installedJob
-	for _, j := range installed() {
+	for _, j := range here.installed() {
 		if j.unit == u.unit() {
 			found = &j
 		}
@@ -551,5 +665,5 @@ func remove(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) erro
 	if err := errors.Join(os.Remove(filepath.Join(unitDir, unit)), os.RemoveAll(RequestFolder(unit))); err != nil {
 		return err
 	}
-	return listUnit(ctx, unit, false)
+	return here.listUnit(ctx, unit, false)
 }

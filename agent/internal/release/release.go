@@ -107,18 +107,27 @@ func ParseKeys(text string) ([]ed25519.PublicKey, error) {
 	return keys, nil
 }
 
-// ParseKey accepts exactly 32 bytes of standard Base64. Anything else is ErrNoKey, and so is the
-// all-zero key (a low-order point, for which signatures can be forged).
+// weakKeys are the points of low order in every spelling that crypto/ed25519 reads, without the top bit of the
+// last byte. For such a key anybody can make signatures without a private one.
+var weakKeys = []string{
+	"0000000000000000000000000000000000000000000000000000000000000000",
+	"0100000000000000000000000000000000000000000000000000000000000000",
+	"26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+	"c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+	"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+	"edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+	"eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+}
+
+// ParseKey accepts exactly 32 bytes of standard Base64. Anything else is ErrNoKey, and so is a weak key.
 func ParseKey(text string) (ed25519.PublicKey, error) {
 	raw, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(text))
 	if err != nil || len(raw) != ed25519.PublicKeySize {
 		return nil, ErrNoKey
 	}
-	zero := true
-	for _, b := range raw {
-		zero = zero && b == 0
-	}
-	if zero {
+	point := slices.Clone(raw)
+	point[31] &= 0x7f
+	if slices.Contains(weakKeys, hex.EncodeToString(point)) {
 		return nil, ErrNoKey
 	}
 	return ed25519.PublicKey(raw), nil

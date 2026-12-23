@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -224,10 +225,20 @@ func exactList(key, value string) ([]string, error) {
 // EditUnits puts a unit into allow_units and allow_log_units of helper.toml's text, or takes it out, and
 // leaves everything else as it is. It answers an error for a text the helper would not start with.
 func EditUnits(text, unit string, allow bool) (string, error) {
+	return edit(text, []string{"allow_units", "allow_log_units"}, nil, unit, allow)
+}
+
+// AllowPath adds a pattern to allow_paths in helper.toml's text. Without that key the defaults count, and
+// writing the key ends that: they are written with it.
+func AllowPath(text, pattern string) (string, error) {
+	return edit(text, []string{"allow_paths"}, DefaultAllowPaths, pattern, true)
+}
+
+func edit(text string, keys, defaults []string, item string, allow bool) (string, error) {
 	if _, err := ParseConfig(text); err != nil {
 		return "", err
 	}
-	for _, key := range []string{"allow_units", "allow_log_units"} {
+	for _, key := range keys {
 		lines, found := strings.Split(text, "\n"), false
 		for i, line := range lines {
 			m := lineRe.FindStringSubmatchIndex(line)
@@ -237,27 +248,27 @@ func EditUnits(text, unit string, allow bool) (string, error) {
 			found = true
 			var items []string
 			for _, it := range itemRe.FindAllStringSubmatch(line[m[4]:m[5]], -1) {
-				if it[1] != unit {
+				if it[1] != item {
 					items = append(items, it[1])
 				}
 			}
-			if listed := strings.Contains(line[m[4]:m[5]], strconv.Quote(unit)); listed != allow {
+			if listed := strings.Contains(line[m[4]:m[5]], strconv.Quote(item)); listed != allow {
 				if allow {
-					items = append(items, unit)
+					items = append(items, item)
 				}
-				lines[i] = line[:m[4]] + unitArray(items) + line[m[5]:]
+				lines[i] = line[:m[4]] + stringArray(items) + line[m[5]:]
 			}
 		}
 		text = strings.Join(lines, "\n")
 		if !found && allow {
-			text = strings.TrimRight(text, "\n") + "\n" + key + " = " + unitArray([]string{unit}) + "\n"
+			text = strings.TrimLeft(strings.TrimRight(text, "\n")+"\n", "\n") + key + " = " + stringArray(append(slices.Clone(defaults), item)) + "\n"
 		}
 	}
 	_, err := ParseConfig(text)
 	return text, err
 }
 
-func unitArray(items []string) string {
+func stringArray(items []string) string {
 	quoted := make([]string, len(items))
 	for i, it := range items {
 		quoted[i] = strconv.Quote(it)

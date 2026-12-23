@@ -52,10 +52,11 @@ func TestValuesOfTheUnitAreChecked(t *testing.T) {
 }
 
 // Every unit SHISO's agent can make: one form, a kind without a hyphen (or two jobs could share a name),
-// and never a section that starts it by itself.
+// and never a section that starts it by itself, but for the deploy: it repairs what a power cut left.
 func TestTheUnitsOfEveryTemplate(t *testing.T) {
 	name := regexp.MustCompile(`^shiso-(job-(` + strings.Join(kinds, "|") + `)-[a-z0-9][a-z0-9-]*|copy-[a-z0-9-]+)$`)
-	texts := map[string]string{good().unit(): good().render()}
+	deploy := List{Name: "acme-prod", Environment: 41, Service: "systemd:odoo-17.service"}
+	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render()}
 	if len(texts) != len(kinds) {
 		t.Fatalf("%d kinds, %d templates tested", len(kinds), len(texts))
 	}
@@ -63,7 +64,7 @@ func TestTheUnitsOfEveryTemplate(t *testing.T) {
 		if !name.MatchString(unit) || !helper.IsJobUnit(unit) {
 			t.Errorf("unit name %s", unit)
 		}
-		if strings.Contains(text, "[Install]") || strings.Contains(text, "{{") || strings.Contains(text, "<no value>") {
+		if strings.Contains(text, "[Install]") != (unit == deploy.unitName()) || strings.Contains(text, "{{") || strings.Contains(text, "<no value>") {
 			t.Errorf("%s:\n%s", unit, text)
 		}
 	}

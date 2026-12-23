@@ -13,7 +13,15 @@ Whoever had the server also had every key in `.env`. With those he can read ever
 3. Encrypt everything again: `manage.py rotate_secret_keys`. Then take the old keys out of `.env` and check with `manage.py rotate_secret_keys --check`.
 4. Make a new key for signing orders: `manage.py replace_signing_key`. It prints the new public key and leaves two lines in the audit log, one for the key and one for the stored secret.
 5. Start SHISO so that only you reach it, for example behind a firewall rule for your own address, and look at the people: remove administrators, service accounts, API tokens, open invitations and grants that you do not know, give the other administrators new passwords, and set up two-step sign-in again for every person (the secrets of their phone apps were readable too). Read the audit log since the takeover. Revoke the agent of each server that you do not trust ([agent-install.md](../agent-install.md#revoke)). Then open SHISO for everybody.
-6. Give the new key to every server that takes signed orders from SHISO: run `shiso-agent job allow` there again, as root, with the new key.
+6. Give the new key to every server that takes signed orders from SHISO. On such a server, `sudo shiso-agent job list` names each deploy job. For each one, run the command of the first time again, with the new key in place of the old one and every other option as before:
+
+   ```sh
+   sudo shiso-agent job allow deploy --name acme-prod --environment 41 --kind production \
+     --unit odoo-17.service --repository git@git.example.com:acme/odoo.git \
+     --approval-key '<the new public key of step 4>'
+   ```
+
+   If you no longer have that command, its values are in `/etc/shiso-agent/jobs/deploy-<name>.json`; repeat `--submodule`, `--host-key`, `--also` and `--accept-rules` too, if they were used. The command prints only what changes, and that must be the two lines `approval key`: the old one with `-`, the new one with `+`. Answer `yes` only then.
 
    > Warning: until you have done this, a server with the old key still accepts orders signed with it, and refuses those of SHISO.
 

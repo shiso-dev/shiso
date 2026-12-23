@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance: the backup job under its real unit, installed by `shiso-agent job allow`, on a throwaway
+# Acceptance: the backup job under its real unit, and the deploy job's set-up, installed by `shiso-agent job allow`, on a throwaway
 # server with systemd and PostgreSQL. The agent's and the helper's units are those of install.sh.
 #
 #   bash scripts/acceptance/backup_unit.sh debian|ubuntu
@@ -7,7 +7,7 @@
 # debian: Odoo's default data folder, below the home of its user. ubuntu: a filestore on another disk,
 # through a link. Needs Docker, and Go on the PATH (or BACKUP_UNIT_BIN, a folder with shiso-agent,
 # shiso-agent-helper and host.test). With old-helper in that folder, an older helper is started on the
-# list that the command wrote. The container is privileged, which systemd needs, and is removed at the end.
+# list that the command wrote. BACKUP_UNIT_RUN names the tests to run. The container is privileged, which systemd needs, and is removed at the end.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -94,4 +94,4 @@ rm -f /run/docker.sock
 systemd-run -q --unit=listen-tcp socat TCP-LISTEN:8099,fork,reuseaddr /dev/null
 systemd-run -q --unit=listen-docker socat UNIX-LISTEN:/run/docker.sock,mode=666,fork /dev/null
 SETUP
-docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run '^TestHost' -test.timeout 9m
+docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run "${BACKUP_UNIT_RUN:-^Test(Host|Server)[0-9]}" -test.timeout 12m

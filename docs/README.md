@@ -16,6 +16,7 @@ Pages on `development` describe the next version. Yours is at the tag of your re
 
 You run the server that SHISO is on.
 
+- [Let SHISO deploy to an Odoo](admin/allow-deploys.md): the command for the administrator of its server, and what it refuses.
 - [After somebody took over SHISO](admin/after-a-takeover.md): new keys and a check of all accounts, in the right order.
 
 ## Add-on maker
