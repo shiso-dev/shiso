@@ -124,7 +124,7 @@ jobs:
       # The A5 tests build the agent and run it against the platform (platform/fleet/tests/a5_harness.py).
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.3" # matches THIRD_PARTY.md / the dev container
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
           cache: true
           cache-dependency-path: agent/go.sum
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -232,7 +232,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      GO_VERSION: "1.27.3" # matches THIRD_PARTY.md / the dev container
+      GO_VERSION: "1.27.5" # matches THIRD_PARTY.md / the dev container
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -257,10 +257,9 @@ jobs:
       # Go modules against the same allowlist as the Python gate; system python3 is enough.
       - run: python3 scripts/check_go_licenses.py --selftest
       - run: python3 scripts/check_go_licenses.py
-      - name: Known flaws in Go dependencies (report only)
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - name: Known flaws in Go and its modules
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
         working-directory: agent
-        continue-on-error: true
 
   # Release (A7, decisions 0033, 0034 and 0157; audit F06): on a version tag only, after every check above
   # passed (`ci-passed`), in three jobs so that no job both runs the repository's code and holds a power:
@@ -289,7 +288,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.3" # matches THIRD_PARTY.md / the dev container
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
           cache: false
       - name: Export .env.example (fake values) to the job environment
         run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"

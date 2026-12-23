@@ -14,7 +14,7 @@ are pulled at build/run time.
 | BusyBox (`busybox` image) | 1.37 | GPL-2.0-only | https://busybox.net/ | Test container started inside the sidecar (A6 acceptance); pulled at run time, not distributed |
 | Python (`python` image, slim-bookworm) | 3.12.15 | PSF License 2.0 | https://www.python.org/ | Dev container base image and platform runtime |
 | Debian GNU/Linux (bookworm, inside Python image) | 12 | Various (mostly GPL/LGPL/MIT/BSD) | https://www.debian.org/ | Dev container OS |
-| Go | 1.27.3 | BSD-3-Clause | https://go.dev/ | Agent toolchain (dev container) |
+| Go | 1.27.5 | BSD-3-Clause | https://go.dev/ | Agent toolchain (dev container) |
 | Node.js | 24.22.0 (LTS "Krypton") | MIT (with bundled third-party licenses) | https://nodejs.org/ | Web client toolchain (dev container) |
 | uv | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Python dependency management |
 | Django | 5.2.18 | BSD-3-Clause | https://www.djangoproject.com/ | Platform web framework (runtime) |
@@ -45,7 +45,7 @@ are pulled at build/run time.
 | Temporal CLI (`temporal server start-dev`, v1.9.1, bundles server 1.32.0) | 1.9.1 | MIT | https://github.com/temporalio/cli | CI only: Temporal dev server for the integration tests |
 | gitleaks | 8.30.1 | MIT | https://github.com/gitleaks/gitleaks | CI only: secret scan over the full git history |
 | actions/checkout, astral-sh/setup-uv (GitHub Actions) | 7.0.1, 10.3.0 | MIT | https://github.com/actions/checkout and https://github.com/astral-sh/setup-uv | CI only: pinned by commit SHA in `.github/workflows/ci.yml` |
-| actions/setup-go (GitHub Action) | 7.0.0 | MIT | https://github.com/actions/setup-go | CI only: installs Go 1.27.3 for the `agent` job; pinned by commit SHA in `.github/workflows/ci.yml` |
+| actions/setup-go (GitHub Action) | 7.0.0 | MIT | https://github.com/actions/setup-go | CI only: installs Go 1.27.5 for the `agent` job; pinned by commit SHA in `.github/workflows/ci.yml` |
 | go.etcd.io/bbolt | v1.5.0 | MIT | https://github.com/etcd-io/bbolt | The agent's task journal (A5, decision 0020); statically linked, no cgo |
 | github.com/shirou/gopsutil/v4 | v4.26.9 | BSD-3-Clause | https://github.com/shirou/gopsutil | `host.facts` observation: OS release, kernel, CPU, memory, disks (A5); statically linked, no cgo |
 | github.com/tklauser/go-sysconf | v0.4.0 | BSD-3-Clause | https://github.com/tklauser/go-sysconf | Compiled into the agent by gopsutil on Linux |

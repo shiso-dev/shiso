@@ -4,6 +4,7 @@ environment and the only secret) and publish (write access, attestation). It che
 pyproject.toml and publishes a GitHub Release with a build attestation. CI never runs on every
 push."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -93,3 +94,20 @@ def test_dependencies_are_updated_weekly_and_scanned_in_ci():
     text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     for scanner in ("pip-audit", "npm audit", "govulncheck"):
         assert scanner in text
+
+
+def test_the_go_scan_can_fail_the_job():
+    scans = [s for s in WORKFLOW["jobs"]["agent"]["steps"] if "govulncheck" in s.get("run", "")]
+    assert len(scans) == 1
+    assert "continue-on-error" not in scans[0]
+
+
+def test_every_place_names_the_same_go_version():
+    text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    in_ci = re.findall(r'(?:go-version|GO_VERSION): "([^"]+)"', text)
+    dockerfile = (REPO / ".devcontainer" / "Dockerfile").read_text()
+    in_image = re.findall(r"^ARG GO_VERSION=(.+)$", dockerfile, re.MULTILINE)
+    third_party = (REPO / "THIRD_PARTY.md").read_text(encoding="utf-8")
+    in_table = re.findall(r"^\| Go \| ([^ ]+) \|", third_party, re.MULTILINE)
+    assert in_ci and in_image and in_table
+    assert len({*in_ci, *in_image, *in_table}) == 1
