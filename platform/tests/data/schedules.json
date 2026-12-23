@@ -1,0 +1,281 @@
+[
+ {
+  "id": "<queue>:shiso-prune-idempotency-keys",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_idempotency_keys",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 3600.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-prune-sessions",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_sessions",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-prune-expired-rows",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_expired_rows",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-prune-server-errors",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_server_errors",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-prune-audit-events",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_audit_events",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "base"
+ },
+ {
+  "id": "<queue>:shiso-lease-sweep",
+  "workflow": "LeaseSweepWorkflow",
+  "args": [],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 120.0,
+  "overlap": "SKIP",
+  "timeout": 300.0,
+  "enabled_by": "SHISO_LEASE_SWEEP_SCHEDULE",
+  "module": "fleet"
+ },
+ {
+  "id": "<queue>:shiso-prune-agent-nonces",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_agent_nonces",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 300.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "fleet"
+ },
+ {
+  "id": "<queue>:shiso-prune-operations",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_operations",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "fleet"
+ },
+ {
+  "id": "<queue>:shiso-prune-task-outputs",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_task_outputs",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "fleet"
+ },
+ {
+  "id": "<queue>:shiso-discovery-rescan",
+  "workflow": "RescanWorkflow",
+  "args": [],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 120.0,
+  "overlap": "SKIP",
+  "timeout": 300.0,
+  "enabled_by": "SHISO_DISCOVERY_SCHEDULE",
+  "module": "discovery"
+ },
+ {
+  "id": "<queue>:shiso-prune-rescans",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_rescans",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "discovery"
+ },
+ {
+  "id": "<queue>:shiso-prune-drift-proposals",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "prune_drift_proposals",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "discovery"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-partitions",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_partitions",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 3600.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-database-size",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_database_size",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 3600.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-evaluate",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_evaluate",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-prune-incidents",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_prune_incidents",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-send-due",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_send_due",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-heartbeat",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_heartbeat",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 300.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "monitoring"
+ },
+ {
+  "id": "<queue>:shiso-monitoring-prune-deliveries",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "monitoring_prune_deliveries",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "monitoring"
+ }
+]

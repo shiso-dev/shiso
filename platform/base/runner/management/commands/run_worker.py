@@ -10,13 +10,13 @@ from django.db import connections
 
 class Command(BaseCommand):
     help = (
-        "Run the Temporal worker for operation workflows until SIGTERM. Ends with os._exit: "
+        "Run the main Temporal worker (workflows, plain jobs) until SIGTERM. Ends with os._exit: "
         "temporalio's native runtime can SIGSEGV during interpreter shutdown, so judge success by "
         "workflow and database state, never by this process's exit code."
     )
 
     def serve(self) -> Any:
-        from workflows.worker import serve  # the only place besides the dispatcher that loads it
+        from base.runner.worker import serve  # loads temporalio: only here
 
         return serve()
 

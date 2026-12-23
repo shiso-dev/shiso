@@ -1,13 +1,16 @@
 """P15: the determinism guard for workflow modules, and replay of saved real histories.
 
 Neither needs PostgreSQL or Temporal. Histories under `workflows/histories/` were recorded from
-real runs (`SHISO_RECORD_HISTORIES=1 pytest -m integration platform/fleet/tests/test_workflow.py`);
+real runs (`SHISO_RECORD_HISTORIES=1 pytest -m integration platform/fleet/tests/test_workflow.py`;
+those of the scheduled workflows before the runner moved to `base`, `prune_open` in the middle);
 re-record them only on purpose, after deciding how already-running workflows will be handled
 (patching or a new workflow type, see docs/evidence/P15.md).
 """
 
 import ast
 import asyncio
+import inspect
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -17,8 +20,7 @@ from temporalio.client import WorkflowHistory
 from temporalio.worker import Replayer, UnsandboxedWorkflowRunner
 
 import workflows
-from workflows.discovery import HostDiscoveryWorkflow
-from workflows.operation import OperationWorkflow
+from base.runner.worker import WORKFLOWS
 
 WORKFLOWS_DIR = Path(workflows.__file__).parent
 HISTORIES = sorted((WORKFLOWS_DIR / "histories").glob("*.json"))
@@ -84,16 +86,28 @@ def violations(source: str) -> list[str]:
     return sorted(set(found))
 
 
-def workflow_modules() -> list[Path]:
-    return [p for p in sorted(WORKFLOWS_DIR.glob("*.py")) if "@workflow.defn" in p.read_text()]
+def workflow_modules() -> set[Path]:
+    """The file of every workflow a loaded module lists, wherever it stands."""
+    return {Path(inspect.getfile(w)) for w in WORKFLOWS}
 
 
 def test_the_guard_finds_the_workflow_module_and_it_is_clean():
     modules = workflow_modules()
     assert WORKFLOWS_DIR / "operation.py" in modules
+    assert WORKFLOWS_DIR.parent / "base" / "runner" / "prune.py" in modules
     assert WORKFLOWS_DIR / "activities.py" not in modules  # activities may use Django
     for module in modules:
         assert violations(module.read_text()) == [], module.name
+
+
+def test_no_workflow_of_shiso_is_missing_from_the_lists():
+    """A workflow no `jobs.py` lists would be served by no worker and checked by nothing."""
+    defined = {
+        p
+        for p in WORKFLOWS_DIR.parent.glob("*/**/*.py")
+        if "tests" not in p.parts and re.search(r"^@workflow\.defn", p.read_text("utf-8"), re.M)
+    }
+    assert defined == workflow_modules()
 
 
 @pytest.mark.parametrize(
@@ -147,13 +161,17 @@ def test_there_are_saved_histories_to_replay():
         "rejected_then_approved",
         "agent_noop_marker",
         "host_discover",
+        "prune",
+        "prune_open",
+        "rescan",
+        "lease_sweep",
     }
 
 
 @pytest.mark.replay
 @pytest.mark.parametrize("path", HISTORIES, ids=lambda p: p.stem)
 def test_saved_history_replays_against_the_current_workflow(path):
-    asyncio.run(replay(path.read_text(), OperationWorkflow, HostDiscoveryWorkflow))
+    asyncio.run(replay(path.read_text(), *WORKFLOWS))
 
 
 @workflow.defn(name="OperationWorkflow")

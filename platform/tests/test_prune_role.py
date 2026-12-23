@@ -867,33 +867,35 @@ def test_the_one_command_replaces_the_prune_commands():
 
 def test_an_old_declaration_still_runs_its_own_command():
     """Branches that declare `prune("name", every)` with a command of that name keep working."""
-    from workflows.prune_activities import arguments
+    from base.runner.prune_activities import _arguments
 
     old = scheduling.prune("monitoring_send_due", timedelta(seconds=60))
     assert old.run == "" and old.args == ("monitoring_send_due", False)
-    assert arguments("monitoring_send_due") == ["monitoring_send_due"]
-    assert arguments("prune_sessions") == ["prune", "prune_sessions"]
+    assert _arguments(old) == ["monitoring_send_due"]
+    new = next(j for j in scheduling.prune_jobs() if j.command == "prune_sessions")
+    assert _arguments(new) == ["prune", "prune_sessions"]
 
 
 # ---- the worker ----------------------------------------------------------------------------
 
 
 def test_the_prune_worker_needs_the_prune_password_not_the_owners(monkeypatch, settings):
-    from workflows import prune_activities, prune_owner, prune_worker
+    from base.runner import prune_activities, roles
 
+    job = next(j for j in scheduling.prune_jobs() if j.command == "prune_audit_events")
     settings.SHISO_PRUNE_SCHEDULES = True
     monkeypatch.setenv("SHISO_MIGRATE_DB_PASSWORD", "owner-sentinel")
     monkeypatch.delenv("SHISO_PRUNE_DB_PASSWORD", raising=False)
     with pytest.raises(RuntimeError, match="SHISO_PRUNE_DB_PASSWORD"):
-        prune_worker.check_password()
+        roles.check()
 
     monkeypatch.setenv("SHISO_PRUNE_DB_PASSWORD", "prune-sentinel")
-    prune_worker.check_password()
-    env = prune_owner.environment("prune_audit_events")
+    roles.check()
+    env = roles.environment(job)
     assert env["SHISO_PRUNE_DB_PASSWORD"] == "prune-sentinel"
     assert "owner-sentinel" not in env.values()
     assert env.get("SHISO_DB_USER") == os.environ.get("SHISO_DB_USER")
-    plain = prune_activities._plain_env()
+    plain = prune_activities.plain_environment()
     assert not {"prune-sentinel", "owner-sentinel"} & set(plain.values())
 
 
@@ -901,9 +903,11 @@ def test_the_prune_password_may_come_from_a_file(tmp_path):
     (tmp_path / "password").write_text("from-a-file\n", encoding="utf-8")
     code = (
         "import django; django.setup()\n"
-        "from workflows import prune_owner, prune_worker\n"
-        "prune_worker.check_password()\n"
-        "print(prune_owner.password(), sorted(prune_owner.environment('x'))"
+        "from base import scheduling\n"
+        "from base.runner import roles\n"
+        "roles.check()\n"
+        "job = next(j for j in scheduling.prune_jobs() if j.role == 'prune')\n"
+        "print(*roles.secrets('prune'), sorted(roles.environment(job))"
         ".count('SHISO_PRUNE_DB_PASSWORD_FILE'))\n"
     )
     env = {k: v for k, v in os.environ.items() if k != "SHISO_PRUNE_DB_PASSWORD"} | {

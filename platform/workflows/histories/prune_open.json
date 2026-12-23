@@ -1,0 +1,149 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-23T18:36:48.370966Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "58743510",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "PruneWorkflow"
+        },
+        "taskQueue": {
+          "name": "shiso-history-recording-open",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "InBydW5lX2F1ZGl0X2V2ZW50cyI="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "dHJ1ZQ=="
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "300s",
+        "workflowRunTimeout": "300s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a2a431-0f72-7eb5-850f-1f3fa6113e5d",
+        "identity": "386764@15bbc64edb62",
+        "firstExecutionRunId": "01a2a431-0f72-7eb5-850f-1f3fa6113e5d",
+        "attempt": 1,
+        "workflowExecutionExpirationTime": "2026-12-23T18:41:48.370Z",
+        "firstWorkflowTaskBackoff": "0s",
+        "workflowId": "record-open-1417bc0f-934e-4c34-a712-e9b1d6196a4e",
+        "priority": {}
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-23T18:36:48.371125694Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "58743511",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "shiso-history-recording-open",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-23T18:36:48.415442125Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "58743517",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "386764@15bbc64edb62",
+        "requestId": "fbcd9af0-5814-45a9-9434-7a06d32392c3",
+        "historySizeBytes": "402",
+        "workerVersion": {
+          "buildId": "26d1b8780d9ffe3fcefa0065607da0e5"
+        }
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-23T18:36:48.519365835Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "58743521",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "386764@15bbc64edb62",
+        "workerVersion": {
+          "buildId": "26d1b8780d9ffe3fcefa0065607da0e5"
+        },
+        "sdkMetadata": {
+          "coreUsedFlags": [
+            2,
+            1,
+            3
+          ],
+          "sdkName": "temporal-python",
+          "sdkVersion": "1.34.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-23T18:36:48.519480779Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "58743522",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "1",
+        "activityType": {
+          "name": "run_prune"
+        },
+        "taskQueue": {
+          "name": "shiso-history-recording-open",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "InBydW5lX2F1ZGl0X2V2ZW50cyI="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "dHJ1ZQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "300s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "5s",
+          "backoffCoefficient": 2.0,
+          "maximumInterval": "500s",
+          "maximumAttempts": 2,
+          "nonRetryableErrorTypes": [
+            "NonRetryable",
+            "CommandError"
+          ]
+        },
+        "useWorkflowBuildId": true,
+        "priority": {}
+      }
+    }
+  ]
+}

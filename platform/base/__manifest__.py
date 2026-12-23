@@ -14,6 +14,7 @@
         "configuration",
         "vault",
         "mail_server",
+        "runner",
     ],
     "data": [
         "tenancy/security/ir.model.access.csv",

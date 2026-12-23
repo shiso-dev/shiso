@@ -8,12 +8,13 @@ from typing import Any
 from django.db import transaction
 from temporalio import activity
 
+from base.runner import runs
+from base.runner.errors import _db, _non_retryable
 from discovery import rescan, scans
 from discovery.schedules import RESCAN
 from fleet.operations import services
 from fleet.operations.models import Operation
-from monitoring import schedule_runs
-from workflows.activities import S, _db, _lock, _non_retryable
+from workflows.activities import S, _lock
 
 
 @activity.defn(name="begin_scan")
@@ -43,7 +44,7 @@ def close_scan(operation_id: str, reason: str) -> str:
 def start_rescans() -> int:
     """The scheduled re-scan (decision 0045): returns how many scans it started."""
     started = rescan.start_rescans()
-    schedule_runs.record(RESCAN.id)  # DAT-4: the last good run
+    runs.record(RESCAN.id)  # DAT-4: the last good run
     return started
 
 

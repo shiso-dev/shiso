@@ -6,12 +6,10 @@ outages stay retryable. Each activity is safe to repeat: begin_execution and fin
 first, and run_action writes `Operation.result` only while it is empty.
 """
 
-import functools
 import time
 from collections.abc import Callable
 from typing import Any
 
-from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 from temporalio import activity
@@ -21,6 +19,9 @@ from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_secrets
+from base.runner import runs
+from base.runner.errors import _db as _db
+from base.runner.errors import _non_retryable as _non_retryable
 from fleet.agents import steps
 from fleet.agents.models import AgentTask
 from fleet.operations import approvals, leases, services
@@ -28,29 +29,10 @@ from fleet.operations.actions import agent_step, needs_approval
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
 from fleet.schedules import LEASE_SWEEP
-from monitoring import schedule_runs
-from workflows.operation import MAX_ID, MAX_REASON, NON_RETRYABLE
+from workflows.operation import MAX_ID, MAX_REASON
 
 S = Operation.State
 AGENT_POLL_SECONDS = 1.0
-
-
-def _non_retryable(message: str) -> ApplicationError:
-    return ApplicationError(message, type=NON_RETRYABLE, non_retryable=True)
-
-
-def _db[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
-    @functools.wraps(fn)
-    def inner(*args: P.args, **kwargs: P.kwargs) -> R:
-        close_old_connections()
-        try:
-            return fn(*args, **kwargs)
-        except (ValidationError, PermissionDenied, ObjectDoesNotExist) as exc:
-            raise _non_retryable(f"{type(exc).__name__}: {exc}") from exc
-        finally:
-            close_old_connections()
-
-    return inner
 
 
 def _lock(operation_id: str) -> Operation:  # call inside transaction.atomic
@@ -260,7 +242,7 @@ def run_agent_task(
 def sweep_leases() -> int:
     """The scheduled lease sweep (decision 0026): returns how many leases it expired."""
     expired = leases.expire_leases()
-    schedule_runs.record(LEASE_SWEEP.id)  # DAT-4: the last good run
+    runs.record(LEASE_SWEEP.id)  # DAT-4: the last good run
     return expired
 
 

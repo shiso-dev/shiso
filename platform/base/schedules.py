@@ -22,7 +22,7 @@ SCHEDULES = [
     prune(
         "prune_server_errors",  # decision 0132
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="base.audit.retention.prune_server_errors",
         days="base.error_retention_days",
         needs=(("audit_servererror", "DELETE"),),
@@ -30,7 +30,7 @@ SCHEDULES = [
     prune(
         "prune_audit_events",  # decision 0170, 1 year
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="base.audit.retention.prune_audit_events",
         days="base.audit_retention_days",
         needs=(("audit_auditevent", "DELETE"),),

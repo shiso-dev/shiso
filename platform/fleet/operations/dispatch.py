@@ -1,4 +1,4 @@
-"""Outbox dispatcher: the ONLY module that imports temporalio.
+"""Outbox dispatcher: the only module of `fleet` that imports temporalio.
 
 Never import it from web or API code. temporalio's native runtime can crash with SIGSEGV during
 interpreter shutdown (docs/evidence/readiness-sigsegv.md);
@@ -31,6 +31,8 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
 from base.audit.redaction import scrub_secrets
+from base.runner.queues import CONNECT_TIMEOUT
+from base.runner.queues import TASK_QUEUE as TASK_QUEUE
 from fleet.operations.models import OutboxEvent
 
 logger = logging.getLogger(__name__)
@@ -38,22 +40,9 @@ logger = logging.getLogger(__name__)
 WORKFLOW_TYPE = "OperationWorkflow"  # workflows/operation.py
 # Less urgent than the default key 3 (1 most urgent .. 5): scans queue behind people's operations.
 WORKFLOW_PRIORITY = {"HostDiscoveryWorkflow": Priority(priority_key=4)}
-# SHISO_TASK_QUEUE lets a deployment (and each parallel test worker) keep to its own queue.
-TASK_QUEUE = settings.SHISO_TASK_QUEUE
-if ":" in TASK_QUEUE:  # schedule ids and the prune queue are `<queue>:<name>`
-    raise RuntimeError("SHISO_TASK_QUEUE must not contain ':'")
-
-
-def schedule_id(job_id: str) -> str:
-    """A Temporal Schedule id of this installation: the queue keeps installations that share a
-    namespace from touching each other's schedules."""
-    return f"{TASK_QUEUE}:{job_id}"
-
-
 APPROVE_SIGNAL = "approve"
 CANCEL_SIGNAL = "cancel_operation"
 RPC_TIMEOUT = timedelta(seconds=10)
-CONNECT_TIMEOUT = 15.0  # seconds
 POLL_INTERVAL = 1.0  # seconds between polls of an empty outbox
 MAX_BACKOFF = 300.0  # seconds
 CLOSED_ID_NOTE = "workflow id already used by a closed run; start not repeated"

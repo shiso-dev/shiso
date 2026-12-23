@@ -1,6 +1,6 @@
 # workflows
 
-The Temporal workflows and activities that run operations, discovery scans and sweeps. It is the only module that may use `temporalio`, together with the dispatcher in `fleet`.
+The Temporal workflows and activities that run operations, discovery scans and sweeps. Its `jobs.py` lists them for the main worker, which is in `base` (`platform/base/runner/`).
 
 ## Django apps
 
@@ -14,6 +14,4 @@ This module is one app, `workflows`.
 
 ## Settings
 
-- `SHISO_TEMPORAL_ADDRESS` and `SHISO_TEMPORAL_NAMESPACE`: the Temporal server.
-- `SHISO_TASK_QUEUE`: the task queue the worker listens on.
-- `SHISO_WORKER_ACTIVITY_SLOTS`: activity slots of the main worker (each may hold a database connection).
+None of its own; those of the workers are in the README of `base`.

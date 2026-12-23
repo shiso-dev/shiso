@@ -23,10 +23,10 @@ import pytest
 from base import scheduling
 from base.accounts.services import system_actor
 from base.audit.models import AuditEvent
+from base.runner import prune_activities, prune_worker, worker
+from base.runner.prune import PruneWorkflow
 from base.tests.environment import PLATFORM_DIR
 from fleet.operations.dispatch import TASK_QUEUE as MAIN_QUEUE
-from workflows import prune_activities, prune_worker, worker
-from workflows.prune import PruneWorkflow
 from workflows.tests.worker_fakes import (
     FakeClient,
     activity_named,
@@ -37,7 +37,7 @@ from workflows.tests.worker_fakes import (
 
 SECRET = "prune-password-sentinel-9f3a"
 PRUNES = scheduling.prune_jobs()
-OWNER = [job for job in PRUNES if job.as_owner]
+OWNER = [job for job in PRUNES if job.role != "runtime"]
 FAILED = "retention.prune_failed"
 
 
@@ -83,7 +83,7 @@ def test_no_module_the_main_worker_loads_names_the_owner_password():
         "from pathlib import Path\n"
         "import django\n"
         "django.setup()\n"
-        "import workflows.worker, workflows.management.commands.run_worker\n"
+        "import base.runner.worker, base.runner.management.commands.run_worker\n"
         "root = Path(os.getcwd())\n"
         "hits = []\n"
         "for name, mod in list(sys.modules.items()):\n"
@@ -129,7 +129,7 @@ def test_the_main_worker_never_runs_an_owner_prune_or_hands_on_the_password(
 def test_a_prune_that_needs_no_owner_runs_in_the_main_worker_without_the_password(
     monkeypatch, owner_password
 ):
-    plain = [job for job in PRUNES if not job.as_owner]
+    plain = [job for job in PRUNES if job.role == "runtime"]
     main = run_serve(worker, monkeypatch, FakeClient())[0]
     run_prune = activity_named(main, "run_prune")
     assert run_prune is not None, "the main worker must run the plain prunes"
@@ -151,7 +151,7 @@ def test_the_prune_worker_has_a_queue_of_its_own():
 @pytest.mark.parametrize("job", scheduling.declared(), ids=lambda j: j.id)
 def test_every_declared_job_is_started_on_the_queue_of_the_worker_that_may_run_it(job):
     queue = worker.build_schedule(job).action.task_queue  # type: ignore[attr-defined]
-    assert queue == (prune_worker.TASK_QUEUE if job.as_owner else MAIN_QUEUE)
+    assert queue == (prune_worker.TASK_QUEUE if job.role != "runtime" else MAIN_QUEUE)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -220,7 +220,7 @@ def test_a_prune_command_that_exits_with_an_error_is_recorded_as_failed(
 ):
     monkeypatch.setattr(subprocess, "run", Spawned(returncode=1, stderr="boom"))
     with pytest.raises(Exception):  # noqa: B017
-        prune_activities.run_prune(job.command, job.as_owner)
+        prune_activities.run_prune(job.command, job.role != "runtime")
     failed = AuditEvent.objects.filter(action=job.failed_action, detail__command=job.command)
     assert failed.count() == 1
 
@@ -229,7 +229,7 @@ def test_a_prune_command_that_exits_with_an_error_is_recorded_as_failed(
 @pytest.mark.parametrize("job", PRUNES, ids=lambda j: j.command)
 def test_a_prune_that_succeeds_records_no_failure(monkeypatch, owner_password, job):
     monkeypatch.setattr(subprocess, "run", Spawned())
-    assert prune_activities.run_prune(job.command, job.as_owner) == "done"
+    assert prune_activities.run_prune(job.command, job.role != "runtime") == "done"
     assert not AuditEvent.objects.filter(action__in=(FAILED, job.failed_action)).exists()
 
 

@@ -23,7 +23,9 @@ Before adding anything, ask: does SHISO already have a way to do this? If it doe
   data/           <model>_data.xml
   controllers/    <module>.py; an extension of another module's controller goes in <that module>.py
   extensions.py   `Extends` classes that `_inherit` another module's models (decision 0163)
-  schedules.py    the jobs the module runs on a timer (`base/scheduling.py`)
+  schedules.py    the jobs the module runs on a timer (`base/scheduling.py`); plain data
+  jobs.py         the Temporal activities it brings, and the lists the main worker reads
+  job_workflows.py  its workflow classes; no Django
   shell.py        what the module adds to Attention, the search and the pinned pages
   api_names.py    the names of its choices in the OpenAPI file; imports nothing at the top
   static/description/   index.html, icon.svg

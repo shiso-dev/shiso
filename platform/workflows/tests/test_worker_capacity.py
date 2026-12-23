@@ -13,9 +13,9 @@ from typing import Any
 from django.conf import settings
 from temporalio.common import Priority
 
+from base.runner import worker
 from fleet.operations.dispatch import Dispatcher
 from fleet.operations.models import OutboxEvent
-from workflows import worker
 from workflows.tests.worker_fakes import FakeClient, run_serve
 
 DEFAULT_KEY = 3  # Temporal's default priority key (1 most urgent .. 5)

@@ -10,8 +10,9 @@ import yaml
 from django.conf import settings
 from django.db import connections
 
+from base import scheduling
+from base.runner import prune_activities, worker
 from base.tests.environment import PLATFORM_DIR
-from workflows import prune_activities, worker
 from workflows.tests.worker_fakes import FakeClient, run_serve
 
 REPO = PLATFORM_DIR.parent
@@ -76,5 +77,6 @@ def test_prune_command_runs_without_the_statement_limit(monkeypatch):
         return SimpleNamespace(returncode=0, stdout="0\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    prune_activities._execute("prune_agent_nonces", {})
+    job = next(j for j in scheduling.prune_jobs() if j.command == "prune_agent_nonces")
+    prune_activities._execute(job, {})
     assert seen["PGOPTIONS"] == "-c statement_timeout=0"

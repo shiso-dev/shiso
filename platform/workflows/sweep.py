@@ -10,7 +10,7 @@ from temporalio import workflow
 from workflows.operation import DB_RETRY
 
 with workflow.unsafe.imports_passed_through():  # plain data, shared with the worker
-    from fleet.operations.dispatch import schedule_id
+    from base.runner.queues import schedule_id
     from fleet.schedules import LEASE_SWEEP
 
 SCHEDULE_ID = schedule_id(LEASE_SWEEP.id)

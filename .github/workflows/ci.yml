@@ -190,6 +190,7 @@ jobs:
         run: >-
           uv run pytest -n 2 --dist loadfile --junitxml=junit/extra-base-only.xml --ds=tests.base_only_settings
           platform/base/tests/test_base_alone.py
+          platform/base/tests/test_runner_base_alone.py
           platform/base/tests/test_audit.py
           platform/base/tests/test_audit_log_screen.py
           platform/base/tests/test_boolean_filter_params.py

@@ -7,7 +7,7 @@ from datetime import timedelta
 from base.scheduling import command_job, prune
 
 SCHEDULES = [
-    command_job("monitoring_partitions", timedelta(hours=1), as_owner=True),  # make, roll up, drop
+    command_job("monitoring_partitions", timedelta(hours=1), role="prune"),  # make, roll up, drop
     command_job("monitoring_database_size", timedelta(hours=1)),
     command_job("monitoring_evaluate", timedelta(seconds=60)),
     prune(
@@ -22,7 +22,7 @@ SCHEDULES = [
     prune(
         "monitoring_prune_deliveries",
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="monitoring.retention_deliveries.prune_deliveries",
         days="monitoring.delivery_retention_days",
         noun="deliveries",

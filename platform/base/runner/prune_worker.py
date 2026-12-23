@@ -1,7 +1,7 @@
-"""Temporal worker of the prunes of append-only data (decisions 0171 point 6, 0182 point 3): runs
+"""Temporal worker of the jobs that need a secret (decisions 0171 point 6, 0182 point 3): runs
 PruneWorkflow and its `run_prune` activity on a task queue of its own, and nothing else. The main
-worker creates the schedules and needs no password of the role `shiso_prune`; this one does, and
-refuses to start without it when an `as_owner` job is enabled.
+worker creates the schedules and holds no secret; this one holds those of `roles.py`, and refuses to
+start without the one an enabled job needs. It loads no module's `jobs.py`.
 
 Imports temporalio, so it is loaded only by the `run_prune_worker` command.
 """
@@ -14,12 +14,10 @@ from django.conf import settings
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from base import scheduling
-from fleet.operations.dispatch import CONNECT_TIMEOUT
-from workflows import prune_activities, prune_owner
-from workflows.prune import TASK_QUEUE as TASK_QUEUE
-from workflows.prune import PruneWorkflow
-from workflows.worker import GRACEFUL_SHUTDOWN
+from base.runner import prune_activities, roles
+from base.runner.prune import TASK_QUEUE as TASK_QUEUE
+from base.runner.prune import PruneWorkflow
+from base.runner.queues import CONNECT_TIMEOUT, GRACEFUL_SHUTDOWN
 
 # Prunes are rare: not sized by SHISO_WORKER_ACTIVITY_SLOTS.
 PRUNE_ACTIVITY_THREADS = 8
@@ -27,18 +25,9 @@ WORKFLOWS = [PruneWorkflow]
 ACTIVITIES = [prune_activities.run_prune]
 
 
-def check_password() -> None:
-    jobs = [job.id for job in scheduling.prune_jobs() if job.as_owner and job.enabled]
-    if jobs and not prune_owner.password():
-        raise RuntimeError(
-            f"{prune_owner.PASSWORD_VARIABLE} is not set; the enabled append-only prunes need it: "
-            + ", ".join(jobs)
-        )
-
-
 async def serve() -> None:
     """Poll until SIGTERM/SIGINT, then let a running prune finish (up to GRACEFUL_SHUTDOWN)."""
-    check_password()
+    roles.check()
     client = await asyncio.wait_for(
         Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
         CONNECT_TIMEOUT,

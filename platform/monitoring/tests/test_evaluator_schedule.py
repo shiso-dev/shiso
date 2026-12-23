@@ -25,7 +25,7 @@ def test_the_evaluator_and_the_incident_prune_are_declared_in_the_monitoring_mod
     assert (evaluate.command, evaluate.every, evaluate.owner_module) == (
         "monitoring_evaluate", timedelta(seconds=60), "monitoring",
     )  # fmt: skip
-    assert evaluate.as_owner is False  # it writes incidents, not append-only tables
+    assert evaluate.role == "runtime"  # it writes incidents, not append-only tables
     assert jobs["shiso-monitoring-prune-incidents"].command == "monitoring_prune_incidents"
 
 

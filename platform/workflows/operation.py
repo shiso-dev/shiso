@@ -2,7 +2,7 @@
 
 DETERMINISTIC CODE ONLY. No Django, ORM, network, clock, randomness or environment access here:
 everything that touches the outside world is an activity (`workflows.activities`), called by name
-so this module imports nothing but temporalio and the standard library.
+so this module imports only temporalio, the standard library and `base.runner.names`.
 `workflows/tests/test_workflow_replay.py` enforces the import/call rules and replays saved
 histories.
 
@@ -19,7 +19,8 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
 
-NON_RETRYABLE = "NonRetryable"  # ApplicationError type for permission/validation failures
+from base.runner.names import NON_RETRYABLE
+
 # Database activities: a few quick retries for a transient outage; then the workflow fails loudly.
 DB_RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=1),

@@ -12,7 +12,7 @@ from django.conf import settings
 from temporalio.client import ScheduleActionStartWorkflow
 
 from base import scheduling as schedules
-from workflows import worker
+from base.runner import worker
 
 EVERY = {
     "shiso-lease-sweep": timedelta(minutes=1),
@@ -96,7 +96,7 @@ def test_the_worker_builds_every_declared_schedule_the_same_way():
 
 
 def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
-    owner = {job.command: job.as_owner for job in schedules.prune_jobs()}
+    owner = {job.command: job.role != "runtime" for job in schedules.prune_jobs()}
     assert owner == {
         "prune_idempotency_keys": False,
         "prune_server_errors": True,

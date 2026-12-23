@@ -20,9 +20,9 @@ from temporalio.client import Schedule
 from temporalio.service import RPCError, RPCStatusCode
 
 from base import scheduling
+from base.runner import prune_activities, prune_worker, worker
 from base.tests.environment import PLATFORM_DIR
 from fleet.operations.dispatch import TASK_QUEUE as MAIN_QUEUE
-from workflows import prune_activities, prune_worker, worker
 from workflows.tests.worker_fakes import FakeClient, FakeHandle, enabled_jobs, run_serve
 
 
@@ -115,7 +115,7 @@ def test_the_main_worker_does_not_delete_foreign_schedules_at_start(monkeypatch)
 def _prune_queue_under(queue: str) -> str:
     env = {**os.environ, "DJANGO_SETTINGS_MODULE": "shiso.settings", "SHISO_TASK_QUEUE": queue}
     code = (
-        "import django; django.setup(); from workflows.prune import TASK_QUEUE; print(TASK_QUEUE)"
+        "import django; django.setup(); from base.runner.prune import TASK_QUEUE; print(TASK_QUEUE)"
     )
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=PLATFORM_DIR, env=env, capture_output=True, text=True
@@ -131,7 +131,7 @@ def test_the_prune_queue_follows_the_task_queue_setting():
 
 
 def test_no_fixed_prune_queue_name_is_left_in_code():
-    from workflows import prune
+    from base.runner import prune
 
     assert "shiso-prune-v1" not in open(prune.__file__, encoding="utf-8").read()
     assert MAIN_QUEUE in prune_worker.TASK_QUEUE
@@ -171,7 +171,7 @@ def test_the_plain_prune_is_on_the_main_worker_only():
 
 def activity_call(monkeypatch: pytest.MonkeyPatch, job: scheduling.ScheduledJob) -> dict:  # type: ignore[type-arg]
     """The arguments PruneWorkflow passes to its activity for this job."""
-    from workflows import prune
+    from base.runner import prune
 
     seen: dict = {}  # type: ignore[type-arg]
 

@@ -23,5 +23,8 @@ keep python platform/manage.py runserver 0.0.0.0:8000 &
 SHISO_URLCONF=shiso.live_urls keep uvicorn shiso.asgi:application --app-dir platform --host 0.0.0.0 --port 8001 &
 keep python platform/manage.py run_worker &
 keep python platform/manage.py run_prune_worker &
-keep python platform/manage.py run_dispatcher &
+# The dispatcher belongs to `fleet`; asked once, so a SHISO without it does not start it in a loop.
+if ! python platform/manage.py help run_dispatcher 2>&1 | grep -q "Unknown command: 'run_dispatcher'"; then
+  keep python platform/manage.py run_dispatcher &
+fi
 wait

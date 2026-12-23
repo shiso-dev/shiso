@@ -1,0 +1,161 @@
+"""Scheduled work on a SHISO with only `base`: both workers start, make base's own jobs and run each
+of them to its end.
+
+Run with `--ds=tests.base_only_settings` and a database name of its own. Under every other settings
+file these tests are skipped.
+"""
+
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from django.db import connection
+
+from base import scheduling
+from base.accounts.models import ExternalId
+from base.audit.models import AuditEvent, AuditEventType
+
+from .environment import PLATFORM_DIR
+from .invitations_grants_helpers import make_admin
+from .outbox_helpers import dispatcher_env, run_async, temporal
+from .runner_helpers import Spawned, loaded_by, of_the_workers, runner, web_process
+from .runner_helpers import secrets as secrets
+from .runner_helpers import spawned as spawned
+
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.skipif(
+        os.environ.get("DJANGO_SETTINGS_MODULE") != "tests.base_only_settings",
+        reason="only tests.base_only_settings loads base alone",
+    ),
+]
+FAILED = "retention.prune_failed"
+JOBS = {
+    "prune_idempotency_keys",
+    "prune_sessions",
+    "prune_expired_rows",
+    "prune_server_errors",
+    "prune_audit_events",
+}
+
+
+@pytest.fixture(autouse=True)
+def switches(settings):
+    settings.SHISO_PRUNE_SCHEDULES = True
+
+
+def test_base_brings_five_jobs_and_what_both_workers_need_to_run_them():
+    worker, prune_worker = runner("worker"), runner("prune_worker")
+    made = [worker.build_schedule(one).action for one in scheduling.declared()]
+    assert {action.args[0] for action in made} == JOBS and len(made) == 5
+    for one in (worker, prune_worker):
+        assert [w.__name__ for w in one.WORKFLOWS] == ["PruneWorkflow"]
+    activities = runner("prune_activities")
+    assert worker.ACTIVITIES == [activities.run_plain_prune]
+    assert prune_worker.ACTIVITIES == [activities.run_prune]
+
+
+def test_a_job_that_fails_is_recorded_under_a_type_base_brings(spawned: Spawned, secrets):
+    spawned.answer |= {"returncode": 1, "stderr": "boom"}
+    for command in sorted(JOBS):
+        with pytest.raises(Exception, match="boom"):
+            runner("prune_activities").run_prune(command, True)
+    assert AuditEvent.objects.filter(action=FAILED, detail__reason__icontains="boom").count() == 5
+    kind = AuditEventType.objects.get(action=FAILED)
+    assert (
+        ExternalId.objects.get(model="audit.AuditEventType", res_id=str(kind.pk)).module == "base"
+    )
+
+
+def test_the_web_and_the_live_process_load_no_temporal_and_no_modules_work():
+    assert of_the_workers(loaded_by(web_process(make_admin()))) == set()
+    live = loaded_by("import shiso.asgi", SHISO_URLCONF="shiso.live_urls")
+    assert "shiso.live_urls" in live and of_the_workers(live) == set()
+
+
+# against a real Temporal ------------------------------------------------------------------------
+
+
+def wait_for(found: Any, what: str) -> Any:
+    end = time.monotonic() + 90
+    while not (value := found()):
+        assert time.monotonic() < end, f"timed out waiting for {what}"
+        time.sleep(0.5)
+    return value
+
+
+@pytest.fixture
+def workers() -> Iterator[dict[str, str]]:
+    """Both workers, each with only the secrets its container holds. The database has the rights of
+    the real role script."""
+    root = PLATFORM_DIR.parent
+    password = os.environ["SHISO_TEST_PRUNE_DB_PASSWORD"]
+    database = connection.settings_dict["NAME"]
+    roles = subprocess.run(
+        ["sh", str(root / "deploy" / "dev" / "postgres-init" / "02-shiso-roles.sh")],
+        env=dict(os.environ) | {
+            "PGHOST": os.environ["SHISO_DB_HOST"],
+            "PGPORT": os.environ.get("SHISO_DB_PORT", "5432"),
+            "SHISO_PLATFORM_DB": database, "SHISO_PRUNE_DB_PASSWORD": password,
+        },
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert roles.returncode == 0, roles.stderr
+    env = {k: v for k, v in dispatcher_env(SHISO_PRUNE_SCHEDULES="1").items()
+           if not k.startswith("SHISO_MIGRATE_")}  # fmt: skip
+    started = [
+        subprocess.Popen([sys.executable, "manage.py", command], cwd=PLATFORM_DIR, env=env | more)
+        for command, more in (
+            ("run_worker", {}),
+            ("run_prune_worker", {"SHISO_PRUNE_DB_PASSWORD": password}),
+        )
+    ]
+    yield env
+    for process in started:
+        process.kill()
+        process.wait(timeout=30)
+    client = temporal()
+    for job in scheduling.declared():
+        try:
+            run_async(client.get_schedule_handle(runner("queues").schedule_id(job.id)).delete())
+        except Exception:  # never made
+            pass
+
+
+@pytest.mark.integration
+def test_a_run_from_before_the_upgrade_and_each_of_the_five_jobs_end_well(workers):
+    queues = runner("queues")
+    # started as the schedules did before the move: by name, with the two plain arguments
+    old = run_async(
+        temporal().start_workflow(
+            "PruneWorkflow", args=["prune_sessions", False], id=queues.schedule_id("older-run"),
+            task_queue=queues.TASK_QUEUE, execution_timeout=timedelta(minutes=2),
+        )
+    )  # fmt: skip
+    assert run_async(old.result())
+    from base.runner import runs
+
+    for job in scheduling.declared():
+        handle = temporal().get_schedule_handle(queues.schedule_id(job.id))
+
+        def trigger(handle: Any = handle) -> bool:
+            try:
+                run_async(handle.trigger())
+            except Exception:  # the worker makes it a moment after its start
+                return False
+            return True
+
+        wait_for(trigger, f"the schedule of {job.id}")
+        wait_for(lambda job=job: runs.last_success(job.id), f"a good run of {job.id}")
+    assert not AuditEvent.objects.filter(action=FAILED).exists()
+
+    async def ours() -> set[str]:
+        found = await temporal().list_schedules()
+        return {s.id async for s in found if s.id.startswith(queues.schedule_id(""))}
+
+    assert run_async(ours()) == {queues.schedule_id(job.id) for job in scheduling.declared()}

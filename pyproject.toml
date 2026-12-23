@@ -112,23 +112,46 @@ ignore_missing_imports = true  # no py.typed / no stubs installed (jsonschema: a
 root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "shiso"]
 include_external_packages = true
 
-# temporalio (native runtime, can SIGSEGV at exit) lives only in the dispatcher and the worker
-# package, never in the web process; and nothing else may import those two. `workflows` is not a
-# source (it may use temporalio); `fleet.operations.*` instead of `fleet.operations` because import-linter
-# skips a source package that contains a forbidden module.
+# temporalio (native runtime, can SIGSEGV at exit) lives only in the runner (`base.runner`), the
+# dispatcher, `workflows` and each module's `jobs.py` and `job_workflows.py`, never in the web process;
+# and nothing else may import those. Of the runner, any process may import `queues`, `names` and
+# `runs`. `workflows` is not a source (it may use temporalio); `base.*` and `fleet.operations.*` instead
+# of `base` and `fleet.operations` because import-linter skips a source package that contains a
+# forbidden module.
 [[tool.importlinter.contracts]]
-name = "temporalio only in operations.dispatch and workflows"
+name = "temporalio only in base.runner, operations.dispatch, workflows and the jobs files"
 type = "forbidden"
-source_modules = ["base", "fleet.agents", "fleet.operations.*", "discovery", "monitoring", "server_config", "shiso"]
-forbidden_modules = ["temporalio", "fleet.operations.dispatch", "workflows"]
+source_modules = ["base.*", "mail.*", "fleet.*", "fleet.operations.*", "discovery.*", "monitoring.*", "server_config.*", "shiso.*"]
+forbidden_modules = [
+    "temporalio",
+    "fleet.operations.dispatch",
+    "workflows",
+    "base.runner.worker",
+    "base.runner.prune_worker",
+    "base.runner.prune",
+    "base.runner.prune_activities",
+    "base.runner.roles",
+    "base.runner.errors",
+    "*.jobs",
+    "*.job_workflows",
+]
 allow_indirect_imports = false
 ignore_imports = [
+    "*.jobs -> *.job_workflows",
+    "*.jobs -> temporalio",
+    "*.jobs -> base.runner.errors",
+    "*.job_workflows -> temporalio",
+    "base.jobs -> base.runner.prune",
+    "base.jobs -> base.runner.prune_activities",
+    "base.runner.* -> temporalio",
     "fleet.operations.dispatch -> temporalio",
     "fleet.operations.management.commands.run_dispatcher -> fleet.operations.dispatch",
     "fleet.operations.management.commands.run_dispatcher -> temporalio",
     # Module tests may use Temporal, as tests always could (owner, 18 Nov: the rule covers product code).
     "base.tests.** -> temporalio",
     "discovery.tests.** -> temporalio",
+    "fleet.tests.** -> temporalio",
+    "fleet.tests.** -> fleet.operations.dispatch",
 ]
 unmatched_ignore_imports_alerting = "none"
 

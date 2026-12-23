@@ -23,7 +23,7 @@ SCHEDULES = [
     prune(
         "prune_operations",  # decision 0170, 1 year
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="fleet.operations.retention.prune_operations",
         days="fleet.operation_retention_days",
         needs=(("agents_agenttaskresult", "DELETE"), ("operations_planrevision", "DELETE")),
@@ -31,7 +31,7 @@ SCHEDULES = [
     prune(
         "prune_task_outputs",  # decision 0170, 90 days
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="fleet.agents.retention.prune_task_outputs",
         days="fleet.task_output_retention_days",
         noun="task outputs",

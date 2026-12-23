@@ -39,7 +39,7 @@ def test_incident_history_is_kept_455_days_by_default_as_a_setting_with_a_365_da
 def test_the_prune_is_scheduled_daily_in_the_monitoring_module_without_the_schema_owner():
     jobs = {job.command: job for job in scheduling.prune_jobs()}
     job = jobs[PRUNE]
-    assert (job.owner_module, job.every, job.as_owner) == ("monitoring", timedelta(days=1), False)
+    assert (job.owner_module, job.every, job.role) == ("monitoring", timedelta(days=1), "runtime")
 
 
 @pytest.mark.django_db

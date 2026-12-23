@@ -97,7 +97,7 @@ DATABASES = {
         # CONN_MAX_AGE, which stays 0). Every SHISO process (web, worker, prune worker, dispatcher)
         # holds up to SHISO_DB_POOL_MAX_SIZE connections: all of them x that value, plus Temporal's
         # own, < max_connections. The main worker raises its own pool to SHISO_WORKER_ACTIVITY_SLOTS
-        # + 1 when this value is lower (workflows/worker.py), so count it as that many.
+        # + 1 when this value is lower (base/runner/worker.py), so count it as that many.
         "OPTIONS": {
             "connect_timeout": 2,
             "pool": {

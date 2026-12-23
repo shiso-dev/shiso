@@ -18,7 +18,7 @@ SCHEDULES = [
     prune(
         "prune_rescans",  # decision 0059
         timedelta(days=1),
-        as_owner=True,
+        role="prune",
         run="discovery.retention.prune_rescans",
         days="discovery.rescan_retention_days",
         needs=(

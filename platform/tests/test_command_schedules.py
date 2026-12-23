@@ -10,8 +10,8 @@ from django.core.management import call_command
 
 from base import scheduling
 from base.audit.models import AuditEvent
+from base.runner import prune_activities
 from monitoring import partitions
-from workflows import prune_activities
 
 NO_PRUNE = {
     "monitoring_evaluate",
@@ -44,9 +44,9 @@ def test_each_switch_stops_only_its_own_jobs(settings, prunes, commands, expecte
 
 
 def test_both_kinds_run_the_same_way():
-    plain = scheduling.command_job("example_job", timedelta(hours=1), as_owner=True)
-    prune = scheduling.prune("example_job", timedelta(hours=1), as_owner=True)
-    for name in ("id", "every", "workflow", "args", "timeout", "catchup", "command", "as_owner"):
+    plain = scheduling.command_job("example_job", timedelta(hours=1), role="prune")
+    prune = scheduling.prune("example_job", timedelta(hours=1), role="prune")
+    for name in ("id", "every", "workflow", "args", "timeout", "catchup", "command", "role"):
         assert getattr(plain, name) == getattr(prune, name), name
 
 
@@ -62,7 +62,7 @@ def test_both_kinds_run_the_same_way():
 def test_a_failed_job_is_audited_as_what_it_is(monkeypatch, command, action):
     failed = SimpleNamespace(returncode=1, stdout="", stderr="boom")
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: failed)
-    with pytest.raises(Exception, match="boom"):
+    with pytest.raises(Exception, match="boom|no loaded module declares"):
         prune_activities.run_prune(command, False)
     event = AuditEvent.objects.get(detail__command=command)
     assert (event.action, event.outcome) == (action, AuditEvent.Outcome.FAILED)

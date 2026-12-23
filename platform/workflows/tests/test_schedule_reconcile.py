@@ -11,8 +11,8 @@ import pytest
 from temporalio.client import Schedule, ScheduleState
 
 from base import scheduling
+from base.runner import worker
 from fleet.operations.dispatch import TASK_QUEUE
-from workflows import worker
 from workflows.tests.worker_fakes import FakeClient, enabled_jobs, run_serve, stale
 
 FOREIGN = "other-app-nightly"

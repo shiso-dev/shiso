@@ -4,13 +4,5 @@
       <field name="action">workflow.signal_rejected</field>
       <field name="detail_keys" eval="['approval_id', 'event_id', 'reason']"/>
     </record>
-    <record id="audit_auditeventtype_retention_prune_failed" model="audit.AuditEventType">
-      <field name="action">retention.prune_failed</field>
-      <field name="detail_keys" eval="['command', 'reason']"/>
-    </record>
-    <record id="audit_auditeventtype_schedule_command_failed" model="audit.AuditEventType">
-      <field name="action">schedule.command_failed</field>
-      <field name="detail_keys" eval="['command', 'reason']"/>
-    </record>
   </data>
 </odoo>

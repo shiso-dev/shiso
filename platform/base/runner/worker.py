@@ -1,4 +1,5 @@
-"""Temporal worker for the operation workflows: runs OperationWorkflow and its activities.
+"""The main Temporal worker: makes the schedules, and runs the workflows and activities the loaded
+modules list in their `jobs.py`. It holds no secret but the runtime database password.
 
 Imports temporalio, so it is loaded only by the `run_worker` command, never by the web process.
 """
@@ -6,11 +7,16 @@ Imports temporalio, so it is loaded only by the `run_worker` command, never by t
 import asyncio
 import dataclasses
 import signal
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from importlib import import_module
+from importlib.util import find_spec
+from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
+from temporalio import activity, workflow
 from temporalio.client import (
     Client,
     Schedule,
@@ -26,25 +32,62 @@ from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 
 from base import scheduling
-from fleet.operations.dispatch import CONNECT_TIMEOUT, TASK_QUEUE, schedule_id
-from workflows import activities, discovery_activities, prune_activities
-from workflows.discovery import HostDiscoveryWorkflow
-from workflows.operation import OperationWorkflow
-from workflows.prune import TASK_QUEUE as PRUNE_QUEUE
-from workflows.prune import PruneWorkflow
-from workflows.rescan import RescanWorkflow
-from workflows.sweep import LeaseSweepWorkflow
+from base.runner.queues import (
+    CONNECT_TIMEOUT,
+    GRACEFUL_SHUTDOWN,
+    PRUNE_QUEUE,
+    TASK_QUEUE,
+    schedule_id,
+)
 
-GRACEFUL_SHUTDOWN = timedelta(seconds=15)
 SCHEDULE_PREFIX = schedule_id("")  # the ids of this installation's schedules
-WORKFLOWS = [
-    OperationWorkflow,
-    HostDiscoveryWorkflow,
-    LeaseSweepWorkflow,
-    RescanWorkflow,
-    PruneWorkflow,
-]
-ACTIVITIES = [*activities.ALL, *discovery_activities.ALL, *prune_activities.ALL]
+
+
+def _lists(module: str) -> tuple[list[type], list[Callable[..., Any]]]:
+    """`WORKFLOWS` and `ACTIVITIES` of the module's `jobs.py`; two empty lists without the file."""
+    file = f"{module}.jobs"
+    if find_spec(file) is None:
+        return [], []
+    try:
+        jobs = import_module(file)
+        return list(jobs.WORKFLOWS), list(jobs.ACTIVITIES)
+    except Exception as exc:
+        raise ImproperlyConfigured(f"Module {module}: jobs.py cannot be used: {exc}") from exc
+
+
+def _temporal_name(module: str, item: Any) -> str:
+    """What Temporal calls a workflow or activity; two with one name would hide each other."""
+    try:
+        if isinstance(item, type):
+            return f"workflow {workflow._Definition.must_from_class(item).name}"
+        return f"activity {activity._Definition.must_from_callable(item).name}"
+    except (TypeError, ValueError) as exc:
+        raise ImproperlyConfigured(
+            f"Module {module}: jobs.py lists {item!r}, which is no workflow or activity"
+        ) from exc
+
+
+def collect(modules: Iterable[Any]) -> tuple[list[type], list[Callable[..., Any]]]:
+    """The workflows and activities of the loaded modules, in dependency order. The worker never
+    starts with fewer: a broken `jobs.py` or a name used twice stops it and names the modules."""
+    workflows: list[type] = []
+    activities: list[Callable[..., Any]] = []
+    owners: dict[str, str] = {}  # Temporal's name -> the module that brought it
+    for module in modules:
+        its_workflows, its_activities = _lists(module.name)
+        for item in [*its_workflows, *its_activities]:
+            name = _temporal_name(module.name, item)
+            if name in owners:
+                raise ImproperlyConfigured(
+                    f"Modules {owners[name]} and {module.name} both list the {name} in jobs.py"
+                )
+            owners[name] = module.name
+        workflows += its_workflows
+        activities += its_activities
+    return workflows, activities
+
+
+WORKFLOWS, ACTIVITIES = collect(settings.SHISO_MODULES)
 
 
 def build_schedule(job: scheduling.ScheduledJob) -> Schedule:
@@ -56,7 +99,7 @@ def build_schedule(job: scheduling.ScheduledJob) -> Schedule:
             job.workflow,
             args=list(job.args),
             id=schedule_id(job.id),
-            task_queue=PRUNE_QUEUE if job.as_owner else TASK_QUEUE,
+            task_queue=TASK_QUEUE if job.role == scheduling.RUNTIME else PRUNE_QUEUE,
             execution_timeout=job.timeout,
         ),
         spec=ScheduleSpec(intervals=[ScheduleIntervalSpec(every=job.every)]),
