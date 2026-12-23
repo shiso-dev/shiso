@@ -1,6 +1,6 @@
 // Package discover holds the four read-only discovery observations (decisions 0037 to 0039 and
 // 0051): systemd, compose, odoo_files and edge. Everything is read through the root helper
-// (internal/helper) except /proc/<pid>/cmdline, which the agent user may read itself.
+// (internal/helper) except /proc, of which the agent user may read what it needs itself.
 //
 // Rules every file here keeps: a probe extracts an allow-listed set of fields on the host and
 // never forwards raw content; a secret-bearing key is reported as {"present": true}; an error
@@ -12,9 +12,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,14 +35,18 @@ type Reader interface {
 	ListUnits(ctx context.Context) (helper.UnitListing, error)
 }
 
-// Env is what a probe may touch: the helper, and /proc/<pid>/cmdline (readable by the agent).
+// Env is what a probe may touch: the helper, and /proc (readable by the agent): the command line of a
+// process, its user, and who listens on which port.
 type Env struct {
 	H       Reader
 	Cmdline func(pid int64) ([]byte, error)
+	Proc    func(name string) (io.ReadCloser, error) // a file below /proc
 }
 
 // Default is the production environment: the helper on its default socket and the real /proc.
-func Default() Env { return Env{H: helper.Client{}, Cmdline: procCmdline} }
+func Default() Env {
+	return Env{H: helper.Client{}, Cmdline: procCmdline, Proc: func(name string) (io.ReadCloser, error) { return os.Open("/proc/" + name) }}
+}
 
 func procCmdline(pid int64) ([]byte, error) {
 	f, err := os.Open("/proc/" + strconv.FormatInt(pid, 10) + "/cmdline")
@@ -125,6 +130,7 @@ type probes map[string]*probe
 type probe struct {
 	status, detail string
 	missing        map[string]bool
+	unread         map[string]bool // of a proxy: the parts of its configuration nobody read
 }
 
 func (p probes) get(name string) *probe {
@@ -149,6 +155,14 @@ func (p probes) note(name string, o outcome) {
 	}
 }
 
+// skip names a part of a proxy's configuration that was not read. The status stays: the scan is as
+// complete as before, only nobody may take the sites it found for all there are.
+func (p probes) skip(name, what string) {
+	if pr := p.get(name); pr.unread != nil {
+		pr.unread[trim(what, 200)] = true
+	}
+}
+
 func (p probes) value() M {
 	out := M{}
 	for name, pr := range p {
@@ -157,12 +171,7 @@ func (p probes) value() M {
 			v["detail"] = pr.detail
 		}
 		if len(pr.missing) > 0 {
-			names := make([]string, 0, len(pr.missing))
-			for m := range pr.missing {
-				names = append(names, m)
-			}
-			sort.Strings(names)
-			v["missing"] = anys(names, 32)
+			v["missing"] = anys(slices.Sorted(maps.Keys(pr.missing)), 32)
 		}
 		out[name] = v
 	}

@@ -111,6 +111,8 @@ class Resource(models.Model):
 
         A database is one record for each place and name, so its environment says something only if
         that place is one server for every service ever found on it."""
+        if self.status.get("mixed"):  # containers that are not alike share this record
+            return {None}
         now = self.relations_out.filter(last_scan_id=self.last_scan_id)
         serves = now.filter(kind="serves")
         environments: set[int | None] = set(serves.values_list("target__environment_id", flat=True))

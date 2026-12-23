@@ -8,7 +8,7 @@ from django.db.models import Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from base.configuration.values import settings_value
-from discovery.models import Relation, Resource
+from discovery.models import Relation, Resource, Scan
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import is_live, sample_interval
 
@@ -19,6 +19,27 @@ def rescan_interval() -> timedelta:
 
 def rescan_stale_after() -> timedelta:
     return 3 * rescan_interval()  # three missed re-scans (0045)
+
+
+def saw_everything(host_id: int, probes: dict[str, dict[str, Any]]) -> bool:
+    """Whether a scan with these probes read all it looks for. A server without Docker did, unless
+    containers are known there: then Docker only did not answer."""
+    failed = {name: p for name, p in probes.items() if p.get("status") != "ok"}
+    if not failed:
+        return True
+    no_docker = failed.keys() <= {"compose.docker", "edge.traefik"} and all(
+        p.get("status") == "unsupported" and p.get("detail") != "podman" for p in failed.values()
+    )
+    known = Resource.objects.filter(host_id=host_id, flavor__in=("compose", "traefik"))
+    return no_docker and not known.exclude(state=Resource.State.GONE).exists()
+
+
+def last_good_scan(host_id: int) -> Scan | None:
+    """The last finished scan of a server, unless it failed or later ones did not come."""
+    scans = Scan.objects.filter(host_id=host_id).exclude(state=Scan.State.RUNNING)
+    scan = scans.order_by("-finished_at", "-pk").first()
+    good = scan and scan.state == Scan.State.SUCCEEDED and scan.finished_at
+    return scan if good and good > timezone.now() - rescan_stale_after() else None
 
 
 FRESHNESS = ("fresh", "stale", "offline", "unknown")  # increasing severity

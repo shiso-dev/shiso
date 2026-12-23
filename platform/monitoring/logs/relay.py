@@ -4,6 +4,7 @@ limits; it keeps no line anywhere (no table, cache, audit detail, error report o
 and audits who looked, never what they saw."""
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -36,6 +37,9 @@ CONTAINER_PROBLEMS = {
 HIDDEN = re.compile(
     r"[\x00-\x08\x0b-\x1f\x7f-\x9f\xad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]"
 )
+# a line that starts with a date and a time but no zone: nobody can tell when that was
+NO_ZONE = re.compile(r"\d{4}[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d(?![.,]?\d*(?:Z|[+-]\d\d:?\d\d))")
+MAX_RANGE = 24 * 3600  # seconds; the agent's own limit
 REGEX_TOO_LONG = {
     "regex": "This regular expression is too long or too complex: make it shorter or simpler."
 }
@@ -53,6 +57,7 @@ SEARCH_PROBLEMS = {
     "maxLength at /text": {"text": "This search is too long: make it shorter."},
 }  # a refusal the search bar shows, by the agent's code or by the schema's problem
 CONTEXT_SECONDS = 30  # lines this far either side of the one asked about
+CLOCK_SLACK = 300  # seconds a server's clock may differ, as in the agent
 DEFAULT_LIMIT = 200
 BOUNDS = frozenset(
     {
@@ -199,7 +204,24 @@ def _request(
             doc[field] = params[field]
     if problem := protocol.schema_problem("logs-request.json", doc):
         raise ValidationError(SEARCH_PROBLEMS.get(problem, problem))
+    if source.since:
+        _narrow(source, doc)
     return source, doc
+
+
+def _narrow(source: sources.Source, doc: dict[str, Any]) -> None:
+    """Ask for no line this person may not read, so that what the agent says about the lines it
+    left out (more match, how old they are) tells nothing of them."""
+    end = doc.get("until") or int(time.time())
+    doc["since"] = max(_asked_from(doc), min(source.since // 1000, end))
+    if "until" not in doc and end - doc["since"] < CLOCK_SLACK:
+        doc["until"] = end + CLOCK_SLACK  # else the server's own clock, which may be behind `since`
+
+
+def _asked_from(params: dict[str, Any]) -> int:
+    """The start of the range asked for: with none, one day before its end."""
+    end = params.get("until") or int(time.time())
+    return int(params.get("since") or max(end - MAX_RANGE, 1))
 
 
 def _agent(subject: Subject) -> Agent:
@@ -220,7 +242,8 @@ def _ask(
 ) -> dict[str, Any]:
     answer = transport.get().read(agent.pk, doc, by=user.pk)
     # the server may take seconds to answer: access withdrawn meanwhile counts for this read too
-    if source not in sources_of(user, authorize(user, subject.kind, subject.pk)):
+    offered = sources_of(user, authorize(user, subject.kind, subject.pk))
+    if (current := next((s for s in offered if s == source), None)) is None:
         raise Http404
     if error := answer.get("error"):
         code = str(error.get("code", ""))
@@ -234,8 +257,31 @@ def _ask(
             raise transport.LogsUnavailable(code, CONTAINER_PROBLEMS[code])
         return {"state": "setup_needed", "code": code, "setup": source.setup}
     reply = answer.get("reply", {})
+    if current.since:
+        reply = _from_then_on(current, reply)
     lines = [{**line, "text": _visible(line["text"])} for line in reply.get("lines", [])]
     return {"state": "ok", **reply, "lines": lines}
+
+
+def _from_then_on(source: sources.Source, reply: dict[str, Any]) -> dict[str, Any]:
+    """The answer without the lines before `source.since` and those whose time is not certain."""
+    lines = [
+        line for line in reply.get("lines", [])
+        if line.get("at", 0) >= source.since
+        and (source.key in sources.NO_ZONE_MS or not NO_ZONE.match(line["text"]))
+    ]  # fmt: skip
+    out = {**reply, "lines": lines}
+    left_out = len(lines) < len(reply.get("lines", []))
+    if left_out:
+        out.pop("truncated", None)
+    begins_later = (
+        reply.get("at_start") and reply.get("oldest", source.since) >= source.since // 1000
+    )
+    if left_out or not begins_later:  # there is an earlier part
+        out.pop("at_start", None)
+        out.pop("oldest", None)
+        out["shown_since"] = source.since
+    return out
 
 
 def _audit(
@@ -271,6 +317,9 @@ def read(user: Any, kind: str, pk: int, key: str, params: dict[str, Any]) -> dic
     if cursor is None:
         _audit(user, subject, "monitoring.logs_viewed", source, doc)
     answer = _ask(user, subject, agent, source, doc)
+    # said once, on the first read, and only when that asked for the earlier part too
+    if cursor or answer.get("shown_since", 0) <= 1000 * _asked_from(params):
+        answer.pop("shown_since", None)
     if answer.get("cursor"):
         answer["cursor"] = _seal(user, subject, key, answer["cursor"])
     return answer

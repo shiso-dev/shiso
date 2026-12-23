@@ -294,11 +294,7 @@ func (r Reader) groups(lines []raw) []group {
 		if sev == "" {
 			sev = Severity(l.text)
 		}
-		at := l.at
-		if at == 0 {
-			at = LineTime(l.text)
-		}
-		out = append(out, group{line: Line{At: at, Severity: sev, Text: l.text}, lines: []raw{l}, end: l.end, cur: l.cur, ns: l.ns, open: l.open, continues: i == 0 && continuation(l.text)})
+		out = append(out, group{line: Line{At: l.at, Severity: sev, Text: l.text}, lines: []raw{l}, end: l.end, cur: l.cur, ns: l.ns, open: l.open, continues: i == 0 && continuation(l.text)})
 	}
 	for i := range out {
 		if len(out[i].lines) > 1 {

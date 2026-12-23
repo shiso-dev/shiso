@@ -5,8 +5,10 @@ import (
 	"strings"
 )
 
-// odooFields is D1's allow-list for odoo.conf, plus list_db (F2 expects it; it carries no secret).
-var odooFields = []string{"addons_path", "data_dir", "db_host", "db_port", "db_user", "db_name", "dbfilter", "list_db", "http_port", "proxy_mode"}
+// odooFields is D1's allow-list for odoo.conf, plus list_db (F2 expects it; it carries no secret) and
+// what tells which ports a web proxy may lead to.
+var odooFields = []string{"addons_path", "data_dir", "db_host", "db_port", "db_user", "db_name", "dbfilter", "list_db", "http_port", "proxy_mode",
+	"gevent_port", "longpolling_port", "xmlrpc_port", "workers"}
 
 // ParseOptions reads the [options] section of an Odoo configuration (ConfigParser rules: `key = value`,
 // `#` and `;` comments, indented lines continue the value). It returns every key; callers pick fields

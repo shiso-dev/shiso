@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 )
@@ -18,7 +19,8 @@ var unitProps = strings.Split(showProperties, ",")
 // Systemd is `discover.systemd`: the service units whose name mentions odoo or whose main process
 // runs odoo-bin, with their states, the user, the main PID and, from
 // /proc/<pid>/cmdline, the interpreter (argv[0], not verified) and the configuration path of the
-// command line. The command line is reported without option values.
+// command line. The command line is reported without option values. `listens` are the ports the
+// service really has: what its configuration says may be another program's.
 func Systemd(ctx context.Context, env Env) (M, error) {
 	pr := probes{}
 	pr.ok("units")
@@ -28,6 +30,7 @@ func Systemd(ctx context.Context, env Env) (M, error) {
 	if err != nil {
 		pr.note("units", classify(err, "", kindExact))
 	}
+	listening := sync.OnceValues(func() ([]listener, error) { return listeners(env) })
 	for _, u := range list.Units {
 		if helper.IsJobUnit(u.Name) { // it may carry an Odoo service's name
 			continue
@@ -39,7 +42,7 @@ func Systemd(ctx context.Context, env Env) (M, error) {
 			units.count++
 			continue
 		}
-		units.add(unitEntry(ctx, env, pr, u.Name))
+		units.add(unitEntry(ctx, env, pr, u.Name, listening))
 	}
 	out, ferr := fit(func() M {
 		return M{"units": units.value(), "services_known": int64(list.Count), "services_truncated": list.Truncated, "probes": pr.value()}
@@ -47,7 +50,7 @@ func Systemd(ctx context.Context, env Env) (M, error) {
 	return out, ferr
 }
 
-func unitEntry(ctx context.Context, env Env, pr probes, name string) M {
+func unitEntry(ctx context.Context, env Env, pr probes, name string, listening func() ([]listener, error)) M {
 	e := M{"unit": name}
 	text, err := env.H.SystemdShow(ctx, name, unitProps...)
 	if err != nil {
@@ -80,6 +83,18 @@ func unitEntry(ctx context.Context, env Env, pr probes, name string) M {
 	}
 	e["process_status"] = StatusOK
 	e["process"] = describeArgv(strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"))
+	if env.Proc == nil {
+		return e
+	}
+	all, err := listening()
+	if err == nil {
+		var ports []any
+		if ports, err = portsOf(env, pid, all); err == nil {
+			e["listens"] = ports
+			return e
+		}
+	}
+	pr.note("cmdline", outcome{status: StatusError, detail: "proc_unreadable"})
 	return e
 }
 

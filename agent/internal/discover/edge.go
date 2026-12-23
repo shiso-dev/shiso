@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/pem"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -28,6 +31,9 @@ func Edge(ctx context.Context, env Env) (M, error) {
 	for _, n := range []string{"nginx", "caddy", "traefik", "certificates", "cron", "timers"} {
 		pr.ok(n)
 	}
+	for _, n := range []string{"nginx", "caddy", "traefik"} {
+		pr.get(n).unread = map[string]bool{}
+	}
 	routes, certs, jobs := newCap(maxRoutes), newCap(maxCerts), newCap(maxJobs)
 	certPaths := nginxRoutes(ctx, env, pr, routes)
 	caddyRoutes(ctx, env, pr, routes)
@@ -37,9 +43,24 @@ func Edge(ctx context.Context, env Env) (M, error) {
 	}
 	cronJobs(ctx, env, pr, jobs)
 	timerJobs(ctx, env, pr, jobs)
+	if err := ctx.Err(); err != nil {
+		return nil, err // not a shorter list that looks like all there is
+	}
 	return fit(func() M {
-		return M{"routes": routes.value(), "certificates": certs.value(), "jobs": jobs.value(), "probes": pr.value()}
+		return M{"routes": withUnread(routes.value(), pr), "certificates": certs.value(), "jobs": jobs.value(), "probes": pr.value()}
 	}, routes, certs, jobs)
+}
+
+// withUnread adds one entry for each kind of proxy that says what was not read of its configuration.
+// It is a route without a name because an older platform takes unknown fields there, and refuses the
+// whole scan for one in `probes`.
+func withUnread(routes M, pr probes) M {
+	list := slices.Clone(routes["items"].([]any))
+	for _, kind := range []string{"nginx", "caddy", "traefik"} {
+		list = append(list, M{"kind": kind, "server_names": []any{}, "proxy_pass": []any{}, "unread": anys(slices.Sorted(maps.Keys(pr.get(kind).unread)), 16)})
+	}
+	routes["items"], routes["count"] = list, routes["count"].(int64)+3
+	return routes
 }
 
 // readFamily lists dir (keeping names accepted by keep) and reads each file, up to maxFiles.
@@ -53,53 +74,70 @@ func readFamily(ctx context.Context, env Env, pr probes, probe, dir string, keep
 	}
 	n := 0
 	for _, d := range l.Entries {
-		if (d.Type != "file" && d.Type != "symlink") || !keep(d.Name) || n >= maxFiles {
+		if (d.Type != "file" && d.Type != "symlink") || !keep(d.Name) {
 			continue
 		}
-		n++
+		if n++; n > maxFiles {
+			break
+		}
 		file := path.Join(dir, d.Name)
 		data, err := env.H.ReadFile(ctx, file)
 		if err != nil {
 			if !isAbsent(err, file) {
 				pr.note(probe, classify(err, file, kindFile))
 			}
+			pr.skip(probe, file)
 			continue
 		}
 		each(file, data)
 	}
+	if n > maxFiles || l.Truncated {
+		pr.skip(probe, "more than "+strconv.Itoa(maxFiles)+" files in "+dir)
+	}
 }
 
 func nginxRoutes(ctx context.Context, env Env, pr probes, routes *capList) []string {
-	var certs []string
-	seen := map[string]bool{}
+	t := &nginxTree{ctx: ctx, env: env, pr: pr, files: map[string][]nginxDirective{}, upstreams: map[string][]string{}}
+	var files []nginxFile
 	for _, dir := range []string{"/etc/nginx/sites-enabled", "/etc/nginx/conf.d"} {
 		keep := func(n string) bool { return dir == "/etc/nginx/sites-enabled" || strings.HasSuffix(n, ".conf") }
 		readFamily(ctx, env, pr, "nginx", dir, keep, func(file string, data []byte) {
-			for _, s := range nginxServers(parseNginx(data)) {
-				s["kind"], s["file"] = "nginx", trim(file, 256)
-				routes.add(s)
-				for _, c := range s["ssl_certificate"].([]any) {
-					if p := c.(string); strings.HasPrefix(p, "/") && !seen[p] {
-						seen[p] = true
-						certs = append(certs, p)
-					}
+			files = append(files, t.add(file, data))
+		})
+	}
+	var certs []string
+	seen := map[string]bool{}
+	for _, f := range t.all(files) {
+		blocks := serverBlocks(f.block)
+		for i, s := range nginxServers(f.block) {
+			s["kind"], s["file"] = "nginx", trim(f.name, 256)
+			t.site(s, blocks[i], f.name)
+			routes.add(s)
+			for _, c := range s["ssl_certificate"].([]any) {
+				if p := c.(string); strings.HasPrefix(p, "/") && !seen[p] {
+					seen[p] = true
+					certs = append(certs, p)
 				}
 			}
-		})
+		}
 	}
 	return certs
 }
 
 func caddyRoutes(ctx context.Context, env Env, pr probes, routes *capList) {
-	data, err := env.H.ReadFile(ctx, "/etc/caddy/Caddyfile")
+	data, err := env.H.ReadFile(ctx, caddyFile)
 	if err != nil {
-		if !isAbsent(err, "/etc/caddy/Caddyfile") {
-			pr.note("caddy", classify(err, "/etc/caddy/Caddyfile", kindExact))
+		if !isAbsent(err, caddyFile) {
+			pr.note("caddy", classify(err, caddyFile, kindExact))
 		}
+		pr.skip("caddy", caddyFile)
 		return
 	}
-	for _, s := range parseCaddy(data) {
-		routes.add(M{"kind": "caddy", "file": "/etc/caddy/Caddyfile", "server_names": anys(s.addresses, 16), "proxy_pass": anys(s.upstreams, 16)})
+	does := caddySites(data, pr)
+	for i, s := range parseCaddy(data) {
+		r := M{"kind": "caddy", "file": caddyFile, "server_names": anys(s.addresses, 16), "proxy_pass": passTargets(s.upstreams)}
+		maps.Copy(r, does[i])
+		routes.add(r)
 	}
 }
 
@@ -107,13 +145,44 @@ func traefikRoutes(ctx context.Context, env Env, pr probes, routes *capList) {
 	list, o, ok := listContainers(ctx, env)
 	if !ok {
 		pr.note("traefik", o)
+		pr.skip("traefik", "the containers")
 		return
 	}
-	for i, l := range list {
-		if i >= 512 {
-			break
+	if len(list) > 512 {
+		pr.skip("traefik", "more than 512 containers")
+		list = list[:512]
+	}
+	for i := range list {
+		if ctx.Err() != nil {
+			return
 		}
-		for _, r := range traefikRouters(l.Labels) {
+		labels, clash := traefikLabels(list[i].Labels)
+		if clash {
+			pr.skip("traefik", "a label in two spellings")
+		}
+		list[i].Labels = labels
+	}
+	// Traefik spreads the requests of a service name over every container that has it.
+	owner, shared := map[string]string{}, map[string]bool{}
+	for _, l := range list {
+		id := l.Labels["com.docker.compose.project"] + "/" + l.Labels["com.docker.compose.service"]
+		if id == "/" {
+			id = l.ID
+		}
+		for _, s := range ownServices(l.Labels) {
+			shared[s] = shared[s] || owner[s] != "" && owner[s] != id
+			owner[s] = id
+		}
+	}
+	for _, entry := range traefikItself(ctx, env, pr, list) {
+		routes.add(M{"kind": "traefik", "router": trim(entry+"@internal", 128), "rule": "", "server_names": []any{"_"}, "entrypoints": trim(entry, 256),
+			"proxy_pass": []any{}, "project": "", "service": "", "redirects": []any{"$host"}})
+	}
+	for _, l := range list {
+		if ctx.Err() != nil {
+			return
+		}
+		for _, r := range traefikSites(l.Labels, shared, pr) {
 			r["kind"] = "traefik"
 			r["project"] = trim(l.Labels["com.docker.compose.project"], 128)
 			r["service"] = trim(l.Labels["com.docker.compose.service"], 128)

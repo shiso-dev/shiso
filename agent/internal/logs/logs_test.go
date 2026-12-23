@@ -410,11 +410,55 @@ func TestTheTimeOfAnAccessLineIsTheServersOwn(t *testing.T) {
 		real + ` 10.0.0.1 ` + other + ` "GET / HTTP/1.1" 200`:                        at,
 		`10.0.0.1 ` + real + ` shop.example.test "GET / HTTP/1.1" 200`:               at,
 		`10.0.0.1 ` + other + ` ` + real + ` shop.example.test "GET / HTTP/1.1" 200`: 0, // no telling which
-		`{"level":"info","ts":1797933600.1,"request":{"headers":["` + other + `"]}}`: 0,
+		`{"level":"info","ts":1797933600.1,"request":{"headers":["` + other + `"]}}`: at + 100,
 	} {
 		if got := LineTime(line); got != want {
 			t.Errorf("%s: %d, want %d", line, got, want)
 		}
+	}
+}
+
+func TestTheTimeOfAJSONLineAndOfOneWithAZone(t *testing.T) {
+	at := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC).UnixMilli()
+	for line, want := range map[string]int64{
+		`{"level":"info","ts":1797933600.123,"logger":"http.log.access"}`:                               at + 123, // Caddy
+		`{"level":"info","ts":"2026-12-22T15:00:00.000+0500","msg":"x"}`:                                at,
+		`{"level":"info","ts":1797933600123,"msg":"milliseconds"}`:                                      0, // not the year 58943
+		`{"level":"info","ts":-1,"msg":"x"}`:                                                            0,
+		`{"level":"info","ts":"yesterday"}`:                                                             0,
+		`{"ClientAddr":"10.0.0.1:1","StartUTC":"2026-12-22T10:00:00.5Z","time":"2026-12-22T10:00:09Z"}`: at + 500, // Traefik
+		`{"level":"error","msg":"x","time":"2026-12-22T12:00:00+02:00"}`:                                at,
+		`{"time":"2026-12-22T10:00:00"}`:                                                                0,  // no zone
+		`{"request":{"ts":1797933600,"time":"2026-12-22T10:00:00Z"},"msg":"\"ts\":1797933600"}`:         0,  // the visitor's
+		"2026-12-22T15:00:00.000+0500\tINFO\thttp.log.access":                                           at, // Caddy's console format
+		"2026-12-22T15:00:00+05:00|x":                                                                   at,
+		`{"msg":"cut in the mid`:                                                                        0,
+		`2026-12-22T10:00:00Z INF start`:                                                                at,
+		`2026-12-22T15:00:00.250+05:00 INF start`:                                                       at + 250,
+		`2026-12-22 05:00:00-0500 x`:                                                                    at,
+		`2026-12-22 10:00:00,123 1 INFO db a: x`:                                                        at + 123,
+		`2026-12-22 10:00:00.123 UTC [1] LOG:  x`:                                                       at + 123,
+	} {
+		if got := LineTime(line); got != want {
+			t.Errorf("%s: %d, want %d", line, got, want)
+		}
+	}
+}
+
+// Redaction takes the rest of a line after a Cookie header, and a long line is cut: neither loses its time.
+func TestARedactedOrCutJSONLineKeepsItsTime(t *testing.T) {
+	f := newFake()
+	f.append(`{"level":"info","ts":1797933600,"request":{"headers":{"Cookie":["REDACTED"],"Accept":["*/*"]}},"status":200}`,
+		`{"ClientAddr":"`+strings.Repeat("x", 20<<10)+`","StartUTC":"2026-12-22T10:00:01Z"}`)
+	r := read(t, f, fileQuery)
+	if len(r.Lines) != 2 || r.Lines[0].At != 1797933600000 || r.Lines[1].At != 1797933601000 {
+		t.Fatalf("%+v", r.Lines)
+	}
+	f.append(`{"level":"info","ts":1797933602,"request":{"headers":{"Cookie":["REDACTED"]}}}`)
+	q := fileQuery
+	q.Cursor = r.Cursor
+	if r = read(t, f, q); len(r.Lines) != 1 || r.Lines[0].At != 1797933602000 {
+		t.Fatalf("tail: %+v", r.Lines)
 	}
 }
 

@@ -5,6 +5,7 @@ An adopted resource is never overwritten (decision 0040): a changed attribute be
 `last_scan` and `evidence` follow the scan. A candidate simply takes the new values.
 """
 
+from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
@@ -12,6 +13,7 @@ from django.utils import timezone
 
 from discovery.derive import derive
 from discovery.models import DriftProposal, Relation, Resource, Scan
+from discovery.observation import last_good_scan, saw_everything
 from discovery.observe import Key, Obs, Observed, observe
 
 R = Resource.State
@@ -45,6 +47,30 @@ def _evidence(old: dict[str, Any], obs: Obs, scan: Scan, now: str) -> dict[str, 
     return {**old, **{s: {"scan": scan.pk, "at": now} for s in obs.sources}}
 
 
+def _changed_hands(old: dict[str, Any], obs: Obs) -> bool:
+    """Whether a site is known now, and had visitors of somebody else, or of nobody knows whom."""
+    before, now = old.get("behind"), obs.status.get("behind")
+    return now is not None and (before is None or not set(before) <= set(now))
+
+
+def _keep_known_since(scan: Scan, probes: dict[str, Any], changed: set[str], now: Any) -> None:
+    """Each proxy whose sites this scan knows, all of them, gets the time since when that is so:
+    lines before it may be anybody's. It goes on from scan to scan, and begins now after a scan
+    that failed or missed something, a gap, or a site that changed hands: what was there before may
+    have stayed until a moment ago. By the server's clock, as the lines are."""
+    if not saw_everything(scan.host_id, probes):
+        return
+    last = last_good_scan(scan.host_id)
+    ahead = max([-a.clock_skew_ms for a in scan.host.agents.filter(revoked_at=None)] + [0])
+    begins = (now + timedelta(milliseconds=ahead)).isoformat()
+    for name, probe in probes.items():
+        if probe.get("unread") != []:
+            continue
+        known = last.probes.get(name, {}).get("known_since") if last else None
+        keep = known and name.removeprefix("edge.") not in changed
+        probes[name] = {**probe, "known_since": known if keep else begins}
+
+
 def _upsert(scan: Scan, obs: Obs, existing: Resource | None, now: Any) -> Resource:
     stamp = now.isoformat()
     if existing is None:
@@ -66,7 +92,8 @@ def _upsert(scan: Scan, obs: Obs, existing: Resource | None, now: Any) -> Resour
     return existing
 
 
-def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], now: Any) -> int:
+def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], changed: set[str]) -> int:
+    """What a scan did not find any more. The proxy of a site first missed now is `changed`."""
     count = 0
     stale = Resource.objects.filter(
         host=scan.host,
@@ -78,6 +105,10 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], now: Any) -> i
         probe = probes.get(PRIMARY_PROBES.get(r.flavor, ""), {})
         if probe.get("status") != "ok":
             continue  # a probe that failed says nothing about what is absent
+        if r.kind == Resource.Kind.ROUTE and not r.status.get("absent"):
+            r.status = {"absent": True, "behind": None}
+            changed.add(r.flavor)
+            r.save(update_fields=["status"])
         if r.state == R.ADOPTED:
             _propose(r, scan, {"present": {"from": True, "to": False}})
         else:
@@ -93,13 +124,20 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
     existing = {
         (r.kind, r.identity): r for r in Resource.objects.filter(identity__in=[i for _, i in keys])
     }
+    changed = {
+        obs.flavor
+        for key, obs in observed.resources.items()
+        if obs.kind == Resource.Kind.ROUTE and key in existing
+        and _changed_hands(existing[key].status, obs)
+    }  # fmt: skip
     rows = {k: _upsert(scan, o, existing.get(k), now) for k, o in observed.resources.items()}
     for (kind, src, tgt), basis in observed.relations.items():
         Relation.objects.update_or_create(
             kind=kind, source=rows[src], target=rows[tgt],
             defaults={"basis": basis, "last_scan": scan},
         )  # fmt: skip
-    gone = _vanished(scan, set(rows), observed.probes, now)
+    gone = _vanished(scan, set(rows), observed.probes, changed)
+    _keep_known_since(scan, observed.probes, changed, now)
     derive(scan, rows.values())
     counts: dict[str, int] = {}
     for o in observed.resources.values():

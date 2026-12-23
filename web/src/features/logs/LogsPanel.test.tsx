@@ -53,7 +53,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(shown = value) {
+function show(shown: object = value) {
   const services = createServices(startData);
   const Panel = fields.get("logs_panel")!;
   render(
@@ -131,6 +131,32 @@ it("turns custom-filter conditions into source, severity and time limits", () =>
   expect(logQuery(new URLSearchParams(), "postgres", 1766400000).source).toBe(
     "postgres",
   );
+});
+
+it("says since when the log is shown, also while it is followed, and nothing otherwise", async () => {
+  fetcher.mockImplementationOnce(() =>
+    json({ ...answer, cursor: "c", shown_since: 1766397600000 }),
+  );
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  show();
+  const note = "Only administrators see lines before 2025-12-22 10:00:00 UTC.";
+  await screen.findByText(note);
+  act(() => screen.getByRole("button", { name: "Live tail" }).click());
+  await act(() => vi.advanceTimersByTimeAsync(2100));
+  expect(last().cursor).toBe("c");
+  expect(screen.getByText(note)).toBeTruthy();
+  act(() => screen.getByRole("button", { name: "Live tail" }).click());
+});
+
+it("says what the server's operator has to do", async () => {
+  show({ ...value, notice: "Update the agent on this server." });
+  await screen.findByText("Update the agent on this server.");
+});
+
+it("says nothing about earlier lines to whoever reads them all", async () => {
+  show();
+  await screen.findByText("plain <b>bold</b> line");
+  expect(screen.queryByText(/Only administrators/)).toBeNull();
 });
 
 it("says so when no lines match, with the shared empty state", async () => {

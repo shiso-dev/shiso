@@ -48,6 +48,7 @@ interface Answer {
   scan_limit_hit?: boolean;
   time_limit_hit?: boolean;
   rotated?: boolean;
+  shown_since?: number;
   setup?: string;
   message?: string;
 }
@@ -202,7 +203,10 @@ function LogsPanel({ value }: FieldProps) {
         const data = (await response.json()) as Answer;
         if (mine !== search.current) return;
         setFailure(null);
-        setAnswer(data);
+        // the live tail is not told again since when the log is shown
+        setAnswer((old) =>
+          from ? { ...data, shown_since: old?.shown_since } : data,
+        );
         if (data.cursor) cursor.current = data.cursor;
         const fresh = data.lines ?? [];
         setLines((old) =>
@@ -321,6 +325,9 @@ function LogsPanel({ value }: FieldProps) {
           }
         />
       </div>
+      {text(panel.notice) && (
+        <p className={styles.note}>{text(panel.notice)}</p>
+      )}
       {failure && !searchError && (
         <ErrorNotice error={failure.error} retry={failure.retry} />
       )}
@@ -331,6 +338,11 @@ function LogsPanel({ value }: FieldProps) {
       {answer?.rotated && (
         <p className={styles.note}>
           The log was rotated: older lines are gone.
+        </p>
+      )}
+      {answer?.shown_since && (
+        <p className={styles.note}>
+          Only administrators see lines before {when(answer.shown_since)} UTC.
         </p>
       )}
       {answer?.at_start && answer.oldest ? (

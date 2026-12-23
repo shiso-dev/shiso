@@ -2,15 +2,21 @@
 {kind, ref} the agent reads; nothing here comes from the browser except the key."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from django.apps import apps
-from django.db.models import F, Q
+
+from discovery.observation import last_good_scan
 
 AGENT_UNIT = "shiso-agent.service"  # amendment 0177: the agent's own log is a source of a server
 POSTGRES = "/var/log/postgresql/*.log"  # the newest match is read
-ROUTE_BASES = ("proxy_port", "traefik_labels")  # a route that leads to an Odoo of this server
+# how discovery knows that all of a site leads to one Odoo of this server
+ROUTE_BASES = ("proxy_port", "traefik_labels", "redirect")
+# Nginx writes its error log in the server's own time without a zone, which is read as UTC: a line
+# may look up to 14 hours later than it is
+NO_ZONE_MS = {"proxy_error": 24 * 3600 * 1000}
 PROXY_FILES = {
     "nginx": [("proxy_error", "Web proxy errors", "/var/log/nginx/error.log"),
               ("proxy_access", "Web proxy access", "/var/log/nginx/access.log")],
@@ -26,6 +32,8 @@ class Source:
     kind: str  # container | journal | file
     ref: str
     setup: str  # what the operator enables on the host when the helper refuses it
+    # Unix ms: the person reads no line before it, and none without a certain time. 0: every line.
+    since: int = field(default=0, compare=False)
 
     def shown(self) -> dict[str, str]:
         return {"key": self.key, "label": self.label}
@@ -59,8 +67,14 @@ def _odoo(attributes: dict[str, Any], status: dict[str, Any]) -> Source | None:
 
 
 def _assemble(
-    odoo: list[Source], flavors: set[str], *, with_agent: bool, with_postgres: bool = True
+    odoo: list[Source],
+    flavors: set[str],
+    *,
+    with_agent: bool,
+    with_postgres: bool = True,
+    since: dict[str, int] | None = None,
 ) -> list[Source]:
+    """`since`: the proxies' `proxy_since`, for a person who does not read every line."""
     out = list(odoo)
     if with_postgres:
         pg = f"Add {POSTGRES} to allow_log_paths in /etc/shiso-agent/helper.toml."
@@ -68,7 +82,8 @@ def _assemble(
     for flavor in sorted(flavors & set(PROXY_FILES)):
         for key, label, ref in PROXY_FILES[flavor]:
             setup = f"Add {ref} to allow_log_paths in /etc/shiso-agent/helper.toml."
-            out.append(Source(key, label, "file", ref, setup))
+            begins = since[flavor] + NO_ZONE_MS.get(key, 0) if since else 0
+            out.append(Source(key, label, "file", ref, setup, begins))
     if with_agent:
         setup = _setup(AGENT_UNIT, "allow_log_units")
         out.append(Source("agent", "SHISO agent", "journal", AGENT_UNIT, setup))
@@ -81,21 +96,6 @@ def _present(host_id: int, kind: str) -> Any:
     return rows.exclude(state="gone")
 
 
-def environments_on(host_id: int) -> set[int | None]:
-    """The environments of every database known on this server. None stands for one nobody
-    assigned (not adopted yet, or left out), for an Odoo service whose databases are unknown and
-    for a site of the web proxy that does not lead to an Odoo here: it may be anybody's."""
-    known = set(_present(host_id, "database").values_list("environment_id", flat=True))
-    for runtime in _present(host_id, "runtime"):
-        known |= runtime.certain_environments()
-    linked = Q(relations_out__kind="routes_to", relations_out__basis__in=ROUTE_BASES)
-    current = linked & Q(relations_out__last_scan_id=F("last_scan_id"))
-    routes = _present(host_id, "route")
-    if routes.exclude(pk__in=routes.filter(current).values("pk")).exists():
-        known.add(None)
-    return known
-
-
 def postgresql_users(host_id: int) -> set[int | None]:
     """The environments that use this server's PostgreSQL. Always unknown for now, which leaves its
     log to administrators: Odoo on another machine may use it, and no scan here shows that."""
@@ -103,10 +103,52 @@ def postgresql_users(host_id: int) -> set[int | None]:
 
 
 def proxy_users(host_id: int) -> set[int | None]:
-    """The environments whose visitors are in this server's web proxy log. Always unknown for now,
-    which leaves it to administrators: the proxy may serve a site no scan here shows. Once the
-    scans know every site, this is `environments_on`."""
-    return {None}
+    """The environments whose visitors may be in this server's web proxy log since `proxy_since`:
+    those of every site and of every database and Odoo service on the server. None stands for
+    anybody's, which leaves the log to administrators: a database nobody assigned, an Odoo service
+    whose databases are unknown, a site that does not lead to an Odoo here, or no last scan that
+    read everything."""
+    known = set(_present(host_id, "database").values_list("environment_id", flat=True))
+    for runtime in _present(host_id, "runtime"):
+        known |= runtime.certain_environments()
+    routes = apps.get_model("discovery", "Resource").objects.filter(host_id=host_id, kind="route")
+    flavors = set()
+    for route in routes.exclude(state="gone").prefetch_related("relations_out__target"):
+        flavors.add(route.flavor)
+        known |= _visitors_of(route)
+    if last_good_scan(host_id) is None or not flavors <= proxy_since(host_id).keys():
+        known.add(None)
+    return known
+
+
+def agent_too_old(host_id: int) -> bool:
+    """Whether an update of the agent is what the log of this server's web proxy waits for."""
+    scan = last_good_scan(host_id)
+    old = bool(scan and scan.probes.get("agent", {}).get("old"))
+    return old and _present(host_id, "route").exists()
+
+
+def proxy_since(host_id: int) -> dict[str, int]:
+    """Since when (Unix ms) everything in each web proxy of this server is known. A proxy that the
+    last scan did not read completely is not in it."""
+    scan = last_good_scan(host_id)
+    return {
+        name.removeprefix("edge."): int(datetime.fromisoformat(known).timestamp() * 1000)
+        for name, probe in (scan.probes if scan else {}).items()
+        if (known := probe.get("known_since"))
+    }
+
+
+def _visitors_of(route: Any) -> set[int | None]:
+    """The environments behind one site ({None}: nobody knows)."""
+    if route.status.get("serves_nobody") or route.status.get("absent"):
+        return set()
+    odoos = [
+        r.target for r in route.relations_out.all()
+        if r.kind == "routes_to" and r.basis in ROUTE_BASES
+        and r.last_scan_id == route.last_scan_id
+    ]  # fmt: skip
+    return set().union(*(odoo.certain_environments() for odoo in odoos)) or {None}
 
 
 def _behind(host_id: int, source: Source) -> set[int | None]:
@@ -143,7 +185,12 @@ def for_subject(
     proxy = not environment_id or may_read(proxy_users(host_id) | {environment_id})
     postgres = not environment_id or may_read(postgresql_users(host_id))
     flavors = {r.flavor for r in _resources(host_id, "route", None)} if proxy else set()
-    return _assemble(odoo, flavors, with_agent=not environment_id, with_postgres=postgres)
+    since = None if may_read({None}) else proxy_since(host_id)  # administrators read every line
+    if since is not None:
+        flavors &= since.keys()
+    return _assemble(
+        odoo, flavors, with_agent=not environment_id, with_postgres=postgres, since=since
+    )
 
 
 def for_hosts(host_ids: list[int]) -> dict[int, list[Source]]:

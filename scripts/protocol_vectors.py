@@ -559,6 +559,7 @@ def discovery_cases() -> list:
     unit = {
         "unit": "odoo19.service", "status": "ok", "active_state": "active", "sub_state": "running",
         "load_state": "loaded", "user": "odoo", "main_pid": 1901, "process_status": "ok",
+        "listens": [8069, 8072],
         "process": {
             "argv0": "/bin/sh", "config_path": "/opt/acme19/odoo.conf",
             "interpreter_verified": False,
@@ -602,8 +603,14 @@ def discovery_cases() -> list:
     edge = {
         "routes": cap([{
             "kind": "nginx", "file": "/etc/nginx/sites-enabled/shop.conf", "listen": ["443"],
-            "server_names": ["shop.example.test"], "proxy_pass": ["http://127.0.0.1:8069"],
+            "server_names": ["shop.example.test"], "proxy_pass": ["http://odoo"],
+            "upstreams": ["127.0.0.1:8069", "127.0.0.1:8072"],
             "ssl_certificate": ["/etc/letsencrypt/live/shop.example.test/fullchain.pem"],
+        }, {
+            "kind": "nginx", "file": "/etc/nginx/sites-enabled/shop.conf", "listen": ["80"],
+            "server_names": ["shop.example.test"], "proxy_pass": [], "redirects": ["$host"],
+        }, {
+            "kind": "nginx", "server_names": [], "proxy_pass": [], "unread": ["/srv/sites/*"],
         }]),
         "certificates": cap([{
             "path": "/etc/letsencrypt/live/shop.example.test/cert.pem", "status": "ok",
@@ -620,6 +627,8 @@ def discovery_cases() -> list:
     }  # fmt: skip
     raw = json.loads(json.dumps(edge))
     raw["jobs"]["items"][0]["command"] = "x" * 301
+    many = json.loads(json.dumps(edge))
+    many["routes"]["items"][0]["upstreams"] = [f"127.0.0.1:{9000 + i}" for i in range(17)]
     missing = {k: v for k, v in systemd.items() if k != "probes"}
     sy, co, fi, ed = (
         f"discover-{n}-output.json" for n in ("systemd", "compose", "odoo-files", "edge")
@@ -653,6 +662,10 @@ def discovery_cases() -> list:
         doc_case(
             "disc-edge-long-command", ed, raw, "A job command is at most 300 bytes",
             err("maxLength", "/jobs/items/0/command"),
+        ),
+        doc_case(
+            "disc-edge-many-upstreams", ed, many, "At most 16 upstreams for each block",
+            err("maxItems", "/routes/items/0/upstreams"),
         ),
     ]  # fmt: skip
 

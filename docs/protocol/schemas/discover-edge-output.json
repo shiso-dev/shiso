@@ -80,6 +80,15 @@
               },
               "service": {
                 "type": "string"
+              },
+              "upstreams": {
+                "$ref": "#/$defs/targets"
+              },
+              "redirects": {
+                "$ref": "#/$defs/targets"
+              },
+              "unread": {
+                "$ref": "#/$defs/targets"
               }
             }
           }
@@ -259,6 +268,14 @@
       "maxItems": 64,
       "items": {
         "$ref": "#/$defs/text"
+      }
+    },
+    "targets": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "maxLength": 256
       }
     },
     "present": {

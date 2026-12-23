@@ -35,6 +35,7 @@ type dockerInspected struct {
 		Cmd        []string          `json:"Cmd"`
 		Entrypoint []string          `json:"Entrypoint"`
 		Labels     map[string]string `json:"Labels"`
+		WorkingDir string            `json:"WorkingDir"`
 	} `json:"Config"`
 	State struct {
 		Status string `json:"Status"`

@@ -92,10 +92,16 @@ def _panel(subject: str, allowed: bool, sources: list[Any]) -> dict[str, Any]:
     return {"allowed": allowed, "subject": subject, "sources": [s.shown() for s in sources]}
 
 
+AGENT_TOO_OLD = (
+    "Update the agent on this server: until then only administrators can read the web proxy's log."
+)
+
+
 def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, Any]:
     """What the Logs tab needs: who may open it and which sources it offers. The check is the
     relay's own, so the tab and the route can not disagree."""
     from monitoring.logs import relay
+    from monitoring.logs import sources as log_sources
 
     out: dict[Any, Any] = {}
     for record in records:
@@ -107,6 +113,8 @@ def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, A
             out[record.pk] = _panel(subject, False, [])
         else:
             out[record.pk] = _panel(subject, True, sources)
+            if log_sources.agent_too_old(found.host_id):
+                out[record.pk]["notice"] = AGENT_TOO_OLD
     return out
 
 

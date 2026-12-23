@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -33,16 +34,26 @@ type fakeHost struct {
 	docker  map[string]string
 	dockerE error
 	procs   map[int64]string
-	big     int // extra files per directory, to exercise the caps
+	proc    map[string]string // other files of /proc; nil: this host is not asked for them
+	big     int               // extra files per directory, to exercise the caps
 }
 
 func (h *fakeHost) env() Env {
-	return Env{H: h, Cmdline: func(pid int64) ([]byte, error) {
+	env := Env{H: h, Cmdline: func(pid int64) ([]byte, error) {
 		if s, ok := h.procs[pid]; ok {
 			return []byte(s), nil
 		}
 		return nil, os.ErrNotExist
 	}}
+	if h.proc != nil {
+		env.Proc = func(name string) (io.ReadCloser, error) {
+			if s, ok := h.proc[name]; ok {
+				return io.NopCloser(strings.NewReader(s)), nil
+			}
+			return nil, os.ErrNotExist
+		}
+	}
+	return env
 }
 
 func (h *fakeHost) canonical(p string) string {

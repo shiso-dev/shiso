@@ -13,6 +13,9 @@ var secretName = regexp.MustCompile(`(?i)pass|secret|token|key|auth`)
 
 var optionName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,47}$`)
 
+// portWord is Odoo's port in one word (-p8069): only the option's name is reported.
+var portWord = regexp.MustCompile(`^-p\d+$`)
+
 func present(set bool) M { return M{"present": set} }
 
 // describeArgv reports a command line without a single option value: argv[0], the Odoo
@@ -50,10 +53,10 @@ func describeArgv(argv []string) M {
 				seen[name] = true
 				names = append(names, name)
 			}
-		case len(a) == 2 && a[0] == '-' && a[1] != '-': // -d, -u: a flag; longer single-dash tokens are dropped (mysql -pSECRET)
+		case len(a) == 2 && a[0] == '-' && a[1] != '-' || portWord.MatchString(a): // -d, -u: a flag; longer single-dash tokens are dropped (mysql -pSECRET)
 			if !seen[a] && len(names) < 32 {
 				seen[a] = true
-				names = append(names, a[1:])
+				names = append(names, a[1:2])
 			}
 		}
 	}

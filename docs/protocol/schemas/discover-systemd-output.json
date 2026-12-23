@@ -72,6 +72,15 @@
               },
               "process": {
                 "$ref": "#/$defs/argv"
+              },
+              "listens": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                }
               }
             }
           }

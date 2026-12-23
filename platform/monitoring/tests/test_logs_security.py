@@ -35,7 +35,7 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as
 from discovery.models import Relation, Resource, Scan
 from fleet.tests.agents_helpers import make_agent, make_operation
-from monitoring.logs import live, sources, transport
+from monitoring.logs import live, transport
 from monitoring.models import LogRequest
 from monitoring.tests.test_logs import MARKER, Fake, fake, log_read, people  # noqa: F401
 
@@ -58,7 +58,12 @@ class Server:
 
     def __init__(self) -> None:
         self.agent, _ = make_agent()
-        self.scan = Scan.objects.create(operation=make_operation(), host=self.agent.host)
+        known = (timezone.now() - timedelta(days=1)).isoformat()
+        self.scan = Scan.objects.create(
+            operation=make_operation(), host=self.agent.host, state="succeeded",
+            probes={"edge.nginx": {"status": "ok", "unread": [], "known_since": known}},
+            finished_at=timezone.now(),
+        )  # fmt: skip
         self.now = timezone.now()
         self.n = 0
         self.linked: Resource | None = None  # what the proxy's first site leads to
@@ -119,14 +124,22 @@ def stg(world):  # noqa: F811
     return world.envs["A1-stg"]
 
 
-@pytest.fixture
-def shared_proxy(monkeypatch):
-    """The web proxy's log is for whoever may read every site known on the server: the rule of
-    `environments_on`, which `proxy_users` does not use yet."""
-    monkeypatch.setattr(sources, "proxy_users", sources.environments_on)
+def test_the_logs_tab_says_that_an_old_agent_is_the_reason(world, people):  # noqa: F811
+    stg = world.envs["A1-stg"]
+    server = Server()
+    server.runtime("odoo-stg.service", server.database(stg))
+    page = f"/api/v1/models/tenancy.environment/{stg.pk}"
+
+    def notice(who: str) -> Any:
+        return api_as(people[who]).get(page).json()["logs"].get("notice")
+
+    assert notice("a") is None
+    server.scan.probes = {"edge.nginx": {"status": "ok"}, "agent": {"status": "ok", "old": True}}
+    server.scan.save()
+    for who in ("a", "admin"):
+        assert "Update the agent" in notice(who)
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_two_clients_on_one_server_see_only_their_own_odoo_and_no_whole_server_logs(
     world,
     people,  # noqa: F811
@@ -142,7 +155,6 @@ def test_two_clients_on_one_server_see_only_their_own_odoo_and_no_whole_server_l
     assert {"postgres", "proxy_error", "proxy_access"} <= admin
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_staging_and_production_on_one_server_hide_whole_server_logs_from_staging_readers(
     world,
     people,  # noqa: F811
@@ -157,7 +169,6 @@ def test_staging_and_production_on_one_server_hide_whole_server_logs_from_stagin
     assert "proxy_error" in KEYS(api_as(people["admin"]).get(sources_url(stg)))
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_one_client_alone_on_a_server_keeps_its_logs(world, people):  # noqa: F811
     stg = world.envs["A1-stg"]
     server = Server()
@@ -167,7 +178,6 @@ def test_one_client_alone_on_a_server_keeps_its_logs(world, people):  # noqa: F8
     # the agent's own log and PostgreSQL's are for administrators
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_an_unassigned_database_hides_whole_server_logs_except_from_administrators(
     world,
     people,  # noqa: F811
@@ -180,7 +190,6 @@ def test_an_unassigned_database_hides_whole_server_logs_except_from_administrato
     assert "proxy_error" in KEYS(api_as(people["admin"]).get(sources_url(stg)))
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_a_database_nobody_adopted_yet_hides_whole_server_logs_too(world, people):  # noqa: F811
     stg = world.envs["A1-stg"]
     server = Server()
@@ -198,7 +207,6 @@ def test_a_database_nobody_adopted_yet_hides_whole_server_logs_too(world, people
     assert "proxy_error" in KEYS(api.get(sources_url(stg)))
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_an_odoo_runtime_whose_databases_are_unknown_hides_whole_server_logs(world, people):  # noqa: F811
     stg = world.envs["A1-stg"]
     server = Server()
@@ -207,7 +215,6 @@ def test_an_odoo_runtime_whose_databases_are_unknown_hides_whole_server_logs(wor
     assert KEYS(api_as(people["a"]).get(sources_url(stg))) == {"odoo:odoo-stg.service"}
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_a_proxy_that_serves_anything_unknown_hides_its_logs(world, people):  # noqa: F811
     """A site that leads to another machine, or to nothing known, may be anybody's: its visitors
     are in the same log."""
@@ -223,6 +230,7 @@ def test_a_proxy_that_serves_anything_unknown_hides_its_logs(world, people):  # 
         assert "proxy_access" in KEYS(api_as(people["admin"]).get(sources_url(stg)))
         site.state = "gone"
         site.save()
+        # its visitors' lines are older than the time the next scan sets (test_proxy_log_since)
         assert "proxy_access" in KEYS(api.get(sources_url(stg)))
     old = server.route(odoo)  # it led to this Odoo in an earlier scan, and does not now
     old.last_scan = Scan.objects.create(operation=make_operation(), host=server.agent.host)
@@ -233,9 +241,12 @@ def test_a_proxy_that_serves_anything_unknown_hides_its_logs(world, people):  # 
 @pytest.mark.parametrize("route", ["/logs/", "context", "export"])
 @pytest.mark.parametrize("source", ["postgres", "proxy_error", "proxy_access"])
 def test_a_log_of_the_whole_server_is_for_administrators(world, people, fake, route, source):  # noqa: F811
-    """Whoever else uses this PostgreSQL or this web proxy, a scan of the server cannot tell."""
+    """Whoever else uses this PostgreSQL, a scan of the server cannot tell; nor can one whose agent
+    does not say what it read of the web proxy's configuration."""
     stg = world.envs["A1-stg"]
     server = Server()
+    server.scan.probes = {"edge.nginx": {"status": "ok"}}
+    server.scan.save()
     server.runtime("odoo-stg.service", server.database(stg))
     api = api_as(people["a"])
     assert KEYS(api.get(sources_url(stg))) == {"odoo:odoo-stg.service"}
@@ -245,7 +256,6 @@ def test_a_log_of_the_whole_server_is_for_administrators(world, people, fake, ro
     assert api_as(people["admin"]).post(*read, format="json").status_code == 200
 
 
-@pytest.mark.usefixtures("shared_proxy")
 @pytest.mark.parametrize("route", ["/logs/", "context", "export"])
 @pytest.mark.parametrize("source", ["odoo:odoo-a.service", "proxy_error"])
 def test_access_withdrawn_while_the_server_answers_shows_nothing(world, people, route, source):  # noqa: F811
@@ -430,7 +440,6 @@ def test_an_odoo_runtime_serving_two_environments_is_not_offered_to_one_of_them(
     assert "odoo:odoo-both.service" in KEYS(api_as(people["admin"]).get(sources_url(a)))
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_permission_withdrawn_between_polls_closes_the_source_on_every_route(
     world,
     people,
@@ -460,7 +469,6 @@ def viewed() -> int:
     return AuditEvent.objects.filter(action="monitoring.logs_viewed").count()
 
 
-@pytest.mark.usefixtures("shared_proxy")
 def test_only_a_cursor_issued_to_this_person_for_this_source_skips_the_audit(
     world,
     people,

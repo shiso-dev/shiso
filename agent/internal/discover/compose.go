@@ -28,6 +28,9 @@ func Compose(ctx context.Context, env Env) (M, error) {
 	pr.ok("docker")
 	cs := newCap(maxContainers)
 	engine := containers(ctx, env, pr, cs, nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err // not a shorter list that looks like all there is
+	}
 	return fit(func() M { return M{"containers": cs.value(), "engine": engine, "probes": pr.value()} }, cs)
 }
 
@@ -39,7 +42,10 @@ func containers(ctx context.Context, env Env, pr probes, cs *capList, refs *[]co
 		return "unavailable"
 	}
 	for i, l := range list {
-		if i >= 512 {
+		if i >= 512 || ctx.Err() != nil {
+			if cs != nil {
+				cs.count += int64(len(list) - i)
+			}
 			break
 		}
 		project := l.Labels["com.docker.compose.project"]

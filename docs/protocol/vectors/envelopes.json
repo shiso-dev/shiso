@@ -1206,6 +1206,10 @@
               "user": "odoo",
               "main_pid": 1901,
               "process_status": "ok",
+              "listens": [
+                8069,
+                8072
+              ],
               "process": {
                 "argv0": "/bin/sh",
                 "config_path": "/opt/acme19/odoo.conf",
@@ -1252,6 +1256,10 @@
               "user": "odoo",
               "main_pid": 1901,
               "process_status": "ok",
+              "listens": [
+                8069,
+                8072
+              ],
               "process": {
                 "argv0": "/bin/sh",
                 "config_path": "/opt/acme19/odoo.conf",
@@ -1299,6 +1307,10 @@
               "user": "odoo",
               "main_pid": 1901,
               "process_status": "ok",
+              "listens": [
+                8069,
+                8072
+              ],
               "process": {
                 "argv0": "/bin/sh",
                 "config_path": "/opt/acme19/odoo.conf",
@@ -1537,7 +1549,7 @@
       "description": "A route, a certificate, a cron entry, no Docker",
       "document": {
         "routes": {
-          "count": 1,
+          "count": 3,
           "truncated": false,
           "items": [
             {
@@ -1550,10 +1562,36 @@
                 "shop.example.test"
               ],
               "proxy_pass": [
-                "http://127.0.0.1:8069"
+                "http://odoo"
+              ],
+              "upstreams": [
+                "127.0.0.1:8069",
+                "127.0.0.1:8072"
               ],
               "ssl_certificate": [
                 "/etc/letsencrypt/live/shop.example.test/fullchain.pem"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "file": "/etc/nginx/sites-enabled/shop.conf",
+              "listen": [
+                "80"
+              ],
+              "server_names": [
+                "shop.example.test"
+              ],
+              "proxy_pass": [],
+              "redirects": [
+                "$host"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "server_names": [],
+              "proxy_pass": [],
+              "unread": [
+                "/srv/sites/*"
               ]
             }
           ]
@@ -1618,7 +1656,7 @@
       "description": "A job command is at most 300 bytes",
       "document": {
         "routes": {
-          "count": 1,
+          "count": 3,
           "truncated": false,
           "items": [
             {
@@ -1631,10 +1669,36 @@
                 "shop.example.test"
               ],
               "proxy_pass": [
-                "http://127.0.0.1:8069"
+                "http://odoo"
+              ],
+              "upstreams": [
+                "127.0.0.1:8069",
+                "127.0.0.1:8072"
               ],
               "ssl_certificate": [
                 "/etc/letsencrypt/live/shop.example.test/fullchain.pem"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "file": "/etc/nginx/sites-enabled/shop.conf",
+              "listen": [
+                "80"
+              ],
+              "server_names": [
+                "shop.example.test"
+              ],
+              "proxy_pass": [],
+              "redirects": [
+                "$host"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "server_names": [],
+              "proxy_pass": [],
+              "unread": [
+                "/srv/sites/*"
               ]
             }
           ]
@@ -1693,6 +1757,131 @@
       "schema_error": {
         "keyword": "maxLength",
         "path": "/jobs/items/0/command"
+      },
+      "semantic_error": null
+    },
+    {
+      "id": "disc-edge-many-upstreams",
+      "schema": "discover-edge-output.json",
+      "description": "At most 16 upstreams for each block",
+      "document": {
+        "routes": {
+          "count": 3,
+          "truncated": false,
+          "items": [
+            {
+              "kind": "nginx",
+              "file": "/etc/nginx/sites-enabled/shop.conf",
+              "listen": [
+                "443"
+              ],
+              "server_names": [
+                "shop.example.test"
+              ],
+              "proxy_pass": [
+                "http://odoo"
+              ],
+              "upstreams": [
+                "127.0.0.1:9000",
+                "127.0.0.1:9001",
+                "127.0.0.1:9002",
+                "127.0.0.1:9003",
+                "127.0.0.1:9004",
+                "127.0.0.1:9005",
+                "127.0.0.1:9006",
+                "127.0.0.1:9007",
+                "127.0.0.1:9008",
+                "127.0.0.1:9009",
+                "127.0.0.1:9010",
+                "127.0.0.1:9011",
+                "127.0.0.1:9012",
+                "127.0.0.1:9013",
+                "127.0.0.1:9014",
+                "127.0.0.1:9015",
+                "127.0.0.1:9016"
+              ],
+              "ssl_certificate": [
+                "/etc/letsencrypt/live/shop.example.test/fullchain.pem"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "file": "/etc/nginx/sites-enabled/shop.conf",
+              "listen": [
+                "80"
+              ],
+              "server_names": [
+                "shop.example.test"
+              ],
+              "proxy_pass": [],
+              "redirects": [
+                "$host"
+              ]
+            },
+            {
+              "kind": "nginx",
+              "server_names": [],
+              "proxy_pass": [],
+              "unread": [
+                "/srv/sites/*"
+              ]
+            }
+          ]
+        },
+        "certificates": {
+          "count": 1,
+          "truncated": false,
+          "items": [
+            {
+              "path": "/etc/letsencrypt/live/shop.example.test/cert.pem",
+              "status": "ok",
+              "subject": "CN=shop.example.test",
+              "not_after": "2046-10-21T11:06:49Z"
+            }
+          ]
+        },
+        "jobs": {
+          "count": 1,
+          "truncated": false,
+          "items": [
+            {
+              "kind": "cron",
+              "file": "/etc/cron.d/backup",
+              "line": 1,
+              "schedule": "0 2 * * *",
+              "user": "postgres",
+              "command": "pg_dump acme",
+              "mentions": [
+                "pg_dump"
+              ]
+            }
+          ]
+        },
+        "probes": {
+          "nginx": {
+            "status": "ok"
+          },
+          "caddy": {
+            "status": "ok"
+          },
+          "certificates": {
+            "status": "ok"
+          },
+          "cron": {
+            "status": "ok"
+          },
+          "traefik": {
+            "status": "unsupported",
+            "detail": "unavailable"
+          },
+          "timers": {
+            "status": "ok"
+          }
+        }
+      },
+      "schema_error": {
+        "keyword": "maxItems",
+        "path": "/routes/items/0/upstreams"
       },
       "semantic_error": null
     }

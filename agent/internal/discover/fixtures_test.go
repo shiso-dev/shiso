@@ -275,7 +275,7 @@ func TestF6HasNoDockerButItsOtherProbesStillAnswer(t *testing.T) {
 			}
 		}
 	}
-	same(t, "the Nginx site is still found", len(items(t, run(t, Edge, h.env()), "routes")), 1)
+	same(t, "the Nginx site is still found", len(sites(t, run(t, Edge, h.env()))), 1)
 }
 
 func TestAPodmanSocketIsUnsupportedByName(t *testing.T) {

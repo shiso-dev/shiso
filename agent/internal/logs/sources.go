@@ -94,13 +94,14 @@ func redactTexts(texts []string) []string {
 }
 
 // redactedLines splits data into lines and redacts them. orig holds the length of each line as
-// the host wrote it: file offsets come from it.
-func redactedLines(data []byte) (red []string, orig []int) {
+// the host wrote it: file offsets come from it. at holds the time of each, read before redaction takes
+// a part of it away.
+func redactedLines(data []byte) (red []string, orig []int, at []int64) {
 	o := lineStrings(data)
 	for _, s := range o {
-		orig = append(orig, len(s))
+		orig, at = append(orig, len(s)), append(at, LineTime(s))
 	}
-	return redactTexts(o), orig
+	return redactTexts(o), orig, at
 }
 
 func (r Reader) file(ctx context.Context, q Query, f filter, rep *Reply) error {
@@ -166,12 +167,12 @@ func (r Reader) fileForward(ctx context.Context, q Query, f filter, rep *Reply, 
 	end := pos
 	if huge {
 		end += int64(len(data))
-		lines = append(lines, raw{text: r.cutLine(string(data)), end: end})
+		lines = append(lines, raw{at: LineTime(string(data)), text: r.cutLine(string(data)), end: end})
 	} else {
-		red, orig := redactedLines(data)
+		red, orig, at := redactedLines(data)
 		for i, s := range red {
 			end += int64(orig[i]) + 1
-			lines = append(lines, raw{text: r.cut(s), end: end})
+			lines = append(lines, raw{at: at[i], text: r.cut(s), end: end})
 		}
 	}
 	gs := r.groups(lines)
@@ -215,9 +216,9 @@ func (r Reader) fileBackward(ctx context.Context, q Query, f filter, rep *Reply,
 			carry, held = held[:min(n, r.Limits.HeldLineBytes)], held[n:]
 		}
 		var lines []raw
-		red, _ := redactedLines(held)
-		for _, s := range red {
-			lines = append(lines, raw{text: r.cut(s)})
+		red, _, at := redactedLines(held)
+		for i, s := range red {
+			lines = append(lines, raw{at: at[i], text: r.cut(s)})
 		}
 		if n := len(held); n > 0 && held[n-1] != '\n' {
 			lines[len(lines)-1].text = r.cutLine(string(held[bytes.LastIndexByte(held, '\n')+1:]))

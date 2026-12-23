@@ -35,6 +35,9 @@ var DefaultAllowPaths = []string{
 	"/etc/odoo*/*.conf", "/etc/systemd/system/*.service", "/lib/systemd/system/*.service",
 	"/etc/nginx/sites-enabled/*", "/etc/nginx/sites-available/*", "/etc/nginx/conf.d/*.conf", "/etc/caddy/Caddyfile",
 	"/etc/letsencrypt/live/*/cert.pem", "/etc/letsencrypt/archive/*/cert[0-9]*.pem", "/etc/cron.d/*", "/etc/crontab",
+	// What a stock Nginx includes: without these SHISO cannot tell that it knows every site.
+	"/etc/nginx/nginx.conf", "/etc/nginx/mime.types", "/etc/nginx/proxy_params", "/etc/nginx/snippets/*.conf",
+	"/etc/nginx/modules-enabled/*.conf", "/usr/share/nginx/modules-available/*.conf", "/etc/letsencrypt/options-ssl-nginx.conf",
 }
 
 var (

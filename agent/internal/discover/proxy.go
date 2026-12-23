@@ -12,6 +12,9 @@ type nginxDirective struct {
 	name  string
 	args  []string
 	block []nginxDirective
+
+	included []nginxFile // of an include: what was read
+	missed   bool        // of an include: something was not
 }
 
 const maxNginxDepth = 16
@@ -20,6 +23,13 @@ const maxNginxDepth = 16
 // `;`, `{`, `}` and `#` comments. Anything it cannot place is skipped; it never fails and never
 // echoes the text.
 func parseNginx(data []byte) []nginxDirective {
+	ds, _ := parseNginxFile(data)
+	return ds
+}
+
+// parseNginxFile also says whether everything had its place.
+func parseNginxFile(data []byte) ([]nginxDirective, bool) {
+	whole := true
 	var (
 		stack   [][]nginxDirective // children collected at each open level
 		heads   []nginxDirective   // the block-owning directive of each open level
@@ -53,13 +63,17 @@ func parseNginx(data []byte) []nginxDirective {
 				}
 				heads = append(heads, head)
 				stack = append(stack, current)
-				current = nil
+				current = []nginxDirective{} // an empty block is a block
+			} else {
+				whole = false
 			}
 			words = nil
 			i++
 		case c == '}':
+			n := len(stack)
+			whole = whole && n > 0 && len(words) == 0
 			words = nil
-			if n := len(stack); n > 0 {
+			if n > 0 {
 				head := heads[n-1]
 				head.block = current
 				current, stack, heads = append(stack[n-1], head), stack[:n-1], heads[:n-1]
@@ -73,8 +87,8 @@ func parseNginx(data []byte) []nginxDirective {
 				}
 				j++
 			}
-			if j > len(s) {
-				j = len(s)
+			if j >= len(s) {
+				j, whole = len(s), false
 			}
 			words = append(words, s[i+1:j])
 			i = j + 1
@@ -87,30 +101,56 @@ func parseNginx(data []byte) []nginxDirective {
 			i = j
 		}
 	}
+	whole = whole && len(stack) == 0 && len(words) == 0
 	for len(stack) > 0 { // unbalanced: keep what was read
 		n := len(stack)
 		head := heads[n-1]
 		head.block = current
 		current, stack, heads = append(stack[n-1], head), stack[:n-1], heads[:n-1]
 	}
-	return current
+	return current, whole
 }
 
 // nginxServers returns one entry per `server` block, wherever it sits (inside http, for example):
 // the fields D1 allows and nothing else (never ssl_certificate_key).
 func nginxServers(ds []nginxDirective) []M {
 	var out []M
+	for _, d := range serverBlocks(ds) {
+		out = append(out, M{
+			"server_names":    anys(collect(d.block, "server_name", true), 16),
+			"listen":          anys(collect(d.block, "listen", false), 16),
+			"proxy_pass":      passTargets(collect(d.block, "proxy_pass", false)),
+			"ssl_certificate": anys(collect(d.block, "ssl_certificate", false), 8),
+		})
+	}
+	return out
+}
+
+// userInfoRe fits a user name before the host, also with a password that has a slash in it.
+var userInfoRe = regexp.MustCompile(`^((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)(?:[^/?]*|[^/?:]*:.*)@`)
+
+// passTargets are the targets of a proxy as written, without a user name, a password or a token.
+func passTargets(targets []string) []any {
+	out := make([]string, len(targets))
+	for i, t := range targets {
+		t = userInfoRe.ReplaceAllString(t, "${1}[redacted]@")
+		host := len(schemeRe.FindString(t)) // RedactText would take the port of a host named "auth" for a value
+		if path := strings.IndexAny(t[host:], "/?"); path >= 0 {
+			t = t[:host+path] + RedactText(t[host+path:])
+		}
+		out[i] = t
+	}
+	return anys(out, 16)
+}
+
+func serverBlocks(ds []nginxDirective) []nginxDirective {
+	var out []nginxDirective
 	for _, d := range ds {
 		if d.name == "server" && d.block != nil {
-			out = append(out, M{
-				"server_names":    anys(collect(d.block, "server_name", true), 16),
-				"listen":          anys(collect(d.block, "listen", false), 16),
-				"proxy_pass":      anys(collect(d.block, "proxy_pass", false), 16),
-				"ssl_certificate": anys(collect(d.block, "ssl_certificate", false), 8),
-			})
+			out = append(out, d)
 			continue
 		}
-		out = append(out, nginxServers(d.block)...)
+		out = append(out, serverBlocks(d.block)...)
 	}
 	return out
 }
@@ -234,7 +274,7 @@ func traefikRouters(labels map[string]string) []M {
 			}
 		}
 		out = append(out, M{
-			"router": trim(name, 128), "rule": trim(r["rule"], 512), "hosts": anys(hosts, 16),
+			"router": trim(name, 128), "rule": trim(ruleText(r["rule"]), 512), "hosts": anys(hosts, 16),
 			"entrypoints": trim(r["entrypoints"], 256), "cert_resolver": trim(r["tls.certresolver"], 128), "service_port": trim(port, 16),
 		})
 	}

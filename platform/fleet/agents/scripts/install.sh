@@ -240,7 +240,7 @@ install_helper() {
 # Owned by root; the helper refuses to start if anyone else can write this file.
 # Edit, then: systemctl restart shiso-agent-helper
 # A path is allowed when its canonical form (every symlink resolved) matches one of these globs.
-allow_paths = ["/etc/odoo*/*.conf", "/etc/systemd/system/*.service", "/lib/systemd/system/*.service", "/etc/nginx/sites-enabled/*", "/etc/nginx/sites-available/*", "/etc/nginx/conf.d/*.conf", "/etc/caddy/Caddyfile", "/etc/letsencrypt/live/*/cert.pem", "/etc/letsencrypt/archive/*/cert[0-9]*.pem", "/etc/cron.d/*", "/etc/crontab"]
+allow_paths = ["/etc/odoo*/*.conf", "/etc/systemd/system/*.service", "/lib/systemd/system/*.service", "/etc/nginx/sites-enabled/*", "/etc/nginx/sites-available/*", "/etc/nginx/conf.d/*.conf", "/etc/caddy/Caddyfile", "/etc/letsencrypt/live/*/cert.pem", "/etc/letsencrypt/archive/*/cert[0-9]*.pem", "/etc/cron.d/*", "/etc/crontab", "/etc/nginx/nginx.conf", "/etc/nginx/mime.types", "/etc/nginx/proxy_params", "/etc/nginx/snippets/*.conf", "/etc/nginx/modules-enabled/*.conf", "/usr/share/nginx/modules-available/*.conf", "/etc/letsencrypt/options-ssl-nginx.conf"]
 docker_socket = "/var/run/docker.sock"
 agent_user = "shiso-agent"
 HELPER_CONF_EOF
