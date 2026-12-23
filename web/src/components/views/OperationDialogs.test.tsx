@@ -126,6 +126,20 @@ it("approving production asks for the code and shows the server's refusal on tha
   expect(await screen.findByText("That code is not right.")).toBeTruthy();
   expect(field.getAttribute("aria-invalid")).toBe("true");
 });
+it("approving a service operation asks for the code also when its environment is staging now", async () => {
+  const service = { ...staging, action_type: "core.service.restart" };
+  const { user, send } = mount(dialog("approve", service));
+  const field = await screen.findByRole("textbox", { name: /Two-step code/ });
+  await user.type(field, "123456");
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      "/api/v1/models/operations.operation/op-1/actions/approve",
+      "POST",
+      { plan_revision: 2, code: "123456" },
+    ),
+  );
+});
 it("revise starts from the current arguments and sends the changed ones", async () => {
   const { user, send } = mount(dialog("revise"));
   const box = (await screen.findByRole("textbox", {

@@ -18,6 +18,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
 from base.accounts.authority import AuthorityContext, covers_targets, has_capability
 from base.accounts.models import User
+from base.accounts.services import has_totp
 from base.audit import services as audit
 from fleet.operations import outbox, services
 from fleet.operations.actions import ACTIONS, needs_approval, production_class
@@ -56,8 +57,10 @@ def involves_production(operation: Operation) -> bool:
 
 def check_fresh_code(actor: User, code: Any) -> None:
     """Decision 0147: allauth's own check (authenticator code or recovery code, rate-limited)."""
+    if not has_totp(actor):
+        raise ValidationError({"code": ["Set up two-step sign-in first."]})
     if not isinstance(code, str) or not code.strip():
-        raise ValidationError({"code": ["Enter your two-step code to approve production."]})
+        raise ValidationError({"code": ["Enter your two-step code to approve this."]})
     form = BaseAuthenticateForm(user=actor, data={"code": code.strip()})
     if not form.is_valid():
         raise WrongCode(form.errors["code"][0])
@@ -110,6 +113,7 @@ def approve_operation(
     """Approve the operation's LATEST plan revision; returns the (possibly existing) approval.
 
     A production operation needs a fresh two-step `code` (decision 0147), also on a trusted browser.
+    So does every service operation: its target may be production again when it runs.
     Raises PermissionDenied (403, audited), WrongCode (a PermissionDenied: the API answers 400),
     ValidationError (400) for a malformed revision number or a missing code, OperationConflict
     (409) for a stale revision or a state that cannot be approved.
@@ -124,7 +128,7 @@ def approve_operation(
     revision = services.latest_revision(operation)
     if plan_revision != revision.number:
         raise OperationConflict(f"The latest plan revision is {revision.number}.")
-    if involves_production(operation):
+    if ACTIONS[operation.action_type].non_production_exempt or involves_production(operation):
         check_fresh_code(actor, code)
     now = timezone.now()
     existing = operation.approvals.filter(

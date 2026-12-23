@@ -21,6 +21,8 @@ runtimes that serve it and the PostgreSQL servers involved (`rederive_servers`).
 from collections.abc import Iterable
 from typing import Any
 
+from django.db.models import Q
+
 from discovery.models import Relation, Resource, Scan
 
 K = Relation.Kind
@@ -127,12 +129,17 @@ def derive(scan: Scan, resources: Iterable[Resource]) -> None:
         r.save(update_fields=["derived"])
 
 
+def dependents(databases: Iterable[int]) -> Q:
+    """The runtimes that serve these databases, the PostgreSQL servers they are on and the servers
+    those runtimes use."""
+    runtimes = Relation.objects.filter(target__in=databases, kind=K.SERVES).values("source")
+    servers = Relation.objects.filter(
+        Q(source__in=databases, kind=K.ON_SERVER) | Q(source__in=runtimes, kind=K.USES_SERVER)
+    ).values("target")
+    return Q(pk__in=runtimes) | Q(pk__in=servers)
+
+
 def rederive_servers(database: Resource) -> None:
-    """After a database was assigned, moved or released: refresh the runtimes that serve it, the
-    PostgreSQL servers it is on and the servers those runtimes use."""
-    relations = Relation.objects.select_related("source__last_scan", "target__last_scan")
-    runtimes = [x.source for x in relations.filter(target=database, kind=K.SERVES)]
-    servers = [x.target for x in relations.filter(source=database, kind=K.ON_SERVER)]
-    servers += [x.target for x in relations.filter(source__in=runtimes, kind=K.USES_SERVER)]
-    for r in {x.pk: x for x in (*runtimes, *servers)}.values():
+    """After a database was assigned, moved or released: refresh what depends on it."""
+    for r in Resource.objects.filter(dependents([database.pk])).select_related("last_scan"):
         derive(r.last_scan, [r])

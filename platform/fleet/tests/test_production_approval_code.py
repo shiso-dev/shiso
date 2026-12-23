@@ -4,9 +4,11 @@ from typing import Any
 
 import pytest
 
+from base.accounts.models import RoleCapability
 from base.audit.models import AuditEvent
+from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as
+from base.tests.invitations_grants_helpers import api_as, make_user, require_mfa_for
 from base.tests.mfa_helpers import clock, code_at
 from base.tests.operations_helpers import env_target
 from base.tests.production_approval_code_helpers import setup as setup
@@ -49,6 +51,22 @@ def test_a_right_code_approves_and_a_retry_with_a_new_key_is_not_a_replayed_400(
     # the 400 was not remembered under the key, so the same key with the code runs afresh
     assert response.status_code == 200, response.content
     assert Approval.objects.count() == 1
+
+
+@pytest.mark.parametrize("extra", [{}, {"code": "123456"}])
+def test_somebody_without_two_step_sign_in_reads_that_it_comes_first(setup, extra):
+    admin, _, world = setup
+    require_mfa_for("administrator")
+    ops = make_user("ops")
+    grant(ops, "operations", client=world.a)
+    RoleCapability.objects.filter(
+        role__key="operations", capability="approve_prod_change"
+    ).update(level="all")  # fmt: skip
+    op = create(admin, [env_target(world.envs["A1-prod"])], "k")
+    response = approve(ops, op, **extra)
+    assert response.status_code == 400
+    assert response.json() == {"code": ["Set up two-step sign-in first."]}
+    assert Approval.objects.count() == 0
 
 
 def test_a_project_holding_production_counts_as_production(setup):

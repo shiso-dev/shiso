@@ -43,9 +43,10 @@ MOVED = (
 )
 REPLACED = (
     "SHISO cannot tell whose Odoo service this is: its database was assigned before this service "
-    "was found, or another service that is no longer on its server used it. An administrator has "
-    "to assign the database to its environment again first. Until then only an administrator can "
-    "control it, from its server, by the name of the service."
+    "was found, was moved to another environment by somebody who is not an administrator, or was "
+    "used by another service that is no longer on its server. An administrator has to assign the "
+    "database to its environment again first. Until then only an administrator can control it, "
+    "from its server, by the name of the service."
 )
 DOUBTS = {"moved": MOVED, "replaced": REPLACED}
 NOT_FOUND = (

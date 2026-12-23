@@ -6,6 +6,8 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from allauth.mfa.models import Authenticator
+from allauth.mfa.utils import decrypt
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from temporalio.exceptions import ApplicationError
@@ -16,6 +18,7 @@ from base.tenancy.models import Environment
 from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.mfa_helpers import clock, code_at
 from base.tests.operations_helpers import env_target
 from discovery.models import Relation, Resource
 from discovery.read_serializers import resource_status
@@ -375,7 +378,8 @@ def test_a_signal_without_an_approval_takes_nothing_from_an_approved_operation(w
 def test_an_operation_that_waits_can_be_decided_when_its_environment_is_staging_again(
     world, decision
 ):
-    """It was asked for on production; nobody but its requester could end it otherwise."""
+    """It was asked for on production; nobody but its requester could end it otherwise. It may be
+    production again when it runs, so approving asks for the code."""
     boss, env = make_admin("boss"), Environment.objects.filter(pk=world.envs["A1-stg"].pk)
     env.update(kind="production")
     make_runtime(host(), "a.service", [env.get()])
@@ -385,7 +389,17 @@ def test_an_operation_that_waits_can_be_decided_when_its_environment_is_staging_
     if decision == "reject":
         assert approvals.check_reject(approvals.approval_context(boss), op) is None
         return
-    approval = approvals.approve_operation(boss, op, 1)
+    url = f"{URL}{op.pk}/actions/approve"
+    body: dict[str, Any] = {"plan_revision": 1}
+    response = api_as(boss).post(url, body, format="json")
+    assert response.status_code == 400 and "two-step code" in response.json()["code"][0]
+    assert not Approval.objects.exists()
+    totp = Authenticator.objects.get(user=boss, type=Authenticator.Type.TOTP)
+    with clock():
+        body["code"] = code_at(decrypt(totp.data["secret"]))
+        response = api_as(boss).post(url, body, format="json")
+    assert response.status_code == 200, response.content
+    approval = Approval.objects.get(operation=op)
     assert activities.load_authority(str(op.pk), approval.pk, 1) == ""
     assert activities.begin_execution(str(op.pk), approval.pk, 1) == ""
     step = activities.run_action(str(op.pk))

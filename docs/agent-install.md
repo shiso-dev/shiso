@@ -164,7 +164,7 @@ SHISO knows an Odoo service by its server, the name of its unit or its Compose p
 
 Archiving the first client does not release anything.
 
-An Odoo service that a scan finds on a database that is already assigned (a second Odoo process of the same client, or a service that was released or gone and is back) is controlled from the environment, and shows its log to the client's people, after an administrator has assigned the database to its environment once more: `POST /api/v1/models/discovery.resource/<id>/actions/edit` with `{"environment": <id>}` for the database. Accepting the service does not say that.
+An Odoo service that a scan finds on a database that is already assigned (a second Odoo process of the same client, or a service that was released, rejected or gone and is back) is controlled from the environment, and shows its log to the client's people, after an administrator has assigned the database to its environment once more: `POST /api/v1/models/discovery.resource/<id>/actions/edit` with `{"environment": <id>}` for the database. Accepting the service does not say that. The same holds after a client's own people have moved the database to another environment.
 
 ## SSH install helper
 

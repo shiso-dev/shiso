@@ -158,11 +158,13 @@ export default function OperationDialog({
   const [code, setCode] = useState("");
   const write = useSend(close, config.done);
   const label = config.field ? LABELS[config.field] : "";
-  // Production approval always asks for a fresh two-step code (decision 0147).
+  // Production approval always asks for a fresh two-step code (decision 0147), and so does that
+  // of a service operation: its target may be production again when it runs.
   const needsCode =
     verb === "approve" &&
-    Array.isArray(record.targets) &&
-    record.targets.some((item) => object(item).production === true);
+    (text(record.action_type).startsWith("core.service.") ||
+      (Array.isArray(record.targets) &&
+        record.targets.some((item) => object(item).production === true)));
   function submit() {
     const path = recordPath(endpoint, text(record.id), verb);
     if (!config.field)
@@ -240,7 +242,7 @@ export default function OperationDialog({
                 tone={write.codeProblem ? "error" : "hint"}
               >
                 {write.codeProblem ||
-                  "Approving production always asks for a fresh code."}
+                  "Approving this always asks for a fresh code."}
               </FieldHelp>
             </FieldRow>
           </FieldGroup>

@@ -84,7 +84,8 @@ class Server:
         return act(self.people[who], database, action, environment=self.env.pk)
 
     def accept_services(self) -> None:
-        for runtime in Resource.objects.filter(kind="runtime", state="candidate"):
+        waiting = Resource.objects.filter(kind="runtime", state__in=["candidate", "rejected"])
+        for runtime in waiting:
             assert act(self.people["admin"], runtime, "accept") == 200
 
     def accept_change(self) -> None:
@@ -99,6 +100,8 @@ class Server:
             assert self.service.state == "gone"
         elif event == "released":
             assert act(self.people["admin"], self.service, "unadopt") == 200
+        elif event == "rejected":
+            assert act(self.people["admin"], self.service, "reject") == 200
         elif event == "database released":
             kept = self.database  # another one of A: A's people see what else is on its server
             kept.pk, kept.name, kept.identity = None, "kept", f"{kept.identity}-kept"
@@ -159,6 +162,14 @@ ORDERS = [
     (["released", "accepted", "a"], "assign"),
     (["released", "accepted", "assigned", "a"], ""),
     (["released", "accepted", "assigned", "other file"], "accept"),
+    # --- released and rejected, and the same names return
+    (["released", "a", "assigned", "rejected", "nothing", "a"], "assign"),
+    (["released", "a", "assigned", "rejected", "nothing", "other file"], "assign"),
+    (["released", "a", "assigned", "rejected", "a"], ""),  # it never went away
+    (["released", "a", "rejected", "nothing", "a", "assigned", "a"], ""),
+    (["released", "a", "rejected", "nothing", "assigned", "a"], "assign"),
+    (["released", "a", "assigned", "rejected", "nothing", "accepted", "a"], "assign"),
+    (["released", "a", "assigned", "rejected", "accepted", "a"], ""),
     # --- still adopted, and the same names are found with another file
     (["other file"], "accept"),
     (["nothing", "other file"], "accept"),

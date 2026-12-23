@@ -12,11 +12,12 @@ adopts it. Every change is audited with its before and after; no value in them c
 
 import json
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
 from django.http import Http404
 from django.utils import timezone
 
@@ -26,7 +27,7 @@ from base.audit import services as audit
 from base.audit.redaction import scrub_secrets
 from base.tenancy.models import Client, Environment
 from discovery import permission_keys, visibility
-from discovery.derive import rederive_servers
+from discovery.derive import dependents, rederive_servers
 from discovery.models import DriftProposal, Relation, Resource
 from discovery.models.resource import LOST, UNCONFIRMED
 
@@ -147,6 +148,14 @@ def _corrections(resource: Resource, value: Any) -> dict[str, str]:
     return {k: v for k, v in merged.items() if v is not None}
 
 
+def lock_rows(ctx: AuthorityContext, pks: Iterable[int]) -> None:
+    """Every row that changing these may write, locked in the order in which a scan locks its rows
+    (by pk): the two wait for each other and never both at once."""
+    pks = list(visibility.visible_resources(ctx).filter(pk__in=pks).values_list("pk", flat=True))
+    rows = Resource.objects.select_for_update().filter(Q(pk__in=pks) | dependents(pks))
+    list(rows.order_by("pk").values_list("pk"))
+
+
 def _lock_resource(ctx: AuthorityContext, pk: int) -> Resource:
     resource = visibility.visible_resources(ctx).select_for_update(of=("self",)).filter(pk=pk)
     found = resource.first()
@@ -218,9 +227,9 @@ def _confirm_services(ctx: AuthorityContext, database: Resource, before: int | N
     the ones the last scans found on it are its environment's. One that is gone no longer counts
     once another uses it, and does not move along to another environment. A client's own people
     cannot say it: the service on it may be another client's, so what they take from "nobody's"
-    waits for an administrator."""
+    or move to another environment waits for an administrator."""
     serving = Relation.objects.filter(kind=Relation.Kind.SERVES, target=database)
-    if ctx.is_administrator or before is None:
+    if ctx.is_administrator or before != database.environment_id:
         serving.update(basis=UNCONFIRMED)
     if not ctx.is_administrator:
         return
@@ -240,6 +249,7 @@ def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
     ctx = adopt_context(actor)
     if not may_adopt(ctx):
         raise PermissionDenied(reasons.ADOPTION)
+    lock_rows(ctx, [pk])
     resource = _lock_resource(ctx, pk)
     check = {
         "accept": check_adopt,
@@ -254,6 +264,8 @@ def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
     before = _snapshot(resource)
     _assign(ctx, resource, action, new_state, data)
     resource.save(update_fields=["state", "environment", "corrections"])
+    if action == "accept" and resource.status.get("away"):
+        resource.doubt_databases()  # once it is adopted, the next scan no longer does
     if action == "unadopt":
         resource.proposals.filter(state=DriftProposal.State.OPEN).delete()  # moot once released
         if resource.kind == Resource.Kind.RUNTIME:

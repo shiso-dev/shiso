@@ -146,6 +146,7 @@ def run(request: Request, data: Any, *, commit: bool) -> dict[str, Any]:
         raise PermissionDenied(reasons.ADOPTION)
     inventory = AuthorityContext.for_user(request.user, permission_keys.VIEW_INVENTORY)
     with transaction.atomic():
+        adoption.lock_rows(ctx, ids)  # all at once: one after the other is not the scan's order
         # outside the caller's scope looks like a missing item
         resources = list(visibility.visible_resources(ctx).filter(pk__in=ids).order_by("pk"))
         if len(resources) != len(ids):
@@ -156,7 +157,8 @@ def run(request: Request, data: Any, *, commit: bool) -> dict[str, Any]:
             environment, created = _environment(request, ctx, data.get("environment"))
         elif data.get("environment") is not None:
             raise _fail(environment="Only databases belong to an environment.")
-        for resource in resources:
+        # databases last: what assigning them says counts for the services accepted here too
+        for resource in sorted(resources, key=lambda r: r.kind == K.DATABASE):
             body = (
                 {"environment": environment.pk}
                 if environment and resource.kind == K.DATABASE

@@ -14,6 +14,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from discovery.derive import K, derive
@@ -94,12 +95,13 @@ def _moved(obs: Obs, existing: Resource) -> dict[str, Any]:
 
 
 def _may_be_another(obs: Obs, existing: Resource) -> bool:
-    """Nobody has adopted the service, and it was gone or released since the scan before or changed
-    its place (for an adopted one, `_moved` waits until that is accepted)."""
+    """Nobody has adopted the service, and it was gone, away (a rejected one) or released since the
+    scan before or changed its place (for an adopted one, `_moved` waits until that is accepted)."""
     if existing.state == R.ADOPTED:
         return False
-    released = existing.state == R.GONE or bool(existing.status.get("released"))
-    return released or any(existing.attributes.get(k) != obs.attributes.get(k) for k in PLACE)
+    if existing.state == R.GONE or existing.status.get("away") or existing.status.get("released"):
+        return True
+    return any(existing.attributes.get(k) != obs.attributes.get(k) for k in PLACE)
 
 
 def _changed_hands(old: dict[str, Any], obs: Obs) -> bool:
@@ -164,13 +166,17 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], changed: set[s
     stale = Resource.objects.filter(
         host=scan.host,
         kind__in=[Resource.Kind.RUNTIME, Resource.Kind.ROUTE],  # seen directly
-    ).exclude(state__in=[R.GONE, R.REJECTED])
+    ).exclude(Q(state=R.GONE) | Q(state=R.REJECTED, kind=Resource.Kind.ROUTE))
     for r in stale.exclude(last_scan=scan):
         if (r.kind, r.identity) in seen:
             continue
         probe = probes.get(PRIMARY_PROBES.get(r.flavor, ""), {})
         if probe.get("status") != "ok":
             continue  # a probe that failed says nothing about what is absent
+        if r.state == R.REJECTED:  # it stays rejected
+            r.status = {**r.status, "away": True}  # until a scan finds it again
+            r.save(update_fields=["status"])
+            continue
         if r.state == R.ADOPTED and r.flavor == "systemd" and _stopped(r.status):
             # listed by its process, so a stopped unit is not listed: not gone, but it may be
             r.status = {**r.status, "unlisted": True}  # until a scan finds it again
@@ -199,8 +205,10 @@ def record_service_state(host_id: int, args: dict[str, Any], output: dict[str, A
     after = after if isinstance(after, dict) else {}
     state = after.get("state")
     active, _, sub = (state if state and isinstance(state, str) else "unknown").partition("/")
-    runtimes = Resource.objects.select_for_update().filter(
-        host_id=host_id, kind=Resource.Kind.RUNTIME
+    runtimes = (
+        Resource.objects.select_for_update()
+        .filter(host_id=host_id, kind=Resource.Kind.RUNTIME)
+        .order_by("pk")
     )
     if "container" in args:
         for runtime in runtimes.filter(flavor="compose", status__container=args["container"]):
@@ -242,12 +250,20 @@ def _relate(scan: Scan, rows: dict[Key, Resource], observed: Observed) -> None:
         )
 
 
+def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
+    """The known rows of what this scan found. They and every other row it may write are locked, by
+    pk as `adoption.lock_rows` does, so that nothing a person changes meanwhile is written back."""
+    linked = Relation.objects.filter(source__host=scan.host).values("target")
+    rows = Resource.objects.select_for_update().filter(
+        Q(identity__in=[i for _, i in observed.resources]) | Q(host=scan.host) | Q(pk__in=linked)
+    )
+    found = {(r.kind, r.identity): r for r in rows.order_by("pk")}
+    return {key: r for key, r in found.items() if key in observed.resources}
+
+
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
     now = timezone.now()
-    keys = list(observed.resources)
-    existing = {
-        (r.kind, r.identity): r for r in Resource.objects.filter(identity__in=[i for _, i in keys])
-    }
+    existing = _locked(scan, observed)
     changed = {
         obs.flavor
         for key, obs in observed.resources.items()
