@@ -102,7 +102,7 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
     mod("delivery").send_due()
     page.goto(f"{live_server.url}/delivery-log")
     settled(page)
-    expect(page.get_by_role("main").get_by_text("failed", exact=True).first).to_be_visible()
+    expect(page.get_by_role("main").get_by_text("Failed", exact=True).first).to_be_visible()
     assert PASSWORD not in page.content()
     axe(page)
 
