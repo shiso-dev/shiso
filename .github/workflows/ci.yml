@@ -55,6 +55,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     env:
       SHISO_SHARD: ${{ matrix.shard }}/14
+      SHISO_TRACE_DIR: ${{ github.workspace }}/traces # a failing browser test writes here (tests/tracing.py)
       TEMPORAL_CLI_VERSION: "1.9.1" # bundles Temporal server 1.32.0; compose runs 1.32.1
       TEMPORAL_CLI_SHA256: 09a0326a51db84d02735e53542b9ebd8c4758daf47482a9ab0abce15844e60d5
     steps:
@@ -156,13 +157,33 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('uv.lock') }}
       - run: uv run playwright install --with-deps chromium
-      - run: uv run pytest -n 2 --dist loadfile
+      - run: uv run pytest -n 2 --dist loadfile --junitxml=junit/shard-${{ matrix.shard }}.xml
       # The sign-in add-on test loads tests/addons through SHISO_ADDONS_PATH (tests/signin_settings.py).
       - if: matrix.shard == 1
-        run: uv run pytest --ds=tests.signin_settings platform/base/tests/test_signin_addon.py platform/base/tests/test_mfa.py platform/fleet/tests/test_mfa_trust.py platform/base/tests/test_trusted_browsers.py
+        run: uv run pytest --junitxml=junit/extra-signin.xml --ds=tests.signin_settings platform/base/tests/test_signin_addon.py platform/base/tests/test_mfa.py platform/fleet/tests/test_mfa_trust.py platform/base/tests/test_trusted_browsers.py
       # The add-on template test copies docs/modules/template to a folder named my_addon (tests/template_addon_settings.py).
       - if: matrix.shard == 1
-        run: uv run pytest --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
+        run: uv run pytest --junitxml=junit/extra-template.xml --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
+      # Reports, not gates: they run after a failed test step too. Traces and XML hold only test data
+      # (the fake values of .env.example and what the tests make).
+      - name: Failed tests in this shard
+        if: "!cancelled()"
+        run: python3 scripts/flaky-tally.py junit >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload JUnit XML
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: junit/
+          retention-days: 14
+      - name: Upload browser traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traces-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: traces/
+          retention-days: 3
+          if-no-files-found: ignore
 
   web:
     runs-on: ubuntu-24.04

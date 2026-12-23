@@ -86,6 +86,31 @@ def test_every_action_is_pinned_to_a_commit():
                 assert len(step["uses"].split("@")[1]) == 40, step["uses"]
 
 
+def _step(job: str, *, name: str) -> dict[str, Any]:
+    return next(s for s in WORKFLOW["jobs"][job]["steps"] if s.get("name") == name)
+
+
+def test_browser_traces_are_uploaded_on_failure_only_and_kept_briefly():
+    assert WORKFLOW["jobs"]["test"]["env"]["SHISO_TRACE_DIR"].endswith("/traces")
+    step = _step("test", name="Upload browser traces")
+    assert step["if"] == "failure()"
+    assert step["uses"].startswith("actions/upload-artifact@")
+    assert step["with"]["path"] == "traces/"
+    assert step["with"]["retention-days"] <= 7
+    assert "matrix.shard" in step["with"]["name"] and "run_attempt" in step["with"]["name"]
+
+
+def test_every_shard_reports_and_uploads_its_junit_xml():
+    assert "--junitxml=junit/shard-${{ matrix.shard }}.xml" in _text(WORKFLOW["jobs"]["test"])
+    tally = _step("test", name="Failed tests in this shard")
+    assert tally["if"] == "!cancelled()"
+    assert 'scripts/flaky-tally.py junit >> "$GITHUB_STEP_SUMMARY"' in tally["run"]
+    upload = _step("test", name="Upload JUnit XML")
+    assert upload["if"] == "!cancelled()"
+    assert upload["with"]["path"] == "junit/"
+    assert "matrix.shard" in upload["with"]["name"] and "run_attempt" in upload["with"]["name"]
+
+
 def test_dependencies_are_updated_weekly_and_scanned_in_ci():
     dependabot = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text())
     ecosystems = {u["package-ecosystem"] for u in dependabot["updates"]}

@@ -123,6 +123,13 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    from tests import quarantine
+
+    config.pluginmanager.register(quarantine, "shiso-quarantine")
+    if os.environ.get("SHISO_TRACE_DIR"):
+        from tests.tracing import Tracer  # opt-in: CI sets it and uploads the folder on failure
+
+        config.pluginmanager.register(Tracer(os.environ["SHISO_TRACE_DIR"]), "shiso-trace")
     if os.environ.get("SHISO_SHARD"):
         from tests.shard import Shard  # opt-in: CI's test matrix sets it
 

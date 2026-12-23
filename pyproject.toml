@@ -49,6 +49,7 @@ testpaths = [
 ]
 addopts = "--strict-markers"
 markers = [
+    "quarantine: a flaky test being fixed: it runs, but its failure does not fail the run (tests/quarantine.py)",
     "smoke: the fast packet-end tier (scripts/smoke.sh): every-surface walk, A01 sweep, action parity, OpenAPI, view engine",
     "e2e: real-browser journeys against the platform (Python Playwright)",
     "integration: needs the compose PostgreSQL and Temporal services",
