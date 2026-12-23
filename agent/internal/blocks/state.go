@@ -15,6 +15,7 @@ type State struct {
 	Settled bool   `json:"settled"` // not changing (not activating, deactivating, restarting)
 	Raw     string `json:"state"`   // systemd ActiveState/SubState or the container's status, as reported
 	Since   string `json:"since"`
+	ID      string `json:"-"` // of the container that has the name now; not part of an output
 }
 
 func (s State) Map() map[string]any {
@@ -28,7 +29,9 @@ func showUnit(ctx context.Context, h Host, a map[string]any) (map[string]any, er
 
 func inspectContainer(ctx context.Context, h Host, a map[string]any) (map[string]any, error) {
 	st, err := ContainerState(ctx, h, a["container"].(string))
-	return st.Map(), err
+	m := st.Map()
+	m["id"] = st.ID
+	return m, err
 }
 
 // UnitState reads ActiveState, SubState and ActiveEnterTimestamp: nothing that holds a secret.
@@ -93,5 +96,5 @@ func ContainerState(ctx context.Context, h Host, name string) (State, error) {
 		return State{}, fmt.Errorf("the Docker Engine reply has no state")
 	}
 	s := doc.State.Status
-	return State{Active: s == "running", Settled: s != "restarting" && s != "removing", Raw: s, Since: doc.State.StartedAt}, nil
+	return State{Active: s == "running", Settled: s != "restarting" && s != "removing", Raw: s, Since: doc.State.StartedAt, ID: id}, nil
 }

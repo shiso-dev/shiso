@@ -19,13 +19,17 @@ type svc struct {
 	calls             []string
 	showErr           error
 	actionErr         error // returned by ContainerAction after it did the work
+	flaps             bool  // every state read finds a new start
+	diesAfter         int   // the service dies after this many state reads (0: never)
+	reads             int
+	stopping          int // state reads for which a stopped service still runs (-1: it never stops)
 }
 
 func (s *svc) ServiceAction(_ context.Context, verb, unit string) error {
 	s.calls = append(s.calls, verb+" "+unit)
 	switch verb {
 	case "stop":
-		s.active = false
+		s.active = s.stopping != 0
 	case "start", "restart":
 		s.active = !s.failStart
 		if s.active {
@@ -34,18 +38,33 @@ func (s *svc) ServiceAction(_ context.Context, verb, unit string) error {
 	}
 	return nil
 }
-func (s *svc) ContainerAction(_ context.Context, verb, id string) error {
+func (s *svc) ContainerAction(_ context.Context, verb, id string) (string, error) {
 	n := len(s.calls)
 	err := s.ServiceAction(context.Background(), verb, id)
 	s.calls[n] = "container " + s.calls[n]
 	if err == nil {
 		err = s.actionErr
 	}
-	return err
+	return "0123456789ab", err
+}
+
+// stopTick is one read of a service that is still stopping.
+func (s *svc) stopTick() {
+	if s.active && s.stopping > 0 && len(s.calls) > 0 {
+		s.stopping--
+		s.active = s.stopping > 0
+	}
 }
 func (s *svc) SystemdShow(context.Context, string, ...string) (string, error) {
 	if s.showErr != nil {
 		return "", s.showErr
+	}
+	s.stopTick()
+	if s.active && len(s.calls) > 0 {
+		if s.reads++; s.flaps {
+			s.since++
+		}
+		s.active = s.diesAfter == 0 || s.reads <= s.diesAfter
 	}
 	a, sub := "inactive", "dead"
 	if s.active {
@@ -62,6 +81,7 @@ func (s *svc) DockerGet(_ context.Context, path string) (int, []byte, error) {
 	if path != "/containers/0123456789ab/json" {
 		return 404, nil, nil
 	}
+	s.stopTick()
 	st := "exited"
 	if s.active {
 		st = "running"
@@ -72,7 +92,12 @@ func (s *svc) DockerGet(_ context.Context, path string) (int, []byte, error) {
 var unit = map[string]any{"unit": "odoo.service"}
 
 func run(s *svc, action string, target map[string]any) (map[string]any, error) {
-	return Service(context.Background(), s, action, target, 2*time.Second, time.Millisecond)
+	return Service(context.Background(), s, action, target, 2*time.Second, time.Millisecond, nil)
+}
+
+// probed is run with a probe of the environment.
+func probed(s *svc, action string, wait time.Duration, answers func(context.Context) bool) (map[string]any, error) {
+	return Service(context.Background(), s, action, unit, wait, time.Millisecond, answers)
 }
 
 func TestRestartReportsBeforeAndAfter(t *testing.T) {
@@ -178,5 +203,72 @@ func TestAContainerActionThatTimesOutIsJudgedByTheRealState(t *testing.T) {
 	start := time.Now()
 	if _, err = run(refused, "stop", map[string]any{"container": id}); err == nil || time.Since(start) > time.Second {
 		t.Fatalf("%v after %s", err, time.Since(start))
+	}
+}
+
+// A stop takes as long as it takes, whether or not the helper could wait for its answer: it is
+// "stopped" only once the service is, and a failure without a result when the time is up first.
+func TestASlowStopIsReportedWhenItIsOverAndNeverBefore(t *testing.T) {
+	gaveUp := &helper.Error{Code: helper.CodeUnavailable, Message: "cannot reach the Docker Engine"}
+	for name, target := range map[string]map[string]any{"unit": unit, "container": {"container": "acme-odoo-1"}} {
+		slow := &svc{active: true, since: 1, stopping: 5, actionErr: gaveUp}
+		out, err := run(slow, "stop", target)
+		if err != nil || out["result"] != "stopped" || slow.active || slow.stopping != 0 {
+			t.Errorf("%s: %v %v, %d reads early", name, out, err, slow.stopping)
+		}
+		never := &svc{active: true, since: 1, stopping: -1, actionErr: gaveUp}
+		out, err = Service(context.Background(), never, "stop", target, 50*time.Millisecond, time.Millisecond, nil)
+		if err == nil || out["result"] != nil || out["after"].(map[string]any)["active"] != true {
+			t.Errorf("%s that never stops: %v %v", name, out, err)
+		}
+	}
+}
+
+// An Odoo that starts and dies at once was not started: three polls in a row must see the same start.
+func TestAServiceThatStartsAndDiesIsAFailure(t *testing.T) {
+	for _, action := range []string{"start", "restart"} {
+		s := &svc{active: action == "restart", since: 1, diesAfter: 2}
+		if out, err := run(s, action, unit); err == nil || !strings.Contains(err.Error(), "did not start") || out["result"] != nil {
+			t.Errorf("%s: %v %v", action, out, err)
+		}
+	}
+}
+
+// systemd that restarts the unit again and again shows it active with a new start time each time.
+func TestAServiceThatKeepsRestartingIsAFailure(t *testing.T) {
+	s := &svc{flaps: true}
+	if out, err := Service(context.Background(), s, "start", unit, 50*time.Millisecond, time.Millisecond, nil); err == nil || out["result"] != nil {
+		t.Fatalf("%v %v", out, err)
+	}
+}
+
+func TestAProbeDecidesWhetherOdooAnswers(t *testing.T) {
+	calls := 0
+	late := func(context.Context) bool { calls++; return calls > 5 }
+	out, err := probed(&svc{active: true, since: 1}, "restart", 2*time.Second, late)
+	if err != nil || out["result"] != "restarted" || out["check"] != "Odoo answers" || calls != 6 {
+		t.Fatalf("late but in time: %v %v after %d", out, err, calls)
+	}
+	never := func(context.Context) bool { return false }
+	out, err = probed(&svc{}, "start", 1100*time.Millisecond, never)
+	if err == nil || err.Error() != "it runs, but Odoo did not answer in 1 s" || out["result"] != nil || out["after"].(map[string]any)["active"] != true {
+		t.Fatalf("never: %v %v", out, err)
+	}
+	out, err = run(&svc{}, "start", unit)
+	if err != nil || out["check"] != "running; not checked that Odoo answers" {
+		t.Fatalf("no probe: %v %v", out, err)
+	}
+	asked := func(context.Context) bool { t.Error("a stop asks no probe"); return true }
+	if out, err = probed(&svc{active: true}, "stop", time.Second, asked); err != nil || out["check"] != nil {
+		t.Fatalf("stop: %v %v", out, err)
+	}
+}
+
+// The answer must come from the start that was seen: one that died while it was probed is no success.
+func TestAnAnswerFromAnotherStartIsNoSuccess(t *testing.T) {
+	s := &svc{}
+	out, err := probed(s, "start", 2*time.Second, func(context.Context) bool { s.active = false; return true })
+	if err == nil || out["result"] != nil {
+		t.Fatalf("%v %v", out, err)
 	}
 }

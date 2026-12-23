@@ -331,6 +331,21 @@ it("refuses an empty post and allows a file alone", async () => {
   expect(sent[0].init.headers).not.toHaveProperty("Content-Type");
 });
 
+it("never takes the focus back after a picked mention", async () => {
+  open();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Send message" }),
+  );
+  await userEvent.type(textbox(), "@ann");
+  await screen.findAllByRole("option");
+  fireEvent.keyDown(textbox(), { key: "Enter" });
+  const send = screen.getByRole("button", { name: "Send" });
+  send.focus(); // the next key comes before the next frame
+  await new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done)),
+  );
+  expect(document.activeElement).toBe(send);
+});
 it("mentions by keyboard, only from the list; a typed name is plain text", async () => {
   open();
   await userEvent.click(

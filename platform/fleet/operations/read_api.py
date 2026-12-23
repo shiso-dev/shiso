@@ -4,6 +4,7 @@ from functools import cached_property
 from typing import Any
 
 from django.db.models import OuterRef, Subquery
+from django.db.models.functions import Length
 from django.urls import reverse
 from drf_spectacular.utils import (
     extend_schema_field,
@@ -21,7 +22,7 @@ from base.accounts.authority import (
     visible_projects,
 )
 from base.accounts.scoping import authority_of
-from base.audit.redaction import scrub_document, scrub_secrets
+from base.audit.redaction import scrub_document, scrub_error_text, scrub_secrets
 from base.view_engine.looks import look
 from fleet import permission_keys
 from fleet.agents import operation_recovery as recovery
@@ -29,6 +30,8 @@ from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions
 from fleet.operations.actions import ACTIONS
 from fleet.operations.models import Approval, Operation
+
+MAX_MESSAGE = 500  # what the agent cuts its own to
 
 
 class OperationSerializer(ActionSerializer[Operation]):
@@ -316,13 +319,15 @@ class OperationDetailSerializer(OperationSerializer):
         inline_serializer(
             "OperationStep",
             fields={
-                "id": serializers.UUIDField(),
+                "id": serializers.UUIDField(allow_null=True),
                 "type": serializers.CharField(),
                 "state": serializers.CharField(),
-                "issued_at": serializers.DateTimeField(),
+                "service": serializers.CharField(required=False),
+                "issued_at": serializers.DateTimeField(allow_null=True),
                 "finished_at": serializers.DateTimeField(allow_null=True),
                 "needs_attention": serializers.BooleanField(required=False),
                 "attention_reason": serializers.CharField(required=False, allow_blank=True),
+                "message": serializers.CharField(required=False),
             },
             many=True,
         )
@@ -331,32 +336,65 @@ class OperationDetailSerializer(OperationSerializer):
         level = self.log_level(obj)
         if level == "own":
             return []
-        finished = (
-            AgentTaskResult.objects.filter(
-                task_id=OuterRef("pk"), state__in=["succeeded", "failed", "rejected"]
+        last = AgentTaskResult.objects.filter(
+            task_id=OuterRef("pk"), state__in=["succeeded", "failed", "rejected"]
+        ).order_by("-received_at")
+        tasks = list(
+            AgentTask.objects.filter(operation=obj)
+            .annotate(
+                finished_at=Subquery(last.values("received_at")[:1]),
+                message=Subquery(last.filter(state="failed").values("output__message")[:1]),
             )
-            .order_by("-received_at")
-            .values("received_at")[:1]
+            # whole seconds: quick steps share one, and then their number decides (2 before 10)
+            .order_by("issued_at", Length("step_id"), "step_id")
         )
+        withdrawn = AgentTask.State.PENDING if obj.state == Operation.State.FAILED else None
         return [
             {
                 "id": str(task.pk),
                 "type": task.type,
-                "state": task.state,
+                # withdrawn: the operation failed before the agent asked for it
+                "state": "not_run"
+                if task.state == withdrawn and task.last_offered_at is None
+                else task.state,
                 "issued_at": task.issued_at,
                 "finished_at": task.finished_at,
                 **(
                     {
                         "needs_attention": task.needs_attention,
                         "attention_reason": scrub_secrets(task.attention_reason),
+                        # why it failed, in the agent's words; it may send anything
+                        **(
+                            {"message": scrub_error_text(task.message)[:MAX_MESSAGE]}
+                            if task.message and isinstance(task.message, str)
+                            else {}
+                        ),
+                        **_service_of(task.type, task.args),
                     }
                     if level == "full"
                     else {}
                 ),
             }
-            for task in AgentTask.objects.filter(operation=obj)
-            .annotate(finished_at=Subquery(finished))
-            .order_by("issued_at", "id")
+            for task in tasks
+        ] + self._steps_not_run(obj, {task.step_id for task in tasks}, level)
+
+    def _steps_not_run(self, obj: Operation, started: set[str], level: str) -> list[dict[str, Any]]:
+        """The planned service steps an operation that stopped half way never reached."""
+        ended = obj.state in (Operation.State.FAILED, Operation.State.NEEDS_ATTENTION)
+        if not ended or not obj.action_type.startswith("core.service."):
+            return []
+        effects = obj.plan_revisions.order_by("-number")[0].content["effects"]
+        return [
+            {
+                "id": None,
+                "type": effect["task_type"],
+                "state": "not_run",
+                "issued_at": None,
+                "finished_at": None,
+                **(_service_of(effect["task_type"], effect["args"]) if level == "full" else {}),
+            }
+            for effect in effects
+            if effect["step_id"] not in started
         ]
 
     class Meta(OperationSerializer.Meta):
@@ -365,6 +403,12 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources",
         ]  # fmt: skip
+
+
+def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:
+    if not task_type.startswith("core.service."):
+        return {}
+    return {"service": args.get("unit") or args["container"]}
 
 
 def display_name(user: Any) -> str:

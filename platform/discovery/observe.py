@@ -19,6 +19,10 @@ CONFIG_FIELDS = frozenset(  # decision 0037: the only config keys that are kept
     {"addons_path", "data_dir", "db_host", "db_port", "db_user", "db_name", "dbfilter", "list_db",
      "http_port", "proxy_mode"}
 )  # fmt: skip
+# Options that say which database or server an Odoo uses: its configuration file then does not. The
+# agent sends their names, never a value. (`-D` is where the names of the databases are looked up.)
+SHORT_OPTIONS = frozenset({"d", "r", "D"})
+LONG_OPTIONS = ("database", "db_host", "db_port", "db_user", "data-dir", "config")
 # the options of Odoo's two ports, the current name first, and what it uses without one
 MAIN_PORT = (("http_port", "xmlrpc_port"), "8069")
 SECOND_PORT = (("gevent_port", "longpolling_port"), "8072")
@@ -44,6 +48,7 @@ class Obs:
     status: dict[str, Any] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)  # task types that saw it
     networks: frozenset[str] = frozenset()  # Compose networks; used to resolve names, not stored
+    command_line: bool = False  # it names a database or a server (`_names_database`); not stored
     blocks: list[dict[str, Any]] = field(default_factory=list)  # every proxy block of a route's
     # name, not stored: the attributes keep the first one, targets and certificates read them all
     # Of an Odoo, not stored: where this server's loopback reaches it and nothing else, first the
@@ -103,6 +108,15 @@ def _config_attributes(cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _names_database(command: dict[str, Any] | None) -> bool:
+    """Odoo also takes the start of a long option's name (`--db_h`)."""
+    names = [str(n) for n in (command or {}).get("option_names") or []]
+    return any(
+        n in SHORT_OPTIONS or (len(n) > 1 and any(o.startswith(n) for o in LONG_OPTIONS))
+        for n in names
+    )
+
+
 def _unit_runtime(host: int, unit: dict[str, Any], cfgs: dict[str, Any], out: Observed) -> Obs:
     process = unit.get("process") or {}
     obs = Obs(
@@ -120,6 +134,7 @@ def _unit_runtime(host: int, unit: dict[str, Any], cfgs: dict[str, Any], out: Ob
     if cfg is not None:
         obs.attributes.update(_config_attributes(cfg))
         obs.sources.append("discover.odoo_files")
+    obs.command_line = _names_database(process)
     names = [str(n) for n in process.get("option_names") or []]
     if (
         cfg is None
@@ -168,6 +183,7 @@ def _container_runtime(host: int, c: dict[str, Any], cfgs: dict[str, Any], out: 
             "ports": c.get("ports") or [], "mounts": c.get("mounts") or [],
             "config": c.get("config"), "env_secret_keys": sorted(c.get("env_secret_keys") or {}),
             "env_odoo_version": {"value": ev.get("env_odoo_version"), "use": "evidence only"},
+            "folder": (ev.get("labels") or {}).get("com.docker.compose.project.working_dir"),
         },
         {"state": c.get("state"), "container": c.get("name")},
         ["discover.compose"],
@@ -179,13 +195,19 @@ def _container_runtime(host: int, c: dict[str, Any], cfgs: dict[str, Any], out: 
         obs.attributes.update(keep)
         obs.sources.append("discover.odoo_files")
     obs.networks = frozenset(c.get("networks") or [])
+    # the command may start Odoo with another file than the mounted one, which is the one read here
+    named = (c.get("command") or {}).get("config_path")
+    other_file = bool(named) and named != (c.get("config") or {}).get("path_in_container")
+    obs.command_line = other_file or _names_database(c.get("command"))
     obs.ports = {
         str(p["public"]) for p in c.get("ports") or []
         if p.get("public") and p.get("type", "tcp") == "tcp"
         and p.get("ip", "") in REACHED_BY_LOOPBACK
     }  # fmt: skip
     obs.claimed = obs.ports
-    return out.add(obs)
+    kept = out.add(obs)  # the first container of the service; the count says there are more
+    kept.status["containers"] = kept.status.get("containers", 0) + 1
+    return kept
 
 
 def _location(host: int, runtime: Obs, pg: dict[tuple[str, str], Obs]) -> tuple[str, str]:
@@ -451,7 +473,8 @@ def _databases(host: int, rt: Obs, cfg: dict[str, Any], pg: dict[Key2, Obs], out
         Obs("postgres_server", f"pg@{where}", where, basis, {"endpoint": where}, {},
             ["discover.odoo_files"])
     )  # fmt: skip
-    out.relate("uses_server", rt, server, basis)
+    # what the file says is kept as found, but nobody can tell whether it is what the service uses
+    out.relate("uses_server", rt, server, "command_line" if rt.command_line else basis)
     stores = {f["database"]: f["path"] for f in _items(cfg, "filestores")}
     for cand in _items(cfg, "database_candidates"):
         name = cand["name"]

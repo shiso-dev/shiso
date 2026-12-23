@@ -11,6 +11,7 @@ from django.db.models import QuerySet
 
 from discovery.models import Resource
 from fleet.agents.models import Agent
+from fleet.service_control.planning import probe_id as probe_id
 from monitoring.models import ProbeSlot
 from monitoring.models.probe_slot import SLOTS
 
@@ -20,10 +21,6 @@ log = logging.getLogger(__name__)
 
 class SlotsFull(Exception):
     """The environment already has its probes; the message says why a probe was refused."""
-
-
-def probe_id(environment_id: int) -> str:
-    return f"e{environment_id}"
 
 
 def slot_for(environment_id: int, probe: str) -> int:

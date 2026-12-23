@@ -161,6 +161,7 @@ def test_there_are_saved_histories_to_replay():
         "rejected_then_approved",
         "agent_noop_marker",
         "host_discover",
+        "service_steps",
         "prune",
         "prune_open",
         "rescan",

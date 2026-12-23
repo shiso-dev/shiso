@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from base.audit.models import AuditEvent
 from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import make_admin, make_user
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.operations_helpers import env_target
 from fleet.agents import tasks
 from fleet.operations import leases
@@ -33,7 +33,9 @@ def test_the_plan_is_one_core_task_bound_to_the_host_and_the_service(world):
     op = verb_op(make_admin(), "restart", [env_target(world.envs["A1-stg"])])
     assert effect(op) == {
         "effect": "agent_task", "step_id": "step-1", "task_type": "core.service.restart",
-        "args": {"unit": "odoo-a1.service"}, "resource": f"service:{h.pk}.odoo-a1.service",
+        "args": {"unit": "odoo-a1.service", "probe": f"e{world.envs['A1-stg'].pk}",
+                 "wait_seconds": 120},
+        "resource": f"service:{h.pk}.odoo-a1.service",
         "host_id": h.pk,
     }  # fmt: skip
 
@@ -143,12 +145,6 @@ def test_a_shared_service_is_refused_naming_every_affected_environment(world):
     ).exists()  # nothing was created, so nothing can be issued
 
 
-def test_a_container_service_waits_for_container_ids(world):
-    make_runtime(host(), "proj/odoo", [world.envs["A1-stg"]], flavor="compose")
-    with pytest.raises(ValidationError):
-        verb_op(make_admin(), "restart", [env_target(world.envs["A1-stg"])])
-
-
 def test_one_service_per_operation(world):
     make_runtime(host(), "a.service", [world.envs["A1-stg"]])
     make_runtime(host(), "b.service", [world.envs["A2-stg"]])
@@ -201,7 +197,9 @@ def test_a_service_that_is_not_own_counts_as_production(world, isolation):
     assert production_class("core.service.restart", target)
     dev = make_user("dev")
     grant(dev, "developer", environment=world.envs["A1-stg"])  # non-production level only
-    with pytest.raises(PermissionDenied):
+    shared = isolation in ("needs_separation", "same_project_not_approved")
+    # a shared service: the reason is not a missing permission, so the person reads the reason
+    with pytest.raises(ValidationError if shared else PermissionDenied):
         verb_op(dev, "stop", target)
     if isolation in ("unknown", None):  # planned, so it waits for approval and the code
         assert verb_op(make_admin(), "stop", target, key="adm").state == S.WAITING_FOR_APPROVAL
@@ -226,3 +224,33 @@ def test_a_non_production_service_operation_can_be_canceled_wherever_it_waits(wo
     if state != op.state:
         op = services.transition(op, state)
     assert decisions.cancel(dev, op, "changed my mind").state == S.CANCELED
+
+
+@pytest.mark.parametrize("verb", ["restart", "start", "stop"])
+@pytest.mark.parametrize(
+    "role, production, staging",
+    [("administrator", 202, 202), ("operations", 202, 202), ("developer", 403, 202),
+     ("functional_consultant", 403, 403)],
+)  # fmt: skip
+def test_who_may_ask_for_which_service_through_the_api(world, verb, role, production, staging):
+    for env in ("A1-prod", "A1-stg", "B1-stg"):
+        make_runtime(host(), f"odoo-{env.lower()}.service", [world.envs[env]])
+    user = make_admin() if role == "administrator" else make_user(role)
+    if role != "administrator":
+        grant(user, role, client=world.a)
+    unassigned = 202 if role == "administrator" else 400  # an unknown target, as for a wrong id
+    for env, status in (("A1-prod", production), ("A1-stg", staging), ("B1-stg", unassigned)):
+        before = Operation.objects.count()
+        body = {"action_type": f"core.service.{verb}", "action_version": 1, "arguments": {},
+                "targets": [env_target(world.envs[env])]}  # fmt: skip
+        response = api_as(user).post(
+            "/api/v1/models/operations.operation/", body, format="json",
+            HTTP_IDEMPOTENCY_KEY=f"{verb}-{env}",
+        )  # fmt: skip
+        assert response.status_code == status, (env, response.content)
+        assert Operation.objects.count() == before + (status == 202), env
+        if status == 202:
+            waits = env == "A1-prod"
+            assert (response.json()["state"] == "waiting_for_approval") == waits
+        else:
+            assert "B1" not in response.content.decode()

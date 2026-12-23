@@ -3,9 +3,11 @@ package helper
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -211,5 +213,31 @@ func TestListenCreatesTheSocketWithTheRightModeAndRefusesOtherFiles(t *testing.T
 	os.WriteFile(p+".x", nil, 0o600)
 	if _, err := Listen(p+".x", 0); err == nil {
 		t.Fatal("listened over a regular file")
+	}
+}
+
+// Review R1: work that uses its whole time still gets its answer to the client. The reply has
+// its own time after the work, so the caller reads `unavailable`, not a broken connection.
+func TestWorkThatRunsOutOfTimeIsStillAnswered(t *testing.T) {
+	slow := fakeSystemctl(t, "exec sleep 5")
+	docker := startFakeDocker(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	const name = "acme-odoo-1"
+	sock, _ := serve(t, newTree(t), agentUID, func(s *Server) {
+		s.WorkTimeout = 200 * time.Millisecond
+		s.systemctl, s.dockerSock = slow, docker.socket
+		s.service = serviceCtl{allowUnits: []string{"odoo.service"}, allowContainers: []string{name}, systemctl: slow, dockerSock: docker.socket}
+	})
+	client := Client{Socket: sock}
+	for kind, call := range map[string]func() error{
+		"unit": func() error { return client.ServiceAction(context.Background(), "restart", "odoo.service") },
+		"container": func() error {
+			_, err := client.ContainerAction(context.Background(), "restart", name)
+			return err
+		},
+	} {
+		var he *Error
+		if err := call(); !errors.As(err, &he) || he.Code != CodeUnavailable {
+			t.Errorf("%s: want a helper error `unavailable`, got %v", kind, err)
+		}
 	}
 }

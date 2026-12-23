@@ -2,6 +2,7 @@ package helper
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +17,9 @@ import (
 
 // serviceUnitRe is the unit name of a request or of allow_units: exact, no `@`, no `%`, no `/`.
 var serviceUnitRe = regexp.MustCompile(`^[A-Za-z0-9._-]+\.service$`)
+
+// ownComposeProject is SHISO's own Compose project (deploy/prod/compose.yaml).
+const ownComposeProject = "shiso-prod"
 
 // dockerStopSeconds is Docker's own stop timeout for stop and restart: half the helper's 20 s limit.
 const dockerStopSeconds = "10"
@@ -144,6 +148,15 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 	if refusal != nil {
 		return fail(refusal.Code, refusal.Message)
 	}
+	// SHISO's own containers are never touched, even when allow_containers names one.
+	var doc struct {
+		Config struct{ Labels map[string]string }
+	}
+	if own := engineGet(ctx, c.dockerSock, "/containers/"+id+"/json"); own.Status != http.StatusOK || json.Unmarshal(own.Data, &doc) != nil {
+		return fail(CodeUnavailable, "cannot read the container's labels")
+	} else if doc.Config.Labels["com.docker.compose.project"] == ownComposeProject {
+		return fail(CodeRefused, "container not allowed: it belongs to SHISO")
+	}
 	// The URL is built from the ID the Engine gave and a fixed verb; no body. Docker waits up to its own
 	// stop timeout (default 10 s, or the container's own) before it answers a stop or restart, so a
 	// fixed `t` keeps the call below WorkTimeout (review F5). The caller never supplies it.
@@ -162,9 +175,9 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 	hresp.Body.Close()
 	switch hresp.StatusCode {
 	case http.StatusNoContent, http.StatusNotModified: // done, or already in that state
-		return Response{OK: true, Status: hresp.StatusCode}
-	case http.StatusNotFound:
-		return fail(CodeNotFound, "the container does not exist")
+		return Response{OK: true, Status: hresp.StatusCode, Data: []byte(id)}
+	case http.StatusNotFound: // it existed a moment ago; the caller asks again, the new one is not touched
+		return fail(CodeNotFound, "the container was replaced; ask again")
 	}
 	return fail(CodeUnavailable, fmt.Sprintf("the Docker Engine answered %d", hresp.StatusCode))
 }

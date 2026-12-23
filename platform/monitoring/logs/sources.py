@@ -66,6 +66,12 @@ def _odoo(attributes: dict[str, Any], status: dict[str, Any]) -> Source | None:
     return None
 
 
+def _several(status: dict[str, Any]) -> bool:
+    """Several containers share this record and only the first one's name: its log is not the
+    service's, so it is offered to nobody. The record still counts as an owner of the name."""
+    return bool(status.get("containers", 1) != 1)
+
+
 def _assemble(
     odoo: list[Source],
     flavors: set[str],
@@ -176,6 +182,7 @@ def for_subject(
         source
         for r in runtimes
         if (source := _odoo(r.attributes, r.status))
+        and not _several(r.status)
         and (
             not environment_id
             or (behind := _behind(host_id, source)) == {environment_id}
@@ -205,6 +212,6 @@ def for_hosts(host_ids: list[int]) -> dict[int, list[Source]]:
     ):
         if kind == "route":
             flavors[host].add(flavor)
-        elif source := _odoo(attributes, status):
+        elif (source := _odoo(attributes, status)) and not _several(status):
             odoo[host].append(source)
     return {h: _assemble(odoo[h], flavors[h], with_agent=True) for h in host_ids}

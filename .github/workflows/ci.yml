@@ -370,6 +370,35 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
         working-directory: agent
 
+  # Service control on real hosts. First the installed root helper under its own systemd restrictions, on
+  # Debian and Ubuntu with systemd as PID 1 (the same for every Odoo, so in one leg only). Then a whole
+  # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
+  # the API, the worker, the agent and the helper. The images are pinned by digest in the script.
+  service-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        odoo: ["17.0", "20.0"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: matrix.odoo == '17.0'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - if: matrix.odoo == '17.0'
+        run: |
+          cp .env.example .env # fake values: the compose file wants the file, these services do not read it
+          bash scripts/acceptance/service_control_host.sh
+        env:
+          SHISO_COMPOSE_PROJECT: shiso-svc
+      - run: bash scripts/acceptance/service_control.sh ${{ matrix.odoo }}
+        env:
+          SHISO_COMPOSE_PROJECT: shiso-svc-odoo
+
   # The backup job against real servers: PostgreSQL from the oldest supported version to the newest, its real
   # unit under systemd, and running Odoos (Docker's official images). Some 5 to 15 minutes each, so only when
   # the backup job, the helper or install.sh changed, and for every release. `ci-passed` takes no skipped job:
@@ -598,7 +627,7 @@ jobs:
   # The release jobs are left out: they run after this one, on version tags only.
   ci-passed:
     if: always()
-    needs: [lint, test, web, secrets, licenses, agent, backup-needed, backup, dco]
+    needs: [lint, test, web, secrets, licenses, agent, service-control, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

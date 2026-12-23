@@ -3,6 +3,11 @@
 An adopted resource is never overwritten (decision 0040): a changed attribute becomes a
 `DriftProposal` and the resource keeps what the operator accepted; only `status`, `last_seen`,
 `last_scan` and `evidence` follow the scan. A candidate simply takes the new values.
+
+An adopted runtime that does not run tells a scan almost nothing (no process, so no configuration
+and no database). Only its status follows the scan; its links stay as last seen, so it can still be
+started, and its attributes are compared again when it next runs. Only a container that stands
+somewhere else than the adopted one is told apart also when it does not run.
 """
 
 from datetime import timedelta
@@ -11,12 +16,16 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
-from discovery.derive import derive
+from discovery.derive import K, derive
 from discovery.models import DriftProposal, Relation, Resource, Scan
+from discovery.models.resource import UNCONFIRMED
 from discovery.observation import last_good_scan, saw_everything
 from discovery.observe import Key, Obs, Observed, observe
+from fleet.agents.models import AgentTaskResult
 
 R = Resource.State
+PLACE = ("config", "config_path", "folder")  # where the service of these names was found
+STATE_KEYS = ("state", "active_state", "sub_state", "main_pid")
 PRIMARY_PROBES = {  # the probe whose silence means "not there", by resource flavor
     "systemd": "systemd.units",
     "compose": "compose.docker",
@@ -24,6 +33,14 @@ PRIMARY_PROBES = {  # the probe whose silence means "not there", by resource fla
     "caddy": "edge.caddy",
     "traefik": "edge.traefik",
 }
+
+
+def _stopped(status: dict[str, Any]) -> bool:
+    """The unit has no main process (stopped, failed, or waiting to be restarted), or the container
+    was created or has exited."""
+    if "active_state" in status:
+        return status["active_state"] != "active" and not status.get("main_pid")
+    return status.get("state") in ("created", "exited", "dead")
 
 
 def changes_between(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -45,6 +62,44 @@ def _propose(resource: Resource, scan: Scan, changes: dict[str, Any]) -> None:
 
 def _evidence(old: dict[str, Any], obs: Obs, scan: Scan, now: str) -> dict[str, Any]:
     return {**old, **{s: {"scan": scan.pk, "at": now} for s in obs.sources}}
+
+
+def _controlled_since(scan: Scan) -> set[str]:
+    """The services a person stopped, started or restarted after this scan began: it may have read
+    their state before that, and what the agent read last is newer."""
+    ended = AgentTaskResult.objects.filter(
+        task__agent__host_id=scan.host_id,
+        task__type__startswith="core.service.",
+        state__in=["succeeded", "failed"],
+        received_at__gt=scan.started_at,
+    )
+    return set(ended.values_list("task__resource", flat=True))
+
+
+def _status(obs: Obs, existing: Resource, controlled: set[str]) -> dict[str, Any]:
+    name = obs.attributes.get("unit") or obs.status.get("container")
+    if f"service:{existing.host_id}.{name}" not in controlled:
+        return obs.status
+    kept = {k: v for k, v in existing.status.items() if k in STATE_KEYS}
+    return {k: v for k, v in obs.status.items() if k not in STATE_KEYS} | kept
+
+
+def _moved(obs: Obs, existing: Resource) -> dict[str, Any]:
+    """Where this scan found the service, if it was adopted from another place: it may be another
+    service with the same names. A stopped unit says nothing: what was seen last holds."""
+    seen = {k: obs.attributes[k] for k in PLACE if obs.attributes.get(k)}
+    if not seen:
+        return dict(existing.status.get("moved", {}))
+    return {k: v for k, v in seen.items() if existing.attributes.get(k) not in (None, v)}
+
+
+def _may_be_another(obs: Obs, existing: Resource) -> bool:
+    """Nobody has adopted the service, and it was gone or released since the scan before or changed
+    its place (for an adopted one, `_moved` waits until that is accepted)."""
+    if existing.state == R.ADOPTED:
+        return False
+    released = existing.state == R.GONE or bool(existing.status.get("released"))
+    return released or any(existing.attributes.get(k) != obs.attributes.get(k) for k in PLACE)
 
 
 def _changed_hands(old: dict[str, Any], obs: Obs) -> bool:
@@ -71,7 +126,9 @@ def _keep_known_since(scan: Scan, probes: dict[str, Any], changed: set[str], now
         probes[name] = {**probe, "known_since": known if keep else begins}
 
 
-def _upsert(scan: Scan, obs: Obs, existing: Resource | None, now: Any) -> Resource:
+def _upsert(
+    scan: Scan, obs: Obs, existing: Resource | None, now: Any, controlled: set[str]
+) -> Resource:
     stamp = now.isoformat()
     if existing is None:
         return Resource.objects.create(
@@ -80,12 +137,21 @@ def _upsert(scan: Scan, obs: Obs, existing: Resource | None, now: Any) -> Resour
             evidence=_evidence({}, obs, scan, stamp), first_seen=now, last_seen=now,
             first_scan=scan, last_scan=scan,
         )  # fmt: skip
+    moved: dict[str, Any] = {}
+    if _may_be_another(obs, existing):
+        existing.doubt_databases()
     if existing.state == R.ADOPTED:
-        _propose(existing, scan, changes_between(existing.attributes, obs.attributes))
+        moved = _moved(obs, existing)
+        if not moved and not existing.attributes.get("folder") and obs.attributes.get("folder"):
+            existing.attributes["folder"] = obs.attributes["folder"]  # learned, not a change
+        changes = changes_between(existing.attributes, obs.attributes)
+        if obs.kind == Resource.Kind.RUNTIME and _stopped(obs.status):
+            changes = {k: c for k, c in changes.items() if k in moved and c["to"]}
+        _propose(existing, scan, changes)
     else:
         existing.attributes, existing.name = obs.attributes, obs.name
         existing.state = R.CANDIDATE if existing.state == R.GONE else existing.state
-    existing.status = obs.status
+    existing.status = _status(obs, existing, controlled) | ({"moved": moved} if moved else {})
     existing.evidence = _evidence(existing.evidence, obs, scan, stamp)
     existing.last_seen, existing.last_scan = now, scan
     existing.save()
@@ -105,17 +171,75 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], changed: set[s
         probe = probes.get(PRIMARY_PROBES.get(r.flavor, ""), {})
         if probe.get("status") != "ok":
             continue  # a probe that failed says nothing about what is absent
+        if r.state == R.ADOPTED and r.flavor == "systemd" and _stopped(r.status):
+            # listed by its process, so a stopped unit is not listed: not gone, but it may be
+            r.status = {**r.status, "unlisted": True}  # until a scan finds it again
+            r.save(update_fields=["status"])
+            continue
         if r.kind == Resource.Kind.ROUTE and not r.status.get("absent"):
             r.status = {"absent": True, "behind": None}
             changed.add(r.flavor)
             r.save(update_fields=["status"])
         if r.state == R.ADOPTED:
+            r.status = {**r.status, "missing": True}  # until a scan finds it again
+            r.save(update_fields=["status"])
             _propose(r, scan, {"present": {"from": True, "to": False}})
         else:
             r.state = R.GONE
             r.save(update_fields=["state"])
         count += 1
     return count
+
+
+def record_service_state(host_id: int, args: dict[str, Any], output: dict[str, Any]) -> None:
+    """The state the agent read last, right after it controlled the service `args` name: the page is
+    right at once, and a scan knows that a unit it can no longer list was stopped. Without one (the
+    agent died, or could not read it) the state is unknown until the next scan, not the old one."""
+    after = output.get("after")
+    after = after if isinstance(after, dict) else {}
+    state = after.get("state")
+    active, _, sub = (state if state and isinstance(state, str) else "unknown").partition("/")
+    runtimes = Resource.objects.select_for_update().filter(
+        host_id=host_id, kind=Resource.Kind.RUNTIME
+    )
+    if "container" in args:
+        for runtime in runtimes.filter(flavor="compose", status__container=args["container"]):
+            runtime.status = {**runtime.status, "state": active}
+            runtime.save(update_fields=["status"])
+        return
+    for runtime in runtimes.filter(flavor="systemd", attributes__unit=args["unit"]):
+        runtime.status = {**runtime.status, "active_state": active, "sub_state": sub}
+        runtime.status.pop(
+            "main_pid", None
+        )  # of the process before; the next scan reads the new one
+        if after.get("active") is False:
+            runtime.status["main_pid"] = 0
+        runtime.save(update_fields=["status"])
+
+
+def _carry(scan: Scan, runtime: Resource, previous: int) -> None:
+    """Bring the links of a stopped runtime, and of the databases it serves, from the scan that last
+    knew them to this one, together with what they point at (`derive` reads by `last_scan`)."""
+    known = Relation.objects.filter(last_scan_id=previous)
+    databases = known.filter(source=runtime, kind=K.SERVES).values_list("target", flat=True)
+    links = list(known.filter(source__in=[runtime.pk, *databases]))
+    Relation.objects.filter(pk__in=[x.pk for x in links]).update(last_scan=scan)
+    Resource.objects.filter(pk__in=[x.target_id for x in links], last_scan_id=previous).update(
+        last_scan=scan
+    )
+
+
+def _relate(scan: Scan, rows: dict[Key, Resource], observed: Observed) -> None:
+    for (kind, src, tgt), basis in observed.relations.items():
+        seen: dict[str, Any] = {"basis": basis, "last_scan": scan}
+        found = seen
+        if kind == K.SERVES:  # who confirmed the link counts, not how this scan saw it
+            seen = {"last_scan": scan}
+            if rows[tgt].environment_id is not None:
+                found = {"basis": UNCONFIRMED, "last_scan": scan}
+        Relation.objects.update_or_create(
+            kind=kind, source=rows[src], target=rows[tgt], defaults=seen, create_defaults=found
+        )
 
 
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
@@ -130,12 +254,20 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
         if obs.kind == Resource.Kind.ROUTE and key in existing
         and _changed_hands(existing[key].status, obs)
     }  # fmt: skip
-    rows = {k: _upsert(scan, o, existing.get(k), now) for k, o in observed.resources.items()}
-    for (kind, src, tgt), basis in observed.relations.items():
-        Relation.objects.update_or_create(
-            kind=kind, source=rows[src], target=rows[tgt],
-            defaults={"basis": basis, "last_scan": scan},
-        )  # fmt: skip
+    stopped = {
+        key: r.last_scan_id
+        for key, r in existing.items()
+        if r.kind == Resource.Kind.RUNTIME
+        and r.state == R.ADOPTED
+        and _stopped(observed.resources[key].status)
+    }
+    controlled = _controlled_since(scan)
+    rows = {
+        k: _upsert(scan, o, existing.get(k), now, controlled) for k, o in observed.resources.items()
+    }
+    _relate(scan, rows, observed)
+    for key, previous in stopped.items():
+        _carry(scan, rows[key], previous)
     gone = _vanished(scan, set(rows), observed.probes, changed)
     _keep_known_since(scan, observed.probes, changed, now)
     derive(scan, rows.values())

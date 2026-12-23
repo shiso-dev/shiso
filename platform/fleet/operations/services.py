@@ -19,7 +19,12 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.tenancy.models import Client
 from fleet.operations import outbox
-from fleet.operations.actions import ACTIONS, needs_approval, production_class
+from fleet.operations.actions import (
+    ACTIONS,
+    involves_production_targets,
+    needs_approval,
+    production_class,
+)
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
 from fleet.permission_keys import DISCOVER_HOSTS
 
@@ -136,15 +141,19 @@ def latest_revision(operation: Operation) -> PlanRevision:
     return operation.plan_revisions.order_by("-number").first()  # type: ignore[return-value]
 
 
-def plan_content(action_type: str, targets: list[dict[str, Any]], arguments: Any) -> dict[str, Any]:
-    """The immutable content of a plan revision; `arguments` must already be validated."""
+def plan_content(
+    action_type: str, targets: list[dict[str, Any]], arguments: Any, viewer: User
+) -> dict[str, Any]:
+    """The immutable content of a plan revision; `arguments` must already be validated. A refusal is
+    worded for `viewer`; the content does not depend on them."""
     return {
         "targets": targets,
         "arguments": arguments,
-        "effects": ACTIONS[action_type].plan(targets, arguments),
+        "effects": ACTIONS[action_type].plan(targets, arguments, viewer),
     }
 
 
+@audit.audit_denial("operation.create_denied", "operations.operation")
 @transaction.atomic
 def create_operation(
     principal: User,
@@ -173,8 +182,7 @@ def create_operation(
             {"targets": [f"{action_type} takes {sorted(action.target_types)} targets."]}
         )
     rows = _resolve_targets(AuthorityContext.for_user(principal), canonical)
-    if action.capability:
-        _require_capability(principal, action.capability, action_type, canonical)
+    require_capability(principal, action_type, canonical, arguments)
     request_hash = sha256_hex(
         {
             "action_type": action_type,
@@ -205,7 +213,7 @@ def create_operation(
     for row in rows:
         row.operation = operation
     OperationTarget.objects.bulk_create(rows)
-    content = plan_content(action_type, canonical, arguments)
+    content = plan_content(action_type, canonical, arguments, principal)
     waiting = needs_approval(action_type, canonical)
     PlanRevision.objects.create(
         operation=operation, number=1, content=content, digest=sha256_hex(content)
@@ -220,6 +228,7 @@ def create_operation(
             "action_version": action_version,
             "target_count": len(canonical),
             **({} if waiting else {"approval": "approval not required: non-production"}),
+            **_controlled(action_type, rows, content["effects"]),
         },
     )
     operation = transition(operation, S.PLANNING, principal)
@@ -240,12 +249,46 @@ PRODUCTION_LEVELS = frozenset({"all", "assigned"})
 NON_PRODUCTION_LEVELS = frozenset({"all", "assigned", "assigned_nonprod"})
 
 
-def _require_capability(
-    principal: User, capability: str, action_type: str, targets: list[dict[str, Any]]
+def require_capability(
+    principal: User, action_type: str, targets: list[dict[str, Any]], arguments: dict[str, Any]
 ) -> None:
+    """The person may run this action on these targets now. Asked when an operation is created and,
+    when no approver answers for it, again before each of its steps."""
+    action = ACTIONS[action_type]
+    if action.capability is None:
+        return
     levels = PRODUCTION_LEVELS if production_class(action_type, targets) else NON_PRODUCTION_LEVELS
-    if not has_capability(principal, capability, targets, levels):
-        raise PermissionDenied("You do not have permission to control services on these targets.")
+    if has_capability(principal, action.capability, targets, levels):
+        return
+    if not involves_production_targets(targets) and has_capability(
+        principal, action.capability, targets, NON_PRODUCTION_LEVELS
+    ):  # what is missing is not a permission: the plan says what is wrong with the service
+        action.plan(targets, arguments, principal)
+    raise PermissionDenied("You do not have permission to control services on these targets.")
+
+
+def service_names(effects: list[dict[str, Any]], words: dict[str, str] | None = None) -> str:
+    """The planned services for the audit, which outlives the operation: "<server>: <name>", with
+    what became of each step when `words` says it (by step id)."""
+    hosts = apps.get_model("agents", "Host").objects.in_bulk({e["host_id"] for e in effects})
+    names = [f"{hosts[e['host_id']].name}: {e['resource'].partition('.')[2]}" for e in effects]
+    if words is None:
+        return ", ".join(names)
+    return ", ".join(
+        f"{name} ({words.get(e['step_id'], 'not run')})"
+        for name, e in zip(names, effects, strict=True)
+    )
+
+
+def _controlled(
+    action_type: str, rows: list[OperationTarget], effects: list[dict[str, Any]]
+) -> dict[str, str]:
+    if not action_type.startswith("core.service."):
+        return {}
+    row = rows[0]  # a service action has exactly one target
+    kind = "environment" if row.target_environment else "server"
+    name = getattr(row.target_environment or row.target_host, "name", "")
+    return {"targets": f"{kind} {name}", "services": service_names(effects)}
 
 
 def audit_client(operation: Operation) -> Client | None:

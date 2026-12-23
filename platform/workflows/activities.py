@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from django.core.exceptions import ValidationError
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 from temporalio import activity
@@ -22,10 +23,11 @@ from base.audit.redaction import scrub_secrets
 from base.runner import runs
 from base.runner.errors import _db as _db
 from base.runner.errors import _non_retryable as _non_retryable
+from discovery.ingest import record_service_state
 from fleet.agents import steps
 from fleet.agents.models import AgentTask
 from fleet.operations import approvals, leases, services
-from fleet.operations.actions import agent_step, needs_approval
+from fleet.operations.actions import ACTIONS, agent_step, needs_approval
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
 from fleet.schedules import LEASE_SWEEP
@@ -65,6 +67,14 @@ def _judge(operation: Operation, approval_id: int) -> str:
 
 
 def _rejected(operation: Operation, reason: str, approval_id: int, event_id: int) -> str:
+    """Call with the operation locked. One that was to run without an approval and needs one by now
+    waits for it like any other, so the approvers find it in their list."""
+    if (
+        approval_id == 0
+        and operation.state == S.QUEUED
+        and approvals.current_valid_approval(operation) is None  # a forged id 0 takes nothing away
+    ):
+        services.transition(operation, S.WAITING_FOR_APPROVAL)
     audit.record(
         None,
         "workflow.signal_rejected",
@@ -80,9 +90,10 @@ def _rejected(operation: Operation, reason: str, approval_id: int, event_id: int
 @_db
 def load_authority(operation_id: str, approval_id: int, event_id: int) -> str:
     """Reload the approval from the database; '' = valid, otherwise the audited rejection reason."""
-    operation = Operation.objects.get(pk=operation_id)
-    reason = _judge(operation, approval_id)
-    return _rejected(operation, reason, approval_id, event_id) if reason else ""
+    with transaction.atomic():
+        operation = _lock(operation_id)
+        reason = _judge(operation, approval_id)
+        return _rejected(operation, reason, approval_id, event_id) if reason else ""
 
 
 @activity.defn(name="confirm_canceled")
@@ -107,12 +118,61 @@ def begin_execution(operation_id: str, approval_id: int, event_id: int) -> str:
     return ""
 
 
+def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
+    """The planned effects, if planning again gives the same ones."""
+    content = services.latest_revision(operation).content
+    try:
+        now = ACTIONS[operation.action_type].plan(
+            operation.targets, content["arguments"], operation.principal
+        )
+    except ValidationError:
+        now = []
+    if now != content["effects"]:
+        raise _non_retryable("The services of this environment changed since the plan. Ask again.")
+    return now
+
+
+def _service_steps(operation: Operation) -> list[dict[str, Any]]:
+    """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
+    operation before the first service is touched. Safe to repeat, it finds its own leases."""
+    now = _plan_that_holds(operation)
+    try:
+        leases.acquire(operation, [step["resource"] for step in now], steps.lease_ttl(len(now)))
+    except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
+        raise ApplicationError(str(exc)) from exc
+    return [{k: v for k, v in step.items() if k != "effect"} for step in now]
+
+
+def _planned_steps(operation: Operation) -> list[str]:
+    """The ids of the operation's planned steps when it has several, else []."""
+    revision = operation.plan_revisions.order_by("-number").first()
+    effects = revision.content.get("effects", []) if revision else []
+    ids = [e["step_id"] for e in effects if e["effect"] == "agent_task"]
+    return ids if len(ids) > 1 else []
+
+
+def _record_result(operation: Operation, task: AgentTask, output: dict[str, Any] | None) -> None:
+    """Once per step: the operation's result, or its entry when the operation has several steps."""
+    result = {"task_id": str(task.pk), "type": task.type, "output": output}
+    if _planned_steps(operation):
+        done = (operation.result or {}).get("steps", {})
+        if task.step_id in done:
+            return
+        operation.result = {"steps": {**done, task.step_id: result}}
+    elif operation.result is None:
+        operation.result = result
+    else:
+        return
+    operation.save(update_fields=["result", "updated_at"])
+
+
 @activity.defn(name="run_action")
 @_db
 def run_action(operation_id: str) -> dict[str, Any] | None:
     """Do the action's effect in the worker (`noop.echo`), or, for an agent action, return the
-    step the workflow must hand to `run_agent_task`. The result is recorded in the workflow's
-    history, so what the workflow does with it replays the same way."""
+    step the workflow must hand to `run_agent_task`, or {"steps": [...]} when there are several.
+    The result is recorded in the workflow's history, so what the workflow does with it replays the
+    same way."""
     with transaction.atomic():
         operation = _lock(operation_id)
         if operation.state != S.RUNNING:
@@ -120,9 +180,9 @@ def run_action(operation_id: str) -> dict[str, Any] | None:
         if operation.action_type == "agent.noop_marker":
             content = services.latest_revision(operation).content
             return agent_step(content["targets"], content["arguments"])
-        if operation.action_type.startswith("core.service."):  # the plan holds the one step
-            step = services.latest_revision(operation).content["effects"][0]
-            return {k: v for k, v in step.items() if k != "effect"}
+        if operation.action_type.startswith("core.service."):
+            planned = _service_steps(operation)
+            return planned[0] if len(planned) == 1 else {"steps": planned}
         if operation.result is not None:
             return None  # a retry: the effect already happened and is recorded
         if operation.action_type != "noop.echo":
@@ -137,6 +197,7 @@ def _needs_attention(operation: Operation, reason: str) -> None:
     """Running -> needs_attention, audited; call inside the transaction that locked it."""
     if operation.state == S.NEEDS_ATTENTION:
         return
+    steps.release_unused(operation)
     services.transition(operation, S.NEEDS_ATTENTION)
     audit.record(
         system_actor(),
@@ -144,7 +205,7 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         operation,
         client=services.audit_client(operation),
         outcome=AuditEvent.Outcome.FAILED,
-        detail={"reason": scrub_secrets(reason)[:MAX_REASON]},
+        detail={"reason": scrub_secrets(reason)[:MAX_REASON], **steps.service_results(operation)},
     )
 
 
@@ -158,19 +219,33 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
         operation = _lock(operation_id)
         if operation.state in services.TERMINAL:
             return ""
+        if outcome != "succeeded":
+            steps.withdraw(operation)
         if outcome == "unsure":
+            planned = _planned_steps(operation)
+            done = list((operation.result or {}).get("steps", {})) if planned else []
             offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False)
-            if offered.exists():
+            if offered.exclude(step_id__in=done).exists():
                 _needs_attention(operation, reason)
                 return "needs_attention"
             outcome = "failed"
         if outcome == "succeeded":
-            if operation.result is None:
+            recorded = operation.result
+            if recorded is None or set(_planned_steps(operation)) - set(recorded.get("steps", {})):
                 raise _non_retryable("no stored result; not reporting success")
             if operation.state == S.RUNNING:
                 operation = services.transition(operation, S.VERIFYING)
             services.transition(operation, S.SUCCEEDED)
+            if controlled := steps.service_results(operation):  # others change nothing on a server
+                audit.record(
+                    system_actor(),
+                    "operation.succeeded",
+                    operation,
+                    client=services.audit_client(operation),
+                    detail={"action_type": operation.action_type, **controlled},
+                )
             return ""
+        steps.release_unused(operation)
         services.transition(operation, S.FAILED)
         audit.record(
             system_actor(),
@@ -178,7 +253,10 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             operation,
             client=services.audit_client(operation),
             outcome=AuditEvent.Outcome.FAILED,
-            detail={"reason": scrub_secrets(reason)[:MAX_REASON]},
+            detail={
+                "reason": scrub_secrets(reason)[:MAX_REASON],
+                **steps.service_results(operation),
+            },
         )
         return "failed"
 
@@ -200,11 +278,16 @@ def run_agent_task(
     once (a retry finds it), then polls until the task is terminal, flagged, or past its deadline.
     Returns {"outcome": succeeded | failed | needs_attention, "reason"}. A result that is stale or
     whose outcome is unknown becomes
-    needs_attention, never success; only a succeeded, current result stores `Operation.result`.
+    needs_attention, never success; only a succeeded, current result stores `Operation.result` (one
+    entry per step when the plan has several). A service then shows the state the agent read last,
+    also after a failure.
     """
     operation = Operation.objects.get(pk=operation_id)
     if operation.state not in (S.RUNNING, S.NEEDS_ATTENTION):
         raise _non_retryable(f"operation is {operation.state}, not running")
+    issued = AgentTask.objects.filter(operation=operation, step_id=step_id).exists()
+    if task_type.startswith("core.service.") and not issued:  # a scan may have come in between
+        _plan_that_holds(operation)
     try:
         task = steps.ensure_task(
             operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
@@ -225,15 +308,11 @@ def run_agent_task(
     with transaction.atomic():
         operation = _lock(operation_id)
         if verdict.outcome == "succeeded":
-            if operation.result is None:
-                operation.result = {
-                    "task_id": str(task.pk),
-                    "type": task.type,
-                    "output": verdict.output,
-                }
-                operation.save(update_fields=["result", "updated_at"])
+            _record_result(operation, task, verdict.output)
         elif verdict.outcome == "needs_attention":
             _needs_attention(operation, f"agent task {task.pk}: {verdict.reason}")
+        if task.type.startswith("core.service.") and steps.may_have_acted(task):
+            record_service_state(task.agent.host_id, task.args, verdict.output or {})
     return {"outcome": verdict.outcome, "reason": verdict.reason}
 
 

@@ -237,7 +237,7 @@ func TestACallThatOutlastsTheHelperIsAnsweredNotDropped(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go s.Serve(ctx, ln)
-	err = Client{Socket: sock, Timeout: 5 * time.Second}.ContainerAction(ctx, "stop", "acme-odoo-1")
+	_, err = Client{Socket: sock, Timeout: 5 * time.Second}.ContainerAction(ctx, "stop", "acme-odoo-1")
 	var he *Error
 	if !errors.As(err, &he) || he.Code != CodeUnavailable {
 		t.Fatalf("got %v", err)

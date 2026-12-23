@@ -25,7 +25,7 @@ const (
 // Host is what a block may call: the fixed helper requests and nothing else. helper.Client is one.
 type Host interface {
 	ServiceAction(ctx context.Context, verb, unit string) error
-	ContainerAction(ctx context.Context, verb, name string) error
+	ContainerAction(ctx context.Context, verb, name string) (id string, err error)
 	SystemdShow(ctx context.Context, unit string, properties ...string) (string, error)
 	DockerGet(ctx context.Context, path string) (int, []byte, error)
 }
@@ -100,7 +100,8 @@ func serviceBlock(verb string) Block {
 func containerBlock(verb string) Block {
 	return Block{Name: "docker." + verb, Danger: ChangesState, Check: checkContainerArg,
 		Run: func(ctx context.Context, h Host, a map[string]any) (map[string]any, error) {
-			return map[string]any{}, h.ContainerAction(ctx, verb, a["container"].(string))
+			id, err := h.ContainerAction(ctx, verb, a["container"].(string))
+			return map[string]any{"id": id}, err
 		}}
 }
 

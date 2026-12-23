@@ -224,7 +224,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 	reporter := taskrun.NewReporter(j, c.PostResult, env.Log)
 	engine := taskrun.NewEngine(taskrun.Config{
 		AgentID: enrolment.AgentID, EnrolledMachineID: enrolment.MachineID,
-		StateDir: cfg.StateDir, AgentVersion: env.Version,
+		StateDir: cfg.StateDir, AgentVersion: env.Version, ProbeTargets: cfg.ProbeTargets,
 		ProtocolMin: env.Protocol.Min, ProtocolMax: env.Protocol.Max,
 		MachineID: func() (string, error) { return env.machineID(cfg) },
 		Now:       c.Now, Log: env.Log, Journal: j, Locks: locks, LockTimeout: env.LockTimeout,

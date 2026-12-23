@@ -82,7 +82,10 @@ func unitEntry(ctx context.Context, env Env, pr probes, name string, listening f
 		return e
 	}
 	e["process_status"] = StatusOK
-	e["process"] = describeArgv(strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"))
+	// The variables of the unit's own file; one that cannot be read is an ordinary server, no failed probe.
+	file, _ := env.H.ReadFile(ctx, props["FragmentPath"])
+	set := variableOptions(strings.Split(string(file), "\n"))
+	e["process"] = describeArgv(strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"), set...)
 	if env.Proc == nil {
 		return e
 	}

@@ -35,11 +35,7 @@ fields.add("capabilities", ({ value, node }) => (
                 />
               </span>
             </td>
-            <td>
-              <span className={styles.cell} title={text(object(item).reason)}>
-                {text(object(item).reason)}
-              </span>
-            </td>
+            <td>{text(object(item).reason)}</td>
           </tr>
         ))}
       </tbody>

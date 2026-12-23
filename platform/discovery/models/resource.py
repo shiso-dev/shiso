@@ -27,6 +27,15 @@ def _is_known(basis: str, flavor: str, address: IPv4Address | IPv6Address | None
     return basis == "compose_service"
 
 
+# A service the scans no longer find, whether somebody confirmed that or not.
+MISSING = models.Q(state="gone") | models.Q(status__missing=True)
+# Also a stopped unit that systemd no longer lists: it may only be stopped, or it was removed.
+LOST = MISSING | models.Q(status__unlisted=True)
+# The basis of a link to a database that was assigned before a scan found the service on it: the
+# service may be another client's, until an administrator assigns the database again.
+UNCONFIRMED = "unconfirmed"
+
+
 class Resource(models.Model):
     class Kind(models.TextChoices):
         RUNTIME = "runtime", "Odoo service"
@@ -104,6 +113,11 @@ class Resource(models.Model):
             models.UniqueConstraint(fields=["kind", "identity"], name="resource_identity_uniq")
         ]
 
+    def doubt_databases(self) -> None:
+        """The service of these names may be another one from now on. The links stay: they also keep
+        it from people of other clients."""
+        self.relations_out.filter(kind="serves").update(basis=UNCONFIRMED)
+
     def certain_environments(self) -> set[int | None]:
         """The environments this Odoo service certainly serves, as its last scan saw it. None in
         the answer: nobody can tell, so whatever is done with the service (reading its log,
@@ -111,14 +125,34 @@ class Resource(models.Model):
 
         A database is one record for each place and name, so its environment says something only if
         that place is one server for every service ever found on it."""
+        environments, doubt = self.judged()
+        return {None} if doubt else environments
+
+    def judged(self) -> tuple[set[int | None], str]:
+        """The environments of the databases it serves, and why they may be another service's:
+        "" (they are not), "moved", "replaced" or "unknown"."""
         if self.status.get("mixed"):  # containers that are not alike share this record
-            return {None}
+            return {None}, "unknown"
         now = self.relations_out.filter(last_scan_id=self.last_scan_id)
         serves = now.filter(kind="serves")
-        environments: set[int | None] = set(serves.values_list("target__environment_id", flat=True))
+        found = set(serves.values_list("target__environment_id", "basis"))
+        environments: set[int | None] = {environment for environment, _ in found}
         used = now.filter(kind="uses_server").select_related("target").first()
         if not environments or used is None:
-            return {None}
+            return {None}, "unknown"
+        # the scan only follows the names, and another service may have them now
+        moved = self.status.get("moved", {})
+        if any(self.attributes.get(k) != v for k, v in moved.items()):
+            return environments, "moved"
+        # assigned before this service was found, or when another one used it: this one may be
+        # another client's
+        if any(basis == UNCONFIRMED for _, basis in found):
+            return environments, "replaced"
+        served_by = Resource.objects.filter(
+            LOST, relations_out__kind="serves", relations_out__target__in=serves.values("target")
+        )
+        if served_by.exclude(pk=self.pk).exists():
+            return environments, "replaced"
         place = used.target.identity.removeprefix("pg@").rpartition(":")[0]
         users = used.target.relations_in.filter(
             kind="uses_server",
@@ -129,5 +163,5 @@ class Resource(models.Model):
         one_server = all(_is_known(basis, flavor, address) for basis, flavor, _ in users)
         everywhere = address is not None and address.is_global
         if one_server and (everywhere or len({host for _, _, host in users}) == 1):
-            return environments
-        return {None}
+            return environments, ""
+        return environments, "unknown"

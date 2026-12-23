@@ -12,6 +12,7 @@ from typing import Any
 
 from discovery.models import Resource
 from discovery.observation import freshness, rescan_interval
+from fleet.service_control.planning import trouble
 
 K = Resource.Kind
 MANAGED_FLAVORS = frozenset({"systemd", "compose"})  # what V1 manages (agent probes and tasks)
@@ -90,7 +91,7 @@ def _observe(resource: Resource, now: datetime) -> tuple[str, str]:
     return "unsupported", "no longer found on the host"
 
 
-def _other(name: str, resource: Resource) -> tuple[str, str]:
+def _other(name: str, resource: Resource, in_a_list: bool) -> tuple[str, str]:
     kinds = TABLE[name][1]
     if resource.kind not in kinds:
         return "unsupported", f"does not apply to a {resource.kind.replace('_', ' ')}"
@@ -109,6 +110,13 @@ def _other(name: str, resource: Resource) -> tuple[str, str]:
     if name in ("backup", "restore", "migration") and resource.kind == K.DATABASE:
         if resource.environment_id is None:
             return "unsupported", "not assigned to an environment"
+    if name == "restart":
+        # shortcut: a list says "enabled" without asking, because `trouble` costs queries for each
+        # row; the page and the refusal say it. Ask for the whole page at once if a list shows it.
+        controllable, why = (True, "") if in_a_list else trouble(resource)
+        if why:  # unknown whose service it is: an administrator still can, through the server
+            return "unknown" if controllable else "unsupported", why
+        return "enabled", "the server's helper.toml must allow it; production waits for approval"
     return "available", f"not enabled yet: delivered by {TABLE[name][0]}"
 
 
@@ -119,10 +127,14 @@ SEPARATION = {
 }
 
 
-def capabilities(resource: Resource, now: datetime) -> dict[str, dict[str, Any]]:
+def capabilities(
+    resource: Resource, now: datetime, *, in_a_list: bool = False
+) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for name, (milestone, _, prerequisites, limitations) in TABLE.items():
-        state, reason = _observe(resource, now) if name == "observe" else _other(name, resource)
+        state, reason = (
+            _observe(resource, now) if name == "observe" else _other(name, resource, in_a_list)
+        )
         adopted = resource.state == Resource.State.ADOPTED  # before that, accepting comes first
         if (
             name in ("restart", "deploy")

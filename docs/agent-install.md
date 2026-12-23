@@ -124,6 +124,17 @@ On the host: `sudo -u shiso-agent shiso-agent rotate-key`. The new key goes to `
 
 The agent stores the machine ID it enrolled with (`/etc/machine-id`, or a random ID kept in its state directory when the host has none). At start-up it compares it with the host's current one. A difference (a cloned VM, a state directory copied to another host) is logged as `wrong_host`. The agent then exits 4 without contacting the platform. The platform also answers `403 wrong_host` when a heartbeat carries another machine ID, with the same exit. Fix it by enrolling the host again.
 
+## When a server goes to another client
+
+SHISO knows an Odoo service by its server, the name of its unit or its Compose project and service, and the place and name of its database. If the next client's Odoo has all of these the same, also the path of its configuration file and its folder, no scan can tell the two apart. So before another client's Odoo runs on a server, also when the old service is only stopped:
+
+1. An administrator releases every database of the first client on that server: `POST /api/v1/models/discovery.resource/<id>/actions/unadopt` for each resource of the kind `database` (`GET /api/v1/models/discovery.resource/?host=<server id>&kind=database` lists them). Release the Odoo services (`kind=runtime`) the same way.
+2. After the next scan, accept what it finds, and assign the databases to the new client's environments.
+
+Archiving the first client does not release anything.
+
+An Odoo service that a scan finds on a database that is already assigned (a second Odoo process of the same client, or a service that was released or gone and is back) is controlled from the environment, and shows its log to the client's people, after an administrator has assigned the database to its environment once more: `POST /api/v1/models/discovery.resource/<id>/actions/edit` with `{"environment": <id>}` for the database. Accepting the service does not say that.
+
 ## SSH install helper
 
 For hosts that have no console but accept SSH:

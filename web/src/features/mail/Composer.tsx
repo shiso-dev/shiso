@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { FileTrigger } from "react-aria-components";
 import { useQuery } from "@tanstack/react-query";
 import { isNetworkError } from "../../api/connection";
@@ -126,13 +127,14 @@ export function Composer({
     // shortcut: of two namesakes in one text, deleting one name still tells both; keep the
     // place of each mention if that ever matters.
     const kept = draft.people.filter((other) => named(value, other));
-    setDraft({ ...draft, body, people: [...kept, person] });
-    setTyped(null);
-    const caret = start + person.name.length + 1;
-    requestAnimationFrame(() => {
-      box.current?.focus();
-      box.current?.setSelectionRange(caret, caret);
+    // At once, not a frame later: the next key may already have moved the focus or the cursor.
+    flushSync(() => {
+      setDraft({ ...draft, body, people: [...kept, person] });
+      setTyped(null);
     });
+    const caret = start + person.name.length + 1;
+    box.current?.focus();
+    box.current?.setSelectionRange(caret, caret);
   }
   function onKeyDown(event: KeyboardEvent) {
     if (!found.length) return;

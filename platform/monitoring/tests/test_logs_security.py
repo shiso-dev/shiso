@@ -392,6 +392,25 @@ def test_a_name_another_container_took_over_is_not_offered_to_its_old_owner(worl
     assert "container:odoo" in KEYS(api_as(people["admin"]).get(sources_url(a)))
 
 
+def test_a_service_with_several_containers_is_no_source(world, people, fake):  # noqa: F811
+    """Only the first container's name is recorded, so its log would pass for the whole service's.
+    It still counts as an owner of that name."""
+    a, b = world.envs["A1-stg"], world.envs["B1-stg"]
+    server = Server()
+    scaled = server.container("odoo", server.database(a))
+    scaled.status["containers"] = 2
+    scaled.save()
+    host = f"/api/v1/monitoring/logs/sources/?subject=host:{server.agent.host_id}"
+    admin = api_as(people["admin"])
+    assert "container:odoo" not in KEYS(api_as(people["a"]).get(sources_url(a)))
+    assert "container:odoo" not in KEYS(admin.get(host))
+    tab = admin.get(f"/api/v1/models/agents.host/{server.agent.host_id}")
+    assert "container:odoo" not in {s["key"] for s in tab.json()["logs"]["sources"]}
+    server.container("odoo", server.database(b))
+    assert "container:odoo" not in KEYS(api_as(people["b"]).get(sources_url(b)))
+    assert not fake.asked
+
+
 def test_a_container_without_a_recorded_name_is_no_source(world, people):  # noqa: F811
     stg = world.envs["A1-stg"]
     server = Server()

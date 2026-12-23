@@ -16,7 +16,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, F, OuterRef, QuerySet
 from django.http import Http404
 from django.utils import timezone
 
@@ -27,7 +27,8 @@ from base.audit.redaction import scrub_secrets
 from base.tenancy.models import Client, Environment
 from discovery import permission_keys, visibility
 from discovery.derive import rederive_servers
-from discovery.models import DriftProposal, Resource
+from discovery.models import DriftProposal, Relation, Resource
+from discovery.models.resource import LOST, UNCONFIRMED
 
 S = Resource.State
 VERSION = re.compile(r"\d{1,2}\.\d{1,2}", re.ASCII)
@@ -212,6 +213,26 @@ def _change_detail(
     return detail
 
 
+def _confirm_services(ctx: AuthorityContext, database: Resource, before: int | None) -> None:
+    """Whose are the services that use this database? An administrator who assigns it says that:
+    the ones the last scans found on it are its environment's. One that is gone no longer counts
+    once another uses it, and does not move along to another environment. A client's own people
+    cannot say it: the service on it may be another client's, so what they take from "nobody's"
+    waits for an administrator."""
+    serving = Relation.objects.filter(kind=Relation.Kind.SERVES, target=database)
+    if ctx.is_administrator or before is None:
+        serving.update(basis=UNCONFIRMED)
+    if not ctx.is_administrator:
+        return
+    now = serving.filter(last_scan=F("source__last_scan"))
+    lost = Resource.objects.filter(LOST, kind=Resource.Kind.RUNTIME)
+    if now.exclude(source__in=lost).exists():
+        serving.filter(source__in=lost).delete()
+    elif before != database.environment_id:
+        now = now.exclude(source__in=lost)
+    now.update(basis="administrator")
+
+
 @transaction.atomic
 def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
     """accept | edit | reject | unadopt a resource. Raises Http404, PermissionDenied,
@@ -235,7 +256,13 @@ def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
     resource.save(update_fields=["state", "environment", "corrections"])
     if action == "unadopt":
         resource.proposals.filter(state=DriftProposal.State.OPEN).delete()  # moot once released
+        if resource.kind == Resource.Kind.RUNTIME:
+            resource.doubt_databases()
+            resource.status = {**resource.status, "released": True}  # until the next scan
+            resource.save(update_fields=["status"])
     if resource.kind == Resource.Kind.DATABASE:
+        if data.get("environment") is not None:
+            _confirm_services(ctx, resource, before["environment"])
         rederive_servers(resource)
     after = _snapshot(resource)
     client_id = _client_id(after["environment"], before["environment"])

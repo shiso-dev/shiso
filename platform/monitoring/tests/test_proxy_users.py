@@ -552,16 +552,16 @@ def test_two_containers_with_the_names_of_one_service_must_be_alike(
     pair = (container("a"), container("a", name="a-odoo-2", **second))
     more: dict[str, Any] = {"odoos": (), "containers": pair if first else pair[::-1]}
     assert readers(a, odoos=(), containers=(container("a"),)) == {"a"}
+    Resource.objects.update(state="adopted")
     assert readers(a, **more) == ({"a"} if alike else {"a", None})
     assert links() == ([("a/odoo", "traefik_labels")] if alike else [])
     runtime = Resource.objects.get(kind="runtime")
     assert (None in runtime.certain_environments()) is not alike
-    Resource.objects.update(state="adopted")
     own = [
         s for s in sources.for_subject(host.pk, runtime_environment(), lambda who: None not in who)
         if s.kind == "container"
     ]  # fmt: skip
-    assert bool(own) is alike
+    assert own == []  # also of two that are alike: the first one's log is not the service's
     assert readers(a, odoos=(), containers=(container("a"),)) == {"a"}  # and it is over
 
 

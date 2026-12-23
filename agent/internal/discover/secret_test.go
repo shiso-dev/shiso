@@ -75,6 +75,14 @@ func TestDescribeArgvDropsEveryOptionValue(t *testing.T) {
 	}
 }
 
+func TestDescribeArgvNamesAnOptionWithItsValueStuckToIt(t *testing.T) {
+	got := describeArgv([]string{"/usr/bin/odoo", "-dacme", "-r" + secret, "-D/srv/data", "-d", "acme", "-p" + secret})
+	same(t, "options", fmt.Sprint(got["option_names"]), "[d r D]")
+	if s := fmt.Sprint(got); strings.Contains(s, secret) || strings.Contains(s, "acme") || strings.Contains(s, "/srv/data") {
+		t.Errorf("a value leaked: %s", s)
+	}
+}
+
 func TestCommandShapeKeepsNoValue(t *testing.T) {
 	for _, in := range []string{
 		"PGPASSWORD=" + secret + " pg_dump acme",

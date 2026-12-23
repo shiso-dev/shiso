@@ -1,9 +1,12 @@
 """Arguments, targets and plan of `core.service.restart|start|stop` (decisions 0155, 0170, 0116).
 
-An operation controls one service. Its target is one environment (the platform finds the adopted
-Odoo service that serves it) or one server plus `{"unit": "<name>.service"}`. A service that serves
-more than one environment is refused, naming every one, before anything is planned or issued. This
-module is imported by `fleet.operations.actions`, so it must not import `fleet.operations`.
+The target is one environment (the platform finds every adopted Odoo service that serves it, one
+step each) or one server plus `{"unit": "<name>.service"}` or `{"container": "<name>"}`. A
+container is named, never given by ID: the helper on the server looks up its current one. If one of
+the services serves more than one environment, the whole operation is refused, naming who is
+affected, before anything is planned or issued. If nobody can tell which environments one of them
+serves, only an administrator controls it, through its server. This module is imported by
+`fleet.operations.actions`, so it must not import `fleet.operations`.
 """
 
 import re
@@ -13,27 +16,59 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db.models import F
 
-from base.tenancy.models import Environment
+from base.accounts.authority import AuthorityContext, visible_environments
+from base.accounts.models import User
 
-# The agent's own pattern for a unit, narrowed so that `<host id>.<unit>` fits the 127 characters a
-# lease resource name may have (`service:<host id>.<unit>`).
-UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}\.service", re.ASCII)
+# The agent's own patterns, narrowed so that `<host id>.<name>` fits the 127 characters a lease
+# resource name may have (`service:<host id>.<name>`). The helper and the logs, which take no lease,
+# allow a container name of 128: a name of 100 to 128 characters can be read, not controlled.
+NAMES = {
+    "unit": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}\.service", re.ASCII),
+    "container": re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{1,98}", re.ASCII),
+}
 # derived["isolation"] values that mean more than one environment is affected (decision 0116).
 SHARED_ISOLATIONS = ("needs_separation", "same_project_not_approved")
+# How long a started Odoo may take to answer: the agent's own limit.
+ANSWER_SECONDS = 120
+UNCERTAIN = (
+    "SHISO cannot tell for certain which environments this Odoo service serves, so it cannot be "
+    "controlled from an environment. An administrator can control it from its server, by the name "
+    "of the service."
+)
+MOVED = (
+    "This Odoo service was found with another configuration file or in another folder than before, "
+    "so it may be another service with the same name. An administrator has to accept this change "
+    "of the server first. Until then only an administrator can control it, from its server, by "
+    "the name of the service."
+)
+REPLACED = (
+    "SHISO cannot tell whose Odoo service this is: its database was assigned before this service "
+    "was found, or another service that is no longer on its server used it. An administrator has "
+    "to assign the database to its environment again first. Until then only an administrator can "
+    "control it, from its server, by the name of the service."
+)
+DOUBTS = {"moved": MOVED, "replaced": REPLACED}
+NOT_FOUND = (
+    "The last scan of the server did not find this service: its container was removed, or another "
+    "service has the name of its container now. It can be controlled again once a scan finds it. "
+    "An administrator can scan the server."
+)
 Targets = list[dict[str, Any]]
 
 
 def validate(arguments: Any) -> dict[str, Any]:
-    """{} (the service is found from the environment) or {"unit": <exact name>} (on a server)."""
-    ok = isinstance(arguments, dict) and set(arguments) <= {"unit"}
-    ok = ok and ("unit" not in arguments or _is_unit(arguments["unit"]))
-    if not ok:
-        raise ValidationError({"arguments": ['Expected {} or {"unit": "<exact name>.service"}.']})
+    """{} (the services are found from the environment), or one unit or container (on a server)."""
+    ok = isinstance(arguments, dict) and set(arguments) <= set(NAMES) and len(arguments) <= 1
+    if not ok or not all(_is_name(kind, name) for kind, name in arguments.items()):
+        raise _refuse(
+            "arguments",
+            'Expected {}, {"unit": "<exact name>.service"} or {"container": "<exact name>"}.',
+        )
     return dict(arguments)
 
 
-def _is_unit(value: Any) -> bool:
-    return isinstance(value, str) and ".." not in value and bool(UNIT.fullmatch(value))
+def _is_name(kind: str, value: Any) -> bool:
+    return isinstance(value, str) and ".." not in value and bool(NAMES[kind].fullmatch(value))
 
 
 def _refuse(field: str, message: str) -> ValidationError:
@@ -55,7 +90,8 @@ def _serving(environment_id: int) -> Any:
 def not_own(targets: Targets) -> bool:
     """True when a service an environment target controls is not `own` (decision 0171 point 14):
     unknown, an empty `derived`, or shared. Such a service may also serve production, so the
-    operation counts as production class (fail closed)."""
+    operation counts as production class (fail closed). One whose environments are not certain is
+    never controlled from an environment at all: `plan` refuses it."""
     return any(
         r.derived.get("isolation") != "own"
         for t in targets
@@ -64,55 +100,157 @@ def not_own(targets: Targets) -> bool:
     )
 
 
-def _runtime(targets: Targets, arguments: dict[str, Any]) -> Any:
-    """The one adopted systemd Odoo service the operation controls."""
+def _runtimes(targets: Targets, arguments: dict[str, Any]) -> list[Any]:
+    """The adopted Odoo services the operation controls, by name and then by server."""
     resources = apps.get_model("discovery", "Resource")
     adopted = resources.objects.filter(kind="runtime", state="adopted")
     if len(targets) != 1:
-        raise _refuse("targets", "Control one service at a time: give exactly one target.")
+        raise _refuse("targets", "Give exactly one environment or server.")
     target = targets[0]
+    found: Any
     if target["type"] == "host":
-        if "unit" not in arguments:
-            raise _refuse("arguments", 'A server target needs {"unit": "<name>.service"}.')
-        found = list(adopted.filter(host_id=target["id"], attributes__unit=arguments["unit"]))
-        none = "That unit is not an adopted Odoo service on this server."
-    else:
+        if not arguments:
+            raise _refuse("arguments", "A server target needs a unit or a container.")
+        on_server = adopted.filter(host_id=target["id"])
         if "unit" in arguments:
-            raise _refuse("arguments", "An environment target finds its service itself.")
-        found = list(_serving(target["id"]))
+            found = on_server.filter(flavor="systemd", attributes__unit=arguments["unit"])
+        else:
+            named = on_server.filter(flavor="compose", status__container=arguments["container"])
+            found = [r for r in named if not _missing(r)] or named  # who has the name now
+        none = "That is not an adopted Odoo service on this server."
+    else:
+        if arguments:
+            raise _refuse("arguments", "An environment target finds its services itself.")
+        found = _serving(target["id"])
         none = "This environment has no adopted Odoo service."
-    if len(found) != 1:
-        raise _refuse("targets", none if not found else "This environment has several services.")
-    if found[0].flavor != "systemd":
+    runtimes = sorted(found, key=lambda r: (r.name, r.host_id))
+    if not runtimes:
+        raise _refuse("targets", none)
+    return runtimes
+
+
+def _missing(runtime: Any) -> bool:
+    """A later scan that could ask Docker did not find this Compose service, or found the name of
+    its container on another. (A stopped systemd unit may not be listed: this is not for units.)"""
+    later = {"host_id": runtime.host_id, "state": "succeeded", "pk__gt": runtime.last_scan_id}
+    asked = apps.get_model("discovery", "Scan").objects.filter(
+        probes__contains={"compose.docker": {"status": "ok"}}, **later
+    )
+    renamed = apps.get_model("discovery", "Resource").objects.filter(
+        kind="runtime",
+        host_id=runtime.host_id,
+        status__container=runtime.status.get("container"),
+        last_scan__gt=runtime.last_scan_id,
+    )
+    return bool(asked.exists() or renamed.exists())
+
+
+def _service(runtime: Any) -> tuple[str, str]:
+    """("unit" or "container", its name). A service that has no such name is refused."""
+    if runtime.flavor == "systemd":
+        unit = runtime.attributes.get("unit")
+        if not _is_name("unit", unit):  # a template or an instance, or too long for a lease
+            raise _refuse("targets", "A systemd unit with this name cannot be controlled.")
+        return "unit", unit
+    if runtime.flavor != "compose":
+        raise _refuse("targets", "Only systemd units and Compose services can be controlled.")
+    if not (runtime.attributes.get("project") and runtime.attributes.get("service")):
+        raise _refuse(
+            "targets", "A container outside Compose cannot be told from the others on its server."
+        )
+    if _missing(runtime):
+        raise _refuse("targets", NOT_FOUND)
+    count = runtime.status.get("containers")
+    if count != 1:
         raise _refuse(
             "targets",
-            "Only systemd services can be controlled yet; containers wait for container IDs.",
+            f"This service has {count or 'an unknown number of'} containers; SHISO can control a "
+            "service with one.",
         )
-    return found[0]
+    name = runtime.status.get("container")
+    if not _is_name("container", name):  # too long for a lease, or cut by the scan: never shortened
+        raise _refuse("targets", "The name of this service's container is too long or not valid.")
+    return "container", name
 
 
-def _affected(runtime: Any) -> str:
-    ids = [m["environment"] for m in runtime.derived.get("members", [])]
-    envs = Environment.objects.filter(pk__in=ids).select_related("client", "project").order_by("pk")
-    return ", ".join(f"{e.name} ({e.project.name}, {e.client.name})" for e in envs)
+def trouble(runtime: Any) -> tuple[bool, str]:
+    """For the service's page: (whether an administrator can still control it, why not everybody
+    with the permission can), or (True, "")."""
+    try:
+        _service(runtime)
+    except ValidationError as exc:
+        return False, exc.messages[0]
+    return True, _uncertain(runtime)
 
 
-def plan(verb: str, targets: Targets, arguments: dict[str, Any]) -> list[dict[str, Any]]:
-    runtime = _runtime(targets, arguments)
-    if runtime.derived.get("isolation") in SHARED_ISOLATIONS:
-        raise _refuse(
-            "targets",
-            f"{runtime.attributes['unit']} is shared by more than one environment; "
-            f"it cannot be {verb}ed alone. Affected: {_affected(runtime)}.",
-        )
-    unit = runtime.attributes["unit"]
+def _uncertain(runtime: Any) -> str:
+    """Why the service cannot be controlled from an environment, or "". It names no service and no
+    client: they may be another client's."""
+    environments, doubt = runtime.judged()
+    return DOUBTS.get(doubt, UNCERTAIN) if doubt or None in environments else ""
+
+
+def _affected(runtime: Any, viewer: User) -> str:
+    """The environments on a shared service: the ones the person may see by name, the others as a
+    count, so no name of another client reaches them (0095)."""
+    ids = {m["environment"] for m in runtime.derived.get("members", [])}
+    visible = visible_environments(AuthorityContext.for_user(viewer)).filter(pk__in=ids)
+    envs = visible.select_related("client", "project").order_by("pk")
+    names = [f"{e.name} ({e.project.name}, {e.client.name})" for e in envs]
+    hidden = len(ids) - len(names)
+    others = f"{hidden} other{'s' if hidden > 1 else ''}" if hidden else ""
+    return " and ".join(part for part in (", ".join(names), others) if part)
+
+
+def probe_id(environment_id: int) -> str:
+    """The id of an environment's probe in its server's own `probe-targets` file."""
+    return f"e{environment_id}"
+
+
+def _arguments(
+    verb: str, service: tuple[str, str], environments: set[int | None]
+) -> dict[str, Any]:
+    args: dict[str, Any] = dict([service])
+    one = next(iter(environments)) if len(environments) == 1 else None
+    if verb == "stop" or one is None:
+        return args  # an uncertain one: the probe may ask another service whether it answers
+    return {**args, "probe": probe_id(one), "wait_seconds": ANSWER_SECONDS}
+
+
+def plan(
+    verb: str, targets: Targets, arguments: dict[str, Any], viewer: User
+) -> list[dict[str, Any]]:
+    """One step per service, in the order they run: a stop goes backwards. `viewer` is the person
+    who reads a refusal."""
+    runtimes = _runtimes(targets, arguments)
+    certain = {r.pk: r.certain_environments() for r in runtimes}
+    # From an environment, for everybody: a wrong link would stop another environment's Odoo. It
+    # comes first and names no service, because the service may be another client's.
+    if targets[0]["type"] == "environment":
+        for runtime in runtimes:
+            if None in certain[runtime.pk]:
+                raise _refuse("targets", _uncertain(runtime))
+    members = [(runtime, _service(runtime)) for runtime in runtimes]
+    for runtime, (_, name) in members:
+        if (
+            runtime.derived.get("isolation") in SHARED_ISOLATIONS
+            or len(certain[runtime.pk] - {None}) > 1
+        ):
+            raise _refuse(
+                "targets",
+                f"{name} is shared by more than one environment; it cannot "
+                f"be controlled alone. Affected: {_affected(runtime, viewer)}.",
+            )
+    if verb == "stop":
+        members.reverse()
     return [
         {
             "effect": "agent_task",
-            "step_id": "step-1",
+            "step_id": f"step-{number}",
             "task_type": f"core.service.{verb}",
-            "args": {"unit": unit},
-            "resource": f"service:{runtime.host_id}.{unit}",
+            "args": _arguments(verb, service, certain[runtime.pk]),
+            "resource": f"service:{runtime.host_id}.{service[1]}",
             "host_id": runtime.host_id,
         }
+        for number, (runtime, service) in enumerate(members, start=1)
     ]

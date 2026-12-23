@@ -308,13 +308,16 @@
   ],
   "operation.created": "<time>",
   "operation.failed": [
-   "reason"
+   "reason",
+   "services"
   ],
   "operation.failed_by_hand": [
-   "note"
+   "note",
+   "services"
   ],
   "operation.needs_attention": [
-   "reason"
+   "reason",
+   "services"
   ],
   "operation.plan_revised": [
    "plan_revision"
@@ -325,6 +328,10 @@
   "operation.retried": [
    "approval_kept",
    "attempt"
+  ],
+  "operation.succeeded": [
+   "action_type",
+   "services"
   ],
   "person.created": "<time>",
   "person.deactivated": [

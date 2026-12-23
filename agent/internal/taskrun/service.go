@@ -9,6 +9,7 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/blocks"
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/recipes"
+	"github.com/shiso-dev/shiso/agent/internal/sample"
 )
 
 // serviceHost is what the core.service.* recipes call; tests replace it. It is the helper client:
@@ -26,7 +27,8 @@ const (
 var serviceResourceRe = regexp.MustCompile(`^service:[0-9]{1,19}\.([A-Za-z0-9][A-Za-z0-9_.-]{0,126})$`)
 
 // serviceType is core.service.<action> v1. Args: exactly one of {"unit": "<name>.service"} or
-// {"container": "<name>"}, and an optional "wait_seconds" (1 to 120, default 60).
+// {"container": "<name>"}, an optional "wait_seconds" (1 to 120, default 60) and an optional
+// "probe": the id of a probe in the host's own file, never a target.
 func serviceType(action string) Type {
 	return Type{Name: "core.service." + action, Version: 1, Mutation: true, Timeout: (maxWaitSeconds + 30) * time.Second,
 		ValidateArgs: serviceArgs,
@@ -42,7 +44,7 @@ func serviceArgs(args map[string]any) error {
 		return fmt.Errorf("give exactly one of unit and container")
 	}
 	for k := range args {
-		if k != "unit" && k != "container" && k != "wait_seconds" {
+		if k != "unit" && k != "container" && k != "wait_seconds" && k != "probe" {
 			return fmt.Errorf("unknown argument %q", k)
 		}
 	}
@@ -56,6 +58,11 @@ func serviceArgs(args map[string]any) error {
 	if v, present := args["wait_seconds"]; present {
 		if n, ok := v.(int64); !ok || n < 1 || n > maxWaitSeconds {
 			return fmt.Errorf("wait_seconds must be an integer from 1 to %d", maxWaitSeconds)
+		}
+	}
+	if v, present := args["probe"]; present {
+		if id, ok := v.(string); !ok || !sample.ValidID(id) {
+			return fmt.Errorf("probe is not the id of a probe")
 		}
 	}
 	return nil
@@ -77,20 +84,21 @@ func runService(ctx context.Context, rc RunContext, action string) (map[string]a
 	if n, ok := rc.Args["wait_seconds"].(int64); ok {
 		wait = time.Duration(n) * time.Second
 	}
-	out, err := recipes.Service(ctx, serviceHost(), action, target, wait, servicePoll)
+	var answers func(context.Context) bool
+	if id, ok := rc.Args["probe"].(string); ok {
+		answers = sample.Answers(rc.ProbeTargets, id)
+	}
+	out, err := recipes.Service(ctx, serviceHost(), action, target, wait, servicePoll, answers)
 	if out != nil {
 		out, _ = blocks.RedactValues(out).(map[string]any)
 	}
-	if err != nil {
-		return nil, fmt.Errorf("%s", blocks.Redact(err.Error())+stateNote(out))
+	if err == nil {
+		return out, nil
 	}
-	return out, nil
-}
-
-// stateNote adds the real state after a failed action to the message, so the platform reports it.
-func stateNote(out map[string]any) string {
-	if after, ok := out["after"].(map[string]any); ok {
-		return fmt.Sprintf(" (state after: %v)", after["state"])
+	message := blocks.Redact(err.Error())
+	// The real state after a failed action, for the person who reads the message and for the service's page.
+	if after, ok := out["after"].(map[string]any); ok && after["state"] != "" {
+		return map[string]any{"after": after}, fmt.Errorf("%s (state after: %v)", message, after["state"])
 	}
-	return ""
+	return nil, fmt.Errorf("%s", message)
 }

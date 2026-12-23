@@ -16,7 +16,7 @@ from base.tests.u5c1_isolation_helpers import acme as acme
 from base.tests.u5c1_isolation_helpers import env, project
 from discovery.capabilities import capabilities
 from discovery.derive import derive
-from discovery.models import Resource
+from discovery.models import Relation, Resource
 
 from .u5c1_isolation_helpers import K, Site, pg_two_environments
 
@@ -191,6 +191,12 @@ def test_9_restart_and_deploy_say_why_they_wait_and_which_milestone_delivers_the
         "shared", site.database("a", env(erp, "prod")), site.database("b", env(erp, "stage"))
     )
     own = site.runtime("own", site.database("c", env(erp, "dev")))
+    Resource.objects.filter(pk=own.pk).update(attributes={"unit": "own.service"})
+    local = site.add(Resource.Kind.POSTGRES_SERVER, "pg-local")
+    Relation.objects.create(
+        kind="uses_server", source=own, target=local, basis="local", last_scan=site.scan
+    )
+    own.refresh_from_db()
     _, server, _ = pg_two_environments(acme)
     derive(site.scan, [shared, own])
     now = timezone.now()
@@ -210,7 +216,7 @@ def test_9_restart_and_deploy_say_why_they_wait_and_which_milestone_delivers_the
     assert "sleep" not in caps
     own_caps = capabilities(Resource.objects.get(pk=own.pk), now)
     assert own_caps["restart"]["milestone"] == "M06"
-    assert own_caps["restart"]["reason"] == "not enabled yet: delivered by M06"
+    assert own_caps["restart"]["state"] == "enabled"
 
 
 # --- 10. a scoped developer sees only their own members ------------------------------------

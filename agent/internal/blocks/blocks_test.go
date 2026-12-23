@@ -19,9 +19,9 @@ func (f *fakeHost) ServiceAction(_ context.Context, verb, unit string) error {
 	f.calls = append(f.calls, "unit "+verb+" "+unit)
 	return f.err
 }
-func (f *fakeHost) ContainerAction(_ context.Context, verb, id string) error {
+func (f *fakeHost) ContainerAction(_ context.Context, verb, id string) (string, error) {
 	f.calls = append(f.calls, "container "+verb+" "+id)
-	return f.err
+	return "0123456789ab", f.err
 }
 func (f *fakeHost) SystemdShow(context.Context, string, ...string) (string, error) {
 	return f.show, f.err

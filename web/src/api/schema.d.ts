@@ -3012,15 +3012,17 @@ export interface components {
         };
         OperationStep: {
             /** Format: uuid */
-            id: string;
+            id: string | null;
             type: string;
             state: string;
+            service?: string;
             /** Format: date-time */
-            issued_at: string;
+            issued_at: string | null;
             /** Format: date-time */
             finished_at: string | null;
             needs_attention?: boolean;
             attention_reason?: string;
+            message?: string;
         };
         OperationTargetRead: {
             type: string;

@@ -14521,7 +14521,8 @@
                 "properties": {
                     "id": {
                         "type": "string",
-                        "format": "uuid"
+                        "format": "uuid",
+                        "nullable": true
                     },
                     "type": {
                         "type": "string"
@@ -14529,9 +14530,13 @@
                     "state": {
                         "type": "string"
                     },
+                    "service": {
+                        "type": "string"
+                    },
                     "issued_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "finished_at": {
                         "type": "string",
@@ -14542,6 +14547,9 @@
                         "type": "boolean"
                     },
                     "attention_reason": {
+                        "type": "string"
+                    },
+                    "message": {
                         "type": "string"
                     }
                 },

@@ -92,7 +92,7 @@ func helperWith(t *testing.T, cfg helper.Config) helper.Client {
 }
 
 func ctl(h helper.Client, action, name string) (map[string]any, error) {
-	return Service(context.Background(), h, action, map[string]any{"container": name}, 40*time.Second, 500*time.Millisecond)
+	return Service(context.Background(), h, action, map[string]any{"container": name}, 40*time.Second, 500*time.Millisecond, nil)
 }
 
 func TestRealCleanRestartStopAndStart(t *testing.T) {
@@ -174,7 +174,7 @@ func TestRealContainerLogsByName(t *testing.T) {
 			t.Errorf("%s: %v", ref, err)
 		}
 	}
-	if err := h.ContainerAction(context.Background(), "start", name); err == nil || !strings.Contains(err.Error(), "refused") {
+	if _, err := h.ContainerAction(context.Background(), "start", name); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Errorf("a container on the log list was started: %v", err)
 	}
 	q.Cursor = rep.Cursor

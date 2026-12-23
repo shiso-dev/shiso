@@ -41,7 +41,7 @@ class AgentTask(models.Model):
     needs_attention = models.BooleanField(default=False)
     attention_reason = models.CharField(
         max_length=32, blank=True
-    )  # stale_fence | interrupted | no_result | agent_protocol_unsupported
+    )  # stale_fence | interrupted | no_result | still_stopping | agent_protocol_unsupported
 
     class Meta:
         constraints = [

@@ -72,7 +72,7 @@ Before the beta tag, SHISO also gets a self-run penetration test and an upgrade 
  ┌──────────────────────┐                ┌──────────────────────────┐
  │  web app and API     │   HTTPS, each  │  shiso-agent             │
  │  workers, schedules  │ ◄────────────► │  (signed, auto-updating) │
- │  PostgreSQL          │  request signed│  read-only root helper   │
+ │  PostgreSQL          │  request signed│  root helper, fixed list │
  └──────────────────────┘                │  Odoo, PostgreSQL, proxy │
                                          └──────────────────────────┘
 ```

@@ -18,11 +18,45 @@ var portWord = regexp.MustCompile(`^-p\d+$`)
 
 func present(set bool) M { return M{"present": set} }
 
+// plainPath is a configuration path that may leave the server. After -c a shell takes a whole
+// command, with its passwords, so nothing with a blank, an assignment or a shell character counts.
+var plainPath = regexp.MustCompile("^/[^\\s\\x00-\\x1f=;|&<>()$`'\"\\\\*?#]*$")
+
+// hiddenConfig is `-cfile` (a relative path) and a shell's flags before its command (`bash -lc`),
+// but not Odoo's -u and -i with their modules.
+var hiddenConfig = regexp.MustCompile(`^-(?:c.+|[iu]c|[abefhlmnvx][a-z]*c)$`)
+
+// databaseVariables are the variables that Odoo or the PostgreSQL library takes in place of an
+// option. PGUSER is not one: another user still means the same database.
+var databaseVariables = map[string]string{
+	"PGHOST": "db_host", "PGHOSTADDR": "db_host", "PGSERVICE": "db_host", "PGPORT": "db_port", "PGDATABASE": "database",
+}
+
+var databaseVariable = regexp.MustCompile(`(?:^|[\s"'=])(PGHOST|PGHOSTADDR|PGSERVICE|PGPORT|PGDATABASE)=`)
+
+// variableOptions are the options that the database variables set in lines (`NAME=value`, a line of
+// a unit file) stand for. Comment lines do not count.
+func variableOptions(lines []string) []string {
+	var out []string
+	for _, l := range lines {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "#") || strings.HasPrefix(l, ";") {
+			continue
+		}
+		for _, m := range databaseVariable.FindAllStringSubmatch(l, -1) {
+			out = append(out, databaseVariables[m[1]])
+		}
+	}
+	return out
+}
+
 // describeArgv reports a command line without a single option value: argv[0], the Odoo
-// configuration path (`-c`, `--config`), the names of the long options and short flags, and the
-// secret-bearing option names as {"present": true}. Positional arguments are dropped. The
+// configuration path (`-c`, `--config`) when it is a plain one, the names of the long options and
+// short flags, and the secret-bearing option names as {"present": true}. Positional arguments are
+// dropped. `config` among the names: the command says which configuration is used, but only the
+// server knows it. `also` are options that something else than the command line sets. The
 // interpreter is argv[0] and is not verified (D10).
-func describeArgv(argv []string) M {
+func describeArgv(argv []string, also ...string) M {
 	out := M{"interpreter_verified": false}
 	if len(argv) == 0 {
 		return out
@@ -30,18 +64,36 @@ func describeArgv(argv []string) M {
 	out["argv0"] = trim(argv[0], 256)
 	var names []any
 	seen, secret := map[string]bool{}, M{}
+	add := func(name string) {
+		if !seen[name] && len(names) < 32 {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	config := func(value string) {
+		if plainPath.MatchString(value) {
+			out["config_path"] = trim(value, 1024)
+		} else {
+			add("config")
+		}
+	}
+	for _, name := range also { // first, so that no long command line pushes them out
+		add(name)
+	}
 	for i := 1; i < len(argv); i++ {
 		a := argv[i]
 		switch {
 		case a == "-c" || a == "--config":
 			if i+1 < len(argv) {
-				out["config_path"] = trim(argv[i+1], 1024)
+				config(argv[i+1])
 				i++
 			}
 		case strings.HasPrefix(a, "--config="):
-			out["config_path"] = trim(a[len("--config="):], 1024)
+			config(a[len("--config="):])
 		case strings.HasPrefix(a, "-c/"): // optparse also takes -c/path
-			out["config_path"] = trim(a[2:], 1024)
+			config(a[2:])
+		case hiddenConfig.MatchString(a):
+			add("config")
 		case strings.HasPrefix(a, "--"):
 			name, _, _ := strings.Cut(a[2:], "=")
 			if !optionName.MatchString(name) {
@@ -49,20 +101,23 @@ func describeArgv(argv []string) M {
 			}
 			if secretName.MatchString(name) {
 				secret[name] = present(true)
-			} else if !seen[name] && len(names) < 32 {
-				seen[name] = true
-				names = append(names, name)
+			} else {
+				add(name)
 			}
-		case len(a) == 2 && a[0] == '-' && a[1] != '-' || portWord.MatchString(a): // -d, -u: a flag; longer single-dash tokens are dropped (mysql -pSECRET)
-			if !seen[a] && len(names) < 32 {
-				seen[a] = true
-				names = append(names, a[1:2])
-			}
+		case len(a) == 2 && a[0] == '-' && a[1] != '-', stuckValue(a), portWord.MatchString(a):
+			// -d, -u, -p8069: a flag; other longer single-dash tokens are dropped (mysql -pSECRET)
+			add(a[1:2])
 		}
 	}
 	out["option_names"] = append([]any{}, names...)
 	out["secret_options"] = secret
 	return out
+}
+
+// stuckValue says whether a is one of Odoo's short options for the database (-d, -r) or its data
+// directory (-D) with the value stuck to it (-dacme): the platform must know that it is there.
+func stuckValue(a string) bool {
+	return len(a) > 2 && a[0] == '-' && strings.IndexByte("drD", a[1]) >= 0
 }
 
 // commandShape reduces a free-form command line (a cron entry, a timer's ExecStart) to an

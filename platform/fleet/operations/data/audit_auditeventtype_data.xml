@@ -22,19 +22,23 @@
     </record>
     <record id="audit_auditeventtype_operation_created" model="audit.AuditEventType">
       <field name="action">operation.created</field>
-      <field name="detail_keys" eval="['action_type', 'action_version', 'approval', 'target_count']"/>
+      <field name="detail_keys" eval="['action_type', 'action_version', 'approval', 'services', 'target_count', 'targets']"/>
     </record>
     <record id="audit_auditeventtype_operation_failed" model="audit.AuditEventType">
       <field name="action">operation.failed</field>
-      <field name="detail_keys" eval="['reason']"/>
+      <field name="detail_keys" eval="['reason', 'services']"/>
     </record>
     <record id="audit_auditeventtype_operation_needs_attention" model="audit.AuditEventType">
       <field name="action">operation.needs_attention</field>
-      <field name="detail_keys" eval="['reason']"/>
+      <field name="detail_keys" eval="['reason', 'services']"/>
     </record>
     <record id="audit_auditeventtype_operation_failed_by_hand" model="audit.AuditEventType">
       <field name="action">operation.failed_by_hand</field>
-      <field name="detail_keys" eval="['note']"/>
+      <field name="detail_keys" eval="['note', 'services']"/>
+    </record>
+    <record id="audit_auditeventtype_operation_succeeded" model="audit.AuditEventType">
+      <field name="action">operation.succeeded</field>
+      <field name="detail_keys" eval="['action_type', 'services']"/>
     </record>
     <record id="audit_auditeventtype_operation_plan_revised" model="audit.AuditEventType">
       <field name="action">operation.plan_revised</field>

@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from base.accounts import permission_keys
+from base.accounts.models import User
 from base.tenancy.models import Environment
 from fleet.service_control import planning as service_control
 
@@ -26,7 +27,8 @@ class Action:
     title: str
     version: int
     validate: Callable[[Any], dict[str, Any]]
-    plan: Callable[[Targets, dict[str, Any]], list[dict[str, Any]]]
+    # The steps, for the person who asks (a refusal names only what they may see).
+    plan: Callable[[Targets, dict[str, Any], User], list[dict[str, Any]]]
     requires_approval: bool  # True: waits for an explicit approval (fleet.operations.approvals)
     # Which target types the action accepts; a host action takes exactly one host.
     target_types: frozenset[str] = frozenset({"client", "project", "environment"})
@@ -138,7 +140,9 @@ def _service_action(verb: str) -> Action:
         title=f"{verb.capitalize()} service",
         version=1,
         validate=service_control.validate,
-        plan=lambda targets, arguments: service_control.plan(verb, targets, arguments),
+        plan=lambda targets, arguments, viewer: service_control.plan(
+            verb, targets, arguments, viewer
+        ),
         requires_approval=True,
         non_production_exempt=True,
         capability=permission_keys.RESTART_SERVICE,
@@ -155,7 +159,7 @@ ACTIONS: dict[str, Action] = {
         title="Host scan",
         version=1,
         validate=_validate_no_arguments,
-        plan=lambda targets, arguments: [{"effect": "discover", "host": targets[0]["id"]}],
+        plan=lambda targets, arguments, viewer: [{"effect": "discover", "host": targets[0]["id"]}],
         requires_approval=False,
         target_types=frozenset({"host"}),
         workflow="HostDiscoveryWorkflow",
@@ -172,7 +176,7 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
                 client_title="Test request",
                 version=1,
                 validate=_validate_echo,
-                plan=lambda targets, arguments: [
+                plan=lambda targets, arguments, viewer: [
                     {"effect": "echo", "message": arguments["message"]}
                 ],
                 requires_approval=True,
@@ -181,7 +185,7 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
                 title="Agent test",
                 version=1,
                 validate=_validate_agent_marker,
-                plan=lambda targets, arguments: [
+                plan=lambda targets, arguments, viewer: [
                     {"effect": "agent_task", **agent_step(targets, arguments)}
                 ],
                 requires_approval=True,

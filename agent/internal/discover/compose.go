@@ -129,7 +129,8 @@ func containerEntry(ctx context.Context, env Env, l dockerListed) (M, *configRef
 		}
 	}
 	e["evidence"], e["env_secret_keys"] = evidence, secrets
-	e["command"] = describeArgv(append(append([]string{}, d.Config.Entrypoint...), d.Config.Cmd...))
+	argv := append(append([]string{}, d.Config.Entrypoint...), d.Config.Cmd...)
+	e["command"] = describeArgv(argv, variableOptions(append(argv, d.Config.Env...))...)
 	mounts, ref := []any{}, (*configRef)(nil)
 	inContainer := firstNonEmpty(envRC, "/etc/odoo/odoo.conf")
 	for _, m := range d.Mounts {

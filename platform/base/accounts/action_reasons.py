@@ -90,4 +90,5 @@ RETRY_LEASE = (
 )
 RETRY_BLOCKED = "A resource this step needs awaits reconciliation. Reconcile its lease first."
 RETRY_NO_STEP = "This operation has no step to run again."
+RETRY_SERVICE = "A service action is not run again as it was. Ask for the action again."
 RECONCILE_NOTHING = "No resource of this operation awaits reconciliation."

@@ -143,6 +143,29 @@ func LoadAllowlist(path string) (Allowlist, error) {
 	return list, sc.Err()
 }
 
+// ValidID is the shape of a probe id.
+func ValidID(id string) bool { return idRe.MatchString(id) }
+
+// Answers returns a check that the probe `id` of the host's own list is answered, by the rule health
+// uses: HTTP 200 to 399, or a TCP connection. nil when the list cannot be read or has no such HTTP or
+// TCP probe, so there is nothing to ask.
+func Answers(path, id string) func(context.Context) bool {
+	list, err := LoadAllowlist(path)
+	if err != nil {
+		return nil
+	}
+	switch p := list[id]; p.Kind {
+	case KindHTTP:
+		return func(ctx context.Context) bool {
+			status := HTTPProbe(ctx, p)["http_status"]
+			return status >= 200 && status < 400
+		}
+	case KindTCP:
+		return func(ctx context.Context) bool { return TCPProbe(ctx, p)["tcp_ok"] == 1 }
+	}
+	return nil
+}
+
 // Accepted counts what Accept turned away, for the agent's log.
 type Accepted struct {
 	Probes  []Probe

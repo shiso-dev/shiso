@@ -25,7 +25,7 @@ type Server struct {
 	Log      *slog.Logger
 
 	ReadTimeout time.Duration // to receive the request
-	WorkTimeout time.Duration // from the request to the end of the reply
+	WorkTimeout time.Duration // from the request to the end of the work; the reply then has replyTimeout
 	MaxConns    int
 
 	files      fileReader

@@ -128,7 +128,7 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
         return visibility.derived_for(self.context["ctx"], obj)
 
     def get_capabilities(self, obj: Resource) -> dict[str, Any]:
-        return capabilities(obj, timezone.now())
+        return capabilities(obj, timezone.now(), in_a_list=self.parent is not None)
 
 
 class RelationSerializer(ActionSerializer[Relation]):

@@ -22,9 +22,9 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import OBSERVATION_TYPES, issue_task
-from fleet.operations import leases
-from fleet.operations.actions import needs_approval
-from fleet.operations.models import Approval, Operation
+from fleet.operations import approvals, leases, services
+from fleet.operations.actions import ACTIONS, needs_approval
+from fleet.operations.models import Operation, ResourceLease
 
 # The lease must outlive the task and its reporting (section 11): an expired lease reads as stale.
 LEASE_GRACE = timedelta(minutes=5)
@@ -49,7 +49,8 @@ def ensure_task(
     """The step's task, created on the first call: lease the resource, bind to the host's active
     agent, issue the task with the lease generation. Repeating the call returns the same task.
     Raises `leases.LeaseConflict` while another operation holds the resource, ValidationError
-    when the host has no active agent or the operation has no live approval."""
+    when the host has no active agent or the operation has no approval that still holds, and
+    PermissionDenied when no approval is needed and the requester has lost the right."""
     existing = AgentTask.objects.filter(operation=operation, step_id=step_id).first()
     if existing is not None:
         return existing
@@ -57,27 +58,31 @@ def ensure_task(
     agent = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
     if agent is None:
         raise ValidationError("The host has no active agent.")
-    approval = (
-        Approval.objects.filter(operation=operation, invalidated_at__isnull=True)
-        .order_by("-approved_at", "-pk")
-        .first()
-    )
+    approval = approvals.current_valid_approval(operation)
     if approval is not None:
         authority_ref = f"approval:{approval.pk}"
     elif not needs_approval(operation.action_type, operation.targets):
-        authority_ref = (
-            f"operation:{operation.pk}"  # read-only: the request itself is the authority
-        )
+        if ACTIONS[operation.action_type].capability:
+            arguments = services.latest_revision(operation).content["arguments"]
+            services.require_capability(
+                operation.principal, operation.action_type, operation.targets, arguments
+            )
+        authority_ref = f"operation:{operation.pk}"  # the request itself is the authority
     else:
         raise ValidationError("The operation has no live approval.")
     ttl = task_ttl()
     try:
         with transaction.atomic():
+            # `finish` holds the same lock: no task appears after the operation ended
+            state = Operation.objects.select_for_update().get(pk=operation.pk).state
+            if state in services.TERMINAL:
+                raise ValidationError(f"The operation is {state}.")
             # An observation changes nothing, so it takes no lease and is not fenced (generation 0):
             # a lost scan then cannot block its host (agent-v1.md section 11).
             generation = 0
             if task_type not in OBSERVATION_TYPES:
-                generation = leases.acquire(operation, [resource], ttl + LEASE_GRACE)[resource]
+                # one that holds the leases of all its steps already gets the same generation back
+                generation = leases.acquire(operation, [resource], lease_ttl(1))[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
                 args=args, resource=resource, fencing_generation=generation,
@@ -91,7 +96,7 @@ def ensure_task(
 class Verdict:
     outcome: str  # "waiting" | "succeeded" | "failed" | "needs_attention"
     reason: str = ""
-    output: dict[str, Any] | None = None
+    output: dict[str, Any] | None = None  # of a failure: what the agent still knew
 
     @property
     def settled(self) -> bool:
@@ -130,7 +135,10 @@ def verdict(task: AgentTask, now: datetime | None = None) -> Verdict:
                 task, "stale_fence"
             )  # the host is ahead of the platform's lease: not a plain failure
             return Verdict("needs_attention", "stale_fence")
-        return Verdict("failed", f"{task.state}: {result.error_code}")
+        if _still_stopping(result.output):  # it will stop after we said it failed
+            flag(task, "still_stopping")
+            return Verdict("needs_attention", "still_stopping", result.output)
+        return Verdict("failed", f"{task.state}: {result.error_code}", result.output)
     if now < task.expires_at + RESULT_GRACE:
         return Verdict("waiting")
     if task.last_offered_at is None:
@@ -139,6 +147,59 @@ def verdict(task: AgentTask, now: datetime | None = None) -> Verdict:
     # been unable to say so. Only a person can tell.
     flag(task, "no_result")
     return Verdict("needs_attention", "no_result")
+
+
+def _still_stopping(output: dict[str, Any] | None) -> bool:
+    after = (output or {}).get("after")
+    return isinstance(after, dict) and str(after.get("state")).startswith("deactivating")
+
+
+def may_have_acted(task: AgentTask) -> bool:
+    """False when the host certainly did nothing: the agent refused the task or never got it."""
+    task = AgentTask.objects.get(pk=task.pk)
+    return task.state != AgentTask.State.REJECTED and task.last_offered_at is not None
+
+
+def lease_ttl(steps: int) -> timedelta:
+    """How long the leases of an operation of `steps` steps last: they run one after the other."""
+    return steps * (task_ttl() + LEASE_GRACE)
+
+
+def release_unused(operation: Operation) -> None:
+    """Release what the operation leased for steps that never got a task: nothing happened to those
+    resources, so nobody has to reconcile them. Call it where the operation ends."""
+    used = AgentTask.objects.filter(operation=operation).values("resource")
+    unused = ResourceLease.objects.filter(operation=operation, released_at__isnull=True).exclude(
+        resource__in=used
+    )
+    if resources := list(unused.values_list("resource", flat=True)):
+        leases.release(operation, resources)
+
+
+def withdraw(operation: Operation, *, offered: bool = False) -> None:
+    """The agent gets no task of this operation any more; call it where the operation ends as
+    failed. One it never fetched did nothing, so its lease goes too. `offered` withdraws the ones it
+    fetched without a word as well, which would be offered again; those leases stay."""
+    now = timezone.now()
+    waiting = AgentTask.objects.filter(
+        operation=operation, state=AgentTask.State.PENDING, expires_at__gt=now
+    )
+    # the row lock orders this and `offer_next`: a task is withdrawn or offered, never both
+    for task in waiting.filter(last_offered_at__isnull=True).select_for_update():
+        AgentTask.objects.filter(pk=task.pk).update(expires_at=now)
+        leases.release(operation, [task.resource])
+    if offered:
+        waiting.update(expires_at=now)
+
+
+def service_results(operation: Operation) -> dict[str, str]:
+    """For the audit: the services of a service operation, and what became of each."""
+    if not operation.action_type.startswith("core.service."):
+        return {}
+    given = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False)
+    words = {t.step_id: str(t.status).replace("_", " ") for t in given}
+    effects = services.latest_revision(operation).content["effects"]
+    return {"services": services.service_names(effects, words)}
 
 
 def release_if_clean(task: AgentTask, v: Verdict) -> None:

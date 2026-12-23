@@ -37,11 +37,10 @@ def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
     if not covers_targets(ctx, operation.targets):
         return reasons.APPROVAL
     action = ACTIONS.get(operation.action_type)
-    if (
-        action is None
-        or not needs_approval(operation.action_type, operation.targets)
-        or operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED)
-    ):
+    if action is None or operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
+        return reasons.OPERATION_STATE
+    # one that waits is decided also when its environment needs no approval any more
+    if operation.state == S.QUEUED and not needs_approval(operation.action_type, operation.targets):
         return reasons.OPERATION_STATE
     return None
 
@@ -193,7 +192,7 @@ def revise_plan(actor: User, operation: Operation, arguments: Any) -> PlanRevisi
     if reason := check_revise(actor, operation, in_scope):
         raise OperationConflict(reason)
     arguments = ACTIONS[operation.action_type].validate(arguments)
-    content = services.plan_content(operation.action_type, operation.targets, arguments)
+    content = services.plan_content(operation.action_type, operation.targets, arguments, actor)
     digest = services.sha256_hex(content)
     latest = services.latest_revision(operation)
     if digest == latest.digest:

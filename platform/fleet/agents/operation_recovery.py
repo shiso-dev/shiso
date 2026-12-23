@@ -16,7 +16,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.audit import services as audit
 from fleet.agents.models import AgentTask
-from fleet.agents.steps import RESULT_GRACE
+from fleet.agents.steps import RESULT_GRACE, release_unused, service_results, withdraw
 from fleet.operations import approvals, decisions, leases, outbox, services
 from fleet.operations.actions import agent_step
 from fleet.operations.models import Operation, OutboxEvent, ResourceFence, ResourceLease
@@ -50,6 +50,8 @@ def retry_blocker(operation: Operation) -> str | None:
     task offered, no final word yet  -> resume polling while its deadline allows, else refused
     task never offered               -> run it, if the lease it was issued under is still live
     """
+    if operation.action_type.startswith("core.service."):
+        return reasons.RETRY_SERVICE
     if operation.action_type != "agent.noop_marker":
         return reasons.RETRY_NO_STEP
     content = services.latest_revision(operation).content
@@ -94,13 +96,15 @@ def fail_by_hand(actor: User, operation: Operation, note: Any) -> Operation:
         operation=operation, state__in=DONE, needs_attention=False
     ):
         leases.release(operation, [task.resource])
+    withdraw(operation, offered=True)
+    release_unused(operation)
     operation = services.transition(operation, S.FAILED)
     audit.record(
         actor,
         "operation.failed_by_hand",
         operation,
         client=services.audit_client(operation),
-        detail={"note": note},
+        detail={"note": note, **service_results(operation)},
     )
     return operation
 

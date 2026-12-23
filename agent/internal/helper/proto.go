@@ -81,7 +81,7 @@ type Response struct {
 	Message string `json:"message,omitempty"`
 	Version string `json:"version,omitempty"` // helper.status
 	Status  int    `json:"status,omitempty"`  // docker.get: the Engine's HTTP status
-	Data    []byte `json:"data,omitempty"`
+	Data    []byte `json:"data,omitempty"`    // docker.restart|start|stop: the full ID acted on
 
 	// dir.list and systemd.list: Count is how many entries or units there were, Truncated says the
 	// reply holds only the first MaxListEntries of them.

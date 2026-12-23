@@ -19,6 +19,7 @@ type RunContext struct {
 	StateDir     string
 	AgentVersion string
 	Resource     string // the envelope's resource: a state-changing step is limited to it
+	ProbeTargets string // the host's own list of probe targets (config probe_targets_path)
 }
 
 // Type is one entry of the agent's compiled-in registry. Whether a type mutates is decided here,
@@ -29,7 +30,8 @@ type Type struct {
 	Mutation     bool
 	Timeout      time.Duration
 	ValidateArgs func(args map[string]any) error
-	Run          func(ctx context.Context, rc RunContext) (map[string]any, error)
+	// Run returns the output. With an error, the map is what is still known; it goes out beside the message.
+	Run func(ctx context.Context, rc RunContext) (map[string]any, error)
 }
 
 // Registry is the v1 type set, keyed by name.

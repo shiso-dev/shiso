@@ -115,11 +115,13 @@ class OperationWorkflow:
             if await self._activity("begin_execution", *ids):
                 return None  # the approval lapsed in between; rejected and audited there
             self._phase = "running"
-            # None for an action the worker does itself; a step dict for an agent action.
+            # None for an action the worker does itself; a step dict for an agent action, or
+            # {"steps": [...]} for several: one after the other, up to the first that does not
+            # succeed. The recorded result picks the branch, so old histories replay.
             step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
-            if step:
+            for one in step.get("steps", [step]) if step else []:
                 self._phase = "waiting_for_agent"
-                verdict = await self._agent_step(operation_id, step)
+                verdict = await self._agent_step(operation_id, one)
                 if verdict["outcome"] == "needs_attention":
                     self._phase = "needs_attention"  # the activity already moved the operation
                     return "needs_attention"

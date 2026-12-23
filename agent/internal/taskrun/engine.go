@@ -28,6 +28,7 @@ const (
 type Config struct {
 	AgentID, EnrolledMachineID string
 	StateDir, AgentVersion     string
+	ProbeTargets               string // the host's own list of probe targets
 	ProtocolMin, ProtocolMax   int
 	MachineID                  func() (string, error) // the host's machine ID now
 	Now                        func() time.Time       // the corrected clock (section 12)
@@ -268,27 +269,31 @@ func (e *Engine) effect(t Type, entry journal.Entry, env *Envelope) (state journ
 	defer func() {
 		if r := recover(); r != nil {
 			e.Log.Error("the effect panicked", "task_id", entry.TaskID, "panic", fmt.Sprint(r))
-			state, output, code = journal.Failed, failure("the effect panicked"), "execution_error"
+			state, output, code = journal.Failed, failure("the effect panicked", nil), "execution_error"
 		}
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), t.Timeout)
 	defer cancel()
-	out, err := t.Run(ctx, RunContext{TaskID: entry.TaskID, Args: env.Args, StateDir: e.StateDir, AgentVersion: e.AgentVersion, Resource: entry.Resource})
+	out, err := t.Run(ctx, RunContext{TaskID: entry.TaskID, Args: env.Args, StateDir: e.StateDir, AgentVersion: e.AgentVersion, Resource: entry.Resource, ProbeTargets: e.ProbeTargets})
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return journal.Failed, failure("the effect exceeded its time limit"), "timeout"
+		return journal.Failed, failure("the effect exceeded its time limit", out), "timeout"
 	case err != nil:
-		return journal.Failed, failure(err.Error()), "execution_error"
+		return journal.Failed, failure(err.Error(), out), "execution_error"
 	}
 	b, err := canonicaljson.Marshal(out)
 	if err != nil || len(b) > maxOutputBytes {
-		return journal.Failed, failure("the output breaks the protocol's limits"), "execution_error"
+		return journal.Failed, failure("the output breaks the protocol's limits", nil), "execution_error"
 	}
 	return journal.Succeeded, b, ""
 }
 
-func failure(message string) []byte {
-	b, _ := canonicaljson.Marshal(map[string]any{"message": trim(message, 500)})
+func failure(message string, known map[string]any) []byte {
+	out := map[string]any{"message": trim(message, 500)}
+	for k, v := range known {
+		out[k] = v
+	}
+	b, _ := canonicaljson.Marshal(out)
 	return b
 }
 
