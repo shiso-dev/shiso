@@ -113,7 +113,8 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
         transactional = (
             marker is not None and marker.kwargs.get("transaction")
         ) or "transactional_db" in getattr(item, "fixturenames", ())
-        if transactional and nextitem is not None:
+        # A skipped test has no fixtures: it flushed nothing and may have no test database yet.
+        if transactional and nextitem is not None and getattr(item, "funcargs", None):
             from pytest_django.plugin import blocking_manager_key
 
             from base.tests.m02_world import ensure_roles

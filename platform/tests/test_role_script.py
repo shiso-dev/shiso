@@ -31,7 +31,9 @@ def database(migrate_conn: psycopg.Connection) -> Iterator[str]:
         migrate(name)
         yield name
     finally:
-        migrate_conn.execute(f"DROP DATABASE {name} WITH (FORCE)")
+        # as the superuser: the owner may not end a superuser's session that is still closing
+        with superuser("postgres") as conn:
+            conn.execute(f"DROP DATABASE {name} WITH (FORCE)")
 
 
 @pytest.fixture(scope="module")

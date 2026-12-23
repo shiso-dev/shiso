@@ -40,6 +40,11 @@ def rings(settings):
     settings.SHISO_KEYS = {purpose: [FIRST[purpose], OLDER[purpose]] for purpose in PURPOSES}
 
 
+@pytest.fixture(autouse=True)
+def empty_vault(db):
+    Secret.objects.all().delete()  # a migration makes SHISO's own signing key
+
+
 def sealed(key: str) -> str:
     return Fernet(key).encrypt(PLAIN.encode()).decode()
 
