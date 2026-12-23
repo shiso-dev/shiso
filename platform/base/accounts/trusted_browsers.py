@@ -57,7 +57,10 @@ def _token_hash(request: HttpRequest) -> str | None:
 
 
 def _live(user: User) -> Any:
-    return TrustedBrowser.objects.filter(user=user, expires_at__gt=timezone.now())
+    now = timezone.now()
+    return TrustedBrowser.objects.filter(
+        user=user, expires_at__gt=now, created_at__gt=now - timedelta(days=lifetime_days())
+    )
 
 
 def trust(request: HttpRequest, user: User, response: HttpResponse) -> None:
@@ -97,15 +100,17 @@ def accept(request: HttpRequest, user: User) -> bool:
 
 
 def listing(request: HttpRequest, user: User) -> list[dict[str, Any]]:
-    """The person's own browsers, newest first; expired ones are hidden, never deleted here."""
+    """The person's own browsers, newest first; expired ones are hidden, never deleted here. A
+    life shortened since then also ends the trust given before (allauth reads it live)."""
     mine = _token_hash(request)
+    lifetime = timedelta(days=lifetime_days())
     return [
         {
             "id": row.pk,
             "label": row.label,
             "created_at": row.created_at,
             "last_used_at": row.last_used_at,
-            "expires_at": row.expires_at,
+            "expires_at": min(row.expires_at, row.created_at + lifetime),
             "current": row.token_hash == mine,
         }
         for row in _live(user).order_by("-created_at", "-pk")

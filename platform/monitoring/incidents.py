@@ -1,5 +1,5 @@
-"""The life of an incident (Q17): N failed minutes in a row open one, a repeat joins it, M good
-minutes in a row recover it. Acknowledge stops the messages and keeps it open."""
+"""The life of an incident (Q17): N failed verdicts in a row open one, a repeat joins it, M good
+ones in a row recover it. Acknowledge stops the messages and keeps it open."""
 
 from datetime import datetime, timedelta
 

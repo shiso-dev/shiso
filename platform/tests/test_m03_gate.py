@@ -379,7 +379,8 @@ def test_an_agent_that_never_asks_for_the_task_fails_the_scan_with_the_ttl_reaso
     world, reap, make_worker, hosts
 ):
     w, (deb, _) = world, hosts
-    Setting.objects.filter(key="fleet.task_ttl_seconds").update(value="2")  # a task lives 2 s
+    # a task lives 2 s: far below what the screen accepts
+    Setting.objects.filter(key="fleet.task_ttl_seconds").update(floor=1, value="2")
     forget()  # a bare update fires no save signal; the cached value would still be the old one
     make_worker()
     operation = start_scan(w, deb.host_id)  # nothing polls: the agent is offline

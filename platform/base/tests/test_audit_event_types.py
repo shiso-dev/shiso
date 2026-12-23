@@ -11,6 +11,7 @@ pytestmark = pytest.mark.django_db
 CLAMP_MIGRATIONS = {
     "base/configuration/migrations/0004_hard_ranges_and_clamp.py",
     "base/configuration/migrations/0006_operations_kept_a_year.py",
+    "base/configuration/migrations/0008_limits_that_work.py",
 }
 
 

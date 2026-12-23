@@ -1,16 +1,16 @@
 """Read-only monitoring (decision 0045): re-scan every host that has adopted resources.
 
-Called by the `start_rescans` activity of the 15-minute Temporal Schedule. A re-scan is an
+Called by the `start_rescans` activity, once a minute. A re-scan is an
 ordinary `host.discover` operation, so it takes the same path, audit and idempotency as a manual
 one; its result updates `last_seen` and status and makes drift proposals (`ingest.py`), and never
 changes what an operator adopted. The operation needs a principal: the system actor
-(decisions 0058 and 0170). The idempotency key names the host and the
-15-minute slot, so a repeated or concurrent call starts one scan per slot.
+(decisions 0058 and 0170). The idempotency key names the host and the slot (one re-scan
+interval), so a repeated or concurrent call starts one scan per slot.
 
 Hosts are spread over the slot so that a large fleet is not scanned in one burst: each host has a
-stable offset inside the 15 minutes, the schedule runs every minute, and a host is started once
-its offset has passed. A minute the schedule missed is caught up by the next run, because the
-per-slot key still allows exactly one scan.
+stable offset inside the slot, the schedule runs every minute, and a host is started once its
+offset has passed. The slot's last run comes a minute before its end, so no host is due later than
+the run before that one: a run left out is caught up by the next, inside the same slot.
 
 A host whose agent is not live is skipped: nobody would collect its tasks, and each step would
 hold a worker thread until the task expires (about 10 minutes), starving every other operation.
@@ -39,8 +39,9 @@ def slot_seconds() -> int:
 
 def offset(host_id: int) -> int:
     """Seconds into each slot at which this host becomes due: stable, and spread evenly even for
-    consecutive ids (Knuth's multiplicative hash)."""
-    return host_id * 2654435761 % 2**32 % slot_seconds()
+    consecutive ids (Knuth's multiplicative hash). The slot's last two minutes stay free (see
+    above), so an interval of one or two minutes has no spreading."""
+    return host_id * 2654435761 % 2**32 % max(1, slot_seconds() - 120)
 
 
 def start_rescans(at: datetime | None = None) -> int:

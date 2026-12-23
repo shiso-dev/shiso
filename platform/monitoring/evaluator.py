@@ -1,6 +1,7 @@
 """One pass of the alert rules (every 60 s, run by `monitoring_evaluate`). It judges the complete
-minutes before `now`'s own minute, opens, joins and recovers incidents, then sends what is due.
-A message that cannot be sent never stops the pass."""
+minutes before `now`'s own minute (servers: their latest measurements, `readings.measurements`),
+opens, joins and recovers incidents, then sends what is due. A message that cannot be sent never
+stops the pass."""
 
 import logging
 from datetime import datetime, timedelta
@@ -42,11 +43,11 @@ def evaluate(now: datetime) -> int:
         span = max(rule.failed_samples, rule.good_samples)
         minutes = [last - k * MINUTE for k in reversed(range(span))]
         own = [i for (rule_id, *_), i in active.items() if rule_id == rule.pk]
-        for subject, verdicts in readings.judge(rule, minutes, own, memo):
+        for subject, moments, verdicts in readings.judge(rule, minutes, own, memo):
             judged += 1
             key = (rule.pk, *subject.key)
             incident, done = incidents.settle(
-                rule, subject, minutes, verdicts, active.get(key), now, windows
+                rule, subject, moments, verdicts, active.get(key), now, windows
             )
             if incident is None:
                 continue

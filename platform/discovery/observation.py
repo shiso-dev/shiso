@@ -10,7 +10,7 @@ from django.utils import timezone
 from base.configuration.values import settings_value
 from discovery.models import Relation, Resource
 from fleet.agents.models import Agent, Host
-from fleet.agents.services import is_live
+from fleet.agents.services import is_live, sample_interval
 
 
 def rescan_interval() -> timedelta:
@@ -25,9 +25,7 @@ FRESHNESS = ("fresh", "stale", "offline", "unknown")  # increasing severity
 
 
 def sample_stale_after() -> timedelta:
-    return 3 * timedelta(
-        seconds=int(settings_value("fleet.sample_interval_seconds"))
-    )  # three missed samples
+    return 3 * sample_interval()  # three missed samples
 
 
 def freshness(resource: Resource, now: datetime, sample_at: datetime | None = None) -> str:

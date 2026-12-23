@@ -39,7 +39,8 @@
       <field name="default">600</field>
       <field name="minimum">120</field>
       <field name="maximum">3600</field>
-      <field name="ceiling">86400</field>
+      <field name="floor">60</field>
+      <field name="ceiling">14400</field>
     </record>
     <record id="configuration_setting_sample_interval_seconds" model="configuration.Setting">
       <field name="key">fleet.sample_interval_seconds</field>

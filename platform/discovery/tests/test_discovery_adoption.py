@@ -330,8 +330,9 @@ def test_rescans_are_spread_over_the_slot_and_a_host_starts_only_once_its_offset
 ):
     offsets = [rescan.offset(i) for i in range(1, 501)]
     assert all(0 <= o < rescan.slot_seconds() for o in offsets)
-    per_minute = [sum(o // 60 == m for o in offsets) for m in range(15)]
-    assert max(per_minute) - min(per_minute) <= 12, per_minute  # 500 hosts: about 33 a minute
+    per_minute = [sum(o // 60 == m for o in offsets) for m in range(13)]  # the last two stay free
+    assert sum(per_minute) == 500
+    assert max(per_minute) - min(per_minute) <= 12, per_minute  # 500 hosts: about 38 a minute
     make_agent(host=c.host)
     c.post(c.admin_api, res("runtime", "odoo19.service"), "accept")
     start = slot_end() - timedelta(seconds=rescan.slot_seconds() - 1)

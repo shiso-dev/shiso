@@ -1,10 +1,11 @@
-"""What each alert rule reads: one verdict per complete minute for every subject it judges.
+"""What each alert rule reads: its latest verdicts for every subject it judges, one for each
+measurement of a server or environment, and one for each complete minute of everything else.
 
 A verdict is `failed`, `good` or `unknown`. A metric that is not measured (a NULL, a row that
-never carried it) is unknown: neither failed nor good for that rule. A minute with no row at all is
-failed for the liveness metrics (`LIVENESS`), so a silent agent cannot hide an outage; for any
-other metric it is unknown. Only the minute the platform received a sample counts, never the
-agent's own clock (decision 0171).
+never carried it) is unknown: neither failed nor good for that rule. A measurement that never came
+(`measurements`) is failed for the liveness metrics (`LIVENESS`), so a silent agent cannot hide an
+outage; for any other metric it is unknown. Only the minute the platform received a sample counts,
+never the agent's own clock (decision 0171).
 
 Most rules read a catalogue metric (`probe.*`, `host.*`, `platform.*`) or a value derived from
 two of them, or corrected by one (`DERIVED`). Four metrics are not rows: the runs a scheduled job
@@ -18,7 +19,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.db import connection
@@ -27,6 +28,7 @@ from base import scheduling
 from base.configuration.values import settings_value
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent, Host
+from fleet.agents.services import SAMPLE_DELAY, sample_intervals
 from fleet.operations.models import Operation
 from monitoring import catalogue, health, schedule_runs
 from monitoring.ingest import environment_uuid
@@ -47,7 +49,8 @@ STALE_NAMES = 5  # job ids named in an incident's text
 LIVENESS = {"probe.state", "host.uptime_s"}
 
 Cells = dict[str, float | None]
-Judged = list[tuple["Subject", list[str]]]  # a subject and its verdicts, oldest minute first
+# A subject, the times that were judged (oldest first) and the verdict of each.
+Judged = list[tuple["Subject", list[datetime], list[str]]]
 Memo = dict[Any, Any]  # what one evaluator pass fetched once for every rule
 
 
@@ -206,17 +209,51 @@ def hosts(memo: Memo, last: datetime, extra: Iterable[Host]) -> list[Subject]:
     ]
 
 
+def measurements(
+    received: list[datetime],
+    first: datetime,
+    last: datetime,
+    interval: Callable[[datetime], timedelta],
+) -> list[tuple[datetime, bool]]:
+    """The measurements due from `first` to `last`: when each arrived (True), or when it was missed
+    (False), which is one interval after the one before it plus the time a sample may be on its
+    way. At 60 seconds, the shortest interval, that is each minute with or without a row."""
+    found = []
+    before = first - MINUTE  # nothing is known before the window, so nothing is missed there
+    for at in [*received, last + MINUTE]:
+        wait = interval(before) + min(interval(before) - MINUTE, SAMPLE_DELAY)
+        due = before + math.ceil(wait / MINUTE) * MINUTE  # `received` holds whole minutes
+        while due < at:
+            found.append((due, False))
+            due += interval(due)
+        found.append((at, True))
+        before = at
+    return found[:-1]
+
+
 def judge_rows(
     rule: AlertRule, kind: SubjectKind, subjects: list[Subject], minutes: list[datetime], memo: Memo
 ) -> Judged:
-    """A rule over a catalogue metric: each minute's row (one per agent) of each subject."""
-    rows = fetch_rows(kind, [i for s in subjects for i in s.ids], minutes[0], minutes[-1])
+    """A rule over a catalogue metric: the latest measurements of each subject, as many as there
+    are `minutes`. A measurement is a minute with a row (one per agent), or a missed one."""
+    last, span = minutes[-1], len(minutes)
+    if "interval" not in memo:
+        memo["interval"] = sample_intervals(last - LOOKBACK)
+    interval = memo["interval"]
+    # an agent may still be in a longer wait from before a change (an hour at most)
+    every = interval(last - timedelta(hours=2), last)
+    start = (last - (span + 1) * every - SAMPLE_DELAY).timestamp()
+    # on a fixed grid, so that a long silence is not counted again in every pass
+    first = datetime.fromtimestamp(start - start % every.total_seconds(), UTC)
+    rows = fetch_rows(kind, [i for s in subjects for i in s.ids], first, last)
     silence = FAILED if rule.metric in LIVENESS else UNKNOWN
     judged: Judged = []
     for subject in subjects:
+        received = sorted({at for i in subject.ids for at in rows[i]})
+        moments = [at for at, _ in measurements(received, first, last, interval)][-span:]
         verdicts = []
-        for minute in minutes:
-            found = [rows[i][minute] for i in subject.ids if minute in rows[i]]
+        for moment in moments:
+            found = [rows[i][moment] for i in subject.ids if moment in rows[i]]
             cells = [
                 row_cells(memo, kind, layout, v, slot)
                 for layout, v in found
@@ -227,7 +264,7 @@ def judge_rows(
                 if cells
                 else silence
             )
-        judged.append((subject, verdicts))
+        judged.append((subject, moments, verdicts))
     return judged
 
 
@@ -247,7 +284,7 @@ def judge_platform(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Judg
         verdicts.append(
             verdict(rule, value_of(rule.metric, row_cells(memo, SubjectKind.PLATFORM, layout, v)))
         )
-    return [(Subject("Platform"), verdicts)]
+    return [(Subject("Platform"), minutes, verdicts)]
 
 
 def judge_schedules(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Judged:
@@ -269,7 +306,7 @@ def judge_schedules(rule: AlertRule, minutes: list[datetime], memo: Memo) -> Jud
     shown = ", ".join(stale[:STALE_NAMES]) + (
         f" and {len(stale) - STALE_NAMES} more" if len(stale) > STALE_NAMES else ""
     )
-    return [(Subject("Scheduled jobs", detail=shown), verdicts)]
+    return [(Subject("Scheduled jobs", detail=shown), minutes, verdicts)]
 
 
 def days_to_full(points: list[tuple[datetime, float, float]]) -> float | None:
@@ -311,7 +348,7 @@ def judge_forecast(
             )
             for minute in minutes
         ]
-        judged.append((subject, verdicts))
+        judged.append((subject, minutes, verdicts))
     return judged
 
 
@@ -332,6 +369,7 @@ def judge_failed_operations(
     return [
         (
             Subject(e.name, environment=e),
+            minutes,
             [verdict(rule, float(minute in failed[e.pk])) for minute in minutes],
         )
         for e in environments.values()

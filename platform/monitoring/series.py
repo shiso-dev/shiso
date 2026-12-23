@@ -1,7 +1,8 @@
 """One metric over time for one subject, for the charts of the Health tabs.
 
-Raw one-minute rows up to the raw retention, five-minute averages before it. The server buckets the
-answer to at most `MAX_POINTS`, and an empty bucket is a point with no value: a gap, never a zero.
+A day comes from its single measurements while they are kept, else from its five-minute averages
+(`partitions.py` averages and drops whole UTC days). The server buckets the answer to at most
+`MAX_POINTS`, and an empty bucket is a point with no value: a gap, never a zero.
 """
 
 import math
@@ -11,7 +12,6 @@ from typing import Any
 
 from django.db import connection
 
-from base.configuration.values import settings_value
 from monitoring import catalogue
 from monitoring.models.metric import SubjectKind
 
@@ -24,21 +24,27 @@ RANGES = {
     "90d": timedelta(days=90),
 }
 QUERY = f"""
-WITH picked AS (
-    SELECT date_bin(%(bucket)s, received_at, TIMESTAMPTZ '{ORIGIN}') AS t, avg(v[%(at)s]) AS value
+WITH single AS MATERIALIZED (
+    SELECT received_at, v[%(at)s]::float8 AS value
     FROM monitoring_sample
     WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
-      AND received_at >= %(raw_from)s AND received_at < %(end)s
+      AND received_at >= %(start)s AND received_at < %(end)s
+), picked AS (
+    SELECT date_bin(%(bucket)s, received_at, TIMESTAMPTZ '{ORIGIN}') AS t,
+           sum(value) AS total, count(value) AS n
+    FROM single
     GROUP BY 1
     UNION ALL
     SELECT date_bin(%(bucket)s, bucket_at, TIMESTAMPTZ '{ORIGIN}'),
-           sum(avg[%(at)s] * n[%(at)s]) / NULLIF(sum(n[%(at)s]), 0)
+           sum(avg[%(at)s]::float8 * n[%(at)s]), sum(n[%(at)s])
     FROM monitoring_sample_average
     WHERE subject_kind = %(kind)s AND subject_id = ANY(%(ids)s) AND layout = %(layout)s
-      AND bucket_at >= %(start)s AND bucket_at < %(raw_from)s
+      AND bucket_at >= %(start)s AND bucket_at < %(end)s
+      AND (bucket_at AT TIME ZONE 'UTC')::date
+          NOT IN (SELECT (received_at AT TIME ZONE 'UTC')::date FROM single)
     GROUP BY 1
 )
-SELECT g.t, avg(p.value)
+SELECT g.t, sum(p.total) / NULLIF(sum(p.n), 0)
 FROM generate_series(
     date_bin(%(bucket)s, %(start)s, TIMESTAMPTZ '{ORIGIN}'), %(end)s, %(bucket)s
 ) g(t)
@@ -62,16 +68,12 @@ def bucket_for(span: timedelta) -> timedelta:
 
 def points(target: Target, span: timedelta, now: datetime) -> list[dict[str, Any]]:
     start = now - span
-    raw_from = max(
-        start, now - timedelta(days=int(settings_value("monitoring.raw_retention_days")))
-    )
     parameters: dict[str, Any] = {
         "bucket": bucket_for(span),
         "at": target.position + 1,  # PostgreSQL arrays count from 1
         "kind": int(target.kind),
         "ids": target.ids,
         "layout": catalogue.LAYOUT,  # shortcut: layout 1 only, until a layout 2 exists
-        "raw_from": raw_from,
         "start": start,
         "end": now,
     }

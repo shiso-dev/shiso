@@ -35,8 +35,9 @@
       <field name="label">Flag a server clock that is off by more than (seconds)</field>
       <field name="type">int</field>
       <field name="default">300</field>
-      <field name="minimum">1</field>
+      <field name="minimum">60</field>
       <field name="maximum">86400</field>
+      <field name="floor">60</field>
       <field name="ceiling">86400</field>
     </record>
     <record id="configuration_setting_reminder_interval_hours" model="configuration.Setting">

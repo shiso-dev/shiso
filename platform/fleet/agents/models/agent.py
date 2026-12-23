@@ -4,7 +4,6 @@ from typing import Any
 
 from django.db import models
 
-from base.configuration.values import settings_value
 from fleet.agents.models.host import Host
 
 
@@ -49,8 +48,10 @@ class Agent(models.Model):
         return agents
 
     def sample_interval(self) -> int:
-        """Seconds between the agent's samples, as the heartbeat reply asks: the one setting."""
-        return int(settings_value("fleet.sample_interval_seconds"))
+        """Seconds between the agent's samples, as the heartbeat reply asks."""
+        from fleet.agents.services import sample_interval
+
+        return int(sample_interval().total_seconds())
 
     def on_samples(self, samples: list[dict[str, Any]], received_at: datetime) -> None:
         """The samples of one heartbeat, already checked against sample.json. Core only counts

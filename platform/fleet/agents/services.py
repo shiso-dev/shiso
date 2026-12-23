@@ -6,7 +6,8 @@ Administrator operations take the actor first, re-check authority live and audit
 
 import secrets
 from collections import Counter
-from datetime import datetime, timedelta
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import User, hash_token
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.configuration.models import Setting
 from base.configuration.values import settings_value
 from base.tracking import track
 from fleet.agents import action_checks
@@ -29,9 +31,55 @@ from fleet.agents.protocol import ProtocolError, unauthorized, valid_public_key
 from fleet.agents.release_keys import release_key_file_text
 from fleet.agents.release_keys import release_key_text as release_key_text  # the one parse rule
 
+SAMPLE_INTERVAL = "fleet.sample_interval_seconds"
+# The longest a sample is on its way: the probes (5 s), the wait for the next heartbeat (36 s) and
+# the seconds cut off when SHISO keeps the minute it arrived in (59 s).
+SAMPLE_DELAY = timedelta(seconds=100)
+
 
 def stale_after() -> timedelta:
     return timedelta(seconds=int(settings_value("fleet.agent_stale_seconds")))
+
+
+def sample_interval() -> timedelta:
+    """How often every server measures: the one reader of the setting."""
+    return timedelta(seconds=int(settings_value(SAMPLE_INTERVAL)))
+
+
+def sample_intervals(since: datetime) -> Callable[..., timedelta]:
+    """The longest interval in force from one moment (after `since`) to another, by the setting and
+    the audit events of its changes. An agent hears of a change with its next heartbeat and first
+    lets the wait it is in end, so for a sample received around a change the longer one counts."""
+    changes = AuditEvent.objects.filter(
+        action="setting.changed", detail__key=SAMPLE_INTERVAL, occurred_at__gt=since
+    ).order_by("-occurred_at", "-pk")
+    setting = Setting.objects.get(key=SAMPLE_INTERVAL)
+
+    def in_force(raw: str) -> timedelta:
+        """An event holds the stored text; one that could not be read counted as the default."""
+        try:
+            seconds = setting.parse(setting.type, setting.floor, setting.ceiling, raw)
+        except ValueError:
+            seconds = int(setting.default)
+        return timedelta(seconds=int(seconds))
+
+    interval = sample_interval()
+    periods = []  # when each interval began, newest first
+    for changed, old in changes.values_list("occurred_at", "detail__old"):
+        periods.append((changed, interval))
+        interval = in_force(old)
+    periods.append((datetime.min.replace(tzinfo=UTC), interval))
+
+    def longest(start: datetime, end: datetime | None = None) -> timedelta:
+        found = timedelta()
+        for began, interval in periods:
+            if began < (end or start) + timedelta(minutes=1):  # both are cut to their minute
+                found = max(found, interval)
+                if began <= start - SAMPLE_DELAY:
+                    break
+        return found
+
+    return longest
 
 
 def is_live(last_seen: datetime | None, now: datetime | None = None) -> bool:

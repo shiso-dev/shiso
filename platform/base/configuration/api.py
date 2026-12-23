@@ -32,7 +32,7 @@ class SettingSerializer(SettingListSerializer):
     # `value` is the only writable field; empty text is a valid value, so it is never "unset" here.
     value = serializers.CharField(allow_blank=True, max_length=500)
     warning_level = serializers.CharField(read_only=True)
-    warning = serializers.CharField(read_only=True)
+    warning = serializers.SerializerMethodField()
 
     class Meta(SettingListSerializer.Meta):
         fields = [
@@ -46,6 +46,9 @@ class SettingSerializer(SettingListSerializer):
             "value",
         ]
         read_only_fields = [f for f in fields if f != "value"]
+
+    def get_warning(self, obj: Setting) -> str:
+        return services.warning(obj)
 
     def to_representation(self, instance: Setting) -> dict[str, Any]:
         # The form shows the value in use; the stored column is empty until somebody changes it.

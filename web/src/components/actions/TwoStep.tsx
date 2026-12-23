@@ -143,6 +143,7 @@ export default function TwoStep() {
                       <th scope="col">Browser</th>
                       <th scope="col">Trusted</th>
                       <th scope="col">Last used</th>
+                      <th scope="col">Trusted until</th>
                       <th scope="col">
                         <span className={styles.sr}>Forget</span>
                       </th>
@@ -165,6 +166,10 @@ export default function TwoStep() {
                         <td>
                           <span className="phone-label">Last used</span>
                           {day(row.last_used_at)}
+                        </td>
+                        <td>
+                          <span className="phone-label">Trusted until</span>
+                          {day(row.expires_at)}
                         </td>
                         <td>
                           <Button

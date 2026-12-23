@@ -26,6 +26,7 @@ class AccountsConfig(AppConfig):
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))
         live_settings.install()
         configuration.register_check("base.mfa_required_roles", services.check_mfa_required_roles)
+        configuration.register_overruled("base.api_token_default_days", "base.api_token_max_days")
         allauth_fingerprint = trust.create_config_fingerprint
 
         def fingerprint(user: Any) -> str:

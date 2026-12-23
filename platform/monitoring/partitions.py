@@ -14,7 +14,6 @@ from typing import Any
 
 from django.db import DatabaseError, connection, connections, transaction
 
-from base.configuration.models import Setting
 from base.configuration.values import settings_value
 from base.retention import delete_db
 
@@ -146,15 +145,8 @@ def roll_up(today: date, result: Result, dry: bool) -> None:
             )
 
 
-def retention_days(key: str) -> int:
-    """The retention setting held to its declared range: a stored value outside it (a direct
-    edit past the form) would drop current data or overflow; the settings layer allows it."""
-    setting = Setting.objects.get(key=key)
-    return max(setting.minimum or 1, min(int(settings_value(key)), setting.maximum or 3650))
-
-
 def drop_old(now: datetime, result: Result, dry: bool) -> None:
-    raw_cutoff = (now - timedelta(days=retention_days("monitoring.raw_retention_days"))).date()
+    raw_cutoff = (now - timedelta(days=int(settings_value("monitoring.raw_retention_days")))).date()
     for start, name in sorted(existing(RAW).items()):
         end = start + timedelta(days=1)
         if end > raw_cutoff:
@@ -166,7 +158,7 @@ def drop_old(now: datetime, result: Result, dry: bool) -> None:
         if not dry:
             _ddl("SELECT shiso_prune_drop_partition(%s)", name)
     average_cutoff = (
-        now - timedelta(days=retention_days("monitoring.average_retention_days"))
+        now - timedelta(days=int(settings_value("monitoring.average_retention_days")))
     ).date()
     for start, name in sorted(existing(AVERAGE).items()):
         if _add_months(start, 1) <= average_cutoff:  # its newest day is past the limit
