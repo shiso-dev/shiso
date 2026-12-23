@@ -3,9 +3,19 @@
 import copy
 import logging
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
+
+
+def cut_values(text: str, values: Iterable[str]) -> str:
+    """`text` with *** for each value, and for each line of a value that has several: a key file is
+    often printed one line at a time."""
+    parts = {part.strip() for value in values for part in (value, *value.splitlines())}
+    for part in sorted(parts - {""}, key=len, reverse=True):
+        text = text.replace(part, "***")
+    return text
 
 
 def scrub_secrets(text: str) -> str:
@@ -19,7 +29,7 @@ def scrub_secrets(text: str) -> str:
     for secret in secrets:
         if secret:
             text = text.replace(secret, "***")
-    return text
+    return cut_values(text, [settings.SHISO_RECOVERY_KEY])
 
 
 def scrub_document(value: Any) -> Any:

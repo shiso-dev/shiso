@@ -14,7 +14,9 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.core.cache import cache
 from django.db import connection
+from django.utils import timezone
 
 from base import scheduling
 from base.accounts.models import ExternalId
@@ -23,7 +25,15 @@ from base.audit.models import AuditEvent, AuditEventType
 from .environment import PLATFORM_DIR
 from .invitations_grants_helpers import make_admin
 from .outbox_helpers import dispatcher_env, run_async, temporal
-from .runner_helpers import Spawned, loaded_by, of_the_workers, runner, web_process
+from .runner_helpers import (
+    Spawned,
+    attention,
+    loaded_by,
+    of_the_workers,
+    runner,
+    web_process,
+)
+from .runner_helpers import last_run as last_run
 from .runner_helpers import secrets as secrets
 from .runner_helpers import spawned as spawned
 
@@ -76,6 +86,32 @@ def test_the_web_and_the_live_process_load_no_temporal_and_no_modules_work():
     assert of_the_workers(loaded_by(web_process(make_admin()))) == set()
     live = loaded_by("import shiso.asgi", SHISO_URLCONF="shiso.live_urls")
     assert "shiso.live_urls" in live and of_the_workers(live) == set()
+
+
+# somebody sees when it stops -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("lost", ["everything", "a lost entry"])
+def test_three_hours_without_a_good_run_show_on_attention_until_the_next(last_run, lost, secrets):
+    """No worker runs here. When no job ever ran, or the cache lost its entries, the time counts
+    from the first look: never a false alarm."""
+    boss = make_admin()
+    last_run(timedelta(days=30))
+    cache.clear() if lost == "everything" else last_run(None)
+    assert attention(boss) == [] and attention(boss) == []
+    began = cache.get(runner("runs").ANY_JOB)
+    assert timezone.now() - began < timedelta(minutes=1)
+    for age, shown in ((timedelta(hours=1), 0), (timedelta(hours=3), 1), (timedelta(days=9), 1)):
+        last_run(age)
+        assert len(attention(boss)) == shown, age
+
+
+def test_the_next_good_run_takes_the_line_away(last_run, spawned: Spawned):
+    boss = make_admin()
+    last_run(timedelta(hours=5))
+    assert len(attention(boss)) == 1
+    runner("prune_activities").run_plain_prune("prune_sessions", False)
+    assert attention(boss) == []
 
 
 # against a real Temporal ------------------------------------------------------------------------

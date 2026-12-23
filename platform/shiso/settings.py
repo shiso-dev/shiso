@@ -287,6 +287,9 @@ SHISO_KEYS = {
 SECRET_KEY_FALLBACKS = [
     k.strip() for k in _env("SHISO_SECRET_KEY_FALLBACKS", "").split(",") if k.strip()
 ]
+# Opens every backup: only the process of a backup job is given it (`base/runner/roles.py`). Read
+# here so that no text the process writes shows it (`base.audit.redaction`).
+SHISO_RECOVERY_KEY = _env("SHISO_RECOVERY_KEY", "")
 _PURPOSE_KEYS = {purpose.upper(): set(keys) for purpose, keys in SHISO_KEYS.items()}
 for _a, _b in itertools.combinations(_PURPOSE_KEYS, 2):
     if _PURPOSE_KEYS[_a] & _PURPOSE_KEYS[_b]:

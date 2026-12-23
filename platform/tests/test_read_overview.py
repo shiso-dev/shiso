@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from base.accounts.models import Grant, Role
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
+from base.tests.runner_helpers import last_run as last_run
 from discovery.models import DriftProposal, Resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
@@ -102,6 +103,7 @@ def test_attention_permissions_scoping_and_paging(world):
 
 def test_attention_query_count_does_not_grow_with_rows(world, django_assert_num_queries):
     api = api_as(world.admin)
+    assert api.get("/api/v1/attention").status_code == 200  # notes when scheduled work last ran
     with CaptureQueriesContext(connection) as captured:
         assert api.get("/api/v1/attention").status_code == 200
     for case in ("hosts", "environments", "operations", "resources", "proposals"):
@@ -115,7 +117,7 @@ def test_attention_query_count_does_not_grow_with_rows(world, django_assert_num_
         assert api.get("/api/v1/attention", {"page_size": 100}).status_code == 200
 
 
-def test_every_attention_kind_uses_plain_labels_and_valid_routes(world):
+def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run):
     from fleet.agents.models import Host
     from shiso.attention import KINDS
 
@@ -148,6 +150,7 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world):
         shared.derived = {"isolation": isolation, "members": [member]}
         shared.save()
     make_incident(environment=staging)
+    last_run(timedelta(hours=4))
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)
     assert all(row["label"] and row["raised_at"] and row["route"].startswith("/") for row in rows)

@@ -929,7 +929,7 @@ def test_no_production_service_gets_a_password_it_does_not_use():
     ours = {n: s for n, s in compose["services"].items() if "SHISO_IMAGE" in s.get("image", "")}
     assert "web" in ours
     names = ("SHISO_PRUNE_DB_PASSWORD", "SHISO_MIGRATE_DB_PASSWORD", "POSTGRES_PASSWORD",
-             "TEMPORAL_DB_PASSWORD")  # fmt: skip
+             "TEMPORAL_DB_PASSWORD", "SHISO_RECOVERY_KEY")  # fmt: skip
     held = {
         (service, name)
         for service, given in ours.items()

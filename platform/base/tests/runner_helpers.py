@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,11 +13,14 @@ from typing import Any
 
 import pytest
 from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
 from temporalio.converter import default as default_converter
 
 from base.accounts.models import User
 
 from .environment import PLATFORM_DIR
+from .invitations_grants_helpers import api_as
 from .outbox_helpers import dispatcher_env
 
 OWNER, PRUNE, BACKUP = "owner-sentinel-1a", "prune-sentinel-2b", "recovery-sentinel-3c"
@@ -75,7 +79,10 @@ def add_module(
         for file, text in files.items():
             (folder / f"{file}.py").write_text(text, encoding="utf-8")
         module = SimpleNamespace(
-            name=name, path=settings.BASE_DIR / name if core else folder, manifest={"depends": []}
+            name=name,
+            path=settings.BASE_DIR / name if core else folder,
+            manifest={"depends": []},
+            apps=[],
         )
         settings.SHISO_MODULES = [*settings.SHISO_MODULES, module]
         return module
@@ -87,13 +94,55 @@ def add_module(
             del sys.modules[name]
 
 
-def job(command: str, role: str = "runtime") -> str:
-    """The text of a `schedules.py` with one job."""
+def job(command: str, role: str = "runtime", more: str = "", kind: str = "prune") -> str:
+    """The text of a `schedules.py` with one job; `more` is what else it gives `kind`."""
     return (
         "from datetime import timedelta\n"
-        "from base.scheduling import prune\n"
-        f"SCHEDULES = [prune({command!r}, timedelta(days=1), role={role!r})]\n"
+        f"from base.scheduling import {kind}\n"
+        f"SCHEDULES = [{kind}({command!r}, timedelta(days=1), role={role!r}, {more})]\n"
     )
+
+
+def add_on_folder(root: Path, name: str, **files: str) -> Path:
+    """An add-on on the disk, for a process of its own (`SHISO_ADDONS_PATH`)."""
+    folder = root / name
+    folder.mkdir()
+    manifest = {
+        "name": name, "version": f"{settings.SHISO_SERIES}.1.0.0",
+        "summary": "x", "author": "x",
+        "license": "LGPL-3.0-only", "depends": ["base"], "contract": 1,
+    }  # fmt: skip
+    app = f"from django.apps import AppConfig\nclass C(AppConfig):\n    name = {name!r}\n"
+    for file, text in {
+        "__init__": "",
+        "apps": app,
+        "__manifest__": repr(manifest),
+        **files,
+    }.items():
+        (folder / f"{file}.py").write_text(text, encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def last_run() -> Iterator[Callable[[timedelta | None], None]]:
+    """Set how long ago any job last ran well; None forgets it. The cache outlives a test."""
+
+    def ago(age: timedelta | None) -> None:
+        cache.delete(runner("runs").ANY_JOB)
+        if age is not None:
+            cache.set(runner("runs").ANY_JOB, timezone.now() - age, timeout=None)
+
+    yield ago
+    ago(None)
+
+
+def attention(user: User, **params: str) -> list[dict[str, Any]]:
+    """The rows about scheduled work that `user` gets on Attention, and that `count` agrees."""
+    answer = api_as(user).get("/api/v1/attention", {"page_size": "100", **params})
+    assert answer.status_code == 200, answer.content
+    page = answer.json()
+    assert page["count"] == len(page["results"])
+    return [row for row in page["results"] if row["kind"] == "scheduled_work"]
 
 
 def loaded_by(code: str, **env: str) -> set[str]:

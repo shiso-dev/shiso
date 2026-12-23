@@ -167,6 +167,8 @@ def test_a_look_a_module_changes_shows_in_attention_and_health_too(users, monkey
 def test_an_attention_kind_with_a_word_of_its_model_has_the_look_of_it():
     compared, wrong = set(), []
     for source in shell_parts.load().attention:
+        if source.viewset is None:  # scheduled work: a line about no record
+            continue
         label = source.viewset.api.model
         classes = apps.get_model(label).__mro__  # an extension may bring a field of its own
         names = {name for cls in classes for name in cls.__dict__.get("status_look", {})}

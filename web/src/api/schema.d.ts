@@ -1941,7 +1941,8 @@ export interface components {
             route: string;
         };
         /**
-         * @description * `waiting_for_approval` - waiting_for_approval
+         * @description * `scheduled_work` - scheduled_work
+         *     * `waiting_for_approval` - waiting_for_approval
          *     * `failed_operation` - failed_operation
          *     * `operation_needs_attention` - operation_needs_attention
          *     * `rejected_operation` - rejected_operation
@@ -1955,7 +1956,7 @@ export interface components {
          *     * `open_incident` - open_incident
          * @enum {string}
          */
-        AttentionKindEnum: "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident";
+        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident";
         AttentionPage: {
             count: number;
             /** Format: uri */

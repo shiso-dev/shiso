@@ -14,7 +14,6 @@ from importlib.util import find_spec
 from typing import Any
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from temporalio import activity, workflow
 from temporalio.client import (
@@ -43,27 +42,30 @@ from base.runner.queues import (
 SCHEDULE_PREFIX = schedule_id("")  # the ids of this installation's schedules
 
 
-def _lists(module: str) -> tuple[list[type], list[Callable[..., Any]]]:
+def _lists(module: Any) -> tuple[list[type], list[Callable[..., Any]]]:
     """`WORKFLOWS` and `ACTIVITIES` of the module's `jobs.py`; two empty lists without the file."""
-    file = f"{module}.jobs"
+    file = f"{module.name}.jobs"
     if find_spec(file) is None:
         return [], []
     try:
         jobs = import_module(file)
         return list(jobs.WORKFLOWS), list(jobs.ACTIVITIES)
     except Exception as exc:
-        raise ImproperlyConfigured(f"Module {module}: jobs.py cannot be used: {exc}") from exc
+        raise scheduling.refused(
+            f"Module {module.name}: jobs.py cannot be used: {exc}", module
+        ) from exc
 
 
-def _temporal_name(module: str, item: Any) -> str:
+def _temporal_name(module: Any, item: Any) -> str:
     """What Temporal calls a workflow or activity; two with one name would hide each other."""
     try:
         if isinstance(item, type):
             return f"workflow {workflow._Definition.must_from_class(item).name}"
         return f"activity {activity._Definition.must_from_callable(item).name}"
     except (TypeError, ValueError) as exc:
-        raise ImproperlyConfigured(
-            f"Module {module}: jobs.py lists {item!r}, which is no workflow or activity"
+        raise scheduling.refused(
+            f"Module {module.name}: jobs.py lists {item!r}, which is no workflow or activity",
+            module,
         ) from exc
 
 
@@ -72,16 +74,19 @@ def collect(modules: Iterable[Any]) -> tuple[list[type], list[Callable[..., Any]
     starts with fewer: a broken `jobs.py` or a name used twice stops it and names the modules."""
     workflows: list[type] = []
     activities: list[Callable[..., Any]] = []
-    owners: dict[str, str] = {}  # Temporal's name -> the module that brought it
+    owners: dict[str, Any] = {}  # Temporal's name -> the module that brought it
     for module in modules:
-        its_workflows, its_activities = _lists(module.name)
+        its_workflows, its_activities = _lists(module)
         for item in [*its_workflows, *its_activities]:
-            name = _temporal_name(module.name, item)
+            name = _temporal_name(module, item)
             if name in owners:
-                raise ImproperlyConfigured(
-                    f"Modules {owners[name]} and {module.name} both list the {name} in jobs.py"
+                raise scheduling.refused(
+                    f"Modules {owners[name].name} and {module.name} both list the {name} "
+                    "in jobs.py",
+                    module,
+                    owners[name],
                 )
-            owners[name] = module.name
+            owners[name] = module
         workflows += its_workflows
         activities += its_activities
     return workflows, activities
