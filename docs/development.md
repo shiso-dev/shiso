@@ -51,6 +51,45 @@ Every table that grows with use has a keep period and one command: `uv run pytho
 
 The first five delete from tables `shiso_app` may not delete from. They, and `monitoring_prune_deliveries`, connect as `shiso_prune`, so they need `SHISO_PRUNE_DB_PASSWORD`. The database itself refuses that role a row inside its keep period, and refuses every role, the owner included, a person's audit event younger than 365 days (decisions 0181, 0182). A finished operation, with its plan, approvals and results, is kept at least 365 days as well (decision 0228): the setting refuses less, `--days` too. A scheduled re-scan keeps its own shorter period. What a rule goes by, the runtime role cannot change: who the system actor is (`accounts_externalid`), an operation's id, principal, key and date, and which operation a task or an approval belongs to. Nor can it change an approval's approver, plan or digest, move its end to a later time, take back that it has ended, or change when and why it did. On an existing database, add `SHISO_PRUNE_DB_PASSWORD` to `.env` and run `deploy/dev/postgres-init/02-shiso-roles.sh` again (see `deploy/dev/README.md`), before or after migrating. `monitoring_partitions` (the sample tables, dropped by partition) uses the same role.
 
+### Changing a stored extension field
+
+A stored computed field (`@computed(store=True, ...)`) of an extension is a column on another module's table. `makemigrations` writes a new one into the module that declares it, as `AddExtensionColumn`. When such a field is changed, renamed or removed, or another module declares it from now on, `makemigrations` stops, writes nothing and names the module that declares the column: Django's own `AlterField` and `RemoveField` reach only the tables of their own module. Make an empty migration in that module (`manage.py makemigrations --empty <app>`) and write the change yourself. Remove the old column and add the new one: nothing is lost, because each stored field is computed again after `migrate`. This one renames `repair_count`, which the module `repairs` adds to `workshop.Machine`, to `open_repairs`:
+
+```python
+from django.db import migrations, models
+
+from base.inheritance_migrations import AddExtensionColumn
+
+
+class RemoveExtensionColumn(AddExtensionColumn):
+    """The two halves swapped. `field` is the old field, so that going back can add it."""
+
+    def state_forwards(self, app_label, state):
+        app, model = self.model_label.lower().split(".")
+        state.remove_field(app, model, self.name)
+
+    database_forwards = AddExtensionColumn.database_backwards
+    database_backwards = AddExtensionColumn.database_forwards
+
+    def describe(self):
+        return f"Remove column {self.name} from {self.model_label}"
+
+
+class Migration(migrations.Migration):
+    dependencies = [("repairs", "0001_initial"), ("workshop", "0001_initial")]
+
+    operations = [
+        RemoveExtensionColumn("workshop.machine", "repair_count", models.IntegerField(default=0)),
+        AddExtensionColumn("workshop.machine", "open_repairs", models.IntegerField(default=0)),
+    ]
+```
+
+For a removed field, leave the second operation out. When another module takes the column over, the removal must run first: name that module's migration in `run_before` of the removing one. The values survive only if the new field is a stored computed field too; for a plain field, copy them yourself. Then `makemigrations --check` must find nothing more to do.
+
+### Comparing two databases
+
+`scripts/compare_schema.py` says whether two databases have the same schema, for example one migrated by old migration files and one by new ones: `PGPASSWORD=... python scripts/compare_schema.py "host=... user=shiso_migrate dbname=<first>" "host=... user=shiso_migrate dbname=<second>"`. It compares tables, columns, defaults, constraints, indexes, sequences, owners, rights (those for later tables too), partitions, triggers, functions, policies, extensions, content types and permissions, and ignores the order of columns. A line with `-` is only in the first database, one with `+` only in the second. Differences that are right go one by one, each with its reason, into a TOML file given with `--accepted` (the form is at the top of the script); an entry that no longer occurs fails too.
+
 ### Health, production, tests
 
 Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.
