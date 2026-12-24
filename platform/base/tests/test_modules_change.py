@@ -4,6 +4,7 @@
 import pytest
 
 from base.audit.models import AuditEvent
+from base.modules import changes, plan
 from base.modules.models import Module as ModuleRow
 from base.tests.authority_helpers import api_as, grant, make_user
 from base.tests.authority_helpers import users as users  # noqa: F401
@@ -21,8 +22,18 @@ def row(name: str, depends: list[str], state: str = "available", core: bool = Fa
     )  # fmt: skip
 
 
+@pytest.fixture(autouse=True)
+def readable(monkeypatch):
+    """These rows have no folder; `tests/test_module_confirmation.py` has the files."""
+    monkeypatch.setattr(changes, "on_disk", lambda name: changes.OnDisk(digest=name))
+    monkeypatch.setattr(plan, "confirmed", lambda row: True)
+
+
 def act(who, name: str, verb: str, body: dict[str, str] | None = None):
-    pk = ModuleRow.objects.get(name=name).pk
+    found = ModuleRow.objects.get(name=name)
+    pk = found.pk
+    if verb == "install" and body is None:
+        body = {"files_digest": plan.files_digest(plan.asked(found))}  # what the form showed
     return api_as(who).post(f"{LIST}{pk}/actions/{verb}", body or {}, format="json")
 
 

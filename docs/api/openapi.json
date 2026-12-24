@@ -14536,6 +14536,10 @@
                         },
                         "readOnly": true
                     },
+                    "files_digest": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "install_plan": {
                         "type": "array",
                         "items": {
@@ -14567,6 +14571,7 @@
                     "dependants",
                     "depends",
                     "description_url",
+                    "files_digest",
                     "icon_url",
                     "id",
                     "install_plan",

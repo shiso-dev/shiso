@@ -19,7 +19,13 @@ function ModuleHeader({ record, node }: FieldProps) {
 }
 
 /** Permission changes as chips (the permission's label only), one group per permission group. */
-function PermissionChips({ value, node }: FieldProps) {
+export function PermissionChips({
+  value,
+  node,
+}: {
+  value: unknown;
+  node: { label?: string };
+}) {
   const rows = Array.isArray(value) ? value.map(object) : [];
   const groups = [...new Set(rows.map((row) => text(row.group)))];
   const id = useId();

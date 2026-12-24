@@ -128,7 +128,7 @@ def parse(module: Any, rel: str, path: Path) -> etree._Element:
     return root
 
 
-_PARSED: dict[tuple[str, tuple[str, int, int]], etree._Element] = {}
+_PARSED: dict[tuple[str, tuple[str, int, int, int]], etree._Element] = {}
 
 
 def parsed(module: Any, rel: str, path: Path) -> etree._Element:

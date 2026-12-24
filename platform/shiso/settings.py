@@ -138,7 +138,6 @@ if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminat
 # installed (`shiso.modules.wanted_add_ons`); core modules always load, except with
 # SHISO_LOAD_ADDONS=none, which loads only `base`.
 _ADDON_DIRS = addon_dirs_from(os.environ.get("SHISO_ADDONS_PATH", ""))
-sys.path.extend(str(d) for d in _ADDON_DIRS if str(d) not in sys.path)
 # The version, spelled as the release tag. Every module's version starts with its first two numbers.
 _PYPROJECT = tomllib.loads((BASE_DIR.parent / "pyproject.toml").read_text())
 SHISO_VERSION = _PYPROJECT["project"]["version"]
@@ -153,9 +152,13 @@ SHISO_MODULES = (
     else select_loaded(
         SHISO_FOUND_MODULES,
         BASE_DIR,
-        wanted_add_ons(DATABASES["default"], _LOAD_ADDONS) if _ADDON_DIRS else set(),
+        wanted_add_ons(DATABASES["default"], _LOAD_ADDONS, SHISO_FOUND_MODULES)
+        if _ADDON_DIRS
+        else set(),
     )
 )
+# Only now, or psycopg's search for its optional parts could run a folder of the add-ons.
+sys.path.extend(str(d) for d in _ADDON_DIRS if str(d) not in sys.path)
 
 THIRD_PARTY_APPS = [
     "whitenoise.runserver_nostatic",

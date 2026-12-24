@@ -126,18 +126,19 @@ def value(child: etree._Element, model: str, seen: set[str]) -> Any:
     return (child.text or "").strip()
 
 
-def file_identity(path: str | os.PathLike[str]) -> tuple[str, int, int]:
+def file_identity(path: str | os.PathLike[str]) -> tuple[str, int, int, int]:
     """The key of every cache of a file's content (decision 0162): a replaced file is read
-    again. A missing file keys as zeros, so the reader meets and names the error itself."""
+    again, also when a copy kept the old time and size (nobody can set the change time). A
+    missing file keys as zeros, so the reader meets and names the error itself."""
     try:
         stat = os.stat(path)
     except OSError:
-        return str(path), 0, 0
-    return str(path), stat.st_mtime_ns, stat.st_size
+        return str(path), 0, 0, 0
+    return str(path), stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns
 
 
 @cache
-def file_root(name: str, rel: str, identity: tuple[str, int, int]) -> etree._Element:
+def file_root(name: str, rel: str, identity: tuple[str, int, int, int]) -> etree._Element:
     """One data file read once per identity; `xml_views.clear()` empties it."""
     path = identity[0]
     root = etree.parse(path, parser()).getroot()

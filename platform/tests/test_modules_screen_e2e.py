@@ -74,8 +74,18 @@ def test_the_description_page_shows_in_a_sandboxed_frame_with_its_own_image(
     expect(frame.get_by_role("heading")).to_have_css("color", "rgb(1, 2, 3)")
 
 
-def test_an_administrator_sees_the_plan_and_confirms_install(page, live_server):  # noqa: F811
+def test_an_administrator_sees_the_plan_and_confirms_install(
+    page,  # noqa: F811
+    live_server,
+    monkeypatch,
+):
+    from base.modules import changes
+    from base.modules import plan as module_plan
     from base.modules.models import Module
+
+    # these rows have no folder
+    monkeypatch.setattr(changes, "on_disk", lambda name: changes.OnDisk(digest=name))
+    monkeypatch.setattr(module_plan, "confirmed", lambda row: True)
 
     def available(name: str, depends: list[str]) -> Module:
         return Module.objects.create(

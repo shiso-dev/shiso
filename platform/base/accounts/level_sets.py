@@ -23,6 +23,8 @@ LEVELS: dict[str, frozenset[str]]  # only its type: the value comes from `__geta
 
 
 def __getattr__(name: str) -> Any:
+    if name.startswith("__"):  # every import asks for `__path__`; `settings.py` imports this module
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     try:
         return permission_files.catalogue().tables[name]
     except KeyError:

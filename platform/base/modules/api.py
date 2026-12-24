@@ -6,6 +6,7 @@ comes later. Otherwise a module row only changes when `migrate` finds the module
 """
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from django.apps import apps
@@ -77,12 +78,17 @@ def changes_of(name: str) -> dict[str, list[dict[str, str]]]:
     }
 
 
-def _rows(changes: list[Change], security: bool) -> list[dict[str, str]]:
+def _rows(changes: Sequence[Change], security: bool) -> list[dict[str, str]]:
     """One row per change. A security row is the permission's label and its group (a change that
     is no permission is in the group `OTHER_SECURITY`); the chips of the Modules form group them."""
+
+    def words(c: Change) -> str:
+        detail = ", ".join(c.detail)
+        return c.label or (c.text if detail in c.text else f"{c.text} ({detail})")
+
     return [
         {
-            "change": c.label or (f"{c.text} ({', '.join(c.detail)})" if c.detail else c.text),
+            "change": words(c),
             **({"group": c.group or OTHER_SECURITY} if security else {}),
         }
         for c in changes
@@ -141,6 +147,8 @@ class ModuleSerializer(ModuleListSerializer):
     # the rows come from the module's files, not from an attribute of the row.
     changes = ChangeRowSerializer(many=True, read_only=True)
     security_changes = SecurityRowSerializer(many=True, read_only=True)
+    # Install sends it back: it holds only for the files whose requests were shown
+    files_digest = serializers.CharField(read_only=True)
 
     install_plan = serializers.SerializerMethodField()
     dependants = serializers.SerializerMethodField()
@@ -149,8 +157,8 @@ class ModuleSerializer(ModuleListSerializer):
     class Meta(ModuleListSerializer.Meta):
         fields = [
             *ModuleListSerializer.Meta.fields, "depends", "description_url", "icon_url", "models",
-            "menus", "controllers", "changes", "security_changes", "install_plan", "dependants",
-            "delete_plan",
+            "menus", "controllers", "changes", "security_changes", "files_digest", "install_plan",
+            "dependants", "delete_plan",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -186,15 +194,31 @@ class ModuleSerializer(ModuleListSerializer):
 
     def to_representation(self, instance: Module) -> dict[str, Any]:
         data: dict[str, Any] = super().to_representation(instance)
-        found = self._found(instance)
+        # a module that is here, or whose folder is gone, asks for nothing
+        waits = instance.is_found and instance.state not in (
+            Module.State.INSTALLED,
+            Module.State.TO_UNINSTALL,
+        )
+        asked = plan.asked(instance) if waits else {}
+        found = asked[instance.name].changes if waits else self._found(instance)
         data.update(changes_of(instance.name))
-        data["changes"] = _rows(found, security=False)
-        data["security_changes"] = _rows(found, security=True)
+        for key, security in (("changes", False), ("security_changes", True)):
+            data[key] = _rows(found, security) + [
+                {**row, "change": f"{row['change']} (from {name})"}  # installed with this one
+                for name, disk in asked.items()
+                if name != instance.name
+                for row in _rows(disk.changes, security)
+            ]
+        data["files_digest"] = plan.files_digest(asked) if asked else ""
         return data
 
-    def _found(self, obj: Module) -> list[Change]:
+    def _found(self, obj: Module) -> Sequence[Change]:
         found = next((m for m in settings.SHISO_MODULES if m.name == obj.name), None)
         return module_changes(found) if found else []
+
+
+class InstallArguments(serializers.Serializer[Any]):
+    files_digest = serializers.CharField(max_length=64)
 
 
 class DeleteArguments(serializers.Serializer[Any]):
@@ -206,7 +230,7 @@ def _refusal(verb: str) -> Any:
 
 
 def run_install(request: Request, row: Module, data: dict[str, Any]) -> dict[str, Any]:
-    services.request_install(request.user, row)  # type: ignore[arg-type]
+    services.request_install(request.user, row, data["files_digest"])  # type: ignore[arg-type]
     return _fresh(request, row)
 
 
@@ -239,7 +263,12 @@ MODULE_API = ModelAPI(
     model="modules.Module",
     read_only=True,
     actions=(
-        ModelAction(key="install", check=_refusal("install"), run=run_install),
+        ModelAction(
+            key="install",
+            check=_refusal("install"),
+            run=run_install,
+            arguments=InstallArguments,
+        ),
         ModelAction(key="disable", check=_refusal("disable"), run=run_disable),
         ModelAction(
             key="delete_data",

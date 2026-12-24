@@ -8,6 +8,7 @@ command (`SHISO_BUNDLE_COMMAND`); a real Vite build was run once by hand (see th
 
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import uuid
@@ -17,6 +18,8 @@ from typing import Any
 import psycopg
 import pytest
 from django.conf import settings
+
+from base.modules.files import digest
 
 PLATFORM = Path(__file__).resolve().parents[2]
 HOST = os.environ.get("SHISO_DB_HOST", "postgres")
@@ -178,9 +181,11 @@ class Stack:
 
     def waiting(self, state: str, delete_data: bool = False) -> None:
         self.sql(
-            "UPDATE modules_module SET state = %s, delete_data = %s WHERE name = 'widgetry'",
+            "UPDATE modules_module SET state = %s, delete_data = %s, confirmed_files = %s"
+            " WHERE name = 'widgetry'",
             state,
             delete_data,
+            digest(self.addons / "widgetry"),
         )
 
     def installed(self) -> None:
@@ -323,6 +328,80 @@ def test_a_failed_bundle_build_restores_the_database_and_leaves_the_old_bundle_a
     assert not (stack.tmp_path / "assets.json").exists(), "the list is put back as it was: none"
 
 
+# --- the files stay the confirmed ones until the end ----------------------------------------
+
+
+def _shim(tmp_path: Path, program: str, first: str) -> str:
+    """A `PATH` on which `program` runs `first` before the real one."""
+    folder = tmp_path / "shim"
+    folder.mkdir()
+    real = shutil.which(program)
+    (folder / program).write_text(f'#!/bin/sh\n{first}\nexec {real} "$@"\n')
+    (folder / program).chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def test_files_changed_during_the_backup_change_nothing_and_a_later_run_is_free(stack, tmp_path):
+    make_addon(stack.addons)
+    assert stack.manage("migrate", "--noinput").returncode == 0
+    stack.waiting("to_install")
+    edit = f"echo '# more' >> {stack.addons}/widgetry/models.py"
+    done = stack.apply(PATH=_shim(tmp_path, "pg_dump", edit))
+    assert done.returncode != 0 and "widgetry changed after" in done.stderr
+    assert stack.state() == ("to_install", "")
+    assert not stack.has_table()
+    stack.waiting("to_install")  # confirmed again
+    done = stack.apply()
+    assert done.returncode == 0, done.stderr
+
+
+def test_files_changed_during_the_build_are_not_installed(stack):
+    make_addon(stack.addons)
+    assert stack.manage("migrate", "--noinput").returncode == 0
+    stack.waiting("to_install")
+    file = stack.addons / "widgetry" / "models.py"
+    edit = f"pathlib.Path({str(file)!r}).open('a').write('# more')"
+    python, flag, code, out = shlex.split(FAKE_BUILD)
+    build = shlex.join([python, flag, f"{code}; {edit}", out])
+    done = stack.apply(SHISO_BUNDLE_COMMAND=build)
+    assert done.returncode != 0 and "widgetry changed after" in done.stderr
+    assert stack.state()[0] == "failed"
+    assert not stack.has_table()
+    assert (stack.dist / "index.html").read_text() == "old bundle"
+
+
+def test_before_migrate_the_apply_step_says_to_run_it(stack):
+    make_addon(stack.addons)
+    assert stack.manage("migrate", "--noinput").returncode == 0
+    stack.sql("ALTER TABLE modules_module DROP COLUMN confirmed_files")
+    done = stack.apply()
+    assert done.returncode != 0
+    assert "scripts/migrate.sh" in done.stderr
+    assert "Cannot read which add-ons are installed" not in done.stderr
+
+
+def test_the_migration_of_the_confirmed_files_goes_back_and_forward(stack):
+    stack.installed()
+    for target in (("modules", "0004"), ()):
+        done = stack.manage("migrate", *target, "--noinput")
+        assert done.returncode == 0, done.stderr
+        assert stack.state() == ("installed", "")
+    assert stack.loads()
+
+
+def test_a_folder_beside_the_add_ons_does_not_run_while_shiso_asks_what_is_installed(stack):
+    make_addon(stack.addons)
+    folder = stack.addons / "psycopg_c"  # psycopg tries to import it, and it is not installed here
+    folder.mkdir()
+    (folder / "__init__.py").write_text(
+        "import pathlib\npathlib.Path(__file__).with_name('ran').write_text('')\n"
+        "raise ImportError\n"
+    )
+    done = stack.manage("check")
+    assert done.returncode == 0, done.stderr
+    assert not (folder / "ran").exists()
+
+
 # --- (c) Delete -----------------------------------------------------------------------------
 
 
@@ -388,6 +467,19 @@ def test_too_little_free_space_refuses_before_any_change(stack):
     done = stack.apply(SHISO_BACKUP_MIN_FREE_MB="999999999")
     assert done.returncode != 0 and "free" in done.stderr
     assert stack.state() == ("to_install", "") and not stack.has_table()
+
+
+def test_files_changed_after_the_confirmation_refuse_the_run_before_their_code_runs(stack):
+    make_addon(stack.addons)
+    assert stack.manage("migrate", "--noinput").returncode == 0
+    stack.waiting("to_install")
+    apps = stack.addons / "widgetry" / "apps.py"
+    apps.write_text(f"open({str(stack.tmp_path / 'ran')!r}, 'w')\n" + apps.read_text())
+    done = stack.apply()
+    assert done.returncode != 0 and "the files of widgetry changed" in done.stderr
+    assert not (stack.tmp_path / "ran").exists()
+    assert stack.state() == ("to_install", "")
+    assert not stack.dumps() and not stack.has_table()
 
 
 def test_the_runtime_role_is_refused(stack):

@@ -9,6 +9,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 ### Before you upgrade
 
 - SHISO has one more program to run: `manage.py run_background_worker`. Start it beside `manage.py run_worker`, with the same settings, when you start the new release. It gets no password that `run_worker` does not have, and opens up to `SHISO_WORKER_ACTIVITY_SLOTS` + 1 more database connections. Without it no server is scanned automatically, and with Monitoring the alert "Job not run in time" opens. What people start works either way. See [the programs of SHISO](docs/admin/processes.md).
+- Look at the manifest of every add-on in your add-on folders, installed or not: a data file outside the add-on's own folder now stops the start, with a message that names the add-on and the file. Move such a file into the add-on's folder and write its new path in the manifest, under `data`.
 - On a server where a site was removed from the web proxy before this release, only administrators can read the web proxy's log for 30 days from the first complete scan: SHISO did not keep whose site it was. After that other people read the lines written from then on; the older ones stay with administrators.
 
 ### Added

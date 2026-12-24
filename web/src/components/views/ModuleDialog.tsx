@@ -12,6 +12,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { text } from "./Fields";
+import { PermissionChips } from "./ModuleForm";
 import { notify } from "../Toasts";
 import { recordPath } from "../../api/model-path";
 
@@ -23,8 +24,8 @@ const WORDS: Record<string, { title: string; button: string }> = {
 const asList = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(String) : [];
 
-/** Install, Disable and Delete of a module: shows the plan, then records the wanted state.
- * Nothing is applied here; the change waits for the apply step. */
+/** Install, Disable and Delete of a module: shows the plan and what it asks for, then records the
+ * wanted state. Install holds only for the files whose requests are shown (`files_digest`). Nothing is applied here; the change waits for the apply step. */
 export default function ModuleDialog({
   verb,
   sentence,
@@ -45,6 +46,12 @@ export default function ModuleDialog({
   const [typed, setTyped] = useState("");
   const name = text(record.name);
   const deleting = verb === "delete_data";
+  const body =
+    verb === "install"
+      ? { files_digest: text(record.files_digest) }
+      : deleting
+        ? { name: typed }
+        : undefined;
   async function confirm() {
     if (!record.actions?.[verb]?.allowed || busy.current) return;
     busy.current = true;
@@ -54,7 +61,7 @@ export default function ModuleDialog({
         recordPath(config.endpoint, record.id, verb),
         "POST",
         startData.csrf_token,
-        deleting ? { name: typed } : undefined,
+        body,
       );
       queryClient.setQueryData(
         ["record", config.endpoint, String(record.id)],
@@ -69,6 +76,10 @@ export default function ModuleDialog({
       close();
     } catch (failure) {
       reportError(failure);
+      // the files may have changed: show what they ask for now
+      await queryClient.invalidateQueries({
+        queryKey: ["record", config.endpoint, String(record.id)],
+      });
     } finally {
       busy.current = false;
       setPending(false);
@@ -100,6 +111,14 @@ export default function ModuleDialog({
                 <li key={item}>{item}</li>
               ))}
             </ul>
+            <PermissionChips
+              value={record.security_changes}
+              node={{ label: "Needs your confirmation" }}
+            />
+            <p>
+              An add-on is code that runs inside SHISO and can do more than is
+              shown here. Install it only if you trust its author.
+            </p>
           </>
         )}
         {verb === "disable" && (

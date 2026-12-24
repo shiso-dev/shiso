@@ -17,6 +17,8 @@ from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 
+from base.modules.files import unchanged
+
 REQUIRED = ("name", "version", "summary", "author", "license", "depends", "contract")
 OPTIONAL = ("apps",)
 # Odoo's common manifest keys (decision 0160): accepted, ignored where SHISO has no use for them.
@@ -109,6 +111,9 @@ def _check_data(name: str, folder: Path, manifest: dict[str, Any]) -> None:
     if not isinstance(data, list) or not all(isinstance(d, str) for d in data):
         raise ModuleError(f"Module {name}: data must be a list of file names")
     for entry in data:
+        # a data file must be among the files the install is held to (`base.modules.files`)
+        if Path(entry).is_absolute() or {"..", "__pycache__"} & {*Path(entry).parts}:
+            raise ModuleError(f"Module {name}: data file {entry!r} must be inside its folder")
         if not (folder / entry).is_file():
             raise ModuleError(f"Module {name}: data file {entry!r} does not exist")
 
@@ -202,8 +207,12 @@ LOAD_STATES = {
 }
 
 
-def wanted_add_ons(database: dict[str, Any], mode: str) -> set[str] | None:
-    """The add-on names the database says to load; None means every add-on found.
+def wanted_add_ons(
+    database: dict[str, Any], mode: str, found: Sequence[Module] = ()
+) -> set[str] | None:
+    """The add-on names the database says to load; None means every add-on found. When the files
+    of one that waits for its install are not those that were confirmed, none that waits is loaded,
+    so no changed code runs; the apply step then says which.
 
     Settings run before the database is ready, so this reads with one plain connection:
     - no `modules_module` table yet (a fresh install, before `migrate`): no add-on, core only;
@@ -231,15 +240,26 @@ def wanted_add_ons(database: dict[str, Any], mode: str) -> set[str] | None:
             if row is None or row[0] is None:
                 return set()
             states = list(LOAD_STATES[mode])
-            found = connection.execute(
+            names = connection.execute(
                 "SELECT name FROM modules_module WHERE state = ANY(%s)", [states]
             ).fetchall()
+            waiting: dict[str, str] = {}
+            if mode == "pending":
+                query = "SELECT name, confirmed_files FROM modules_module WHERE state = %s"
+                waiting = dict(connection.execute(query, ["to_install"]).fetchall())
+    except psycopg.errors.UndefinedColumn as exc:
+        raise ModuleError(
+            f"The database {database['NAME']} is older than this SHISO. "
+            "Run scripts/migrate.sh first, then try again"
+        ) from exc
     except psycopg.Error as exc:
         raise ModuleError(
             "Cannot read which add-ons are installed, so SHISO will not start. "
             f"The database {database['NAME']} at {database['HOST']} said: {exc}"
         ) from exc
-    return {name for (name,) in found}
+    paths = {m.name: m.path for m in found}
+    held = all(n in paths and unchanged(paths[n], confirmed) for n, confirmed in waiting.items())
+    return {name for (name,) in names if held or name not in waiting}
 
 
 def base_only(found: list[Module]) -> list[Module]:

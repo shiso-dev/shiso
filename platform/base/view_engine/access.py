@@ -11,7 +11,8 @@ depends on a record's state stays a Python check on the model API; it runs after
 
 import ast
 import csv
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache, reduce
 from operator import or_
@@ -177,7 +178,8 @@ def refuse(where: str, message: str) -> ImproperlyConfigured:
     return ImproperlyConfigured(f"{where}: {message}")
 
 
-def read_rows(access: Access, module: Any, rel: str, seen: set[tuple[str, str]]) -> None:
+def csv_rows(module: Any, rel: str) -> Iterator[tuple[str, dict[str, str]]]:
+    """Each row of an access file as written, with its place; nothing is looked up."""
     label = f"{module.name}/{rel}"
     if rel.rsplit("/", 1)[-1] != ACCESS_FILE:
         raise refuse(f"{label}:1", f"only {ACCESS_FILE} is read as a CSV data file")
@@ -196,7 +198,27 @@ def read_rows(access: Access, module: Any, rel: str, seen: set[tuple[str, str]])
             where = f"{label}:{reader.line_num}"
             if len(values) != len(header):
                 raise refuse(where, f"expected {len(header)} values, found {len(values)}")
-            add_row(access, module, where, dict(zip(header, values, strict=True)), seen)
+            yield where, dict(zip(header, values, strict=True))
+
+
+def read_rows(access: Access, module: Any, rel: str, seen: set[tuple[str, str]]) -> None:
+    for where, row in csv_rows(module, rel):
+        add_row(access, module, where, row, seen)
+
+
+def models_named(module: Any) -> tuple[Counter[str], Counter[str]]:
+    """How many access rows and record rules the module has for each model, by the external ID
+    they are written with: a module that is not loaded has models nobody can look up."""
+    rows: Counter[str] = Counter()
+    rules: Counter[str] = Counter()
+    for rel in module.manifest.get("data", ()):
+        if rel.endswith(".csv"):
+            rows.update(row["model_id:id"].strip() for _, row in csv_rows(module, rel))
+    for rel, path in xml_views.data_files(module):
+        for el in xml_views.records(xml_views.parsed(module, rel, path)):
+            if el.tag == "record" and el.get("model") == RULE_MODEL:
+                rules[rule_fields(el)["model_id"].get("ref", "")] += 1
+    return rows, rules
 
 
 def add_row(

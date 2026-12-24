@@ -2,19 +2,27 @@
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
+from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.modules.models import Module
-from base.modules.plan import delete_plan, install_plan
+from base.modules.plan import asked, delete_plan, files_digest
 
 S = Module.State
 
 
-def request_install(actor: AbstractBaseUser, row: Module) -> None:
-    names, _ = install_plan(row)
-    Module.objects.filter(name__in=names, state__in=(S.AVAILABLE, S.FAILED)).update(
-        state=S.TO_INSTALL
-    )
-    audit.record(actor, "module.install_requested", row, detail={"modules": ", ".join(names)})
+CHANGED = "The files changed after this page was opened. Look at what is asked for, then install."
+
+
+def request_install(actor: AbstractBaseUser, row: Module, shown: str) -> None:
+    """`shown` is the digest of the files whose requests the administrator saw."""
+    plan = asked(row)
+    if not shown or files_digest(plan) != shown:
+        raise Conflict(CHANGED)
+    for name, disk in plan.items():
+        Module.objects.filter(name=name, state__in=(S.AVAILABLE, S.FAILED, S.TO_INSTALL)).update(
+            state=S.TO_INSTALL, confirmed_files=disk.digest
+        )
+    audit.record(actor, "module.install_requested", row, detail={"modules": ", ".join(plan)})
 
 
 def request_leave(actor: AbstractBaseUser, row: Module, *, delete_data: bool) -> None:

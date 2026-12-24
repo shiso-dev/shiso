@@ -2292,6 +2292,7 @@
   block-size: 2.5rem;
 }
 .chipGroups {
+  margin-block-end: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

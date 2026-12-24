@@ -9,7 +9,7 @@ A copyable add-on is in [`template/`](template/). It is not on any addons path. 
 A module is a folder with a `__manifest__.py`, as in Odoo. The loader (`platform/shiso/modules.py`) reads every manifest at start, before Django loads any app. A manifest is read with `ast.literal_eval` and never run, so it must be a plain dict of literals. A problem stops start with a message that names the module.
 
 - **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`. They are always installed (decision 0158).
-- **Add-ons** are folders in `SHISO_ADDONS_PATH`, a list of folders separated by your OS path separator (`;` on Windows, `:` elsewhere). Empty by default. Every SHISO process needs the same value, and so do the scripts below. The loader reads `*/__manifest__.py` in each folder and puts the folder on `sys.path`.
+- **Add-ons** are folders in `SHISO_ADDONS_PATH`, a list of folders separated by your OS path separator (`;` on Windows, `:` elsewhere). Empty by default. Every SHISO process needs the same value, and so do the scripts below. The loader reads `*/__manifest__.py` in each folder and puts the folder on `sys.path`. Give these folders an owner of their own and let SHISO's processes only read them: whoever can write there can change an add-on that is already installed.
 - **Installing.** As in Odoo, being on the path is not enough: an add-on loads only when its row says it is installed. Put it on the path, then:
   1. Run `scripts/migrate.sh`. It gives every module it finds a row; a new add-on is "Available", and nothing of it is loaded yet. (Odoo: Update Apps List.)
   2. Open Settings, Modules (administrators), open your add-on and press Install. That records "To install", also for the add-ons yours depends on.
@@ -65,7 +65,7 @@ Required keys (missing one stops start): `name`, `version`, `summary`, `author`,
 | `contract` | Must be `1`. |
 | `depends` | A list of module names. |
 | `apps` | Optional. Folder names of the Django apps, for a module with several. Without it the module folder is the one app. |
-| `data` | XML and CSV files, in the order they load. Each file must exist. Order inside the list matters (section 5). |
+| `data` | XML and CSV files, in the order they load. Each file must exist and lie inside the module's folder, not in `__pycache__`. Order inside the list matters (section 5). |
 | `assets` | Browser files, in Odoo's shape (section 10). |
 
 There is no `permissions` key: permissions are declared in an XML file listed in `data` (section 7).
@@ -391,8 +391,23 @@ Settings, Modules (administrators only) lists every module found, core and add-o
 - **List and form:** name, summary, version, author, licence, origin (core or add-on), state and `depends`. Install, Disable and Delete record the wanted state and show the plan (the modules to install, the modules that depend on yours, the tables a Delete would drop); core modules offer neither Disable nor Delete. `scripts/apply_modules.sh` applies the change (section 1).
 - **Description page.** `static/description/index.html` is shown in a sandboxed frame: no script runs, and the page may load only images (`.png .jpg .jpeg .gif .webp .svg`) and style sheets (`.css`) from its own `static/description/` folder. Write plain HTML and CSS.
 - **"Changes to other modules"**, one line each: fields and methods you add to another module's model (`extensions.py`), views and menus you inherit or change, controllers you extend, access rows, record rules and permissions you add, and browser changes (a widget you register in any registry, the target of each `patch()`). The browser lines come from `web/dist/browser-changes.json`, written by the web build; without a build one line says they are known after the next build.
-- **"Needs your confirmation"**, the same lines flagged as security: an access row or record rule on another module's model, a permission you add, a `groups` change on another module's menu, an override of a method on an `accounts` model (user, grant, role), an extension of the sign-in controller, and a `patch()` of `signIn` or `SessionClock`.
-- Both lists are read from the loaded module. "Needs your confirmation" is not shown on an installed one.
+- **"Needs your confirmation"**, the same lines flagged as security: an access row or record rule on another module's model, a permission you add, a `groups` change on another module's menu, any class with `_inherit` on an `accounts` model (user, grant, role), an extension of a sign-in controller (`SignIn`, `Accounts`), a route under `accounts/`, `setup/` or `invite/`, a route SHISO or another module answers already, and a `patch()` of `signIn` or `SessionClock`. A route that only may cover such a page (a pattern) reads "may take over". Two more kinds are looked for in every Python file outside `tests/`:
+  - **What signs a person in:** `login` and `alogin` of `django.contrib.auth`, its `LoginView`, the session key of the signed-in person, the signal `user_logged_in`, the sign-in of allauth, and `settings.MIDDLEWARE` and `settings.AUTHENTICATION_BACKENDS`. The line reads "may change sign-in". A page of your own that signs a person in goes past the two-step code, unless you ask for it yourself.
+  - **What changes SHISO while it runs:** something set on a class, function, list or setting you import from SHISO, another module or a library, as `User.has_perm = mine`, `setattr(User, ...)`, `User.add_to_class(...)` or `settings.X = ...`. The line reads "changes SHISO while it runs". A signal receiver with `sender=User` (or another `accounts` model) reads "runs its own code when Users change". Use the ways of sections 4, 5 and 9 instead: they survive an upgrade.
+- **The list is help, not a wall.** An installed add-on is code that runs inside SHISO, with all that SHISO may do. SHISO reads the files; it does not run them and does not lock anything up. These things give no line:
+  - what is found or set in a roundabout way: something of SHISO under another name (`P = SignIn`, then `P.login.func = mine`), `setattr` on a name that got its value in a loop or from a function, a module or a name looked up from a text (`import_module`, `getattr`), code made at run time;
+  - what a library does that the add-on brings or calls, and compiled files;
+  - a migration or a data file that writes people, roles or grants, and a signal receiver without a `sender`;
+  - what the add-on's own pages, jobs and methods do with the records they reach.
+
+  So the question at Install says it too: install an add-on only if you trust its author.
+- **Write it plainly.** Where a controller or an extension cannot be followed, the list says "may change sign-in", or "may change how records work: SHISO cannot tell which". To keep these lines away:
+  - build a class directly on the class you import, and name the model straight in it: `_inherit = "tenancy.Client"`, once;
+  - use `route` directly, as `@route("...")` or `x = route("...", view=...)`, not through another name, a list or `partial`;
+  - write an address as plain text that does not begin with a parameter.
+- Both lists are read from the add-on's files before it is installed, without running its code, and shown again when an administrator presses Install. What a module it needs asks for stands there too, with "(from that module)", when that one is installed with it. "Needs your confirmation" is not shown on an installed module.
+- An add-on that brings browser files shows one line there, "may change the browser code", until the web build has read them.
+- Files that cannot be read stop the install, with the reason beside the button. When a file of the add-on changes between the confirmation and the apply step, SHISO asks again.
 - A module that changes nothing in another module shows an empty list. The template, for example, shows its field, view and permission.
 
 ## 12. Tests and checks

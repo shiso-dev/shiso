@@ -22,7 +22,7 @@ from django.db.migrations.executor import MigrationExecutor
 from base.accounts.models import ExternalId
 from base.audit import services as audit
 from base.audit.models import AuditEvent
-from base.modules import backup
+from base.modules import backup, files
 from base.modules.backup import ApplyRefused
 from base.modules.bundle import Bundle
 from base.modules.models import Module
@@ -40,6 +40,8 @@ class Wanted:
     install: list[str] = field(default_factory=list)  # dependencies first
     disable: list[str] = field(default_factory=list)
     delete: list[str] = field(default_factory=list)  # dependants first
+    # what was confirmed of each install, as this run found it: a later yes is for a later run
+    confirmed: dict[str, str] = field(default_factory=dict)
 
     @property
     def leaving(self) -> list[str]:
@@ -60,6 +62,7 @@ def wanted_now() -> Wanted:
         row = rows[name]
         if row.state == S.TO_INSTALL:
             wanted.install.append(name)
+            wanted.confirmed[name] = row.confirmed_files
         elif row.delete_data:
             wanted.delete.insert(0, name)
         else:
@@ -67,10 +70,34 @@ def wanted_now() -> Wanted:
     return wanted
 
 
+def check_files(wanted: Wanted, stop: type[Exception], before: str = "") -> None:
+    """Are the files still those an administrator said Install to?"""
+    paths = {m.name: m.path for m in settings.SHISO_FOUND_MODULES}
+    again = "Open Modules, look at what is asked for and install again"
+    if early := [name for name in wanted.install if not wanted.confirmed.get(name)]:
+        raise stop(
+            f"{before}{', '.join(early)} was asked for before SHISO showed what an add-on asks "
+            f"for. {again}"
+        )
+    if changed := [
+        name
+        for name in wanted.install
+        if name not in paths or not files.unchanged(paths[name], wanted.confirmed[name])
+    ]:
+        raise stop(
+            f"{before}the files of {', '.join(changed)} changed after the install was confirmed. "
+            f"{again}"
+        )
+
+
+NOTHING_DONE = "Not applied, nothing was changed: "
+
+
 def check_dependencies(wanted: Wanted) -> None:
     """The checks the buttons made, made again; a refusal changes nothing."""
     loaded = {m.name for m in settings.SHISO_MODULES}
     rows = {r.name: r for r in Module.objects.all()}
+    check_files(wanted, ApplyRefused, NOTHING_DONE)
     problems: list[str] = []
     for name in wanted.install:
         if name not in loaded:
@@ -91,7 +118,7 @@ def check_dependencies(wanted: Wanted) -> None:
             and other.name not in wanted.leaving
         ]
     if problems:
-        raise ApplyRefused("Not applied, nothing was changed: " + "; ".join(problems))
+        raise ApplyRefused(NOTHING_DONE + "; ".join(problems))
 
 
 def _labels(module: Any) -> list[str]:
@@ -188,6 +215,7 @@ def do_changes(wanted: Wanted, bundle: Bundle) -> None:
         _step("migrate to zero", name, partial(migrate_to_zero, name))
         _step("mark", name, partial(disable, name))
     _step("build assets for", "the bundle", lambda: build_bundle(wanted, bundle))
+    check_files(wanted, ApplyFailed)  # migrations, data and browser files were read since
     mark_done(wanted.all)
     health_check(wanted, bundle)
 
@@ -238,6 +266,11 @@ def apply_modules(write: Any = print) -> bool:
         check_dependencies(wanted)
         dump = backup.take_backup()
         write(f"Backup: {dump}")
+        try:
+            check_files(wanted, ApplyRefused, NOTHING_DONE)  # the backup may have taken long
+        except ApplyRefused:
+            backup.finish_run()  # nothing to restore, so the next run is free
+            raise
         bundle = Bundle(
             settings.SHISO_WEB_DIST,
             settings.SHISO_BUNDLE_COMMAND,

@@ -10,8 +10,16 @@ def sync_after_migrate(using: str = "default", **kwargs: Any) -> None:
     from django.db import connections
 
     from base.modules import sync
+    from base.modules.models import Module
 
-    if "modules_module" in connections[using].introspection.table_names():
+    connection = connections[using]
+    table = Module._meta.db_table
+    if table not in connection.introspection.table_names():
+        return
+    with connection.cursor() as cursor:
+        there = {c.name for c in connection.introspection.get_table_description(cursor, table)}
+    # after a step back a column may be gone; the way forward ends here again
+    if there >= {field.column for field in Module._meta.local_concrete_fields}:
         sync.sync_modules(
             settings.SHISO_FOUND_MODULES,
             settings.BASE_DIR,

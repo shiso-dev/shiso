@@ -3,12 +3,14 @@
 Pure reads: the buttons record the wanted state (`services.py`); nothing here changes a row.
 """
 
+import hashlib
 from typing import Any, cast
 
 from django.apps import apps
 from django.conf import settings
 from django.db.models import Model
 
+from base.modules import changes
 from base.modules.models import Module
 
 S = Module.State
@@ -52,12 +54,50 @@ def install_plan(row: Module) -> tuple[list[str], list[str]]:
     return order, sorted(set(missing))
 
 
+def asked(row: Module) -> dict[str, changes.OnDisk]:
+    """What each module of the install plan does, from its files as they are now. After one that
+    cannot be read, the ones that follow only repeat its reason. Kept on the row, which lives as
+    long as one request: its buttons, its list and Install read the files once."""
+    if (kept := vars(row).get("_asked")) is not None:
+        return cast(dict[str, changes.OnDisk], kept)
+    found: dict[str, changes.OnDisk] = {}
+    error = ""
+    for name in install_plan(row)[0]:
+        found[name] = changes.OnDisk(error=error) if error else changes.on_disk(name)
+        error = found[name].error
+    vars(row)["_asked"] = found
+    return found
+
+
+def files_digest(asked: dict[str, changes.OnDisk]) -> str:
+    """One value for the files of the whole plan; the form carries it from its reader to Install."""
+    if any(disk.error for disk in asked.values()):
+        return ""
+    return hashlib.sha256(repr([(n, d.digest) for n, d in asked.items()]).encode()).hexdigest()
+
+
+def confirmed(row: Module) -> bool:
+    """Are the files still those an administrator said Install to?"""
+    return bool(row.confirmed_files) and asked(row)[row.name].digest == row.confirmed_files
+
+
 def offered(row: Module, verb: str) -> bool:
     if verb == "install":
-        return row.is_found and row.state in (S.AVAILABLE, S.FAILED)
+        waits = row.state == S.TO_INSTALL and not confirmed(row)  # changed since: ask again
+        return row.is_found and (row.state in (S.AVAILABLE, S.FAILED) or waits)
     if verb == "cancel_change":
         return row.state in (S.TO_INSTALL, S.TO_UNINSTALL)
     return row.state == S.INSTALLED and not row.is_core
+
+
+def _install_refusal(row: Module) -> str | None:
+    _, missing = install_plan(row)
+    if missing:
+        return f"Cannot install {row.name}: it needs {_names(missing)}, which cannot be had."
+    for name, disk in asked(row).items():
+        if disk.error:
+            return f"Cannot read the files of {name}: {disk.error}."
+    return None
 
 
 def refusal(row: Module, verb: str) -> str | None:
@@ -65,11 +105,11 @@ def refusal(row: Module, verb: str) -> str | None:
     leaving = verb in ("disable", "delete_data")
     if leaving and row.is_core:
         return f"Core modules cannot be {'disabled' if verb == 'disable' else 'deleted'}."
-    if row.state in (S.TO_INSTALL, S.TO_UNINSTALL) and verb != "cancel_change":
-        return WAITING
     if verb == "cancel_change":
         return None if offered(row, verb) else "There is no waiting change to cancel."
     if not offered(row, verb):
+        if row.state in (S.TO_INSTALL, S.TO_UNINSTALL):
+            return WAITING
         if verb == "install":
             return "Its folder is not found." if not row.is_found else "It is already installed."
         return "Only an installed module can be changed this way."
@@ -78,10 +118,7 @@ def refusal(row: Module, verb: str) -> str | None:
             word = "disable" if verb == "disable" else "delete"
             return f"Cannot {word} {row.name}: these modules depend on it: {_names(found)}."
         return None
-    _, missing = install_plan(row)
-    if missing:
-        return f"Cannot install {row.name}: it needs {_names(missing)}, which cannot be had."
-    return None
+    return _install_refusal(row)
 
 
 def offered_actions(row: Module) -> dict[str, str | None]:

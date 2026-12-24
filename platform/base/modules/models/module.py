@@ -38,6 +38,9 @@ class Module(models.Model):
     state = models.CharField(max_length=20, choices=State.choices, default=State.INSTALLED)
     # With `to_uninstall`: Delete, not Disable, so the module's tables go too.
     delete_data = models.BooleanField(default=False)
+    # With `to_install`: the digest of the files whose requests an administrator confirmed
+    # (`files.py`). The apply step does not load the module when they have changed since.
+    confirmed_files = models.CharField(max_length=64, blank=True)
     # Why the last apply of this module failed (the database was restored); empty otherwise.
     failure = models.TextField(blank=True)
     is_core = models.BooleanField(default=False)

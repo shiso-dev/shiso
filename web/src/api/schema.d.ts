@@ -2969,6 +2969,7 @@ export interface components {
             readonly controllers: components["schemas"]["NamedLabel"][];
             readonly changes: components["schemas"]["ChangeRow"][];
             readonly security_changes: components["schemas"]["SecurityRow"][];
+            readonly files_digest: string;
             readonly install_plan: string[];
             readonly dependants: string[];
             readonly delete_plan: components["schemas"]["TableCount"][];
