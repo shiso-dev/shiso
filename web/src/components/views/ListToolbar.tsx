@@ -54,9 +54,16 @@ export function ListToolbar({
 }: Props) {
   const { startData } = useServices();
   const host = useRecordFrameHost("bar");
-  const [open, setOpen] = useState(false);
+  const [asked, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [search, setSearch] = useState(params.get("search") ?? "");
+  // A list without filters, groupings or favourites (Attention) has a panel only for a typed term.
+  const options =
+    filters.length > 0 ||
+    groups.length > 0 ||
+    Boolean(node?.filter_options?.length) ||
+    Boolean(model && node && applySaved);
+  const open = asked && (options || Boolean(search));
   const input = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
@@ -228,6 +235,8 @@ export function ListToolbar({
           />
           <Button
             className={styles.iconButton}
+            // hidden, not left out: the DialogTrigger needs its button
+            style={options ? undefined : { visibility: "hidden" }}
             aria-label="Search options"
             aria-controls={open ? "list-search-panel" : undefined}
             onPress={() => setTyping(false)}

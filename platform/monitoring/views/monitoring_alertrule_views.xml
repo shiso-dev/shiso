@@ -26,13 +26,13 @@
         <group name="rule" string="Rule">
           <field name="label" readonly="1" string="Rule"/>
           <field name="event_type" readonly="1" string="Key"/>
-          <field name="metric" readonly="1" string="Reads"/>
+          <field name="metric_label" readonly="1" string="Reads" invisible="[('metric_label', '=', '')]"/>
         </group>
         <group name="limits" string="When it opens">
           <field name="comparator_label" readonly="1" string="When the value is"/>
-          <field name="threshold" string="Threshold" help="A measurement beyond this value counts as failed."/>
-          <field name="unit" readonly="1" string="Unit" invisible="[('unit', '=', '')]"/>
-          <field name="default_threshold" readonly="1" string="Shipped threshold"/>
+          <field name="threshold" string="Threshold" display_field="threshold_text" help="A measurement beyond this value counts as failed."/>
+          <field name="default_threshold" readonly="1" string="Shipped threshold"
+                 display_field="default_threshold_text"/>
           <field name="severity" string="Severity" widget="status"/>
           <field name="default_severity" readonly="1" string="Shipped severity" widget="status"/>
         </group>

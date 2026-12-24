@@ -10077,9 +10077,17 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "metric_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "threshold": {
                         "type": "number",
                         "format": "double"
+                    },
+                    "threshold_text": {
+                        "type": "string",
+                        "readOnly": true
                     },
                     "unit": {
                         "type": "string",
@@ -10092,6 +10100,10 @@
                     "default_threshold": {
                         "type": "number",
                         "format": "double",
+                        "readOnly": true
+                    },
+                    "default_threshold_text": {
+                        "type": "string",
                         "readOnly": true
                     },
                     "severity": {
@@ -10166,6 +10178,7 @@
                     "comparator_label",
                     "default_severity",
                     "default_threshold",
+                    "default_threshold_text",
                     "event_type",
                     "failed_samples",
                     "good_samples",
@@ -10173,7 +10186,9 @@
                     "id",
                     "label",
                     "metric",
+                    "metric_label",
                     "opens_when",
+                    "threshold_text",
                     "unit"
                 ]
             },
@@ -10578,6 +10593,14 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "target_type_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "target": {
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "outcome": {
                         "allOf": [
                             {
@@ -10607,8 +10630,10 @@
                     "occurred_at",
                     "outcome",
                     "policy_revision",
+                    "target",
                     "target_id",
-                    "target_type"
+                    "target_type",
+                    "target_type_label"
                 ]
             },
             "AuditEventList": {
@@ -10640,6 +10665,14 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "target_type_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "target": {
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "outcome": {
                         "allOf": [
                             {
@@ -10655,8 +10688,10 @@
                     "id",
                     "occurred_at",
                     "outcome",
+                    "target",
                     "target_id",
-                    "target_type"
+                    "target_type",
+                    "target_type_label"
                 ]
             },
             "CandidateListResponse": {

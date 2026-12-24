@@ -4,7 +4,7 @@
     <field name="name">mail_servers.list</field>
     <field name="model">mail_server.MailServer</field>
     <field name="arch" type="xml">
-      <list name="mail_servers.list" string="Outgoing mail servers" create_label="New mail server">
+      <list name="mail_servers.list" string="Outgoing mail" items="mail servers" create_label="New mail server">
         <field name="name" string="Name" ordering="name" weight="2"/>
         <field name="host" string="Host" weight="2"/>
         <field name="security" string="Security"/>
@@ -72,7 +72,7 @@
   </record>
 
   <record id="mail_server_mailserver_action" model="ir.actions.act_window">
-    <field name="name">Outgoing mail servers</field>
+    <field name="name">Outgoing mail</field>
     <field name="res_model">mail_server.MailServer</field>
     <field name="path">/mail-servers</field>
     <field name="view_mode">list,form</field>

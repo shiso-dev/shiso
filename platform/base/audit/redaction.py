@@ -69,8 +69,8 @@ _PASSWORD_PAIR = re.compile(
 def scrub_error_text(text: str) -> str:
     """Remove secrets from an exception message, traceback or URL before it is stored or shown
     (decision 0132): configured secrets, API tokens, Authorization/Bearer values, DSN passwords
-    and password-like key=value pairs."""
-    text = scrub_secrets(text)
+    and password-like key=value pairs. PostgreSQL stores no NUL, so one is replaced."""
+    text = scrub_secrets(text.replace("\0", "\N{REPLACEMENT CHARACTER}"))
     text = _API_TOKEN.sub("shiso_***", text)
     text = _AUTHORIZATION.sub(r"\1***", text)
     text = _BEARER.sub(r"\1***", text)

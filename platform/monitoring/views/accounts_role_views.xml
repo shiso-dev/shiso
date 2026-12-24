@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The role list gets the column of the permission monitoring declares. -->
+  <record id="accounts_role_view_list_inherit_monitoring" model="ir.ui.view">
+    <field name="name">roles.list.monitoring</field>
+    <field name="model">accounts.Role</field>
+    <field name="inherit_id" ref="base.accounts_role_view_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='adopt_inventory_label']" position="after">
+        <field name="receive_alerts_label" string="Receive alerts"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

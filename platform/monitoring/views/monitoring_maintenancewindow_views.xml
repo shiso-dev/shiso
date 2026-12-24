@@ -7,8 +7,10 @@
     <field name="arch" type="xml">
       <list name="maintenance_windows.list" string="Maintenance windows" create_label="New window">
         <field name="reason" string="Reason" weight="3"/>
-        <field name="environment_name" string="Environment"/>
-        <field name="project_name" string="Project"/>
+        <field name="environment_name" string="Environment" widget="reference" route="/environments"
+               reference_id="environment"/>
+        <field name="project_name" string="Project" widget="reference" route="/projects"
+               reference_id="project"/>
         <field name="starts_at" string="Starts" widget="time" ordering="starts_at"/>
         <field name="ends_at" string="Ends" widget="time" ordering="ends_at"/>
       </list>

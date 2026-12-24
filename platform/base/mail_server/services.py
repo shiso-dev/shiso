@@ -11,8 +11,10 @@ then send it twice, never lose it."""
 
 import functools
 import ipaddress
+import logging
 import smtplib
 import socket
+import ssl
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,6 +24,8 @@ from django.core.mail.backends.smtp import EmailBackend
 from base.deadline import Tether, run_within
 from base.mail_server.models import MailServer
 
+logger = logging.getLogger(__name__)
+
 MAX_TIMEOUT = 30  # seconds: the longest a server may be told to wait
 TOTAL_FACTOR = 3  # a whole attempt may take this many timeouts (owner, 23 December)
 MAX_TOTAL = 50  # seconds: under the shortest retry step (a minute) and gunicorn's --timeout
@@ -30,6 +34,21 @@ MAX_REPLY = 64 * 1024  # bytes of one SMTP reply; a greeting that goes on is cut
 NO_SERVER = "No outgoing mail server is set up."
 MAY_HAVE_ARRIVED = "The server took the message but did not confirm it: it may have been delivered."
 END_OF_DATA = b"\r\n.\r\n"
+
+# What a person reads when a send fails; the raw error goes to the server log only.
+TIMED_OUT = "Timed out."
+SIGN_IN_REFUSED = "The server refused the sign-in{}. Check the user and the password."
+# The first match wins: the narrow classes stand before `OSError`, which they all are.
+SENTENCES: tuple[tuple[type[Exception], str], ...] = (
+    (ssl.SSLCertVerificationError, "The server's certificate could not be verified."),
+    (ssl.SSLError, "The secure connection failed. Check Security and the port."),
+    (socket.gaierror, "The host name was not found."),
+    (ConnectionRefusedError, "The server refused the connection. Check the host and the port."),
+    (smtplib.SMTPServerDisconnected, "The server closed the connection."),
+    (smtplib.SMTPNotSupportedError, "The server does not offer this security or sign-in."),
+)
+UNREACHABLE = "The server could not be reached."
+NOT_SENT = "The mail could not be sent. The server log has the details."
 
 
 @dataclass(frozen=True)
@@ -137,22 +156,52 @@ def total_seconds(timeout: int) -> int:
     return min(timeout * TOTAL_FACTOR, MAX_TOTAL)
 
 
-def _failure(exc: Exception, handed_over: bool, password: str) -> str:
+def _answer(exc: Exception) -> tuple[Any, str]:
+    """The code and words of a server's refusal; ("", "") when the error is not one."""
+    refused = list(getattr(exc, "recipients", {}).values())
+    code, words = refused[0] if refused else (getattr(exc, "smtp_code", ""), None)
+    words = getattr(exc, "smtp_error", "") if words is None else words
+    return code, words.decode(errors="replace") if isinstance(words, bytes) else str(words)
+
+
+def _scrub(text: str, secrets: tuple[str, ...]) -> str:
+    for secret in filter(None, secrets):
+        text = text.replace(secret, "***")
+    return text[:MAX_ERROR]
+
+
+def _sentence(exc: Exception, password: str, private: tuple[str, ...]) -> str:
+    code, words = _answer(exc)
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return SIGN_IN_REFUSED.format(f" ({code})")
+    if code:
+        # With a password the server's own words could echo the sign-in, encoded: code only.
+        said = "" if password else _scrub(words, private)
+        return f"The server answered {code}: {said}" if said else f"The server answered {code}."
+    if password and type(exc) is smtplib.SMTPException:  # smtplib gave up signing in
+        return SIGN_IN_REFUSED.format("")
+    found = next((text for kind, text in SENTENCES if isinstance(exc, kind)), "")
+    if found or isinstance(exc, smtplib.SMTPException):
+        return found or NOT_SENT
+    return UNREACHABLE if isinstance(exc, OSError) else NOT_SENT
+
+
+def _failure(
+    exc: Exception, handed_over: bool, password: str, private: tuple[str, ...] = ()
+) -> str:
+    """The sentence for a failed send. `private`: the address and user name, kept out of it and
+    out of the log."""
     # smtplib reports an answer that timed out as a disconnect raised from the TimeoutError
     timed_out = isinstance(exc, TimeoutError) or isinstance(exc.__context__, TimeoutError)
+    secrets = (password, *private)
+    # A server may echo the sign-in in any encoding, so its words are not logged with a password.
+    # Nor is the character that could not be encoded: it can be one of the password.
+    echoes = password and isinstance(exc, (smtplib.SMTPException, UnicodeError))
+    raw = str(_answer(exc)[0]) if echoes else _scrub(str(exc), secrets)
+    logger.warning("Mail could not be sent: %s %s", type(exc).__name__, raw)
     if handed_over and (timed_out or isinstance(exc, smtplib.SMTPServerDisconnected)):
         return MAY_HAVE_ARRIVED
-    if timed_out:
-        return "Timed out."
-    if password and isinstance(exc, smtplib.SMTPResponseException | smtplib.SMTPRecipientsRefused):
-        # the server's own words could echo the sign-in, encoded: only its code is kept
-        refused = getattr(exc, "recipients", {}).values()
-        code = next((code for code, _ in refused), None) or getattr(exc, "smtp_code", "")
-        return f"{type(exc).__name__}: the server answered {code}."
-    if password and type(exc) is smtplib.SMTPException:  # signing in; may quote the server too
-        return "SMTPException: the sign-in failed."
-    text = f"{type(exc).__name__}: {exc}"
-    return (text.replace(password, "***") if password else text)[:MAX_ERROR]
+    return TIMED_OUT if timed_out else _sentence(exc, password, private)
 
 
 def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
@@ -177,7 +226,8 @@ def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
         run_within(total_seconds(timeout), tether, message.send)
     except Exception as exc:  # a mail server's refusal can be any smtplib or socket error
         if not backend.accepted:
-            return Sent(ok=False, error=_failure(exc, tether.handed_over, password))
+            private = (address, server.user, server.from_address)
+            return Sent(ok=False, error=_failure(exc, tether.handed_over, password, private))
     return Sent(ok=True)
 
 

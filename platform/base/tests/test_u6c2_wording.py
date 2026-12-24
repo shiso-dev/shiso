@@ -50,9 +50,10 @@ def test_the_role_form_declares_the_shown_permissions_grouped_from_the_map():
         ]
 
 
-def test_the_roles_list_stays_short():
-    columns = [n for n in walk(ROLES.list) if isinstance(n, Field)]
-    assert 2 <= len(columns) <= 4
+def test_the_roles_list_shows_the_name_and_every_permission():
+    columns = {n.key for n in walk(ROLES.list) if isinstance(n, Field)}
+    shown = {f"{c}_label" for group in level_sets.SHOWN_GROUPS.values() for c in group}
+    assert columns == {"name"} | shown
 
 
 def test_the_person_form_has_a_permissions_section():

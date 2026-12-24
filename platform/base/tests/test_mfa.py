@@ -253,7 +253,7 @@ def test_replay_protection_uses_a_cache_shared_by_all_workers(settings):
 
 
 def test_mfa_enrolment_use_and_failure_are_audited(admin, django_capture_on_commit_callbacks):
-    with django_capture_on_commit_callbacks(execute=True):  # allauth signals "added" on commit
+    with django_capture_on_commit_callbacks(execute=True):  # the recovery codes' row
         secret = enrol(login(admin))
     sign_in_with_code(admin, code_at(secret, 1), steps=1)
     sign_in_with_code(admin, "000000", steps=2)
@@ -278,6 +278,17 @@ def test_each_added_method_has_one_audit_row(admin, django_capture_on_commit_cal
     with django_capture_on_commit_callbacks(execute=True):
         enrol(login(admin))
     assert added(admin) == ["recovery_codes", "totp"]
+
+
+def test_new_recovery_codes_are_a_reset_not_an_added_method(
+    admin, django_capture_on_commit_callbacks
+):
+    client = login(admin)
+    with django_capture_on_commit_callbacks(execute=True):
+        enrol(client)
+        assert client.post("/accounts/2fa/recovery-codes/generate/").status_code == 302
+    assert added(admin) == ["recovery_codes", "totp"]
+    assert AuditEvent.objects.filter(actor=admin, action="mfa.reset").count() == 1
 
 
 def test_two_step_is_not_added_when_its_audit_row_cannot_be_written(admin, monkeypatch):

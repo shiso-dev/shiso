@@ -47,6 +47,18 @@ def _lists(node: Any) -> Any:
         yield from _lists(child)
 
 
+ROLE_COLUMNS = (
+    ("view_inventory_label", "View projects"),
+    ("approve_prod_change_label", "Approve production"),
+    ("view_logs_label", "View logs"),
+    ("add_servers_label", "Add servers"),
+    ("discover_hosts_label", "Run scans"),
+    ("adopt_inventory_label", "Adopt databases"),
+    ("receive_alerts_label", "Receive alerts"),
+    ("mail_clear_history_label", "Clear history"),
+)
+
+
 def test_the_views_equal_the_snapshot_after_the_rename_map():
     old = json.loads(VIEWS_FILE.read_text(encoding="utf-8"))
     expected, used = renamed(old, RENAMES)
@@ -81,6 +93,16 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Be told when an environment or server in scope has an incident.",
             )
             children.insert(keys.index("view_logs") + 1, alerts)
+    expected["accounts.User"]["list"]["items"] = "people"  # the list names its records
+    # The Roles list has a column for every permission a built feature reads.
+    for children in _lists(expected["accounts.Role"]):
+        by_field = {c.get("field"): c for c in children if isinstance(c, dict)}
+        if "add_servers_label" in by_field:
+            children[1:] = [
+                by_field.get(field)
+                or {**by_field["add_servers_label"], "field": field, "key": field, "label": label}
+                for field, label in ROLE_COLUMNS
+            ]
     # `mail_clear_history` is new with the chatter; it comes last under Administration.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]
@@ -94,7 +116,6 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "A server needs the level All.",
             )
             children.insert(keys.index("add_servers") + 1, clear)
-    expected["accounts.User"]["list"]["items"] = "people"  # the word of the empty list
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

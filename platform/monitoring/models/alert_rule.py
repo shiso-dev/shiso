@@ -53,7 +53,19 @@ class AlertRule(models.Model):
     @property
     def opens_when(self) -> str:
         """In words, such as "above 85 %"."""
-        return f"{self.get_comparator_display()} {self.threshold:g} {self.unit}".rstrip()
+        return f"{self.get_comparator_display()} {self.threshold_text}"
+
+    def _with_unit(self, value: float) -> str:
+        return f"{value:g} {self.unit}".rstrip()
+
+    @property
+    def threshold_text(self) -> str:
+        """The live threshold with its unit: "85 %"."""
+        return self._with_unit(self.threshold)
+
+    @property
+    def default_threshold_text(self) -> str:
+        return self._with_unit(self.default_threshold)
 
     def __str__(self) -> str:
         return self.label or self.event_type

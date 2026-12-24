@@ -16,4 +16,15 @@
       </data>
     </field>
   </record>
+  <!-- The role list gets the column of the permission the chatter declares. -->
+  <record id="accounts_role_view_list_inherit_mail" model="ir.ui.view">
+    <field name="name">roles.list.mail</field>
+    <field name="model">accounts.Role</field>
+    <field name="inherit_id" ref="base.accounts_role_view_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//list" position="inside">
+        <field name="mail_clear_history_label" string="Clear history"/>
+      </xpath>
+    </field>
+  </record>
 </odoo>

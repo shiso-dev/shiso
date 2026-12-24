@@ -8,8 +8,10 @@
       <list name="recipients.list" string="Alert recipients" create_label="New alert recipient">
         <field name="address" string="Email address" weight="2"/>
         <field name="channel_name" string="Channel"/>
-        <field name="environment_name" string="Environment"/>
-        <field name="project_name" string="Project"/>
+        <field name="environment_name" string="Environment" widget="reference" route="/environments"
+               reference_id="environment"/>
+        <field name="project_name" string="Project" widget="reference" route="/projects"
+               reference_id="project"/>
       </list>
     </field>
   </record>

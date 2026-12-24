@@ -9,6 +9,7 @@ import Attention from "./Attention";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useRouter: () => undefined,
   useLocation: () => ({ pathname: "/attention", searchStr: "", state: {} }),
   Link: ({ to, children }: { to: string; children: unknown }) => (
     <a href={to}>{children as never}</a>
@@ -78,4 +79,25 @@ it("tells a screen reader the order the rows really come in", () => {
   expect(container.querySelector("#attention-order")?.textContent).toBe(
     "Incidents and failures first, then what can wait, such as approvals and out-of-date data, then the rest. Within each group, production comes first, then the oldest.",
   );
+});
+
+it("has no search options to open, and says what a typed term will search", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  const services = createServices(startData);
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <Attention />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  const box = screen.getByRole("combobox", { name: "Search this list" });
+  expect(screen.queryByRole("button", { name: "Search options" })).toBeNull();
+  await userEvent.click(box);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.type(box, "down");
+  expect(await screen.findByText(/Search all fields for/)).toBeTruthy();
 });

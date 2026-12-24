@@ -1848,12 +1848,15 @@ export interface components {
             readonly metric: string;
             readonly comparator: components["schemas"]["ComparatorEnum"];
             readonly comparator_label: string;
+            readonly metric_label: string;
             /** Format: double */
             threshold?: number;
+            readonly threshold_text: string;
             readonly unit: string;
             readonly opens_when: string;
             /** Format: double */
             readonly default_threshold: number;
+            readonly default_threshold_text: string;
             severity?: components["schemas"]["AlertSeverityEnum"];
             readonly default_severity: components["schemas"]["AlertSeverityEnum"];
             readonly failed_samples: number;
@@ -1991,6 +1994,8 @@ export interface components {
             readonly action: string;
             readonly target_type: string;
             readonly target_id: string;
+            readonly target_type_label: string;
+            readonly target: unknown;
             readonly outcome: components["schemas"]["OutcomeEnum"];
             readonly correlation_id: string;
             readonly policy_revision: string;
@@ -2004,6 +2009,8 @@ export interface components {
             readonly action: string;
             readonly target_type: string;
             readonly target_id: string;
+            readonly target_type_label: string;
+            readonly target: unknown;
             readonly outcome: components["schemas"]["OutcomeEnum"];
         };
         CandidateListResponse: components["schemas"]["CandidatePage"] | components["schemas"]["ListGroups"];

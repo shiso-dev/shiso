@@ -8,8 +8,8 @@
         <field name="action" string="Event" ordering="action" weight="2"/>
         <field name="occurred_at" string="When" widget="time" ordering="occurred_at"/>
         <field name="actor_name" string="Who"/>
-        <field name="target_type" string="Target type"/>
-        <field name="target_id" string="Target"/>
+        <field name="target_type_label" string="Target type"/>
+        <field name="target" string="Target" widget="reference"/>
         <field name="outcome" string="Outcome" ordering="outcome" widget="status"/>
       </list>
     </field>
@@ -25,8 +25,8 @@
           <field name="actor_name" readonly="1" string="Who"/>
           <field name="action" readonly="1" string="Event"/>
           <field name="outcome" readonly="1" string="Outcome" widget="status"/>
-          <field name="target_type" readonly="1" string="Target type"/>
-          <field name="target_id" readonly="1" string="Target"/>
+          <field name="target_type_label" readonly="1" string="Target type"/>
+          <field name="target" readonly="1" string="Target" widget="reference"/>
           <field name="correlation_id" readonly="1" string="Correlation"/>
           <field name="policy_revision" readonly="1" string="Policy revision"/>
         </group>

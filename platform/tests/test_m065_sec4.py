@@ -5,6 +5,7 @@ email address (4); the name lookup is inside the time limit (5); a message the s
 reported as taken (6)."""
 
 import base64
+import logging
 import socket
 import time
 from collections.abc import Callable
@@ -130,7 +131,7 @@ def test_a_server_that_keeps_asking_with_the_sign_in_leaves_no_password_in_the_e
         sent = mail.deliver(server, "to@example.com", "s", "b")
     encoded = base64.b64encode(f"\0ops\0{PASSWORD}".encode()).decode()
     assert not sent.ok and encoded not in sent.error
-    assert sent.error == "SMTPException: the sign-in failed."
+    assert sent.error == mail.SIGN_IN_REFUSED.format("")
 
 
 def test_a_server_without_a_password_still_says_why_it_refused():
@@ -140,6 +141,20 @@ def test_a_server_without_a_password_still_says_why_it_refused():
     with peer(smtp_answers({b"RCPT": refuse})) as found:
         sent = mail.deliver(server_for(found), "to@example.com", "s", "b")
     assert not sent.ok and "no such mailbox" in sent.error
+
+
+def test_a_refused_sender_address_stays_out_of_the_text_and_the_log(caplog):
+    def refuse(conn: socket.socket, line: bytes) -> None:
+        conn.sendall(b"550 <noreply-zz@example.org>: sender rejected\r\n")
+
+    with peer(smtp_answers({b"MAIL": refuse})) as found:
+        server = server_for(found)
+        server.from_address = "noreply-zz@example.org"
+        server.save()
+        with caplog.at_level(logging.WARNING, logger=mail.__name__):
+            sent = mail.deliver(server, "to@example.com", "s", "b")
+    assert not sent.ok and "sender rejected" in sent.error
+    assert "noreply-zz" not in sent.error and "noreply-zz" not in caplog.text
 
 
 # ---- 3 and 5. the webhook ---------------------------------------------------------------------

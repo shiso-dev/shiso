@@ -5,6 +5,8 @@ access file; the screens for them are M06-5's."""
 from typing import Any
 
 from django.db import models, transaction
+from django.db.models import OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -15,7 +17,7 @@ from base.accounts.scoping import authority_of
 from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.view_engine.model_api import ModelAPI, model_viewset
-from monitoring.models import AlertMute, AlertRule, MaintenanceWindow
+from monitoring.models import AlertMute, AlertRule, MaintenanceWindow, Metric
 
 
 def scope_of(row: Any) -> str:
@@ -55,6 +57,10 @@ class ScopedProjectField(serializers.PrimaryKeyRelatedField[Project]):
 class AlertRuleSerializer(ActionSerializer[AlertRule]):
     comparator_label = serializers.CharField(source="get_comparator_display", read_only=True)
     opens_when = serializers.CharField(read_only=True)
+    threshold_text = serializers.CharField(read_only=True)
+    default_threshold_text = serializers.CharField(read_only=True)
+    # The name of the metric read; blank for a value SHISO computes, which has no metric record.
+    metric_label = serializers.CharField(read_only=True)
 
     def get_actions(self, obj: AlertRule) -> dict[str, dict[str, Any]]:
         return actions(edit=ALERT_RULE_API.edit(self.authority, obj))
@@ -76,7 +82,9 @@ class AlertRuleSerializer(ActionSerializer[AlertRule]):
         model = AlertRule
         fields = [
             "id", "event_type", "label", "metric", "comparator", "comparator_label",
-            "threshold", "unit", "opens_when", "default_threshold", "severity", "default_severity",
+            "metric_label", "threshold", "threshold_text", "unit", "opens_when",
+            "default_threshold",
+            "default_threshold_text", "severity", "default_severity",
             "failed_samples", "good_samples", "holdable", "actions",
         ]  # fmt: skip
         read_only_fields = [f for f in fields if f not in ("threshold", "severity")]
@@ -202,6 +210,11 @@ ALERT_RULE_API = ModelAPI(
     grouped=False,
     retired=(),
     filter_text={"severity": "severity"},
+    prepare=lambda rows, ctx, action: rows.annotate(
+        metric_label=Coalesce(
+            Subquery(Metric.objects.filter(key=OuterRef("metric")).values("label")[:1]), Value("")
+        )
+    ),
     ordering=("event_type",),
     ordering_fields=("id", "event_type"),
     search_fields=("event_type", "label"),

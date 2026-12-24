@@ -1,6 +1,7 @@
 """Settings > Audit log: administrators read audit events (decision 0170 point 8). Read only: there
 is no create, edit or delete route, and the runtime database role cannot change an event anyway."""
 
+from functools import cached_property
 from typing import Any
 
 from django.db.models import QuerySet
@@ -11,11 +12,14 @@ from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
 from base.audit.models import AuditEvent
 from base.audit.redaction import scrub_document
+from base.audit.targets import describe, type_label
 from base.view_engine.model_api import ModelAPI, model_viewset
 
 
 class AuditEventListSerializer(ActionSerializer[AuditEvent]):
     actor_name = serializers.SerializerMethodField()
+    target_type_label = serializers.SerializerMethodField()
+    target = serializers.SerializerMethodField()
 
     class Meta:
         model = AuditEvent
@@ -26,12 +30,30 @@ class AuditEventListSerializer(ActionSerializer[AuditEvent]):
             "action",
             "target_type",
             "target_id",
+            "target_type_label",
+            "target",
             "outcome",
         ]
         read_only_fields = fields
 
     def get_actor_name(self, obj: AuditEvent) -> str:
         return obj.actor.username if obj.actor else "System"
+
+    def get_target_type_label(self, obj: AuditEvent) -> str:
+        return type_label(obj.target_type)
+
+    @cached_property
+    def described(self) -> dict[tuple[str, str], dict[str, str]]:
+        rows: Any = self.parent.instance if self.parent else [self.instance]
+        return describe(rows, self.context["request"])
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_target(self, obj: AuditEvent) -> list[dict[str, str]] | None:
+        """For the `reference` widget: the name and link, or the bare id as text."""
+        if not obj.target_id:
+            return None
+        key = obj.target_type, obj.target_id
+        return [self.described.get(key) or {"name": obj.target_id}]
 
 
 class AuditEventSerializer(AuditEventListSerializer):

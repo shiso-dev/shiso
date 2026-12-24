@@ -135,14 +135,14 @@ function Reference({ value, node, record }: FieldProps) {
       <span>
         {value.map((target, index) => {
           const data = object(target);
-          const href = targetHref(data);
+          const href = text(data.href) || targetHref(data);
           return (
             <span key={index}>
               {index > 0 && ", "}
               {data.name && href ? (
                 <RecordLink to={href} label={text(data.name)} />
               ) : (
-                "Target"
+                text(data.name) || "Target"
               )}
               {data.production === true && (
                 <>
@@ -335,10 +335,12 @@ export function FieldValue(props: Omit<FieldProps, "value">) {
         aria-label={stored ? "Yes" : "No"}
       />
     );
-  // A choice is read as its label ("Assigned only"), not its stored value ("assigned").
+  // A choice is read as its label ("Assigned only"), not its stored value ("assigned"), and a
+  // field with a display field as that field's text ("85 %" for 85).
   const value =
     (props.node.widget ?? "text") === "text"
-      ? (props.node.input?.choices?.find((choice) => choice.value === stored)
+      ? (props.record[props.node.display_field ?? ""] ??
+        props.node.input?.choices?.find((choice) => choice.value === stored)
           ?.label ??
         props.node.labels?.[text(stored)] ??
         stored)

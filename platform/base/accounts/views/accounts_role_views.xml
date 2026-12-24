@@ -14,6 +14,8 @@
     <field name="arch" type="xml">
       <list name="roles.list" string="Roles">
         <field name="name" string="Role" ordering="name" weight="2"/>
+        <field name="view_inventory_label" string="View projects"/>
+        <field name="approve_prod_change_label" string="Approve production"/>
       </list>
     </field>
   </record>
