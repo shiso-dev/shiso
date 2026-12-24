@@ -25,6 +25,7 @@ from discovery.models import DriftProposal, PlaceName, Relation, Resource, Scan
 from discovery.models.resource import UNCONFIRMED
 from discovery.observation import clock_ahead, last_good_scan, saw_everything
 from discovery.observe import PROXIES, Key, Obs, Observed, observe
+from discovery.own_changes import learn_numbers, others_changes
 from fleet.agents.models import AgentTaskResult
 
 R = Resource.State
@@ -170,7 +171,11 @@ def _upsert(
         moved = _moved(obs, existing)
         if not moved and not existing.attributes.get("folder") and obs.attributes.get("folder"):
             existing.attributes["folder"] = obs.attributes["folder"]  # learned, not a change
-        changes = changes_between(existing.attributes, obs.attributes)
+        if not moved:
+            learn_numbers(existing, obs.attributes, scan)
+        changes = others_changes(
+            changes_between(existing.attributes, obs.attributes), existing, scan
+        )
         if obs.kind == Resource.Kind.RUNTIME and _stopped(obs.status):
             changes = {k: c for k, c in changes.items() if k in moved and c["to"]}
         _propose(existing, scan, changes)

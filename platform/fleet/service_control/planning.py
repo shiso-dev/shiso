@@ -76,7 +76,7 @@ def _refuse(field: str, message: str) -> ValidationError:
     return ValidationError({field: [message]})
 
 
-def _serving(environment_id: int) -> Any:
+def serving(environment_id: int) -> Any:
     """The adopted runtimes whose last scan found them serving a database of the environment."""
     resources = apps.get_model("discovery", "Resource")
     return resources.objects.filter(
@@ -97,7 +97,7 @@ def not_own(targets: Targets) -> bool:
         r.derived.get("isolation") != "own"
         for t in targets
         if t["type"] == "environment"
-        for r in _serving(t["id"])
+        for r in serving(t["id"])
     )
 
 
@@ -122,7 +122,7 @@ def _runtimes(targets: Targets, arguments: dict[str, Any]) -> list[Any]:
     else:
         if arguments:
             raise _refuse("arguments", "An environment target finds its services itself.")
-        found = _serving(target["id"])
+        found = serving(target["id"])
         none = "This environment has no adopted Odoo service."
     runtimes = sorted(found, key=lambda r: (r.name, r.host_id))
     if not runtimes:

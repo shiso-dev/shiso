@@ -57,6 +57,12 @@ class Action:
     # What the job of this operation's task needs to know, by name ({} for a step that needs
     # nothing): only the operation's own values. No request can name one (fleet.agents.job_secrets).
     secrets: Callable[[Any, Any], dict[str, str]] | None = None  # (Operation, AgentTask)
+    # What the operation keeps of a step's answer, which all who see its logs read (None: all of
+    # it). A "reason" in what it keeps means the step failed, for that reason (not for a job that is
+    # watched: its own end decides).
+    keep_result: Callable[[Any, dict[str, Any]], dict[str, Any]] | None = (
+        None  # (AgentTask, output)
+    )
 
     # What each of these operations is about, beside its targets, as far as this person may see it:
     # {operation id: name}. For the title; asked once for a whole list.

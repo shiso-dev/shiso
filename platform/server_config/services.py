@@ -1,4 +1,5 @@
-"""Signing an order for one environment, or for a service of a whole server (docs/
+"""What `server_config` offers: the server's answer about a deploy (`checks`, `effects`), and
+signing an order for one environment, or for a service of a whole server (docs/
 protocol/statement-v1.md). The Go agent package `internal/statement` checks it on the server; both
 read the vectors in docs/protocol/vectors."""
 
@@ -15,6 +16,10 @@ from base.tenancy.models import Environment
 from base.vault import services as vault
 from fleet.agents import protocol
 from fleet.agents.models import Host
+from server_config.checks import keep_check_result as keep_check_result
+from server_config.checks import readiness as readiness
+from server_config.checks import request_check as request_check
+from server_config.effects import plan_effects as plan_effects
 from server_config.models import LastNumber
 
 KEY_NAME = f"{vault.RESERVED}server_config.signing_key"

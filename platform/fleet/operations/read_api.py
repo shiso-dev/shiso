@@ -1,5 +1,6 @@
 """Operation read serializers: per-role fields, names and technical detail."""
 
+import json
 from functools import cached_property
 from typing import Any
 
@@ -22,7 +23,12 @@ from base.accounts.authority import (
     visible_projects,
 )
 from base.accounts.scoping import authority_of
-from base.audit.redaction import scrub_document, scrub_error_text, scrub_secrets
+from base.audit.redaction import (
+    FILE_MARK,
+    scrub_document,
+    scrub_error_text,
+    scrub_secrets,
+)
 from base.view_engine.looks import look
 from fleet import permission_keys
 from fleet.agents import job_watch
@@ -342,7 +348,8 @@ class OperationDetailSerializer(OperationSerializer):
             return None
         return {
             "number": revision.number,
-            "digest": revision.digest,
+            # a digest over a file's mark would let the mark be tested as the file is
+            "digest": "" if f'"{FILE_MARK}":' in json.dumps(revision.content) else revision.digest,
             "created_at": revision.created_at,
             "content": scrub_document(revision.content),
         }

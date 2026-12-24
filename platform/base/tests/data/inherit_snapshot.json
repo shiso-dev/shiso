@@ -100,6 +100,12 @@
    "resource_id",
    "resource_state_after"
   ],
+  "discovery.proposal_closed_own_change": [
+   "changes",
+   "kind",
+   "name",
+   "resource_id"
+  ],
   "discovery.proposal_rejected": [
    "changes",
    "kind",

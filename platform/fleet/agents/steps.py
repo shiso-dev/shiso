@@ -169,7 +169,8 @@ def verdict(task: AgentTask, now: datetime | None = None) -> Verdict:
         return Verdict("succeeded", output=result.output or {})
     if task.state in (AgentTask.State.FAILED, AgentTask.State.REJECTED):
         result = task.results.get(state=task.state)
-        if task.state == AgentTask.State.REJECTED and result.error_code == "stale_fence":
+        stale = task.state == AgentTask.State.REJECTED and result.error_code == "stale_fence"
+        if stale and task.type not in OBSERVATION_TYPES:
             flag(
                 task, "stale_fence"
             )  # the host is ahead of the platform's lease: not a plain failure
@@ -182,6 +183,8 @@ def verdict(task: AgentTask, now: datetime | None = None) -> Verdict:
         return Verdict("waiting")
     if task.last_offered_at is None:
         return Verdict("failed", "expired: the agent never asked for the task")
+    if task.type in OBSERVATION_TYPES:  # reading changes nothing: nobody has to look
+        return Verdict("failed", "no_result: the agent did not say how it ended")
     # Offered, then no terminal word by the deadline: the agent may have started, or finished and
     # been unable to say so. Only a person can tell.
     flag(task, "no_result")

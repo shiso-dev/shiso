@@ -8,6 +8,10 @@ from typing import Any
 
 from django.conf import settings
 
+# A server's mark of a whole `odoo.conf`, made with a key that only root on that server has. It
+# stands for a file that holds passwords, so no reader gets it.
+FILE_MARK = "odoo_conf_fingerprint"
+
 
 def cut_values(text: str, values: Iterable[str]) -> str:
     """`text` with *** for each value, and for each line of a value that has several: a key file is
@@ -50,6 +54,7 @@ def scrub_document(value: Any) -> Any:
             )
             else scrub_document(item)
             for key, item in value.items()
+            if key != FILE_MARK
         }
     if isinstance(value, list):
         return [scrub_document(item) for item in value]

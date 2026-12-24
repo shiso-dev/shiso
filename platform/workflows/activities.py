@@ -38,6 +38,8 @@ S = Operation.State
 AGENT_POLL_SECONDS = 1.0
 ANSWER_SECONDS = 20.0  # an agent that is there answers a question about its job sooner
 UNDER_WAY = (S.RUNNING, S.CANCELING)
+# kept in place of an answer that the action would have to judge, and its module is gone
+UNREAD = {"reason": "The module of this action is not loaded, so nobody can read the answer."}
 
 
 def _lock(operation_id: str) -> Operation:  # call inside transaction.atomic
@@ -163,20 +165,31 @@ def _step_ids(operation: Operation) -> set[str]:
 
 def _record_result(
     operation: Operation, step_id: str, task: AgentTask, output: dict[str, Any] | None
-) -> None:
+) -> str:
     """Once per step: the operation's result, or its entry when the operation has several steps.
-    `task` is the one that brought it: the step's own, or the question that heard its job's end."""
-    result = {"task_id": str(task.pk), "type": task.type, "output": output}
-    if len(_step_ids(operation)) > 1:
-        done = (operation.result or {}).get("steps", {})
-        if step_id in done:
-            return
-        operation.result = {"steps": {**done, step_id: result}}
-    elif operation.result is None:
-        operation.result = result
-    else:
-        return
-    operation.save(update_fields=["result", "updated_at"])
+    `task` is the one that brought it: the step's own, or the question that heard its job's end.
+    Returns why the step failed after all: the "reason" of what the action's `keep_result` kept.
+    Without the action nobody can judge what a reading step says, so nothing of it is kept."""
+    several = len(_step_ids(operation)) > 1
+    done = (operation.result or {}).get("steps", {}) if several else {}
+    entry = done.get(step_id) if several else operation.result
+    action = ACTIONS.get(operation.action_type)
+    keep = action.keep_result if action else None
+    reads = task.type in OBSERVATION_TYPES and steps.watch_of(operation, step_id) is None
+    unread = action is None and reads
+    if entry is None:
+        kept = keep(task, output or {}) if keep else output
+        if unread:
+            kept = UNREAD
+        entry = {"task_id": str(task.pk), "type": task.type, "output": kept}
+        operation.result = {"steps": {**done, step_id: entry}} if several else entry
+        operation.save(update_fields=["result", "updated_at"])
+    # also at a later attempt, when an earlier one could still read the answer
+    return UNREAD["reason"] if unread or entry["output"] == UNREAD else _reason(entry, keep)
+
+
+def _reason(entry: dict[str, Any], keep: object) -> str:
+    return str(entry["output"].get("reason", "")) if keep else ""
 
 
 @activity.defn(name="run_action")
@@ -245,7 +258,9 @@ def _succeed(operation: Operation) -> None:
 
 def _may_have_acted(operation: Operation) -> bool:
     """A step was offered to the agent, and SHISO knows no end of it."""
-    offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False)
+    offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False).exclude(
+        type__in=OBSERVATION_TYPES  # reading changes nothing
+    )
     if planned := _step_ids(operation):  # the questions about a job are no steps
         offered = offered.filter(step_id__in=planned - steps.ended(operation))
     return offered.exists()
@@ -333,6 +348,19 @@ def _settled(task: AgentTask) -> steps.Verdict:
         time.sleep(AGENT_POLL_SECONDS)
 
 
+def _judged(
+    operation: Operation, step_id: str, task: AgentTask, verdict: steps.Verdict
+) -> steps.Verdict:
+    """A step that succeeded on the server, after the action has read its answer."""
+    if refused := _record_result(operation, step_id, task, verdict.output):
+        # a step that changes something has not "failed" because its answer is not liked
+        outcome = "failed" if task.type in OBSERVATION_TYPES else "needs_attention"
+        return steps.Verdict(outcome, refused)
+    if operation.state == S.NEEDS_ATTENTION:  # an earlier attempt said so: the lease stays
+        return steps.Verdict("needs_attention", "The operation needs attention already.")
+    return verdict
+
+
 @activity.defn(name="run_agent_task")
 @_db
 def run_agent_task(
@@ -372,16 +400,16 @@ def run_agent_task(
     watched = steps.watch_of(operation, step_id) is not None
     if watched:
         verdict = job_watch.judge_start(task, verdict)
-    elif not steps.has_jobs(operation):  # with one, `finish` gives everything back together
-        steps.release_if_clean(task, verdict)
     with transaction.atomic():
         operation = _lock(operation_id)
         if verdict.outcome == "succeeded" and not watched:
-            _record_result(operation, step_id, task, verdict.output)
-        elif verdict.outcome == "needs_attention":
+            verdict = _judged(operation, step_id, task, verdict)
+        if verdict.outcome == "needs_attention":
             _needs_attention(operation, f"agent task {task.pk}: {verdict.reason}")
         if task.type.startswith("core.service.") and steps.may_have_acted(task):
             record_service_state(task.agent.host_id, task.args, verdict.output or {})
+    if not watched and not steps.has_jobs(operation):  # with one, `finish` gives all back together
+        steps.release_if_clean(task, verdict)
     return {"outcome": verdict.outcome, "reason": verdict.reason}
 
 

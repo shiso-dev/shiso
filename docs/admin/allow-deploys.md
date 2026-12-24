@@ -35,14 +35,14 @@ SHISO goes on watching. Services that you wrote into `helper.toml` yourself stay
 SHISO shows the line to type. Read it before you run it: it says what SHISO may do from then on.
 
 ```sh
-sudo shiso-agent job allow deploy --name acme-prod --environment 41 --kind production --unit odoo-17.service \
+sudo shiso-agent job allow deploy --name e41 --environment 41 --kind production --unit odoo-17.service \
   --repository git@git.example.com:acme/odoo.git --submodule git@git.example.com:OCA/server-tools.git \
   --host-key "git.example.com ssh-ed25519 AAAA..."
 ```
 
 | Option | Meaning |
 |---|---|
-| `--name` | Your name for it, with small letters, digits and hyphens. The unit is `shiso-job-deploy-<name>` |
+| `--name` | The name SHISO asks for: `e` and SHISO's number of the environment, so `e41` for environment 41. The unit is `shiso-job-deploy-<name>` |
 | `--environment`, `--kind` | SHISO's number of the environment, and `production`, `staging` or `development`. If the kind changes in SHISO, this server refuses its orders until you run the command again |
 | `--unit` | The Odoo service |
 | `--repository`, `--submodule` | Where the code may come from; `--submodule` once for each |
@@ -56,7 +56,7 @@ The wrong service? What Odoo needs for its next start stays with the first one, 
 
 While a deploy runs, or an unfinished one has Odoo closed, neither command changes anything. The same holds while a change of the release was cut off, for example by a power cut: the command names the service to start, which puts back what ran before. Then run the command again.
 
-`sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove deploy --name acme-prod` takes it back; what Odoo needs for its next start stays and is named.
+`sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
 
 After an update of the agent, SHISO can show `bad_list`, and a command can say that a list is of an older version. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and run `job allow deploy` for that environment again, with the same options. If the agent was not updated since, find out first who changed the file.
 
@@ -118,7 +118,7 @@ A value from an `EnvironmentFile`, from the start line or from `PassEnvironment`
 A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. The server's journal says what it is:
 
 ```
-sudo journalctl -u shiso-job-deploy-acme-prod -n 5
+sudo journalctl -u shiso-job-deploy-e41 -n 5
 ```
 
 | `why` says | What to do |
@@ -131,7 +131,7 @@ sudo journalctl -u shiso-job-deploy-acme-prod -n 5
 Then start the service again, and it finishes the repair:
 
 ```
-sudo systemctl start shiso-job-deploy-acme-prod
+sudo systemctl start shiso-job-deploy-e41
 ```
 
 ## When it says SHARED

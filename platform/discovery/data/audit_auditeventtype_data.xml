@@ -4,6 +4,10 @@
       <field name="action">discovery.proposal_accepted</field>
       <field name="detail_keys" eval="['changes', 'kind', 'name', 'resource_id', 'resource_state_after']"/>
     </record>
+    <record id="audit_auditeventtype_discovery_proposal_closed_own_change" model="audit.AuditEventType">
+      <field name="action">discovery.proposal_closed_own_change</field>
+      <field name="detail_keys" eval="['changes', 'kind', 'name', 'resource_id']"/>
+    </record>
     <record id="audit_auditeventtype_discovery_proposal_rejected" model="audit.AuditEventType">
       <field name="action">discovery.proposal_rejected</field>
       <field name="detail_keys" eval="['changes', 'kind', 'name', 'resource_id', 'resource_state_after']"/>
