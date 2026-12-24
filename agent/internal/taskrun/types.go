@@ -20,6 +20,9 @@ type RunContext struct {
 	AgentVersion string
 	Resource     string // the envelope's resource: a state-changing step is limited to it
 	ProbeTargets string // the host's own list of probe targets (config probe_targets_path)
+	// Secrets asks SHISO for the values this task's job needs (section 6.6). They belong in memory only:
+	// never in the output, an error, a file or a command line.
+	Secrets func(ctx context.Context) (map[string]string, error)
 }
 
 // Type is one entry of the agent's compiled-in registry. Whether a type mutates is decided here,

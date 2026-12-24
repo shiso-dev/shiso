@@ -20,6 +20,11 @@ class Agents(Controller):
     result = route(
         "agent/v1/tasks/<str:task_id>/result", name="agent-result", view=views.ResultView.as_view()
     )
+    job_secrets = route(
+        "agent/v1/tasks/<str:task_id>/job-secrets",
+        name="agent-job-secrets",
+        view=views.JobSecretsView.as_view(),
+    )
     keys_rotate = route(
         "agent/v1/keys/rotate", name="agent-keys-rotate", view=views.RotateView.as_view()
     )

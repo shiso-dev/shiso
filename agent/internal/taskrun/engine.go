@@ -40,6 +40,8 @@ type Config struct {
 	Wake                       func()                    // new journal state to report
 	Refused                    func(taskID, code string) // best-effort report of a refusal that was not journalled
 	OnFatal                    func(error)               // the agent must stop (ErrWrongHost)
+	// Secrets asks the platform for what a task's job needs to know (section 6.6).
+	Secrets func(ctx context.Context, taskID string) (map[string]string, error)
 }
 
 type Engine struct {
@@ -70,6 +72,11 @@ func NewEngine(c Config) *Engine {
 	}
 	if c.OnFatal == nil {
 		c.OnFatal = func(error) {}
+	}
+	if c.Secrets == nil {
+		c.Secrets = func(context.Context, string) (map[string]string, error) {
+			return nil, errors.New("this agent has no way to ask for secrets")
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Engine{Config: c, ctx: ctx, cancel: cancel}
@@ -274,7 +281,7 @@ func (e *Engine) effect(t Type, entry journal.Entry, env *Envelope) (state journ
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), t.Timeout)
 	defer cancel()
-	out, err := t.Run(ctx, RunContext{TaskID: entry.TaskID, Args: env.Args, StateDir: e.StateDir, AgentVersion: e.AgentVersion, Resource: entry.Resource, ProbeTargets: e.ProbeTargets})
+	out, err := t.Run(ctx, RunContext{TaskID: entry.TaskID, Args: env.Args, StateDir: e.StateDir, AgentVersion: e.AgentVersion, Resource: entry.Resource, ProbeTargets: e.ProbeTargets, Secrets: func(ctx context.Context) (map[string]string, error) { return e.Secrets(ctx, entry.TaskID) }})
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return journal.Failed, failure("the effect exceeded its time limit", out), "timeout"

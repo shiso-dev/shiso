@@ -24,6 +24,14 @@
       <field name="action">agent_task.needs_attention</field>
       <field name="detail_keys" eval="['agent_id', 'reason']"/>
     </record>
+    <record id="audit_auditeventtype_agent_task_secrets_given" model="audit.AuditEventType">
+      <field name="action">agent_task.secrets_given</field>
+      <field name="detail_keys" eval="['agent_id']"/>
+    </record>
+    <record id="audit_auditeventtype_agent_task_secrets_refused" model="audit.AuditEventType">
+      <field name="action">agent_task.secrets_refused</field>
+      <field name="detail_keys" eval="['agent_id', 'reason', 'task_id']"/>
+    </record>
     <record id="audit_auditeventtype_enrollment_token_issued" model="audit.AuditEventType">
       <field name="action">enrollment_token.issued</field>
       <field name="detail_keys" eval="['expires_at', 'host_id']"/>

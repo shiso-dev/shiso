@@ -40,7 +40,7 @@ def _routes(resolver: URLResolver, prefix: str = "") -> Iterator[tuple[str, Any]
             yield route, p.callback
 
 
-def test_the_set_of_routes_outside_session_checks_is_exactly_these_ten(monkeypatch):
+def test_the_set_of_routes_outside_session_checks_is_exactly_these_eleven(monkeypatch):
     """A change to this set needs an owner decision; add-on exemptions are an open owner question,
     so today the set is closed."""
     exempt = set()
@@ -61,6 +61,7 @@ def test_the_set_of_routes_outside_session_checks_is_exactly_these_ten(monkeypat
         "agent/v1/heartbeat",
         "agent/v1/tasks/next",
         "agent/v1/tasks/<str:task_id>/result",
+        "agent/v1/tasks/<str:task_id>/job-secrets",
         "agent/v1/keys/rotate",
         "^agent/v1/",
     }

@@ -462,3 +462,20 @@ func (c *Client) PostResult(ctx context.Context, taskID string, body []byte) err
 	_, err := c.call(ctx, "POST", "/agent/v1/tasks/"+taskID+"/result", body)
 	return err
 }
+
+// JobSecrets asks for the values that the job of this task needs (section 6.6). The caller keeps them in
+// memory only. An answer that cannot be read is described without a word of it.
+func (c *Client) JobSecrets(ctx context.Context, taskID string) (map[string]string, error) {
+	r, err := c.call(ctx, "POST", "/agent/v1/tasks/"+taskID+"/job-secrets", nil)
+	if err != nil {
+		return nil, err
+	}
+	var answer struct {
+		TaskID string            `json:"task_id"`
+		Values map[string]string `json:"values"`
+	}
+	if json.Unmarshal(r.body, &answer) != nil || answer.TaskID != taskID || len(answer.Values) == 0 {
+		return nil, errors.New("the answer with the secrets of this task is not the documented JSON")
+	}
+	return answer.Values, nil
+}

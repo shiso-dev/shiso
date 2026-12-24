@@ -7,7 +7,8 @@
 # debian: Odoo's default data folder, below the home of its user. ubuntu: a filestore on another disk,
 # through a link. Needs Docker, and Go on the PATH (or BACKUP_UNIT_BIN, a folder with shiso-agent,
 # shiso-agent-helper and host.test). With old-helper in that folder, an older helper is started on the
-# list that the command wrote. BACKUP_UNIT_RUN names the tests to run, BACKUP_UNIT_PACKAGES what they need besides. The container is privileged, which systemd needs, and is removed at the end.
+# list that the command wrote. BACKUP_UNIT_RUN names the tests to run, BACKUP_UNIT_PACKAGES what they need besides. The secrets
+# for a job are tested here too, with a small job of its own that has the sandbox of the backup job. The container is privileged, which systemd needs, and is removed at the end.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -45,6 +46,7 @@ for f in shiso-agent shiso-agent-helper host.test old-helper; do
 done
 docker cp platform/fleet/agents/scripts/install.sh "$name:/root/install.sh" >/dev/null
 docker cp agent/internal/jobs/backup/pg_test.go "$name:/root/pg_test.go" >/dev/null # its small Odoo-like tables
+docker cp agent/internal/jobs/unit.go "$name:/root/unit.go" >/dev/null # the sandbox for the test of the secrets
 
 docker exec -i -e "ODOO_HOME=$odoo_home" -e "STORE=$store" -e "LINK=$link" -e "DATA_DIR=$data_dir" "$name" bash -euo pipefail <<'SETUP'
 for _ in $(seq 60); do case $(systemctl is-system-running || true) in running | degraded) break ;; esac; sleep 1; done

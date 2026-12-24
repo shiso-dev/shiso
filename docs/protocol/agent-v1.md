@@ -65,7 +65,7 @@ Authority model: the platform decides, the agent verifies and executes. The agen
 
 ## 4. Request authentication (D1, D2)
 
-**All five endpoints** are signed, including enrolment. The scheme is HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html)) with Ed25519 (`alg="ed25519"`), plus `Content-Digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html)) for the body. The platform stores only public keys. Appendix A records the library evidence and the interoperability test behind this choice.
+**Every endpoint** is signed, including enrolment. The scheme is HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html)) with Ed25519 (`alg="ed25519"`), plus `Content-Digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html)) for the body. The platform stores only public keys. Appendix A records the library evidence and the interoperability test behind this choice.
 
 ### 4.1 What is signed
 
@@ -297,6 +297,28 @@ After section 4.4 the platform checks, in this order: the right host (`403 wrong
 - **A replaced key used again.** A request that the key before the current one signed, more than 10 minutes after the rotation, is refused like any other. The platform also writes one audit row for each rotation and shows the time on the server's page.
 - **Older versions.** An agent that sends no `proof` gets `400 schema_invalid`, keeps its key and goes on working. An older platform answers a rotation with `proof` the same way, with the same result. An agent never falls back to a rotation without `proof`.
 
+### 6.6 `POST /agent/v1/tasks/{task_id}/job-secrets`
+
+What a job on the server needs to know when it starts, such as a password for a storage. The task's `args` never hold a secret and never name one. The body is empty: the operation's action decides which values belong to this task, so a request cannot ask for anything else. Response `200`, with `Cache-Control: no-store`: [job-secrets.json](schemas/job-secrets.json), at most 16 values of 8 KiB each.
+
+```json
+{"task_id": "22222222-2222-4222-8222-222222222222", "values": {"password": "..."}}
+```
+
+SHISO answers while all of this is true: the task was given to this agent; its latest state is not a final one (`accepted` and `started` are reported in the background, so SHISO may not know them yet); it does not need attention; its operation is running; the operation holds the lease of the task's `resource` with the task's `fencing_generation`; its action has secrets for this step. A repeated request in this time gets the values again. The report of the final state closes the call for good.
+
+Every other case is `404 task_not_found` with the same message, also for an agent on the wrong host: the caller does not learn which condition failed. Each answer and each refusal writes one audit event; the reason stands there, and never a value or the name of one. So does an action that fails to read its secrets, which is `500 internal_error`.
+
+What the agent does with the values:
+
+1. It keeps them in memory. They go into no result, error, log, file, command line or unit property. The units of the agent and of the job allow no core file and no swap (`LimitCORE=0`, `MemorySwapMax=0`). The kernel limits swap for a unit with cgroup v2 only: on a server with cgroup v1 their memory can still reach the swap space, so swap there should be off or encrypted.
+2. It opens the socket `secrets` in the job's request folder, `/var/lib/shiso-jobs/<unit>/`, starts the unit, and answers one connection with the values as one JSON object. Then it removes the socket and reports the start. After 60 seconds without the job the start fails.
+3. Both ends ask the kernel who the other one is (`SO_PEERCRED`). The agent answers only the user of the job's unit; anybody else gets nothing and does not use up the answer. The job accepts only the agent's user, follows no link and opens nothing but a socket, so an agent that was taken over cannot make a job of root read another file.
+
+After a crash of the agent, a task that was only `accepted` asks again. One that was `started` is `interrupted` (section 10.3); the next start is a new task and asks for itself.
+
+**A limit that stays:** the kernel knows users, not programs. Whatever runs as the job's user can connect in the job's place while it starts, and can read the job's memory. A job whose secrets its user must not have needs a user of its own. The backup of an Odoo database runs as Odoo's user, so it gets no secrets.
+
 ## 7. Task envelope and result
 
 ### 7.1 Envelope ([task-envelope.json](schemas/task-envelope.json))
@@ -366,7 +388,7 @@ Every non-2xx response under `/agent/v1/` has the body ([error.json](schemas/err
 | `replayed_nonce` | 401 | Step 9 | New nonce, retry once |
 | `invalid_enrollment_token` | 401 | Enrolment token wrong, used or expired | Stop; the operator issues a new token |
 | `wrong_host` | 403 | Machine ID differs from the enrolled one | Stop (section 8) |
-| `task_not_found` | 404 | Task unknown or not assigned to this agent | Drop the post; log |
+| `task_not_found` | 404 | Task unknown or not assigned to this agent; or no secrets for it now (6.6) | Drop the post; log. For 6.6: the task fails |
 | `invalid_transition` | 409 | Result state not a legal successor | Log; do not retry |
 | `result_conflict` | 409 | Same `(task_id, state)` with different content | Log; do not retry |
 | `payload_too_large` | 413 | Body over 256 KiB | Reduce `output`; log |

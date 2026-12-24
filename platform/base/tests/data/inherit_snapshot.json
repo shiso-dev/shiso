@@ -35,6 +35,14 @@
    "agent_id",
    "reason"
   ],
+  "agent_task.secrets_given": [
+   "agent_id"
+  ],
+  "agent_task.secrets_refused": [
+   "agent_id",
+   "reason",
+   "task_id"
+  ],
   "api.denied": [
    "method"
   ],

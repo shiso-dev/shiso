@@ -53,6 +53,9 @@ class Action:
     check_answer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     # What a person without the capability reads.
     refusal: str = "Your role does not allow this operation on these targets."
+    # What the job of this operation's task needs to know, by name ({} for a step that needs
+    # nothing): only the operation's own values. No request can name one (fleet.agents.job_secrets).
+    secrets: Callable[[Any, Any], dict[str, str]] | None = None  # (Operation, AgentTask)
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
     def heading(self, names: list[str], *, client: bool = False) -> str:

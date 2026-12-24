@@ -232,7 +232,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 		ProtocolMin: env.Protocol.Min, ProtocolMax: env.Protocol.Max,
 		MachineID: func() (string, error) { return env.machineID(cfg) },
 		Now:       c.Now, Log: env.Log, Journal: j, Locks: locks, LockTimeout: env.LockTimeout,
-		Wake: reporter.Wake, OnFatal: stop,
+		Wake: reporter.Wake, OnFatal: stop, Secrets: c.JobSecrets,
 		Refused: func(taskID, code string) { // best effort, once; the platform answers 404 for a task that is not ours
 			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 			defer cancel()

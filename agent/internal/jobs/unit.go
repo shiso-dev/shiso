@@ -144,6 +144,7 @@ ProtectProc=invisible
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
+LimitCORE=0
 ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes

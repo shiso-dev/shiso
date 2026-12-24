@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 
 from base.accounts.permissions import AllowAny
 from base.audit import server_errors
-from fleet.agents import protocol, services, tasks
+from fleet.agents import job_secrets, protocol, services, tasks
 from fleet.agents.authentication import AgentPrincipal, AgentSignatureAuthentication
 from fleet.agents.models import Agent
 from fleet.agents.protocol import ProtocolError
@@ -155,6 +155,18 @@ class ResultView(AgentView):
         self.require_right_host(agent)
         outcome, fence = tasks.record_result(agent, task_id, self.body(request, "task-result.json"))
         return Response({"status": outcome, "fence": fence})
+
+
+class JobSecretsView(AgentView):
+    """No `require_right_host` here: a wrong host is one of the refusals that all read the same."""
+
+    def post(self, request: Request, task_id: str) -> Response:
+        if request.body:
+            raise ProtocolError("bad_request", "This endpoint takes no body.")
+        values = job_secrets.give(self.agent(request), task_id)
+        return Response(
+            {"task_id": task_id, "values": values}, headers={"Cache-Control": "no-store"}
+        )
 
 
 class RotateView(AgentView):

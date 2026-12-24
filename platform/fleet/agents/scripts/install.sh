@@ -797,6 +797,10 @@ RestartSec=5
 # cannot fix either, so the unit stays stopped until an operator enrols the host again.
 RestartPreventExitStatus=3 4
 UMask=0077
+# The agent holds secrets of jobs in its memory: no copy of it on the disk, not when it crashes and not as
+# swap. With cgroup v1 systemd ignores the second line.
+LimitCORE=0
+MemorySwapMax=0
 
 NoNewPrivileges=yes
 CapabilityBoundingSet=

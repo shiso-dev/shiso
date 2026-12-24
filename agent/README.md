@@ -58,6 +58,10 @@ It then restarts the helper, and the first time the agent. Run it again after Od
 
 It works for an Odoo service of systemd with a user of its own, started with `-c /full/path/odoo.conf`, and a PostgreSQL on the same server that lets this user in through its socket without a password. Tests on a real systemd: `scripts/acceptance/backup_unit.sh debian|ubuntu`.
 
+## Secrets for a job
+
+`internal/jobs/secrets` hands a job what it needs to know, from the agent's memory to the job's, through a socket in the job's request folder (section 6.6 of the protocol). A task type that starts such a job asks SHISO with `RunContext.Secrets` and calls `secrets.Give` around the start of the unit; the job calls `secrets.Take`. The start must first make sure that no run is on. On the platform, the operation's action names the function that answers (`Action.secrets`). `scripts/acceptance/backup_unit.sh` tests both ends on a real systemd.
+
 ## Deploy jobs
 
 `shiso-agent job allow deploy` lets a server take the deploys of one environment; for the administrator: [docs/admin/allow-deploys.md](../docs/admin/allow-deploys.md). In `internal/jobs`:

@@ -34,6 +34,7 @@ ADDED = (
     "api/v1/settings/",  # the settings of one section
     "api/v1/models/backup.backup/",  # the backups of an environment
     "api/v1/session/sessions",  # the sessions of the signed-in person (SEC-13)
+    "agent/v1/tasks/<str:task_id>/job-secrets",  # what a job on a server needs to know
 )
 
 

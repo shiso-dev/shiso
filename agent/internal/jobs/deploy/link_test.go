@@ -562,10 +562,10 @@ func TestNothingReachesAChange(t *testing.T) {
 	if files < 100 {
 		t.Fatalf("only %d files looked at", files)
 	}
-	// A socket and the journal of the tasks have an Accept, the program's own update an Apply, and the journal a Finish.
+	// Two sockets and the journal of the tasks have an Accept, the program's own update an Apply, and the journal a Finish.
 	// Every other call is a new way in.
 	engine := "../../../internal/taskrun/engine.go"
-	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", engine}, ".Apply(": {"../../../internal/agentcmd/update.go"}, ".Finish(": {engine, engine}, ".Restore(": {change, repair}}
+	want := map[string][]string{".Accept(": {"../../../internal/helper/server.go", "../../../internal/jobs/secrets/secrets.go", engine}, ".Apply(": {"../../../internal/agentcmd/update.go"}, ".Finish(": {engine, engine}, ".Restore(": {change, repair}}
 	if fmt.Sprint(calls) != fmt.Sprint(want) {
 		t.Errorf("called in %v, want %v", calls, want)
 	}
