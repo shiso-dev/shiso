@@ -14,7 +14,6 @@ from base.tests.outbox_helpers import committed
 from monitoring.tests.channel_helpers import (
     closed_port,
     fake_smtp,
-    make_channel,
     make_incident,
     make_world,
     mod,
@@ -92,7 +91,6 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
     expect(page.get_by_role("heading", name="Partner hook")).to_be_visible()
     assert "whsec_" not in page.content()
 
-    make_channel("email", "Email")
     from base.mail_server.models import MailServer
 
     MailServer.objects.update(port=closed_port())

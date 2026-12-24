@@ -55,7 +55,7 @@ SPEC_BODY = '{"test": 2432232314}'
 SPEC_SIGNATURE = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
 
 MESSAGE_FIELDS = {
-    "incident_id", "kind", "severity", "event_type", "environment", "project", "link",
+    "incident_id", "kind", "severity", "event_type", "environment", "project", "server", "link",
 }  # fmt: skip
 
 
