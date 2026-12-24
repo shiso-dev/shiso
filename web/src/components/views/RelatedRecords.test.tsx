@@ -85,7 +85,11 @@ const form = (create: boolean): ViewNode => ({
           target_filter: "project",
           ordering: "use,address",
           table: true,
-          related: { ...related, ...(create && { create }) },
+          related: {
+            ...related,
+            list: { ...related.list, route_field: routeField },
+            ...(create && { create }),
+          },
           help: "Add the repository that holds this project's modules.",
         },
       ],
@@ -93,10 +97,12 @@ const form = (create: boolean): ViewNode => ({
   ],
 });
 let rows: unknown[];
+let routeField: string | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
   rows = [row];
+  routeField = undefined;
   read.mockImplementation(() =>
     Promise.resolve({
       count: rows.length,
@@ -139,6 +145,20 @@ it("a row opens the record and keeps the trail", async () => {
     ...crumbs,
     { label: row.address, href: "/repositories/7" },
   ]);
+});
+
+it("a row without a page of its own opens the address it names", async () => {
+  routeField = "commits_route";
+  rows = [{ ...row, commits_route: "/commits?branch=7" }];
+  mount();
+  await userEvent.click(await screen.findByText(row.address));
+  const target = navigate.mock.calls[0][0];
+  expect(target.to).toBe("/commits");
+  expect(target.search()).toEqual({ branch: "7" });
+  expect(target.state.breadcrumbs.at(-1)).toEqual({
+    label: row.address,
+    href: "/commits?branch=7",
+  });
 });
 
 it("Add opens a new record with this one filled in", async () => {

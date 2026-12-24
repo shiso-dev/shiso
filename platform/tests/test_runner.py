@@ -542,7 +542,7 @@ def test_a_job_started_again_with_no_time_left_is_recorded_as_failed(spawned):
 @committed
 def test_a_running_command_gives_a_sign_of_life_that_says_nothing(monkeypatch):
     activities = runner("prune_activities")
-    monkeypatch.setattr(activities, "BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(runner("errors"), "BEAT_SECONDS", 0.05)
     beats: list[tuple[Any, ...]] = []
 
     def run(argv: Any, **kwargs: Any) -> SimpleNamespace:
@@ -570,7 +570,7 @@ def test_a_running_command_gives_a_sign_of_life_that_says_nothing(monkeypatch):
 def test_a_run_temporal_gave_up_is_still_recorded_as_it_ended(monkeypatch):
     """A lost sign of life does not stop the command, so what it did stays the truth."""
     activities = runner("prune_activities")
-    monkeypatch.setattr(activities, "BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(runner("errors"), "BEAT_SECONDS", 0.05)
 
     def run(argv: Any, **kwargs: Any) -> SimpleNamespace:
         for _ in range(30):
@@ -774,7 +774,8 @@ def test_the_main_worker_serves_what_the_modules_list():
     worker = runner("worker")
     assert {w.__name__ for w in worker.WORKFLOWS} == {
         "PruneWorkflow", "OperationWorkflow", "HostDiscoveryWorkflow", "LeaseSweepWorkflow",
-        "RescanWorkflow", "SourceVerifyWorkflow",
+        "RescanWorkflow", "SourceFetchWorkflow", "SourceLaneWorkflow", "SourceMinuteWorkflow",
+        "SourceVerifyWorkflow",
     }  # fmt: skip
     assert (worker.WORKFLOWS, worker.ACTIVITIES) == collected()
 

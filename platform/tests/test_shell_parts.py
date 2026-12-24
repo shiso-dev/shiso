@@ -44,6 +44,7 @@ ATTENTION_KINDS = (
     "needs_separation",
     "same_project_not_approved",
     "open_incident",
+    "silent_repository",
     "foreign_backup",
     "enterprise_ended",
     "enterprise_ends_soon",

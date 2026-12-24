@@ -27,7 +27,7 @@ from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident
-from source.models import Repository
+from source.models import Branch, Commit, Repository
 
 from .chatter_world import post
 from .test_u4a_e2e import authenticate
@@ -125,11 +125,17 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
         name="Outgoing", defaults={"host": "smtp.example.com", "from_address": "ops@example.com"}
     )
     seed_alerting(env, incident)
-    Repository.objects.get_or_create(project=env.project, address=REPOSITORY_ADDRESS)
     # The inbox needs a notification: a colleague mentions the administrators, one of whom looks.
     admins = [u.pk for u in User.objects.filter(grants__role__key="administrator")]
     answer = post(make_admin("colleague"), env, "look", "note", mentions=admins)
     assert answer.status_code == 201, answer.content
+    repository, _ = Repository.objects.get_or_create(
+        project=env.project, address=REPOSITORY_ADDRESS
+    )
+    Branch.objects.get_or_create(repository=repository, name="main")
+    Commit.objects.get_or_create(
+        repository=repository, number="a" * 40, defaults={"committed_at": timezone.now()}
+    )
     routes = []
     for declaration in declarations().values():
         response = page.request.get(live_server.url + declaration.endpoint).json()

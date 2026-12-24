@@ -30,6 +30,7 @@ from fleet.tests.agents_helpers import make_agent, make_host, make_operation
 from fleet.tests.operations_helpers import set_state
 from monitoring.tests.alerts_helpers import make_incident
 from shiso import attention
+from source.models import Repository
 
 pytestmark = pytest.mark.django_db
 ROLES = ("developer", "operations", "functional_consultant")
@@ -62,6 +63,14 @@ def foreign_backup(env: Environment) -> Backup:
         environment=env, environment_name=env.name, project_name=env.project.name,
         client_name=env.client.name, database_name="acme", step_id="step-1",
         state=Backup.State.FAILED, error="storage_full", started_at=now, foreign_at=now,
+    )  # fmt: skip
+
+
+def silent(project: Project) -> Repository:
+    """A repository that worked once and was not reached for two days."""
+    return Repository.objects.create(
+        project=project, address="https://git.example.com/acme/x.git", host="git.example.com",
+        path="acme/x", state="unreachable", reached_at=timezone.now() - timedelta(days=2),
     )  # fmt: skip
 
 
@@ -123,6 +132,7 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     foreign_backup(envs["A1-prod"])
     for name, days in (("A1-prod", -1), ("B1-prod", 10)):  # Odoo Enterprise ended, and ends soon
         enterprise(envs[name], days)
+    silent(envs["A1-prod"].project)
     monkeypatch.setattr(runs, "any_job_since", lambda: long_ago)
     return world
 
@@ -266,11 +276,11 @@ def test_a_source_the_caller_may_not_see_adds_nothing_and_is_not_asked(
 # --- what it costs -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("who", "most"), [("administrator", 17), ("developer", 23)])
+@pytest.mark.parametrize(("who", "most"), [("administrator", 18), ("developer", 24)])
 def test_the_client_list_needs_no_more_queries_than_before(every_kind, people, who, most):
-    """`most` was measured when every module still counted its own part. Since then three more: each
-    source costs one query, backups are a new one, and what they say about Odoo Enterprise two:
-    the last backups of the caller, and who else has their Odoo IDs."""
+    """`most` was measured when every module still counted its own part. Since then four more: each
+    source costs one query, backups and repositories are new ones, and what backups say about Odoo
+    Enterprise costs two: the last backups of the caller, and who else has their Odoo IDs."""
     person, needed = people[who], Counter[int]()
     numbers(person)  # the settings are read once for many requests, not by each
     for total in (3, 50):
@@ -284,6 +294,7 @@ def test_the_client_list_needs_no_more_queries_than_before(every_kind, people, w
             make_incident(environment=env)
             foreign_backup(env)
             enterprise(env, 10)
+            silent(project)
             if who != "administrator":
                 Grant.objects.create(user=person, role=Role.objects.get(key=who), client=client)
         with CaptureQueriesContext(connection) as captured:

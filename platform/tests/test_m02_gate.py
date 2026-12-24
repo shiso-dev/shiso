@@ -73,7 +73,7 @@ from fleet.tests.m02_world import reap as reap
 from mail.models import Notification
 from monitoring.models import AlertRule
 from monitoring.tests.alerts_helpers import make_incident
-from source.models import Repository
+from source.models import Branch, Commit, EnvironmentBranch, Repository
 
 pytestmark = pytest.mark.operations_gate
 
@@ -146,6 +146,9 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "incident": side.incident_id,
         "backup": side.backup_id,
         "repository": side.repository_id,
+        "branch": side.branch_id,
+        "commit": side.commit_id,
+        "environment_branch": side.environment_branch_id,
         "backup_destination": side.backup_destination_id,
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
@@ -185,7 +188,7 @@ def b_values(w: World) -> dict[str, set[str]]:
 FIELD_KINDS = {
     "client": "client", "project": "project", "environment": "environment",
     "resource": "resource", "source": "resource", "target": "resource",
-    "start_project": "project",
+    "start_project": "project", "repository": "repository", "branch": "branch",
 }  # fmt: skip
 
 
@@ -256,6 +259,7 @@ def request_body(w: World, ids: dict[str, Any], collection: str = "") -> dict[st
         "client": ids["client"],
         "project": ids["project"],
         "environment": ids["environment"],
+        "branch": ids["branch"],
         "plan_revision": 1,
         "action_type": "noop.echo",
         "action_version": 1,
@@ -328,6 +332,13 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
         ).pk
         side.repository_id = Repository.objects.create(
             project_id=side.project["id"], address=f"https://git.example/{side.client['name']}.git"
+        ).pk
+        side.branch_id = Branch.objects.create(repository_id=side.repository_id, name="main").pk
+        side.commit_id = Commit.objects.create(
+            repository_id=side.repository_id, number="a" * 40, committed_at=timezone.now()
+        ).pk
+        side.environment_branch_id = EnvironmentBranch.objects.create(
+            environment_id=side.envs["staging"]["id"], branch_id=side.branch_id
         ).pk
         side.backup_destination_id = Destination.objects.create(
             name=f"Storage of {side.client['name']}", kind="local", client_id=side.client["id"]

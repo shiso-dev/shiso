@@ -66,6 +66,11 @@ wait_for 60 in_ caller test -e /keys/ready || bad "the Git hosts did not start"
 HOST=$(address_of host git) INSIDE=$(address_of inside inside)
 GIT=$(address_of git git) SECOND=$(address_of second second)
 expect "every id has a name, which ssh needs" "$(as_ $NOBODY getent passwd 20001 65533 | cut -d: -f3 | tr '\n' ' ')" "20001 65533 "
+expect "a call compiles nothing of Python's own library again" "$(as_ $A python -c '
+import os, sys
+import source.git_service.one_call
+specs = [m.__spec__ for m in sys.modules.values() if getattr(m, "__spec__", None)]
+print(*[s.name for s in specs if s.has_location and s.cached and not s.name.startswith("source.") and s.name != "source" and not os.path.exists(s.cached)])' 2>&1)" ""
 check "the service answers the caller, on an empty volume" wait_for 20 connects caller git 8080
 in_ second sh -c 'echo marker-of-the-second-volume > /copies/marker'
 
@@ -157,6 +162,22 @@ says "HTTPS works with its certificate" \
 expect "the machine that has the name in DNS was never asked" "$("${DC[@]}" logs decoy 2>&1 | grep -c reached)" 0
 check "and would have been seen" connects caller git.test 22
 expect "as this shows" "$("${DC[@]}" logs decoy 2>&1 | grep -c reached)" 1
+
+echo "== A copy that is no longer wanted"
+closed='mkdir -p /copies/1.git/closed/deep && touch /copies/1.git/closed/deep/file && chmod 0 /copies/1.git/closed/deep /copies/1.git/closed'
+copies() { as_ 0 sh -c 'stat -c "%u %n" /copies/1.git /copies/2.git' 2>/dev/null | tr '\n' ' '; }
+as_ $A sh -c "$closed"
+says "another repository that got the number of A" "$(ssh_call a a '"ask": "fetch", "mark": "b"')" "ok Fetched"
+expect "finds nothing of the copy from before" \
+  "$(as_ $A sh -c 'cat /copies/1.git/mark; ls /copies/1.git/closed; git --git-dir=/copies/1.git for-each-ref --format=" %(refname)"' 2>/dev/null)" \
+  "$(printf 'b%.0s' $(seq 32)) refs/heads/main"
+as_ $A sh -c "$closed"
+says "a copy can be forgotten" "$(ssh_call a a '"ask": "forget"')" "ok None"
+expect "its folder is gone, and only that one" "$(copies)" "$B /copies/2.git "
+says "to forget it again is no error" "$(ssh_call a a '"ask": "forget"')" "ok None"
+says "and the next fetch begins anew" "$(ssh_call a a '"ask": "fetch"')" "ok Fetched"
+says "its commits are read from the copy" "$(ssh_call a a '"ask": "commits"')" "ok {'main': OnBranch(newest=[Commit("
+says "and none without a copy" "$(ssh_call a reader '"ask": "commits"')" "error no_copy"
 
 echo "== Before a repository is used: whose key is it, and can ours write?"
 asks() { call "{\"ask\": \"$1\", \"address\": \"git@git.test:repositories/a.git\", \"ip\": \"$HOST\", \"key\": \"$2\"${3:+, $3}}"; }

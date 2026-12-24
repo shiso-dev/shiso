@@ -165,6 +165,12 @@
   "environment.updated": [
    "fields"
   ],
+  "environmentbranch.created": "<time>",
+  "environmentbranch.deleted": [],
+  "environmentbranch.updated": [
+   "fields",
+   "lines"
+  ],
   "grant.created": "<time>",
   "grant.revoked": [
    "role",
@@ -432,6 +438,10 @@
    "followers",
    "messages"
   ],
+  "retention.commits_pruned": [
+   "count",
+   "kept"
+  ],
   "retention.deliveries_pruned": [
    "count",
    "cutoff",
@@ -651,9 +661,22 @@
        "allowed": true
       }
      },
+     "branch_choice": {
+      "branch": null,
+      "can_choose": true,
+      "gone": false,
+      "has_branches": false,
+      "id": null,
+      "name": "",
+      "repository": null
+     },
      "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
+     "code_commits": null,
+     "code_reached_at": "<time>",
+     "code_repository": null,
+     "code_state": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -721,6 +744,7 @@
       "subject": "environment:2"
      },
      "name": "alpha-TAG-staging",
+     "newest_commit": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -729,6 +753,7 @@
      "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
+     "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_sharing": "Needs separation",
      "sharing_resources": [
@@ -852,9 +877,22 @@
        "allowed": true
       }
      },
+     "branch_choice": {
+      "branch": null,
+      "can_choose": true,
+      "gone": false,
+      "has_branches": false,
+      "id": null,
+      "name": "",
+      "repository": null
+     },
      "can_view_logs": true,
      "client": 2,
      "client_name": "zzbravo-TAG",
+     "code_commits": null,
+     "code_reached_at": "<time>",
+     "code_repository": null,
+     "code_state": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -922,6 +960,7 @@
       "subject": "environment:4"
      },
      "name": "zzbravo-TAG-staging",
+     "newest_commit": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -930,6 +969,7 @@
      "probed": false,
      "project": 2,
      "project_name": "zzbravo-TAG-billing",
+     "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_sharing": "Needs separation",
      "sharing_resources": [
@@ -1587,9 +1627,22 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "branch_choice": {
+      "branch": null,
+      "can_choose": true,
+      "gone": false,
+      "has_branches": false,
+      "id": null,
+      "name": "",
+      "repository": null
+     },
      "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
+     "code_commits": null,
+     "code_reached_at": "<time>",
+     "code_repository": null,
+     "code_state": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -1654,6 +1707,7 @@
       "subject": "environment:2"
      },
      "name": "alpha-TAG-staging",
+     "newest_commit": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -1662,6 +1716,7 @@
      "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
+     "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_sharing": null,
      "sharing_resources": [
@@ -1925,9 +1980,14 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "branch_choice": null,
      "can_view_logs": false,
      "client": 1,
      "client_name": "alpha-TAG",
+     "code_commits": null,
+     "code_reached_at": "<time>",
+     "code_repository": null,
+     "code_state": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -1992,6 +2052,7 @@
       "subject": "environment:2"
      },
      "name": "alpha-TAG-staging",
+     "newest_commit": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2000,6 +2061,7 @@
      "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
+     "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_sharing": null,
      "sharing_resources": [
@@ -2319,9 +2381,14 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "branch_choice": null,
      "can_view_logs": true,
      "client": 1,
      "client_name": "alpha-TAG",
+     "code_commits": null,
+     "code_reached_at": "<time>",
+     "code_repository": null,
+     "code_state": null,
      "health": {
       "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
@@ -2386,6 +2453,7 @@
       "subject": "environment:2"
      },
      "name": "alpha-TAG-staging",
+     "newest_commit": null,
      "observation": {
       "complete": true,
       "freshness": "offline",
@@ -2394,6 +2462,7 @@
      "probed": false,
      "project": 1,
      "project_name": "alpha-TAG-billing",
+     "running_commit": null,
      "runtime_sharing": "Needs separation",
      "server_sharing": null,
      "sharing_resources": [

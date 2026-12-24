@@ -31,6 +31,13 @@ export interface ViewNode {
   /** Row selection with one action for the selected rows (the list declares it). */
   bulk?: { key: string; label: string };
   filter_options?: FilterOption[];
+  /** The records the list's address can narrow it to, and the field that names each. */
+  address_filters?: {
+    key: string;
+    label: string;
+    endpoint: string;
+    title: string;
+  }[];
   search_options?: { key: string; label: string }[];
   field?: string;
   widget?: string;

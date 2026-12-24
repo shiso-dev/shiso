@@ -37,7 +37,8 @@ def related(api: Any, target: str, key: str) -> dict[str, Any]:
 @pytest.mark.parametrize("target", ["environment", "host"])
 def test_both_forms_declare_the_incidents_tab_with_the_one_related_widget(target):
     api = api_as(make_admin("boss"))
-    order = list(tabs(api, VIEWS[target]))
+    # `source` puts its tab Code between the two
+    order = [tab for tab in tabs(api, VIEWS[target]) if tab != "code"]
     assert order.index("incidents_tab") == order.index("operations") - 1
     field = related(api, target, "incidents_tab")
     assert (field["widget"], field["route"], field["target_filter"], field["ordering"]) == (

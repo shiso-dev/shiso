@@ -1298,6 +1298,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/source.branch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.branch_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.branch/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.branch_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.commit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.commit_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.commit/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.commit_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.environmentbranch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.environmentbranch_list"];
+        put?: never;
+        post: operations["models_source.environmentbranch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.environmentbranch/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.environmentbranch_retrieve"];
+        put: operations["models_source.environmentbranch_update"];
+        post?: never;
+        delete: operations["models_source.environmentbranch_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_source.environmentbranch_partial_update"];
+        trace?: never;
+    };
     "/api/v1/models/source.repository/": {
         parameters: {
             query?: never;
@@ -2160,6 +2256,7 @@ export interface components {
          *     * `needs_separation` - needs_separation
          *     * `same_project_not_approved` - same_project_not_approved
          *     * `open_incident` - open_incident
+         *     * `silent_repository` - silent_repository
          *     * `foreign_backup` - foreign_backup
          *     * `enterprise_ended` - enterprise_ended
          *     * `enterprise_ends_soon` - enterprise_ends_soon
@@ -2167,7 +2264,7 @@ export interface components {
          *     * `same_odoo_id` - same_odoo_id
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
+        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
         AttentionPage: {
             count: number;
             /** Format: uri */
@@ -2340,6 +2437,27 @@ export interface components {
          * @enum {string}
          */
         BackupTypeEnum: "manual" | "scheduled" | "before_deploy" | "before_restore";
+        Branch: {
+            readonly id: number;
+            repository: number;
+            readonly repository_address: string;
+            name: string;
+            commit: string;
+            readonly newest_commit: {
+                name: string;
+                href: string;
+            }[] | null;
+            readonly used_by: {
+                type: string;
+                id: number;
+                name: string;
+                project: number;
+            }[];
+            /** Format: date-time */
+            gone_since?: string | null;
+            /** @description A branch has no page of its own: its row opens its commits. */
+            readonly commits_route: string;
+        };
         CandidateListResponse: components["schemas"]["CandidatePage"] | components["schemas"]["ListGroups"];
         CandidatePage: {
             count: number;
@@ -2551,6 +2669,32 @@ export interface components {
         Columns: {
             columns: string[];
         };
+        Commit: {
+            readonly id: number;
+            repository: number;
+            readonly repository_address: string;
+            readonly name: string;
+            number: string;
+            title?: string;
+            author?: string;
+            /** Format: date-time */
+            committed_at: string;
+            /**
+             * @description Empty for a commit that force pushes took from every branch. The first ones only, and
+             *     "and more" when there are others.
+             */
+            readonly branch_names: string[];
+            readonly on_branch: boolean;
+        };
+        CommitListResponse: components["schemas"]["CommitPage"] | components["schemas"]["ListGroups"];
+        CommitPage: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["Commit"][];
+        };
         /**
          * @description * `gt` - above
          *     * `ge` - at or above
@@ -2690,6 +2834,31 @@ export interface components {
             };
             readonly observation: components["schemas"]["Observation"];
         };
+        EnvironmentBranch: {
+            readonly id: number;
+            environment: number;
+            readonly environment_name: string;
+            branch: number;
+            readonly branch_name: string;
+            readonly project: number;
+            readonly repository: number;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+        };
+        EnvironmentBranchRequest: {
+            environment: number;
+            branch: number;
+        };
         /** @description What saves an environment, and its answer. */
         EnvironmentDetail: {
             readonly id: number;
@@ -2808,6 +2977,31 @@ export interface components {
             };
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
+            readonly code_repository: {
+                name: string;
+                href: string;
+            }[] | null;
+            readonly branch_choice: {
+                id: number | null;
+                branch: number | null;
+                name: string;
+                gone: boolean;
+                repository: number | null;
+                has_branches: boolean;
+                can_choose: boolean;
+            } | null;
+            readonly newest_commit: {
+                name: string;
+                href: string;
+            }[] | null;
+            readonly code_state: string | null;
+            /** Format: date-time */
+            readonly code_reached_at: string | null;
+            readonly running_commit: string | null;
+            readonly code_commits: {
+                name: string;
+                href: string;
+            }[] | null;
         };
         /**
          * @description * `production` - Production
@@ -3833,6 +4027,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["AuditEventList"][];
         };
+        PaginatedBranchList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Branch"][];
+        };
         PaginatedChannelList: {
             count: number;
             /**
@@ -3888,6 +4096,20 @@ export interface components {
              */
             previous: string | null;
             results: components["schemas"]["Destination"][];
+        };
+        PaginatedEnvironmentBranchList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["EnvironmentBranch"][];
         };
         PaginatedGrantList: {
             count: number;
@@ -4185,6 +4407,10 @@ export interface components {
         };
         PatchedEditBodyRequest: {
             body?: string;
+        };
+        PatchedEnvironmentBranchRequest: {
+            environment?: number;
+            branch?: number;
         };
         /** @description What saves an environment, and its answer. */
         PatchedEnvironmentWriteRequest: {
@@ -4641,7 +4867,11 @@ export interface components {
             readonly state_label: string;
             /** Format: date-time */
             readonly checked_at: string | null;
+            /** Format: date-time */
+            readonly reached_at: string | null;
+            readonly left_out: number;
             readonly verifying: boolean;
+            readonly fetching: boolean;
             /** @description Until the key was tried, for whoever can go on from here. */
             readonly next_step: string | null;
             readonly actions: {
@@ -4693,12 +4923,13 @@ export interface components {
          *     * `sha256` - Uses SHA-256 numbers, which SHISO does not support
          *     * `busy` - Git was still busy with this repository; verify it again
          *     * `number` - More repositories than SHISO can keep apart (45,533)
+         *     * `size` - Larger than the limit in the settings
          *     * `answer` - Has more branches than SHISO can read
          *     * `failed` - Git could not read it
          *     * `service` - SHISO's Git service does not answer
          * @enum {string}
          */
-        RepositoryStateEnum: "new" | "works" | "no_key" | "key_refused" | "key_writes" | "write_unknown" | "not_found" | "private" | "host_unknown" | "host_changed" | "certificate" | "address" | "unreachable" | "time" | "redirect" | "old_form" | "sha256" | "busy" | "number" | "answer" | "failed" | "service";
+        RepositoryStateEnum: "new" | "works" | "no_key" | "key_refused" | "key_writes" | "write_unknown" | "not_found" | "private" | "host_unknown" | "host_changed" | "certificate" | "address" | "unreachable" | "time" | "redirect" | "old_form" | "sha256" | "busy" | "number" | "size" | "answer" | "failed" | "service";
         Resource: {
             readonly id: number;
             readonly kind: components["schemas"]["ResourceKindEnum"];
@@ -9081,6 +9312,273 @@ export interface operations {
             };
         };
     };
+    "models_source.branch_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                gone_since?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                repository?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBranchList"];
+                };
+            };
+        };
+    };
+    "models_source.branch_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branch"];
+                };
+            };
+        };
+    };
+    "models_source.commit_list": {
+        parameters: {
+            query?: {
+                author?: string;
+                branch?: number;
+                committed_at?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Group key; dates accept :day, :week, :month (default), :year. */
+                group_by?: string;
+                on_branch?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                repository?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                /** @description IANA zone for date groups; defaults to the server time zone. */
+                timezone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitListResponse"];
+                };
+            };
+        };
+    };
+    "models_source.commit_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Commit"];
+                };
+            };
+        };
+    };
+    "models_source.environmentbranch_list": {
+        parameters: {
+            query?: {
+                branch?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                environment?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                repository?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedEnvironmentBranchList"];
+                };
+            };
+        };
+    };
+    "models_source.environmentbranch_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentBranchRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentBranch"];
+                };
+            };
+        };
+    };
+    "models_source.environmentbranch_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentBranch"];
+                };
+            };
+        };
+    };
+    "models_source.environmentbranch_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentBranchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentBranch"];
+                };
+            };
+        };
+    };
+    "models_source.environmentbranch_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_source.environmentbranch_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedEnvironmentBranchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentBranch"];
+                };
+            };
+        };
+    };
     "models_source.repository_list": {
         parameters: {
             query?: {
@@ -9242,7 +9740,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history" | "confirm_host" | "new_key" | "verify";
+                action: "clear_history" | "confirm_host" | "fetch" | "new_key" | "verify";
                 id: number;
             };
             cookie?: never;

@@ -4,6 +4,7 @@
     "attention_state",
     "blocked_resources",
     "capabilities",
+    "code_branch",
     "copy_clipboard",
     "detail_rows",
     "environment_summary",

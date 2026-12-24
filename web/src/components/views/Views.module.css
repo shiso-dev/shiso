@@ -496,6 +496,12 @@
   font-size: var(--text-13);
   max-inline-size: 100%;
 }
+.filterChip > span[title] {
+  max-inline-size: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .filterChip:not(:has(button)) {
   padding-inline-end: var(--space-3);
 }
@@ -1004,7 +1010,9 @@
   align-items: start;
   gap: var(--space-3);
 }
-.actions > a {
+.actions > a,
+.actions > span,
+.actions > code {
   align-self: center;
 }
 .headerStatus {

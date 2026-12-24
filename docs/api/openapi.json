@@ -7686,6 +7686,637 @@
                 }
             }
         },
+        "/api/v1/models/source.branch/": {
+            "get": {
+                "operationId": "models_source.branch_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "name": "gone_since",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "repository",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedBranchList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.branch/{id}": {
+            "get": {
+                "operationId": "models_source.branch_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.commit/": {
+            "get": {
+                "operationId": "models_source.commit_list",
+                "parameters": [
+                    {
+                        "name": "author",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "committed_at",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "group_by",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Group key; dates accept :day, :week, :month (default), :year."
+                    },
+                    {
+                        "in": "query",
+                        "name": "on_branch",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "repository",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "in": "query",
+                        "name": "timezone",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "IANA zone for date groups; defaults to the server time zone."
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommitListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.commit/{id}": {
+            "get": {
+                "operationId": "models_source.commit_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Commit"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.environmentbranch/": {
+            "get": {
+                "operationId": "models_source.environmentbranch_list",
+                "parameters": [
+                    {
+                        "name": "branch",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "environment",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "project",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "repository",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedEnvironmentBranchList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_source.environmentbranch_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EnvironmentBranchRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnvironmentBranch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.environmentbranch/{id}": {
+            "get": {
+                "operationId": "models_source.environmentbranch_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnvironmentBranch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "models_source.environmentbranch_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EnvironmentBranchRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnvironmentBranch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_source.environmentbranch_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEnvironmentBranchRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnvironmentBranch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_source.environmentbranch_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/source.repository/": {
             "get": {
                 "operationId": "models_source.repository_list",
@@ -8027,6 +8658,7 @@
                             "enum": [
                                 "clear_history",
                                 "confirm_host",
+                                "fetch",
                                 "new_key",
                                 "verify"
                             ]
@@ -11743,6 +12375,7 @@
                     "needs_separation",
                     "same_project_not_approved",
                     "open_incident",
+                    "silent_repository",
                     "foreign_backup",
                     "enterprise_ended",
                     "enterprise_ends_soon",
@@ -11750,7 +12383,7 @@
                     "same_odoo_id"
                 ],
                 "type": "string",
-                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
+                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `silent_repository` - silent_repository\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
             },
             "AttentionPage": {
                 "type": "object",
@@ -12450,6 +13083,97 @@
                 ],
                 "type": "string",
                 "description": "* `manual` - Manual\n* `scheduled` - Scheduled\n* `before_deploy` - Before deploy\n* `before_restore` - Before restore"
+            },
+            "Branch": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "repository": {
+                        "type": "integer"
+                    },
+                    "repository_address": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 250
+                    },
+                    "commit": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "newest_commit": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "used_by": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "type": "string"
+                                },
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "project": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "type",
+                                "id",
+                                "name",
+                                "project"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "gone_since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "commits_route": {
+                        "type": "string",
+                        "description": "A branch has no page of its own: its row opens its commits.",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "commit",
+                    "commits_route",
+                    "id",
+                    "name",
+                    "newest_commit",
+                    "repository",
+                    "repository_address",
+                    "used_by"
+                ]
             },
             "CandidateListResponse": {
                 "oneOf": [
@@ -13302,6 +14026,105 @@
                     "columns"
                 ]
             },
+            "Commit": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "repository": {
+                        "type": "integer"
+                    },
+                    "repository_address": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "number": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "author": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "committed_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "branch_names": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Empty for a commit that force pushes took from every branch. The first ones only, and\n\"and more\" when there are others.",
+                        "readOnly": true
+                    },
+                    "on_branch": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "branch_names",
+                    "committed_at",
+                    "id",
+                    "name",
+                    "number",
+                    "on_branch",
+                    "repository",
+                    "repository_address"
+                ]
+            },
+            "CommitListResponse": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/CommitPage"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ListGroups"
+                    }
+                ]
+            },
+            "CommitPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "previous": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Commit"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ]
+            },
             "ComparatorEnum": {
                 "enum": [
                     "gt",
@@ -13840,6 +14663,110 @@
                     "project"
                 ]
             },
+            "EnvironmentBranch": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer"
+                    },
+                    "environment_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "branch": {
+                        "type": "integer"
+                    },
+                    "branch_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "project": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "repository": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "branch",
+                    "branch_name",
+                    "environment",
+                    "environment_name",
+                    "id",
+                    "project",
+                    "repository"
+                ]
+            },
+            "EnvironmentBranchRequest": {
+                "type": "object",
+                "properties": {
+                    "environment": {
+                        "type": "integer"
+                    },
+                    "branch": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "branch",
+                    "environment"
+                ]
+            },
             "EnvironmentDetail": {
                 "type": "object",
                 "description": "What saves an environment, and its answer.",
@@ -14302,20 +15229,143 @@
                     "logs": {
                         "type": "object",
                         "readOnly": true
+                    },
+                    "code_repository": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "branch_choice": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "branch": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "gone": {
+                                "type": "boolean"
+                            },
+                            "repository": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "has_branches": {
+                                "type": "boolean"
+                            },
+                            "can_choose": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "branch",
+                            "name",
+                            "gone",
+                            "repository",
+                            "has_branches",
+                            "can_choose"
+                        ],
+                        "readOnly": true
+                    },
+                    "newest_commit": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "code_state": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "code_reached_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "running_commit": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "code_commits": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
+                    "branch_choice",
                     "can_view_logs",
                     "client",
+                    "code_commits",
+                    "code_reached_at",
+                    "code_repository",
+                    "code_state",
                     "health",
                     "id",
                     "kind",
                     "logs",
                     "name",
+                    "newest_commit",
                     "observation",
                     "probed",
                     "project",
+                    "running_commit",
                     "runtime_sharing",
                     "server_sharing",
                     "sharing_resources",
@@ -18166,6 +19216,39 @@
                     }
                 }
             },
+            "PaginatedBranchList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Branch"
+                        }
+                    }
+                }
+            },
             "PaginatedChannelList": {
                 "type": "object",
                 "required": [
@@ -18294,6 +19377,39 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Destination"
+                        }
+                    }
+                }
+            },
+            "PaginatedEnvironmentBranchList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EnvironmentBranch"
                         }
                     }
                 }
@@ -19108,6 +20224,17 @@
                     "body": {
                         "type": "string",
                         "maxLength": 65536
+                    }
+                }
+            },
+            "PatchedEnvironmentBranchRequest": {
+                "type": "object",
+                "properties": {
+                    "environment": {
+                        "type": "integer"
+                    },
+                    "branch": {
+                        "type": "integer"
                     }
                 }
             },
@@ -20552,7 +21679,21 @@
                         "readOnly": true,
                         "nullable": true
                     },
+                    "reached_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "left_out": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
                     "verifying": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "fetching": {
                         "type": "boolean",
                         "readOnly": true
                     },
@@ -20621,14 +21762,17 @@
                     "checked_at",
                     "client",
                     "client_name",
+                    "fetching",
                     "has_chatter",
                     "host_fingerprint",
                     "id",
+                    "left_out",
                     "next_step",
                     "offered_fingerprint",
                     "project",
                     "project_name",
                     "public_key",
+                    "reached_at",
                     "state",
                     "state_label",
                     "use_label",
@@ -20720,12 +21864,13 @@
                     "sha256",
                     "busy",
                     "number",
+                    "size",
                     "answer",
                     "failed",
                     "service"
                 ],
                 "type": "string",
-                "description": "* `new` - Not verified yet\n* `works` - Works\n* `no_key` - Has no key; make a new one\n* `key_refused` - Key refused; add it at the Git host\n* `key_writes` - Key can write; add a new one as read-only\n* `write_unknown` - Could not find out whether the key can write\n* `not_found` - Not found, or the key is not added there\n* `private` - Not found, or private: use git@host:path\n* `host_unknown` - Host key not confirmed\n* `host_changed` - Host key changed\n* `certificate` - Certificate of the Git host is not trusted\n* `address` - Address is not allowed or not known\n* `unreachable` - Git host not reachable\n* `time` - Git host took too long\n* `redirect` - Moved; use the new address\n* `old_form` - Git host only offers an outdated form of HTTPS\n* `sha256` - Uses SHA-256 numbers, which SHISO does not support\n* `busy` - Git was still busy with this repository; verify it again\n* `number` - More repositories than SHISO can keep apart (45,533)\n* `answer` - Has more branches than SHISO can read\n* `failed` - Git could not read it\n* `service` - SHISO's Git service does not answer"
+                "description": "* `new` - Not verified yet\n* `works` - Works\n* `no_key` - Has no key; make a new one\n* `key_refused` - Key refused; add it at the Git host\n* `key_writes` - Key can write; add a new one as read-only\n* `write_unknown` - Could not find out whether the key can write\n* `not_found` - Not found, or the key is not added there\n* `private` - Not found, or private: use git@host:path\n* `host_unknown` - Host key not confirmed\n* `host_changed` - Host key changed\n* `certificate` - Certificate of the Git host is not trusted\n* `address` - Address is not allowed or not known\n* `unreachable` - Git host not reachable\n* `time` - Git host took too long\n* `redirect` - Moved; use the new address\n* `old_form` - Git host only offers an outdated form of HTTPS\n* `sha256` - Uses SHA-256 numbers, which SHISO does not support\n* `busy` - Git was still busy with this repository; verify it again\n* `number` - More repositories than SHISO can keep apart (45,533)\n* `size` - Larger than the limit in the settings\n* `answer` - Has more branches than SHISO can read\n* `failed` - Git could not read it\n* `service` - SHISO's Git service does not answer"
             },
             "Resource": {
                 "type": "object",

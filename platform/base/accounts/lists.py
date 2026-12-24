@@ -42,6 +42,8 @@ def _is_boolean(queryset: QuerySet[Any], lookup: str) -> bool:
         return isinstance(queryset.query.annotations[lookup].output_field, BooleanField)
     meta = queryset.model._meta
     *path, last = lookup.split("__")
+    if path and path[0] in queryset.query._filtered_relations:  # type: ignore[attr-defined]
+        path[0] = queryset.query._filtered_relations[path[0]].relation_name  # type: ignore[attr-defined]
     for name in path:
         meta = meta.get_field(name).related_model._meta
     return isinstance(meta.get_field(last), BooleanField)

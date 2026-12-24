@@ -241,6 +241,21 @@ def test_a_project_shows_its_repositories_without_its_own_name(world: Any) -> No
     assert "address" in columns and "project_name" not in columns
 
 
+def test_each_repository_has_a_mark_of_its_own_which_shows_nowhere(world: Any) -> None:  # noqa: F811
+    """It says whose copy lies in the Git service, so a new address needs a new one."""
+    boss = api_of("boss")
+    one = Repository.objects.get(pk=add(boss, world.a1).json()["id"])
+    other = Repository.objects.get(pk=add(boss, world.b1).json()["id"])
+    assert len(one.mark) == len(other.mark) == 32 and one.mark != other.mark
+    renamed = boss.patch(of(one.pk), {"use": "submodule"}, format="json")
+    assert Repository.objects.get(pk=one.pk).mark == one.mark
+    answers = [renamed, boss.get(of(one.pk)), boss.get(LIST), boss.get(EXPORT)]
+    assert one.mark not in "".join(b"".join(a).decode(errors="replace") for a in answers)
+    moved = boss.patch(of(one.pk), {"address": "git@git.example.com:acme/y.git"}, format="json")
+    assert moved.status_code == 200, moved.content
+    assert Repository.objects.get(pk=one.pk).mark != one.mark
+
+
 def test_only_an_administrator_allows_a_private_address(  # noqa: F811
     world: Any,  # noqa: F811
     names: dict[str, str],  # noqa: F811

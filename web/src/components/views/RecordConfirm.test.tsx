@@ -93,6 +93,7 @@ const metadata = {
     title: "address",
     children: [
       button("verify", "Verify"),
+      button("fetch", "Fetch now"),
       button("confirm_host", "Confirm Git host", "Compare them."),
       button("new_key", "Create new key", "The old one is forgotten."),
     ],
@@ -110,6 +111,7 @@ beforeEach(() => {
     verifying: false,
     actions: {
       verify: { allowed: true },
+      fetch: { allowed: true },
       confirm_host: { allowed: true },
       new_key: { allowed: true },
     },
@@ -235,4 +237,21 @@ it("a host that showed another key before is asked about in other words, with bo
   expect(dialog.queryByText("Compare them.")).toBeNull();
   expect(dialog.getByText("SHA256:one")).toBeTruthy();
   expect(dialog.getByText("SHA256:before")).toBeTruthy();
+});
+
+it("Fetch now is followed too, and what it brought is read again", async () => {
+  await screen.findByRole("button", { name: "Fetch now" });
+  const read = vi.spyOn(client, "invalidateQueries");
+  shown = { ...shown, fetching: true };
+  await click("Fetch now");
+  await waitFor(() => expect(said()).toContain("Fetch started."));
+  await waitFor(() =>
+    expect(polled).toHaveBeenLastCalledWith("operation", "running"),
+  );
+  read.mockClear();
+  shown = { ...shown, fetching: false };
+  await act(() => client.refetchQueries({ queryKey: KEY }));
+  await waitFor(() =>
+    expect(read).toHaveBeenCalledWith({ queryKey: ["related-records"] }),
+  );
 });

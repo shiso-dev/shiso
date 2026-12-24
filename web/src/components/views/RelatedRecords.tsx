@@ -5,7 +5,7 @@ import type { Look, RecordData } from "../../lib/view-types";
 import { ListView } from "./ListView";
 import { EmptyState } from "./EmptyState";
 import { Button } from "../ui/Button";
-import { addressOf, breadcrumbTrail } from "../../lib/navigation";
+import { addressOf, breadcrumbTrail, rowHref } from "../../lib/navigation";
 import { recordName } from "../../lib/record-name";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { relatedQuery } from "../../lib/view-data";
@@ -42,7 +42,10 @@ function RelatedRecords({ node, record }: FieldProps) {
     );
   const rows = related.data.results;
   const open = (row: RecordData) => {
-    const href = `${node.route}/${text(row.id)}`;
+    const href = rowHref(
+      { route: node.route!, routeField: list?.route_field },
+      row,
+    );
     const breadcrumbs = breadcrumbTrail(location.state.breadcrumbs ?? [], {
       label: recordName(row, card.title),
       href,

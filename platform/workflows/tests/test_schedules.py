@@ -37,6 +37,8 @@ EVERY = {
     "shiso-monitoring-send-due": timedelta(seconds=60),
     "shiso-monitoring-heartbeat": timedelta(minutes=5),
     "shiso-monitoring-prune-deliveries": timedelta(days=1),
+    "shiso-source-minute": timedelta(minutes=1),
+    "shiso-source-prune-commits": timedelta(days=1),
 }
 # Jobs of an app whose command names carry the app's own prefix, not `prune_*`: listed here.
 PREFIXED = {
@@ -50,6 +52,7 @@ PREFIXED = {
     "monitoring_send_due": "monitoring",
     "monitoring_heartbeat": "monitoring",
     "monitoring_prune_deliveries": "monitoring",
+    "source_prune_commits": "source",
 }
 
 
@@ -124,4 +127,5 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
         "monitoring_send_due": False,
         "monitoring_heartbeat": False,
         "monitoring_prune_deliveries": True,
+        "source_prune_commits": False,
     }

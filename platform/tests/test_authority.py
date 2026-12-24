@@ -146,8 +146,9 @@ def test_one_context_is_built_per_request(users, world, django_assert_num_querie
     # M06-3 adds one batched query for the open incidents of each client (attention).
     # Backups add two (attention): those that SHISO did not start, and what the last backup of each
     # database says about Odoo Enterprise. They are other rows, so one query cannot read both.
+    # Repositories add one (attention): those that SHISO did not reach for one day.
     with (
-        django_assert_num_queries(19),
+        django_assert_num_queries(20),
         patch.object(AuthorityContext, "for_user", wraps=AuthorityContext.for_user) as context,
     ):
         assert api_as(users["client_a"]).get("/api/v1/models/tenancy.client/").status_code == 200

@@ -57,11 +57,11 @@ def add_commit(folder: Path, name: str, content: bytes, branch: str = "main") ->
     return git("rev-parse", "HEAD", folder=work)
 
 
-def name_many_branches(folder: Path, count: int) -> None:
+def name_many_branches(folder: Path, count: int, name: str = "b{:07}") -> None:
     commit = git("rev-parse", "main", folder=folder)
     with (folder / "packed-refs").open("w") as file:
         file.write("# pack-refs with: peeled fully-peeled sorted \n")
-        file.writelines(f"{commit} refs/heads/b{n:07}\n" for n in range(count))
+        file.writelines(f"{commit} refs/heads/{name.format(n)}\n" for n in range(count))
 
 
 def make_certificate(folder: Path, name: str = NAME) -> None:

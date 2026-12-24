@@ -7,6 +7,7 @@ import ipaddress
 import json
 import re
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,7 @@ FAILED = {
     "answer": "The Git host names more branches than SHISO can read.",
     "size": "The repository is larger than the limit.",
     "time": "The Git host took longer than the limit.",
+    "no_copy": "SHISO has not fetched this branch yet.",
     "busy": "Another call for this repository took the whole time.",
     "failed": "Git could not read the repository.",
 }
@@ -71,6 +73,7 @@ def copy_of(store: Path, repository: int) -> Path:
 
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
+MARK = re.compile(r"[0-9a-f]{32}")  # says whose copy it is, beyond the number
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _HOST = rf"(?P<host>{_LABEL}(?:\.{_LABEL})*)"
 _PORT = r"(?::(?P<port>[1-9][0-9]{0,4}))?"
@@ -144,6 +147,17 @@ def is_branch(name: Any) -> bool:
     )
 
 
+LONGEST_TEXT = 200
+LAST_SECOND = 253_402_300_799  # of the year 9999, where dates end in Python and PostgreSQL
+
+
+def plain(text: str) -> str:
+    """One short line of what somebody wrote into a commit: nothing that moves the cursor, turns
+    the direction of the text round or cannot be seen."""
+    line = "".join(c if c.isprintable() else " " for c in text[: LONGEST_TEXT * 10])
+    return " ".join(line.split())[:LONGEST_TEXT].rstrip()
+
+
 def _strings(data: bytes, count: int) -> tuple[list[bytes], bytes]:
     """`count` strings in SSH's form, a length and the bytes, and what follows them."""
     found = []
@@ -177,14 +191,21 @@ def read_key(text: Any) -> bytes:
 
 @dataclass(frozen=True)
 class Call:
-    address: Address
-    ip: str
-    host_key: str
-    key: bytes = field(repr=False)
-    seconds: float
+    """What it does not need stays empty."""
+
     repository: int
+    seconds: float
+    address: Address = Address(False, "", 0, "")
+    ip: str = ""
+    host_key: str = ""
+    key: bytes = field(default=b"", repr=False)
+    mark: str = ""
     branches: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    with_tags: bool = False
     size: int = 0
+    known: dict[str, list[str]] = field(default_factory=dict)  # by branch: commits
+    count: int = 0
 
 
 def _positive(value: Any, reason: str) -> int:
@@ -222,8 +243,8 @@ def _identity(address: Address, host_key: Any, key: Any) -> tuple[str, bytes]:
     return host_key, read_key(key)
 
 
-def _names(value: Any) -> tuple[str, ...]:
-    if not isinstance(value, list) or not value:
+def _names(value: Any, least: int) -> tuple[str, ...]:
+    if not isinstance(value, list) or len(value) < least:
         raise Refused("call")
     if not all(is_branch(name) for name in value):
         raise Refused("branch")
@@ -232,12 +253,52 @@ def _names(value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
-EVERY = {"repository", "address", "ip", "seconds"}
+def is_commit(value: Any) -> bool:
+    return isinstance(value, str) and COMMIT.fullmatch(value) is not None
+
+
+def _known(value: Any) -> dict[str, list[str]]:
+    if not isinstance(value, dict) or not value:
+        raise Refused("call")
+    if not all(is_branch(name) for name in value):
+        raise Refused("branch")
+    if not all(isinstance(one, list) and all(map(is_commit, one)) for one in value.values()):
+        raise Refused("call")
+    return value
+
+
+def _yes_or_no(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise Refused("call")
+    return value
+
+
+def _mark(value: Any) -> str:
+    if not isinstance(value, str) or not MARK.fullmatch(value):
+        raise Refused("call")
+    return value
+
+
+EVERY = {"repository", "seconds"}
+HOST = EVERY | {"address", "ip"}
 FIELDS = {
-    "/host-key": EVERY,
-    "/branches": EVERY | {"host_key", "key"},
-    "/can-write": EVERY | {"host_key", "key"},
-    "/fetch": EVERY | {"host_key", "key", "branches", "size"},
+    "/host-key": HOST,
+    "/branches": HOST | {"host_key", "key", "with_tags"},
+    "/can-write": HOST | {"host_key", "key"},
+    "/fetch": HOST | {"host_key", "key", "mark", "branches", "tags", "size"},
+    "/commits": EVERY | {"mark", "known", "count"},
+    "/forget": EVERY,
+}
+
+
+OTHERS: dict[str, Callable[[Any], Any]] = {
+    "branches": lambda value: _names(value, 1),
+    "tags": lambda value: _names(value, 0),
+    "with_tags": _yes_or_no,
+    "size": lambda value: _positive(value, "call"),
+    "mark": _mark,
+    "known": _known,
+    "count": lambda value: _positive(value, "call"),
 }
 
 
@@ -246,16 +307,16 @@ def read_call(body: bytes, path: str) -> Call:
         said = read_json(body, FIELDS[path])
     except ValueError:
         raise Refused("call") from None
-    number = _repository(said["repository"])
-    ip = check_ip(said["ip"])
-    address = check_address(said["address"], ip)
-    if path in ("/host-key", "/can-write") and not address.ssh:
-        raise Refused("address")
-    host_key, key = "", b""
-    if path != "/host-key":
-        host_key, key = _identity(address, said["host_key"], said["key"])
-    seconds = _positive(said["seconds"], "call")
-    if path != "/fetch":
-        return Call(address, ip, host_key, key, seconds, number)
-    names, size = _names(said["branches"]), _positive(said["size"], "call")
-    return Call(address, ip, host_key, key, seconds, number, names, size)
+    found: dict[str, Any] = {"repository": _repository(said["repository"])}
+    if "ip" in said:
+        found["ip"] = check_ip(said["ip"])
+        address = found["address"] = check_address(said["address"], found["ip"])
+        if path in ("/host-key", "/can-write") and not address.ssh:
+            raise Refused("address")
+        if "key" in said:
+            found["host_key"], found["key"] = _identity(address, said["host_key"], said["key"])
+    found["seconds"] = _positive(said["seconds"], "call")
+    for name, read in OTHERS.items():
+        if name in said:
+            found[name] = read(said[name])
+    return Call(**found)

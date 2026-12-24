@@ -230,7 +230,7 @@ def test_every_page_has_the_tabs_of_its_own_things_and_a_place_for_notes(people)
 
     assert tabs("agents.Host") == ["Health", "Incidents", "Operations"]
     assert tabs("discovery.Resource") == ["Logs", "Operations", "Capabilities"]
-    environment = ["Summary", "Health", "Logs", "Incidents", "Operations"]
+    environment = ["Summary", "Health", "Logs", "Incidents", "Code", "Operations"]
     assert tabs("tenancy.Environment") == environment
     assert "Operations" in tabs("tenancy.Project")
 

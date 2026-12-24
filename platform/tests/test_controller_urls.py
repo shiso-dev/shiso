@@ -34,6 +34,9 @@ ADDED = (
     "api/v1/models/mail_server.mailserver/",  # the Outgoing mail screen (M06-5)
     "api/v1/models/backup_storage.destination/",  # the places where backups are kept
     "api/v1/models/source.repository/",  # the repositories of a project
+    "api/v1/models/source.branch/",  # their branches and commits
+    "api/v1/models/source.commit/",
+    "api/v1/models/source.environmentbranch/",  # the branch an environment follows
     "api/v1/settings/",  # the settings of one section
     "api/v1/models/backup.backup/",  # the backups of an environment
     "api/v1/session/sessions",  # the sessions of the signed-in person (SEC-13)

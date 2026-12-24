@@ -37,7 +37,7 @@ from fleet.tests.agents_helpers import make_agent, make_host
 from mail.models import Notification
 from monitoring.models import AlertRecipient, AlertRule, Channel, Delivery, MaintenanceWindow
 from monitoring.tests.alerts_helpers import make_incident
-from source.models import Repository
+from source.models import Branch, Commit, Repository
 
 from .chatter_world import post
 from .test_u4a_e2e import authenticate
@@ -122,6 +122,9 @@ def gate_world(ui_world):
     administrator = ui_world["users"]["administrator"]
     told = post(make_admin("beta-colleague"), beta, "Beta only", mentions=[administrator.pk])
     assert told.status_code == 201, told.content
+    repository = Repository.objects.create(
+        project=beta.project, address="git@git.example.com:beta/addons.git"
+    )
     hidden = {
         "tenancy.Client": beta.client_id,
         "tenancy.Project": beta.project_id,
@@ -136,8 +139,10 @@ def gate_world(ui_world):
         "monitoring.AlertRecipient": AlertRecipient.objects.get(environment=beta).pk,
         "monitoring.MaintenanceWindow": MaintenanceWindow.objects.get(environment=beta).pk,
         "monitoring.Delivery": Delivery.objects.filter(incident=incident).earliest("pk").pk,
-        "source.Repository": Repository.objects.create(
-            project=beta.project, address="git@git.example.com:beta/addons.git"
+        "source.Repository": repository.pk,
+        "source.Branch": Branch.objects.create(repository=repository, name="main").pk,
+        "source.Commit": Commit.objects.create(
+            repository=repository, number="b" * 40, committed_at=now
         ).pk,
         "mail.Notification": Notification.objects.get(message=told.json()["id"]).pk,
     }

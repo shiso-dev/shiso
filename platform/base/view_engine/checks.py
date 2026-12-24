@@ -97,6 +97,8 @@ def _list_errors(
     bulk = declaration.list.bulk
     if bulk and (error := _groups_error(bulk.groups)):
         errors.append(error)
+    if declaration.list.route_field and declaration.list.route_field not in list_fields:
+        errors.append(f"Unknown route field: {declaration.list.route_field}")
     group_keys: set[str] = set()
     for group in declaration.list.group_by:
         if group.key not in filters:

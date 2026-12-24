@@ -2,7 +2,7 @@
 process of the container, and the only one with rights: to switch the user and the group.
 
 It gives each repository a user id of its own, so that the kernel keeps the calls of two
-repositories apart. It takes three kinds of requests from the service, each with one connection
+repositories apart. It takes five kinds of requests from the service, each with one connection
 that it passes on or closes, and starts nothing but the fixed programs below, never as user 0. It
 sees no address, no key and no answer, and opens no copy. One thread: a switch counts for all."""
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from source.git_service.rules import MAKERS, MOST_REPOSITORIES, NOBODY, copy_of, id_of
 
-REQUEST = re.compile(rb"(call|make|clean|end) ([0-9]{1,5})")
+REQUEST = re.compile(rb"(call|make|remove|clean|end) ([0-9]{1,5})")
 CODE = Path(__file__).resolve().parents[2]
 # What an id left in the folders everybody may write to, also in folders it closed to itself, and in
 # shared memory, queues and semaphores: `ipcrm` removes only what belongs to its user. One `chmod`
@@ -33,6 +33,9 @@ ipcrm --all
 [ -z "$(find $where -mindepth 1 -user "$1" -print -quit)" ] && echo clean >&0
 """
 
+
+# Only an empty folder goes this way: what has the group of all copies looks into none.
+REMOVE = 'rmdir -- "$1"; [ -e "$1" ] || printf + >&0'
 
 SECONDS_TO_END = 10
 
@@ -124,11 +127,11 @@ def serve(control: socket.socket, call: list[str], store: Path) -> None:
         else:
             command = call
             groups: tuple[int, ...] = ()
-            if what == "make":  # the one moment in which something may make a folder there
-                command, groups = (
-                    ["mkdir", "-p", "-m", "700", "--", str(copy_of(store, number))],
-                    (MAKERS,),
-                )
+            if what in ("make", "remove"):  # the two moments in which something may change there
+                copy, groups = str(copy_of(store, number)), (MAKERS,)
+                command = ["mkdir", "-p", "-m", "700", "--", copy]
+                if what == "remove":
+                    command = ["sh", "-c", REMOVE, "sh", copy]
             elif what == "clean":
                 command = ["sh", "-c", CLEAN, "sh", str(user)]
             try:

@@ -20,5 +20,21 @@
       <field name="action">repository.host_confirmed</field>
       <field name="detail_keys" eval="['fingerprint', 'before']"/>
     </record>
+    <record id="audit_auditeventtype_environmentbranch_created" model="audit.AuditEventType">
+      <field name="action">environmentbranch.created</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_environmentbranch_updated" model="audit.AuditEventType">
+      <field name="action">environmentbranch.updated</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_environmentbranch_deleted" model="audit.AuditEventType">
+      <field name="action">environmentbranch.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_retention_commits_pruned" model="audit.AuditEventType">
+      <field name="action">retention.commits_pruned</field>
+      <field name="detail_keys" eval="['count', 'kept']"/>
+    </record>
   </data>
 </odoo>

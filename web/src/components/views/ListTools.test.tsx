@@ -276,3 +276,62 @@ it("hides and resets columns in declared order by keyboard with axe and focus re
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
+
+it("names the record that the address narrows the list to, and lets it go", async () => {
+  const change = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: URL | string) =>
+      String(input).endsWith("/source.branch/7")
+        ? new Response(JSON.stringify({ id: 7, name: "main" }))
+        : new Response("{}", { status: 404 }),
+    ),
+  );
+  const services = createServices(startData);
+  const named = (key: string, label: string) => ({
+    key,
+    label,
+    endpoint: `/api/v1/models/source.${key}/`,
+    title: "name",
+  });
+  render(
+    <ServicesContext.Provider value={services}>
+      <QueryClientProvider client={services.queryClient}>
+        <ListToolbar
+          label="Commits"
+          node={{
+            type: "list",
+            key: "commits.list",
+            label: "Commits",
+            address_filters: [
+              named("branch", "Branch"),
+              named("repository", "Repository"),
+            ],
+          }}
+          filters={[{ type: "filter", key: "on_branch", label: "On a branch" }]}
+          params={new URLSearchParams("branch=7&repository=4&filter=on_branch")}
+          start={0}
+          change={change}
+          step={vi.fn()}
+        />
+      </QueryClientProvider>
+    </ServicesContext.Provider>,
+  );
+  const cross = await screen.findByRole("button", {
+    name: "Remove filter: Branch: main",
+  });
+  // a record this person may not read is not named
+  await screen.findByRole("button", { name: "Remove filter: Repository" });
+  await userEvent.click(cross);
+  expect(change).toHaveBeenCalledWith({
+    branch: undefined,
+    favorite: undefined,
+  });
+  // Backspace takes the person's own filter first
+  screen.getByRole("combobox").focus();
+  await userEvent.keyboard("{Backspace}");
+  expect(change).toHaveBeenLastCalledWith({
+    filter: undefined,
+    favorite: undefined,
+  });
+});

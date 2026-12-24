@@ -78,6 +78,11 @@ GROWS: dict[str, tuple[str, str]] = {
     # 0178 point 3: a settled proposal lets go of its scan and goes after the operation retention.
     "discovery_driftproposal": ("prune_drift_proposals", "fleet.operation_retention_days"),
     "monitoring_logrequest": ("prune_expired_rows", "base.token_retention_days"),
+    # The Git host chooses the names. One that is gone there and that no environment uses goes.
+    "source_branch": ("source_prune_commits", "fixed: gone at the host, with the next prune"),
+    # The setting is a number of commits for each branch, not of days.
+    "source_commit": ("source_prune_commits", "source.commits_per_branch"),
+    "source_branchcommit": ("source_prune_commits", "source.commits_per_branch"),
 }
 
 # Tables whose size follows what people configure (clients, servers, roles, views), not use; one
@@ -99,6 +104,8 @@ BOUNDED = {
     "tenancy_client", "tenancy_clientcontact",
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
+    "source_environmentbranch",  # at most one row per environment
+    "source_forgottencopy",  # one row per deleted repository, until its copy is gone
     "server_config_lastnumber",  # one row per environment: signing an order overwrites it
     "source_repository",  # a person adds and deletes each one
     "vault_secret",  # one row per named secret: replace overwrites it, delete removes it
@@ -245,6 +252,7 @@ FIXED_AGES = {  # table -> (old, fresh): how long ago the row was written, or ex
         timedelta(seconds=protocol.NONCE_RETENTION_SECONDS + 60),
         timedelta(seconds=1),
     ),
+    "source_branch": (timedelta(hours=1), -timedelta(hours=1)),  # gone, and still at the host
 }
 OLD_OPERATION = {"operations": 456, "rescans": 31}  # days; the retentions are 455 and 30
 KINDS = {"operations": ("prune_operations", "op-{}"), "rescans": ("prune_rescans", "rescan:{}")}
@@ -360,7 +368,38 @@ def delivery_row(age: timedelta) -> QuerySet[Any]:
     return Delivery.objects.filter(pk=row.pk)
 
 
+def branch_row(age: timedelta) -> QuerySet[Any]:
+    """A branch that is gone at the Git host since `age`, or still there."""
+    from base.tenancy.models import Client, Project
+    from source.models import Branch, Repository
+
+    name = uuid.uuid4().hex[:12]
+    client = Client.objects.create(name=name, slug=name)
+    project = Project.objects.create(name=name, client=client)
+    repository = Repository.objects.create(project=project, address=f"https://{name}.test/a.git")
+    since = ago(age) if age > timedelta(0) else None
+    return one(Branch, repository=repository, name="main", commit="0" * 40, gone_since=since)
+
+
+def commit_row(age: timedelta, model: str) -> QuerySet[Any]:
+    """A commit with as many newer ones on its branch as `age` has days."""
+    from source.models import BranchCommit, Commit
+
+    branch, now = branch_row(-age).get(), timezone.now()
+    repository = branch.repository
+    for at in range(int(days_of(age)) + 1):
+        commit = Commit.objects.create(
+            repository=repository, number=f"{at:040x}", committed_at=now - timedelta(minutes=at)
+        )
+        link = BranchCommit.objects.create(branch=branch, commit=commit)
+    oldest = commit if model == "Commit" else link
+    return type(oldest).objects.filter(pk=oldest.pk)
+
+
 SEEDERS = {
+    "source_branch": branch_row,
+    "source_commit": lambda age: commit_row(age, "Commit"),
+    "source_branchcommit": lambda age: commit_row(age, "BranchCommit"),
     "mail_notification": read_notification,  # every GROWS table needs a seeder
     "accounts_idempotencyrecord": idempotency_record,
     "django_session": lambda age: one(

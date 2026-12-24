@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import time
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -18,10 +19,12 @@ from source import git_client
 from source.addresses import AddressRefused, ip_of, parse, place
 from source.git_client import GitServiceError, Remote
 from source.git_service.rules import Address
-from source.models import Repository
+from source.models import ForgottenCopy, Repository
+from source.models.repository import new_mark
 
 Actor = AbstractBaseUser | None
 VERIFY_SECONDS = 60  # for each question to the host: a person waits for the answer
+FORGET_SECONDS, FORGET_ALL_SECONDS = 60, 120  # one copy, and one run
 # Published by the hosts themselves (docs.github.com, docs.gitlab.com, bitbucket.org/site/ssh).
 KNOWN_HOSTS = {
     "github.com": "ssh-ed25519 "
@@ -69,6 +72,7 @@ def move(actor: Actor, repository: Repository) -> None:
     repository.host_key = _known_host(address)
     repository.offered_host_key = repository.public_key = ""
     repository.state, repository.checked_at = "no_key" if address.ssh else "new", None
+    repository.mark = new_mark()  # the copy of what was there is not this one's
     _remove_key(actor, repository)
 
 
@@ -110,14 +114,37 @@ def remove(actor: Actor, repository: Repository) -> None:
     with transaction.atomic():
         audit.record(actor, "repository.deleted", repository)
         _remove_key(actor, repository)
+        until = {"until": repository.looking_until}
+        ForgottenCopy.objects.update_or_create(repository=repository.pk, defaults=until)
         repository.delete()
+
+
+def forget_copies() -> int:
+    """Remove the copies of deleted repositories; returns how many are still to do. One that fails
+    is tried again with the next run."""
+    end = time.monotonic() + FORGET_ALL_SECONDS
+    for waiting in ForgottenCopy.objects.order_by("pk"):
+        try:
+            if time.monotonic() > end:
+                break
+            git_client.forget(settings.SHISO_GIT_SERVICE, waiting.pk, FORGET_SECONDS)
+        except GitServiceError as error:
+            if error.reason == "service":  # it answers nobody now
+                break
+            if error.reason != "number":  # beyond the last one there never was a copy
+                continue
+        if waiting.until is None or waiting.until <= timezone.now():
+            waiting.delete()
+    return ForgottenCopy.objects.count()
 
 
 def verify(pk: int) -> str | None:
     """Ask the Git host, and write down what came out: one of `Repository.STATES`. None when the
     answer does not count."""
     repository = Repository.objects.get(pk=pk)
-    state, offered = _ask(repository)
+    state, offered = ask(repository)
+    now = timezone.now()
+    reached = {"reached_at": now} if state == "works" else {}
     # An answer counts only for what was asked: someone may have changed it meanwhile.
     written = Repository.objects.filter(
         pk=pk,
@@ -125,11 +152,18 @@ def verify(pk: int) -> str | None:
         public_key=repository.public_key,
         host_key=repository.host_key,
         allow_internal=repository.allow_internal,
-    ).update(state=state, offered_host_key=offered, checked_at=timezone.now())
+    ).update(
+        state=state,
+        offered_host_key=offered,
+        checked_at=now,
+        next_look_at=now,
+        failures=0,
+        **reached,
+    )
     return state if written else None
 
 
-def _ask(repository: Repository) -> tuple[str, str]:
+def ask(repository: Repository) -> tuple[str, str]:
     """The state, and the host's key when a person has to look at it."""
     if repository.state == "key_writes":  # until there is a new key, this one is not used
         return "key_writes", ""
@@ -156,6 +190,21 @@ def state_of(error: GitServiceError, address: Address) -> str:
     if not address.ssh:
         reason = {"not_found": "private", "host_unknown": "certificate"}.get(reason, reason)
     return reason if reason in Repository.STATES else "failed"
+
+
+def remote_of(repository: Repository) -> Remote | None:
+    """Where to read a repository that works, with its key; None when it has no key any more."""
+    address = parse(repository.address)
+    ip = ip_of(address, allow_internal=repository.allow_internal)
+    if not address.ssh:
+        return Remote(repository.address, ip)
+    secret = Secret.objects.filter(name=key_name(repository.pk))
+    if not secret.exists():
+        return None
+    key = vault.get(key_name(repository.pk))
+    if _public_half(key) != repository.public_key:
+        return None
+    return Remote(repository.address, ip, repository.host_key, key)
 
 
 def _shown(repository: Repository, ip: str) -> str:

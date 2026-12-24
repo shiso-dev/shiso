@@ -151,8 +151,24 @@ class _Trimmer:
         if isinstance(node, Form) and node.title_context not in allowed:
             data["title_context"] = ""
 
+    def address_filters(self) -> list[dict[str, Any]]:
+        """The records a link can narrow this list to (`/commits?branch=7`), so that its search
+        field names the one the address holds."""
+        targets = {name.split(".")[1].lower(): target for name, target in self.models.items()}
+        return [
+            {
+                "key": key,
+                "label": LABELS.get(key, targets[key].form.label),
+                "endpoint": targets[key].endpoint,
+                "title": targets[key].form.title,
+            }
+            for key in getattr(self.list_view, "filter_params", {})
+            if key in targets and may_read(self.request, targets[key].view)
+        ]
+
     def add_list_options(self, node: List, allowed: set[str], data: dict[str, Any]) -> None:
         data["filter_options"] = filter_options(self.declaration, self.request)
+        data["address_filters"] = self.address_filters()
         dates = {option["key"] for option in data["filter_options"] if option["type"] == "datetime"}
         data["search_options"] = [
             {"key": key, "label": LABELS.get(key, key)}
@@ -202,7 +218,8 @@ class _Trimmer:
                 continue
             if (data := self.trim(child, self.visible[0])) is not None:
                 columns.append({**data, "context": "", "ordering": ""})
-        return {"type": "list", "key": node.key, "label": node.label, "children": columns}
+        table = {"type": "list", "key": node.key, "label": node.label, "children": columns}
+        return {**table, "route_field": node.route_field} if node.route_field else table
 
     def add_read_only_table(self, node: Node, data: dict[str, Any]) -> None:
         """A read-only list of objects uses the same table; the serializer gives its columns."""

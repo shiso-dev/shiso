@@ -9,6 +9,9 @@ RUN apt-get update \
  && install -d /run/sshd \
  && mv /usr/bin/ssh /usr/bin/ssh.real
 RUN seq 20001 65533 | awk '{ print "git" $1 ":x:" $1 ":" $1 "::/nonexistent:/usr/sbin/nologin" }' >> /etc/passwd
+# The image comes without Python's own library compiled, and each call of the Git service is a new
+# Python that may write nothing: without this each one compiles it again, a second of work.
+RUN python -m compileall -q /usr/local/lib/python3.12
 # A program that runs as user 0 wherever that is allowed.
 RUN install -D -m 4755 /usr/bin/id /opt/test/id-as-0
 COPY probe.py rights.py ssh /opt/test/

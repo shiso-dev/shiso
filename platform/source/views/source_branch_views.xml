@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The branches of a repository, on the tab of its page. A branch has no page: its row opens its
+     commits. The form is there because every model has one; nothing leads to it. -->
+<odoo>
+  <record id="source_branch_view_card" model="ir.ui.view">
+    <field name="name">branches.card</field>
+    <field name="model">source.Branch</field>
+    <field name="arch" type="xml">
+      <card title="name" secondary="repository_address"/>
+    </field>
+  </record>
+
+  <record id="source_branch_view_list" model="ir.ui.view">
+    <field name="name">branches.list</field>
+    <field name="model">source.Branch</field>
+    <field name="arch" type="xml">
+      <list name="branches.list" string="Branches" route_field="commits_route">
+        <field name="name" string="Branch" ordering="name"/>
+        <field name="newest_commit" string="Newest commit" widget="reference" weight="3"/>
+        <field name="used_by" string="Used by" widget="reference" weight="2"/>
+        <field name="gone_since" string="Deleted" widget="time" ordering="gone_since"
+               phone_priority="2"/>
+        <field name="repository_address" string="Repository" widget="reference"
+               route="/repositories" reference_id="repository" optional="hide"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="source_branch_view_form" model="ir.ui.view">
+    <field name="name">branches.form</field>
+    <field name="model">source.Branch</field>
+    <field name="arch" type="xml">
+      <form name="branches.form" string="Branch" title="name">
+        <group name="details" string="Branch">
+          <field name="repository_address" readonly="1" string="Repository" widget="reference"
+                 route="/repositories" reference_id="repository"/>
+          <field name="newest_commit" readonly="1" string="Newest commit" widget="reference"/>
+          <field name="used_by" readonly="1" string="Used by" widget="reference"/>
+          <field name="gone_since" readonly="1" string="Deleted" widget="time"/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="source_branch_view_search" model="ir.ui.view">
+    <field name="name">branches.filters</field>
+    <field name="model">source.Branch</field>
+    <field name="arch" type="xml">
+      <search name="branches.filters">
+        <field name="name"/>
+        <filter name="present" string="At the Git host" domain="[('gone_since', '=', None)]"/>
+        <filter name="deleted" string="Deleted" domain="[('gone_since', '!=', None)]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="source_branch_action" model="ir.actions.act_window">
+    <field name="name">Branches</field>
+    <field name="res_model">source.Branch</field>
+    <field name="path">/branches</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

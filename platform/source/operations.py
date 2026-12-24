@@ -1,7 +1,8 @@
-""" "Verify" as an operation: work that starts on a page and runs in the worker is always one. It
-only reads, so nobody approves it. Its target is the project, and it names the repository by number
-alone: the address and the key are read when it runs."""
+""" "Verify" and "Fetch now" as operations: work that starts on a page and runs in the worker is
+always one. They only read, so nobody approves them. Their target is the project, and they name the
+repository by number alone: the address and the key are read when they run."""
 
+from dataclasses import replace
 from typing import Any
 
 from django.conf import settings
@@ -20,8 +21,10 @@ from fleet.operations.services import TERMINAL
 from source.models import Repository
 from source.permission_keys import MANAGE_SOURCE
 
-VERIFY = "source.repository.verify"
+VERIFY, FETCH = "source.repository.verify", "source.repository.fetch"
 VERIFYING = "SHISO is verifying this repository now."
+FETCHING = "SHISO is fetching this repository now."
+VERIFY_FIRST = "SHISO cannot read this repository yet. Verify it first."
 MOST_OPEN = 3  # checks of one project: a host that never answers holds up its own project only
 TOO_MANY = (
     f"SHISO is running {MOST_OPEN} checks for this project already. Wait until one of them has "
@@ -79,48 +82,75 @@ def _subjects(operations: list[Operation], ctx: AuthorityContext) -> dict[Any, s
     return {pk: repository.path for pk, repository in repositories_of(operations, ctx).items()}
 
 
-def _plan(
-    targets: list[dict[str, Any]], arguments: dict[str, Any], viewer: User
-) -> list[dict[str, Any]]:
+def _plan(targets: list[dict[str, Any]], arguments: dict[str, Any]) -> Repository:
     """One at a time, so two requests cannot both take the last place, whichever way they come."""
     named = _named(targets, arguments)
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext('source.verify.open'))")
     if named.select_for_update().first() is None:
         raise ValidationError({"arguments": ["The project has no such repository."]})
-    if getattr(with_open_check(named).get(), "verifying", False):
-        raise Conflict(VERIFYING)
+    repository = with_open_check(named).get()
+    if reason := busy(repository):
+        raise Conflict(reason)
     # Counted by operation, this new one included: a repository that was deleted frees no place.
-    started = Operation.objects.filter(action_type=VERIFY).exclude(state__in=OVER)
+    started = Operation.objects.filter(action_type__in=(VERIFY, FETCH)).exclude(state__in=OVER)
     if started.filter(target_rows__target_project=targets[0]["id"]).count() > MOST_OPEN:
         raise Conflict(TOO_MANY)
     # Half of the main worker stays free for everything else that people start.
     if started.count() > max(1, settings.SHISO_WORKER_ACTIVITY_SLOTS // 2):
         raise Conflict(ALL_TAKEN)
+    return repository
+
+
+def _plan_verify(
+    targets: list[dict[str, Any]], arguments: dict[str, Any], viewer: User
+) -> list[dict[str, Any]]:
+    _plan(targets, arguments)
     return [{"effect": "verify", **arguments}]
+
+
+def _plan_fetch(
+    targets: list[dict[str, Any]], arguments: dict[str, Any], viewer: User
+) -> list[dict[str, Any]]:
+    if _plan(targets, arguments).state in Repository.NEEDS_PERSON:
+        raise Conflict(VERIFY_FIRST)
+    return [{"effect": "fetch", **arguments}]
 
 
 ACTION = Action(
     title="Verify repository",
     version=1,
     validate=_validate,
-    plan=_plan,
+    plan=_plan_verify,
     requires_approval=False,
     target_types=frozenset({"project"}),
     workflow="SourceVerifyWorkflow",
     capability=MANAGE_SOURCE,
     subjects=_subjects,
 )
+FETCH_ACTION = replace(
+    ACTION, title="Fetch repository", plan=_plan_fetch, workflow="SourceFetchWorkflow"
+)
 
 
 def with_open_check(repositories: QuerySet[Repository]) -> QuerySet[Repository]:
-    """`verifying`: a check of this repository waits or runs. A lost one (needs attention) is over,
-    as with a server's scan."""
+    """`verifying` and `fetching`: one for this repository waits or runs. A lost one (needs
+    attention) is over, as with a server's scan."""
+    return repositories.annotate(verifying=_open(VERIFY), fetching=_open(FETCH))
+
+
+def _open(action: str) -> Exists:
     named = KeyTextTransform("repository", KeyTransform("arguments", F("content")))
-    checks = (
-        PlanRevision.objects.filter(operation__action_type=VERIFY)
+    return Exists(
+        PlanRevision.objects.filter(operation__action_type=action)
         .exclude(operation__state__in=OVER)
         .annotate(named=named)
         .filter(named=Cast(OuterRef("pk"), TextField()))
     )
-    return repositories.annotate(verifying=Exists(checks))
+
+
+def busy(repository: Any) -> str | None:
+    """Why neither can start now; needs `with_open_check`."""
+    if repository.verifying:
+        return VERIFYING
+    return FETCHING if repository.fetching else None

@@ -14,12 +14,9 @@ import logging
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
-from contextvars import copy_context
+from collections.abc import Callable, Iterable
 from datetime import timedelta
 from pathlib import Path
-from threading import Event, Thread
 
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -30,13 +27,12 @@ from base.audit import services as audit
 from base.audit.models import AuditEvent
 from base.audit.redaction import cut_values, scrub_error_text
 from base.runner import runs
-from base.runner.errors import _db, _non_retryable
+from base.runner.errors import _db, _non_retryable, sign_of_life
 from base.runner.names import COMMAND_LIMIT
 from base.runner.prune import COMMAND_ERROR
 
 MANAGE = Path(__file__).resolve().parents[2] / "manage.py"
 logger = logging.getLogger(__name__)
-BEAT_SECONDS = 10.0  # Temporal starts the job again after a minute without a sign of life
 # No command gets these from its worker, in either form (`_FILE` too): the schema owner's
 # (`scripts/migrate.sh`), the prune role's and the recovery key. `roles.py` adds a job's own one.
 SECRET_PREFIXES = ("SHISO_MIGRATE_", "SHISO_PRUNE_DB_", "SHISO_RECOVERY_KEY")
@@ -64,31 +60,6 @@ def _already_used() -> timedelta:
     return info.started_time - info.scheduled_time
 
 
-@contextmanager
-def _sign_of_life() -> Iterator[None]:
-    """Tell Temporal every few seconds that the command still runs. `subprocess.run` holds this
-    thread, so a second one does it."""
-    if not activity.in_activity():
-        yield
-        return
-    ended = Event()
-
-    def report() -> None:
-        while not ended.wait(BEAT_SECONDS):
-            try:
-                activity.heartbeat()
-            except Exception:  # the worker was busy; silence for good would start a second run
-                logger.warning("A sign of life was not sent", exc_info=True)
-
-    thread = Thread(target=copy_context().run, args=(report,), daemon=True)
-    thread.start()
-    try:
-        yield
-    finally:
-        ended.set()
-        thread.join()
-
-
 def _execute(
     job: scheduling.ScheduledJob,
     env: dict[str, str],
@@ -112,7 +83,7 @@ def _execute(
     env = env | {"PGOPTIONS": "-c statement_timeout=0"}
     argv = [sys.executable, str(MANAGE), *_arguments(job)]
     try:
-        with _sign_of_life():
+        with sign_of_life():
             done = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=left)
     except subprocess.TimeoutExpired:  # `from None`: it holds what the command printed
         raise failed(f"{job.command} was stopped: it passed its limit of {whole}") from None

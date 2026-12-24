@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, DialogTrigger } from "react-aria-components";
+import { useQuery } from "@tanstack/react-query";
 import type { ListPage, ViewNode } from "../../lib/view-types";
+import { recordQuery } from "../../lib/view-data";
+import { text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
 import { facetLabels, removeLeaf } from "./domain-facets";
 import { Icon } from "./Icon";
@@ -13,6 +16,45 @@ import { createPortal } from "react-dom";
 import { useRecordFrameHost } from "../PageFrame";
 
 const SearchPanel = lazy(() => import("./SearchPanel"));
+type AddressFilter = NonNullable<ViewNode["address_filters"]>[number];
+interface Facet {
+  key: string;
+  label: string;
+  icon: string;
+  remove: () => void;
+  /** The record that the address narrows the list to: its name follows the label. */
+  record?: { of: AddressFilter; id: string };
+}
+function FacetChip({ facet }: { facet: Facet }) {
+  return (
+    <span className={styles.filterChip}>
+      <Icon name={facet.icon} />
+      <span title={facet.label}>{facet.label}</span>
+      <button
+        type="button"
+        aria-label={`Remove ${facet.key.startsWith("filter:") ? "filter: " : ""}${facet.label}`}
+        onClick={facet.remove}
+      >
+        <Icon name="cross" />
+      </button>
+    </span>
+  );
+}
+function RecordChip({ facet }: { facet: Facet }) {
+  const { of, id } = facet.record!;
+  const record = useQuery({ ...recordQuery(of.endpoint, id), retry: false });
+  if (record.isPending) return null;
+  // a record this person may not read is not named
+  const name = text(record.data?.[of.title]);
+  return (
+    <FacetChip
+      facet={{
+        ...facet,
+        label: name ? `${facet.label}: ${name}` : facet.label,
+      }}
+    />
+  );
+}
 interface Props {
   viewChoice?: React.ReactNode;
   /** Facets the list applies by itself: shown, not removable. */
@@ -99,7 +141,28 @@ export function ListToolbar({
     [address],
   );
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
-  const facets = [
+  // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
+  const linked: Facet[] = node?.address_filters
+    ? [...params].flatMap(([key, value]) => {
+        const of = node.address_filters!.find((item) => item.key === key);
+        const own = node.filter_options?.some((option) => option.key === key);
+        if (!of && !own) return [];
+        return {
+          key: `filter:${key}=`,
+          label:
+            of?.label ??
+            facetLabels(
+              JSON.stringify([[key, "=", value]]),
+              node.filter_options,
+            )[0],
+          icon: "filter",
+          remove: () => change({ [key]: undefined, favorite: undefined }),
+          record: of && { of, id: value },
+        };
+      })
+    : [];
+  const facets: Facet[] = [
+    ...linked,
     ...active.map((key) => ({
       key: `filter:${key}`,
       label: filters.find((filter) => filter.key === key)?.label ?? key,
@@ -177,19 +240,13 @@ export function ListToolbar({
               {label}
             </span>
           ))}
-          {facets.map((facet) => (
-            <span className={styles.filterChip} key={facet.key}>
-              <Icon name={facet.icon} />
-              {facet.label}
-              <button
-                type="button"
-                aria-label={`Remove ${facet.key.startsWith("filter:") ? "filter: " : ""}${facet.label}`}
-                onClick={facet.remove}
-              >
-                <Icon name="cross" />
-              </button>
-            </span>
-          ))}
+          {facets.map((facet) =>
+            facet.record ? (
+              <RecordChip key={facet.key} facet={facet} />
+            ) : (
+              <FacetChip key={facet.key} facet={facet} />
+            ),
+          )}
           <label className={styles.sr} htmlFor="list-search">
             Search this list
           </label>

@@ -98,7 +98,7 @@ def confirmed(project: Any, **fields: Any) -> Repository:
     """A repository with a key, whose host a person has confirmed."""
     from source import services
 
-    repository = Repository(project=project, address=SSH, **fields)
+    repository = Repository(project=project, **{"address": SSH} | fields)
     services.add(None, repository)
     repository.host_key = HOST_KEY
     repository.save()

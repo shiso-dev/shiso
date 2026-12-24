@@ -1,3 +1,7 @@
 id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
 access_repository_everyone,Repositories: everyone signed in reads,source.model_source_repository,,,1,0,0,0
 access_repository_manage_source,Repositories: whoever manages source writes; the project is checked too,source.model_source_repository,manage_source,assigned,1,1,1,1
+access_branch_everyone,Branches: everyone signed in reads,source.model_source_branch,,,1,0,0,0
+access_commit_everyone,Commits: everyone signed in reads,source.model_source_commit,,,1,0,0,0
+access_environmentbranch_everyone,Branch of an environment: everyone signed in reads,source.model_source_environmentbranch,,,1,0,0,0
+access_environmentbranch_manage_source,Branch of an environment: whoever manages source writes; the project is checked too,source.model_source_environmentbranch,manage_source,assigned,1,1,1,1

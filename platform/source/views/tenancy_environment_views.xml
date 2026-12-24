@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Environment page's Code tab: which code the environment follows. A new environment
+       has none; without a main repository it is there for whoever may add one. -->
+  <record id="tenancy_environment_view_form_inherit_source" model="ir.ui.view">
+    <field name="name">environments.form.code</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='operations']" position="before">
+        <page name="code" string="Code" invisible="[('id', '=', 'new')]">
+          <field name="code_repository" readonly="1" string="Repository" widget="reference"/>
+          <field name="branch_choice" readonly="1" string="Branch" widget="code_branch"
+                 help="The branch of the main repository whose commits this environment gets."/>
+          <field name="newest_commit" readonly="1" string="Newest commit" widget="reference"/>
+          <field name="code_state" readonly="1" string="Repository status" widget="status"
+                 help="SHISO does not read the repository now, so there may be newer commits."/>
+          <field name="code_reached_at" readonly="1" string="Last reached" widget="time"/>
+          <field name="running_commit" readonly="1" string="Running commit"
+                 help="SHISO knows it once it has deployed this environment itself."/>
+          <field name="code_commits" readonly="1" string="Commits" widget="reference"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

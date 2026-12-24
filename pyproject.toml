@@ -159,6 +159,8 @@ ignore_imports = [
     "fleet.tests.** -> fleet.operations.dispatch",
     "source.tests.** -> temporalio",
     "source.tests.** -> source.jobs",
+    "source.tests.** -> source.job_workflows",
+    "source.tests.** -> base.runner.worker",
 ]
 unmatched_ignore_imports_alerting = "none"
 

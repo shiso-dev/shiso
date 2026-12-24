@@ -39,7 +39,7 @@ def start(
 ) -> None:
     if user == NOBODY:
         command = [sys.executable, "-m", "source.tests.unswitched_starter", "service", *command[3:]]
-    elif command[0] == "sh":  # nothing here belongs to the id, and this machine's /tmp is large
+    elif starter.CLEAN in command:  # nothing here belongs to the id, and this /tmp is large
         command = ["sh", "-c", "echo clean >&0"]
     process = subprocess.Popen(
         command, cwd=starter.CODE, stdin=stdin, stdout=subprocess.DEVNULL, pass_fds=keep

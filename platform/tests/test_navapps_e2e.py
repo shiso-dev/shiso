@@ -247,8 +247,10 @@ def test_tiles_in_a_row_and_no_name_cut(page, live_server, ui_world, width, per_
 
 def test_old_addresses_still_open(page, live_server, ui_world):
     start(page, live_server, ui_world)
-    client = ui_world["prod"].client_id
-    for path in ("/", "/settings", "/alerts", f"/clients/{client}", "/environments?project=1"):
+    env = ui_world["prod"]
+    # a real project: the list reads its name for the filter it shows
+    of_project = f"/environments?project={env.project_id}"
+    for path in ("/", "/settings", "/alerts", f"/clients/{env.client_id}", of_project):
         go(page, live_server, path)
 
 

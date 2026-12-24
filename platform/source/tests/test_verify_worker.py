@@ -22,7 +22,7 @@ from source.tests.repository_helpers import HOST_KEY
 pytestmark = pytest.mark.integration
 admin_and_client, make_worker = admin_and_client, make_worker
 ANSWERS = {
-    "/branches": {"branches": {"main": "a" * 40}, "left_out": 0},
+    "/branches": {"branches": {"main": "a" * 40}, "tags": {}, "left_out": 0},
     "/can-write": {"can_write": False},
 }
 

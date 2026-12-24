@@ -55,6 +55,10 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash "$USERNAME" \
 # ssh works for no user without one. No password, no home, no shell.
 RUN seq 20001 65533 | awk '{ print "git" $1 ":x:" $1 ":" $1 "::/nonexistent:/usr/sbin/nologin" }' >> /etc/passwd
 
+# The image comes without Python's own library compiled, and each call of the Git service is a new
+# Python that may write nothing: without this each one compiles it again, a second of work.
+RUN python -m compileall -q /usr/local/lib/python3.12
+
 ENV PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:${PATH}" \
     GOPATH="/home/${USERNAME}/go" \
     UV_LINK_MODE=copy

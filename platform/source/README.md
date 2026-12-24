@@ -9,7 +9,12 @@ This module is one app, `source`.
 - `Repository` belongs to one project, which has at most one main repository. One that is read over SSH has a key pair of its own; the private half is in the vault under a reserved name and goes with the repository.
 - `addresses.py` says which addresses count, and gives the one IP address to connect to. It is asked when an address is saved and again before each use.
 - `services.verify(id)` asks the Git host and writes down what came out. It does not use a key that can write, and trusts no host key that nobody confirmed.
-- `operations.py` makes "Verify" an operation on the project, `jobs.py` and `job_workflows.py` run it in the worker. One check of a repository at a time, at most three open ones for each project, and for all together at most half of the activities the main worker runs at a time.
+- `Branch`, `Commit` and `BranchCommit` hold what the Git host had at the last look. A branch that is gone there and a commit that a force push took away are marked; the daily prune removes such a branch, unless an environment uses it.
+- `EnvironmentBranch` is the branch an environment takes its code from: one of its own project's main repository, which the database holds too.
+- The tab Code of an environment (`extensions.py`, `views/tenancy_environment_views.xml`) shows its branch, newest commit and commits; while SHISO does not reach the repository, it says so and since when. Without a main repository it only offers to add one, to whoever may. `running_commit` says "Not known" until a module that deploys fills it in. A branch has no page: its row opens its commits.
+- `checking.py` looks for new commits: which repository is due, one look, and the prune of old commits and of branches that are gone. `schedules.py` and `job_workflows.py` run it every minute.
+- `shell.py` puts a repository that was not reached for one day on the Attention page.
+- `operations.py` makes "Verify" and "Fetch now" operations on the project, `jobs.py` and `job_workflows.py` run it in the worker. One of the two for a repository at a time, at most three open ones for each project, and for all together at most half of the activities the main worker runs at a time.
 - `extensions.py` gives a repository the chatter; its address, use and "Private address allowed" are in the history. A person who sees only one environment of the project does not see it.
 - `git_service/` runs in a container of its own, the only place where Git runs; `git_client.py` is its caller's side. See "Git service" in `docs/development.md`.
 

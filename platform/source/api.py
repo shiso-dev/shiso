@@ -1,11 +1,12 @@
 """The generic API of a repository. Reading follows the project; writing needs "Manage source" on
 that very project: the access row alone counts the best level a person holds anywhere."""
 
+from collections.abc import Callable
 from typing import Any, cast
 from uuid import uuid4
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -21,8 +22,8 @@ from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, ref
 from fleet.operations.services import create_operation
 from source import services
 from source.addresses import AddressRefused, ip_of, parse, place
-from source.models import Repository
-from source.operations import ACTION, VERIFY, VERIFYING, with_open_check
+from source.models import EnvironmentBranch, Repository
+from source.operations import FETCH, VERIFY, VERIFY_FIRST, busy, with_open_check
 from source.permission_keys import MANAGE_SOURCE
 
 NOT_YOURS = reasons.NotAllowed("Your role does not allow managing the source of this project.")
@@ -32,21 +33,37 @@ OTHER_FINGERPRINT = "The Git host has shown another key meanwhile. Compare the n
 ONLY_ADMINISTRATOR = "Only an administrator can allow a private address."
 WANTS_KEY = ("no_key", "key_writes")  # until there is a new one, nothing else counts
 CHANGED = "Somebody else has just changed this repository. Look at it again before you save."
+IN_USE = (
+    "An environment takes its code from this repository. Choose another branch for it first, or "
+    "none."
+)
 ANOTHER_MAIN = "This project already has a main repository. Choose Submodule."
 ADD_KEY = "Add the public key at your Git host as a read-only key, then choose Verify."
 KEY_WRITES = "This key can write, so SHISO does not use it. Create a new one first."
 
 
-def _manages(ctx: AuthorityContext, project: int) -> bool:
+def manages(ctx: AuthorityContext, project: int) -> bool:
     return ctx.is_administrator or has_capability(
         ctx.user(), MANAGE_SOURCE, [{"type": "project", "id": project}]
     )
 
 
 def _check(ctx: AuthorityContext, repository: Any) -> str | None:
-    if repository is None or _manages(ctx, repository.project_id):
+    if repository is None or manages(ctx, repository.project_id):
         return None
     return NOT_YOURS
+
+
+def _in_use(repository: Repository) -> bool:
+    if not hasattr(repository, "in_use"):  # set by `_prepare`
+        return EnvironmentBranch.objects.filter(repository=repository).exists()
+    return bool(repository.in_use)
+
+
+def _delete_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _check(ctx, repository):
+        return refused
+    return IN_USE if _in_use(repository) else None
 
 
 def _new_key_check(ctx: AuthorityContext, repository: Repository) -> str | None:
@@ -66,13 +83,19 @@ def _verify_check(ctx: AuthorityContext, repository: Repository) -> str | None:
         return refused
     if repository.state == "key_writes":
         return KEY_WRITES
-    return VERIFYING if _verifying(repository) else None
+    return busy(_with_open(repository))
 
 
-def _verifying(repository: Repository) -> bool:
-    if not hasattr(repository, "verifying"):  # set by `with_open_check`
-        repository = with_open_check(Repository.objects.filter(pk=repository.pk)).get()
-    return bool(getattr(repository, "verifying", False))
+def _fetch_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _verify_check(ctx, repository):
+        return refused
+    return VERIFY_FIRST if repository.state in Repository.NEEDS_PERSON else None
+
+
+def _with_open(repository: Repository) -> Any:
+    if hasattr(repository, "verifying"):  # set by `with_open_check`, with `fetching`
+        return repository
+    return with_open_check(Repository.objects.filter(pk=repository.pk)).get()
 
 
 class FingerprintSerializer(serializers.Serializer[Any]):
@@ -102,13 +125,16 @@ def _confirm_host(request: Request, repository: Repository, data: dict[str, Any]
     return {"id": repository.pk}
 
 
-def _verify(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
-    create_operation(
-        cast(Any, request.user), action_type=VERIFY, action_version=ACTION.version,
-        targets=[{"type": "project", "id": repository.project_id}],
-        arguments={"repository": repository.pk}, idempotency_key=f"verify:{uuid4()}",
-    )  # fmt: skip
-    return {"id": repository.pk}
+def _start(action: str) -> Callable[[Request, Repository, dict[str, Any]], dict[str, Any]]:
+    def run(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
+        create_operation(
+            cast(Any, request.user), action_type=action, action_version=1,
+            targets=[{"type": "project", "id": repository.project_id}],
+            arguments={"repository": repository.pk}, idempotency_key=f"{action}:{uuid4()}",
+        )  # fmt: skip
+        return {"id": repository.pk}
+
+    return run
 
 
 class RepositorySerializer(ActionSerializer[Repository]):
@@ -121,6 +147,7 @@ class RepositorySerializer(ActionSerializer[Repository]):
     host_fingerprint = serializers.SerializerMethodField()
     offered_fingerprint = serializers.SerializerMethodField()
     verifying = serializers.SerializerMethodField()
+    fetching = serializers.SerializerMethodField()
     next_step = serializers.SerializerMethodField()
 
     def get_fields(self) -> dict[str, serializers.Field[Any, Any, Any, Any]]:
@@ -138,7 +165,10 @@ class RepositorySerializer(ActionSerializer[Repository]):
         return services.fingerprint(obj.offered_host_key)
 
     def get_verifying(self, obj: Repository) -> bool:
-        return _verifying(obj)
+        return bool(_with_open(obj).verifying)
+
+    def get_fetching(self, obj: Repository) -> bool:
+        return bool(_with_open(obj).fetching)
 
     def get_next_step(self, obj: Repository) -> str | None:
         """Until the key was tried, for whoever can go on from here."""
@@ -150,6 +180,7 @@ class RepositorySerializer(ActionSerializer[Repository]):
             edit=REPOSITORY_API.edit(self.authority, obj),
             delete=REPOSITORY_API.delete(self.authority, obj),
             verify=_verify_check(self.authority, obj),
+            fetch=_fetch_check(self.authority, obj),
             new_key=_new_key_check(self.authority, obj),
             confirm_host=_confirm_check(self.authority, obj),
         )
@@ -159,15 +190,16 @@ class RepositorySerializer(ActionSerializer[Repository]):
         fields = [
             "id", "project", "project_name", "client", "client_name", "address", "use", "use_label",
             "allow_internal", "public_key", "host_fingerprint", "offered_fingerprint", "state",
-            "state_label", "checked_at", "verifying", "next_step", "actions",
+            "state_label", "checked_at", "reached_at", "left_out", "verifying", "fetching",
+            "next_step", "actions",
         ]  # fmt: skip
-        read_only_fields = ["id", "public_key", "state", "checked_at"]
+        read_only_fields = ["id", "public_key", "state", "checked_at", "reached_at", "left_out"]
         validators: list[Any] = []  # `_once` and `_one_main` say it at the field it is about
 
     def validate_project(self, value: Project) -> Project:
         if self.instance and value != self.instance.project:
             raise serializers.ValidationError("A repository cannot move to another project.")
-        if not _manages(self.authority, value.pk):
+        if not manages(self.authority, value.pk):
             refuse(self.context["request"], self.context["view"])
         return value
 
@@ -185,6 +217,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
                 raise serializers.ValidationError({"address": [str(error)]}) from None
             self._once(attrs, place(parsed))
         self._one_main(attrs)
+        if old and attrs.get("use", old.use) != old.use and _in_use(old):
+            raise serializers.ValidationError({"use": [IN_USE]})
         return attrs
 
     def _private(self, attrs: dict[str, Any], moved: bool) -> None:
@@ -236,6 +270,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
 def _prepare(
     queryset: QuerySet[Repository], ctx: AuthorityContext, action: str | None
 ) -> QuerySet[Repository]:
+    used = EnvironmentBranch.objects.filter(repository=OuterRef("pk"))
+    queryset = queryset.annotate(in_use=Exists(used))
     return with_open_check(queryset.select_related("project__client"))
 
 
@@ -251,9 +287,10 @@ REPOSITORY_API = ModelAPI(
     list_serializer=RepositorySerializer,
     detail_serializer=RepositorySerializer,
     edit=_check,
-    delete=_check,
+    delete=_delete_check,
     actions=(
-        ModelAction(key="verify", check=_verify_check, run=_verify),
+        ModelAction(key="verify", check=_verify_check, run=_start(VERIFY)),
+        ModelAction(key="fetch", check=_fetch_check, run=_start(FETCH)),
         ModelAction(
             key="new_key", check=_new_key_check, run=_new_key, audit="repository.key_replaced"
         ),

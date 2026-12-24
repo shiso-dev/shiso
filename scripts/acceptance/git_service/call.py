@@ -5,7 +5,16 @@ import json
 import sys
 from pathlib import Path
 
-from source.git_client import GitServiceError, Remote, branches, can_write, fetch, host_key
+from source.git_client import (
+    GitServiceError,
+    Remote,
+    branches,
+    can_write,
+    commits,
+    fetch,
+    forget,
+    host_key,
+)
 
 ask = json.loads(sys.argv[1])
 key = ask.get("key")
@@ -26,8 +35,12 @@ try:
     elif ask.get("ask") == "can_write":
         print("ok", can_write(service, number, remote, seconds))
     elif ask.get("ask") == "fetch":
-        names = ask.get("branches", ["main"])
-        print("ok", fetch(service, number, remote, names, seconds, 50_000_000))
+        names, mark = ask.get("branches", ["main"]), ask.get("mark", "a") * 32
+        print("ok", fetch(service, number, mark, remote, names, [], seconds, 50_000_000))
+    elif ask.get("ask") == "commits":
+        print("ok", commits(service, number, "a" * 32, {"main": []}, 20, seconds))
+    elif ask.get("ask") == "forget":
+        print("ok", forget(service, number, seconds))
     else:
         print("ok", branches(service, number, remote, seconds))
 except GitServiceError as error:

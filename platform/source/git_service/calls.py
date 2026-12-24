@@ -1,10 +1,12 @@
 """The calls: `host_key` asks a host who it is, `branches` for its branches, `can_write` whether the
-key may change the repository; `fetch` brings the copy up to date."""
+key may change the repository; `fetch` brings the copy up to date, `commits` reads
+it and `forget` removes it."""
 
 import contextlib
 import os
 import re
 import shutil
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -12,27 +14,43 @@ from typing import Any
 
 from source.git_service.git import ENVIRONMENT, Git, git_for
 from source.git_service.processes import finish, start
-from source.git_service.rules import COMMIT, HOST_KEY, Call, Refused, copy_of, is_branch
+from source.git_service.rules import (
+    COMMIT,
+    HOST_KEY,
+    LAST_SECOND,
+    Call,
+    Refused,
+    copy_of,
+    is_branch,
+    plain,
+)
 
-HEADS = "refs/heads/"
-KEPT = {"objects", "refs", "packed-refs"}  # of a copy; all else is made new for each fetch
+HEADS, TAGS = "refs/heads/", "refs/tags/"
+KINDS = {"branch": HEADS, "tag": TAGS}  # as Git calls them in FETCH_HEAD
+MOST_PACKS = 50  # then they are joined: each one is a file more that Git opens
+KEPT = {"objects", "packed-refs", "mark"}  # of a copy; all else is new for each fetch
 CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"
-FETCHED = re.compile(r"([0-9a-f]{40})\t(?:not-for-merge)?\tbranch '(\S+)' of ")
+FETCHED = re.compile(r"([0-9a-f]{40})\t(?:not-for-merge)?\t(branch|tag) '(\S+)' of ")
 
 
 def branches(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
+    """And the tags, when asked. `left_out` counts branches only."""
+    tags = ["--tags"] if call.with_tags else []
     with git_for(call, time.monotonic() + call.seconds, authority) as git:
-        listed = git.ask_host("ls-remote", "--heads", call.address.url)
-    found, left_out = {}, 0
+        listed = git.ask_host("ls-remote", "--heads", *tags, call.address.url)
+    found: dict[str, dict[str, str]] = {HEADS: {}, TAGS: {}}
+    left_out = 0
     for line in listed.splitlines():
-        number, _, name = line.decode(errors="replace").partition("\t" + HEADS)
+        number, _, ref = line.decode(errors="replace").partition("\t")
+        kind = TAGS if ref.startswith(TAGS) else HEADS
+        name = ref.removeprefix(kind)
         if len(number) == 64:
             raise Refused("sha256")
         if COMMIT.fullmatch(number) and is_branch(name) and "\ufffd" not in name:
-            found[name] = number
+            found[kind][name] = number
         else:
-            left_out += 1
-    return {"branches": found, "left_out": left_out}
+            left_out += kind == HEADS
+    return {"branches": found[HEADS], "tags": found[TAGS], "left_out": left_out}
 
 
 KEY_KINDS = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")  # the one to prefer first
@@ -85,6 +103,45 @@ def can_write(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
         return {"can_write": True}
 
 
+def _opened(call: Call, store: Path) -> Path:
+    copy = copy_of(store, call.repository)
+    if copy.lstat().st_uid != os.getuid():  # never take over what another one has made
+        raise PermissionError
+    return copy
+
+
+def _claim(copy: Path, mark: str) -> None:
+    """A number can come back after a restored database or a new installation, and the copy from
+    before is another client's: without the right mark it goes, unread. The new mark comes last, so
+    a removal that was cut short begins again."""
+    path = copy / "mark"
+    with contextlib.suppress(OSError):
+        found = path.lstat()  # a pipe or a huge file would hold up who reads it
+        if stat.S_ISREG(found.st_mode) and found.st_size == len(mark):
+            if path.read_bytes() == mark.encode():
+                return
+    _empty(copy)
+    path.write_text(mark)
+
+
+def _empty(copy: Path) -> None:
+    """Also what a program left there in folders that it closed."""
+    copy.chmod(0o700)
+    for folder, inside, _ in os.walk(copy):
+        for path in (Path(folder, name) for name in inside):
+            if not path.is_symlink():
+                path.chmod(0o700)
+    for entry in copy.iterdir():
+        _remove(entry)
+
+
+def forget(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
+    """Empties the copy; the folder itself only the starter's program can take away."""
+    with contextlib.suppress(FileNotFoundError):
+        _empty(_opened(call, store))
+    return {}
+
+
 def clean(copy: Path) -> None:
     """Remove what a killed fetch left, and whatever else Git would read in this folder: a
     configuration, hooks, a pointer to another folder."""
@@ -92,8 +149,8 @@ def clean(copy: Path) -> None:
         if entry.name not in KEPT:
             _remove(entry)
     _remove(copy / "objects" / "info")
-    for lock in (copy / "refs").rglob("*.lock"):
-        lock.unlink()
+    for half in (copy / "objects").glob("*/*tmp*"):  # of a joining that was cut short
+        half.unlink()
 
 
 def _remove(path: Path) -> None:
@@ -104,9 +161,9 @@ def _remove(path: Path) -> None:
 
 
 def _prepare(copy: Path) -> None:
-    for folder in ("objects/pack", "refs/heads"):
-        (copy / folder).mkdir(parents=True, exist_ok=True)
+    (copy / "objects" / "pack").mkdir(parents=True, exist_ok=True)
     clean(copy)
+    (copy / "refs" / "heads").mkdir(parents=True)  # Git wants the folders; `_set_refs` uses none
     (copy / "config").write_text(CONFIG)
     (copy / "HEAD").write_text(f"ref: {HEADS}main\n")
     (copy / "incoming").mkdir()
@@ -130,34 +187,32 @@ def _move_in(copy: Path) -> None:
         path.rename(target)
 
 
-def _parents(name: str) -> set[str]:
-    parts = name.split("/")
-    return {"/".join(parts[:n]) for n in range(1, len(parts))}
+def _set_refs(copy: Path, wanted: dict[str, str]) -> None:
+    """The copy has these and no others afterwards. All of them are lines of one file: as files of
+    their own, the names a host chooses would fill the disk with folders."""
+    lines = [f"{number} {ref}\n" for ref, number in sorted(wanted.items())]
+    new = copy / "packed-refs.new"
+    new.write_text("# pack-refs with: sorted \n" + "".join(lines), "utf-8")
+    new.replace(copy / "packed-refs")
 
 
-def _set_branches(git: Git, copy: Path, commits: dict[str, str]) -> None:
-    """Git keeps no `a` beside `a/b`. When the host has one now, the other is gone there."""
-    known = git.run(f"--git-dir={copy}", "for-each-ref", "--format=%(refname)", HEADS)
-    above = {parent for name in commits for parent in _parents(name)}
-    for ref in known.decode().splitlines():
-        name = ref.removeprefix(HEADS)
-        if name in above or _parents(name) & commits.keys():
-            git.run(f"--git-dir={copy}", "update-ref", "-d", ref)
-    updates = "".join(f"update {HEADS}{name}\0{new}\0\0" for name, new in commits.items())
-    git.run(f"--git-dir={copy}", "update-ref", "-z", "--stdin", said=updates.encode())
+def _join_packs(git: Git, copy: Path) -> None:
+    """Each fetch leaves one pack. `-k` keeps commits that are on no branch now: an environment may
+    still run one. It needs the space of the copy a second time. When it does not get to the end,
+    the copy is as it was, and the next fetch tries again."""
+    if len(list((copy / "objects" / "pack").glob("*.pack"))) > MOST_PACKS:
+        with contextlib.suppress(Refused):
+            git.run(f"--git-dir={copy}", "repack", "-a", "-d", "-k", "-q")
 
 
 def fetch(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
     """New objects wait in `incoming` until all of them are there and Git has checked them; only
-    then do they join the copy, and only then do its branches move. So a fetch that ends anywhere
-    leaves the copy as it was.
-
-    shortcut: each fetch adds one pack and nothing joins them; needed before a repository has had
-    some hundred fetches: `git repack -a -d -k`, which keeps commits that are on no branch now."""
+    then do they join the copy, and only then do its branches and tags move. So a fetch that ends
+    anywhere leaves the copy as it was."""
     deadline = time.monotonic() + call.seconds
-    copy = copy_of(store, call.repository)
-    if copy.lstat().st_uid != os.getuid():  # never take over what another one has made
-        raise PermissionError
+    copy = _opened(call, store)
+    _claim(copy, call.mark)
+    asked = [HEADS + name for name in call.branches] + [TAGS + name for name in call.tags]
     with git_for(call, deadline, authority) as git:
         _prepare(copy)
         incoming, objects = copy / "incoming", copy / "objects"
@@ -170,7 +225,7 @@ def fetch(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
                 "--no-recurse-submodules",
                 "--stdin",
                 call.address.url,
-                said="".join(f"{HEADS}{name}\n" for name in call.branches).encode(),
+                said="".join(f"{ref}\n" for ref in asked).encode(),
                 env={
                     "GIT_OBJECT_DIRECTORY": str(incoming),
                     "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(objects),
@@ -178,11 +233,77 @@ def fetch(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
                 over=lambda: before + _size(incoming) > call.size,
             )
             lines = (copy / "FETCH_HEAD").read_text("utf-8").splitlines()
-            commits = {m[2]: m[1] for m in map(FETCHED.match, lines) if m}
-            if commits.keys() != set(call.branches):
+            found = {KINDS[m[2]] + m[3]: m[1] for m in map(FETCHED.match, lines) if m}
+            if found.keys() != set(asked):
                 raise Refused("failed")
             _move_in(copy)
-            _set_branches(git, copy, commits)
+            _set_refs(copy, found)
         finally:
             _remove(incoming)
-        return {"branches": commits, "size": _size(objects)}
+        _join_packs(git, copy)
+        return {
+            "branches": {name: found[HEADS + name] for name in call.branches},
+            "tags": {name: found[TAGS + name] for name in call.tags},
+            "size": _size(objects),
+        }
+
+
+NO_BRANCH = ((re.compile(r"unknown revision|bad revision"), "no_copy"),)
+# Number, time, author and title of each commit. The widths keep a title of a hundred megabytes out
+# of the answer; `plain` cuts for good.
+LOOKS = "--format=%H%x00%ct%x00%<(400,trunc)%an%x00%<(400,trunc)%s"
+MOST_WALKED = 100_000  # commits that a force push took away, newest first: 4 MB of answer
+
+
+def commits(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
+    """Of each branch the newest commits in the copy, and which of the known ones it lost."""
+    try:
+        copy = _opened(call, store)
+    except FileNotFoundError:
+        raise Refused("no_copy") from None
+    _claim(copy, call.mark)
+    _prepare(copy)
+    with git_for(call, time.monotonic() + call.seconds, authority) as git:
+        found = {
+            name: {
+                "commits": _newest(git, copy, name, call.count),
+                "gone": _lost(git, copy, name, known),
+            }
+            for name, known in call.known.items()
+        }
+    return {"branches": found}
+
+
+def _newest(git: Git, copy: Path, name: str, count: int) -> list[list[Any]]:
+    how = (
+        "-z", f"--max-count={count}", "--no-notes", "--no-decorate", "--no-mailmap",
+        "--encoding=UTF-8", LOOKS,
+    )  # fmt: skip
+    said = git.run(f"--git-dir={copy}", "log", *how, HEADS + name, "--", failures=NO_BRANCH)
+    parts = said.decode(errors="replace").removesuffix("\0").split("\0")
+    if len(parts) % 4:
+        raise Refused("failed")
+    return [
+        [number, plain(title), plain(author), _second(at)]
+        for number, at, author, title in zip(*[iter(parts)] * 4, strict=True)
+    ]
+
+
+def _second(text: str) -> int:
+    return min(int(text), LAST_SECOND) if text.isdecimal() else 0
+
+
+def _lost(git: Git, copy: Path, name: str, known: list[str]) -> list[str]:
+    """The known commits that the branch does not hold any more: not in the copy at all, or only
+    reached from a commit that is not on it."""
+    if not known:
+        return []
+    ask = "".join(f"{number}\n" for number in known)
+    listed = git.run(
+        f"--git-dir={copy}", "cat-file", "--batch-check=%(objecttype)", said=ask.encode()
+    )
+    there = [n for n, kind in zip(known, listed.splitlines(), strict=True) if kind == b"commit"]
+    ask = "".join(f"{number}\n" for number in there) + f"^{HEADS}{name}\n"
+    walk = ("rev-list", f"--max-count={MOST_WALKED}", "--stdin")
+    off = set(git.run(f"--git-dir={copy}", *walk, said=ask.encode()).decode().split())
+    return [number for number in known if number in off or number not in set(there)]

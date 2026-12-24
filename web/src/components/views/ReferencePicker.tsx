@@ -19,6 +19,8 @@ export interface ReferencePickerProps {
   id: string;
   label: string;
   endpoint: string;
+  /** Filters of that list which narrow what is offered. */
+  only?: Record<string, string>;
   value: unknown;
   initialLabel?: string;
   required?: boolean;
@@ -36,6 +38,7 @@ export default function ReferencePicker({
   id,
   label,
   endpoint,
+  only,
   value,
   initialLabel = "",
   required,
@@ -74,10 +77,10 @@ export default function ReferencePicker({
   const searching =
     value == null && search.length >= 2 && input.trim() === search;
   const query = useQuery({
-    queryKey: ["reference", endpoint, search],
+    queryKey: ["reference", endpoint, search, only],
     queryFn: () =>
       readJSON<ListPage>(
-        `${endpoint}?${new URLSearchParams({ search, page_size: "25" })}`,
+        `${endpoint}?${new URLSearchParams({ ...only, search, page_size: "25" })}`,
       ),
     enabled: searching && !disabled,
     retry: false,

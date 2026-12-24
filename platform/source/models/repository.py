@@ -1,7 +1,13 @@
+from uuid import uuid4
+
 from django.db import models
 
 from base.tenancy.models import Project
 from base.tracking import Trackable
+
+
+def new_mark() -> str:
+    return uuid4().hex
 
 
 class Repository(Trackable, models.Model):
@@ -33,10 +39,16 @@ class Repository(Trackable, models.Model):
         "sha256": ("danger", "cross", "Uses SHA-256 numbers, which SHISO does not support"),
         "busy": ("danger", "cross", "Git was still busy with this repository; verify it again"),
         "number": ("danger", "cross", "More repositories than SHISO can keep apart (45,533)"),
+        "size": ("danger", "cross", "Larger than the limit in the settings"),
         "answer": ("danger", "cross", "Has more branches than SHISO can read"),
         "failed": ("danger", "cross", "Git could not read it"),
         "service": ("danger", "cross", "SHISO's Git service does not answer"),
     }
+    # Only a person can go on from here; all else SHISO tries again by itself.
+    NEEDS_PERSON = (
+        "new", "no_key", "key_writes", "host_unknown", "host_changed", "redirect", "old_form",
+        "sha256", "number",
+    )  # fmt: skip
     status_look = {
         "state": STATES,
         "state_label": {words: (tone, icon) for tone, icon, words in STATES.values()},
@@ -59,6 +71,16 @@ class Repository(Trackable, models.Model):
         editable=False,
     )
     checked_at = models.DateTimeField(null=True, editable=False)
+    # Lies in the Git service's copy too. A number can come back, for example after a restored
+    # database; the mark cannot, so nobody ever reads the copy of another repository.
+    mark = models.CharField(max_length=32, default=new_mark, editable=False)
+    # The looks for new commits (`source/checking.py`).
+    next_look_at = models.DateTimeField(null=True, editable=False, db_index=True)
+    looking_until = models.DateTimeField(null=True, editable=False)  # one look at a time
+    failures = models.PositiveIntegerField(default=0, editable=False)  # in a row
+    reached_at = models.DateTimeField(null=True, editable=False)
+    left_out = models.PositiveIntegerField(default=0, editable=False)  # branches SHISO cannot name
+    read_digest = models.CharField(max_length=64, blank=True, editable=False)  # what was read last
 
     class Meta:
         verbose_name_plural = "repositories"

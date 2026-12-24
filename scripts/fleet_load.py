@@ -130,6 +130,7 @@ EMPTY = {
     "configuration_settingvalue": "no setting of SHISO has a value of its own for a record yet",
     "discovery_placename": "every Odoo of the load data runs on the server of its PostgreSQL",
     "mail_attachment": "its file is on the disk of the server, which a database seed cannot fill",
+    "source_forgottencopy": "one row per deleted repository, until its copy is gone too",
 }
 
 
@@ -747,7 +748,7 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from mail.models import PersonSettings
     from monitoring import models as monitoring
     from server_config.models import LastNumber
-    from source.models import Repository
+    from source.models import Branch, Commit, EnvironmentBranch, Repository
 
     now, admin = timezone.now(), people[0]
     soon, client = now + timedelta(days=1), projects[0].client
@@ -798,6 +799,13 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
             project=project, address=f"https://{host}/{path}", host=host, path=path
         )
         track(repository, admin)
+        number = secrets.token_hex(20)
+        branch = Branch.objects.create(repository=repository, name="main", commit=number)
+        branch.commits.add(
+            Commit.objects.create(repository=repository, number=number, committed_at=now)
+        )
+        for environment in project.environments.all():
+            EnvironmentBranch.objects.create(environment=environment, branch=branch)
     for client_id in sorted({project.client_id for project in projects}):
         Destination.objects.create(
             name=f"Load test {client_id}", kind="local", client_id=client_id, folder="/srv/backups"

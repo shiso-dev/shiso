@@ -23,6 +23,7 @@ from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.operations_helpers import set_state
 from monitoring.tests.alerts_helpers import make_incident
+from source.models import Repository
 
 pytestmark = pytest.mark.django_db
 
@@ -166,6 +167,10 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
         found = seed_resource(Host.objects.get(pk=world.a.host["id"]), f"enterprise-{name}", live)
         Resource.objects.filter(pk=found.pk).update(kind="database")
         backed_up(live, days, of=found, odoo_id="a" * 64, odoo_checked_at=asked)
+    Repository.objects.create(  # read before, and not for two days
+        project=staging.project, address="https://git.example/a.git",
+        reached_at=timezone.now() - timedelta(days=2),
+    )  # fmt: skip
     last_run(timedelta(hours=4))
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)

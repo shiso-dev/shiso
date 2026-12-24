@@ -16,11 +16,13 @@ from urllib.parse import urlsplit
 
 from base.deadline import Tether, run_within
 from source.git_service.rules import (
-    COMMIT,
     HOST_KEY,
     LARGEST_MESSAGE,
+    LAST_SECOND,
     REASONS,
     is_branch,
+    is_commit,
+    plain,
     read_json,
 )
 
@@ -51,12 +53,28 @@ class Remote:
 class Branches:
     commits: dict[str, str]
     left_out: int  # branches whose name SHISO does not take
+    tags: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Fetched:
     commits: dict[str, str]
     size: int  # of the whole copy, in bytes
+    tags: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Commit:
+    number: str
+    title: str  # plain text of one line, as the author's name
+    author: str
+    at: int  # seconds since 1970
+
+
+@dataclass(frozen=True)
+class OnBranch:
+    newest: list[Commit]
+    gone: list[str]  # of the known ones: not on the branch any more
 
 
 def host_key(service: str, repository: int, address: str, ip: str, seconds: int) -> str:
@@ -74,22 +92,56 @@ def can_write(service: str, repository: int, remote: Remote, seconds: int) -> bo
     return can
 
 
-def branches(service: str, repository: int, remote: Remote, seconds: int) -> Branches:
-    answer = _call(
-        service, "/branches", _body(repository, remote, seconds), seconds, _commits("left_out")
-    )
-    return Branches(answer["branches"], answer["left_out"])
+def branches(
+    service: str, repository: int, remote: Remote, seconds: int, tags: bool = False
+) -> Branches:
+    body = _body(repository, remote, seconds) | {"with_tags": tags}
+    answer = _call(service, "/branches", body, seconds, _refs("left_out"))
+    if answer["tags"] and not tags:
+        raise GitServiceError("service")
+    return Branches(answer["branches"], answer["left_out"], answer["tags"])
 
 
 def fetch(
-    service: str, repository: int, remote: Remote, names: list[str], seconds: int, size: int
+    service: str,
+    repository: int,
+    mark: str,
+    remote: Remote,
+    names: list[str],
+    tags: list[str],
+    seconds: int,
+    size: int,
 ) -> Fetched:
-    """Bring the copy of `repository` up to date for these branches."""
-    body = _body(repository, remote, seconds) | {"branches": names, "size": size}
-    answer = _call(service, "/fetch", body, seconds, _commits("size"))
-    if answer["branches"].keys() != set(names):
+    """Bring the copy of `repository` up to date. It has these branches and tags afterwards and no
+    others, so name all of them. A copy with another `mark` is not this repository's: it is removed
+    first."""
+    body = _body(repository, remote, seconds)
+    body |= {"mark": mark, "branches": names, "tags": tags, "size": size}
+    answer = _call(service, "/fetch", body, seconds, _refs("size"))
+    if answer["branches"].keys() != set(names) or answer["tags"].keys() != set(tags):
         raise GitServiceError("service")
-    return Fetched(answer["branches"], answer["size"])
+    return Fetched(answer["branches"], answer["size"], answer["tags"])
+
+
+def commits(
+    service: str, repository: int, mark: str, known: dict[str, list[str]], count: int, seconds: int
+) -> dict[str, OnBranch]:
+    """The newest `count` commits of each branch, from the copy alone. `known`: by branch, the
+    commits SHISO has of it; the answer says which of them a force push took away."""
+    body = {"repository": repository, "mark": mark, "known": known, "count": count}
+    found: dict[str, OnBranch] = _call(
+        service,
+        "/commits",
+        body | {"seconds": seconds},
+        seconds,
+        lambda answer: _on_branches(answer, known, count),
+    )
+    return found
+
+
+def forget(service: str, repository: int, seconds: int) -> None:
+    """Remove the copy of a repository that is gone. An error means that it may still be there."""
+    _call(service, "/forget", {"repository": repository, "seconds": seconds}, seconds, _nothing)
 
 
 def _body(repository: int, remote: Remote, seconds: int) -> dict[str, Any]:
@@ -148,6 +200,10 @@ def _host_key(body: bytes) -> str:
     return key
 
 
+def _nothing(body: bytes) -> None:
+    read_json(body, set())
+
+
 def _can_write(body: bytes) -> bool:
     can = read_json(body, {"can_write"})["can_write"]
     if not isinstance(can, bool):
@@ -155,17 +211,51 @@ def _can_write(body: bytes) -> bool:
     return can
 
 
-def _commits(number: str) -> Callable[[bytes], dict[str, Any]]:
-    """A list of branches with their commits, and one plain number."""
-    return lambda body: _checked_commits(body, number)
+def _refs(number: str) -> Callable[[bytes], dict[str, Any]]:
+    """Branches and tags with their commits, and one plain number."""
+    return lambda body: _checked_refs(body, number)
 
 
-def _checked_commits(body: bytes, number: str) -> dict[str, Any]:
-    answer = read_json(body, {"branches", number})
-    commits, value = answer["branches"], answer[number]
-    if type(value) is not int or not 0 <= value < 2**63 or not isinstance(commits, dict):
+def _checked_refs(body: bytes, number: str) -> dict[str, Any]:
+    answer = read_json(body, {"branches", "tags", number})
+    value = answer[number]
+    if type(value) is not int or not 0 <= value < 2**63:
         raise ValueError
-    for name, commit in commits.items():
-        if not is_branch(name) or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
+    for refs in (answer["branches"], answer["tags"]):
+        if not isinstance(refs, dict):
+            raise ValueError
+        if not all(is_branch(name) and is_commit(number) for name, number in refs.items()):
             raise ValueError
     return answer
+
+
+def _on_branches(body: bytes, known: dict[str, list[str]], count: int) -> dict[str, OnBranch]:
+    found = read_json(body, {"branches"})["branches"]
+    if not isinstance(found, dict) or found.keys() != known.keys():
+        raise ValueError
+    return {name: _on_branch(one, known[name], count) for name, one in found.items()}
+
+
+def _on_branch(found: Any, known: list[str], count: int) -> OnBranch:
+    if not isinstance(found, dict) or found.keys() != {"commits", "gone"}:
+        raise ValueError
+    newest, gone = found["commits"], found["gone"]
+    if not isinstance(newest, list) or not isinstance(gone, list) or len(newest) > count:
+        raise ValueError
+    commits = [_commit(one) for one in newest]
+    if len({one.number for one in commits}) != len(commits):
+        raise ValueError
+    if not all(is_commit(one) for one in gone) or not set(gone) <= set(known):
+        raise ValueError
+    return OnBranch(commits, gone)
+
+
+def _commit(found: Any) -> Commit:
+    if not isinstance(found, list) or len(found) != 4:
+        raise ValueError
+    number, title, author, at = found
+    if not is_commit(number) or type(at) is not int or not 0 <= at <= LAST_SECOND:
+        raise ValueError
+    if not all(isinstance(text, str) and plain(text) == text for text in (title, author)):
+        raise ValueError
+    return Commit(number, title, author, at)

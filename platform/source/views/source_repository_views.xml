@@ -35,6 +35,7 @@
         <header>
           <button name="edit" string="Edit repository" class="btn-primary"/>
           <button name="verify" string="Verify"/>
+          <button name="fetch" string="Fetch now"/>
           <button name="confirm_host" string="Confirm Git host" class="btn-primary"
                   invisible="['|', ('offered_fingerprint', '=', ''), ('host_fingerprint', '!=', '')]"
                   confirm_fields="offered_fingerprint,host_fingerprint"
@@ -69,6 +70,12 @@
           <field name="state_label" readonly="1" string="Status" widget="status"
                  help="What the last check found. The host key is the Git host's own, by which SHISO recognises it."/>
           <field name="checked_at" readonly="1" string="Last checked" widget="time"/>
+          <field name="reached_at" readonly="1" string="Last reached" widget="time"
+                 invisible="[('state', '=', 'works')]"
+                 help="When SHISO last read this repository. What it knew then stays on the page."/>
+          <field name="left_out" readonly="1" string="Branches left out"
+                 invisible="[('left_out', '=', 0)]"
+                 help="Branches at the Git host whose names contain characters that SHISO does not accept. They are not in the list below; rename them there to use them."/>
           <field name="public_key" readonly="1" string="Public key" widget="copy_clipboard"
                  invisible="[('public_key', '=', '')]"
                  help="GitHub calls it a deploy key, Bitbucket an access key. SHISO does not use a key that can write."/>
@@ -80,6 +87,13 @@
                  invisible="[('offered_fingerprint', '=', '')]"
                  help="The Git host shows this one, and nobody has confirmed it yet."/>
         </group>
+        <notebook>
+          <page name="branches" string="Branches">
+            <field name="id" readonly="1" string="Branches" widget="related_records"
+                   route="/branches" target_filter="repository" ordering="name"
+                   table="1"/>
+          </page>
+        </notebook>
         <chatter invisible="[('has_chatter', '=', False)]"/>
       </form>
     </field>

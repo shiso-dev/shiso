@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Commits: opened from the tab Code of an environment and from a branch; no menu, because
+     commits belong to one project. -->
+<odoo>
+  <record id="source_commit_view_list" model="ir.ui.view">
+    <field name="name">commits.list</field>
+    <field name="model">source.Commit</field>
+    <field name="arch" type="xml">
+      <list name="commits.list" string="Commits">
+        <field name="name" string="Commit" weight="3"/>
+        <field name="author" string="Author" ordering="author"/>
+        <field name="committed_at" string="Date" widget="time" ordering="committed_at"/>
+        <field name="branch_names" string="Branch" phone_priority="2"/>
+        <field name="repository_address" string="Repository" widget="reference"
+               route="/repositories" reference_id="repository" optional="hide"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="source_commit_view_form" model="ir.ui.view">
+    <field name="name">commits.form</field>
+    <field name="model">source.Commit</field>
+    <field name="arch" type="xml">
+      <form name="commits.form" string="Commit" title="name">
+        <group name="details" string="Commit">
+          <field name="author" readonly="1" string="Author"/>
+          <field name="committed_at" readonly="1" string="Date" widget="time"/>
+          <field name="branch_names" readonly="1" string="Branch"
+                 invisible="[('on_branch', '=', False)]"
+                 help="The branches that contain this commit. A force push can take a commit off a branch."/>
+        </group>
+        <group name="place">
+          <field name="repository_address" readonly="1" string="Repository" widget="reference"
+                 route="/repositories" reference_id="repository"/>
+          <field name="number" readonly="1" string="Hash" widget="copy_clipboard"
+                 help="The full number of the commit, by which Git and your Git host know it."/>
+        </group>
+      </form>
+    </field>
+  </record>
+
+  <record id="source_commit_view_search" model="ir.ui.view">
+    <field name="name">commits.filters</field>
+    <field name="model">source.Commit</field>
+    <field name="arch" type="xml">
+      <search name="commits.filters">
+        <field name="title"/>
+        <field name="author"/>
+        <field name="number"/>
+        <filter name="author" string="Author" context="{'group_by': 'author'}"/>
+        <filter name="committed_at" string="Date" context="{'group_by': 'committed_at'}"/>
+        <filter name="repository" string="Repository" context="{'group_by': 'repository'}"
+                label_field="repository_address"/>
+        <filter name="on_branch" string="On a branch" domain="[('on_branch', '=', True)]"/>
+        <filter name="off_branch" string="On no branch" domain="[('on_branch', '=', False)]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="source_commit_action" model="ir.actions.act_window">
+    <field name="name">Commits</field>
+    <field name="res_model">source.Commit</field>
+    <field name="path">/commits</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

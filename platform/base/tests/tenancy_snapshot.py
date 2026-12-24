@@ -46,7 +46,7 @@ def plain(value: Any) -> Any:
 
 
 # the tabs `monitoring` and `source` add
-ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories")
+ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code")
 # the rows `backup` adds to a database, and the one `source` adds to an operation
 ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id", "repository_status")
 ADDED_FILTERS = ("resource", "within_project")  # the Operations tabs of a resource and a project
@@ -55,9 +55,10 @@ SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
 def without_added_parts(node: Any) -> Any:
     """The screens as the snapshots knew them: without the tabs and rows that other modules
-    add, without the Operations of a resource and a project (`test_operations_of_a_record.py`),
-    without the chatter and its Clear history action (`test_chatter.py`), and with a form's
-    second column folded back into the group it was split from."""
+    add, without the records an address can name (`test_code_screens.py`), without the Operations
+    of a resource and a project (`test_operations_of_a_record.py`), without the chatter and its
+    Clear history action (`test_chatter.py`), and with a form's second column folded back into the
+    group it was split from."""
     if isinstance(node, list):
         out: list[Any] = []
         for item in (without_added_parts(n) for n in node if not is_added(n)):
@@ -67,7 +68,8 @@ def without_added_parts(node: Any) -> Any:
                 out.append(item)
         return out
     if isinstance(node, dict):
-        return {k: without_added_parts(v) for k, v in node.items() if k != "clear_history"}
+        added = ("clear_history", "address_filters")
+        return {k: without_added_parts(v) for k, v in node.items() if k not in added}
     return node
 
 
@@ -137,7 +139,7 @@ def by_entry(trees: dict[str, Any]) -> dict[str, Any]:
         action = dict(item["action"])
         if "child_routes" in action:
             # the Clients list is its own entry now, and `source` adds the Repositories list
-            moved = ("/clients", "/repositories")
+            moved = ("/clients", "/repositories", "/branches", "/commits")
             action["child_routes"] = [r for r in action["child_routes"] if r not in moved]
         return {**{k: v for k, v in item.items() if k != "section"}, "action": action}
 

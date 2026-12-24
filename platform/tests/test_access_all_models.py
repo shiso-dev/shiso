@@ -91,9 +91,10 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         # Incidents (M06-3): open to the six people who see projects or receive alerts, not nobody.
         incidents = answers["may_open"].pop("monitoring.Incident", None)
         assert incidents == (404 if person == "nobody" else 200), person
-        # Repositories came later too: as with projects, the record rules decide which ones show.
-        repositories = answers["may_open"].pop("source.Repository", None)
-        assert repositories == 200, person
+        # Repositories came later too, with their branches and commits: as with projects, the record
+        # rules decide which ones show.
+        for model in ("source.Repository", "source.Branch", "source.Commit"):
+            assert answers["may_open"].pop(model, None) == 200, (person, model)
         # The inbox: everybody has one, and it shows one's own notifications only.
         assert answers["may_open"].pop("mail.Notification", None) == 200, person
         skip = (

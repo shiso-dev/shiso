@@ -26,6 +26,8 @@ SETTINGS = (
     "fetch.fsckObjects=true",
     "fetch.unpackLimit=1",  # what comes is always one pack, never thousands of files
     "gc.auto=0",
+    "pack.threads=1",
+    "pack.windowMemory=64m",
     "maintenance.auto=false",
 )
 ENVIRONMENT = {
@@ -132,7 +134,7 @@ class Git:
             "GIT_CEILING_DIRECTORIES": str(folder.parent),  # looks for no repository around it
         }
         self.settings = list(SETTINGS)
-        if not call.address.ssh:
+        if call.ip and not call.address.ssh:
             ip = f"[{call.ip}]" if ":" in call.ip else call.ip
             pinned = f"{call.address.host}:{call.address.port}:{ip}"
             self.settings.append(f"http.curloptResolve={pinned}")

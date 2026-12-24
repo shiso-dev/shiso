@@ -238,7 +238,10 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     });
   }
   const grouped = params.has("group_by");
-  const filtered = isFiltered(params, metadata.data?.list.filter_options ?? []);
+  const filtered = isFiltered(params, [
+    ...(metadata.data?.list.filter_options ?? []),
+    ...(metadata.data?.list.address_filters ?? []),
+  ]);
   const pending =
     (grouped ? groups.isPending : page.isPending) ||
     (switchable && preferences.isPending);

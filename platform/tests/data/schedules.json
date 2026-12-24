@@ -322,5 +322,32 @@
   "timeout": 2400.0,
   "enabled_by": "SHISO_PRUNE_SCHEDULES",
   "module": "mail"
+ },
+ {
+  "id": "<queue>:shiso-source-minute",
+  "workflow": "SourceMinuteWorkflow",
+  "args": [],
+  "queue": "<queue>",
+  "every": 60.0,
+  "catchup": 120.0,
+  "overlap": "SKIP",
+  "timeout": 300.0,
+  "enabled_by": "",
+  "module": "source"
+ },
+ {
+  "id": "<queue>:shiso-source-prune-commits",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "source_prune_commits",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_PRUNE_SCHEDULES",
+  "module": "source"
  }
 ]

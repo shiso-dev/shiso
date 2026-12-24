@@ -1,27 +1,38 @@
-"""The work this module brings to the main worker (`base/runner/worker.py`): the check behind
-"Verify". Its result is what the Git host said; the operation fails only when nobody could ask."""
+"""The work this module brings to the workers (`base/runner/worker.py`): what runs every minute, and
+what stands behind "Verify" and "Fetch now". The result of a check is what the Git host said; it
+fails only when nobody could ask. A fetch that brought nothing has failed."""
 
 from django.db import transaction
 from temporalio import activity
 
-from base.runner.errors import _db, _non_retryable
+from base.runner import runs
+from base.runner.errors import _db, _non_retryable, sign_of_life
 from fleet.operations import services as operations
 from fleet.operations.models import Operation
-from source import services
-from source.job_workflows import SourceVerifyWorkflow
+from source import checking, services
+from source.job_workflows import (
+    SourceFetchWorkflow,
+    SourceLaneWorkflow,
+    SourceMinuteWorkflow,
+    SourceVerifyWorkflow,
+)
 from source.models import Repository
-from source.operations import VERIFY, repository_of
+from source.operations import FETCH, VERIFY, VERIFY_FIRST, repository_of
+from source.schedules import MINUTE
 
 CHANGED = "The repository was changed or deleted while SHISO asked. Verify it again."
+NOT_COUNTED = (
+    "The repository was changed while SHISO fetched it, or Git was still busy with it. Try again."
+)
 GONE = "The repository was deleted, or belongs to another project now."
 
 
-def _begin(operation_id: str) -> int:
-    """queued -> running, or still running after a lost answer; the repository's number."""
+def _begin(operation_id: str, action: str) -> Repository:
+    """queued -> running, or still running after a lost answer."""
     with transaction.atomic():
         operation = Operation.objects.select_for_update().get(pk=operation_id)
-        if operation.action_type != VERIFY:
-            raise _non_retryable("not a check of a repository")
+        if operation.action_type != action:
+            raise _non_retryable(f"not {action}")
         if operation.state == Operation.State.QUEUED:
             operation = operations.transition(operation, Operation.State.RUNNING)
         elif operation.state != Operation.State.RUNNING:
@@ -30,7 +41,7 @@ def _begin(operation_id: str) -> int:
         repository = repository_of(plan["targets"], plan["arguments"])
         if repository is None:
             raise _non_retryable(GONE)
-        return repository.pk
+        return repository
 
 
 @activity.defn(name="source_verify")
@@ -38,7 +49,7 @@ def _begin(operation_id: str) -> int:
 def verify_repository(operation_id: str) -> dict[str, str]:
     """Ask the Git host. Safe to repeat: it changes nothing there, and here it writes the newest
     answer. No transaction is open while it waits for the host."""
-    state = services.verify(_begin(operation_id))
+    state = services.verify(_begin(operation_id, VERIFY).pk)
     if state is None:
         return {"outcome": "failed", "reason": CHANGED}
     words = Repository.STATES[state][2]
@@ -48,5 +59,69 @@ def verify_repository(operation_id: str) -> dict[str, str]:
     return {"outcome": "succeeded", "reason": ""}
 
 
-WORKFLOWS = [SourceVerifyWorkflow]
-ACTIVITIES = [verify_repository]
+@activity.defn(name="source_fetch_claim")
+@_db
+def claim_for_fetch(operation_id: str) -> dict[str, int]:
+    """The repository and the seconds a look at it may take; nothing while another look runs, which
+    may have asked the host before the push."""
+    repository = _begin(operation_id, FETCH)
+    if repository.state in Repository.NEEDS_PERSON:
+        raise _non_retryable(VERIFY_FIRST)
+    return _said(checking.claim_one(repository.pk)) or {}
+
+
+@activity.defn(name="source_fetched")
+@_db
+def fetched(operation_id: str, state: str | None) -> dict[str, str]:
+    if state is None:
+        return {"outcome": "failed", "reason": NOT_COUNTED}
+    words = Repository.STATES[state][2]
+    if state != "works":
+        return {"outcome": "failed", "reason": words}
+    Operation.objects.filter(pk=operation_id).update(result={"status": words})
+    return {"outcome": "succeeded", "reason": ""}
+
+
+@activity.defn(name="source_forget")
+@_db
+def forget_copies() -> int:
+    """Remove the copies of deleted repositories; returns how many are still to do."""
+    left = services.forget_copies()
+    runs.record(MINUTE.id)
+    return left
+
+
+@activity.defn(name="source_due")
+@_db
+def count_due() -> int:
+    return checking.due()
+
+
+@activity.defn(name="source_claim")
+@_db
+def claim() -> dict[str, int] | None:
+    """The next repository that is due and the seconds a look at it may take."""
+    return _said(checking.claim())
+
+
+def _said(found: checking.Claim | None) -> dict[str, int] | None:
+    return {"repository": found.repository, "seconds": found.seconds} if found else None
+
+
+@activity.defn(name="source_look")
+@_db
+def look(repository: int) -> str | None:
+    with sign_of_life():
+        return checking.look(repository)
+
+
+@activity.defn(name="source_let_go")
+@_db
+def let_go(repository: int) -> None:
+    checking.let_go(repository)
+
+
+WORKFLOWS = [SourceFetchWorkflow, SourceLaneWorkflow, SourceMinuteWorkflow, SourceVerifyWorkflow]
+ACTIVITIES = [
+    claim, claim_for_fetch, count_due, fetched, forget_copies, let_go, look, verify_repository,
+]  # fmt: skip

@@ -30,6 +30,7 @@ import "./ModuleDescription";
 import "./ModuleForm";
 import "./AccessLines";
 import "./CopyValue";
+import "./CodeBranch";
 import styles from "./Views.module.css";
 
 /** In edit mode every writable field is present, empty or not, at its declared place. */

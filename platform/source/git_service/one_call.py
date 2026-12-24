@@ -19,6 +19,8 @@ CALLS = {
     "/branches": calls.branches,
     "/can-write": calls.can_write,
     "/fetch": calls.fetch,
+    "/commits": calls.commits,
+    "/forget": calls.forget,
 }
 
 

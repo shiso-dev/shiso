@@ -1,0 +1,14 @@
+<odoo>
+  <record id="source_branch_rule_user" model="ir.rule">
+    <field name="name">Branches: what a person's grants reach</field>
+    <field name="model_id" ref="source.model_source_branch"/>
+    <field name="domain_force">[('repository.project_id', 'in', project_ids)]</field>
+    <field name="groups">user</field>
+  </record>
+  <record id="source_branch_rule_administrator" model="ir.rule">
+    <field name="name">Branches: administrators see all</field>
+    <field name="model_id" ref="source.model_source_branch"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups">administrator</field>
+  </record>
+</odoo>

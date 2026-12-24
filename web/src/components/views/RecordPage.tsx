@@ -34,6 +34,9 @@ import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { breadcrumbTrail } from "../../lib/navigation";
 
+/** The record says that an operation on it (Verify, Fetch now) is not over yet. */
+const atWork = (record?: RecordData) =>
+  Boolean(record?.verifying || record?.fetching);
 const RecordFormHost = lazy(() =>
   import("./RecordForm").then((module) => ({ default: module.RecordFormHost })),
 );
@@ -158,12 +161,18 @@ export function RecordPage({
     refetchInterval: (query) =>
       config.model === "operations.Operation"
         ? pollInterval("operation", text(query.state.data?.state))
-        : // `verifying`: the record says that an operation on it is not over yet.
-          pollInterval(
-            "operation",
-            query.state.data?.verifying ? "running" : "",
-          ),
+        : pollInterval("operation", atWork(query.state.data) ? "running" : ""),
   });
+  // What an operation on the record brought may stand in its related lists too.
+  const working = atWork(record.data);
+  const wasWorking = useRef(false);
+  useEffect(() => {
+    if (wasWorking.current && !working)
+      void services.queryClient.invalidateQueries({
+        queryKey: ["related-records"],
+      });
+    wasWorking.current = working;
+  }, [working, services.queryClient]);
   useScanRunning(
     config.endpoint,
     id,
@@ -285,7 +294,9 @@ export function RecordPage({
                 ? "Scan started."
                 : verb === "verify"
                   ? "Verification started."
-                  : "Done.",
+                  : verb === "fetch"
+                    ? "Fetch started."
+                    : "Done.",
       );
       await refresh();
     } catch (error) {

@@ -83,6 +83,10 @@ class Starter:
             left = deadline - time.monotonic()
             said = f"{path} {left:.3f}\n".encode() + body
             answer = self._ask("call", number, left + SPARE_SECONDS, said)
+            if path == "/forget" and answer[:1] == b"+":
+                self._ask("end", number, None)
+                if self._ask("remove", number, SPARE_SECONDS) != b"+":
+                    raise Refused("failed")
         except TimeoutError:
             raise Refused("time") from None
         finally:
