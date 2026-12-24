@@ -163,10 +163,11 @@ def _no_unclaimed_tracked_change() -> Iterator[None]:
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
-    """The chatter's tables go into the lists of the locked growth test (see
-    `tests/ch1_growth.py`)."""
+    """The tables of the chatter and of backups go into the lists of the locked growth test (see
+    `tests/ch1_growth.py` and `tests/backup_growth.py`)."""
     if not _mail_is_loaded():
         return
-    from tests.ch1_growth import register
+    from tests import backup_growth, ch1_growth
 
-    register()
+    ch1_growth.register()
+    backup_growth.register()

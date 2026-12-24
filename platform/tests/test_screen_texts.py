@@ -31,7 +31,7 @@ def test_no_module_lists_a_menu_label_twice(module):
 
 
 @pytest.mark.parametrize(
-    "module", ["base", "discovery", "fleet", "mail", "monitoring", "workflows"]
+    "module", ["backup", "base", "discovery", "fleet", "mail", "monitoring", "workflows"]
 )
 def test_a_module_page_does_not_repeat_the_name_above_it(module):
     found = next(m for m in settings.SHISO_FOUND_MODULES if m.name == module)

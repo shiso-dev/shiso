@@ -751,6 +751,7 @@
      "label_field": "",
      "labels": {
       "agent.noop_marker": "Agent test",
+      "backup.backup.take": "Backup",
       "core.service.restart": "Restart service",
       "core.service.start": "Start service",
       "core.service.stop": "Stop service",

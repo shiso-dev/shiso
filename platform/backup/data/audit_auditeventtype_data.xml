@@ -1,0 +1,12 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_backup_not_started_by_shiso" model="audit.AuditEventType">
+      <field name="action">backup.not_started_by_shiso</field>
+      <field name="detail_keys" eval="['database', 'server']"/>
+    </record>
+    <record id="audit_auditeventtype_backup_removal_ordered" model="audit.AuditEventType">
+      <field name="action">backup.removal_ordered</field>
+      <field name="detail_keys" eval="['backup', 'database']"/>
+    </record>
+  </data>
+</odoo>

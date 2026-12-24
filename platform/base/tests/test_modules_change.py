@@ -143,9 +143,9 @@ def test_core_modules_refuse_both_and_do_not_offer_them(users, verb):  # noqa: F
 
 def test_delete_needs_the_exact_name_and_returns_the_tables_and_row_counts(users):  # noqa: F811
     ModuleRow.objects.filter(name="discovery").update(is_core=False)
-    ModuleRow.objects.filter(name__in=["workflows", "monitoring", "server_config"]).update(
-        state="available"
-    )
+    ModuleRow.objects.filter(
+        name__in=["workflows", "monitoring", "server_config", "backup"]
+    ).update(state="available")
     admin = users["admin"]
     for wrong in ({}, {"name": ""}, {"name": "Discovery"}, {"name": "discover"}):
         assert act(admin, "discovery", "delete_data", wrong).status_code == 400

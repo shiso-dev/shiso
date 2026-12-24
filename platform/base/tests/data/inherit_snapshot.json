@@ -54,6 +54,14 @@
    "plan_revision",
    "reason"
   ],
+  "backup.not_started_by_shiso": [
+   "database",
+   "server"
+  ],
+  "backup.removal_ordered": [
+   "backup",
+   "database"
+  ],
   "client.created": "<time>",
   "client.deactivated": [],
   "client.deleted": [],

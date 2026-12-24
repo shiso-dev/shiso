@@ -15,6 +15,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 ### Added
 
 - `install.sh --replace`: a server whose agent is broken or removed, or whose key may have leaked, is connected again as the same server, with its history. The old agent is refused from then on. Without `--replace` the installer now stops on a server that is already connected, and names the SHISO it belongs to.
+- `shiso-agent job allow backup`: the administrator of a server says which Odoo database SHISO may back up, and into which folder. A backup is asked for through the API: there is no page for it yet. It stays on the server where it was made. See [let SHISO back up an Odoo](docs/admin/allow-backups.md).
 - `shiso-agent job allow deploy`: the administrator of a server says which Odoo SHISO may deploy to, with which key and from which repository. The deploy itself follows in a later version.
 - Start, stop and restart the Odoo services of an environment, from its page. On production an administrator confirms each one with a sign-in code. The administrator of the server says in the agent's list which services and containers SHISO may touch.
 

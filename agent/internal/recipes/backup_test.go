@@ -180,6 +180,42 @@ func TestAStartThatDoesNotWork(t *testing.T) {
 	}
 }
 
+// SHISO shows the command that allows the job when it reads this word, so no sentence decides that.
+func TestAStartThatWasRefusedSaysWhyInOneWord(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*unitHost)
+		want   any
+	}{
+		"no such job, or of another service": {func(h *unitHost) { h.owner = "odoo-other.service" }, "job_not_allowed"},
+		"not allowed by the helper": {func(h *unitHost) {
+			h.answer = &helper.Error{Code: helper.CodeRefused, Message: helper.UnitNotAllowed}
+		}, "job_not_allowed"},
+		"an alias": {func(h *unitHost) {
+			h.answer = &helper.Error{Code: helper.CodeRefused, Message: helper.UnitNotAllowed + ": name the unit itself"}
+		}, "job_not_allowed"},
+		"closed by another job": {func(h *unitHost) {
+			h.answer = &helper.Error{Code: helper.CodeRefused, Message: "closed: a job of SHISO's is changing this Odoo"}
+		}, nil},
+		"systemd does not answer": {func(h *unitHost) {
+			h.answer = &helper.Error{Code: helper.CodeUnavailable, Message: "cannot run systemctl"}
+		}, nil},
+		"refused by the job": {func(h *unitHost) {
+			h.onStart = func(h *unitHost) { h.say(job, runA, `{"v":1,"event":"failed","error":"template_outdated"}`) }
+		}, "template_outdated"},
+		"ended without a word": {func(h *unitHost) { h.onStart = func(h *unitHost) { h.state = "failed" } }, nil},
+		"refused, but it runs": {func(h *unitHost) {
+			h.answer = &helper.Error{Code: helper.CodeRefused, Message: helper.UnitNotAllowed}
+			h.onStart = func(h *unitHost) { h.state = "active" }
+		}, nil},
+	} {
+		h := newUnit()
+		c.change(h)
+		if out, err := start(h); err == nil || err.Error() == "" || out["error"] != c.want {
+			t.Errorf("%s: %v %v", name, out, err)
+		}
+	}
+}
+
 // Whoever hears that a start failed may give the service back, so it says when the job can be running.
 func TestAStartThatFailedSaysWhenTheJobMayRun(t *testing.T) {
 	for name, c := range map[string]struct {

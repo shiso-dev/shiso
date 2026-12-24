@@ -9,6 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from backup.models import Backup
 from base.accounts.models import Grant, Role
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
@@ -150,6 +151,11 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
         shared.derived = {"isolation": isolation, "members": [member]}
         shared.save()
     make_incident(environment=staging)
+    Backup.objects.create(  # after it the job ran without SHISO
+        environment=staging, environment_name=staging.name, project_name="P", client_name="C",
+        database_name="acme", step_id="step-1", state=Backup.State.FAILED, error="storage_full",
+        started_at=timezone.now(), foreign_at=timezone.now(),
+    )  # fmt: skip
     last_run(timedelta(hours=4))
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)

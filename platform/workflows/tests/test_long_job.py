@@ -826,11 +826,25 @@ def test_a_name_that_is_taken_stops_the_start_and_names_both_modules(world, serv
     try:
         register("nightly.other", mine)
         assert ACTIONS["nightly.other"] is mine
-        for key, owner in (("nightly.other", "workflows"), ("host.discover", "fleet")):
+        fleets = ACTIONS["host.discover"]
+        for key, second in (("nightly.other", fleets), ("host.discover", mine)):
+            first = ACTIONS[key]
             with pytest.raises(ImproperlyConfigured) as refused:
-                register(key, mine)
+                register(key, second)
             text = str(refused.value)
-            assert key in text and owner in text and "workflows" in text
+            assert key in text and "fleet" in text and "workflows" in text
+            assert ACTIONS[key] is first
+    finally:
+        ACTIONS.pop("nightly.other", None)
+
+
+def test_a_module_may_register_its_own_operation_again(world, server):
+    """Django calls `ready()` again when the list of apps is set again."""
+    mine = job_action(server)
+    try:
+        register("nightly.other", mine)
+        register("nightly.other", mine)
+        assert ACTIONS["nightly.other"] is mine
     finally:
         ACTIONS.pop("nightly.other", None)
 

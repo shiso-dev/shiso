@@ -12,6 +12,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from backup.models import Backup
 from base import shell_parts
 from base.accounts.models import Grant, Role, User
 from base.audit.models import ServerError
@@ -51,6 +52,16 @@ def shared(name: str, isolation: str, *environments: Environment) -> Resource:
         derived={"shared": True, "isolation": isolation, "members": members}
     )
     return found
+
+
+def foreign_backup(env: Environment) -> Backup:
+    """A backup of this environment, and after it a run of the job that SHISO did not start."""
+    now = timezone.now()
+    return Backup.objects.create(
+        environment=env, environment_name=env.name, project_name=env.project.name,
+        client_name=env.client.name, database_name="acme", step_id="step-1",
+        state=Backup.State.FAILED, error="storage_full", started_at=now, foreign_at=now,
+    )  # fmt: skip
 
 
 @pytest.fixture
@@ -98,6 +109,7 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     shared("one-project", "same_project_not_approved", envs["A1-stg"], envs["A1-prod"])
     make_incident(environment=envs["A2-stg"])
     make_incident(host=make_host(), event_type="agent_offline")
+    foreign_backup(envs["A1-prod"])
     monkeypatch.setattr(runs, "any_job_since", lambda: long_ago)
     return world
 
@@ -240,9 +252,10 @@ def test_a_source_the_caller_may_not_see_adds_nothing_and_is_not_asked(
 # --- what it costs -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("who", "most"), [("administrator", 14), ("developer", 20)])
+@pytest.mark.parametrize(("who", "most"), [("administrator", 15), ("developer", 21)])
 def test_the_client_list_needs_no_more_queries_than_before(every_kind, people, who, most):
-    """`most` was measured when every module still counted its own part."""
+    """`most` was measured when every module still counted its own part. Since then one more: each
+    source costs one query, and backups are a new one."""
     person, needed = people[who], Counter[int]()
     for total in (3, 50):
         for n in range(Client.objects.count(), total):
@@ -253,6 +266,7 @@ def test_the_client_list_needs_no_more_queries_than_before(every_kind, people, w
             )
             operation("failed", env)
             make_incident(environment=env)
+            foreign_backup(env)
             if who != "administrator":
                 Grant.objects.create(user=person, role=Role.objects.get(key=who), client=client)
         with CaptureQueriesContext(connection) as captured:

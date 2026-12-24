@@ -97,6 +97,9 @@ type Response struct {
 	Generation string `json:"generation,omitempty"`
 }
 
+// UnitNotAllowed begins the message of a refusal for a unit that the server's administrator did not allow.
+const UnitNotAllowed = "unit not allowed"
+
 // Error is a refusal or failure reported by the helper.
 type Error struct{ Code, Message string }
 

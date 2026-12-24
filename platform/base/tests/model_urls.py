@@ -31,6 +31,7 @@ MODELS = {
     "audit-log": "audit.auditevent",
     "configuration": "configuration.setting",
     "incidents": "monitoring.incident",
+    "backups": "backup.backup",
     "channels": "monitoring.channel",
     "delivery-log": "monitoring.delivery",
     "alert-rules": "monitoring.alertrule",

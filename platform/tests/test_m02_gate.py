@@ -31,6 +31,7 @@ from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from backup.models import Backup
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import (
     InterfacePreference,
@@ -140,6 +141,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "resource": side.resource_id,
         "proposal": side.proposal_id,
         "incident": side.incident_id,
+        "backup": side.backup_id,
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
         "trusted_browser": side.trusted_browser_id,
@@ -312,6 +314,11 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
         ).pk
         side.incident_id = make_incident(
             environment=Environment.objects.get(pk=side.envs["staging"]["id"])
+        ).pk
+        side.backup_id = Backup.objects.create(
+            environment_id=side.envs["staging"]["id"],
+            client_name=side.client["name"],
+            step_id="step-1",
         ).pk
         side.navigation_entry_id = NavigationEntry.objects.create(
             user=side.dev, kind="project", object_id=side.project["id"], pinned=True

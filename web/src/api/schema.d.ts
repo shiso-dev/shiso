@@ -578,6 +578,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/backup.backup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_backup.backup_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/backup.backup/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_backup.backup_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/configuration.setting/": {
         parameters: {
             query?: never;
@@ -1975,9 +2007,10 @@ export interface components {
          *     * `needs_separation` - needs_separation
          *     * `same_project_not_approved` - same_project_not_approved
          *     * `open_incident` - open_incident
+         *     * `foreign_backup` - foreign_backup
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident";
+        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "foreign_backup";
         AttentionPage: {
             count: number;
             /** Format: uri */
@@ -2013,6 +2046,139 @@ export interface components {
             readonly target: unknown;
             readonly outcome: components["schemas"]["OutcomeEnum"];
         };
+        Backup: {
+            readonly id: number;
+            readonly environment: number | null;
+            readonly environment_name: string;
+            readonly project: number | null;
+            readonly project_name: string;
+            readonly client: number | null;
+            readonly client_name: string;
+            readonly database_name: string;
+            readonly odoo_version: string;
+            readonly release: string;
+            readonly type: components["schemas"]["BackupTypeEnum"];
+            readonly state: components["schemas"]["BackupStateEnum"];
+            readonly state_label: string;
+            readonly complete: boolean | null;
+            readonly files: number;
+            readonly bytes: number;
+            readonly missing: number;
+            readonly damaged: number;
+            readonly left_out: number;
+            /** @default  */
+            readonly name: string;
+            readonly manifest_sha256: string;
+            readonly error: string;
+            /** @description What this backup is worth, or why there is none. */
+            readonly text: string;
+            readonly notes: string[];
+            /** Format: date-time */
+            readonly data_as_of: string | null;
+            /** Format: date-time */
+            readonly received_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            /** Format: uuid */
+            readonly operation: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+        };
+        /** @description With the command, which costs queries of its own. */
+        BackupDetail: {
+            readonly id: number;
+            readonly environment: number | null;
+            readonly environment_name: string;
+            readonly project: number | null;
+            readonly project_name: string;
+            readonly client: number | null;
+            readonly client_name: string;
+            readonly database_name: string;
+            readonly odoo_version: string;
+            readonly release: string;
+            readonly type: components["schemas"]["BackupTypeEnum"];
+            readonly state: components["schemas"]["BackupStateEnum"];
+            readonly state_label: string;
+            readonly complete: boolean | null;
+            readonly files: number;
+            readonly bytes: number;
+            readonly missing: number;
+            readonly damaged: number;
+            readonly left_out: number;
+            /** @default  */
+            readonly name: string;
+            readonly manifest_sha256: string;
+            readonly error: string;
+            /** @description What this backup is worth, or why there is none. */
+            readonly text: string;
+            readonly notes: string[];
+            /** Format: date-time */
+            readonly data_as_of: string | null;
+            /** Format: date-time */
+            readonly received_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            /** Format: uuid */
+            readonly operation: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+            /**
+             * @description What the server's administrator types to allow this backup; empty when that is not what
+             *     is missing, and when the database or its service changed since.
+             */
+            readonly command: string;
+        };
+        BackupListResponse: components["schemas"]["BackupPage"] | components["schemas"]["ListGroups"];
+        BackupPage: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["Backup"][];
+        };
+        /**
+         * @description * `running` - Running
+         *     * `captured` - On its own server only
+         *     * `unsure` - May be deleted
+         *     * `usable` - Usable
+         *     * `failed` - Failed
+         *     * `expired` - Expired
+         * @enum {string}
+         */
+        BackupStateEnum: "running" | "captured" | "unsure" | "usable" | "failed" | "expired";
+        /**
+         * @description * `manual` - Manual
+         *     * `scheduled` - Scheduled
+         *     * `before_deploy` - Before deploy
+         *     * `before_restore` - Before restore
+         * @enum {string}
+         */
+        BackupTypeEnum: "manual" | "scheduled" | "before_deploy" | "before_restore";
         CandidateListResponse: components["schemas"]["CandidatePage"] | components["schemas"]["ListGroups"];
         CandidatePage: {
             count: number;
@@ -6043,6 +6209,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEvent"];
+                };
+            };
+        };
+    };
+    "models_backup.backup_list": {
+        parameters: {
+            query?: {
+                client?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                environment?: number;
+                /** @description Group key; dates accept :day, :week, :month (default), :year. */
+                group_by?: string;
+                operation?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                /** @description A search term. */
+                search?: string;
+                state?: string;
+                /** @description IANA zone for date groups; defaults to the server time zone. */
+                timezone?: string;
+                type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupListResponse"];
+                };
+            };
+        };
+    };
+    "models_backup.backup_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDetail"];
                 };
             };
         };

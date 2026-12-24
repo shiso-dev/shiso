@@ -36,6 +36,7 @@ SEGMENT_KIND = {
     "discovery.resource": "resource",
     "discovery.driftproposal": "proposal",
     "monitoring.incident": "incident",
+    "backup.backup": "backup",
     "monitoring.alertrule": "alert_rule",
     "monitoring.maintenancewindow": "maintenance_window",
     "monitoring.alertmute": "alert_mute",

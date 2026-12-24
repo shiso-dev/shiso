@@ -1,0 +1,58 @@
+# Let SHISO back up an Odoo of your server
+
+For the administrator of the server on which Odoo runs. SHISO can start a backup only after you ran this command, and it cannot run or change the command itself.
+
+State of this version: a backup stays on the server where it was made. If you lose that server, you lose the backup too. Odoo as a service of systemd is supported, Docker is not yet.
+
+## What you need
+
+- The agent of SHISO on this server, and root rights.
+- Free space for all files of Odoo and its database, once more. During a backup 10% of the disk stays free.
+- The package `postgresql-client` of the version of your PostgreSQL.
+
+## The command
+
+The first backup fails on a server that does not allow it yet, and SHISO then shows the line to type, in the field `command` of that backup. It is complete, with the names of your server. One line is for one database.
+
+```sh
+sudo shiso-agent job allow backup --name e41-d7 --environment 41 --unit odoo-17.service \
+  --database acme --folder /var/backups/shiso/e41-d7
+```
+
+| Option | Meaning |
+|---|---|
+| `--name` | The name of the job. Keep it as SHISO shows it: SHISO starts the job by this name |
+| `--environment` | SHISO's number of the environment |
+| `--unit` | The Odoo service. The backup runs as its user, never as root |
+| `--database` | The one database that this job backs up |
+| `--folder` | Where the backups go. You may choose another folder outside the files of Odoo. Only root may be able to write in the folders above it |
+
+The command prints what it is going to do, asks, and changes nothing before the answer `yes`. When the user of Odoo cannot log in to PostgreSQL without a password, it also prints the lines to add there.
+
+Then ask for the backup again.
+
+## Ask for a backup
+
+This version has no button for it, only the API. Send `POST /api/v1/models/operations.operation/` with an `Idempotency-Key` header, a new one for each backup, and the number of the environment:
+
+```json
+{"action_type": "backup.backup.take", "action_version": 1, "arguments": {}, "targets": [{"type": "environment", "id": 41}]}
+```
+
+`GET /api/v1/models/backup.backup/?environment=41` lists the backups and how each one ended.
+
+The databases of an environment are backed up one after the other. When one fails or is not complete, the ones after it are not started, and the list says so.
+
+## What to know
+
+- Everything that runs as the user of this Odoo, another Odoo too, can read the backups and delete them.
+- While a backup runs, Odoo's own cleanup of files waits. Do not install or upgrade apps and do not add custom fields in that time.
+- A backup ends after six hours at the latest. It needs at most 2 GB of memory.
+- SHISO compares a backup with the checksum that the agent of the same server gave. It finds a backup that changed later, and not a server that lied from the start. Only a test restore on another server shows that a backup works.
+- When SHISO cannot know whether a later run deleted a backup, for example because somebody started the job by hand, it says "May be deleted". The next complete backup ends the doubt.
+- The clock of the server has to be right: SHISO starts no backup while it is more than a day off.
+- The folder keeps the newest complete backup, and the newest one that is not complete. An older one is deleted after a newer one has ended.
+
+## See it and take it back
+
+`sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove backup --name e41-d7` takes it back; the backups stay in their folder.

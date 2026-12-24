@@ -11,9 +11,12 @@ from typing import Any
 
 import pytest
 from django.db import connection, transaction
-from django.db.models import Count, Min
+from django.db.models import Count, F, Min
 from django.utils import timezone
 
+from backup import answers
+from backup.actions import databases
+from backup.models import Backup
 from base.accounts.models import User
 from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
@@ -167,6 +170,17 @@ def test_nothing_in_the_data_starts_work_or_waits_for_it(seeded) -> None:
     assert newest and all(
         lease.generation <= newest[lease.resource] for lease in ResourceLease.objects.all()
     )
+
+
+@pytest.mark.django_db
+def test_each_database_has_one_backup_that_counts_and_older_ones(seeded) -> None:
+    rows = Backup.objects.all()
+    found = [db for slot in ProbeSlot.objects.all() for db in databases(slot.environment_id)]
+    assert {row.database_id for row in rows.filter(state="captured")} == {db.pk for db in found}
+    assert rows.filter(state="captured", expires_at=None).count() == len(found)
+    assert rows.filter(state="expired", expires_at__isnull=False).count() == len(found) * DAYS
+    assert all(answers.data_as_of(row.name) == row.data_as_of for row in rows)
+    assert not rows.filter(created_at__gt=F("received_at")).exists()
 
 
 @pytest.mark.django_db

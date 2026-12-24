@@ -188,8 +188,9 @@ def _module(action: Action) -> str:
 
 
 def register(key: str, action: Action) -> None:
-    """Add an action of another module; it calls this in its `ready()`."""
-    if key in ACTIONS:
+    """Add an action of another module; it calls this in its `ready()`, which Django runs again
+    when the list of apps is set again."""
+    if key in ACTIONS and _module(ACTIONS[key]) != _module(action):
         raise ImproperlyConfigured(
             f"Two modules register the operation {key}: {_module(ACTIONS[key])} and "
             f"{_module(action)}."

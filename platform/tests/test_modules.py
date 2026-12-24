@@ -185,7 +185,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         a
         for a in settings.INSTALLED_APPS
         if a.startswith(ours)
-        or a in ("mail", "discovery", "monitoring", "server_config", "workflows")
+        or a in ("mail", "discovery", "monitoring", "server_config", "workflows", "backup")
     ]
     assert shiso == [
         "base.tenancy",
@@ -204,6 +204,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
         "monitoring",
         "server_config",
         "workflows",
+        "backup",
     ]
     first = settings.INSTALLED_APPS.index(shiso[0])
     assert settings.INSTALLED_APPS[first:] == shiso  # nothing third-party after ours
@@ -212,7 +213,7 @@ def test_installed_apps_hold_the_shiso_apps_in_manifest_order_after_third_party(
 def test_app_labels_are_unchanged():
     from django.apps import apps
 
-    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-16:]]
+    labels = [c.label for c in apps.get_app_configs() if c.name in settings.INSTALLED_APPS[-17:]]
     assert labels == [
         "tenancy",
         "accounts",
@@ -230,6 +231,7 @@ def test_app_labels_are_unchanged():
         "monitoring",
         "server_config",
         "workflows",
+        "backup",
     ]
     assert settings.AUTH_USER_MODEL == "accounts.User"
 
@@ -257,6 +259,7 @@ def test_old_top_level_packages_do_not_import(old):
         "monitoring",
         "server_config",
         "workflows",
+        "backup",
         "shiso",
     ],
 )
@@ -280,6 +283,7 @@ def test_core_modules_are_the_five_from_the_map():
         "monitoring",
         "server_config",
         "workflows",
+        "backup",
     ]
 
 

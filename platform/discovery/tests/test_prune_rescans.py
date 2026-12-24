@@ -8,6 +8,7 @@ from io import StringIO
 
 import psycopg
 import pytest
+from django.apps import apps
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
@@ -166,7 +167,8 @@ def test_every_table_that_points_at_an_operation_is_handled():
     # A new foreign key to Operation would make the delete fail on PROTECT; this names it first.
     fields = Operation._meta.get_fields(include_hidden=True)  # AgentTask has related_name="+"
     related = {f.related_model for f in fields if f.auto_created and not f.concrete}
-    assert related == {*CHILDREN[1:], Scan, Approval}
+    backup = apps.get_model("backup", "Backup")  # it lets go of its operation and stays
+    assert related == {*CHILDREN[1:], Scan, Approval, backup}
 
 
 def test_the_runtime_role_still_cannot_delete_the_append_only_tables_nor_run_the_command():

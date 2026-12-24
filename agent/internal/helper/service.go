@@ -119,7 +119,7 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 	}
 	u := req.Unit
 	if !checkUnitName(u) || verbRefused(verb, u) || !contains(c.allowUnits, u) {
-		return fail(CodeRefused, "unit not allowed")
+		return fail(CodeRefused, UnitNotAllowed)
 	}
 	// The refusal list is also applied to the unit systemd resolves the name to (review F2).
 	if resolved, err := c.resolve(ctx, verb, u); err != nil {
@@ -210,11 +210,11 @@ func (c serviceCtl) resolve(ctx context.Context, verb, u string) (string, error)
 		}
 	}
 	if id != u {
-		return "unit not allowed: name the unit itself, not an alias", nil
+		return UnitNotAllowed + ": name the unit itself, not an alias", nil
 	}
 	for _, n := range append(names, id) {
 		if verbRefused(verb, n) {
-			return "unit not allowed", nil
+			return UnitNotAllowed, nil
 		}
 	}
 	return "", nil

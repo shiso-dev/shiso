@@ -8,7 +8,7 @@ A copyable add-on is in [`template/`](template/). It is not on any addons path. 
 
 A module is a folder with a `__manifest__.py`, as in Odoo. The loader (`platform/shiso/modules.py`) reads every manifest at start, before Django loads any app. A manifest is read with `ast.literal_eval` and never run, so it must be a plain dict of literals. A problem stops start with a message that names the module.
 
-- **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`. They are always installed (decision 0158).
+- **Core modules** live in `platform/`: `base`, `mail`, `fleet`, `discovery`, `monitoring`, `server_config`, `workflows`, `backup`. They are always installed (decision 0158).
 - **Add-ons** are folders in `SHISO_ADDONS_PATH`, a list of folders separated by your OS path separator (`;` on Windows, `:` elsewhere). Empty by default. Every SHISO process needs the same value, and so do the scripts below. The loader reads `*/__manifest__.py` in each folder and puts the folder on `sys.path`. Give these folders an owner of their own and let SHISO's processes only read them: whoever can write there can change an add-on that is already installed.
 - **Installing.** As in Odoo, being on the path is not enough: an add-on loads only when its row says it is installed. Put it on the path, then:
   1. Run `scripts/migrate.sh`. It gives every module it finds a row; a new add-on is "Available", and nothing of it is loaded yet. (Odoo: Update Apps List.)

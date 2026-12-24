@@ -1,0 +1,14 @@
+{
+    "name": "backup",
+    "version": "0.0.1.0.0",
+    "summary": "Backups of an Odoo's database and files, made on its own server",
+    "author": "The SHISO Authors",
+    "license": "LGPL-3.0-only",
+    "depends": ["base", "fleet", "discovery", "workflows"],
+    "data": [
+        "security/ir.model.access.csv",
+        "security/backup_backup_security.xml",
+        "data/audit_auditeventtype_data.xml",
+    ],
+    "contract": 1,
+}

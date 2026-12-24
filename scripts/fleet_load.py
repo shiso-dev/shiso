@@ -81,7 +81,7 @@ PREFIX = "shiso_load"  # the only databases `seed` writes to
 CLIENTS, PEOPLE = 60, 25
 CLIENTS_PER_PERSON = 10  # a person who is no administrator has the role for this many clients
 # What people start on one server: about 0.26 a day, so 128 a day at 500 servers (16 an hour for a
-# working day of 8 hours). Until SHISO deploys and backs up, scans and restarts stand in for it.
+# working day of 8 hours). Scans and restarts stand in for deploys and backups.
 PERSON_OPERATIONS = {"restart": 8, "scan": 8, "failed scan": 80}  # days between two of a kind
 INCIDENT_EVERY_DAYS = 7  # on one server
 NOTES = 5  # in the chatter of each environment
@@ -832,6 +832,40 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     )  # fmt: skip
 
 
+def make_backups(nights: int) -> None:
+    """One backup a night of each database, all complete: the newest counts, each older one expired
+    when the next was there. Without operations, for which `PERSON_OPERATIONS` stands."""
+    from backup.models import Backup
+    from discovery.models import Resource
+
+    rows, day = [], timedelta(days=1)
+    databases = Resource.objects.filter(kind="database", state="adopted")
+    for database in databases.select_related("environment__project", "environment__client"):
+        environment = database.environment
+        newest = timezone.now() - timedelta(hours=1 + database.pk % 8)
+        for night in range(nights + 1):
+            started = newest - night * day
+            received = started + timedelta(minutes=20)
+            unique = base64.b32encode(secrets.token_bytes(5)).decode().lower()
+            rows.append(
+                Backup(
+                    environment=environment, environment_name=environment.name,
+                    project_name=environment.project.name, client_name=environment.client.name,
+                    database=database, database_name=database.name, odoo_version="18.0",
+                    release="/opt/odoo/addons", type="scheduled",
+                    state="expired" if night else "captured", complete=True,
+                    name=f"{started:%Y%m%dT%H%M%SZ}-{unique}",
+                    manifest_sha256=secrets.token_hex(32), files=40_000, bytes=6 * GIB,
+                    started_at=started, data_as_of=started.replace(microsecond=0),
+                    received_at=received, expires_at=received + day if night else None,
+                    step_id="step-1", run=secrets.token_hex(16),
+                    cursor=f"s={secrets.token_hex(16)};i={secrets.token_hex(4)}",
+                )
+            )  # fmt: skip
+    Backup.objects.bulk_create(rows, batch_size=1000)
+    Backup.objects.update(created_at=F("started_at"))
+
+
 def fill(servers: int, days: int | None = None) -> dict[str, Any]:
     """Fill the database for `servers` servers, back to the retention of each table, or `days` days
     if that is less. Returns the agents' keys and the people's passwords. The newest tables come
@@ -857,6 +891,7 @@ def fill(servers: int, days: int | None = None) -> dict[str, Any]:
             kept("mail.notification_retention_days", days),
         )  # fmt: skip
         make_the_rest(people, projects, kept("base.error_retention_days", days))
+        make_backups(kept("base.token_retention_days", days))
     make_samples(ago("monitoring.average_retention_days").date(), averages=True)
     copy_history(
         templates, kept("discovery.rescan_retention_days", days), operations,

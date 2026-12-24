@@ -28,6 +28,7 @@ from base.tests.authority_helpers import make_user
 from fleet.agents.models import EnrollmentToken
 from fleet.tests.agents_helpers import make_agent
 from monitoring.models import LogRequest
+from tests.backup_growth import seeder as backup
 
 COMMAND = "prune_expired_rows"
 GRACE = 30  # days after a row stops being usable (0178 point 2)
@@ -108,6 +109,7 @@ STOPPED: dict[str, Callable[[float], QuerySet[Any]]] = {
     "trusted-browser-expired": lambda d: trusted_browser(expires_at=ago(d)),
     "email-confirmation-sent": lambda d: email_confirmation(ago(d + CONFIRMATION_DAYS)),
     "log-request-expired": lambda d: log_request(expires_at=ago(d)),
+    "backup-expired": lambda d: backup(timedelta(days=d)),
 }
 KINDS = sorted(STOPPED)
 
@@ -206,7 +208,7 @@ def test_base_does_not_name_fleet_models():
 # list, so this fails until its author says which (and adds a row to STOPPED above).
 PRUNED_HERE = {
     "accounts_accounttoken", "accounts_apitoken", "accounts_trustedbrowser",
-    "agents_enrollmenttoken", "monitoring_logrequest",
+    "agents_enrollmenttoken", "backup_backup", "monitoring_logrequest",
 }  # fmt: skip
 PRUNED_WITH_THEIR_OPERATION = {
     "agents_agenttask", "operations_approval", "operations_resourcelease",

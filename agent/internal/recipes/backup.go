@@ -84,11 +84,36 @@ func running(p map[string]string) bool {
 	return p["ActiveState"] != "inactive" && p["ActiveState"] != "failed"
 }
 
+// refusal is a start that did nothing, with SHISO's word for why.
+type refusal struct {
+	word string
+	err  error
+}
+
+func (r *refusal) Error() string { return r.err.Error() }
+func (r *refusal) Unwrap() error { return r.err }
+
+// notAllowed is the word for a job that the server's administrator has not allowed for this service.
+const notAllowed = "job_not_allowed"
+
+// refused is what a failed start answers beside its message: the word, when there is one.
+func refused(err error) map[string]any {
+	var r *refusal
+	var h *helper.Error
+	switch {
+	case errors.As(err, &r):
+		return map[string]any{"error": r.word}
+	case errors.As(err, &h) && h.Code == helper.CodeRefused && strings.HasPrefix(h.Message, helper.UnitNotAllowed):
+		return map[string]any{"error": notAllowed}
+	}
+	return nil
+}
+
 // owned: SHISO holds the lease of this service, so only a job made for it may be touched.
 func owned(ctx context.Context, h JobHost, unit, service string) (map[string]string, error) {
 	p, err := properties(ctx, h, unit)
 	if err == nil && !strings.HasPrefix(p["Description"], jobs.Owner(service)) {
-		err = fmt.Errorf("the job is not allowed on this server, or belongs to another service than the task's resource")
+		err = &refusal{notAllowed, errors.New("the job is not allowed on this server, or belongs to another service than the task's resource")}
 	}
 	return p, err
 }
@@ -102,14 +127,14 @@ const polls = 3 // how often a unit that has ended may still have nothing in the
 // While a run is on, a start changes nothing and answers with that one. remove is a finished backup that
 // the run shall delete before it looks at the space, "" for none; the order goes into folder, as in
 // CancelBackup, and counts for this run only: a start that failed takes it back. When a start fails and the job can be running all the same,
-// the answer has may_run: then nobody may take the service for free.
+// the answer has may_run: then nobody may take the service for free. When it was refused, the answer has the word for it in error.
 func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove string, wait, poll time.Duration) (map[string]any, error) {
 	if remove != "" && !backup.IsFinished(remove) {
 		return nil, fmt.Errorf("remove is not the name of a backup")
 	}
 	p, err := owned(ctx, h, unit, service)
 	if err != nil {
-		return nil, err
+		return refused(err), err
 	}
 	if running(p) {
 		var last output
@@ -133,7 +158,7 @@ func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove s
 	}
 	// The order must not wait for a later run, which may be one by hand.
 	notStarted := func(err error) (map[string]any, error) {
-		return nil, errors.Join(err, request(folder, "remove-", ""))
+		return refused(err), errors.Join(err, request(folder, "remove-", ""))
 	}
 	failed := func(err error) (map[string]any, error) {
 		if p, unknown := properties(ctx, h, unit); unknown != nil || running(p) {
@@ -161,7 +186,7 @@ func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove s
 			return map[string]any{"result": "started", "invocation_id": first.run, "cursor": first.cursor}, nil
 		}
 		if line.Event == "failed" { // it did not even begin
-			return notStarted(fmt.Errorf("the job refused to start: %s", line.Error))
+			return notStarted(&refusal{line.Error, fmt.Errorf("the job refused to start: %s", line.Error)})
 		}
 		if p, err = properties(ctx, h, unit); err == nil && !running(p) {
 			ended++
