@@ -610,6 +610,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/backup_storage.destination/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_backup_storage.destination_list"];
+        put?: never;
+        post: operations["models_backup_storage.destination_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/backup_storage.destination/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_backup_storage.destination_retrieve"];
+        put: operations["models_backup_storage.destination_update"];
+        post?: never;
+        delete: operations["models_backup_storage.destination_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_backup_storage.destination_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/backup_storage.destination/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_backup_storage.destination_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/configuration.setting/": {
         parameters: {
             query?: never;
@@ -2550,6 +2598,60 @@ export interface components {
          * @enum {string}
          */
         DeliveryStateEnum: "queued" | "sent" | "failed" | "gave_up" | "skipped";
+        Destination: {
+            readonly id: number;
+            name: string;
+            kind: string;
+            readonly kind_label: string;
+            client?: number | null;
+            /** @default  */
+            readonly client_name: string;
+            readonly active: boolean;
+            /** Address */
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            folder?: string;
+            access_key_id?: string;
+            readonly has_secret: boolean;
+            allow_private?: boolean;
+            readonly protection: components["schemas"]["ProtectionEnum"];
+            readonly protection_label: string;
+            readonly protection_reason: string;
+            /** Format: date-time */
+            readonly protection_seen_at: string | null;
+            readonly unused_because: string;
+            /** Format: date-time */
+            readonly tested_at: string | null;
+            readonly test_ok: boolean | null;
+            readonly test_result: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+        };
+        DestinationRequest: {
+            name: string;
+            kind: string;
+            client?: number | null;
+            /** Address */
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            folder?: string;
+            access_key_id?: string;
+            /** @description Write only: it can be replaced, never shown again. */
+            secret_key?: string;
+            allow_private?: boolean;
+        };
         Entry: {
             kind: components["schemas"]["NavigationKindEnum"];
             object_id: number;
@@ -3773,6 +3875,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Delivery"][];
         };
+        PaginatedDestinationList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Destination"][];
+        };
         PaginatedGrantList: {
             count: number;
             /**
@@ -4052,6 +4168,20 @@ export interface components {
         };
         PatchedColumnsRequest: {
             columns?: string[];
+        };
+        PatchedDestinationRequest: {
+            name?: string;
+            kind?: string;
+            client?: number | null;
+            /** Address */
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            folder?: string;
+            access_key_id?: string;
+            /** @description Write only: it can be replaced, never shown again. */
+            secret_key?: string;
+            allow_private?: boolean;
         };
         PatchedEditBodyRequest: {
             body?: string;
@@ -4445,6 +4575,13 @@ export interface components {
          * @enum {string}
          */
         ProposalStateEnum: "open" | "accepted" | "rejected";
+        /**
+         * @description * `same_server` - On the same server
+         *     * `changeable` - Can be changed or deleted
+         *     * `unchangeable` - Unchangeable
+         * @enum {string}
+         */
+        ProtectionEnum: "same_server" | "changeable" | "unchangeable";
         ProtocolRange: {
             min: number;
             max: number;
@@ -6777,6 +6914,204 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BackupDetail"];
                 };
+            };
+        };
+    };
+    "models_backup_storage.destination_list": {
+        parameters: {
+            query?: {
+                active?: number;
+                client?: number;
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                kind?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                protection?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDestinationList"];
+                };
+            };
+        };
+    };
+    "models_backup_storage.destination_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+        };
+    };
+    "models_backup_storage.destination_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+        };
+    };
+    "models_backup_storage.destination_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+        };
+    };
+    "models_backup_storage.destination_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_backup_storage.destination_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedDestinationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+        };
+    };
+    "models_backup_storage.destination_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "archive" | "test" | "unarchive";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

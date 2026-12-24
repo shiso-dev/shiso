@@ -16,6 +16,7 @@ from base.runner import worker
 
 EVERY = {
     "shiso-lease-sweep": timedelta(minutes=1),
+    "shiso-backup-storage-look": timedelta(days=1),
     "shiso-discovery-rescan": timedelta(minutes=1),
     "shiso-prune-idempotency-keys": timedelta(hours=1),
     "shiso-prune-server-errors": timedelta(days=1),
@@ -40,6 +41,7 @@ EVERY = {
 # Jobs of an app whose command names carry the app's own prefix, not `prune_*`: listed here.
 PREFIXED = {
     "monitoring_partitions": "monitoring",
+    "backup_storage_look": "base",
     "monitoring_database_size": "monitoring",
     "monitoring_evaluate": "monitoring",
     "monitoring_prune_incidents": "monitoring",
@@ -103,6 +105,7 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
     owner = {job.command: job.role != "runtime" for job in schedules.prune_jobs()}
     assert owner == {
         "prune_idempotency_keys": False,
+        "backup_storage_look": False,
         "prune_server_errors": True,
         "prune_rescans": True,
         "prune_agent_nonces": False,

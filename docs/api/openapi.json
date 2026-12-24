@@ -3278,6 +3278,373 @@
                 }
             }
         },
+        "/api/v1/models/backup_storage.destination/": {
+            "get": {
+                "operationId": "models_backup_storage.destination_list",
+                "parameters": [
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "client",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "kind",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "protection",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedDestinationList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_backup_storage.destination_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DestinationRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Destination"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/backup_storage.destination/{id}": {
+            "get": {
+                "operationId": "models_backup_storage.destination_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Destination"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "models_backup_storage.destination_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DestinationRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Destination"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_backup_storage.destination_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedDestinationRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Destination"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_backup_storage.destination_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/backup_storage.destination/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_backup_storage.destination_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "archive",
+                                "test",
+                                "unarchive"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/configuration.setting/": {
             "get": {
                 "operationId": "models_configuration.setting_list",
@@ -13090,6 +13457,229 @@
                 "type": "string",
                 "description": "* `queued` - Queued\n* `sent` - Sent\n* `failed` - Failed\n* `gave_up` - Gave up\n* `skipped` - Skipped"
             },
+            "Destination": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "kind": {
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "kind_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "client": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "default": ""
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "endpoint": {
+                        "type": "string",
+                        "title": "Address",
+                        "maxLength": 300
+                    },
+                    "region": {
+                        "type": "string",
+                        "maxLength": 60
+                    },
+                    "bucket": {
+                        "type": "string",
+                        "maxLength": 63
+                    },
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "access_key_id": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "has_secret": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "allow_private": {
+                        "type": "boolean"
+                    },
+                    "protection": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ProtectionEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "protection_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "protection_reason": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "protection_seen_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "unused_because": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "tested_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "test_ok": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "test_result": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "active",
+                    "client_name",
+                    "has_secret",
+                    "id",
+                    "kind",
+                    "kind_label",
+                    "name",
+                    "protection",
+                    "protection_label",
+                    "protection_reason",
+                    "protection_seen_at",
+                    "test_ok",
+                    "test_result",
+                    "tested_at",
+                    "unused_because"
+                ]
+            },
+            "DestinationRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                    },
+                    "kind": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                    },
+                    "client": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "endpoint": {
+                        "type": "string",
+                        "title": "Address",
+                        "maxLength": 300
+                    },
+                    "region": {
+                        "type": "string",
+                        "maxLength": 60
+                    },
+                    "bucket": {
+                        "type": "string",
+                        "maxLength": 63
+                    },
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "access_key_id": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "secret_key": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "minLength": 1,
+                        "description": "Write only: it can be replaced, never shown again.",
+                        "maxLength": 500
+                    },
+                    "allow_private": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "name"
+                ]
+            },
             "Entry": {
                 "type": "object",
                 "properties": {
@@ -17675,6 +18265,39 @@
                     }
                 }
             },
+            "PaginatedDestinationList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Destination"
+                        }
+                    }
+                }
+            },
             "PaginatedGrantList": {
                 "type": "object",
                 "required": [
@@ -18426,6 +19049,56 @@
                             "maxLength": 150
                         },
                         "maxItems": 100
+                    }
+                }
+            },
+            "PatchedDestinationRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                    },
+                    "kind": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                    },
+                    "client": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "endpoint": {
+                        "type": "string",
+                        "title": "Address",
+                        "maxLength": 300
+                    },
+                    "region": {
+                        "type": "string",
+                        "maxLength": 60
+                    },
+                    "bucket": {
+                        "type": "string",
+                        "maxLength": 63
+                    },
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "access_key_id": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "secret_key": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "minLength": 1,
+                        "description": "Write only: it can be replaced, never shown again.",
+                        "maxLength": 500
+                    },
+                    "allow_private": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -19655,6 +20328,15 @@
                 ],
                 "type": "string",
                 "description": "* `open` - Open\n* `accepted` - Accepted\n* `rejected` - Rejected"
+            },
+            "ProtectionEnum": {
+                "enum": [
+                    "same_server",
+                    "changeable",
+                    "unchangeable"
+                ],
+                "type": "string",
+                "description": "* `same_server` - On the same server\n* `changeable` - Can be changed or deleted\n* `unchangeable` - Unchangeable"
             },
             "ProtocolRange": {
                 "type": "object",

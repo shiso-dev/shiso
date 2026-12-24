@@ -21,7 +21,7 @@ Nothing. Every other module depends on this one.
 - `SHISO_TEMPORAL_ADDRESS` and `SHISO_TEMPORAL_NAMESPACE`: the Temporal server.
 - `SHISO_TASK_QUEUE`: the task queue of the main worker; those of the background and the prune worker are named after it.
 - `SHISO_WORKER_ACTIVITY_SLOTS`: activity slots of the main worker, and as many of the background worker (each may hold a database connection).
-- `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`: for the prune worker only, when a job's role needs them.
+- `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`: for the prune worker only, when a job's role needs them. The recovery key is a Fernet key, or several (comma separated, newest first): a replaced one stays in the list while a backup made with it is kept.
 - `SHISO_MFA_ENCRYPTION_KEY`, `SHISO_VAULT_KEYS`, `SHISO_IDEMPOTENCY_KEYS`: Fernet keys (comma separated, newest first) for TOTP secrets, the secrets vault and stored Idempotency-Key responses; `manage.py rotate_secret_keys` re-encrypts all three after a new key is put first. With `--check` it changes nothing: it counts the rows each key opens, names those no key opens (exit code 1) and prints a fingerprint of each key. A secret is encrypted together with its name: `vault.get` refuses a text that was encrypted for another one. `SHISO_SECRET_KEY_FALLBACKS` lists old Django keys.
 - Roles that need two-step sign-in: the setting `base.mfa_required_roles` (comma separated, default `administrator`; Settings screen).
 - Server errors are kept for the setting `base.error_retention_days` (Settings screen).

@@ -29,7 +29,7 @@ def scrub_secrets(text: str) -> str:
     for secret in secrets:
         if secret:
             text = text.replace(secret, "***")
-    return cut_values(text, [settings.SHISO_RECOVERY_KEY])
+    return cut_values(text, settings.SHISO_RECOVERY_KEYS)
 
 
 def scrub_document(value: Any) -> Any:

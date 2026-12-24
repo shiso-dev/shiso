@@ -38,3 +38,9 @@ description = "The Standard Webhooks spec's published test vector, used to prove
 paths = ['''platform/monitoring/tests/channel_helpers\.py''', '''docs/api/alert-webhook\.md''']
 regexes = ['''whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw''']
 condition = "AND"
+
+[[allowlists]]
+description = "The made-up recovery key of the fixed password example; a real installation refuses it"
+paths = ['''platform/base/tests/test_backup_recovery_key\.py''', '''platform/tests/test_settings\.py''', '''platform/shiso/settings\.py''']
+regexes = ['''^c2hpc28tZG9jdW1lbnRlZC1leGFtcGxlLWtleS0wMDE=?$''']
+condition = "AND"

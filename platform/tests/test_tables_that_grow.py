@@ -92,6 +92,8 @@ BOUNDED = {
     "configuration_settingvalue",
     "discovery_placename", "discovery_relation", "discovery_resource", "django_content_type",
     "mail_server_mailserver", "mfa_authenticator",
+    "backup_storage_destination",  # a person adds and deletes each one
+    "backup_storage_recoverykey",  # one row per recovery key there ever was
     "modules_module", "monitoring_alertrecipient", "monitoring_channel", "monitoring_metric",
     "monitoring_probeslot", "operations_resourcefence",
     "tenancy_client", "tenancy_clientcontact",

@@ -43,6 +43,7 @@ from base.accounts.models import (
     TrustedBrowser,
 )
 from base.audit.models import AuditEvent, ServerError
+from base.backup_storage.models import Destination
 from base.configuration.models import Setting
 from base.modules.models import Module as ModuleRow
 from base.tenancy.models import Environment
@@ -145,6 +146,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "incident": side.incident_id,
         "backup": side.backup_id,
         "repository": side.repository_id,
+        "backup_destination": side.backup_destination_id,
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
         "trusted_browser": side.trusted_browser_id,
@@ -326,6 +328,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
         ).pk
         side.repository_id = Repository.objects.create(
             project_id=side.project["id"], address=f"https://git.example/{side.client['name']}.git"
+        ).pk
+        side.backup_destination_id = Destination.objects.create(
+            name=f"Storage of {side.client['name']}", kind="local", client_id=side.client["id"]
         ).pk
         side.navigation_entry_id = NavigationEntry.objects.create(
             user=side.dev, kind="project", object_id=side.project["id"], pinned=True

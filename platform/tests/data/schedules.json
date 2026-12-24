@@ -1,5 +1,20 @@
 [
  {
+  "id": "<queue>:shiso-backup-storage-look",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "backup_storage_look",
+   false
+  ],
+  "queue": "<queue>",
+  "every": 86400.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "base"
+ },
+ {
   "id": "<queue>:shiso-prune-idempotency-keys",
   "workflow": "PruneWorkflow",
   "args": [

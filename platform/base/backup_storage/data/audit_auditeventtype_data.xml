@@ -1,0 +1,36 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_destination_created" model="audit.AuditEventType">
+      <field name="action">destination.created</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_destination_updated" model="audit.AuditEventType">
+      <field name="action">destination.updated</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_destination_deleted" model="audit.AuditEventType">
+      <field name="action">destination.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_destination_archived" model="audit.AuditEventType">
+      <field name="action">destination.archived</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_destination_unarchived" model="audit.AuditEventType">
+      <field name="action">destination.unarchived</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_destination_tested" model="audit.AuditEventType">
+      <field name="action">destination.tested</field>
+      <field name="detail_keys" eval="['ok']"/>
+    </record>
+    <record id="audit_auditeventtype_destination_protection_changed" model="audit.AuditEventType">
+      <field name="action">destination.protection_changed</field>
+      <field name="detail_keys" eval="['protection', 'reason']"/>
+    </record>
+    <record id="audit_auditeventtype_recoverykey_confirmed" model="audit.AuditEventType">
+      <field name="action">recoverykey.confirmed</field>
+      <field name="detail_keys" eval="['fingerprint']"/>
+    </record>
+  </data>
+</odoo>

@@ -86,6 +86,7 @@ class Side:
     incident_id: int = 0
     backup_id: int = 0
     repository_id: int = 0
+    backup_destination_id: int = 0
     legacy_server_id: int = 0  # a PostgreSQL server holding two clients' databases
     saved_filter_id: int = 0
     navigation_entry_id: int = 0

@@ -45,6 +45,7 @@ SEGMENT_KIND = {
     "monitoring.alertrecipient": "alert_recipient",
     "monitoring.delivery": "delivery",
     "mail_server.mailserver": "mail_server",
+    "backup_storage.destination": "backup_destination",
     "accounts.user": "user",
     "accounts.grant": "grant",
     "accounts.role": "role",

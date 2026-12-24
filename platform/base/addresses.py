@@ -50,3 +50,24 @@ def is_public(address: IPAddress) -> bool:
     if any(address in net for net in NOT_PUBLIC if net.version == address.version):
         return False
     return address.is_global and not address.is_multicast
+
+
+# "This network": 0.0.0.0/8 reaches the own machine on Linux.
+THIS_NETWORK = ipaddress.ip_network("0.0.0.0/8")
+
+
+def is_own_machine(address: IPAddress) -> bool:
+    """SHISO's own machine or network link, or an address that hides another one: refused whoever
+    allows private addresses."""
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return (
+        address.is_loopback
+        or address.is_link_local
+        or address.is_unspecified
+        or address.is_multicast
+        or address.is_reserved
+        or any(
+            address in net for net in (*NOT_PUBLIC, THIS_NETWORK) if net.version == address.version
+        )
+    )

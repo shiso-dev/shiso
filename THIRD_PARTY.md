@@ -17,6 +17,8 @@ are pulled at build/run time.
 | Go | 1.27.5 | BSD-3-Clause | https://go.dev/ | Agent toolchain (dev container) |
 | Node.js | 24.22.0 (LTS "Krypton") | MIT (with bundled third-party licenses) | https://nodejs.org/ | Web client toolchain (dev container) |
 | uv | 0.13.4 | MIT OR Apache-2.0 | https://github.com/astral-sh/uv | Python dependency management |
+| rclone | 1.76.1 | MIT | https://github.com/rclone/rclone | Carries backups to and from their storage (decision 0184); a program of its own, started for one command (runtime). Pinned by checksum where it is installed |
+| SeaweedFS (`chrislusf/seaweedfs` image) | 4.59 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs | Storage server with object lock for the CI job `storage`; pulled there, not distributed |
 | Django | 5.2.18 | BSD-3-Clause | https://www.djangoproject.com/ | Platform web framework (runtime) |
 | psycopg + psycopg-binary | 3.3.6 | LGPL-3.0-only | https://psycopg.org/ | PostgreSQL driver for Django (runtime); the binary wheel bundles libpq (PostgreSQL License) |
 | psycopg-pool (`psycopg[pool]`) | 3.3.4 | LGPL-3.0-only | https://pypi.org/project/psycopg-pool/3.3.4/ | Bounded PostgreSQL connection pool for the web process (runtime) |

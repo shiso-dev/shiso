@@ -32,6 +32,7 @@ ADDED = (
     "api/v1/models/tenancy.project/<int:pk>/actions/",
     "api/v1/models/tenancy.environment/<int:pk>/actions/",
     "api/v1/models/mail_server.mailserver/",  # the Outgoing mail screen (M06-5)
+    "api/v1/models/backup_storage.destination/",  # the places where backups are kept
     "api/v1/models/source.repository/",  # the repositories of a project
     "api/v1/settings/",  # the settings of one section
     "api/v1/models/backup.backup/",  # the backups of an environment

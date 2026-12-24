@@ -14,6 +14,7 @@ from base.runner import prune_activities
 from monitoring import partitions
 
 NO_PRUNE = {
+    "backup_storage_look",
     "monitoring_evaluate",
     "monitoring_send_due",
     "monitoring_heartbeat",

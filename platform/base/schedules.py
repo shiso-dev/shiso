@@ -1,10 +1,10 @@
-"""What base schedules (decision 0170): the prunes of tables the runtime role may fill but must
-not let grow without end. Intervals: idempotency keys hourly (they live 24 hours), sessions and
-server errors and audit events daily."""
+"""What base schedules (decision 0170): a daily look at the backup storage, and the prunes of
+tables the runtime role may fill but must not let grow without end. Intervals: idempotency keys
+hourly (they live 24 hours), sessions and server errors and audit events daily."""
 
 from datetime import timedelta
 
-from base.scheduling import prune
+from base.scheduling import command_job, prune
 
 SCHEDULES = [
     prune(
@@ -35,4 +35,5 @@ SCHEDULES = [
         days="base.audit_retention_days",
         needs=(("audit_auditevent", "DELETE"),),
     ),
+    command_job("backup_storage_look", timedelta(days=1)),  # decision 0235: still unchangeable?
 ]

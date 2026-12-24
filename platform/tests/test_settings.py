@@ -1,4 +1,5 @@
 import pytest
+from cryptography.fernet import Fernet
 
 from base.tests.environment import FAKE_ENV
 
@@ -77,6 +78,8 @@ def test_malformed_mfa_key_fails_at_startup(run_python):
         ("SHISO_VAULT_KEYS", "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI="),
         ("SHISO_IDEMPOTENCY_KEYS", "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="),
         ("SHISO_SECRET_KEY_FALLBACKS", "change-me-old-secret-key"),
+        # not of .env.example: the published key of base/tests/test_backup_recovery_key.py
+        ("SHISO_RECOVERY_KEY", "c2hpc28tZG9jdW1lbnRlZC1leGFtcGxlLWtleS0wMDE="),
     ],
 )
 def test_https_deployment_refuses_env_example_placeholders(run_python, name, placeholder):
@@ -107,3 +110,18 @@ def test_a_malformed_vault_key_fails_at_startup_without_printing_it(run_python):
     assert proc.returncode != 0
     assert "SHISO_VAULT_KEYS must be Fernet keys" in proc.stderr
     assert "not-a-fernet-key" not in proc.stderr
+
+
+@pytest.mark.parametrize("between", ["\n", " ", ";", ""])
+@pytest.mark.parametrize("name", ["SHISO_RECOVERY_KEY", "SHISO_VAULT_KEYS"])
+def test_two_keys_without_a_comma_are_refused_not_read_as_one(run_python, name, between):
+    one, two = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    proc = run_python(LOAD, **{name: f"{one}{between}{two}"})
+    assert proc.returncode != 0 and f"{name} must be Fernet keys" in proc.stderr
+    assert one not in proc.stderr and two not in proc.stderr
+    both = run_python(LOAD, **{name: f"{one}, {two}"})
+    assert both.returncode == 0, both.stderr
+
+
+def test_a_key_in_the_ordinary_base64_letters_still_starts(run_python):
+    assert run_python(LOAD, SHISO_VAULT_KEYS="+/" * 21 + "8=").returncode == 0

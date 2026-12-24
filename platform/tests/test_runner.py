@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -267,19 +268,27 @@ def test_a_key_of_several_lines_is_removed_line_by_line(
     assert "second-line-of-key" not in str(failed.value)
 
 
+def test_the_worker_cuts_each_recovery_key_from_what_a_job_says(monkeypatch):
+    new, old = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    monkeypatch.setenv("SHISO_RECOVERY_KEY", f"{new}, {old}")
+    monkeypatch.delenv("SHISO_RECOVERY_KEY_FILE", raising=False)
+    assert runner("roles").secrets(scheduling.BACKUP) == [new, old]
+
+
 @pytest.mark.parametrize("form", ["variable", "file"])
-def test_inside_the_job_the_recovery_key_is_cut_from_log_lines_and_audit_texts(tmp_path, form):
-    """A key of several lines is often printed one line at a time."""
-    key = "first-line-of-key\n\nsecond-line-of-key\n"
-    (tmp_path / "key").write_text(key, encoding="utf-8")
-    given = {"variable": {"SHISO_RECOVERY_KEY": key},
+def test_inside_the_job_each_recovery_key_is_cut_from_log_lines_and_audit_texts(tmp_path, form):
+    """The list holds a replaced key behind the new one; a text can show either alone."""
+    new, old = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    (tmp_path / "key").write_text(f"{new},\n{old}\n", encoding="utf-8")
+    given = {"variable": {"SHISO_RECOVERY_KEY": f"{new},{old}"},
              "file": {"SHISO_RECOVERY_KEY_FILE": str(tmp_path / "key")}}[form]  # fmt: skip
     loaded_by(
         "import logging\n"
         "from base.audit.redaction import ScrubFilter, scrub_document\n"
-        "line = logging.LogRecord('x', 40, 'x', 1, 'saw %s', ('second-line-of-key',), None)\n"
-        "assert ScrubFilter().filter(line).getMessage() == 'saw ***'\n"
-        f"assert scrub_document(['bad ' + {key.strip()!r}]) == ['bad ***']\n"
+        f"for key in ({new!r}, {old!r}):\n"
+        "    line = logging.LogRecord('x', 40, 'x', 1, 'saw %s', (key,), None)\n"
+        "    assert ScrubFilter().filter(line).getMessage() == 'saw ***'\n"
+        "    assert scrub_document(['bad ' + key]) == ['bad ***']\n"
         "assert scrub_document('a b') == 'a b'\n",
         **given,
     )
@@ -820,7 +829,7 @@ def test_the_jobs_of_a_module_that_is_no_longer_loaded_go_and_those_of_others_st
     settings.SHISO_MODULES = [m for m in settings.SHISO_MODULES if m.name == "base"]
     base = {worker.schedule_id(one.id) for one in scheduling.declared()}
     asyncio.run(worker.reconcile_schedules(client))
-    assert len(base) == 5 and base < everything
+    assert len(base) == 6 and base < everything
     assert set(client.schedules) == base | {"another-queue:shiso-lease-sweep"}
 
 

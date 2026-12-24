@@ -5,6 +5,7 @@ A missing required variable raises ImproperlyConfigured naming the variable, nev
 
 import itertools
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -278,13 +279,20 @@ MFA_FORMS = {"authenticate": "base.accounts.forms.AuthenticateForm"}
 MFA_ADAPTER = "base.accounts.adapters.MFAAdapter"  # encrypts TOTP secrets at rest
 
 
-def _fernet_keys(name: str) -> list[str]:
-    """Comma separated, newest first: during a rotation the old key follows the new one."""
-    keys = [k.strip() for k in _env(name).split(",") if k.strip()]
+def _fernet_keys(name: str, default: str | None = None) -> list[str]:
+    """Comma separated, newest first: during a rotation the old key follows the new one. With a
+    `default` of "" there may be none."""
+    text = _env(name) if default is None else _env(name, default)
+    keys = [k.strip() for k in text.split(",") if k.strip()]
+    if not keys and default == "":
+        return []
     try:
         if not keys:
             raise ValueError(name)
         for key in keys:
+            # Fernet itself skips a line break or space and takes two keys for one
+            if not re.fullmatch(r"[A-Za-z0-9+/_-]{43}=", key):
+                raise ValueError(name)
             Fernet(key)  # fail at startup, not at the first use
     except ValueError:
         raise ImproperlyConfigured(
@@ -307,17 +315,20 @@ SECRET_KEY_FALLBACKS = [
 ]
 # Opens every backup: only the process of a backup job is given it (`base/runner/roles.py`). Read
 # here so that no text the process writes shows it (`base.audit.redaction`).
-SHISO_RECOVERY_KEY = _env("SHISO_RECOVERY_KEY", "")
+# A replaced key stays behind the new one while a backup made with it is kept.
+SHISO_RECOVERY_KEYS = _fernet_keys("SHISO_RECOVERY_KEY", "")
 _PURPOSE_KEYS = {purpose.upper(): set(keys) for purpose, keys in SHISO_KEYS.items()}
+_PURPOSE_KEYS["RECOVERY"] = set(SHISO_RECOVERY_KEYS)
 for _a, _b in itertools.combinations(_PURPOSE_KEYS, 2):
     if _PURPOSE_KEYS[_a] & _PURPOSE_KEYS[_b]:
         raise ImproperlyConfigured(f"The {_a} and {_b} keys must not share a key")
 
-# The .env.example Fernet keys (all zeros, 2s and 3s).
+# The .env.example Fernet keys (all zeros, 2s and 3s), and the published one of the tests.
 _PLACEHOLDER_FERNET_KEYS = {
     "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
     "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=",
     "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+    "c2hpc28tZG9jdW1lbnRlZC1leGFtcGxlLWtleS0wMDE=",
 }
 # Anything but a local debug run is a real deployment: refuse the .env.example placeholders there.
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
@@ -341,6 +352,7 @@ if _REAL_INSTALL:
         *(("SHISO_MFA_ENCRYPTION_KEY", k) for k in SHISO_KEYS["mfa"]),
         *(("SHISO_VAULT_KEYS", k) for k in SHISO_KEYS["vault"]),
         *(("SHISO_IDEMPOTENCY_KEYS", k) for k in SHISO_KEYS["idempotency"]),
+        *(("SHISO_RECOVERY_KEY", k) for k in SHISO_RECOVERY_KEYS),
         *(("SHISO_SECRET_KEY_FALLBACKS", k) for k in SECRET_KEY_FALLBACKS),
     ):
         if _value.startswith("change-me") or _value in _PLACEHOLDER_FERNET_KEYS:

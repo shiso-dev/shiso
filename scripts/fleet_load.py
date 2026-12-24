@@ -737,6 +737,7 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
 
     from base.accounts import models as accounts
     from base.audit.models import ServerError
+    from base.backup_storage.models import Destination, RecoveryKey
     from base.mail_server.models import MailServer
     from base.tenancy.models import Environment, Team
     from base.tracking import track
@@ -797,6 +798,11 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
             project=project, address=f"https://{host}/{path}", host=host, path=path
         )
         track(repository, admin)
+    for client_id in sorted({project.client_id for project in projects}):
+        Destination.objects.create(
+            name=f"Load test {client_id}", kind="local", client_id=client_id, folder="/srv/backups"
+        )
+    RecoveryKey.objects.create(fingerprint=secrets.token_hex(8), position=0)
     MailServer.objects.create(
         name="Load test",
         host="mail.load.invalid",

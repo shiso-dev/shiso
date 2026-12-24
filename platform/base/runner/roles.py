@@ -25,7 +25,8 @@ def _held(role: str) -> dict[str, str]:
 
 
 def secrets(role: str) -> list[str]:
-    """The values themselves, from the variable and from the file."""
+    """The values themselves, from the variable and from the file. The recovery key is a list
+    (settings.py): each key of it counts, because a text can show one alone."""
     found = []
     for name, value in _held(role).items():
         if name.endswith("_FILE"):
@@ -33,8 +34,8 @@ def secrets(role: str) -> list[str]:
                 value = Path(value.strip()).read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue  # as if it were not set
-        if value.strip():
-            found.append(value.strip())
+        parts = value.split(",") if role == scheduling.BACKUP else [value]
+        found += [part.strip() for part in parts if part.strip()]
     return found
 
 

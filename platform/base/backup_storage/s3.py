@@ -1,0 +1,259 @@
+"""S3 storage: what its record means for rclone, and the few signed requests that rclone has no
+command for: the lock of a bucket, the version and date of one object, and deleting one version."""
+
+import datetime as dt
+import hashlib
+import hmac
+import re
+import ssl
+from collections.abc import Mapping
+from dataclasses import dataclass
+from http.client import HTTPException, HTTPSConnection
+from typing import Any
+from urllib.parse import quote
+
+from base.backup_storage.connection import StorageError, read_endpoint
+from base.backup_storage.kinds import Kind, register
+from base.backup_storage.models import Destination
+from base.backup_storage.rclone import TOOK_TOO_LONG, UNREACHABLE, Remote, Storage, sentence
+
+REGION = "us-east-1"  # what a storage without regions expects in a signature
+BODY_LIMIT = 64 * 1024
+BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", re.ASCII)
+PLAIN = re.compile(r"[\x21-\x7e]+")  # a header and an environment variable can hold it
+
+NO_LOCK = "The bucket has no lock."
+NO_VERSIONS = "The bucket does not keep versions."
+NO_DEFAULT = "The bucket has a lock, but no time that counts for every file."
+GOVERNANCE = "The lock can be bypassed (governance mode)."
+NOT_ALLOWED = "The login may not read the lock of the bucket."
+NOT_LOCKED = "The storage did not lock the test file as the bucket says."
+DELETED = "The storage let SHISO delete a locked file."
+
+
+def remote(destination: Destination, secret: str) -> Remote:
+    folder, place = destination.folder.strip("/"), read_endpoint(destination.endpoint)
+    return Remote(
+        place=place,
+        root=f"{destination.bucket}/{folder}" if folder else destination.bucket,
+        options={
+            "type": "s3",
+            "provider": "Other",
+            "env_auth": "false",
+            "endpoint": f"https://{place}",  # as it was read: the forwarder compares the name
+            "region": destination.region or REGION,
+            "force_path_style": "true",  # so there is exactly one host
+            "no_check_bucket": "true",  # never make one
+        },
+        secrets={"access_key_id": destination.access_key_id, "secret_access_key": secret},
+    )
+
+
+def clean(values: dict[str, Any]) -> dict[str, str]:
+    wrong = {}
+    try:
+        read_endpoint(values["endpoint"])
+    except StorageError as error:
+        wrong["endpoint"] = str(error)
+    if not BUCKET.fullmatch(values["bucket"]):
+        wrong["bucket"] = "A bucket's name has 3 to 63 small letters, digits, dots and dashes."
+    folder = values["folder"].strip("/")
+    if not folder.isprintable() or (folder and {"", ".", ".."} & set(folder.split("/"))):
+        wrong["folder"] = "Use a folder inside the bucket, such as backups/odoo."
+    if values["region"] and not PLAIN.fullmatch(values["region"]):
+        wrong["region"] = "Use the region's short name, such as eu-central-1."
+    if not PLAIN.fullmatch(values["access_key_id"]):
+        wrong["access_key_id"] = "Enter the access key ID as the storage shows it."
+    return wrong
+
+
+# signed requests ---------------------------------------------------------------------------------
+
+
+def _hmac(key: bytes, text: str) -> bytes:
+    return hmac.new(key, text.encode(), hashlib.sha256).digest()
+
+
+def signed(
+    method: str,
+    host: str,
+    path: str,
+    query: Mapping[str, str],
+    headers: Mapping[str, str],
+    *,
+    region: str,
+    login: tuple[str, str],
+    now: dt.datetime,
+) -> tuple[str, dict[str, str]]:
+    """The query as it is sent and every header, signed (AWS Signature Version 4, no body)."""
+    stamp, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+    empty = hashlib.sha256(b"").hexdigest()
+    every = {**headers, "host": host, "x-amz-content-sha256": empty, "x-amz-date": stamp}
+    names = ";".join(sorted(every))
+    asked = "&".join(f"{quote(k, safe='')}={quote(v, safe='')}" for k, v in sorted(query.items()))
+    lines = "".join(f"{name}:{every[name]}\n" for name in sorted(every))
+    request = "\n".join([method, path, asked, lines, names, empty])
+    scope = f"{day}/{region}/s3/aws4_request"
+    text = f"AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{hashlib.sha256(request.encode()).hexdigest()}"
+    key = f"AWS4{login[1]}".encode()
+    for part in (day, region, "s3", "aws4_request"):
+        key = _hmac(key, part)
+    signature = _hmac(key, text).hex()
+    who = f"Credential={login[0]}/{scope}"
+    every["authorization"] = f"AWS4-HMAC-SHA256 {who},SignedHeaders={names},Signature={signature}"
+    return asked, every
+
+
+@dataclass(frozen=True)
+class Answer:
+    status: int
+    headers: Mapping[str, str]
+    text: str
+
+    def value(self, tag: str) -> str:
+        """The first `<tag>` of the answer. Read as text: a parser could be made to do more."""
+        found = re.search(rf"<{tag}>\s*([A-Za-z0-9]{{1,60}})\s*</{tag}>", self.text)
+        return found[1] if found else ""
+
+
+def _ask(
+    storage: Storage, method: str, key: str, query: Mapping[str, str], **headers: str
+) -> Answer:
+    options, secrets, place = storage.remote.options, storage.remote.secrets, storage.remote.place
+    bucket = storage.remote.root.partition("/")[0]
+    path = "/" + quote(f"{bucket}/{key}" if key else bucket)
+    asked, every = signed(
+        method, str(place), path, query, {k.replace("_", "-"): v for k, v in headers.items()},
+        region=options["region"],
+        login=(secrets["access_key_id"], secrets["secret_access_key"]),
+        now=dt.datetime.now(dt.UTC),
+    )  # fmt: skip
+    context = ssl.create_default_context()
+    link = HTTPSConnection("127.0.0.1", storage.port, timeout=storage.left(), context=context)
+    link.set_tunnel(place.host, place.port)
+    try:
+        link.request(method, f"{path}?{asked}" if asked else path, headers=every)
+        found = link.getresponse()
+        text = found.read(BODY_LIMIT).decode(errors="replace")
+    except TimeoutError:
+        raise StorageError(TOOK_TOO_LONG) from None
+    except (OSError, HTTPException):
+        storage.left()  # cut at the end of the whole time: say that
+        raise StorageError(UNREACHABLE) from None
+    finally:
+        link.close()
+    return Answer(found.status, {k.lower(): v for k, v in found.getheaders()}, text)
+
+
+def _failed(storage: Storage, answer: Answer) -> StorageError:
+    secrets = tuple(storage.remote.secrets.values())
+    return StorageError(sentence(answer.value("Code") or f"HTTP {answer.status}", secrets))
+
+
+@dataclass(frozen=True)
+class Lock:
+    mode: str  # GOVERNANCE, COMPLIANCE, or empty without a rule for every file
+    days: int
+
+
+def bucket_lock(storage: Storage) -> Lock | None:
+    answer = _ask(storage, "GET", "", {"object-lock": ""})
+    if answer.status == 404 and answer.value("Code") != "NoSuchBucket":
+        return None
+    if answer.status != 200:
+        raise _failed(storage, answer)
+    if answer.value("ObjectLockEnabled") != "Enabled":
+        return None
+    days, years = (answer.value(tag) for tag in ("Days", "Years"))
+    long = int(days) if days.isdecimal() else int(years) * 365 if years.isdecimal() else 0
+    return Lock(answer.value("Mode"), long)
+
+
+@dataclass(frozen=True)
+class Version:
+    id: str
+    mode: str
+    until: dt.datetime | None  # when the lock of this version ends
+
+
+def version_of(storage: Storage, name: str, version: str = "") -> Version | None:
+    """What the storage says about one object, or about one version of it."""
+    query = {"versionId": version} if version else {}
+    answer = _ask(storage, "HEAD", storage.remote_key(name), query)
+    if answer.status == 404:
+        return None
+    if answer.status != 200:
+        raise _failed(storage, answer)
+    try:
+        until = dt.datetime.fromisoformat(
+            answer.headers.get("x-amz-object-lock-retain-until-date", "")
+        )
+        until = until if until.tzinfo else until.replace(tzinfo=dt.UTC)
+    except ValueError:
+        until = None
+    found = answer.headers.get("x-amz-version-id", "")
+    mode = answer.headers.get("x-amz-object-lock-mode", "")
+    return Version("" if found == "null" else found, mode, until)
+
+
+def delete_version(storage: Storage, name: str, version: str, *, bypass: bool = False) -> int:
+    """The status of the storage's answer. `bypass` asks to pass over a lock that can be lifted."""
+    more = {"x_amz_bypass_governance_retention": "true"} if bypass else {}
+    key = storage.remote_key(name)
+    return _ask(storage, "DELETE", key, {"versionId": version}, **more).status
+
+
+# protection --------------------------------------------------------------------------------------
+
+
+def look(storage: Storage) -> str:
+    """What is missing for "Unchangeable" as the bucket describes itself; empty: nothing."""
+    from base.backup_storage.services import needed_lock_days
+
+    try:
+        lock = bucket_lock(storage)
+    except StorageError as error:
+        if str(error) == sentence("AccessDenied"):
+            return NOT_ALLOWED
+        if str(error) == sentence("NoSuchBucket"):  # an answer, not silence
+            return str(error)
+        raise
+    if lock is None:
+        return NO_LOCK
+    if not storage.keeps_versions():
+        return NO_VERSIONS
+    if not lock.mode:
+        return NO_DEFAULT
+    if lock.mode != "COMPLIANCE":
+        return GOVERNANCE
+    needed = needed_lock_days()
+    if lock.days < needed:
+        return f"The lock lasts {lock.days} days and must last at least {needed}."
+    return ""
+
+
+def prove(storage: Storage, name: str) -> tuple[str, str]:
+    """The same, and tried out: the test file must be locked, and must stay when SHISO deletes its
+    version, plainly and with the request to pass over the lock."""
+    missing = look(storage)
+    file = version_of(storage, name)
+    if file is None or not file.id:
+        return missing or NO_VERSIONS, ""
+    answers = [delete_version(storage, name, file.id, bypass=bypass) for bypass in (False, True)]
+    still = version_of(storage, name, file.id)
+    until = f"{file.until:%Y-%m-%d}" if still and file.until else ""
+    if missing:
+        return missing, until
+    if still is None or answers != [403, 403]:
+        return DELETED, until
+    return "" if _locked_long_enough(file) else NOT_LOCKED, until
+
+
+def _locked_long_enough(file: Version) -> bool:
+    from base.backup_storage.services import needed_lock_days
+
+    least = dt.datetime.now(dt.UTC) + dt.timedelta(days=needed_lock_days() - 1)
+    return file.mode == "COMPLIANCE" and file.until is not None and file.until >= least
+
+
+register(Kind(key="s3", label="S3 storage", remote=remote, clean=clean, look=look, prove=prove))

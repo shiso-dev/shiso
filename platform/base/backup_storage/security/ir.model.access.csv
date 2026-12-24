@@ -1,0 +1,3 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_destination_everyone,Backup destinations: everyone signed in reads the names of theirs,base.model_backup_storage_destination,,,1,0,0,0
+access_destination_administrator,Backup destinations: administrators write,base.model_backup_storage_destination,administrator,,1,1,1,1

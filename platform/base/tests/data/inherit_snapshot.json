@@ -78,6 +78,21 @@
    "fields",
    "lines"
   ],
+  "destination.archived": [],
+  "destination.created": "<time>",
+  "destination.deleted": [],
+  "destination.protection_changed": [
+   "protection",
+   "reason"
+  ],
+  "destination.tested": [
+   "ok"
+  ],
+  "destination.unarchived": [],
+  "destination.updated": [
+   "fields",
+   "lines"
+  ],
   "discovery.proposal_accepted": [
    "changes",
    "kind",
@@ -388,6 +403,9 @@
   "project.deleted": [],
   "project.updated": [
    "fields"
+  ],
+  "recoverykey.confirmed": [
+   "fingerprint"
   ],
   "repository.created": "<time>",
   "repository.deleted": [],

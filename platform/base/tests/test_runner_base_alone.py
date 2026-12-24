@@ -45,7 +45,10 @@ pytestmark = [
     ),
 ]
 FAILED = "retention.prune_failed"
+COMMAND_FAILED = "schedule.command_failed"  # of a job that is no prune
+LOOK = "backup_storage_look"
 JOBS = {
+    LOOK,
     "prune_idempotency_keys",
     "prune_sessions",
     "prune_expired_rows",
@@ -59,10 +62,10 @@ def switches(settings):
     settings.SHISO_PRUNE_SCHEDULES = True
 
 
-def test_base_brings_five_jobs_and_what_both_workers_need_to_run_them():
+def test_base_brings_six_jobs_and_what_both_workers_need_to_run_them():
     worker, prune_worker = runner("worker"), runner("prune_worker")
     made = [worker.build_schedule(one).action for one in scheduling.declared()]
-    assert {action.args[0] for action in made} == JOBS and len(made) == 5
+    assert {action.args[0] for action in made} == JOBS and len(made) == 6
     for one in (worker, prune_worker):
         assert [w.__name__ for w in one.WORKFLOWS] == ["PruneWorkflow"]
     activities = runner("prune_activities")
@@ -75,11 +78,12 @@ def test_a_job_that_fails_is_recorded_under_a_type_base_brings(spawned: Spawned,
     for command in sorted(JOBS):
         with pytest.raises(Exception, match="boom"):
             runner("prune_activities").run_prune(command, True)
-    assert AuditEvent.objects.filter(action=FAILED, detail__reason__icontains="boom").count() == 5
-    kind = AuditEventType.objects.get(action=FAILED)
-    assert (
-        ExternalId.objects.get(model="audit.AuditEventType", res_id=str(kind.pk)).module == "base"
-    )
+    for action, jobs in ((FAILED, JOBS - {LOOK}), (COMMAND_FAILED, {LOOK})):
+        found = AuditEvent.objects.filter(action=action, detail__reason__icontains="boom")
+        assert {event.detail["command"] for event in found} == jobs and len(found) == len(jobs)
+        kind = AuditEventType.objects.get(action=action)
+        ours = ExternalId.objects.get(model="audit.AuditEventType", res_id=str(kind.pk))
+        assert ours.module == "base"
 
 
 def test_the_web_and_the_live_process_load_no_temporal_and_no_modules_work():
@@ -142,8 +146,8 @@ def workers() -> Iterator[dict[str, str]]:
         capture_output=True, text=True,
     )  # fmt: skip
     assert roles.returncode == 0, roles.stderr
-    env = {k: v for k, v in dispatcher_env(SHISO_PRUNE_SCHEDULES="1").items()
-           if not k.startswith("SHISO_MIGRATE_")}  # fmt: skip
+    on = dispatcher_env(SHISO_PRUNE_SCHEDULES="1", SHISO_COMMAND_SCHEDULES="1")
+    env = {k: v for k, v in on.items() if not k.startswith("SHISO_MIGRATE_")}
     started = [
         subprocess.Popen([sys.executable, "manage.py", command], cwd=PLATFORM_DIR, env=env | more)
         for command, more in (
@@ -164,7 +168,7 @@ def workers() -> Iterator[dict[str, str]]:
 
 
 @pytest.mark.integration
-def test_a_run_from_before_the_upgrade_and_each_of_the_five_jobs_end_well(workers):
+def test_a_run_from_before_the_upgrade_and_each_of_the_six_jobs_end_well(workers):
     queues = runner("queues")
     # started as the schedules did before the move: by name, with the two plain arguments
     old = run_async(
@@ -188,7 +192,7 @@ def test_a_run_from_before_the_upgrade_and_each_of_the_five_jobs_end_well(worker
 
         wait_for(trigger, f"the schedule of {job.id}")
         wait_for(lambda job=job: runs.last_success(job.id), f"a good run of {job.id}")
-    assert not AuditEvent.objects.filter(action=FAILED).exists()
+    assert not AuditEvent.objects.filter(action__in=[FAILED, COMMAND_FAILED]).exists()
 
     async def ours() -> set[str]:
         found = await temporal().list_schedules()

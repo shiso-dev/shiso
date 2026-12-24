@@ -418,6 +418,52 @@ jobs:
         run: for try in 1 2 3; do docker pull -q python:3.12.15-slim-bookworm && break; sleep 30; done
       - run: bash scripts/acceptance/git_service.sh
 
+  # Backup destinations with the real rclone and a storage server that knows versions and locks. No
+  # database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
+  storage:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RCLONE_VERSION: "1.76.1"
+      RCLONE_SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
+      IMAGE: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Export .env.example (fake values) to the job environment
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+      - name: Install rclone
+        run: |
+          name="rclone-v${RCLONE_VERSION}-linux-amd64"
+          curl -fsSL -o "$RUNNER_TEMP/rclone.zip" "https://github.com/rclone/rclone/releases/download/v${RCLONE_VERSION}/$name.zip"
+          echo "$RCLONE_SHA256  $RUNNER_TEMP/rclone.zip" | sha256sum -c -
+          unzip -q -j "$RUNNER_TEMP/rclone.zip" "$name/rclone" -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Start the storage server and make a bucket of each sort
+        run: |
+          key=$(openssl rand -hex 10) secret=$(openssl rand -hex 20)
+          printf '{"identities":[{"name":"test","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$key" "$secret" > "$RUNNER_TEMP/s3.json"
+          for try in 1 2 3; do docker pull -q "$IMAGE" && break; sleep 30; done
+          docker run -d --name storage -p 127.0.0.1:8333:8333 -v "$RUNNER_TEMP/s3.json:/etc/s3.json:ro" "$IMAGE" server -dir=/data -s3 -s3.config=/etc/s3.json
+          export AWS_ACCESS_KEY_ID=$key AWS_SECRET_ACCESS_KEY=$secret AWS_DEFAULT_REGION=us-east-1
+          s3() { aws --endpoint-url http://127.0.0.1:8333 s3api "$@"; }
+          for i in $(seq 60); do s3 list-buckets >/dev/null 2>&1 && break; sleep 1; done
+          s3 create-bucket --bucket plain || { docker logs storage; exit 1; }
+          for mode in GOVERNANCE COMPLIANCE; do
+            s3 create-bucket --bucket "${mode,,}" --object-lock-enabled-for-bucket
+            s3 put-object-lock-configuration --bucket "${mode,,}" --object-lock-configuration \
+              "{\"ObjectLockEnabled\":\"Enabled\",\"Rule\":{\"DefaultRetention\":{\"Mode\":\"$mode\",\"Days\":125}}}"
+          done
+          { echo "SHISO_TEST_STORAGE_ADDRESS=127.0.0.1:8333"; echo "SHISO_TEST_STORAGE_LOGIN=$key:$secret"; echo "SHISO_NEEDS_STORAGE=1"; } >> "$GITHUB_ENV"
+      - run: uv sync --locked
+      - run: uv run python -m pytest -q platform/base/tests/test_backup_real_storage.py
+
   # Service control on real hosts. First the installed root helper under its own systemd restrictions, on
   # Debian and Ubuntu with systemd as PID 1 (the same for every Odoo, so in one leg only). Then a whole
   # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
@@ -684,7 +730,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, service-control, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, service-control, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

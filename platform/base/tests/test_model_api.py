@@ -213,6 +213,7 @@ def test_the_a01_sweep_reaches_declared_and_undeclared_action_routes(users, worl
                     "delivery",
                     "mail_server",
                     "notification",
+                    "backup_destination",
                     "user",
                     "grant",
                     "role",
