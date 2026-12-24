@@ -117,10 +117,11 @@ def test_the_screens_are_absent_for_everyone_but_administrators(page, live_serve
     # the alert setup is in Settings, on tabs of its own
     for name in ("Alert rules", "Alert channels", "Alert recipients", "Maintenance windows"):
         expect(settings_tab.filter(has_text=name)).to_have_count(1)
-    # Incidents is a dropdown with the lists a person reads
-    page.get_by_role("button", name="Incidents").click()
-    expect(page.get_by_role("menuitem")).to_have_text(["Incidents", "Delivery log"])
-    page.keyboard.press("Escape")
+    # the Monitoring app has the lists a person reads in its header
+    page.goto(f"{live_server.url}/incidents")
+    settled(page)
+    menu = page.get_by_role("navigation", name="Main menu")
+    expect(menu.get_by_role("link")).to_have_text(["Incidents", "Delivery log"])
     page.goto(f"{live_server.url}/mail-servers")  # a Settings page, so the Settings tabs show
     expect(settings_tab.filter(has_text="Outgoing mail")).to_have_count(1)
     page.goto("about:blank")  # a late answer to this page would sign the administrator back in

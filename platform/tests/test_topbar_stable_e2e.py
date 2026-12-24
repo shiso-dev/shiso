@@ -1,4 +1,5 @@
-"""The top bar does not move: every element keeps its x and width on every screen."""
+"""The top bar does not move: the right side keeps its x and width on every screen, and the
+whole bar does inside one app."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -32,17 +33,25 @@ def page() -> Iterator[Page]:
             connections.close_all()
 
 
-# The logo, the entries inside the menu, then everything else directly in the bar.
+# The switcher and the logo, then the right side; apart from them, the app's name and menus.
 MEASURE = """() => {
-  const bar = document.querySelector('header');
   const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.width]; };
-  const out = {};
-  [...bar.children].forEach((el, i) => {
-    out['bar-' + i] = box(el);
-    if (el.tagName === 'NAV')
-      [...el.children].forEach((entry, j) => out['entry-' + j] = box(entry));
+  const nav = document.querySelector('header nav');
+  const fixed = {}, own = {};
+  let after = false;
+  [...document.querySelector('header').children].forEach((el, i) => {
+    if (el === nav) {
+      after = true;
+      [...el.children].forEach((entry, j) => own['entry-' + j] = box(entry));
+    } else if (i < 2) fixed['left-' + i] = box(el);
+    else if (after && el.getBoundingClientRect().width) fixed['right-' + el.tagName + i] = box(el);
+    else if (!after) own['app-name'] = box(el);
   });
-  return out;
+  // the right side is named from the end, which does not depend on the app name
+  const out = {};
+  Object.keys(fixed).forEach((k, i, all) =>
+    out[i < 2 ? k : 'right-' + (all.length - i)] = fixed[k]);
+  return { fixed: out, own };
 }"""
 
 
@@ -50,41 +59,32 @@ def test_top_bar_elements_keep_their_x_and_width_on_every_screen(page, live_serv
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.set_viewport_size({"width": 1280, "height": 900})
     apps = page.context.request.get(live_server.url + "/api/v1/navigation?version=2").json()["apps"]
-    reached: list[tuple[str, str | int]] = [(f"/environments/{ui_world['prod'].pk}", "record")]
+    reached = [("record", f"/environments/{ui_world['prod'].pk}")]
     for app in apps:
-        if app["key"] in ("more", "account", "base.menu_settings"):
+        if app["key"] in ("account", "base.menu_settings"):
             continue
-        for item in app["items"]:
-            reached.append((app["label"] + "|" + item["label"], len(app["items"])))
-    measured: dict[str, dict[str, Any]] = {}
+        reached += [(app["key"], item["route"]) for item in app["items"]]
+    measured: dict[str, tuple[str, dict[str, Any]]] = {}
     scrolls = set()
-    for target, kind in reached:
-        if kind == "record":
-            page.goto(live_server.url + target)
-        else:
-            app_label, item_label = target.split("|")
-            page.goto(live_server.url + "/")
-            settled(page)
-            nav = page.get_by_role("navigation", name="Main menu")
-            if kind == 1:
-                nav.get_by_role("link", name=item_label).click()
-            else:
-                nav.get_by_role("button", name=app_label).click()
-                page.get_by_role("menuitem", name=item_label).click()
+    for key, route in reached:
+        page.goto(live_server.url + route)
         settled(page)
         scroll = page.evaluate("document.documentElement.scrollHeight > innerHeight")
         scrolls.add(scroll)
-        measured[f"{page.url} (scrolls={scroll})"] = page.evaluate(MEASURE)
+        app = "base.menu_fleet" if key == "record" else key
+        measured[f"{page.url} (scrolls={scroll})"] = (app, page.evaluate(MEASURE))
     assert scrolls == {True, False}, "needs one scrolling and one short page"
-    first_url, first = next(iter(measured.items()))
-    assert len(first) > 6
+    assert all(len(boxes["fixed"]) > 5 for _, boxes in measured.values())
+    first: dict[str, tuple[str, dict[str, Any]]] = {}
     moved = []
-    for url, boxes in measured.items():
-        assert boxes.keys() == first.keys(), (url, boxes.keys())
-        for key, (x, width) in boxes.items():
-            if abs(x - first[key][0]) > 0.5 or abs(width - first[key][1]) > 0.5:
-                moved.append(
-                    f"{key}: {first_url} x={first[key][0]:.1f} w={first[key][1]:.1f}"
-                    f" -> {url} x={x:.1f} w={width:.1f}"
-                )
+    for url, (app, boxes) in measured.items():
+        for part, scope in (("fixed", ""), ("own", app)):
+            seen_url, seen = first.setdefault(part + scope, (url, boxes[part]))
+            assert boxes[part].keys() == seen.keys(), (url, boxes[part].keys())
+            for name, (x, width) in boxes[part].items():
+                if abs(x - seen[name][0]) > 0.5 or abs(width - seen[name][1]) > 0.5:
+                    moved.append(
+                        f"{name}: {seen_url} x={seen[name][0]:.1f} w={seen[name][1]:.1f}"
+                        f" -> {url} x={x:.1f} w={width:.1f}"
+                    )
     assert moved == [], "\n" + "\n".join(moved)

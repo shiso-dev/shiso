@@ -94,7 +94,7 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         skip = (
             "/modules", "/configuration", "/incidents", "/secrets", "/audit-log", "/alert-rules",
             "/delivery-log", "/channels", "/alert-recipients", "/maintenance-windows",
-            "/mail-servers",
+            "/mail-servers", "/clients",
         )  # fmt: skip
         answers["menu"] = _offered(answers["menu"], skip=skip)
         old[person]["menu"] = _offered(old[person]["menu"])

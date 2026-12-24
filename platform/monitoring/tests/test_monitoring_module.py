@@ -111,7 +111,7 @@ def test_the_migration_names_every_view_logs_default_the_module_ships():
 def test_the_monitoring_menu_holds_incidents_and_is_hidden_from_a_person_who_may_not_open_it():
     """M06-0 declared the empty menu; M06-3 (h) gives it its first item."""
     group = next(g for g in xml_views.load().groups if g.key == "monitoring.menu_monitoring")
-    assert group.label == "Incidents"
+    assert group.label == "Monitoring"
     # the lists a person reads; the ones that set alerts up are in Settings
     assert [i.label for i in group.items] == ["Incidents", "Delivery log"]
     request = Request(APIRequestFactory().get("/"))
