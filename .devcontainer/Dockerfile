@@ -51,6 +51,10 @@ RUN PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000 \
 RUN useradd --create-home --uid 1000 --shell /bin/bash "$USERNAME" \
  && install -d -o "$USERNAME" -g "$USERNAME" /workspaces/shiso/web/node_modules
 
+# A name for each user id that the Git service gives a repository (platform/source/git_service/rules.py):
+# ssh works for no user without one. No password, no home, no shell.
+RUN seq 20001 65533 | awk '{ print "git" $1 ":x:" $1 ":" $1 "::/nonexistent:/usr/sbin/nologin" }' >> /etc/passwd
+
 ENV PATH="/usr/local/go/bin:/home/${USERNAME}/go/bin:${PATH}" \
     GOPATH="/home/${USERNAME}/go" \
     UV_LINK_MODE=copy

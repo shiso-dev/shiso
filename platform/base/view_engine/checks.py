@@ -267,6 +267,8 @@ def _button_errors(node: Button, tree: _Tree) -> list[str]:
         hasattr(tree.view, method) or any(a.key == node.action for a in generic_actions)
     ):
         errors.append(f"Unknown verb: {node.action}")
+    if unknown := set(filter(None, node.confirm_fields.split(","))) - tree.declared:
+        errors.append(f"Unknown confirm fields: {', '.join(sorted(unknown))}")
     if node.action not in tree.actions and node.groups:
         errors.append(f"Button {node.key} must use object actions only.")
     return errors

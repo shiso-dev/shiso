@@ -389,6 +389,17 @@
   "project.updated": [
    "fields"
   ],
+  "repository.created": "<time>",
+  "repository.deleted": [],
+  "repository.host_confirmed": [
+   "before",
+   "fingerprint"
+  ],
+  "repository.key_replaced": [],
+  "repository.updated": [
+   "fields",
+   "lines"
+  ],
   "rescan.host_failed": [
    "reason"
   ],

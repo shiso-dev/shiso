@@ -56,7 +56,22 @@ class OperationSerializer(ActionSerializer[Operation]):
     def get_title(self, obj: Operation) -> str:
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
         action = ACTIONS.get(obj.action_type)
-        return action.heading(names) if action else "Operation"
+        subject = self.subjects.get(obj.pk, "")
+        return action.heading(names, subject=subject) if action else "Operation"
+
+    @cached_property
+    def subjects(self) -> dict[Any, str]:
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        by_type: dict[str, list[Operation]] = {}
+        for obj in objects:
+            by_type.setdefault(obj.action_type, []).append(obj)
+        return {
+            pk: name
+            for key, operations in by_type.items()
+            if (action := ACTIONS.get(key)) and action.subjects
+            for pk, name in action.subjects(operations, self.authority).items()
+        }
 
     def get_summary(self, obj: Operation) -> str:
         return f"{self.get_title(obj)}."

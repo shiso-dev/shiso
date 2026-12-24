@@ -744,7 +744,8 @@
       "core.service.start": "Start service",
       "core.service.stop": "Stop service",
       "host.discover": "Host scan",
-      "noop.echo": "Echo test"
+      "noop.echo": "Echo test",
+      "source.repository.verify": "Verify repository"
      }
     },
     {

@@ -128,6 +128,7 @@ EMPTY = {
     "auth_group": "Django's groups: SHISO gives roles",
     "auth_group_permissions": "Django's groups: SHISO gives roles",
     "configuration_settingvalue": "no setting of SHISO has a value of its own for a record yet",
+    "discovery_placename": "every Odoo of the load data runs on the server of its PostgreSQL",
     "mail_attachment": "its file is on the disk of the server, which a database seed cannot fill",
 }
 
@@ -745,6 +746,7 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from mail.models import PersonSettings
     from monitoring import models as monitoring
     from server_config.models import LastNumber
+    from source.models import Repository
 
     now, admin = timezone.now(), people[0]
     soon, client = now + timedelta(days=1), projects[0].client
@@ -789,6 +791,12 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         monitoring.AlertMute.objects.create(user=user, project=projects[-1])
     accounts.PersonCapability.objects.create(user=people[2], capability="add_servers", level="all")
     Team.objects.create(name="Operations")
+    for project in projects:
+        host, path = "git.load.invalid", f"addons/{project.pk}"
+        repository = Repository.objects.create(
+            project=project, address=f"https://{host}/{path}", host=host, path=path
+        )
+        track(repository, admin)
     MailServer.objects.create(
         name="Load test",
         host="mail.load.invalid",

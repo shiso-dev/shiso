@@ -12,6 +12,7 @@ In code, a model is named after its app: `agents.host`, `operations.operation`.
 ## Depends on
 
 - `base`
+- `mail`
 
 ## Settings
 

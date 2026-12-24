@@ -1,34 +1,33 @@
 import { usePageLocation } from "../../lib/use-page-location";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { readJSON } from "../../api/client";
-import type { ListPage, Look } from "../../lib/view-types";
+import { Link, useNavigate } from "@tanstack/react-router";
+import type { Look, RecordData } from "../../lib/view-types";
+import { ListView } from "./ListView";
+import { EmptyState } from "./EmptyState";
+import { Button } from "../ui/Button";
+import { addressOf, breadcrumbTrail } from "../../lib/navigation";
+import { recordName } from "../../lib/record-name";
+import { useOpenCreate } from "../../lib/use-open-create";
+import { relatedQuery } from "../../lib/view-data";
 import { fields, Status, text, Time, type FieldProps } from "./Fields";
 import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
-import { breadcrumbTrail } from "../../lib/navigation";
 
-const LATEST = 5;
+const nothing = () => {};
 
 /** A related tab of a record (decision 0128): the latest rows of another model's list that belong
  * to it, from that list's own endpoint and filter, so the person sees what the list shows them and
- * no more. A row reads as the model's card says, and "View all" opens the list filtered. */
+ * no more. A row reads as the model's card says, or `table` draws the list's own columns, and
+ * "View all" opens the list filtered. */
 function RelatedRecords({ node, record }: FieldProps) {
   const location = usePageLocation();
-  const { endpoint, label, card } = node.related!;
+  const navigate = useNavigate();
+  const openCreate = useOpenCreate();
+  const { label, card, list, create } = node.related!;
   const parameters = { [node.target_filter!]: text(record.id) };
-  const query = new URLSearchParams({
-    ...parameters,
-    ...(node.ordering ? { ordering: node.ordering } : {}),
-    page_size: String(LATEST),
-  }).toString();
-  const related = useQuery({
-    queryKey: ["related-records", endpoint, query],
-    queryFn: () => readJSON<ListPage>(`${endpoint}?${query}`),
-    retry: false,
-  });
+  const related = useQuery(relatedQuery(node, record.id));
   if (related.isPending) return null;
   const name = label.toLowerCase();
   // The last data stays on show through a failed refresh; with none, a lost connection waits
@@ -42,9 +41,48 @@ function RelatedRecords({ node, record }: FieldProps) {
       </ErrorNotice>
     );
   const rows = related.data.results;
+  const open = (row: RecordData) => {
+    const href = `${node.route}/${text(row.id)}`;
+    const breadcrumbs = breadcrumbTrail(location.state.breadcrumbs ?? [], {
+      label: recordName(row, card.title),
+      href,
+    });
+    void navigate({
+      ...addressOf(href),
+      state: { navigationKind: "breadcrumb", pointer: false, breadcrumbs },
+    });
+  };
+  const viewAll = (
+    <Link
+      to={node.route!}
+      search={() => parameters}
+      state={{
+        pointer: false,
+        navigationKind: "breadcrumb",
+        breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+          label,
+          href: `${node.route}?${new URLSearchParams(parameters)}`,
+        }),
+      }}
+    >
+      View all
+    </Link>
+  );
   return (
     <>
-      {rows.length === 0 ? (
+      {create && node.help && rows.length === 0 ? (
+        <EmptyState>{node.help}</EmptyState>
+      ) : list ? (
+        <ListView
+          node={list}
+          rows={rows}
+          route={node.route!}
+          ordering=""
+          sort={nothing}
+          open={open}
+          prefetch={nothing}
+        />
+      ) : rows.length === 0 ? (
         <p className={styles.muted}>No {name} yet.</p>
       ) : (
         <ul className={styles.stepList}>
@@ -69,20 +107,26 @@ function RelatedRecords({ node, record }: FieldProps) {
           ))}
         </ul>
       )}
-      <Link
-        to={node.route!}
-        search={() => parameters}
-        state={{
-          pointer: false,
-          navigationKind: "breadcrumb",
-          breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
-            label,
-            href: `${node.route}?${new URLSearchParams(parameters)}`,
-          }),
-        }}
-      >
-        View all
-      </Link>
+      {create ? (
+        <div className={styles.actions}>
+          <Button
+            onPress={() =>
+              openCreate(
+                {
+                  route: node.route!,
+                  parameters: { [node.target_filter!]: "$id" },
+                },
+                record,
+              )
+            }
+          >
+            Add
+          </Button>
+          {viewAll}
+        </div>
+      ) : (
+        viewAll
+      )}
     </>
   );
 }

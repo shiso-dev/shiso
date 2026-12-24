@@ -55,6 +55,8 @@
           <field name="client" string="Client" widget="reference" route="/clients"
                  reference_id="client" display_field="client_name"/>
         </group>
+        <!-- Other modules add their pages here. -->
+        <notebook/>
       </form>
     </field>
   </record>

@@ -9,6 +9,7 @@ import {
   clientModuleQuery,
   listQuery,
   recordQuery,
+  relatedQuery,
   smartButtonSearch,
   viewsQuery,
   workspaceQueries,
@@ -95,6 +96,14 @@ export function createPrefetch(
         !(spec && new URLSearchParams(search).get("view") === "workspace")
       )
         reads.push(smartCounts(client, meta, page.endpoint, id, background));
+      // So is the related list of the tab that opens first, also in a workspace that shows the
+      // record itself: rows that came later would push down what stands below.
+      if (!new URLSearchParams(search).has("child")) {
+        const tab = meta?.form?.children?.find((node) => node.type === "tab");
+        for (const node of tab?.children ?? [])
+          if (node.related)
+            reads.push(client.prefetchQuery(relatedQuery(node, id)));
+      }
       return Promise.all(reads);
     }
     if (search === undefined) return;

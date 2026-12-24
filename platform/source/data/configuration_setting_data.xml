@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. The minimum and maximum
+       only suggest (decision 0173); floor and ceiling are what cannot work at all. -->
+  <data noupdate="0">
+    <record id="configuration_setting_largest_repository_gb" model="configuration.Setting">
+      <field name="key">source.largest_repository_gb</field>
+      <field name="label">Maximum repository size (GB)</field>
+      <field name="help">A repository larger than this is not fetched. Raise it for a project with a very large history.</field>
+      <field name="type">int</field>
+      <field name="default">5</field>
+      <field name="minimum">1</field>
+      <field name="maximum">100</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">10</field>
+      <field name="levels" eval="['project']"/>
+    </record>
+    <record id="configuration_setting_longest_fetch_minutes" model="configuration.Setting">
+      <field name="key">source.longest_fetch_minutes</field>
+      <field name="label">Fetch timeout (minutes)</field>
+      <field name="help">A fetch that takes longer is ended, and the code from before stays.</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">240</field>
+      <field name="ceiling">52560000</field>
+      <field name="section">code</field>
+      <field name="sequence">20</field>
+      <field name="levels" eval="['project']"/>
+    </record>
+    <record id="configuration_setting_check_interval_minutes" model="configuration.Setting">
+      <field name="key">source.check_interval_minutes</field>
+      <field name="label">Look for new commits every (minutes)</field>
+      <field name="help">How often SHISO asks each Git host for new commits.</field>
+      <field name="type">int</field>
+      <field name="default">2</field>
+      <field name="minimum">1</field>
+      <field name="maximum">60</field>
+      <field name="ceiling">52560000</field>
+      <field name="section">code</field>
+      <field name="sequence">30</field>
+    </record>
+    <record id="configuration_setting_largest_manifest_mb" model="configuration.Setting">
+      <field name="key">source.largest_manifest_mb</field>
+      <field name="label">Maximum manifest size (MB)</field>
+      <field name="help">A module whose manifest is larger is reported as a problem and not read.</field>
+      <field name="type">int</field>
+      <field name="default">1</field>
+      <field name="minimum">1</field>
+      <field name="maximum">10</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">40</field>
+    </record>
+    <record id="configuration_setting_commits_per_branch" model="configuration.Setting">
+      <field name="key">source.commits_per_branch</field>
+      <field name="label">Commits shown for each branch</field>
+      <field name="help">Older commits leave the list. Those an environment uses stay.</field>
+      <field name="type">int</field>
+      <field name="default">200</field>
+      <field name="minimum">20</field>
+      <field name="maximum">2000</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">50</field>
+    </record>
+  </data>
+</odoo>

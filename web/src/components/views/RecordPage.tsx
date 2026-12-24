@@ -7,6 +7,7 @@ import { pollInterval, useServices } from "../../lib/services";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { usePageCommands } from "../../lib/commands";
+import { evaluateDomain } from "../../lib/domains";
 import { recordCommands } from "../../lib/record-commands";
 import type {
   ModelConfig,
@@ -17,7 +18,8 @@ import type {
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
 import { RecordNew } from "./CreateButton";
-import { text, views } from "./Fields";
+import { FieldGroup, FieldRow } from "./FieldInput";
+import { FieldValue, text, views } from "./Fields";
 import styles from "./Views.module.css";
 import { ErrorNotice } from "./ErrorNotice";
 import { errorTitle, refused, RequestState } from "./RequestState";
@@ -48,13 +50,45 @@ const REVERSE: Record<string, string> = {
   archive: "unarchive",
 };
 
-/** The form's button for a verb, wherever the XML put it. */
-function buttonFor(node: ViewNode, verb: string): ViewNode | undefined {
-  if (node.type === "button" && node.action === verb) return node;
-  for (const child of node.children ?? []) {
-    const found = buttonFor(child, verb);
-    if (found) return found;
-  }
+function nodesOf(node: ViewNode): ViewNode[] {
+  return [node, ...(node.children ?? []).flatMap(nodesOf)];
+}
+const shows = (node: ViewNode, record: RecordData) =>
+  !node.visible || evaluateDomain(node.visible, record);
+
+/** The form's button for a verb, wherever the XML put it: of several, the one the record shows. */
+function buttonFor(form: ViewNode, verb: string, record: RecordData) {
+  const found = nodesOf(form).filter(
+    (node) => node.type === "button" && node.action === verb,
+  );
+  return found.find((node) => shows(node, record)) ?? found[0];
+}
+
+/** The fields a question shows, with the values the page had when it was asked. */
+function ConfirmFacts({
+  names,
+  form,
+  record,
+}: {
+  names: string;
+  form: ViewNode;
+  record: RecordData;
+}) {
+  const nodes = nodesOf(form);
+  const facts = names
+    .split(",")
+    .map((name) => nodes.find((node) => node.field === name))
+    .filter((node) => node !== undefined)
+    .filter((node) => text(record[node.field!]) && shows(node, record));
+  return (
+    <FieldGroup>
+      {facts.map((node) => (
+        <FieldRow key={node.key} label={node.label} field={false}>
+          <FieldValue node={node} record={record} detail />
+        </FieldRow>
+      ))}
+    </FieldGroup>
+  );
 }
 
 export function RecordPage({
@@ -85,8 +119,10 @@ export function RecordPage({
   const [dialog, setDialog] = useState<
     "confirm" | "adopt" | "invite" | "operation" | "module" | "history" | null
   >(null);
-  // The destructive button waiting for its confirmation (decision 0176, Q8).
+  // The button waiting for its confirmation (decision 0176, Q8), and the record as the page showed
+  // it then: that is what the person confirms, whatever is read while the dialog is open.
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
+  const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
@@ -122,7 +158,11 @@ export function RecordPage({
     refetchInterval: (query) =>
       config.model === "operations.Operation"
         ? pollInterval("operation", text(query.state.data?.state))
-        : false,
+        : // `verifying`: the record says that an operation on it is not over yet.
+          pollInterval(
+            "operation",
+            query.state.data?.verifying ? "running" : "",
+          ),
   });
   useScanRunning(
     config.endpoint,
@@ -214,23 +254,22 @@ export function RecordPage({
       setDialog("invite");
       return;
     }
-    const declared = buttonFor(metadata.form, verb);
+    const declared = buttonFor(metadata.form, verb, data);
     if (declared?.dialog) {
       setOperationVerb(verb);
       setConfirming(declared);
       setDialog(declared.dialog);
       return;
     }
-    if (declared?.destructive) {
+    if (declared?.destructive || declared?.confirm) {
       setConfirming(declared);
+      setAsked(data);
       setDialog("confirm");
       return;
     }
-    const handler = actions.get(verb);
-    if (!handler) return;
     pending.current = true;
     try {
-      await handler(data, services, config.endpoint);
+      await send(verb, data);
       notify(
         verb === "reactivate" || verb === "unarchive"
           ? actionWords(
@@ -244,7 +283,9 @@ export function RecordPage({
               ? "Test email sent."
               : verb === "scan"
                 ? "Scan started."
-                : "Done.",
+                : verb === "verify"
+                  ? "Verification started."
+                  : "Done.",
       );
       await refresh();
     } catch (error) {
@@ -252,6 +293,17 @@ export function RecordPage({
     } finally {
       pending.current = false;
     }
+  }
+  /** The verb's own handler, or else the plain call of its action. */
+  async function send(verb: string, record: RecordData) {
+    const handler = actions.get(verb);
+    if (handler) await handler(record, services, config.endpoint);
+    else
+      await writeJSON(
+        recordPath(config.endpoint, record.id, verb),
+        "POST",
+        services.startData.csrf_token,
+      );
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
    * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
@@ -270,13 +322,13 @@ export function RecordPage({
    * verb with a reverse action (REVERSE) offers Undo. */
   async function confirmed(verb: string, name: string, label: string) {
     if (!data) return;
-    const csrf = services.startData.csrf_token;
-    const handler = actions.get(verb);
     if (verb === "delete")
-      await writeJSON(recordPath(config.endpoint, data.id), "DELETE", csrf);
-    else if (handler) await handler(data, services, config.endpoint);
-    else
-      await writeJSON(recordPath(config.endpoint, data.id, verb), "POST", csrf);
+      await writeJSON(
+        recordPath(config.endpoint, data.id),
+        "DELETE",
+        services.startData.csrf_token,
+      );
+    else await send(verb, asked ?? data);
     const here = ["record", config.endpoint, String(data.id)];
     // The refetch below changes the status: the toast names the action, not that change.
     lastStatus.current = "";
@@ -404,6 +456,16 @@ export function RecordPage({
             words={actionWords(confirming.action ?? "", confirming.label, name)}
             label={confirming.label}
             sentence={confirming.confirm ?? ""}
+            facts={
+              confirming.confirm_fields && (
+                <ConfirmFacts
+                  names={confirming.confirm_fields}
+                  form={metadata.form}
+                  record={asked ?? data}
+                />
+              )
+            }
+            destructive={Boolean(confirming.destructive)}
             confirm={() =>
               confirmed(confirming.action ?? "", name, confirming.label)
             }

@@ -37,6 +37,7 @@ from fleet.tests.agents_helpers import make_agent, make_host
 from mail.models import Notification
 from monitoring.models import AlertRecipient, AlertRule, Channel, Delivery, MaintenanceWindow
 from monitoring.tests.alerts_helpers import make_incident
+from source.models import Repository
 
 from .chatter_world import post
 from .test_u4a_e2e import authenticate
@@ -135,6 +136,9 @@ def gate_world(ui_world):
         "monitoring.AlertRecipient": AlertRecipient.objects.get(environment=beta).pk,
         "monitoring.MaintenanceWindow": MaintenanceWindow.objects.get(environment=beta).pk,
         "monitoring.Delivery": Delivery.objects.filter(incident=incident).earliest("pk").pk,
+        "source.Repository": Repository.objects.create(
+            project=beta.project, address="git@git.example.com:beta/addons.git"
+        ).pk,
         "mail.Notification": Notification.objects.get(message=told.json()["id"]).pk,
     }
     return {**ui_world, "hidden": hidden}

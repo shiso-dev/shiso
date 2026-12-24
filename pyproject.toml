@@ -48,6 +48,7 @@ testpaths = [
     "platform/server_config/tests",
     "platform/backup/tests",
     "platform/mail/tests",
+    "platform/source/tests",
     "platform/tests",
 ]
 addopts = "--strict-markers"
@@ -96,7 +97,7 @@ exclude = ["/migrations/"]
 django_settings_module = "shiso.settings"
 
 [[tool.mypy.overrides]]
-module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*", "mail.tests.*", "server_config.tests.*", "backup.tests.*"]
+module = ["tests.*", "base.tests.*", "fleet.tests.*", "discovery.tests.*", "workflows.tests.*", "monitoring.tests.*", "mail.tests.*", "server_config.tests.*", "source.tests.*", "backup.tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 check_untyped_defs = true
@@ -110,7 +111,7 @@ ignore_missing_imports = true  # no py.typed / no stubs installed (jsonschema: a
 # Tests may import anything: platform/tests is not a root package, and the one module test helper that
 # starts Temporal (base.tests.outbox_helpers) is ignored below.
 [tool.importlinter]
-root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "backup", "shiso"]
+root_packages = ["base", "mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "source", "backup", "shiso"]
 include_external_packages = true
 
 # temporalio (native runtime, can SIGSEGV at exit) lives only in the runner (`base.runner`), the
@@ -122,7 +123,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "temporalio only in base.runner, operations.dispatch, workflows and the jobs files"
 type = "forbidden"
-source_modules = ["base.*", "mail.*", "fleet.*", "fleet.operations.*", "discovery.*", "monitoring.*", "server_config.*", "backup.*", "shiso.*"]
+source_modules = ["base.*", "mail.*", "fleet.*", "fleet.operations.*", "discovery.*", "monitoring.*", "server_config.*", "source.*", "backup.*", "shiso.*"]
 forbidden_modules = [
     "temporalio",
     "fleet.operations.dispatch",
@@ -156,6 +157,8 @@ ignore_imports = [
     "discovery.tests.** -> temporalio",
     "fleet.tests.** -> temporalio",
     "fleet.tests.** -> fleet.operations.dispatch",
+    "source.tests.** -> temporalio",
+    "source.tests.** -> source.jobs",
 ]
 unmatched_ignore_imports_alerting = "none"
 
@@ -165,7 +168,7 @@ unmatched_ignore_imports_alerting = "none"
 name = "mail imports only base, and base never imports mail"
 type = "forbidden"
 source_modules = ["base", "mail"]
-forbidden_modules = ["fleet", "discovery", "workflows", "monitoring", "server_config", "backup"]
+forbidden_modules = ["fleet", "discovery", "workflows", "monitoring", "server_config", "source", "backup"]
 allow_indirect_imports = true
 ignore_imports = [
     "mail.tests.** -> fleet.**",
@@ -181,7 +184,7 @@ unmatched_ignore_imports_alerting = "none"
 name = "shiso imports no module above base"
 type = "forbidden"
 source_modules = ["shiso"]
-forbidden_modules = ["mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "backup"]
+forbidden_modules = ["mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "source", "backup"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -192,3 +195,15 @@ forbidden_modules = ["mail"]
 allow_indirect_imports = true
 ignore_imports = ["base.tests.** -> mail.**"]
 unmatched_ignore_imports_alerting = "none"
+
+# The Git service is a process of its own without SHISO's keys: plain Python, no Django and nothing of
+# the platform. source/tests/test_git_service.py also refuses every other package.
+[[tool.importlinter.contracts]]
+name = "the Git service imports nothing of the platform"
+type = "forbidden"
+source_modules = ["source.git_service"]
+forbidden_modules = [
+    "base", "mail", "fleet", "discovery", "workflows", "monitoring", "server_config", "backup", "shiso",
+    "source.git_client",
+    "cryptography", "django", "psycopg", "rest_framework", "temporalio",
+]

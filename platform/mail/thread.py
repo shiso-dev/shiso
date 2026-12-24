@@ -237,6 +237,9 @@ class MailThread(Extends):
     tracked_fields: ClassVar[tuple[str, ...]] = ()
     # False: the record writes no "Created" and no tracked change of its own; people still post.
     automatic: ClassVar[bool] = True
+    # The field with the client or project whose own chatter this one follows: a person who sees
+    # that only as the way to one environment reads no notes here either.
+    chatter_of: ClassVar[str] = ""
     record_actions: ClassVar[tuple[Any, ...]] = (clear_history.ACTION,)
 
     def track_subtype(self, changed: set[str]) -> str:

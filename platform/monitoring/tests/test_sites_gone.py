@@ -757,7 +757,9 @@ def test_the_record_rules_have_one_condition_for_a_site_and_know_the_links_of_th
         "'|', ('kind', '!=', 'route'), ('relations_out', 'any', [('kind', '=', 'routes_to'), "
         f"('basis', 'in', {list(visitors.ROUTE_BASES)}), ('target.relations_out', 'not any', "
         "[('target.environment_id', '!=', None), "
-        "('target.environment_id', 'not in', environment_ids)])])"
+        "('target.environment_id', 'not in', environment_ids)]), "
+        "('target.relations_out.target.place_name.resources', 'not any', "
+        "[('environment_id', '!=', None), ('environment_id', 'not in', environment_ids)])])"
     )
     for name, times in (("resource", 1), ("candidate", 1), ("relation", 2)):
         text = (folder / f"discovery_{name}_security.xml").read_text("utf-8")

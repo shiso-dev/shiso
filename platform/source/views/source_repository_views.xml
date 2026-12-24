@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- How one repository reads as a card. -->
+  <record id="source_repository_view_card" model="ir.ui.view">
+    <field name="name">repositories.card</field>
+    <field name="model">source.Repository</field>
+    <field name="arch" type="xml">
+      <card title="address" secondary="project_name" statuses="state" status_label="Status"
+            time="checked_at" time_label="Last checked" icon="code-xml"/>
+    </field>
+  </record>
+
+  <record id="source_repository_view_list" model="ir.ui.view">
+    <field name="name">repositories.list</field>
+    <field name="model">source.Repository</field>
+    <field name="arch" type="xml">
+      <list name="repositories.list" string="Repositories">
+        <field name="address" string="Address" ordering="address" weight="4"/>
+        <field name="use_label" string="Use" ordering="use" weight="0.8"/>
+        <field name="state_label" string="Status" widget="status" ordering="state" weight="2"/>
+        <field name="checked_at" string="Last checked" widget="time" ordering="checked_at"
+               weight="0.8" phone_priority="2"/>
+        <field name="project_name" string="Project" widget="reference" route="/projects"
+               reference_id="project" phone_priority="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="source_repository_view_form" model="ir.ui.view">
+    <field name="name">repositories.form</field>
+    <field name="model">source.Repository</field>
+    <field name="arch" type="xml">
+      <form name="repositories.form" string="Repository" title="address"
+            title_placeholder="e.g. git@git.example.com:acme/addons.git">
+        <header>
+          <button name="edit" string="Edit repository" class="btn-primary"/>
+          <button name="verify" string="Verify"/>
+          <button name="confirm_host" string="Confirm Git host" class="btn-primary"
+                  invisible="['|', ('offered_fingerprint', '=', ''), ('host_fingerprint', '!=', '')]"
+                  confirm_fields="offered_fingerprint,host_fingerprint"
+                  confirm="Confirm only after you compared the new fingerprint with the one your Git host publishes, and both are the same."/>
+          <button name="confirm_host" string="Confirm Git host" class="btn-primary"
+                  invisible="['|', ('offered_fingerprint', '=', ''), ('host_fingerprint', '=', '')]"
+                  confirm_fields="offered_fingerprint,host_fingerprint"
+                  confirm="Before, this host showed another key. Ask its administrator why. Confirm only after you compared the new fingerprint with the one your Git host publishes, and both are the same."/>
+          <!-- the state asks for a new key: the step stands in sight, not in the menu -->
+          <button name="new_key" string="Create new key" class="btn-primary"
+                  invisible="[('state', 'not in', ['no_key', 'key_writes'])]"
+                  confirm="SHISO makes a new key and forgets the old one. Add the new one at your Git host, and delete the old key there as well."/>
+          <button name="new_key" string="Create new key" class="btn-menu"
+                  invisible="[('state', 'in', ['no_key', 'key_writes'])]"
+                  confirm="SHISO makes a new key and forgets the old one. Add the new one at your Git host, and delete the old key there as well."/>
+          <button name="delete" string="Delete" class="btn-menu" destructive="1"
+                  confirm="SHISO forgets this repository and its key. Nothing changes at your Git host; delete the key there as well."/>
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
+        </header>
+        <group name="details" string="Repository">
+          <field name="address" string="Address"
+                 help="git@host:path for a private repository, which SHISO reads with a key of its own; https://host/path for a public one. A new address needs a new key."/>
+          <field name="project" string="Project" widget="reference" route="/projects"
+                 reference_id="project" display_field="project_name"/>
+          <field name="use" string="Use"
+                 help="Main: the one repository of the project, whose commits are deployed. Submodule: a repository that the main one contains, for example an OCA repository."/>
+          <field name="allow_internal" string="Private address allowed" start="No"
+                 help="For a Git host inside your own network. Only an administrator can allow it."/>
+        </group>
+        <group name="access" string="Access" invisible="[('id', '=', 'new')]">
+          <field name="state_label" readonly="1" string="Status" widget="status"
+                 help="What the last check found. The host key is the Git host's own, by which SHISO recognises it."/>
+          <field name="checked_at" readonly="1" string="Last checked" widget="time"/>
+          <field name="public_key" readonly="1" string="Public key" widget="copy_clipboard"
+                 invisible="[('public_key', '=', '')]"
+                 help="GitHub calls it a deploy key, Bitbucket an access key. SHISO does not use a key that can write."/>
+          <field name="next_step" readonly="1" string="Next step"/>
+          <field name="host_fingerprint" readonly="1" string="Confirmed fingerprint" widget="mono"
+                 invisible="[('host_fingerprint', '=', '')]"
+                 help="How SHISO recognises the Git host. A host that shows another one is not trusted."/>
+          <field name="offered_fingerprint" readonly="1" string="New fingerprint" widget="mono"
+                 invisible="[('offered_fingerprint', '=', '')]"
+                 help="The Git host shows this one, and nobody has confirmed it yet."/>
+        </group>
+        <chatter invisible="[('has_chatter', '=', False)]"/>
+      </form>
+    </field>
+  </record>
+
+  <record id="source_repository_view_search" model="ir.ui.view">
+    <field name="name">repositories.filters</field>
+    <field name="model">source.Repository</field>
+    <field name="arch" type="xml">
+      <search name="repositories.filters">
+        <field name="address"/>
+        <filter name="project" string="Project" context="{'group_by': 'project'}"
+                label_field="project_name"/>
+        <filter name="use" string="Use" context="{'group_by': 'use'}"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="main" string="Main" domain="[('use', '=', 'main')]"/>
+        <filter name="submodule" string="Submodule" domain="[('use', '=', 'submodule')]"/>
+        <filter name="works" string="Works" domain="[('state', '=', 'works')]"/>
+        <filter name="not_verified" string="Not verified yet" domain="[('state', '=', 'new')]"/>
+        <filter name="needs_attention" string="Needs attention"
+                domain="[('state', 'not in', ['works', 'new'])]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="source_repository_action" model="ir.actions.act_window">
+    <field name="name">Repositories</field>
+    <field name="res_model">source.Repository</field>
+    <field name="path">/repositories</field>
+    <field name="view_mode">list,card,form</field>
+  </record>
+</odoo>

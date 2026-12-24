@@ -404,6 +404,20 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
         working-directory: agent
 
+  # The Git service in its container: what a program started by a flaw in Git can see and reach, and where a
+  # key can be found. A stack of its own with two Git hosts; 4 minutes on a slow PC.
+  git-service:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull the image, which Docker Hub sometimes refuses at first
+        run: for try in 1 2 3; do docker pull -q python:3.12.15-slim-bookworm && break; sleep 30; done
+      - run: bash scripts/acceptance/git_service.sh
+
   # Service control on real hosts. First the installed root helper under its own systemd restrictions, on
   # Debian and Ubuntu with systemd as PID 1 (the same for every Odoo, so in one leg only). Then a whole
   # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
@@ -670,7 +684,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, service-control, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, service-control, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

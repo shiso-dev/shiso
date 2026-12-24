@@ -1,0 +1,83 @@
+"""Where a repository may be. Stricter than an alert webhook's address: SSH and HTTPS only, and
+never SHISO's own machine or network link, whoever allows it, because the Git service connects from
+inside SHISO."""
+
+import ipaddress
+import re
+from urllib.parse import unquote
+
+from base.addresses import NOT_PUBLIC, IPAddress, UnknownName, addresses_of, is_public
+from base.deadline import Tether, run_within
+from source.git_service.rules import Address, Refused, read_address
+
+OTHER_FORM = (
+    "Use git@host:path for a private repository or https://host/path for a public one, without a "
+    "password."
+)
+OWN_MACHINE = "This address leads to SHISO's own machine or network link."
+PRIVATE = (
+    "This address leads into a private network. An administrator can tick 'Private address "
+    "allowed'."
+)
+# "This network": 0.0.0.0/8 reaches the own machine on Linux.
+THIS_NETWORK = ipaddress.ip_network("0.0.0.0/8")
+LOOKUP_SECONDS = 5  # a person waits, and so does a thread of the web process
+LONGEST_PATH = 500  # what `Repository.path` holds
+
+
+class AddressRefused(ValueError):
+    """The text is for a person."""
+
+
+def parse(text: str) -> Address:
+    try:
+        address = read_address(text)
+        if not address.host.rpartition(".")[2][0].isalpha():
+            ipaddress.IPv4Address(address.host)  # not 127.1 or 0x7f000001
+        path = place(address)[1]
+        if len(path) > LONGEST_PATH or not path.isprintable():  # %00 is a zero byte by now
+            raise ValueError
+    except (Refused, ValueError):
+        raise AddressRefused(OTHER_FORM) from None
+    return address
+
+
+def place(address: Address) -> tuple[str, str]:
+    """Host and path, the same for every spelling of one repository."""
+    path = address.url.partition("://")[2].partition("/")[2]
+    if not path:  # git@host:path
+        path = address.url.partition(":")[2]
+    path = re.sub(r"/+", "/", unquote(path)).strip("/")
+    return address.host, path.removesuffix(".git")
+
+
+def _never(address: IPAddress) -> bool:
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return (
+        address.is_loopback
+        or address.is_link_local
+        or address.is_unspecified
+        or address.is_multicast
+        or address.is_reserved
+        or any(
+            address in net for net in (*NOT_PUBLIC, THIS_NETWORK) if net.version == address.version
+        )
+    )
+
+
+def ip_of(address: Address, *, allow_internal: bool) -> str:
+    """The one IP address to connect to, looked up now. All of the name's must be allowed."""
+    try:
+        found = run_within(
+            LOOKUP_SECONDS, Tether(), lambda: addresses_of(address.host, address.port)
+        )
+    except UnknownName as error:
+        raise AddressRefused(str(error)) from error
+    except TimeoutError:
+        raise AddressRefused(f"Looking up {address.host} took too long. Try again.") from None
+    if any(_never(one) for one in found):
+        raise AddressRefused(OWN_MACHINE)
+    if not allow_internal and not all(is_public(one) for one in found):
+        raise AddressRefused(PRIVATE)
+    return str(found[0])

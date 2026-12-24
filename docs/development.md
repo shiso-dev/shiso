@@ -9,7 +9,7 @@ cp .env.example .env        # once; then edit the passwords in .env
 docker compose -f deploy/dev/compose.yaml up -d
 ```
 
-This starts PostgreSQL 16 and Temporal 1.32.1 (PostgreSQL persistence and SQL visibility) with health checks, runs the Temporal schema setup and creates the `default` namespace. Check with `docker compose -f deploy/dev/compose.yaml ps`. Stop with `docker compose -f deploy/dev/compose.yaml down` (add `-v` to also delete the data volume).
+This starts PostgreSQL 16 and Temporal 1.32.1 (PostgreSQL persistence and SQL visibility) with health checks, runs the Temporal schema setup and creates the `default` namespace. It also starts the Git service (`git`), the only process that runs Git, in a container without SHISO's secrets; `bash scripts/acceptance/git_service.sh` tests that container in a stack of its own. What that separation does not cover is under [Git service](#git-service). Check with `docker compose -f deploy/dev/compose.yaml ps`. Stop with `docker compose -f deploy/dev/compose.yaml down` (add `-v` to also delete the data volume).
 
 ## Dev container
 
@@ -249,6 +249,35 @@ With `SHISO_PRUNE_SCHEDULES` on (the default) the schedules and the prune worker
 Flow: the signal carries IDs only and is never trusted. Activity `load_authority` reloads the approval from PostgreSQL (`approval_is_valid`: not invalidated, not expired, the latest plan revision, the approver still authorised, and the approval must belong to this operation). A signal that fails is audited (`workflow.signal_rejected`, outcome denied, with the reason) and the workflow keeps waiting, so a forged signal changes nothing. A valid one runs `begin_execution` (`queued` to `running`, approval re-checked under the row lock), `run_action` (`noop.echo` stores `{"echo": message}` in `Operation.result` only while it is empty, so a retried activity never repeats the effect) and `finish` (`verifying`, then `succeeded`, and only if the result is stored). A failure after admission ends in `failed` with a scrubbed reason (audited as `operation.failed`). Signals are de-duplicated by `event_id`. A worker or Temporal restart while waiting loses nothing: the next worker replays the history.
 
 Rules for workflow code, enforced by tests: the file of a workflow, wherever its module keeps it, may not use Django, the ORM, network, clocks, randomness or the environment (`test_the_guard_finds_the_workflow_module_and_it_is_clean`), and `platform/workflows/histories/*.json` (real recorded runs) must replay against the current code (`uv run pytest -m replay`, no server needed; part of the CI `test` job). Changing the order or number of activity calls fails the replay on purpose: use `workflow.patched` or a new workflow type, never edit in place while workflows are open. After a deliberate change, re-record with `SHISO_RECORD_HISTORIES=1 uv run pytest platform/fleet/tests/test_workflow.py`. Like the dispatcher, the worker ends with `os._exit` (the native-runtime SIGSEGV), so judge it by workflow and database state, never by its exit code.
+
+## Git service
+
+`platform/source/git_service` is the only part of SHISO that runs Git. A repository is data from outside, and Git has had flaws that let one run code. So Git runs in a container of its own: none of SHISO's secrets, no volume but the copies of the repositories, no published port, a network with its caller only, a read-only file system, 2 GB of memory without swap. The service gives the key of a call to the `ssh-agent` of that call only, and writes it to no file. Git checks every object it takes, and a host that only offers Git's old form of HTTPS, for which Git leaves that check out, is refused.
+
+Every repository has a user id of its own in that container, so the kernel keeps two repositories apart, also when both are fetched at the same time. Three kinds of processes run there:
+
+| Process | Runs as | Rights | What it does |
+|---|---|---|---|
+| Starter (`starter.py`), the first one | user 0 | switch user, switch group, nothing else | Takes four fixed requests from the service: start the process of a call, make the folder of a copy, clean up, end everything of an id. It sees no address, no key and no answer |
+| Service (`__main__.py`) | `nobody` | none | Speaks HTTP with SHISO, checks each call, holds its time limit, and lets one call at a time run for a repository |
+| One call (`one_call.py`), with Git and what Git starts | 20000 plus the repository's number | none | Runs Git for this call, answers and ends |
+
+`no-new-privileges` is set, and Docker's own seccomp profile refuses a new user namespace, so no process can get a right back; never run this container with `seccomp=unconfined`. After every call the starter ends all that still runs under its id, and the files and the shared memory it left are removed. When that takes more than 10 seconds, or when the starter or the service ends, the container ends and starts empty. A connection from inside the container is closed unread, so a program that Git started cannot order anything from the service; a health check has to come from outside. `scripts/acceptance/git_service.sh` tries all of this in the real container.
+
+The ids end at 65533, so one SHISO can have 45,533 repositories, deleted ones included; "Verify" says so beyond that. `ssh` works only for a user with a name, so the image needs a line in `/etc/passwd` for each id (`.devcontainer/Dockerfile`). The folder of the copies belongs to user 0 and the group 9998 with the mode 1731; the one-shot service `git-copies` sees to it.
+
+Only the main worker calls the service, at `SHISO_GIT_SERVICE`. The dev stack sets it to `http://git:8080`; there is no default, because the calls carry keys. It must begin with `http://` and lie in SHISO's own private network: the client speaks no TLS. Without it SHISO starts and works, but every "Verify" ends with "SHISO's Git service does not answer". "Verify" on a repository is an operation that runs there and asks up to three things: `/host-key`, the key an SSH host shows, for a person to compare; `/branches`, whether the repository can be read; `/can-write`, whether its key could change it. The last one opens a push from an empty repository as a dry run, so nothing is ever sent. SHISO does not use a key that can write, and an answer it does not understand never counts as "read only": only the sentences count with which GitHub, GitLab, Bitbucket and Gitea say it of the key. A project has at most three open checks, and all together take at most half of `SHISO_WORKER_ACTIVITY_SLOTS`, so Git hosts that never answer do not hold up other work.
+
+What stays possible, if a flaw in Git lets a repository run a program there:
+
+- **Its own repository.** The program can read and change the copy of its own repository and use its own key, as long as the call lasts.
+- **The list of processes.** Every process sees the others with their arguments, so the addresses of the repositories that are fetched at the same moment. It cannot look into them.
+- **Shared limits.** Memory, the number of processes, temporary space and the disk are shared by all calls, so one call can slow others down or make them fail. Each call brings a limit for the size of its repository, and it is looked at five times a second, so a fast host passes it a little. The volume as a whole has no limit.
+- **The network.** The program can reach whatever the container can: the internet, and in the dev stack the port of the platform in `dev`.
+- **The commit.** The service says which commit a branch is on, and SHISO cannot check that against the host. Whoever acts on it must fetch from the host itself.
+- **A flaw in the kernel**, which all containers of a machine share.
+
+The service trusts whoever reaches its port from outside the container: the network is the only gate, so no other container may join the network `git`.
 
 ## Contributing and security
 

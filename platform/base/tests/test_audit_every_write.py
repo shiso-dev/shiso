@@ -135,6 +135,7 @@ def test_the_engine_audits_every_model_that_offers_a_write_or_it_is_listed_here(
     }  # fmt: skip
     personal = {"mail.Notification"}  # one's own "read" mark: nothing others could ask about
     engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment", "mail_server.MailServer"}
+    engine |= {"source.Repository"}
     writable = {
         model
         for model, view in VIEWSETS.items()

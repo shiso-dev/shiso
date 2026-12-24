@@ -1,0 +1,3 @@
+id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_repository_everyone,Repositories: everyone signed in reads,source.model_source_repository,,,1,0,0,0
+access_repository_manage_source,Repositories: whoever manages source writes; the project is checked too,source.model_source_repository,manage_source,assigned,1,1,1,1

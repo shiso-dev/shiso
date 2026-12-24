@@ -250,6 +250,7 @@ export function EntryItem({
               ? "Its text and files are deleted for good."
               : "Its text is deleted for good."
           }
+          destructive
           confirm={async () => {
             await writeJSON(
               `/api/v1/mail/messages/${entry.id}/`,

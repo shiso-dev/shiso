@@ -765,7 +765,7 @@ def test_the_main_worker_serves_what_the_modules_list():
     worker = runner("worker")
     assert {w.__name__ for w in worker.WORKFLOWS} == {
         "PruneWorkflow", "OperationWorkflow", "HostDiscoveryWorkflow", "LeaseSweepWorkflow",
-        "RescanWorkflow",
+        "RescanWorkflow", "SourceVerifyWorkflow",
     }  # fmt: skip
     assert (worker.WORKFLOWS, worker.ACTIVITIES) == collected()
 

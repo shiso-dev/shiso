@@ -1,0 +1,273 @@
+"""The generic API of a repository. Reading follows the project; writing needs "Manage source" on
+that very project: the access row alone counts the best level a person holds anywhere."""
+
+from typing import Any, cast
+from uuid import uuid4
+
+from django.db import transaction
+from django.db.models import QuerySet
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers
+from rest_framework.request import Request
+
+from base.accounts import action_reasons as reasons
+from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.authority import AuthorityContext, has_capability
+from base.accounts.scoping import Conflict
+from base.audit import services as audit
+from base.tenancy.api import ScopedProjectField
+from base.tenancy.models import Project
+from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
+from fleet.operations.services import create_operation
+from source import services
+from source.addresses import AddressRefused, ip_of, parse, place
+from source.models import Repository
+from source.operations import ACTION, VERIFY, VERIFYING, with_open_check
+from source.permission_keys import MANAGE_SOURCE
+
+NOT_YOURS = reasons.NotAllowed("Your role does not allow managing the source of this project.")
+NO_KEY_NEEDED = "A repository that is read over HTTPS has no key."
+NOTHING_TO_CONFIRM = "The Git host has shown no new key."
+OTHER_FINGERPRINT = "The Git host has shown another key meanwhile. Compare the new fingerprint."
+ONLY_ADMINISTRATOR = "Only an administrator can allow a private address."
+WANTS_KEY = ("no_key", "key_writes")  # until there is a new one, nothing else counts
+CHANGED = "Somebody else has just changed this repository. Look at it again before you save."
+ANOTHER_MAIN = "This project already has a main repository. Choose Submodule."
+ADD_KEY = "Add the public key at your Git host as a read-only key, then choose Verify."
+KEY_WRITES = "This key can write, so SHISO does not use it. Create a new one first."
+
+
+def _manages(ctx: AuthorityContext, project: int) -> bool:
+    return ctx.is_administrator or has_capability(
+        ctx.user(), MANAGE_SOURCE, [{"type": "project", "id": project}]
+    )
+
+
+def _check(ctx: AuthorityContext, repository: Any) -> str | None:
+    if repository is None or _manages(ctx, repository.project_id):
+        return None
+    return NOT_YOURS
+
+
+def _new_key_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _check(ctx, repository):
+        return refused
+    return None if parse(repository.address).ssh else NO_KEY_NEEDED
+
+
+def _confirm_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _check(ctx, repository):
+        return refused
+    return None if repository.offered_host_key else NOTHING_TO_CONFIRM
+
+
+def _verify_check(ctx: AuthorityContext, repository: Repository) -> str | None:
+    if refused := _check(ctx, repository):
+        return refused
+    if repository.state == "key_writes":
+        return KEY_WRITES
+    return VERIFYING if _verifying(repository) else None
+
+
+def _verifying(repository: Repository) -> bool:
+    if not hasattr(repository, "verifying"):  # set by `with_open_check`
+        repository = with_open_check(Repository.objects.filter(pk=repository.pk)).get()
+    return bool(getattr(repository, "verifying", False))
+
+
+class FingerprintSerializer(serializers.Serializer[Any]):
+    fingerprint = serializers.CharField(max_length=100)
+
+
+def _locked(repository: Repository) -> Repository:
+    """The row as it is once nobody else is changing it; a 404 when it was deleted meanwhile."""
+    return get_object_or_404(Repository.objects.select_for_update(), pk=repository.pk)
+
+
+def _new_key(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
+    services.new_key(cast(Any, request.user), _locked(repository))
+    return {"id": repository.pk}
+
+
+def _confirm_host(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
+    """The person sends the fingerprint they have compared, so nothing newer slips in."""
+    repository = _locked(repository)
+    shown = services.fingerprint(repository.offered_host_key)
+    if not shown or data["fingerprint"] != shown:
+        raise Conflict(OTHER_FINGERPRINT)
+    before = services.fingerprint(repository.host_key)
+    services.confirm_host(repository)
+    detail = {"fingerprint": shown, "before": before}
+    audit.record(cast(Any, request.user), "repository.host_confirmed", repository, detail=detail)
+    return {"id": repository.pk}
+
+
+def _verify(request: Request, repository: Repository, data: dict[str, Any]) -> dict[str, Any]:
+    create_operation(
+        cast(Any, request.user), action_type=VERIFY, action_version=ACTION.version,
+        targets=[{"type": "project", "id": repository.project_id}],
+        arguments={"repository": repository.pk}, idempotency_key=f"verify:{uuid4()}",
+    )  # fmt: skip
+    return {"id": repository.pk}
+
+
+class RepositorySerializer(ActionSerializer[Repository]):
+    project = ScopedProjectField(queryset=Project.objects.none())
+    project_name = serializers.CharField(source="project.name", read_only=True)
+    client = serializers.IntegerField(source="project.client_id", read_only=True)
+    client_name = serializers.CharField(source="project.client.name", read_only=True)
+    use_label = serializers.CharField(source="get_use_display", read_only=True)
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+    host_fingerprint = serializers.SerializerMethodField()
+    offered_fingerprint = serializers.SerializerMethodField()
+    verifying = serializers.SerializerMethodField()
+    next_step = serializers.SerializerMethodField()
+
+    def get_fields(self) -> dict[str, serializers.Field[Any, Any, Any, Any]]:
+        """The form draws the tick as an input for administrators only. The API itself (a request
+        with its view) still takes the field, and `_private` refuses it instead of ignoring it."""
+        fields = super().get_fields()
+        if "request" in self.context and "view" not in self.context:
+            fields["allow_internal"].read_only = not self.authority.is_administrator
+        return fields
+
+    def get_host_fingerprint(self, obj: Repository) -> str:
+        return services.fingerprint(obj.host_key)
+
+    def get_offered_fingerprint(self, obj: Repository) -> str:
+        return services.fingerprint(obj.offered_host_key)
+
+    def get_verifying(self, obj: Repository) -> bool:
+        return _verifying(obj)
+
+    def get_next_step(self, obj: Repository) -> str | None:
+        """Until the key was tried, for whoever can go on from here."""
+        waits = obj.state == "new" and obj.public_key and not _verify_check(self.authority, obj)
+        return ADD_KEY if waits else None
+
+    def get_actions(self, obj: Repository) -> dict[str, dict[str, Any]]:
+        return actions(
+            edit=REPOSITORY_API.edit(self.authority, obj),
+            delete=REPOSITORY_API.delete(self.authority, obj),
+            verify=_verify_check(self.authority, obj),
+            new_key=_new_key_check(self.authority, obj),
+            confirm_host=_confirm_check(self.authority, obj),
+        )
+
+    class Meta:
+        model = Repository
+        fields = [
+            "id", "project", "project_name", "client", "client_name", "address", "use", "use_label",
+            "allow_internal", "public_key", "host_fingerprint", "offered_fingerprint", "state",
+            "state_label", "checked_at", "verifying", "next_step", "actions",
+        ]  # fmt: skip
+        read_only_fields = ["id", "public_key", "state", "checked_at"]
+        validators: list[Any] = []  # `_once` and `_one_main` say it at the field it is about
+
+    def validate_project(self, value: Project) -> Project:
+        if self.instance and value != self.instance.project:
+            raise serializers.ValidationError("A repository cannot move to another project.")
+        if not _manages(self.authority, value.pk):
+            refuse(self.context["request"], self.context["view"])
+        return value
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        old = self.instance
+        address = attrs.get("address", old.address if old else "")
+        moved = not old or address != old.address
+        self._private(attrs, moved)
+        if moved or "allow_internal" in attrs:
+            private = attrs.get("allow_internal", old.allow_internal if old else False)
+            try:
+                parsed = parse(address)
+                ip_of(parsed, allow_internal=private)
+            except AddressRefused as error:
+                raise serializers.ValidationError({"address": [str(error)]}) from None
+            self._once(attrs, place(parsed))
+        self._one_main(attrs)
+        return attrs
+
+    def _private(self, attrs: dict[str, Any], moved: bool) -> None:
+        """The tick is an administrator's, given for one address: a new address loses it."""
+        ticked = bool(self.instance and self.instance.allow_internal)
+        if attrs.get("allow_internal") and not self.authority.is_administrator:
+            if moved or not ticked:
+                raise serializers.ValidationError({"allow_internal": [ONLY_ADMINISTRATOR]})
+        if moved and "allow_internal" not in attrs:
+            attrs["allow_internal"] = False
+
+    def _others(self, attrs: dict[str, Any]) -> QuerySet[Repository]:
+        project = attrs.get("project") or cast(Repository, self.instance).project
+        others = Repository.objects.filter(project=project)
+        return others.exclude(pk=self.instance.pk) if self.instance else others
+
+    def _once(self, attrs: dict[str, Any], where: tuple[str, str]) -> None:
+        if self._others(attrs).filter(host=where[0], path=where[1]).exists():
+            raise serializers.ValidationError(
+                {"address": ["This project already has this repository."]}
+            )
+
+    def _one_main(self, attrs: dict[str, Any]) -> None:
+        use = attrs.get("use", self.instance.use if self.instance else Repository.Use.MAIN)
+        if use == Repository.Use.MAIN and self._others(attrs).filter(use=use).exists():
+            raise serializers.ValidationError({"use": [ANOTHER_MAIN]})
+
+    def create(self, validated_data: dict[str, Any]) -> Repository:
+        repository = Repository(**validated_data)
+        services.add(self.context["request"].user, repository)
+        return repository
+
+    def update(self, instance: Repository, validated_data: dict[str, Any]) -> Repository:
+        with transaction.atomic():
+            before = (instance.address, instance.allow_internal)
+            instance = _locked(instance)
+            if (instance.address, instance.allow_internal) != before:
+                raise Conflict(CHANGED)  # `validate` has judged another address or another tick
+            for name, value in validated_data.items():
+                setattr(instance, name, value)
+            if instance.address != before[0]:
+                services.move(self.context["request"].user, instance)
+            elif instance.allow_internal != before[1] and instance.state not in WANTS_KEY:
+                instance.state, instance.checked_at = "new", None
+            instance.save()
+        return instance
+
+
+def _prepare(
+    queryset: QuerySet[Repository], ctx: AuthorityContext, action: str | None
+) -> QuerySet[Repository]:
+    return with_open_check(queryset.select_related("project__client"))
+
+
+def _destroy(self: Any, instance: Repository) -> None:
+    with transaction.atomic():  # locked first: a new key in the making would stay in the vault
+        services.remove(self.request.user, _locked(instance))
+
+
+REPOSITORY_API = ModelAPI(
+    model="source.Repository",
+    prepare=_prepare,
+    audited=True,
+    list_serializer=RepositorySerializer,
+    detail_serializer=RepositorySerializer,
+    edit=_check,
+    delete=_check,
+    actions=(
+        ModelAction(key="verify", check=_verify_check, run=_verify),
+        ModelAction(
+            key="new_key", check=_new_key_check, run=_new_key, audit="repository.key_replaced"
+        ),
+        ModelAction(
+            key="confirm_host",
+            check=_confirm_check,
+            run=_confirm_host,
+            arguments=FingerprintSerializer,
+        ),
+    ),
+    filter_params={"project": "project_id"},
+    filter_text={"use": "use", "state": "state"},
+    ordering=("use", "address", "id"),
+    ordering_fields=("id", "address", "use", "state", "checked_at", "project_id"),
+    search_fields=("address",),
+)
+RepositoryViewSet = model_viewset(REPOSITORY_API, perform_destroy=_destroy)

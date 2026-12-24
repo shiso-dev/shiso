@@ -233,6 +233,7 @@
   "approve_prod_change",
   "discover_hosts",
   "mail_clear_history",
+  "manage_source",
   "receive_alerts",
   "view_inventory",
   "view_logs"
@@ -704,6 +705,43 @@
    "group": "Projects and deployments",
    "help": "See clients, projects, environments and their servers.",
    "label": "View projects",
+   "lines": [
+    {
+     "effective_level": "assigned",
+     "role": "Developer",
+     "role_level": "assigned"
+    }
+   ],
+   "override": null
+  },
+  {
+   "capability": "manage_source",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Only on the clients, projects and environments this person has access to.",
+     "label": "Assigned only",
+     "value": "assigned"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Projects and deployments",
+   "help": "Change which code repository and branch an environment uses.",
+   "label": "Manage source",
    "lines": [
     {
      "effective_level": "assigned",

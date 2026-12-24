@@ -3,7 +3,7 @@ import type { RecordData, ViewNode } from "../../lib/view-types";
 import { registry } from "../../lib/registry";
 import type { Services } from "../../lib/services";
 import styles from "./Views.module.css";
-import { ApiError } from "../../api/client";
+import { ApiError, writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
@@ -96,6 +96,16 @@ actions.add("send_test", async (record, services, endpoint) => {
       409,
       `The test email was not sent. ${result?.error ?? "The server gave no reason."}`,
     );
+});
+
+// The fingerprint the person compared goes along: the server refuses if the host shows another now.
+actions.add("confirm_host", async (record, services, endpoint) => {
+  await writeJSON(
+    recordPath(endpoint!, record.id, "confirm_host"),
+    "POST",
+    services.startData.csrf_token,
+    { fingerprint: record.offered_fingerprint },
+  );
 });
 
 actions.add("cancel_change", async (record, services) => {

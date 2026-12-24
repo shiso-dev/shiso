@@ -82,3 +82,39 @@ it("reads nothing once sign out has started", async () => {
   await vi.advanceTimersByTimeAsync(PREFETCH_INTENT_MS * 2);
   expect(urls).toEqual([]);
 });
+
+it("reads the related list of a record's first tab before the page shows, and no other tab's", async () => {
+  const related = (model: string) => ({
+    type: "field",
+    target_filter: "project",
+    table: true,
+    related: { endpoint: `/api/v1/models/${model}/` },
+  });
+  vi.mocked(globalThis.fetch).mockImplementation((url) => {
+    const path = new URL(String(url)).pathname;
+    urls.push({ url: path, background: false });
+    return Promise.resolve(
+      Response.json(
+        path.startsWith("/api/v1/views/")
+          ? {
+              hash: "h",
+              actions: [],
+              resource: { endpoint: "/api/v1/models/tenancy.project/" },
+              form: {
+                children: [
+                  { type: "tab", children: [related("source.repository")] },
+                  { type: "tab", children: [related("monitoring.incident")] },
+                ],
+              },
+            }
+          : { id: 3, results: [] },
+      ),
+    );
+  });
+  await setup().load("/projects/3", "?view=workspace");
+  expect(urls.map((entry) => entry.url)).toEqual([
+    "/api/v1/views/projects",
+    "/api/v1/models/tenancy.project/3",
+    "/api/v1/models/source.repository/",
+  ]);
+});

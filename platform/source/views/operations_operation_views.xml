@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- What came out of "Verify", under the title fields: the operation itself also succeeds when the
+       Git host refused the key. -->
+  <record id="operations_operation_view_form_inherit_source" model="ir.ui.view">
+    <field name="name">operations.form.repository</field>
+    <field name="model">operations.Operation</field>
+    <field name="inherit_id" ref="fleet.operations_operation_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='targets']" position="after">
+        <field name="repository_status" readonly="1" string="Result"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -27,7 +27,11 @@ def plain(value: Any) -> Any:
                 # nor are the labels and looks the model gives, or an attribute left unset
                 if f.name != "source"
                 and (f.name not in ("labels", "looks") or type(value).__name__ == "GroupBy")
-                and (f.name not in ("items", "hide", "route_field") or getattr(value, f.name))
+                and (
+                    f.name
+                    not in ("items", "hide", "table", "create", "route_field", "confirm_fields")
+                    or getattr(value, f.name)
+                )
             },
         }
     if isinstance(value, type):
@@ -41,16 +45,17 @@ def plain(value: Any) -> Any:
     return value
 
 
-ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab")  # the tabs `monitoring` adds
-ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id")  # the rows `backup` adds to a database
+# the tabs `monitoring` and `source` add
+ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories")
+# the rows `backup` adds to a database, and the one `source` adds to an operation
+ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id", "repository_status")
 SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
 
 def without_added_parts(node: Any) -> Any:
-    """The screens as the snapshots knew them: without the tabs and rows that
-    `monitoring` and `backup` add, without the chatter and its Clear history action
-    (`test_chatter.py` checks them), and with a form's second column folded back into the group
-    it was split from."""
+    """The screens as the snapshots knew them: without the tabs and rows that other modules
+    add, without the chatter and its Clear history action (`test_chatter.py` checks them),
+    and with a form's second column folded back into the group it was split from."""
     if isinstance(node, list):
         out: list[Any] = []
         for item in (without_added_parts(n) for n in node if not is_added(n)):
@@ -125,8 +130,10 @@ def by_entry(trees: dict[str, Any]) -> dict[str, Any]:
 
     def settled(item: dict[str, Any]) -> dict[str, Any]:
         action = dict(item["action"])
-        if "child_routes" in action:  # the Clients list is its own entry now
-            action["child_routes"] = [r for r in action["child_routes"] if r != "/clients"]
+        if "child_routes" in action:
+            # the Clients list is its own entry now, and `source` adds the Repositories list
+            moved = ("/clients", "/repositories")
+            action["child_routes"] = [r for r in action["child_routes"] if r not in moved]
         return {**{k: v for k, v in item.items() if k != "section"}, "action": action}
 
     return {

@@ -22,6 +22,7 @@ pytestmark = pytest.mark.django_db
 MODELS = {
     "accounts.User", "accounts.Role", "tenancy.Client", "tenancy.Project",
     "tenancy.Environment", "agents.Host", "operations.Operation", "monitoring.Incident",
+    "source.Repository",
 }  # fmt: skip
 
 
@@ -293,13 +294,17 @@ def test_every_form_with_a_chatter_is_a_thread_and_offers_clear_history(world):
 def test_the_chatter_and_clear_history_work_on_every_model(world):
     from base.accounts.models import Role
     from fleet.agents.models import Host
+    from source.models import Repository
     from tests import rules_world
 
     host = Host.objects.create(name="h1", created_by=world.admin)
     track(host, world.admin)
+    repository = Repository.objects.create(project=world.a.project, address="https://a.test/x.git")
+    track(repository, world.admin)
     records = [
         world.ann, Role.objects.get(key="developer"), world.a.client, world.a.project, world.a.env,
         host, rules_world.operation("every-op", world.admin), cw.incident(world.a.env, world.admin),
+        repository,
     ]  # fmt: skip
     assert {r._meta.label for r in records} == MODELS
     boss = api_as(world.admin)

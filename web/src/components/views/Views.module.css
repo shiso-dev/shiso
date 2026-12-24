@@ -1004,6 +1004,9 @@
   align-items: start;
   gap: var(--space-3);
 }
+.actions > a {
+  align-self: center;
+}
 .headerStatus {
   margin-inline-start: auto;
 }
@@ -1079,6 +1082,21 @@
 }
 [data-title-stack]:has(.titleField) {
   flex: 0 1 auto;
+}
+/* The "?" of a title stands after it, on its first line and clear of the input's error mark. */
+[data-title-stack]:has(> .titleHelp) {
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+}
+[data-title-stack]:has(> .titleHelp) > :not(.titleHelp) {
+  grid-column: 1;
+}
+.titleHelp {
+  grid-column: 2;
+  position: relative;
+  inline-size: calc(var(--help-gap) + var(--text-14));
+  block-size: var(--control-height);
+  margin-inline-start: var(--space-6);
 }
 [data-record-kind] {
   margin: 0;
@@ -1656,7 +1674,8 @@
   color: var(--text);
   padding-block: 0 var(--space-3);
 }
-.frame:has(> .lineTable) {
+.frame:has(> .lineTable),
+.frame:has(+ .actions) {
   margin-block-end: var(--space-2);
 }
 .lineTable .rowActions {

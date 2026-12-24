@@ -8,6 +8,7 @@ import type {
   RecordData,
   ViewAction,
   ViewMetadata,
+  ViewNode,
 } from "./view-types";
 import { CLIENT_ACTION_GC_MS, STALE_FRESH_MS, STALE_SLOW_MS } from "./limits";
 import type { Services } from "./services";
@@ -67,6 +68,24 @@ export function recordQuery(
         prefetch || refetching(context),
       ),
     staleTime: STALE_FRESH_MS,
+  });
+}
+/** The rows of a related tab: a table shows one page of them, the short form the latest few. */
+const TABLE_ROWS = 100;
+const LATEST = 5;
+/** What a related tab shows of a record. The tab and the route loader share it, so the loader can
+ * hold the screen for the tab that is open first. */
+export function relatedQuery(node: ViewNode, id: unknown) {
+  const { endpoint } = node.related!;
+  const query = new URLSearchParams({
+    [node.target_filter!]: String(id),
+    ...(node.ordering ? { ordering: node.ordering } : {}),
+    page_size: String(node.table ? TABLE_ROWS : LATEST),
+  }).toString();
+  return queryOptions({
+    queryKey: ["related-records", endpoint, query],
+    queryFn: () => readJSON<ListPage>(`${endpoint}?${query}`),
+    retry: false,
   });
 }
 /** A workspace's own reads besides its record: the children (every scoped cursor page, kept apart

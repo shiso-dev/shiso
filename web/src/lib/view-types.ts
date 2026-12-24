@@ -38,10 +38,16 @@ export interface ViewNode {
   route?: string;
   reference_id?: string;
   target_filter?: string;
+  /** A related list drawn as its list's table. */
+  table?: boolean;
   /** A related list's own endpoint, name and card, as this person may see them. */
   related?: {
     endpoint: string;
     label: string;
+    /** The list's columns, for a `table`. */
+    list?: ViewNode;
+    /** This person is offered New on that list, so the tab has Add. */
+    create?: boolean;
     card: {
       title: string;
       statuses: string;
@@ -57,9 +63,11 @@ export interface ViewNode {
   kind?: string;
   stages?: string[];
   visible?: unknown[];
-  /** A destructive verb asks first with this sentence, and a toast names the record after. */
+  /** A verb with a sentence in `confirm` asks first; a destructive one with a red button. */
   destructive?: boolean;
   confirm?: string;
+  /** The fields of the form that this question shows with it, separated by commas. */
+  confirm_fields?: string;
   /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
   dialog?: "operation" | "module" | "history";
   input?: InputSchema;

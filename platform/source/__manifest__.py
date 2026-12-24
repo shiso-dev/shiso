@@ -1,0 +1,20 @@
+{
+    "name": "source",
+    "version": "0.0.1.0.0",
+    "summary": "The Git repositories that hold a project's modules",
+    "author": "The SHISO Authors",
+    "license": "LGPL-3.0-only",
+    "depends": ["base", "mail", "fleet"],
+    "data": [
+        "security/ir.model.access.csv",
+        "security/source_repository_security.xml",
+        "data/audit_auditeventtype_data.xml",
+        "data/configuration_setting_data.xml",
+        "views/source_repository_views.xml",
+        "views/accounts_role_views.xml",
+        "views/tenancy_project_views.xml",
+        "views/operations_operation_views.xml",
+        "views/source_menus.xml",
+    ],
+    "contract": 1,
+}

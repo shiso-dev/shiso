@@ -30,6 +30,7 @@ from base.view_engine.declarations import (
 from base.view_engine.domains import leaves
 from base.view_engine.group_keys import PERIODS
 from base.view_engine.inputs import input_schema
+from base.view_engine.menu import offers_new
 from base.view_engine.registry import declarations
 
 
@@ -113,10 +114,11 @@ class _Trimmer:
         data = {
             f.name: getattr(node, f.name)
             for f in fields(node)
-            if f.name not in {"groups", "children", "group_by", "bulk", "source"}
+            if f.name not in {"groups", "children", "group_by", "bulk", "source", "create"}
             and getattr(node, f.name) is not None
             and not (
-                f.name in ("labels", "looks", "items", "hide", "route_field")
+                f.name
+                in ("labels", "looks", "items", "hide", "table", "route_field", "confirm_fields")
                 and not getattr(node, f.name)
             )
         }
@@ -179,11 +181,28 @@ class _Trimmer:
         if not (isinstance(node, Field) and node.target_filter):
             return
         related = next(m for m in self.models.values() if m.route == node.route)
+        trimmer = _Trimmer(related, self.request)
         data["related"] = {
             "endpoint": related.endpoint,
             "label": related.label,
-            "card": _Trimmer(related, self.request).card(),
+            "card": trimmer.card(),
         }
+        if node.table:
+            data["related"]["list"] = trimmer.table(node.hide.split(","))
+        if node.create and offers_new(related, self.request):
+            data["related"]["create"] = True
+
+    def table(self, hidden: list[str]) -> dict[str, Any]:
+        """The list as a related table draws it: the columns it shows by default, without the
+        hidden ones and without sorting or the line under the name, which repeats the record."""
+        node = self.declaration.list
+        columns = []
+        for child in node.children:
+            if isinstance(child, Field) and (child.optional or child.field in hidden):
+                continue
+            if (data := self.trim(child, self.visible[0])) is not None:
+                columns.append({**data, "context": "", "ordering": ""})
+        return {"type": "list", "key": node.key, "label": node.label, "children": columns}
 
     def add_read_only_table(self, node: Node, data: dict[str, Any]) -> None:
         """A read-only list of objects uses the same table; the serializer gives its columns."""

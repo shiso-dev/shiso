@@ -25,9 +25,9 @@ from base.configuration import api as configuration_api
 from base.configuration import services, values
 from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
-from base.tenancy.models import Client
 
 from .invitations_grants_helpers import api_as, make_admin, make_user
+from .test_settings_by_type import make_env
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +51,8 @@ HOURS = [
 ]  # fmt: skip
 MINUTES = [
     "base.session_idle_minutes", "fleet.enrollment_link_minutes",
-    "discovery.rescan_interval_minutes",
+    "discovery.rescan_interval_minutes", "source.longest_fetch_minutes",
+    "source.check_interval_minutes",
 ]  # fmt: skip
 SECONDS = [
     "base.login_failed_window_seconds", "fleet.agent_stale_seconds", "fleet.task_ttl_seconds",
@@ -61,7 +62,8 @@ COUNTS = [
     "base.password_min_length", "base.login_failed_attempts", "base.search_rate_per_minute",
     "base.list_page_size", "base.export_row_limit", "fleet.max_targets_per_operation",
     "monitoring.database_size_limit_mb", "monitoring.delivery_max_attempts",
-    "mail.attachment_max_mb",
+    "mail.attachment_max_mb", "source.largest_repository_gb", "source.largest_manifest_mb",
+    "source.commits_per_branch",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},
@@ -150,9 +152,8 @@ def test_an_absurd_number_is_refused_not_stored(key):
 def test_the_ceiling_itself_is_saved(key):
     row = Setting.objects.get(key=key)
     assert patch(api_as(make_admin("setting-admin")), key, str(row.ceiling)).status_code == 200
-    # one that can differ by client is read for a client
-    reader = Client.objects.create(name="Any", slug="any") if row.levels else None
-    assert settings_value(key, reader) == row.ceiling
+    # one that can differ by client or project is read for an environment, which has both
+    assert settings_value(key, make_env() if row.levels else None) == row.ceiling
 
 
 @pytest.mark.parametrize("key", TIMES)

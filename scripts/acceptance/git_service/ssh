@@ -1,0 +1,16 @@
+#!/bin/sh
+case "$*" in
+  *probe*) python3 /opt/test/probe.py >/dev/shm/out/seen.json 2>/dev/shm/out/seen.err ;;
+  *storm*) # more processes than the container has room for, each in a group of its own
+    # and each ends by itself after a minute, so that a service that fails here harms no machine.
+    for _ in 1 2 3 4; do
+      python3 -c 'import os, time
+end = time.monotonic() + 60
+while time.monotonic() < end:
+    try:
+        os.fork() or os.setsid()
+    except OSError:
+        pass' >/dev/null 2>&1 </dev/null &
+    done; sleep 2 ;;
+esac
+exec /usr/bin/ssh.real "$@"

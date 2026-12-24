@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Project page's Repositories tab. -->
+  <record id="tenancy_project_view_form_inherit_source" model="ir.ui.view">
+    <field name="name">projects.form.repositories</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page name="repositories" string="Repositories">
+          <field name="id" readonly="1" string="Repositories" widget="related_records"
+                 route="/repositories" target_filter="project" ordering="use,address"
+                 table="1" create="1" hide="project_name"
+                 help="Add the repository that holds this project's modules."/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -15,6 +15,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 
 from base.accounts import permission_keys
+from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.tenancy.models import Environment
 from fleet.service_control import planning as service_control
@@ -57,9 +58,14 @@ class Action:
     # nothing): only the operation's own values. No request can name one (fleet.agents.job_secrets).
     secrets: Callable[[Any, Any], dict[str, str]] | None = None  # (Operation, AgentTask)
 
+    # What each of these operations is about, beside its targets, as far as this person may see it:
+    # {operation id: name}. For the title; asked once for a whole list.
+    subjects: Callable[[list[Any], AuthorityContext], dict[Any, str]] | None = None
+
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
-    def heading(self, names: list[str], *, client: bool = False) -> str:
+    def heading(self, names: list[str], *, client: bool = False, subject: str = "") -> str:
         title = self.client_title if client and self.client_title else self.title
+        title = f"{title} {subject}" if subject else title
         return f"{title} on {', '.join(names)}" if names else title
 
 

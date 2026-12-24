@@ -49,6 +49,7 @@ def _lists(node: Any) -> Any:
 
 ROLE_COLUMNS = (
     ("view_inventory_label", "View projects"),
+    ("manage_source_label", "Manage source"),
     ("approve_prod_change_label", "Approve production"),
     ("view_logs_label", "View logs"),
     ("add_servers_label", "Add servers"),
@@ -58,6 +59,7 @@ ROLE_COLUMNS = (
     ("mail_clear_history_label", "Clear history"),
 )
 ROLE_COLUMNS_HIDDEN = (
+    "manage_source_label",
     "add_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
@@ -99,6 +101,18 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Be told when an environment or server in scope has an incident.",
             )
             children.insert(keys.index("view_logs") + 1, alerts)
+    # `manage_source` is shown now that repositories read it; it stands before the approval.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "approve_prod_change" in keys:
+            source = dict(children[keys.index("approve_prod_change")])
+            source.update(
+                field="manage_source",
+                key="manage_source",
+                label="Manage source",
+                help="Change which code repository and branch an environment uses.",
+            )
+            children.insert(keys.index("approve_prod_change"), source)
     expected["accounts.User"]["list"]["items"] = "people"  # the list names its records
     # The Roles list has a column for every permission a built feature reads.
     for children in _lists(expected["accounts.Role"]):

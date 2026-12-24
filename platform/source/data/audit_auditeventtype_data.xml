@@ -1,0 +1,24 @@
+<odoo>
+  <data noupdate="0">
+    <record id="audit_auditeventtype_repository_created" model="audit.AuditEventType">
+      <field name="action">repository.created</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_repository_updated" model="audit.AuditEventType">
+      <field name="action">repository.updated</field>
+      <field name="detail_keys" eval="['fields', 'lines']"/>
+    </record>
+    <record id="audit_auditeventtype_repository_deleted" model="audit.AuditEventType">
+      <field name="action">repository.deleted</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_repository_key_replaced" model="audit.AuditEventType">
+      <field name="action">repository.key_replaced</field>
+      <field name="detail_keys" eval="[]"/>
+    </record>
+    <record id="audit_auditeventtype_repository_host_confirmed" model="audit.AuditEventType">
+      <field name="action">repository.host_confirmed</field>
+      <field name="detail_keys" eval="['fingerprint', 'before']"/>
+    </record>
+  </data>
+</odoo>

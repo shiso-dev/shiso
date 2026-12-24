@@ -338,7 +338,7 @@ it("keeps the source page in cache while a stale record refreshes on focus", asy
 });
 it("registers every shared field shape once", () => {
   expect(fields.names().sort().join(" ")).toBe(
-    "access capabilities detail_rows environment_summary environment_type kind label_list line_table module_description module_header mono number observed permission_chips person reference related_records status text time timeline",
+    "access capabilities copy_clipboard detail_rows environment_summary environment_type kind label_list line_table module_description module_header mono number observed permission_chips person reference related_records status text time timeline",
   );
 });
 

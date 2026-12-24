@@ -1,0 +1,192 @@
+"""What happens to a repository: its key, its Git host, and the question whether it works."""
+
+import base64
+import hashlib
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.db import transaction
+from django.utils import timezone
+
+from base.audit import services as audit
+from base.tracking import track
+from base.vault import services as vault
+from base.vault.models import Secret
+from source import git_client
+from source.addresses import AddressRefused, ip_of, parse, place
+from source.git_client import GitServiceError, Remote
+from source.git_service.rules import Address
+from source.models import Repository
+
+Actor = AbstractBaseUser | None
+VERIFY_SECONDS = 60  # for each question to the host: a person waits for the answer
+# Published by the hosts themselves (docs.github.com, docs.gitlab.com, bitbucket.org/site/ssh).
+KNOWN_HOSTS = {
+    "github.com": "ssh-ed25519 "
+    "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+    "gitlab.com": "ssh-ed25519 "
+    "AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf",
+    "bitbucket.org": "ssh-ed25519 "
+    "AAAAC3NzaC1lZDI1NTE5AAAAIIazEu89wgQZ4bqs3d63QSMzYVa0MuJ2e2gKTKqu+UUO",
+}
+
+
+def key_name(pk: int) -> str:
+    return f"{vault.RESERVED}source.repository.{pk}"
+
+
+def fingerprint(key: str) -> str:
+    """As `ssh-keygen -l` and the Git hosts' own pages write it."""
+    if not key:
+        return ""
+    digest = hashlib.sha256(base64.b64decode(key.split(" ")[1] + "==")).digest()
+    return "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
+
+
+def _known_host(address: Address) -> str:
+    return KNOWN_HOSTS.get(address.host, "") if address.ssh and address.port == 22 else ""
+
+
+def add(actor: Actor, repository: Repository) -> None:
+    """Save a new repository. One that is read over SSH gets its own key pair."""
+    address = parse(repository.address)
+    repository.host, repository.path = place(address)
+    repository.host_key = _known_host(address)
+    with transaction.atomic():
+        repository.save()
+        track(repository, actor)
+        if address.ssh:
+            new_key(actor, repository)
+
+
+def move(actor: Actor, repository: Repository) -> None:
+    """The address has changed: whatever belonged to the old one goes, before anything can reach
+    the new one with it. A new key is a person's decision."""
+    address = parse(repository.address)
+    repository.host, repository.path = place(address)
+    repository.host_key = _known_host(address)
+    repository.offered_host_key = repository.public_key = ""
+    repository.state, repository.checked_at = "no_key" if address.ssh else "new", None
+    _remove_key(actor, repository)
+
+
+def _remove_key(actor: Actor, repository: Repository) -> None:
+    for secret in Secret.objects.filter(name=key_name(repository.pk)):
+        vault.remove(actor, secret)
+
+
+def _public_half(private: str) -> str:
+    public = serialization.load_ssh_private_key(private.encode(), None).public_key()
+    line = public.public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH)
+    return f"{line.decode()} shiso"
+
+
+def new_key(actor: Actor, repository: Repository) -> None:
+    private = (
+        Ed25519PrivateKey.generate()
+        .private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.OpenSSH,
+            serialization.NoEncryption(),
+        )
+        .decode()
+    )
+    with transaction.atomic():
+        vault.store(actor, key_name(repository.pk), private, "Reads one Git repository")
+        repository.public_key = _public_half(private)
+        repository.state, repository.checked_at = "new", None
+        repository.save(update_fields=["public_key", "state", "checked_at"])
+
+
+def confirm_host(repository: Repository) -> None:
+    repository.host_key, repository.offered_host_key = repository.offered_host_key, ""
+    repository.state, repository.checked_at = "new", None
+    repository.save(update_fields=["host_key", "offered_host_key", "state", "checked_at"])
+
+
+def remove(actor: Actor, repository: Repository) -> None:
+    with transaction.atomic():
+        audit.record(actor, "repository.deleted", repository)
+        _remove_key(actor, repository)
+        repository.delete()
+
+
+def verify(pk: int) -> str | None:
+    """Ask the Git host, and write down what came out: one of `Repository.STATES`. None when the
+    answer does not count."""
+    repository = Repository.objects.get(pk=pk)
+    state, offered = _ask(repository)
+    # An answer counts only for what was asked: someone may have changed it meanwhile.
+    written = Repository.objects.filter(
+        pk=pk,
+        address=repository.address,
+        public_key=repository.public_key,
+        host_key=repository.host_key,
+        allow_internal=repository.allow_internal,
+    ).update(state=state, offered_host_key=offered, checked_at=timezone.now())
+    return state if written else None
+
+
+def _ask(repository: Repository) -> tuple[str, str]:
+    """The state, and the host's key when a person has to look at it."""
+    if repository.state == "key_writes":  # until there is a new key, this one is not used
+        return "key_writes", ""
+    try:
+        address = parse(repository.address)
+        if address.ssh and not repository.public_key:
+            return "no_key", ""
+        ip = ip_of(address, allow_internal=repository.allow_internal)
+    except AddressRefused:
+        return "address", ""
+    try:
+        if address.ssh and not repository.host_key:
+            return "host_unknown", _shown(repository, ip)
+        return _read_only(repository, address, ip), ""
+    except GitServiceError as error:
+        if error.reason == "host_unknown" and address.ssh:
+            return "host_changed", _shown_or_none(repository, ip)
+        return state_of(error, address), ""
+
+
+def state_of(error: GitServiceError, address: Address) -> str:
+    """Over HTTPS there is no key and nothing to confirm, so the same reasons read differently."""
+    reason = error.reason
+    if not address.ssh:
+        reason = {"not_found": "private", "host_unknown": "certificate"}.get(reason, reason)
+    return reason if reason in Repository.STATES else "failed"
+
+
+def _shown(repository: Repository, ip: str) -> str:
+    return git_client.host_key(
+        settings.SHISO_GIT_SERVICE, repository.pk, repository.address, ip, VERIFY_SECONDS
+    )
+
+
+def _shown_or_none(repository: Repository, ip: str) -> str:
+    try:
+        return _shown(repository, ip)
+    except GitServiceError:
+        return ""
+
+
+def _read_only(repository: Repository, address: Address, ip: str) -> str:
+    """Whether the repository can be read, and with a key that can do nothing else."""
+    service = settings.SHISO_GIT_SERVICE
+    if not address.ssh:
+        git_client.branches(service, repository.pk, Remote(repository.address, ip), VERIFY_SECONDS)
+        return "works"
+    try:
+        key = vault.get(key_name(repository.pk))
+    except Secret.DoesNotExist:
+        return "no_key"
+    if _public_half(key) != repository.public_key:
+        return "new"  # replaced since the row was read, perhaps for another address
+    remote = Remote(repository.address, ip, repository.host_key, key)
+    git_client.branches(service, repository.pk, remote, VERIFY_SECONDS)
+    try:
+        writes = git_client.can_write(service, repository.pk, remote, VERIFY_SECONDS)
+        return "key_writes" if writes else "works"
+    except GitServiceError:
+        return "write_unknown"

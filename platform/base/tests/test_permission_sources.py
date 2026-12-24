@@ -47,7 +47,8 @@ def layouts(modules: Any = None) -> dict[str, Any]:
     views = xml_views.build(modules or settings.SHISO_MODULES).models["accounts.Role"]
 
     def without_source(items: list[tuple[str, Any]]) -> dict[str, Any]:
-        return {k: v for k, v in items if k != "source"}  # where a node came from, not what it is
+        # not where a node came from, nor an attribute that came later and is left unset here
+        return {k: v for k, v in items if k != "source" and (k != "confirm_fields" or v)}
 
     shape = {
         "form": asdict(views.form, dict_factory=without_source),

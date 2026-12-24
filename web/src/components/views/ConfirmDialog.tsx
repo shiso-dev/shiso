@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../ui/Button";
 import { reportError } from "../../lib/error-routing";
 import type { ActionWords } from "../../lib/action-words";
@@ -9,13 +9,15 @@ import {
   DialogShell,
 } from "./DialogFrame";
 
-/** The one confirmation of every destructive verb (decision 0176, Q8): the title and the record's
+/** The one confirmation of every verb that asks first (decision 0176, Q8): the title and the record's
  * name come from `actionWords`, then the sentence the view's XML declares. `confirm` does the work;
  * the dialog closes when it ends. */
 export default function ConfirmDialog({
   words,
   label,
   sentence,
+  facts,
+  destructive,
   confirm,
   close,
   restoreFocus,
@@ -23,6 +25,10 @@ export default function ConfirmDialog({
   words: ActionWords;
   label: string;
   sentence: string;
+  /** The values the person confirms, below the sentence. */
+  facts?: ReactNode;
+  /** Something is lost: the button is red. */
+  destructive: boolean;
   confirm: () => Promise<void>;
   close: () => void;
   restoreFocus?: ComponentProps<typeof DialogShell>["restoreFocus"];
@@ -56,9 +62,14 @@ export default function ConfirmDialog({
       <DialogBody>
         {words.subject && <p>{words.subject}</p>}
         <p>{sentence}</p>
+        {facts}
       </DialogBody>
       <DialogFooter>
-        <Button kind="danger" loading={pending} onPress={() => void run()}>
+        <Button
+          kind={destructive ? "danger" : "primary"}
+          loading={pending}
+          onPress={() => void run()}
+        >
           {label}
         </Button>
         <Button onPress={close} isDisabled={pending}>

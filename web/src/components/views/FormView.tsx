@@ -17,6 +17,7 @@ import {
   FieldRow,
   LabelUnit,
 } from "./FieldInput";
+import { HelpTip } from "../ui/Tooltip";
 import { SmartButton } from "./SmartButton";
 import { ProgressTracker } from "./ProgressTracker";
 import { RecordActions } from "./RecordActions";
@@ -28,6 +29,7 @@ import "./CapabilityTable";
 import "./ModuleDescription";
 import "./ModuleForm";
 import "./AccessLines";
+import "./CopyValue";
 import styles from "./Views.module.css";
 
 /** In edit mode every writable field is present, empty or not, at its declared place. */
@@ -231,6 +233,10 @@ export function FormView({
     .filter((group) =>
       group.children?.some((field) => present(field, record, form, creating)),
     );
+  const titleHelp = children
+    .filter((child) => child.type === "group")
+    .flatMap((group) => group.children ?? [])
+    .find((item) => item.field === (node.title ?? "name") && item.help);
   const titleNode = form?.nodes.find(
     (item) => item.field === (node.title ?? "name"),
   );
@@ -366,6 +372,11 @@ export function FormView({
                     placeholder={node.title_placeholder || "Name"}
                   />
                 </div>
+              )}
+              {titleHelp && (
+                <span className={styles.titleHelp}>
+                  <HelpTip text={titleHelp.help!} label={titleHelp.label} />
+                </span>
               )}
             </div>
             {/* one rule for every model that Archive retires, as Odoo's ribbon */}

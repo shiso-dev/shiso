@@ -120,6 +120,9 @@ if _PRUNE_PASSWORD := _env("SHISO_PRUNE_DB_PASSWORD", ""):
 
 TEMPORAL_ADDRESS = _env("SHISO_TEMPORAL_ADDRESS")
 TEMPORAL_NAMESPACE = _env("SHISO_TEMPORAL_NAMESPACE", "default")
+# The Git service (source.git_service): the one process that runs Git, reached by the worker only.
+# It is handed keys, so SHISO guesses no address. Without one only repositories cannot be used.
+SHISO_GIT_SERVICE = _env("SHISO_GIT_SERVICE", "")
 
 SHISO_BASE_URL = _env("SHISO_BASE_URL", "http://localhost:8000").rstrip("/")
 # Proxies in front of SHISO that append to X-Forwarded-For. allauth's rate limits then count the

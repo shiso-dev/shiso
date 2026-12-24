@@ -83,6 +83,8 @@ services:
       PGHOST: postgres
       TEMPORAL_ADDRESS: temporal:7233
       SHISO_LOG_FILE: /tmp/shiso.log
+      SHISO_GIT_SERVICE: http://git:8080
+    networks: [default, git]
     volumes:
       - ../..:/workspaces/shiso:cached
       - web-node-modules:/workspaces/shiso/web/node_modules
@@ -95,6 +97,50 @@ services:
     depends_on:
       temporal-namespace:
         condition: service_completed_successfully
+
+  # The Git service (platform/source/git_service): the only process that runs Git. A flaw in Git could
+  # run code out of a repository, so it has none of SHISO's secrets (no env_file), sees its own code and
+  # the copies only, and shares a network with nobody but its caller. scripts/acceptance/git_service.sh
+  # extends this service and tries all of that. A second one needs its own network and volume.
+  # Its first process (starter.py) may switch the user and the group, and nothing else: it gives each
+  # repository a user id of its own. No other process here has a right, and none can get one back.
+  git:
+    image: shiso-dev:local
+    user: "0:0"
+    networks: [git]
+    volumes:
+      - ../../platform/source:/opt/shiso/source:ro
+      - git-copies:/copies
+    working_dir: /opt/shiso
+    command: ["python", "-m", "source.git_service.starter", "--port", "8080", "--store", "/copies"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g # Git that needs more is ended by the kernel, before the service (choom)
+    memswap_limit: 2g # with swap, so none: a key must not get to the disk
+    pids_limit: 512
+    ulimits: { core: 0 } # a memory image could hold a key
+    restart: unless-stopped
+    depends_on:
+      git-copies:
+        condition: service_completed_successfully
+
+  # One-shot: whose the folder of all copies is. Only the group `makers` (9998, rules.py) may make a
+  # copy in it, nobody can list it, and with the sticky bit each copy stays its owner's.
+  git-copies:
+    image: shiso-dev:local
+    user: root
+    network_mode: none
+    volumes:
+      - git-copies:/copies
+    command: ["sh", "-c", "chown 0:9998 /copies && chmod 1731 /copies"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
 
   # Docker-in-Docker for the helper's Docker probes (A6, decisions 0025 and 0032). A privileged
   # daemon of its own, so the fixtures never see the real Docker socket. It listens on a unix socket
@@ -158,7 +204,11 @@ services:
       dind:
         condition: service_healthy
 
+networks:
+  git:
+
 volumes:
+  git-copies:
   web-node-modules:
   pgdata:
   dind-socket:

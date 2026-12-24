@@ -1,0 +1,86 @@
+# The stack of scripts/acceptance/git_service.sh. The Git service is the one of the development
+# file with another image, so its user, mounts and limits are what is tested here.
+# `caller` stands where the platform stands: beside the service and beside the database.
+x-image: &image
+  image: shiso-git-service-test:local
+x-dev: &dev ../../../deploy/dev/compose.yaml
+
+services:
+  git-copies:
+    extends: { file: *dev, service: git-copies }
+    <<: *image
+    build: .
+  git:
+    extends: { file: *dev, service: git }
+    <<: *image
+    restart: "no"
+    command: &command ["python", "-m", "source.git_service.starter", "--port", "8080", "--store", "/copies", "--ca-file", "/ca/ca.pem"]
+    volumes: ["ca:/ca:ro"]
+
+  # The same service a second time, which shares nothing with the first.
+  second-copies:
+    extends: { file: *dev, service: git-copies }
+    <<: *image
+    volumes: !override ["second-copies:/copies"]
+  second:
+    extends: { file: *dev, service: git }
+    <<: *image
+    restart: "no"
+    command: *command
+    networks: !override [second]
+    volumes:
+      !override ["../../../platform/source:/opt/shiso/source:ro", "second-copies:/copies", "ca:/ca:ro"]
+    depends_on: !override
+      second-copies: { condition: service_completed_successfully }
+
+  caller:
+    <<: *image
+    networks: [git, second, inside]
+    working_dir: /srv/platform
+    environment:
+      PYTHONPATH: /srv/platform
+      VAULT_KEY: ${VAULT_KEY:-unset}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-unset}
+    volumes: ["../../../platform:/srv/platform:ro", "vault:/vault", "keys:/keys", ".:/test:ro"]
+    command: ["sleep", "infinity"]
+    init: true
+
+  # The two Git hosts, SSH and HTTPS; `decoy` has the name in DNS, `host` only the address.
+  host:
+    <<: *image
+    networks: [git, second]
+    working_dir: /srv/platform
+    volumes: ["../../../platform:/srv/platform:ro", "ca:/ca", "keys:/keys", ".:/test:ro"]
+    command: ["bash", "/test/host.sh"]
+    init: true
+  decoy:
+    <<: *image
+    networks:
+      git: { aliases: [git.test] }
+    command: ["python3", "-c", "import socket,sys\ns=socket.create_server(('',22))\nwhile 1:\n  c,a=s.accept();print('reached',a,flush=True);c.close()"]
+    init: true
+
+  # Another network: the database and Temporal, and a container that has no business with Git.
+  inside:
+    <<: *image
+    networks:
+      inside: { aliases: [postgres, temporal] }
+    command: ["python3", "-c", "import socket,threading\nfor p in (5432,7233): s=socket.create_server(('',p)); threading.Thread(target=lambda s=s:[s.accept() for _ in iter(int,1)]).start()"]
+    init: true
+  stranger:
+    <<: *image
+    networks: [inside]
+    command: ["sleep", "infinity"]
+    init: true
+
+networks:
+  git:
+  second:
+  inside:
+
+volumes:
+  git-copies:
+  second-copies:
+  ca:
+  vault:
+  keys:

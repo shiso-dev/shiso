@@ -38,8 +38,13 @@ class Field(Node):
     optional: bool = False
     # The word for one line of a lines input ("person"), so its button reads "Add person".
     singular: str = ""
-    # The keys a `detail_rows` value leaves out ("digest,id"), because another field shows them.
+    # The keys a `detail_rows` value leaves out ("digest,id"), because another field shows them;
+    # of a related table, the columns of the list it leaves out.
     hide: str = ""
+    # A related list drawn as the table of its own list, not as cards.
+    table: bool = False
+    # A related list with an Add button, for whoever is offered New on its own list.
+    create: bool = False
     # From the model, never from the XML: the labels of its choices, and how each value looks.
     labels: dict[str, str] = data_field(default_factory=dict)
     looks: dict[str, dict[str, str]] = data_field(default_factory=dict)
@@ -54,9 +59,13 @@ class Input(Field):
 class Button(Node):
     action: str
     kind: str = "secondary"
-    # A destructive verb asks "<label> <name>?" first, showing `confirm`, and toasts afterwards.
+    # A verb that is destructive or has `confirm` asks "<label> <name>?" first, showing `confirm`,
+    # and toasts afterwards; a destructive one asks with a red button.
     destructive: bool = False
     confirm: str = ""
+    # The fields of the form that the question shows with it ("offered_fingerprint"), as far as the
+    # record has them: what a person confirms stands in the window.
+    confirm_fields: str = ""
     # The dialog a click opens in place of acting at once: "operation", "module" or "history".
     dialog: str = ""
 

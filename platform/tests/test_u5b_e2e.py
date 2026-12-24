@@ -27,6 +27,7 @@ from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident
+from source.models import Repository
 
 from .chatter_world import post
 from .test_u4a_e2e import authenticate
@@ -90,6 +91,9 @@ def test_the_viewport_gate_allows_a_row_that_scrolls_inside_itself_but_not_a_loo
             viewport_bounds(page, 375)
 
 
+REPOSITORY_ADDRESS = "git@git.example.com:acme/addons.git"
+
+
 def seed_alerting(env: Environment, incident: Any) -> None:
     """A row for each alerting list (channels, recipients, windows, deliveries)."""
     from monitoring.models import AlertRecipient, Channel, MaintenanceWindow
@@ -121,6 +125,7 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
         name="Outgoing", defaults={"host": "smtp.example.com", "from_address": "ops@example.com"}
     )
     seed_alerting(env, incident)
+    Repository.objects.get_or_create(project=env.project, address=REPOSITORY_ADDRESS)
     # The inbox needs a notification: a colleague mentions the administrators, one of whom looks.
     admins = [u.pk for u in User.objects.filter(grants__role__key="administrator")]
     answer = post(make_admin("colleague"), env, "look", "note", mentions=admins)

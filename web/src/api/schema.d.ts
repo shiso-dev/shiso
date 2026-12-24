@@ -1250,6 +1250,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/source.repository/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.repository_list"];
+        put?: never;
+        post: operations["models_source.repository_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/source.repository/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["models_source.repository_retrieve"];
+        put: operations["models_source.repository_update"];
+        post?: never;
+        delete: operations["models_source.repository_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["models_source.repository_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/models/source.repository/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["models_source.repository_actions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/tenancy.client/": {
         parameters: {
             query?: never;
@@ -3411,6 +3459,7 @@ export interface components {
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
+            readonly repository_status: string | null;
         };
         OperationListResponse: components["schemas"]["OperationPage"] | components["schemas"]["ListGroups"];
         OperationPage: {
@@ -3981,6 +4030,14 @@ export interface components {
         PatchedProjectDetailRequest: {
             client?: number;
             name?: string;
+            source__largest_repository_gb?: string | null;
+            source__longest_fetch_minutes?: string | null;
+        };
+        PatchedRepositoryRequest: {
+            project?: number;
+            address?: string;
+            use?: components["schemas"]["UseEnum"];
+            allow_internal?: boolean;
         };
         PatchedRoleLevelsChangeRequest: {
             role?: string;
@@ -4241,11 +4298,26 @@ export interface components {
             readonly environment_count: number;
             readonly environment_statuses: string[];
             readonly has_chatter: boolean;
+            source__largest_repository_gb?: string | null;
+            source__longest_fetch_minutes?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    value: string;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /** @description The project's own page and what saves it. */
         ProjectDetailRequest: {
             client: number;
             name: string;
+            source__largest_repository_gb?: string | null;
+            source__longest_fetch_minutes?: string | null;
         };
         ProjectListResponse: components["schemas"]["ProjectPage"] | components["schemas"]["ListGroups"];
         ProjectPage: {
@@ -4328,6 +4400,81 @@ export interface components {
          * @enum {string}
          */
         RelationKindEnum: "serves" | "served" | "stored_in" | "on_server" | "uses_server" | "routes_to";
+        Repository: {
+            readonly id: number;
+            project: number;
+            readonly project_name: string;
+            readonly client: number;
+            readonly client_name: string;
+            address: string;
+            use?: components["schemas"]["UseEnum"];
+            readonly use_label: string;
+            allow_internal?: boolean;
+            readonly public_key: string;
+            readonly host_fingerprint: string;
+            readonly offered_fingerprint: string;
+            readonly state: components["schemas"]["RepositoryStateEnum"];
+            readonly state_label: string;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            readonly verifying: boolean;
+            /** @description Until the key was tried, for whoever can go on from here. */
+            readonly next_step: string | null;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+            readonly has_chatter: boolean;
+        };
+        RepositoryListResponse: components["schemas"]["RepositoryPage"] | components["schemas"]["ListGroups"];
+        RepositoryPage: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["Repository"][];
+        };
+        RepositoryRequest: {
+            project: number;
+            address: string;
+            use?: components["schemas"]["UseEnum"];
+            allow_internal?: boolean;
+        };
+        /**
+         * @description * `new` - Not verified yet
+         *     * `works` - Works
+         *     * `no_key` - Has no key; make a new one
+         *     * `key_refused` - Key refused; add it at the Git host
+         *     * `key_writes` - Key can write; add a new one as read-only
+         *     * `write_unknown` - Could not find out whether the key can write
+         *     * `not_found` - Not found, or the key is not added there
+         *     * `private` - Not found, or private: use git@host:path
+         *     * `host_unknown` - Host key not confirmed
+         *     * `host_changed` - Host key changed
+         *     * `certificate` - Certificate of the Git host is not trusted
+         *     * `address` - Address is not allowed or not known
+         *     * `unreachable` - Git host not reachable
+         *     * `time` - Git host took too long
+         *     * `redirect` - Moved; use the new address
+         *     * `old_form` - Git host only offers an outdated form of HTTPS
+         *     * `sha256` - Uses SHA-256 numbers, which SHISO does not support
+         *     * `busy` - Git was still busy with this repository; verify it again
+         *     * `number` - More repositories than SHISO can keep apart (45,533)
+         *     * `answer` - Has more branches than SHISO can read
+         *     * `failed` - Git could not read it
+         *     * `service` - SHISO's Git service does not answer
+         * @enum {string}
+         */
+        RepositoryStateEnum: "new" | "works" | "no_key" | "key_refused" | "key_writes" | "write_unknown" | "not_found" | "private" | "host_unknown" | "host_changed" | "certificate" | "address" | "unreachable" | "time" | "redirect" | "old_form" | "sha256" | "busy" | "number" | "answer" | "failed" | "service";
         Resource: {
             readonly id: number;
             readonly kind: components["schemas"]["ResourceKindEnum"];
@@ -4862,6 +5009,12 @@ export interface components {
             two_step_on: boolean;
             two_step_required: boolean;
         };
+        /**
+         * @description * `main` - Main
+         *     * `submodule` - Submodule
+         * @enum {string}
+         */
+        UseEnum: "main" | "submodule";
         User: {
             readonly id: number;
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
@@ -8453,6 +8606,213 @@ export interface operations {
                 /** @description A declared action of this model. */
                 action: "approve" | "cancel" | "clear_history" | "fail" | "reject" | "retry" | "revise";
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_source.repository_list": {
+        parameters: {
+            query?: {
+                /** @description The pagination cursor value. */
+                cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                /** @description Group key; dates accept :day, :week, :month (default), :year. */
+                group_by?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                project?: number;
+                /** @description A search term. */
+                search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
+                state?: string;
+                /** @description IANA zone for date groups; defaults to the server time zone. */
+                timezone?: string;
+                use?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListResponse"];
+                };
+            };
+        };
+    };
+    "models_source.repository_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+        };
+    };
+    "models_source.repository_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+        };
+    };
+    "models_source.repository_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+        };
+    };
+    "models_source.repository_destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "models_source.repository_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRepositoryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+        };
+    };
+    "models_source.repository_actions_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declared action of this model. */
+                action: "clear_history" | "confirm_host" | "new_key" | "verify";
+                id: number;
             };
             cookie?: never;
         };

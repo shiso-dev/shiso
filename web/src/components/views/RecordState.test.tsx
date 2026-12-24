@@ -71,3 +71,30 @@ it.each([
   draw(record, creating);
   expect(screen.queryByText("Archived")).toBeNull();
 });
+
+it("shows the help of the title field beside the title, read or new", () => {
+  const group = {
+    type: "group",
+    key: "details",
+    children: [
+      { type: "field", key: "name", field: "name", label: "Name", help: "So." },
+      { type: "field", key: "use", field: "use", label: "Use" },
+    ],
+  };
+  const node = { ...FORM, children: [group] } as unknown as ViewNode;
+  for (const creating of [false, true]) {
+    render(
+      <FormView
+        node={node}
+        record={{ id: 1, name: "One", use: "main" } as never}
+        declaredActions={[]}
+        run={() => undefined}
+        creating={creating}
+      />,
+    );
+    const help = screen.getByRole("button", { name: "Help: Name" });
+    expect(help.closest("[data-title-stack]")).toBeTruthy();
+    expect(help.closest("h1")).toBeNull();
+    cleanup();
+  }
+});

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Not in the menu: the Repositories tab of a project opens this list, so Projects stays lit. -->
+  <menuitem id="source_repository_menu" name="Repositories" parent="base.tenancy_project_menu"
+            action="source_repository_action" active="False"/>
+</odoo>

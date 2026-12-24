@@ -90,7 +90,7 @@ BOUNDED = {
     "accounts_user", "agents_agent", "agents_host",
     "audit_auditeventtype", "auth_group", "auth_permission", "configuration_setting",
     "configuration_settingvalue",
-    "discovery_relation", "discovery_resource", "django_content_type",
+    "discovery_placename", "discovery_relation", "discovery_resource", "django_content_type",
     "mail_server_mailserver", "mfa_authenticator",
     "modules_module", "monitoring_alertrecipient", "monitoring_channel", "monitoring_metric",
     "monitoring_probeslot", "operations_resourcefence",
@@ -98,6 +98,7 @@ BOUNDED = {
     "tenancy_environment", "tenancy_partnerinstallation", "tenancy_project", "tenancy_team",
     "accounts_user_groups", "accounts_user_user_permissions", "auth_group_permissions",
     "server_config_lastnumber",  # one row per environment: signing an order overwrites it
+    "source_repository",  # a person adds and deletes each one
     "vault_secret",  # one row per named secret: replace overwrites it, delete removes it
     "mail_attachment",  # one row per file of a message, deleted with it, kept for good otherwise
     "mail_follower",  # one row per person and record they follow, deleted with the record

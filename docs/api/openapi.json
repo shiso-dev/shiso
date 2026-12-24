@@ -7304,6 +7304,408 @@
                 }
             }
         },
+        "/api/v1/models/source.repository/": {
+            "get": {
+                "operationId": "models_source.repository_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "group_by",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Group key; dates accept :day, :week, :month (default), :year."
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Which field to use when ordering the results.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "project",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "A search term.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "state",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "timezone",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "IANA zone for date groups; defaults to the server time zone."
+                    },
+                    {
+                        "name": "use",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RepositoryListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "models_source.repository_create",
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RepositoryRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Repository"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.repository/{id}": {
+            "get": {
+                "operationId": "models_source.repository_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Repository"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "models_source.repository_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RepositoryRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Repository"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "models_source.repository_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedRepositoryRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Repository"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "models_source.repository_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/models/source.repository/{id}/actions/{action}": {
+            "post": {
+                "operationId": "models_source.repository_actions_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "clear_history",
+                                "confirm_host",
+                                "new_key",
+                                "verify"
+                            ]
+                        },
+                        "description": "A declared action of this model.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/models/tenancy.client/": {
             "get": {
                 "operationId": "models_tenancy.client_list",
@@ -16377,6 +16779,11 @@
                     "can_cancel": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "repository_status": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -16394,6 +16801,7 @@
                     "plan_identifiers",
                     "plan_revision",
                     "rejection_reason",
+                    "repository_status",
                     "status",
                     "status_look",
                     "status_url",
@@ -17904,6 +18312,35 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "source__largest_repository_gb": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "source__longest_fetch_minutes": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    }
+                }
+            },
+            "PatchedRepositoryRequest": {
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "type": "integer"
+                    },
+                    "address": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600
+                    },
+                    "use": {
+                        "$ref": "#/components/schemas/UseEnum"
+                    },
+                    "allow_internal": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -18683,6 +19120,53 @@
                     "has_chatter": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "source__largest_repository_gb": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "source__longest_fetch_minutes": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string"
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -18693,6 +19177,7 @@
                     "environment_statuses",
                     "has_chatter",
                     "id",
+                    "inherited_settings",
                     "name"
                 ]
             },
@@ -18707,6 +19192,16 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "source__largest_repository_gb": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "source__longest_fetch_minutes": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -19009,6 +19504,247 @@
                 ],
                 "type": "string",
                 "description": "* `serves` - Serves\n* `served` - Served\n* `stored_in` - Stored In\n* `on_server` - On Server\n* `uses_server` - Uses Server\n* `routes_to` - Routes To"
+            },
+            "Repository": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "project": {
+                        "type": "integer"
+                    },
+                    "project_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "client": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "address": {
+                        "type": "string",
+                        "maxLength": 600
+                    },
+                    "use": {
+                        "$ref": "#/components/schemas/UseEnum"
+                    },
+                    "use_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "allow_internal": {
+                        "type": "boolean"
+                    },
+                    "public_key": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "host_fingerprint": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "offered_fingerprint": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RepositoryStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "checked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "verifying": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "next_step": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Until the key was tried, for whoever can go on from here.",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "has_chatter": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "address",
+                    "checked_at",
+                    "client",
+                    "client_name",
+                    "has_chatter",
+                    "host_fingerprint",
+                    "id",
+                    "next_step",
+                    "offered_fingerprint",
+                    "project",
+                    "project_name",
+                    "public_key",
+                    "state",
+                    "state_label",
+                    "use_label",
+                    "verifying"
+                ]
+            },
+            "RepositoryListResponse": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/RepositoryPage"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ListGroups"
+                    }
+                ]
+            },
+            "RepositoryPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "previous": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Repository"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ]
+            },
+            "RepositoryRequest": {
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "type": "integer"
+                    },
+                    "address": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600
+                    },
+                    "use": {
+                        "$ref": "#/components/schemas/UseEnum"
+                    },
+                    "allow_internal": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "address",
+                    "project"
+                ]
+            },
+            "RepositoryStateEnum": {
+                "enum": [
+                    "new",
+                    "works",
+                    "no_key",
+                    "key_refused",
+                    "key_writes",
+                    "write_unknown",
+                    "not_found",
+                    "private",
+                    "host_unknown",
+                    "host_changed",
+                    "certificate",
+                    "address",
+                    "unreachable",
+                    "time",
+                    "redirect",
+                    "old_form",
+                    "sha256",
+                    "busy",
+                    "number",
+                    "answer",
+                    "failed",
+                    "service"
+                ],
+                "type": "string",
+                "description": "* `new` - Not verified yet\n* `works` - Works\n* `no_key` - Has no key; make a new one\n* `key_refused` - Key refused; add it at the Git host\n* `key_writes` - Key can write; add a new one as read-only\n* `write_unknown` - Could not find out whether the key can write\n* `not_found` - Not found, or the key is not added there\n* `private` - Not found, or private: use git@host:path\n* `host_unknown` - Host key not confirmed\n* `host_changed` - Host key changed\n* `certificate` - Certificate of the Git host is not trusted\n* `address` - Address is not allowed or not known\n* `unreachable` - Git host not reachable\n* `time` - Git host took too long\n* `redirect` - Moved; use the new address\n* `old_form` - Git host only offers an outdated form of HTTPS\n* `sha256` - Uses SHA-256 numbers, which SHISO does not support\n* `busy` - Git was still busy with this repository; verify it again\n* `number` - More repositories than SHISO can keep apart (45,533)\n* `answer` - Has more branches than SHISO can read\n* `failed` - Git could not read it\n* `service` - SHISO's Git service does not answer"
             },
             "Resource": {
                 "type": "object",
@@ -20985,6 +21721,14 @@
                     "two_step_on",
                     "two_step_required"
                 ]
+            },
+            "UseEnum": {
+                "enum": [
+                    "main",
+                    "submodule"
+                ],
+                "type": "string",
+                "description": "* `main` - Main\n* `submodule` - Submodule"
             },
             "User": {
                 "type": "object",

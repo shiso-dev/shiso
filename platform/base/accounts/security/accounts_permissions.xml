@@ -71,6 +71,7 @@
     <field name="group" ref="shiso_permission_group_projects"/>
     <field name="help">Change which code repository and branch an environment uses.</field>
     <field name="levels" eval="['assigned', 'all']"/>
+    <field name="shown" eval="True"/>
   </record>
   <record id="shiso_permission_deploy_nonprod" model="shiso.permission">
     <field name="key">deploy_nonprod</field>

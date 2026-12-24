@@ -72,6 +72,7 @@ from fleet.tests.m02_world import reap as reap
 from mail.models import Notification
 from monitoring.models import AlertRule
 from monitoring.tests.alerts_helpers import make_incident
+from source.models import Repository
 
 pytestmark = pytest.mark.operations_gate
 
@@ -143,6 +144,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "proposal": side.proposal_id,
         "incident": side.incident_id,
         "backup": side.backup_id,
+        "repository": side.repository_id,
         "saved_filter": side.saved_filter_id,
         "navigation_entry": side.navigation_entry_id,
         "trusted_browser": side.trusted_browser_id,
@@ -321,6 +323,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
             environment_id=side.envs["staging"]["id"],
             client_name=side.client["name"],
             step_id="step-1",
+        ).pk
+        side.repository_id = Repository.objects.create(
+            project_id=side.project["id"], address=f"https://git.example/{side.client['name']}.git"
         ).pk
         side.navigation_entry_id = NavigationEntry.objects.create(
             user=side.dev, kind="project", object_id=side.project["id"], pinned=True

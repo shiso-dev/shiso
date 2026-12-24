@@ -1,5 +1,6 @@
 """The one gate to a chatter: whoever can read the record, asked as the record's own API asks it.
-A client or project takes a grant that covers it itself (`has_chatter`).
+A client or project, and a record of one (`chatter_of`), takes a grant that covers it itself
+(`has_chatter`).
 
 Every route goes through `readable`; the mention list, adding a follower and every notification
 through `readers`, the same question about many people."""
@@ -42,10 +43,16 @@ def readable_rows(api: Any, user: Any, ctx: AuthorityContext | None = None) -> Q
     return rows
 
 
+def _owner(record: Any) -> Any:
+    """The record whose grants open the chatter: itself, or what `chatter_of` names."""
+    field = getattr(record, "chatter_of", "")
+    return getattr(record, field) if field else record
+
+
 def has_chatter(ctx: AuthorityContext, record: Any) -> bool:
     """A person of one environment sees its client and project as the way there: their notes, which
     may be about other projects, stay closed."""
-    return not isinstance(record, (Client, Project)) or covered(ctx, record)
+    return not isinstance(_owner(record), (Client, Project)) or covered(ctx, record)
 
 
 def readable(api: Any, user: Any, record_id: str) -> Any | None:
@@ -80,6 +87,7 @@ def people() -> QuerySet[User]:
 def covered(held: AuthorityContext, record: Any) -> bool:
     """True if the grants `held` was built from reach the record itself. The client or project a
     person sees only as the parent of an assigned environment is read, not covered."""
+    record = _owner(record)
     for name, model in TARGET_MODELS.items():
         if isinstance(record, model):
             return covers_targets(held, [{"type": name, "id": record.pk}])
@@ -110,6 +118,10 @@ def readers(api: Any, record_id: str, among: Iterable[int] | None = None) -> lis
         record = model(pk=model._meta.pk.to_python(record_id))
     except ValidationError:  # not a key of this model
         return []
+    if getattr(model, "chatter_of", ""):  # its owner is read from the row
+        record = model._default_manager.filter(pk=record.pk).first()
+        if record is None:
+            return []
     held = AuthorityContext.for_people(asked, api.capability)
     # Each person's own rules on the record; the row that comes back is the person's ID.
     # shortcut: the rules are put into words once per person (for 200 people about 2 seconds on a
