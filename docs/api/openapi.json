@@ -15967,6 +15967,11 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "passed_approval": {
+                        "type": "boolean",
+                        "description": "Whether a cancelled operation had its approval by then, or ran without needing one: a\ncancel takes an approval back with this reason, and leaves that of a job that runs.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -15995,6 +16000,7 @@
                     "created_at",
                     "has_blocked_resources",
                     "id",
+                    "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
                     "rejection_reason",
@@ -19513,10 +19519,11 @@
                     "environment",
                     "host",
                     "resource",
-                    "operation"
+                    "operation",
+                    "setting"
                 ],
                 "type": "string",
-                "description": "* `client` - client\n* `project` - project\n* `environment` - environment\n* `host` - host\n* `resource` - resource\n* `operation` - operation"
+                "description": "* `client` - client\n* `project` - project\n* `environment` - environment\n* `host` - host\n* `resource` - resource\n* `operation` - operation\n* `setting` - setting"
             },
             "SearchResponse": {
                 "type": "object",

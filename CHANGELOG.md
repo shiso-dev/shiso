@@ -16,15 +16,25 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 - `install.sh --replace`: a server whose agent is broken or removed, or whose key may have leaked, is connected again as the same server, with its history. The old agent is refused from then on. Without `--replace` the installer now stops on a server that is already connected, and names the SHISO it belongs to.
 - `shiso-agent job allow backup`: the administrator of a server says which Odoo database SHISO may back up, and into which folder. A backup is asked for through the API: there is no page for it yet. It stays on the server where it was made. See [let SHISO back up an Odoo](docs/admin/allow-backups.md).
-- `shiso-agent job allow deploy`: the administrator of a server says which Odoo SHISO may deploy to, with which key and from which repository. The deploy itself follows in a later version.
 - Start, stop and restart the Odoo services of an environment, from its page. On production an administrator confirms each one with a sign-in code. The administrator of the server says in the agent's list which services and containers SHISO may touch.
+- Ctrl K also finds a setting by its name, for administrators, below the pages.
+- A new password that is known from a data leak is refused. To find out, SHISO sends the first 5 characters of the password's SHA-1 hash to the public service Have I Been Pwned (`api.pwnedpasswords.com`), never the password. Without internet access the check is skipped and the page says so. Switch it off with the setting Refuse passwords known from data leaks. See [password rules](docs/development.md#password-rules).
 
 ### Changed
 
+- Whoever may approve an operation, or asked for it, can read its plan, also without the permission "View logs".
+- An administrator can cancel a rejected operation of somebody else, for example of a person who left. The reason stands in the audit log, and the page keeps the reason of the rejection.
+- Clearer names: "Measurements in a row", "Original threshold" and "Original severity" in the alert rules, "Trusted since" for a trusted browser, "Changes in other modules" of a module, "Sign-in name" of a mail server.
+- Before you install an add-on, SHISO also shows and asks about its ready-made records about people and their rights, for example "changes Role permissions (2 records)".
+- The audit log no longer shows "Correlation" and "Policy revision", which were always empty.
 - The automatic scans of your servers have a worker of their own. They no longer take the place of what people start, however many of them wait for a server.
 - You can scan a server by hand while its automatic scan still waits to begin.
+- Wrong passwords are counted for each username, whatever address of SHISO was used. The page that asks for your password again counts with the sign-in.
 - After a site is removed from a web proxy, its visitors count for 30 more days when SHISO decides who may read the proxy's log. People who may not read the logs of that site's environment get the log again after those days, from then on. The Logs tab says until when. See [who sees the web proxy's log](docs/helper.md).
 - The key of each server's agent is renewed once a year, by itself. The server's page shows since when the key is in use, and says so when a replaced key is used again.
+- When a client leaves a server, its database and Odoo service stop closing the web proxy's log for others after 30 days, as its web sites do. For a client that left before this release, the 30 days begin with the first complete scan. People who may not read the logs of that client get the log from the end of those days on.
+- The web proxy's log no longer waits for parts of a scan that say nothing about visitors: folders of add-ons, Odoo's version file, certificates and scheduled jobs. See [who sees the web proxy's log](docs/helper.md).
+- In a new password the username, the word shiso and the address of your SHISO no longer count towards the length. A password of digits only is no longer refused for that alone. Passwords that exist already keep working.
 
 ### Fixed
 

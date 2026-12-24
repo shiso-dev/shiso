@@ -338,6 +338,8 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "shiso_cache",
+        # Above this number Django also deletes entries that still count.
+        "OPTIONS": {"MAX_ENTRIES": 100_000},
     },
 }
 
@@ -390,7 +392,8 @@ AUTH_PASSWORD_VALIDATORS = [
     # the shortest length is a setting (base.password_min_length)
     {"NAME": "base.accounts.live_settings.SettingsMinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    # the words of this installation, and passwords known from a data leak
+    {"NAME": "base.accounts.password_checks.OwnPasswordRules"},
 ]
 
 # The async process (shiso.asgi, compose service `live`) serves only held requests.

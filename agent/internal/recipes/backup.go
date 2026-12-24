@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -120,6 +121,10 @@ func owned(ctx context.Context, h JobHost, unit, service string) (map[string]str
 
 // limits are the ends that systemd made, by its word for them.
 var limits = map[string]string{"timeout": "time_limit", "oom-kill": "memory_limit"}
+
+// stoppedAs are the errors of a run whose time was up: systemd ends all its processes at once, and the job can see one
+// of the others end before it gets the signal itself.
+var stoppedAs = []string{"stopped", "dump_failed", "database_error", "fence_lost"}
 
 const polls = 3 // how often a unit that has ended may still have nothing in the journal
 
@@ -253,7 +258,7 @@ func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll
 			}
 			// At the memory limit the kernel ends any of the job's processes, so any error can come of it.
 			if limit := limits[p["Result"]]; limit != "" && last.Event == "failed" &&
-				(limit == "memory_limit" || last.Error == "stopped" || last.Error == "dump_failed") {
+				(limit == "memory_limit" || slices.Contains(stoppedAs, last.Error)) {
 				last.Error = limit
 			}
 		case later.run != "" || ended >= polls:

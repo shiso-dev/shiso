@@ -3,11 +3,13 @@
 import gzip
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.signals import user_logged_out
 from django.test import Client as WebClient
 from playwright.sync_api import expect
 
@@ -18,7 +20,7 @@ from base.tests.m02_world import ensure_roles
 from base.tests.outbox_helpers import committed
 from fleet.operations import services
 
-from .test_web_e2e import axe, no_overflow
+from .test_web_e2e import axe, no_overflow, sign_out
 from .test_web_e2e import page as page
 from .ui_gates import FIRST_SCREEN_JS_MAX
 
@@ -97,6 +99,24 @@ def authenticate(page: Any, live_server: Any, user: User) -> None:
             }
         ]
     )
+
+
+def test_sign_out_in_the_menu_reaches_the_sign_in_page_on_a_slow_machine(page, live_server):
+    # The menu's spare history entry is taken back late, and the server answers late.
+    page.add_init_script("""const go = History.prototype.go;
+      History.prototype.go = function (n) { setTimeout(() => go.call(this, n), 50); };""")
+    ensure_roles()
+    authenticate(page, live_server, make_admin("slow-sign-out"))
+    page.goto(live_server.url + "/projects")
+
+    def slow(**kwargs: Any) -> None:
+        time.sleep(0.5)
+
+    user_logged_out.connect(slow)
+    try:
+        sign_out(page)
+    finally:
+        user_logged_out.disconnect(slow)
 
 
 @pytest.mark.parametrize("role", ["administrator", "developer", "functional_consultant"])

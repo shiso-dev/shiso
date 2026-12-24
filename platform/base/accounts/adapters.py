@@ -19,6 +19,11 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         user = super().authenticate(request, **credentials)
         return None if getattr(user, "is_service_account", False) else user
 
+    def _get_login_attempts_cache_key(self, request: HttpRequest, **credentials: Any) -> str:
+        """Wrong passwords are counted for each username, whatever address of SHISO was used.
+        A private method of allauth: a test fails when a new version no longer calls it."""
+        return f"username:{credentials['username'].lower()}"
+
     def add_message(
         self,
         request: HttpRequest,

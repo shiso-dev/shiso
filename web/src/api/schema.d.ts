@@ -3314,6 +3314,11 @@ export interface components {
             readonly blocked_resources: string[];
             readonly rejection_reason: string;
             readonly has_blocked_resources: boolean;
+            /**
+             * @description Whether a cancelled operation had its approval by then, or ran without needing one: a
+             *     cancel takes an approval back with this reason, and leaves that of a job that runs.
+             */
+            readonly passed_approval: boolean;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
@@ -4467,9 +4472,10 @@ export interface components {
          *     * `host` - host
          *     * `resource` - resource
          *     * `operation` - operation
+         *     * `setting` - setting
          * @enum {string}
          */
-        SearchHitKindEnum: "client" | "project" | "environment" | "host" | "resource" | "operation";
+        SearchHitKindEnum: "client" | "project" | "environment" | "host" | "resource" | "operation" | "setting";
         SearchResponse: {
             results: components["schemas"]["SearchHit"][];
         };

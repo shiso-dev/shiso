@@ -64,9 +64,9 @@
             <field name="steps" readonly="1" string="Steps" widget="timeline"/>
           </page>
           <page name="plan" string="Plan">
-            <!-- the digest and the ids are on Technical details -->
+            <!-- the digest and the ids are on Technical details, the targets stand above as Applies to -->
             <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows"
-                   hide="digest,id"/>
+                   hide="digest,id,targets,step_id,host_id,probe,resource"/>
           </page>
           <page name="approvals_tab" string="Approvals">
             <field name="approvals" readonly="1" string="Approvals" widget="timeline"/>

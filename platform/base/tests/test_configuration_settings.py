@@ -20,7 +20,10 @@ SECRET_LOOKING = re.compile(
     re.I,
 )
 
-NOT_A_SECRET = {"base.token_retention_days"}  # a period, not a token
+NOT_A_SECRET = {
+    "base.token_retention_days",  # a period, not a token
+    "base.password_leak_check",  # on or off, not a password
+}
 
 
 def test_a_declared_setting_reads_its_default_typed():

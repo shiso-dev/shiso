@@ -48,5 +48,9 @@ def test_the_modules_changes_are_the_three_the_guide_promises(users):
     lines = [r["change"] for r in detail["changes"]]
     assert len(lines) == 2  # the field and the view
     assert "project_count" in lines[0] and "Client form" in lines[1]
-    # the permission is the third line; it is the one that needs the administrator's confirmation
-    assert [r["change"] for r in detail["security_changes"]] == ["See project counts"]
+    # the permission is the third line; it needs the administrator's confirmation, and so does
+    # the record that gives it to a role
+    assert [r["change"] for r in detail["security_changes"]] == [
+        "changes Role permissions (1 record)",
+        "See project counts",
+    ]

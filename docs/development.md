@@ -160,7 +160,7 @@ There is no default account or password. On a fresh database (after `scripts/mig
 uv run python platform/manage.py setup_admin --username admin --email admin@example.com
 ```
 
-It creates an inactive administrator and prints one single-use link such as `http://localhost:8000/setup/<token>` (set `SHISO_BASE_URL` to your public URL). Open it while the server is running, choose a password that passes Django's password validators, and you are sent to the sign-in page. Administrator authority stays inactive until you enrol TOTP (see "Sign-in and MFA" below). The link expires after 30 minutes and works once; only its SHA-256 hash is stored. The command refuses, changing nothing, if an active administrator exists or an unexpired link is outstanding. If a link expired unused, run the command again.
+It creates an inactive administrator and prints one single-use link such as `http://localhost:8000/setup/<token>` (set `SHISO_BASE_URL` to your public URL). Open it while the server is running, choose a password (the page lists the rules, see "Password rules" below), and you are sent to the sign-in page. Administrator authority stays inactive until you enrol TOTP (see "Sign-in and MFA" below). The link expires after 30 minutes and works once; only its SHA-256 hash is stored. The command refuses, changing nothing, if an active administrator exists or an unexpired link is outstanding. If a link expired unused, run the command again.
 
 `setup_admin` also gives that user an unscoped `administrator` grant. Administrator authority comes only from such a grant (active user, not expired, no scope); `is_superuser` is not consulted.
 
@@ -175,6 +175,18 @@ There is no public sign-up. An administrator invites a user with `POST /api/v1/m
 Login, TOTP and recovery codes come from django-allauth (`allauth.account`, `allauth.mfa`), mounted under `/accounts/`: sign in at `/accounts/login/` with username and password. Public sign-up is closed (`base.accounts.adapters.AccountAdapter`); accounts still come only from setup and invitation links.
 
 A grant of a role listed in the setting Roles that must use two-step sign-in (`base.mfa_required_roles`, role codes, default `administrator`) counts only while its user has a TOTP authenticator, so the rule is checked on every request: resetting a user's MFA removes their authority from sessions that are already open. Until the user enrols, a middleware redirects every page to `/accounts/2fa/totp/activate/` (allauth asks for the password once more first) and answers `/api/` with 403 JSON; allauth's own MFA pages, logout, `/static/`, `/healthz` and `/readyz` stay reachable. Enrolling TOTP also issues the recovery codes.
+
+### Password rules
+
+They count on every page that sets a password: the setup link, an invitation, the link after Reset sign-in, and the change of a password. They are the validators in `AUTH_PASSWORD_VALIDATORS`; SHISO's own are in `base/accounts/password_checks.py`. There is no rule about kinds of characters: a long password of digits only is judged like any other.
+
+- **Length:** at least the setting Shortest password (`base.password_min_length`). The username, the word shiso and the host name in `SHISO_BASE_URL` do not count towards it (names of fewer than 4 letters are not looked for).
+- **Easy to guess:** very common passwords, and ones too close to the person's name or email, are refused.
+- **Known from a data leak:** SHISO asks the public service [Have I Been Pwned](https://haveibeenpwned.com/Passwords), at `api.pwnedpasswords.com`. It sends the first 5 characters of the password's SHA-1 hash, gets back every known hash that starts with them, and compares the rest itself. The password, its complete hash, the username and the address of this SHISO are not in the request. The service does see the network address the request comes from.
+
+The setting Refuse passwords known from data leaks (`base.password_leak_check`, on by default) switches the lookup off. Without an answer within 2 seconds, for example on a server without internet access, the other rules decide alone. The page then says that the password could not be checked, and the server log has a warning with the kind of error only.
+
+In tests nothing asks the real service: a fixture in `platform/conftest.py` answers "not listed".
 
 `setup_admin` marks the first administrator as the emergency administrator (`User.is_emergency_admin`; the database allows at most one). TOTP replay protection and allauth's rate limits use Django's cache, which is per-process by default; configure a shared `CACHES` backend before running more than one worker.
 

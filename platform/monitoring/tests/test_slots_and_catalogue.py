@@ -40,6 +40,13 @@ def test_an_old_row_reads_a_metric_added_later_as_null():
     assert len(row["v"]) == 2  # no rewrite: the row is as it was
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("turn", ["first", "second"])
+def test_measurements_that_a_test_commits_do_not_reach_the_next_test(turn):
+    assert rows() == []
+    put(timezone.now(), [1.0])
+
+
 def test_the_size_watch_records_as_the_system_actor_when_the_size_is_over_the_limit():
     Setting.objects.filter(key="monitoring.database_size_limit_mb").update(value="1")
     values.forget()

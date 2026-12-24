@@ -45,7 +45,7 @@ def test_search_scoped_world_and_hidden_values(world, role):
     project_id = world.a.project["id"]
     assert env["route"] == f"/projects/{project_id}?view=workspace&child={env['id']}"
     for kind, route, _ in KINDS:
-        if kind == "host":
+        if kind in ("host", "setting"):
             assert api.get(model_url(route)).status_code == 403
             continue
         listed = rows(api, model_url(route), {"search": world.a.client["name"]})["results"]
@@ -69,7 +69,7 @@ def test_search_caps_all_six_kinds_and_canonical_routes(world):
     response = api.get(URL, {"q": "Zebra"})
     assert response.status_code == 200
     hits = response.json()["results"]
-    assert Counter(r["kind"] for r in hits) == {kind: 10 for kind, _, _ in KINDS}
+    assert Counter(r["kind"] for r in hits) == {k: 10 for k, _, _ in KINDS if k != "setting"}
     # An operation reads as on every other screen, not by its stored codes.
     said = {(r["label"], r["context"]) for r in hits if r["kind"] == "operation"}
     shown = {(o.get_action_type_display(), STATUS_WORDS[o.state]) for o in Operation.objects.all()}

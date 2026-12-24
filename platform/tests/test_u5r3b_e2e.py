@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from base.accounts.models import SavedFilter
+from base.configuration.models import Setting
 from base.tests.outbox_helpers import committed
 
 from .test_u4a_e2e import authenticate
@@ -48,6 +49,21 @@ def test_ctrl_k_types_and_enter_opens_a_page(page, live_server, ui_world):
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(r"/projects"))
     settled(page)
+
+
+def test_a_setting_opens_from_the_menu_and_no_row_repeats_its_heading(page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    setting = Setting.objects.get(key="base.search_rate_per_minute")
+    page.goto(f"{live_server.url}/attention")
+    settled(page)
+    open_menu(page).fill(setting.label)
+    options = page.get_by_role("listbox", name="Search results")
+    expect(options.locator("h3")).to_have_text("Settings")
+    expect(options.get_by_role("option")).to_have_text(setting.label)
+    page.keyboard.press("Enter")
+    expect(page).to_have_url(re.compile(rf"/configuration/{setting.pk}\b"))
+    settled(page)
+    expect(page.get_by_role("heading", name=setting.label).first).to_be_visible()
 
 
 def test_a_record_action_runs_from_the_menu_and_a_refused_one_is_absent(

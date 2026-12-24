@@ -80,6 +80,7 @@ def test_the_search_kinds_keep_their_order_and_addresses():
         ("host", "hosts"),
         ("resource", "resources"),
         ("operation", "operations"),
+        ("setting", "configuration"),
     ]
 
 

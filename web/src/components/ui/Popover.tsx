@@ -15,10 +15,14 @@ export function useBackLayer(back: () => void, active = true) {
   const history = useRouter({ warn: false })?.history;
   useEffect(() => {
     if (!active) return;
+    let closed = false; // before the engine was there: it never gets an entry
     const added = import("../../lib/back-layers").then((engine) =>
-      engine.addLayer(latest, history),
+      closed ? undefined : engine.addLayer(latest, history),
     );
-    return () => void added.then((remove) => remove());
+    return () => {
+      closed = true;
+      void added.then((remove) => remove?.());
+    };
   }, [active, history]);
 }
 

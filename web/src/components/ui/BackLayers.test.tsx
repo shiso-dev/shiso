@@ -127,6 +127,51 @@ it("closing another way removes the entry: the next Back leaves the page", async
   expect(here()).toBe("/a");
 });
 
+it("a page load waits for the pop, and a layer that closes later does not cancel it", async () => {
+  await open("dialog");
+  await open("menu");
+  const go = vi.spyOn(History.prototype, "go");
+  const entry: unknown[] = [];
+  window.layerLeave!(() => entry.push(window.history.state?.__layer));
+  await close("menu");
+  expect(entry).toEqual([undefined]);
+  expect(go).toHaveBeenCalledTimes(1);
+  await close("dialog");
+  expect(go).toHaveBeenCalledTimes(1);
+  go.mockRestore();
+});
+
+it("a layer closed before the engine has loaded never touches the history", async () => {
+  const length = window.history.length;
+  const go = vi.spyOn(History.prototype, "go");
+  act(() => {
+    layers.menu = { open: true, guard: () => true };
+    rerender();
+  });
+  await close("menu"); // the engine's import has not answered yet
+  expect(window.history.length).toBe(length);
+  expect(go).not.toHaveBeenCalled();
+  go.mockRestore();
+});
+
+it("a form that loads a page is sent once the pop is over", async () => {
+  await open("menu");
+  const form = document.body.appendChild(document.createElement("form"));
+  const sent: unknown[] = [];
+  const send = (event: Event) => {
+    if (event.defaultPrevented) return;
+    event.preventDefault(); // jsdom loads no pages
+    sent.push(window.history.state?.__layer);
+  };
+  window.addEventListener("submit", send);
+  form.requestSubmit();
+  expect(sent).toEqual([]);
+  await close("menu");
+  expect(sent).toEqual([undefined]);
+  window.removeEventListener("submit", send);
+  form.remove();
+});
+
 it("Forward does not reopen a closed layer", async () => {
   await open("menu");
   await back();

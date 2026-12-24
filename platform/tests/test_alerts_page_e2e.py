@@ -61,7 +61,7 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
         field(form, "Timeout").fill("5")
         field(form, "Order").fill("10")
         choose(form, "Security", "None")
-        field(form, "User").fill("mailer")
+        field(form, "Sign-in name").fill("mailer")
         field(form, "Password").fill(PASSWORD)
         field(form, "From address").fill("shiso@example.com")
         form.get_by_role("button", name="Save").click()

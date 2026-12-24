@@ -56,13 +56,21 @@
     <record id="configuration_setting_password_min_length" model="configuration.Setting">
       <field name="key">base.password_min_length</field>
       <field name="label">Shortest password (characters)</field>
-      <field name="help">Counts when somebody chooses a new password; passwords that exist already keep working. Very common passwords, passwords of digits only and passwords too close to the person's own name or email are refused at any length.</field>
+      <field name="help">Counts when somebody chooses a new password; passwords that exist already keep working. The username, the word shiso and the address of this SHISO do not count towards it. Very common passwords and passwords too close to the person's own name or email are refused at any length.</field>
       <field name="type">int</field>
       <field name="default">8</field>
       <field name="minimum">8</field>
       <field name="maximum">64</field>
       <field name="floor">8</field>
       <field name="ceiling">128</field>
+      <field name="sensitive" eval="True"/>
+    </record>
+    <record id="configuration_setting_password_leak_check" model="configuration.Setting">
+      <field name="key">base.password_leak_check</field>
+      <field name="label">Refuse passwords known from data leaks</field>
+      <field name="help">On: a new password is looked up with the public service Have I Been Pwned (api.pwnedpasswords.com). SHISO sends the first 5 characters of the password's SHA-1 hash, never the password, the whole hash or the username. If the service does not answer, the check is skipped and the page says so.</field>
+      <field name="type">bool</field>
+      <field name="default">true</field>
       <field name="sensitive" eval="True"/>
     </record>
     <record id="configuration_setting_login_failed_attempts" model="configuration.Setting">

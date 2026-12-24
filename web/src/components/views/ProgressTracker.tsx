@@ -36,7 +36,11 @@ export function ProgressTracker({
 }) {
   const status = text(value);
   // A value that is neither an operation's word nor a declared stage marks no step.
-  const own = OPERATION_STEP[status];
+  // A cancelled operation stops where it got to.
+  const own =
+    status === "Cancelled" && !record?.passed_approval
+      ? 1
+      : OPERATION_STEP[status];
   const declared = own === undefined ? (stages?.indexOf(status) ?? -1) : -1;
   const current = step ?? own ?? declared;
   const finished =

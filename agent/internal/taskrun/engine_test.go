@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -265,13 +266,32 @@ func TestConcurrentTasksOnOneResourceAreSerialised(t *testing.T) {
 			}
 		}
 	}
-	// other resources are not held up
-	long := func(name string) map[string]any { return map[string]any{"name": name, "sleep_ms": int64(2000)} }
-	r.handle(opts{n: 4, gen: 3, resource: "host:2", args: long("four")})
-	r.handle(opts{n: 5, gen: 3, resource: "host:3", args: long("five")})
-	four, five := r.settled(4), r.settled(5)
-	if !four.Transitions[1].At.Before(five.Transitions[2].At) || !five.Transitions[1].At.Before(four.Transitions[2].At) {
-		t.Fatalf("two different resources should run side by side: %v, %v", four.Transitions, five.Transitions)
+}
+
+// Each effect ends only when the other one has begun too, so no clock is needed to see both at once.
+func TestTasksOnTwoResourcesRunSideBySide(t *testing.T) {
+	var begun atomic.Int32
+	both := make(chan struct{})
+	r := newRig(t, func(c *Config) {
+		c.Types = map[string]Type{"noop.marker": {Name: "noop.marker", Version: 1, Mutation: true, Timeout: time.Minute,
+			ValidateArgs: func(map[string]any) error { return nil },
+			Run: func(ctx context.Context, _ RunContext) (map[string]any, error) {
+				if begun.Add(1) == 2 {
+					close(both)
+				}
+				select {
+				case <-both:
+					return map[string]any{}, nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			}}}
+	})
+	r.handle(opts{n: 1, gen: 3, resource: "host:2"})
+	r.handle(opts{n: 2, gen: 3, resource: "host:3"})
+	for n := 1; n <= 2; n++ {
+		r.settled(n)
+		want(t, r.states(n), "accepted", "started", "succeeded")
 	}
 }
 

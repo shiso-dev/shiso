@@ -44,7 +44,7 @@
           <page name="changes_tab" string="Changes">
             <field name="security_changes" readonly="1" string="Needs your confirmation" widget="permission_chips" block="1"
                    invisible="[('state', '=', 'installed')]"/>
-            <field name="changes" readonly="1" string="Elsewhere" widget="line_table" block="1"/>
+            <field name="changes" readonly="1" string="Changes in other modules" widget="line_table" block="1"/>
           </page>
           <page name="technical_tab" string="Technical">
             <field name="version" readonly="1" string="Version"/>

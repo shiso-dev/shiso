@@ -27,8 +27,6 @@
           <field name="outcome" readonly="1" string="Outcome" widget="status"/>
           <field name="target_type_label" readonly="1" string="Target type"/>
           <field name="target" readonly="1" string="Target" widget="reference"/>
-          <field name="correlation_id" readonly="1" string="Correlation"/>
-          <field name="policy_revision" readonly="1" string="Policy revision"/>
         </group>
         <group name="detail_group" string="Detail">
           <field name="detail" readonly="1" string="Detail" widget="detail_rows" block="1"/>

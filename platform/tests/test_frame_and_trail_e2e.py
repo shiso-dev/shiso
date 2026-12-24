@@ -293,7 +293,6 @@ def test_a_refused_page_says_nothing_about_what_exists(page, live_server, ui_wor
 
 
 # 10
-# One page per case: on GitHub, a page opened a few ms after a menu closed was at times cancelled.
 @pytest.mark.parametrize("name", ["List actions", "Record actions"])
 def test_no_ring_is_drawn_round_a_whole_gear_menu(page, live_server, ui_world, name):
     record = f"/{ui_world['prod'].project_id}" if name == "Record actions" else ""

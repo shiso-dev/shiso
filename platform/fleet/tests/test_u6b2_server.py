@@ -8,6 +8,7 @@ from base.tests.approvals_helpers import grant
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.operations_helpers import client_target
+from fleet.operations.models import Operation, PlanRevision
 
 from .operations_helpers import create
 
@@ -28,7 +29,7 @@ def rejected(world: Any) -> tuple[Any, Any, Any]:
     return dev, admin, op
 
 
-def test_detail_carries_the_rejection_reason_only_while_rejected(world):
+def test_detail_carries_the_rejection_reason_also_after_it_was_cancelled(world):
     dev, admin, op = rejected(world)
     for user in (dev, admin):
         assert (
@@ -42,10 +43,19 @@ def test_detail_carries_the_rejection_reason_only_while_rejected(world):
         {"reason": "Not needed"},
         format="json",
     )
-    assert (
-        api_as(dev).get(f"/api/v1/models/operations.operation/{op.pk}").json()["rejection_reason"]
-        == ""
-    )
+    ended = api_as(dev).get(f"/api/v1/models/operations.operation/{op.pk}").json()
+    assert (ended["status"], ended["rejection_reason"]) == ("Cancelled", REASON)
+    assert ended["passed_approval"] is False
+
+
+def test_a_plan_that_was_revised_after_the_rejection_was_not_rejected(world):
+    dev, _, op = rejected(world)
+    url = f"/api/v1/models/operations.operation/{op.pk}"
+    PlanRevision.objects.create(operation=op, number=2, content={}, digest="2")
+    Operation.objects.filter(pk=op.pk).update(state="waiting_for_approval")
+    api_as(dev).post(f"{url}/actions/cancel", {"reason": "Not needed"}, format="json")
+    ended = api_as(dev).get(url).json()
+    assert (ended["status"], ended["rejection_reason"]) == ("Cancelled", "")
 
 
 def test_attention_item_for_the_requester_names_the_reason(world):

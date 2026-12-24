@@ -11,7 +11,8 @@ import type { RouterHistory } from "@tanstack/history";
  * layer count: closing any other way (Escape, button, swipe) pops the spare entry, and a layer
  * that stays open after Back (a dirty form answered "Stay") gets its entry back. A navigation
  * (`router.history.push`) first pops the spare entries, so it never sits above one and Back
- * from it never lands on a dead entry.
+ * from it never lands on a dead entry. A load of a whole page (sign-out, sign-in) does the same:
+ * a pop that is still under way would cancel it, and the person would stay where they were.
  */
 type Layer = { back: () => void };
 const layers: Layer[] = [];
@@ -20,11 +21,12 @@ let entries = 0; // spare entries behind the current one
 let pending = 0; // entries a history.go(-n) is popping
 let afterPop: (() => void)[] = [];
 let queued = false;
+let leaving = false; // a whole page is loading: a pop now would cancel it
 let router: RouterHistory | undefined;
 
 function sync() {
   queued = false;
-  if (pending) return;
+  if (pending || leaving) return;
   for (; entries < layers.length; entries++)
     proto.pushState.call(
       history,
@@ -79,19 +81,36 @@ function onPop(event: PopStateEvent) {
   schedule();
 }
 
+function afterEntries(go: () => void) {
+  if (!entries) return go();
+  afterPop.push(go);
+  if (!pending) {
+    pending = entries;
+    window.history.go(-entries);
+  }
+}
+
+const leave = (load: () => void) =>
+  afterEntries(() => {
+    leaving = true;
+    load();
+  });
+
+// A form that no code handles loads a whole page.
+window.addEventListener("submit", (event) => {
+  if (event.defaultPrevented || !entries) return;
+  event.preventDefault();
+  const form = event.target as HTMLFormElement;
+  leave(() => form.requestSubmit(event.submitter ?? undefined));
+});
+
 function attach(history?: RouterHistory) {
   window.layerPop = onPop;
+  window.layerLeave = leave;
   if (!history || router) return;
   router = history;
   const push = history.push;
-  history.push = (...args) => {
-    if (!entries) return push(...args);
-    afterPop.push(() => push(...args));
-    if (!pending) {
-      pending = entries;
-      window.history.go(-entries);
-    }
-  };
+  history.push = (...args) => afterEntries(() => push(...args));
 }
 
 /** Registers a layer; the returned function removes it. */
@@ -100,6 +119,7 @@ export function addLayer(
   history?: RouterHistory,
 ) {
   attach(history);
+  leaving = false; // still here: the load was called off
   const layer = { back: () => latest.current() };
   layers.push(layer);
   schedule();
@@ -111,8 +131,9 @@ export function addLayer(
 
 /** Tests only: a router per test needs a fresh start. */
 export function resetBackLayers() {
-  window.layerPop = undefined;
+  window.layerPop = window.layerLeave = undefined;
   layers.length = entries = pending = 0;
   afterPop = [];
+  leaving = false;
   router = undefined;
 }

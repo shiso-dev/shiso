@@ -250,6 +250,8 @@ def _behind_the_row(agent: Agent, first: Any, *others: Any) -> list[tuple[str, A
             while waiting < len(others) and time.monotonic() < until:
                 time.sleep(0.05)
                 with connection.cursor() as cursor:
+                    # Inside a transaction PostgreSQL answers with the first look again and again.
+                    cursor.execute("SELECT pg_stat_clear_snapshot()")
                     cursor.execute(
                         "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
                         " AND wait_event_type = 'Lock'"

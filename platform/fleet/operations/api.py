@@ -138,7 +138,7 @@ OPERATION_API = ModelAPI(
         ),
         ModelAction(
             key="cancel",
-            check=lambda ctx, op: decisions.check_cancel(actor(ctx), op, True),
+            check=lambda ctx, op: decisions.check_cancel(ctx, actor(ctx), op, True),
             run=decided(lambda user, op, data: decisions.cancel(user, op, data.get("reason"))),
             arguments=body("reason"),
             atomic=False,

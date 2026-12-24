@@ -49,7 +49,7 @@ def test_rules_list_fits_its_frame(page, live_server, ui_world, width):
     seen = page.evaluate("""() => {
       const frame = document.querySelector('main [role=region]').getBoundingClientRect();
       const cell = [...document.querySelectorAll('tbody tr:first-child td')]
-        .find(td => td.textContent.includes('Samples to recover')).getBoundingClientRect();
+        .find(td => td.textContent.includes('Good measurements to close')).getBoundingClientRect();
       return {frame: frame.right, cell: cell.right};
     }""")
     assert seen["cell"] <= seen["frame"] + 1, seen

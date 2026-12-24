@@ -18,7 +18,8 @@ POSTGRES = "/var/log/postgresql/*.log"  # the newest match is read
 # Nginx writes its error log in the server's own time without a zone, which is read as UTC: a line
 # may look up to 14 hours later than it is
 NO_ZONE_MS = {"proxy_error": 24 * 3600 * 1000}
-# how long the address of a removed site may still lead to the server
+# how long the address of a removed site may still lead to the server, and how long a database or a
+# service counts that is no longer used there
 GONE_SITE_DAYS = 30
 STILL = datetime.max.replace(tzinfo=UTC)  # the end of what has none
 CLOCK_SLACK = 300  # seconds a server's clock may differ, as in the agent
@@ -127,32 +128,44 @@ def postgresql_users(host_id: int) -> set[int | None]:
     return {None}
 
 
+def _ends(gone: object) -> datetime:
+    """Until when something counts that is known to be gone since then (a time), or is not."""
+    if not isinstance(gone, str):
+        return STILL
+    return datetime.fromisoformat(gone) + timedelta(days=GONE_SITE_DAYS)
+
+
 def proxy_visitors(host_id: int) -> dict[int | None, datetime]:
     """The environments whose visitors may be in this server's web proxy log since `proxy_since`,
-    and until when: those of every site, database and Odoo service on the server (`STILL`), and of
-    a removed site for `GONE_SITE_DAYS`. None stands for anybody's, which leaves the log to
+    and until when: those of every site, database and Odoo service on the server (`STILL`), and for
+    `GONE_SITE_DAYS` of a removed site, of a database that no service there uses any more and of a
+    service that is no longer found. None stands for anybody's, which leaves the log to
     administrators: a database nobody assigned, an Odoo service whose databases are unknown, a site
     that does not lead to an Odoo here, or no last scan that read everything."""
     until: dict[int | None, datetime] = {}
-    served = cache(visitors.served)
-    for environment in _present(host_id, "database").values_list("environment_id", flat=True):
-        until[environment] = STILL
-    for runtime in _present(host_id, "runtime"):
-        until |= dict.fromkeys(served(runtime), STILL)
+    whose = cache(visitors.whose)
     flavors = set()
+
+    def count(who: visitors.Who, ends: datetime) -> None:
+        for environment in who:
+            until[environment] = max(ends, until.get(environment, ends))
+
+    for row in [*_present(host_id, "database"), *_present(host_id, "runtime")]:
+        unused = row.status.get("unused")
+        count(visitors.left(row) | whose(row) if unused else whose(row), _ends(unused))
+    # one that nobody had accepted is gone at once, and its links may no longer say whose it was
+    for row in visitors.unused(host_id).filter(state="gone"):
+        count(visitors.left(row), _ends(row.status["unused"]))
     for site in visitors.sites(host_id):
         if absent := site.status.get("absent"):
             # True: no scan is certain yet that it is gone
-            gone = absent is not True and datetime.fromisoformat(absent)
-            ends = gone + timedelta(days=GONE_SITE_DAYS) if gone else STILL
-            who = site.status.get("visitors", [None])
+            ends, who = _ends(absent), site.status.get("visitors", [None])
         elif site.state != "gone":
             flavors.add(site.flavor)
-            ends, who = STILL, visitors.visitors(site, served)
+            ends, who = STILL, visitors.visitors(site, whose)
         else:
             continue
-        for environment in who:
-            until[environment] = max(ends, until.get(environment, ends))
+        count(who, ends)
     if last_good_scan(host_id) is None or not flavors <= proxy_since(host_id).keys():
         until[None] = STILL
     return until
@@ -172,7 +185,7 @@ def others_until(host_id: int, may_read: MayRead) -> datetime | None:
 
 
 def proxy_opens_at(host_id: int, may_read: MayRead) -> datetime | None:
-    """When the web proxy's log opens to a person for whom only removed sites close it."""
+    """When the web proxy's log opens to a person for whom only what left the server closes it."""
     until = others_until(host_id, may_read)
     waits = until and timezone.now() < until < STILL
     return until if waits and _resources(host_id, "route", None).exists() else None

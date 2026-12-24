@@ -662,6 +662,7 @@ import inspect, json, sys
 from pathlib import Path
 import django
 django.setup()
+from django.apps import apps
 from django.conf import settings
 from base import inheritance
 from base.view_engine.xml_views import fixed_order
@@ -1020,7 +1021,10 @@ def security_of(module: Any) -> set[str]:
 
 def test_shisos_own_modules_ask_for_their_permissions_and_the_chatter_on_people():
     found = {(m.name, text) for m in settings.SHISO_MODULES for text in security_of(m)}
-    assert found == {("mail", "changes how Users work"), ("mail", "changes how Roles work")}
+    names = {name for name, text in found if text.startswith("changes Role permissions (")}
+    assert names == {"mail", "fleet", "discovery", "monitoring"}  # what their roles may do
+    rest = {(name, text) for name, text in found if "Role permissions" not in text}
+    assert rest == {("mail", "changes how Users work"), ("mail", "changes how Roles work")}
 
 
 @pytest.mark.parametrize(
@@ -1297,3 +1301,32 @@ def test_an_install_from_before_the_list_is_named_as_that(users, put):  # noqa: 
         apply.check_dependencies(apply.wanted_now())
     assert "changed after" not in str(refused.value)
     assert detail(users)["actions"]["install"] == {"allowed": True}
+
+
+# ------------------------------------------------------------ ready-made records about people
+def records(*models: str) -> dict[str, str]:
+    rows = "".join(
+        f'<record id="made_{n}" model="{model}"><field name="name">x</field></record>'
+        for n, model in enumerate(models)
+    )
+    return {"data/made.xml": f"<odoo>{rows}</odoo>"}
+
+
+def test_ready_made_records_about_people_and_rights_ask_for_confirmation(users, put):  # noqa: F811
+    role, right = "accounts.Role", "accounts.RoleCapability"
+    put("asker", records(role, right, right, "accounts.Grant", "tenancy.Client"))
+    found = lines(users)
+    assert sorted(found) == [  # a client is neither a person nor a right
+        "changes Grants (1 record)",
+        "changes Role permissions (2 records)",
+        "changes Roles (1 record)",
+    ]
+
+
+def test_an_installed_module_shows_them_among_its_changes_and_base_does_not(users):  # noqa: F811
+    def kinds(name: str) -> set[str]:
+        found = next(m for m in settings.SHISO_MODULES if m.name == name)
+        return {change.target for change in module_changes(found) if change.kind == "records"}
+
+    assert kinds("fleet") == {"accounts.RoleCapability"}
+    assert not kinds("base")

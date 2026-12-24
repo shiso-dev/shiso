@@ -239,6 +239,7 @@ def test_core_add_ons_change_no_access_of_another_module_and_add_their_permissio
         ("permission", "adopt_inventory"),
         ("permission", "add_servers"),
         ("permission", "view_logs"),
+        ("records", "accounts.RoleCapability"),  # what the ready-made roles may do with them
     }
 
 
@@ -270,6 +271,7 @@ def test_the_detail_shows_changes_and_security_changes_apart(users):  # noqa: F8
     rows = [row["change"] for row in detail["changes"]]
     assert any(row.startswith("adds 3 fields to Servers") for row in rows)  # one row per change
     assert [row["change"] for row in detail["security_changes"]] == [
+        "changes Role permissions (4 records)",
         "Adopt databases",
     ]
     base = Module.objects.get(name="base")

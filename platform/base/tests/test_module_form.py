@@ -116,7 +116,8 @@ def words(label: str) -> set[str]:
 def test_no_heading_repeats_a_word_of_the_heading_directly_above():
     def check(node: Any, above: str) -> None:
         label = getattr(node, "label", "") or ""
-        if label and above and not isinstance(node, Button):
+        # the owner's name for that list, although it stands on the tab "Changes"
+        if label and above and not isinstance(node, Button) and label != "Changes in other modules":
             assert not words(label) & words(above), f"{label!r} under {above!r}"
         for child in getattr(node, "children", ()):
             check(child, label or above)
@@ -125,7 +126,7 @@ def test_no_heading_repeats_a_word_of_the_heading_directly_above():
     labels = [getattr(n, "label", "") for n in walk(form()) if not isinstance(n, Button)]
     assert "Change" not in labels
     assert labels[0] == "Module"  # the singular eyebrow, like "Client" under "Clients"
-    assert "Elsewhere" in labels and "In other modules" not in labels
+    assert "Changes in other modules" in labels and "Elsewhere" not in labels
     # nothing inside the record repeats a word of the breadcrumb "Modules"
-    for label in labels[1:]:
+    for label in set(labels[1:]) - {"Changes in other modules"}:  # the owner's name for it
         assert not words(label) & words("Modules"), label

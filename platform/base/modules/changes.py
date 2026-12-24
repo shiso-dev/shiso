@@ -10,6 +10,7 @@ import ast
 import json
 import re
 import string
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -42,7 +43,7 @@ from base.modules.names import (
     statements,
     text_of,
 )
-from base.view_engine import access, xml_views
+from base.view_engine import access, data_files, xml_views
 
 # Apps whose models decide who someone is and what they may do; extending one of them is a
 # security change.
@@ -83,7 +84,7 @@ IN_PLACE = {
 @dataclass(frozen=True)
 class Change:
     kind: str  # model_fields, model_methods, view, menu, controller, sign_in, access,
-    # record_rule, permission, running, model_signals, browser_widget or browser_patch
+    # record_rule, records, permission, running, model_signals, browser_widget or browser_patch
     target: str
     text: str
     security: bool = False
@@ -756,6 +757,18 @@ def _access(module: Any) -> Iterator[Change]:
                 yield Change(kind, model, text, security=True)
 
 
+def _people(module: Any) -> Iterator[Change]:
+    """Ready-made records about people and their rights, as a role that gets a permission. Counted
+    by model: also a record of another module that this one writes anew."""
+    if module.name == SIGN_IN_MODULE:  # these models are its own
+        return
+    found = Counter(str(el.get("model")) for _, el, _ in data_files.every_record([module]))
+    for model, count in found.items():
+        if model.partition(".")[0] in SECURITY_MODEL_APPS:
+            text = f"changes {_plural(model)} ({_count(count, 'record')})"
+            yield Change("records", model, text, security=True)
+
+
 def _permissions(module: Any, known: Sequence[Any]) -> Iterator[Change]:
     """The permissions this module declares: the catalogue with it, less the one without."""
     by_name = {m.name: m for m in known}
@@ -842,6 +855,7 @@ def module_changes(module: Any) -> list[Change]:
         *_controllers(module, sources, code, taken),
         *_while_running(module, sources, code),
         *_access(module),
+        *_people(module),
         *_permissions(module, known),
     ]
     return [*found, *_browser(module)]

@@ -3,7 +3,7 @@
 from functools import cached_property
 from typing import Any
 
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Length
 from django.urls import reverse
 from drf_spectacular.utils import (
@@ -95,7 +95,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             approve=approvals.check_approve(self.approval_authority, obj),
             reject=approvals.check_reject(self.approval_authority, obj),
             revise=approvals.check_revise(user, obj, True),
-            cancel=decisions.check_cancel(user, obj, True),
+            cancel=decisions.check_cancel(self.authority, user, obj, True),
             fail=recovery.check_fail(self.authority, obj),
             retry=recovery.check_retry(self.authority, obj),
             reconcile=recovery.check_reconcile(self.authority, obj, self.blocked_operations),
@@ -222,9 +222,16 @@ class OperationDetailSerializer(OperationSerializer):
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
+    passed_approval = serializers.SerializerMethodField()
 
     def get_has_blocked_resources(self, obj: Operation) -> bool:
         return bool(self.get_blocked_resources(obj))
+
+    def get_passed_approval(self, obj: Operation) -> bool:
+        """Whether a cancelled operation had its approval by then, or ran without needing one: a
+        cancel takes an approval back with this reason, and leaves that of a job that runs."""
+        approved = obj.approvals.filter(Q(invalidated_at=None) | Q(invalidation_reason="canceled"))
+        return approved.exists() or AgentTask.objects.filter(operation=obj).exists()
 
     def get_rejection_reason(self, obj: Operation) -> str:
         return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
@@ -249,6 +256,14 @@ class OperationDetailSerializer(OperationSerializer):
             return "full"
         return "sanitized" if covers_targets(sanitized, obj.targets) else "own"
 
+    def reads_plan(self, obj: Operation) -> bool:
+        """Also whoever may approve it or asked for it: nobody decides about a plan unseen."""
+        return (
+            self.log_level(obj) == "full"
+            or obj.principal_id == self.context["request"].user.pk
+            or approvals.check_approve(self.approval_authority, obj) != action_reasons.APPROVAL
+        )
+
     def visible_fields(self) -> set[str]:
         fields = super().visible_fields()
         full, sanitized = self.log_contexts
@@ -258,7 +273,7 @@ class OperationDetailSerializer(OperationSerializer):
             or full.granted_client_ids
             or full.granted_project_ids
         ):
-            fields -= {"result", "latest_plan", "plan_identifiers"}
+            fields -= {"result"}  # the plan stays: this may be who asked for an operation
         if not (
             sanitized.is_administrator
             or sanitized.environment_ids
@@ -273,6 +288,7 @@ class OperationDetailSerializer(OperationSerializer):
         level = self.log_level(instance)
         if level != "full":
             data.pop("result", None)
+        if not self.reads_plan(instance):
             data.pop("latest_plan", None)
             data.pop("plan_identifiers", None)
         if level == "own":
@@ -304,7 +320,7 @@ class OperationDetailSerializer(OperationSerializer):
         )
     )
     def get_latest_plan(self, obj: Operation) -> dict[str, Any] | None:
-        if self.log_level(obj) != "full":
+        if not self.reads_plan(obj):
             return None
         revision = obj.plan_revisions.order_by("-number").first()
         if revision is None:
@@ -406,7 +422,7 @@ class OperationDetailSerializer(OperationSerializer):
         fields = [
             *OperationSerializer.Meta.fields,
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
-            "rejection_reason", "has_blocked_resources",
+            "rejection_reason", "has_blocked_resources", "passed_approval",
         ]  # fmt: skip
 
 

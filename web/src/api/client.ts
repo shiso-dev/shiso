@@ -34,7 +34,11 @@ function apiURL(path: string) {
 
 /** Where the person goes when the server ends their session (a seam for tests). */
 export const signIn = {
-  go: (href: string) => window.location.assign(href),
+  go: (href: string) => {
+    const load = () => window.location.assign(href);
+    if (window.layerLeave) window.layerLeave(load);
+    else load();
+  },
   href: () =>
     `/accounts/login/?${new URLSearchParams({ next: window.location.pathname + window.location.search })}`,
 };

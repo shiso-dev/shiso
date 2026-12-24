@@ -21,6 +21,8 @@ declare global {
   interface Window {
     /** Set by lib/back-layers.ts once a layer is open. */
     layerPop?: (event: PopStateEvent) => void;
+    /** Loads a whole page once closing layers can no longer cancel that. Set there too. */
+    layerLeave?: (load: () => void) => void;
   }
 }
 // A layer's Back must not reach the router, and listeners run in the order they were added.

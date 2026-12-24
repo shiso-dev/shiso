@@ -34,7 +34,7 @@ def test_an_administrator_opens_settings_modules_and_a_module(page, live_server)
     page.get_by_role("tab", name="Technical", exact=True).click()
     expect(page.locator('[title="tenancy.Client"]')).to_be_visible()
     page.get_by_role("tab", name="Changes", exact=True).click()
-    expect(page.get_by_text("Elsewhere")).to_be_visible()
+    expect(page.get_by_text("Changes in other modules")).to_be_visible()
     expect(page.get_by_text("Needs your confirmation")).to_have_count(0)  # installed
     page.get_by_role("tab", name="Description", exact=True).click()
     expect(page.locator("iframe")).to_have_attribute("src", "/api/v1/modules/base/description/")

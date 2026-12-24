@@ -82,6 +82,15 @@ def _clear_cache(request: pytest.FixtureRequest) -> None:
             settings_value("base.list_page_size")
 
 
+@pytest.fixture(autouse=True)
+def _no_real_password_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test never asks the public service for leaked passwords: a stand-in answers "not listed".
+    The tests of the lookup itself play the service (`base/tests/test_password_checks.py`)."""
+    from base.accounts import password_checks
+
+    monkeypatch.setattr(password_checks, "ask", lambda prefix: f"{'0' * 35}:1")
+
+
 _exit_status = 0
 
 
@@ -103,8 +112,10 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> object:
     """A transactional test flushes the whole database, including the roles the migrations
     seeded, which later tests expect. After its fixtures are gone, put them back with the seed
-    migration's own function. This replaces the old workaround of naming such modules test_zz_*
-    so that they sorted last (A5 and A7 carry-forward, closed by the M04 gate)."""
+    migration's own function. The flush also passes over the tables that Django does not manage (the
+    measurements): their rows would meet whichever test comes next in this worker. This replaces the
+    old workaround of naming such modules test_zz_* so that they sorted last (A5 and A7
+    carry-forward, closed by the M04 gate)."""
     try:
         return (yield)
     finally:
@@ -115,11 +126,17 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
         ) or "transactional_db" in getattr(item, "fixturenames", ())
         # A skipped test has no fixtures: it flushed nothing and may have no test database yet.
         if transactional and nextitem is not None and getattr(item, "funcargs", None):
+            from django.apps import apps
+            from django.db import connection
             from pytest_django.plugin import blocking_manager_key
 
             from base.tests.m02_world import ensure_roles
 
+            unmanaged = [m._meta.db_table for m in apps.get_models() if not m._meta.managed]
             with item.config.stash[blocking_manager_key].unblock():
+                if unmanaged:
+                    with connection.cursor() as cursor:
+                        cursor.execute(f"TRUNCATE {', '.join(unmanaged)}")
                 ensure_roles()
 
 

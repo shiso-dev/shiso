@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -135,18 +136,36 @@ func psql(t *testing.T, sql string) string {
 	return out
 }
 
-// hold keeps the row that every backup waits for, so that a run lasts as long as a test needs.
+// hold keeps the row that every backup waits for, so that a run lasts as long as a test needs. A test that
+// fails gives the row back too: its run would otherwise be in the way of every test after it.
 func hold(t *testing.T) (release func()) {
 	t.Helper()
 	cmd := exec.Command("runuser", "-u", "odoo", "--", "psql", "-Xq", "-d", "prod", "-c", "BEGIN; SELECT id FROM ir_cron FOR UPDATE; SELECT pg_sleep(600)")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Second)
-	return func() {
-		psql(t, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid()")
-		cmd.Wait()
+	const held = "FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid()"
+	for i := 0; psql(t, "SELECT count(*) "+held+" AND wait_event = 'PgSleep'") == "0"; i++ { // it sleeps once it has the row
+		if i == 600 {
+			t.Fatal("the row is not held")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
+	release = sync.OnceFunc(func() {
+		psql(t, "SELECT pg_terminate_backend(pid) "+held)
+		cmd.Wait()
+	})
+	t.Cleanup(func() {
+		release()
+		for range 60 {
+			if state, _ := try("systemctl", "is-active", unit); state != "active" && state != "activating" && state != "deactivating" {
+				return
+			}
+			time.Sleep(time.Second)
+		}
+		t.Error("the run of this test does not end")
+	})
+	return release
 }
 
 func fenceIsFree(t *testing.T) {

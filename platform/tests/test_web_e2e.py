@@ -4,8 +4,9 @@ import json
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from django.core.signals import request_finished, request_started
@@ -60,6 +61,24 @@ class RequestsInFlight:
             time.sleep(0.02)
 
 
+def load_after_layers(page: Page) -> Page:
+    """`goto` and `reload` of this page first wait until a closed menu or dialog has taken its spare
+    history entry back (web/src/lib/back-layers.ts): that step back cancels a load that has begun.
+    A layer that is still open keeps its entry, so there is nothing to wait for."""
+
+    def after_layers(load: Callable[..., Any]) -> Callable[..., Any]:
+        def run(*args: Any, **kwargs: Any) -> Any:
+            page.wait_for_function("""() => !history.state?.__layer || document.querySelector(
+              '[role=dialog], [role=alertdialog], [role=menu], [role=listbox]')""")
+            return load(*args, **kwargs)
+
+        return run
+
+    for name in ("goto", "reload"):
+        setattr(page, name, after_layers(getattr(page, name)))
+    return page
+
+
 @pytest.fixture
 def page() -> Iterator[Page]:
     # Keep Playwright's event loop inside each marked test, including database cleanup.
@@ -67,7 +86,7 @@ def page() -> Iterator[Page]:
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
         browser = runtime.chromium.launch()
         try:
-            yield browser.new_page(viewport={"width": 1280, "height": 900})
+            yield load_after_layers(browser.new_page(viewport={"width": 1280, "height": 900}))
         finally:
             browser.close()
             # a request the closed browser abandoned must end before the flush truncates tables

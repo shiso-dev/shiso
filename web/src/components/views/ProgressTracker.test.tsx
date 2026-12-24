@@ -83,3 +83,23 @@ it("says that a running job was asked to stop, still in the place of Running", (
   expect(step.getAttribute("data-tone")).toBe("info");
   expect(screen.queryByText("Running")).toBeNull();
 });
+
+it.each([
+  [false, ["done", "current", "not started", "not started"], "Requested"],
+  [true, ["done", "done", "current", "not started"], "Approval"],
+])(
+  "stops a cancelled operation where it ended (past its approval: %s)",
+  (passed_approval, states, before) => {
+    render(
+      <ProgressTracker
+        value="Cancelled"
+        record={{ id: 1, passed_approval } as never}
+      />,
+    );
+    const steps = screen.getAllByRole("listitem");
+    expect(steps.map((step) => step.dataset.state)).toEqual(states);
+    const ended = screen.getByText("Cancelled").closest("li")!;
+    expect(ended.dataset.tone).toBe("danger");
+    expect(ended.previousElementSibling!.textContent).toContain(before);
+  },
+);

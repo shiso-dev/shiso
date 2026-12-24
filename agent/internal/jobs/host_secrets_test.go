@@ -255,7 +255,9 @@ func TestHost0Secrets(t *testing.T) {
 	startAgent(t, shiso.URL, first)
 	waitFor(t, "the socket", open)
 	staysOffTheDisk(t, "shiso-agent.service") // it has the value now
-	sh(t, "systemctl kill -s KILL shiso-agent.service")
+	// The agent is this one process. Without --kill-who, systemd goes on to the list of its threads, where one that is
+	// just ending can read as 0, and that is an input/output error to systemd 252, although the agent is dead.
+	sh(t, "systemctl kill --kill-who=main -s KILL shiso-agent.service")
 	waitFor(t, "the end of the agent", func() bool { out, _ := try("systemctl", "is-active", "shiso-agent.service"); return out == "failed" })
 	if !open() {
 		t.Error("the killed agent took its socket along: this test shows less than it says")

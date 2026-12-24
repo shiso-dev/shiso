@@ -1,6 +1,7 @@
 """What base brings to the shell (`base/shell_parts.py`)."""
 
 from datetime import timedelta
+from operator import attrgetter
 from types import SimpleNamespace
 from typing import Any
 
@@ -9,6 +10,7 @@ from rest_framework.request import Request
 
 from base import scheduling
 from base.accounts.models import ADMINISTRATOR
+from base.configuration.api import SettingViewSet
 from base.runner import runs
 from base.shell_parts import (
     URGENT,
@@ -85,6 +87,7 @@ SEARCH = [
         context=_environment_context,
         address=environment_address,
     ),
+    SearchKind("setting", "configuration", SettingViewSet, sequence=70, label=attrgetter("label")),
 ]
 
 PINS = [Pin("project", "projects", ProjectViewSet)]

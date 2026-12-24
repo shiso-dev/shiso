@@ -169,7 +169,7 @@ def sources_of(user: Any, subject: Subject) -> list[sources.Source]:
 
 
 def proxy_opens_at(user: Any, subject: Subject) -> datetime | None:
-    """When this person reads the web proxy's log, if only a removed site is in the way."""
+    """When this person reads the web proxy's log, if only what left the server is in the way."""
     return sources.proxy_opens_at(subject.host_id, may_read_all(user, subject.host_id))
 
 

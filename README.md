@@ -25,7 +25,7 @@ If you're an Odoo partner, you probably look after a handful of servers you don'
 
 SHISO is meant to make that work calmer. You install it on a server of your own and connect your clients' servers to it. From one screen you can then see what runs where, and get told when something breaks. You can take backups that are actually restore-tested, copy production to staging, and deploy with an approval step in front of production. Nothing leaves your infrastructure, and there's no telemetry.
 
-> **Early days.** SHISO is not ready for production yet. The first beta, `1.0.0-beta.1`, is planned for **the end of March 2027**. Star or watch the repo if you'd like to hear when it lands.
+> **Early days.** SHISO is a side project and not ready for production yet. The plan for the first beta, `1.0.0-beta.1`, is **between mid-April and mid-May 2027**. That is a plan, not a promise. Star or watch the repo if you'd like to hear when it lands.
 
 <br>
 
@@ -57,9 +57,9 @@ The live plan, with dates and progress, is on the [SHISO roadmap](https://github
 | Backup and restore test | Scheduled backups, plus a regular restore into an isolated copy that proves the backup works | Next |
 | Source and deploy | Deploy your modules from git, with an approval step for production | Planned |
 | Staging | Copy production to staging in one step, with outgoing mail, scheduled jobs and payment providers switched off | Planned |
-| Installer and updates | Install SHISO in a few commands. It backs itself up and updates in place, and rolls back if an update fails | Planned |
+| Installer and updates | Install SHISO in a few commands. The aim: it backs itself up, updates in place and rolls back if an update fails | Planned |
 
-Before the beta tag, SHISO also gets a self-run penetration test and an upgrade test. It gets a load test too, with background work and people using it at the same time. Every version after the beta upgrades in place, so you won't have to reinstall.
+Before the beta tag, SHISO also gets a self-run penetration test and an upgrade test. It gets a load test too, with background work and people using it at the same time. The aim is that every version after the beta upgrades in place, without reinstalling. Nobody is promised updates or fixes: see [SECURITY.md](https://github.com/shiso-dev/shiso/blob/development/SECURITY.md).
 
 **After the beta:** browser consoles, log archive, setting up new servers from scratch, domains and TLS. Also anonymised data in copies, resource limits, a public API, a CLI and an SDK. These are all free core modules. Paid modules for larger teams (major Odoo upgrades, server moves, built-in CI, client reports) come later still.
 

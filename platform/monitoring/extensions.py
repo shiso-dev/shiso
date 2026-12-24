@@ -74,9 +74,9 @@ def _panel(subject: str, allowed: bool, sources: list[Any]) -> dict[str, Any]:
 AGENT_TOO_OLD = (
     "Update the agent on this server: until then only administrators can read the web proxy's log."
 )
-SITE_REMOVED = (
-    "A site was removed from this server's web proxy and may still have visitors: until {day} only"
-    " administrators can read the web proxy's log."
+REMOVED = (
+    "A site, an Odoo service or a database was removed from this server and may still have"
+    " visitors: until {day} only administrators can read the web proxy's log."
 )
 
 
@@ -102,7 +102,7 @@ def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, A
                 opens := relay.proxy_opens_at(request.user, found)
             ):
                 day = f"{opens.day} {opens:%B %Y}"
-                out[record.pk]["notice"] = SITE_REMOVED.format(day=day)
+                out[record.pk]["notice"] = REMOVED.format(day=day)
     return out
 
 

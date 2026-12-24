@@ -155,7 +155,11 @@ def _upsert(
     else:
         existing.attributes, existing.name = obs.attributes, obs.name
         existing.state = R.CANDIDATE if existing.state == R.GONE else existing.state
-    existing.status = _status(obs, existing, controlled) | ({"moved": moved} if moved else {})
+    kept: dict[str, Any] = {}
+    if existing.host_id != scan.host_id:  # only its own server says whether it is used there
+        kept = {k: v for k, v in existing.status.items() if k in ("unused", "visitors")}
+    status = _status(obs, existing, controlled) | kept
+    existing.status = status | ({"moved": moved} if moved else {})
     existing.evidence = _evidence(existing.evidence, obs, scan, stamp)
     existing.last_seen, existing.last_scan = now, scan
     existing.save()
@@ -292,7 +296,7 @@ def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
     now = timezone.now()
     existing = _locked(scan, observed)
-    were = visitors.before(scan.host_id)
+    were, unused = visitors.before(scan.host_id), visitors.unused_before(scan.host_id)
     changed = set()  # the proxies whose log had visitors of somebody else until now
     for key, obs in observed.resources.items():
         if obs.kind != Resource.Kind.ROUTE or key not in existing:
@@ -319,6 +323,9 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
     _absent_sites(scan, observed.probes, were, changed, now)
     gone = _vanished(scan, set(rows), observed.probes)
     changed |= visitors.write_down(scan, were)
+    complete = saw_everything(scan.host_id, observed.probes)
+    if visitors.write_down_unused(scan, unused, now.isoformat() if complete else None):
+        changed |= set(PROXIES)
     _keep_known_since(scan, observed.probes, changed, now)
     derive(scan, rows.values())
     counts: dict[str, int] = {}

@@ -356,7 +356,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
@@ -1228,7 +1228,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
@@ -1656,7 +1656,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
@@ -2060,7 +2060,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
@@ -2467,7 +2467,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",
@@ -2874,7 +2874,7 @@
    "operations.Operation": {
     "actions": {
      "approve": "Your role does not allow approving changes over every target.",
-     "cancel": "Only the person who asked for this operation can cancel it.",
+     "cancel": "Only the person who asked for this operation can cancel it. Once it is rejected, an administrator can too.",
      "clear_history": "Your role does not allow clearing the history of this record.",
      "fail": "Administrator role required.",
      "reject": "Your role does not allow approving changes over every target.",

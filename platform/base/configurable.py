@@ -16,6 +16,7 @@ LEVELS = (ENVIRONMENT, SERVER, PROJECT, CLIENT)
 PROTECTS_SHISO = frozenset({
     "base.session_idle_minutes", "base.session_max_hours", "base.mfa_trust_enabled",
     "base.mfa_trust_days", "base.mfa_required_roles", "base.password_min_length",
+    "base.password_leak_check",
     "base.login_failed_attempts", "base.login_failed_window_seconds", "base.invite_link_hours",
     "base.api_token_default_days", "base.api_token_max_days", "fleet.enrollment_link_minutes",
     "fleet.approval_valid_hours", "base.audit_retention_days", "base.system_audit_retention_days",

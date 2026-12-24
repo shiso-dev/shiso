@@ -36,6 +36,8 @@ class RoleCapability(models.Model):
     natural_key_fields = ("role", "capability")
 
     class Meta:
+        verbose_name = "role permission"
+        verbose_name_plural = "role permissions"
         constraints = [
             models.UniqueConstraint(fields=["role", "capability"], name="rolecapability_uniq")
         ]

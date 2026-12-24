@@ -1,8 +1,9 @@
 """Reject and cancel: the two ways a person ends a plan before its work starts (decision 0136).
 
-Reject belongs to an approver (the approve check, MFA included); cancel to the requester. Both
-need a written reason, invalidate every open approval and are audited. Cancel also tells the
-waiting workflow, through the outbox, to end.
+Reject belongs to an approver (the approve check, MFA included); cancel to the requester, and of a
+rejected operation also to an administrator, because the requester may have left. Both need a
+written reason, invalidate every open approval and are audited. Cancel also tells the waiting
+workflow, through the outbox, to end.
 
 An operation whose job already runs on a server is asked to stop instead: by whoever may start that
 job there, and the end of the job decides what became of it.
@@ -20,7 +21,7 @@ from base.audit import services as audit
 from base.audit.models import AuditEvent
 from fleet.operations import approvals, outbox, services
 from fleet.operations.actions import ACTIONS
-from fleet.operations.models import Operation
+from fleet.operations.models import Operation, PlanRevision
 
 S = Operation.State
 MAX_TEXT = 500
@@ -42,14 +43,18 @@ def stops_a_job(operation: Operation) -> bool:
     return operation.state == S.RUNNING and action is not None and bool(action.cancel_task)
 
 
-def check_cancel(actor: User, operation: Operation, in_scope: bool) -> str | None:
+def check_cancel(
+    ctx: AuthorityContext, actor: User, operation: Operation, in_scope: bool
+) -> str | None:
     action = ACTIONS.get(operation.action_type)
     if action is not None and action.capability and stops_a_job(operation):
         may = in_scope and services.holds_capability(
             actor, action.capability, operation.action_type, operation.targets
         )
         return None if may else reasons.CANCEL_RIGHT
-    if not approvals.is_requester(actor, operation, in_scope):
+    # an administrator ends a rejected one too: whoever asked for it may be gone
+    ends_rejected = ctx.is_administrator and operation.state == S.REJECTED
+    if not (approvals.is_requester(actor, operation, in_scope) or ends_rejected):
         return reasons.CANCEL_PRINCIPAL
     if stops_a_job(operation):
         return None
@@ -88,15 +93,12 @@ def reject(actor: User, operation: Operation, reason: Any) -> Operation:
 @audit.audit_denial("operation.cancel_denied", "operations.operation")
 @transaction.atomic
 def cancel(actor: User, operation: Operation, reason: Any) -> Operation:
-    """The requester ends the plan, or somebody who may asks its job to stop; the workflow is told
-    in the same transaction."""
+    """The requester (or, once it is rejected, an administrator) ends the plan, or somebody who may
+    asks its job to stop; the workflow is told in the same transaction."""
     operation = Operation.objects.select_for_update().get(pk=operation.pk)
-    in_scope = (
-        services.visible_operations(AuthorityContext.for_user(actor))
-        .filter(pk=operation.pk)
-        .exists()
-    )
-    if why := check_cancel(actor, operation, in_scope):
+    ctx = AuthorityContext.for_user(actor)
+    in_scope = services.visible_operations(ctx).filter(pk=operation.pk).exists()
+    if why := check_cancel(ctx, actor, operation, in_scope):
         if why in (reasons.CANCEL_PRINCIPAL, reasons.CANCEL_RIGHT):
             raise PermissionDenied(why)
         raise approvals.OperationConflict(why)
@@ -117,9 +119,18 @@ def cancel(actor: User, operation: Operation, reason: Any) -> Operation:
 
 
 def rejection_reasons(operations: list[Operation]) -> dict[str, str]:
-    """The latest reason given for each rejected operation, from its audit event."""
-    rejected = [str(op.pk) for op in operations if op.state == S.REJECTED]
+    """The latest reason given for each rejected operation, from its audit event; also for one that
+    was cancelled after that, unless its plan was revised in between."""
+    rejected = [str(op.pk) for op in operations if op.state in (S.REJECTED, S.CANCELED)]
     events = AuditEvent.objects.filter(
         action="operation.rejected", target_type="operations.operation", target_id__in=rejected
     ).order_by("occurred_at", "pk")
-    return {event.target_id: event.detail.get("reason", "") for event in events}
+    revised = PlanRevision.objects.filter(
+        operation__in=[op.pk for op in operations if op.state == S.CANCELED]
+    )
+    since = {str(revision.operation_id): revision.created_at for revision in revised.order_by("pk")}
+    return {
+        event.target_id: event.detail.get("reason", "")
+        for event in events
+        if event.target_id not in since or event.occurred_at > since[event.target_id]
+    }

@@ -155,9 +155,12 @@ export default function CommandMenu({
     shortcut: command.shortcut,
   }));
   const searched = text.length >= 2 && committed === query.trim();
-  const hitRows: Row[] = [...(searched ? (hits.data?.results ?? []) : [])]
+  const found: Row[] = [...(searched ? (hits.data?.results ?? []) : [])]
     .sort((a, b) => rank(a.kind) - rank(b.kind))
     .map((hit) => ({ ...hit, group: kindLabel(hit.kind) }));
+  // Below the pages: the first row stays the same page when the server answers.
+  const settings = found.filter((hit) => hit.kind === "setting");
+  const hitRows = found.filter((hit) => hit.kind !== "setting");
   const recents: Row[] = pins.map((entry) => ({
     kind: entry.kind,
     id: entry.object_id,
@@ -169,7 +172,7 @@ export default function CommandMenu({
   const record = commands.filter((command) => command.group === "This record");
   const others = commands.filter((command) => command.group !== "This record");
   const rows: Row[] = text
-    ? [...record, ...hitRows, ...others]
+    ? [...record, ...hitRows, ...others, ...settings]
     : [...record, ...recents, ...others];
   const active = rows[Math.min(selected, rows.length - 1)];
   // The hit under the pointer or the arrow keys is the one about to open.
@@ -287,7 +290,7 @@ export default function CommandMenu({
                 ) : hit.kind === "command" ? (
                   hit.context && <small>{hit.context}</small>
                 ) : (
-                  hit.context !== hit.group && (
+                  (hit.context || kindLabel(hit.kind)) !== hit.group && (
                     <small>{hit.context || kindLabel(hit.kind)}</small>
                   )
                 )}
@@ -336,6 +339,7 @@ function kindLabel(kind: string) {
         client: "Clients",
         resource: "Found items",
         operation: "Operations",
+        setting: "Settings",
         page: "Pages",
       } as Record<string, string>
     )[kind] ?? "Other results"

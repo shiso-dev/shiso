@@ -41,7 +41,7 @@
           <field name="timeout" string="Timeout (seconds)" help="How long to wait for each answer, at most 30 seconds. A whole send may take three times as long, at most 50 seconds."/>
         </group>
         <group name="login" string="Sign-in and sender">
-          <field name="user" string="User"/>
+          <field name="user" string="Sign-in name"/>
           <field name="password" string="Password" help="Write only. Once saved, the password is never shown again; enter a new one to replace it, or use Remove password in the menu. A new host needs it again."/>
           <field name="has_password" readonly="1" string="Password stored"/>
           <field name="from_address" string="From address"/>

@@ -141,7 +141,7 @@ export default function TwoStep() {
                   <thead>
                     <tr>
                       <th scope="col">Browser</th>
-                      <th scope="col">Trusted</th>
+                      <th scope="col">Trusted since</th>
                       <th scope="col">Last used</th>
                       <th scope="col">Trusted until</th>
                       <th scope="col">
@@ -160,7 +160,7 @@ export default function TwoStep() {
                           )}
                         </td>
                         <td>
-                          <span className="phone-label">Trusted</span>
+                          <span className="phone-label">Trusted since</span>
                           {day(row.created_at)}
                         </td>
                         <td>

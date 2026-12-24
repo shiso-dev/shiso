@@ -21,10 +21,21 @@ def rescan_stale_after() -> timedelta:
     return 3 * rescan_interval()  # three missed re-scans (0045)
 
 
+# What says nothing about who visits a site of the server or which databases it has. Everything else
+# does, also a probe this list does not know: the names of the filestores are names of databases.
+SAYS_NOTHING_OF_VISITORS = frozenset(
+    {"odoo_files.addons", "odoo_files.releases", "edge.certificates", "edge.cron", "edge.timers"}
+)
+
+
 def saw_everything(host_id: int, probes: dict[str, dict[str, Any]]) -> bool:
-    """Whether a scan with these probes read all it looks for. A server without Docker did, unless
-    containers are known there: then Docker only did not answer."""
-    failed = {name: p for name, p in probes.items() if p.get("status") != "ok"}
+    """Whether a scan with these probes read all that says who visits the server: its services,
+    containers, Odoo configurations and web proxies. A server without Docker did, unless containers
+    are known there: then Docker only did not answer."""
+    failed = {
+        name: p for name, p in probes.items()
+        if p.get("status") != "ok" and name not in SAYS_NOTHING_OF_VISITORS
+    }  # fmt: skip
     if not failed:
         return True
     no_docker = failed.keys() <= {"compose.docker", "edge.traefik"} and all(
