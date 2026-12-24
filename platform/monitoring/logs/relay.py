@@ -7,6 +7,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from django.core import signing
@@ -57,7 +58,6 @@ SEARCH_PROBLEMS = {
     "maxLength at /text": {"text": "This search is too long: make it shorter."},
 }  # a refusal the search bar shows, by the agent's code or by the schema's problem
 CONTEXT_SECONDS = 30  # lines this far either side of the one asked about
-CLOCK_SLACK = 300  # seconds a server's clock may differ, as in the agent
 DEFAULT_LIMIT = 200
 BOUNDS = frozenset(
     {
@@ -168,6 +168,11 @@ def sources_of(user: Any, subject: Subject) -> list[sources.Source]:
     )
 
 
+def proxy_opens_at(user: Any, subject: Subject) -> datetime | None:
+    """When this person reads the web proxy's log, if only a removed site is in the way."""
+    return sources.proxy_opens_at(subject.host_id, may_read_all(user, subject.host_id))
+
+
 def _seal(user: Any, subject: Subject, key: str, cursor: str) -> str:
     """The cursor the browser holds: the agent's, bound to this person, subject and source."""
     return signing.dumps(
@@ -212,10 +217,14 @@ def _request(
 def _narrow(source: sources.Source, doc: dict[str, Any]) -> None:
     """Ask for no line this person may not read, so that what the agent says about the lines it
     left out (more match, how old they are) tells nothing of them."""
+    last = source.until // 1000
+    if "until" in doc:
+        doc["until"] = min(doc["until"], last)
     end = doc.get("until") or int(time.time())
-    doc["since"] = max(_asked_from(doc), min(source.since // 1000, end))
-    if "until" not in doc and end - doc["since"] < CLOCK_SLACK:
-        doc["until"] = end + CLOCK_SLACK  # else the server's own clock, which may be behind `since`
+    doc["since"] = max(min(_asked_from(doc), last), min(source.since // 1000, end))
+    if "until" not in doc and end - doc["since"] < sources.CLOCK_SLACK:
+        # else the server's own clock, which may be behind `since`
+        doc["until"] = end + sources.CLOCK_SLACK
 
 
 def _asked_from(params: dict[str, Any]) -> int:
@@ -264,10 +273,11 @@ def _ask(
 
 
 def _from_then_on(source: sources.Source, reply: dict[str, Any]) -> dict[str, Any]:
-    """The answer without the lines before `source.since` and those whose time is not certain."""
+    """The answer without the lines before `source.since` or after `source.until`, and those whose
+    time is not certain."""
     lines = [
         line for line in reply.get("lines", [])
-        if line.get("at", 0) >= source.since
+        if source.since <= line.get("at", 0) <= source.until
         and (source.key in sources.NO_ZONE_MS or not NO_ZONE.match(line["text"]))
     ]  # fmt: skip
     out = {**reply, "lines": lines}

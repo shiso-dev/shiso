@@ -118,7 +118,7 @@ def test_the_lines_from_before_a_site_left_stay_with_administrators(shop, kind):
     s.scan(s.other())
     assert s.read().status_code == 404
     around(s, s.scan())
-    assert s.texts() == ["now"]
+    assert s.read().status_code == 404  # for 30 days more: test_sites_gone
     assert len(s.read(s.admin).json()["lines"]) == 4
 
 
@@ -210,8 +210,8 @@ def test_a_site_that_changes_hands_begins_a_new_time(shop, kind, before, after):
 def test_each_proxy_has_its_own_time(shop):
     s = shop()
     two = site("a.test", "caddy", upstreams=A)
-    s.scan(two, site("b.test", "caddy", upstreams=["10.0.0.9:80"]))
-    around(s, s.scan(two))
+    s.scan(two, site("b.test", "caddy", upstreams=B), **B_TOO)
+    around(s, s.scan(two, **B_TOO))
     assert s.texts() == ["before", "now"]
     assert s.texts(source="proxy") == ["now"]
 

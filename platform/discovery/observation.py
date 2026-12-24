@@ -42,6 +42,13 @@ def last_good_scan(host_id: int) -> Scan | None:
     return scan if good and good > timezone.now() - rescan_stale_after() else None
 
 
+def clock_ahead(host_id: int) -> timedelta:
+    """How far the server's own clock is ahead of SHISO's, which the times in its logs follow. Of a
+    clock that is behind nothing is subtracted."""
+    skews = Agent.objects.filter(host_id=host_id, revoked_at=None).values_list("clock_skew_ms")
+    return timedelta(milliseconds=max([-skew for (skew,) in skews] + [0]))
+
+
 FRESHNESS = ("fresh", "stale", "offline", "unknown")  # increasing severity
 
 

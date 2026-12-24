@@ -10,18 +10,19 @@ started, and its attributes are compared again when it next runs. Only a contain
 somewhere else than the adopted one is told apart also when it does not run.
 """
 
-from datetime import timedelta
+from datetime import datetime
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
+from discovery import visitors
 from discovery.derive import K, derive
 from discovery.models import DriftProposal, Relation, Resource, Scan
 from discovery.models.resource import UNCONFIRMED
-from discovery.observation import last_good_scan, saw_everything
-from discovery.observe import Key, Obs, Observed, observe
+from discovery.observation import clock_ahead, last_good_scan, saw_everything
+from discovery.observe import PROXIES, Key, Obs, Observed, observe
 from fleet.agents.models import AgentTaskResult
 
 R = Resource.State
@@ -114,18 +115,19 @@ def _keep_known_since(scan: Scan, probes: dict[str, Any], changed: set[str], now
     """Each proxy whose sites this scan knows, all of them, gets the time since when that is so:
     lines before it may be anybody's. It goes on from scan to scan, and begins now after a scan
     that failed or missed something, a gap, or a site that changed hands: what was there before may
-    have stayed until a moment ago. By the server's clock, as the lines are."""
+    have stayed until a moment ago. By the server's clock, as the lines are; a time that is still to
+    come there was written while that clock was wrong."""
     if not saw_everything(scan.host_id, probes):
         return
     last = last_good_scan(scan.host_id)
-    ahead = max([-a.clock_skew_ms for a in scan.host.agents.filter(revoked_at=None)] + [0])
-    begins = (now + timedelta(milliseconds=ahead)).isoformat()
+    begins = (now + clock_ahead(scan.host_id)).isoformat()
     for name, probe in probes.items():
         if probe.get("unread") != []:
             continue
         known = last.probes.get(name, {}).get("known_since") if last else None
         keep = known and name.removeprefix("edge.") not in changed
-        probes[name] = {**probe, "known_since": known if keep else begins}
+        since = min(known, begins, key=datetime.fromisoformat) if keep else begins
+        probes[name] = {**probe, "known_since": since}
 
 
 def _upsert(
@@ -160,8 +162,38 @@ def _upsert(
     return existing
 
 
-def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], changed: set[str]) -> int:
-    """What a scan did not find any more. The proxy of a site first missed now is `changed`."""
+def _absent_sites(
+    scan: Scan, probes: dict[str, Any], were: dict[int, visitors.Who], changed: set[str], now: Any
+) -> None:
+    """The sites a scan did not find any more, rejected ones too: they still have visitors, those
+    who `were` theirs. `absent` becomes the time of the first scan that read all of the proxy
+    without finding the site: until then it may only be in a part that was not read. The proxy of a
+    site first missed now is `changed`."""
+    whole_list = probes.get("edge.routes", {}).get("status", "ok") == "ok"  # else it was cut
+    routes = visitors.sites(scan.host_id).exclude(last_scan=scan)
+    for route in routes.filter(~Q(status__has_key="absent") | Q(status__absent=True)):
+        probe = probes.get(PRIMARY_PROBES.get(route.flavor, ""), {})
+        absent = route.status.get("absent")
+        if probe.get("status") != "ok" or isinstance(absent, str):
+            continue
+        if not absent:
+            changed.add(route.flavor)
+            who = visitors.of_removed(route, were[route.pk], scan)
+            route.status = {"absent": True, "visitors": who}
+        if probe.get("unread") == [] and whole_list:
+            route.status["absent"] = now.isoformat()
+        route.save(update_fields=["status"])
+
+
+def _former_links(scan: Scan) -> None:
+    """Where a site led to before a scan that found it somewhere else: the link stays as history.
+    Those of a site that is gone keep what its last scan knew."""
+    links = Relation.objects.filter(kind=K.ROUTES_TO, source__host=scan.host)
+    links.exclude(last_scan=F("source__last_scan")).update(basis="earlier")
+
+
+def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any]) -> int:
+    """What a scan did not find any more."""
     count = 0
     stale = Resource.objects.filter(
         host=scan.host,
@@ -182,10 +214,6 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any], changed: set[s
             r.status = {**r.status, "unlisted": True}  # until a scan finds it again
             r.save(update_fields=["status"])
             continue
-        if r.kind == Resource.Kind.ROUTE and not r.status.get("absent"):
-            r.status = {"absent": True, "behind": None}
-            changed.add(r.flavor)
-            r.save(update_fields=["status"])
         if r.state == R.ADOPTED:
             r.status = {**r.status, "missing": True}  # until a scan finds it again
             r.save(update_fields=["status"])
@@ -264,12 +292,15 @@ def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
     now = timezone.now()
     existing = _locked(scan, observed)
-    changed = {
-        obs.flavor
-        for key, obs in observed.resources.items()
-        if obs.kind == Resource.Kind.ROUTE and key in existing
-        and _changed_hands(existing[key].status, obs)
-    }  # fmt: skip
+    were = visitors.before(scan.host_id)
+    changed = set()  # the proxies whose log had visitors of somebody else until now
+    for key, obs in observed.resources.items():
+        if obs.kind != Resource.Kind.ROUTE or key not in existing:
+            continue
+        if existing[key].status.get("absent"):  # and any proxy may have had them meanwhile
+            changed |= set(PROXIES)
+        elif "visitors" not in existing[key].status or _changed_hands(existing[key].status, obs):
+            changed.add(obs.flavor)
     stopped = {
         key: r.last_scan_id
         for key, r in existing.items()
@@ -284,7 +315,10 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
     _relate(scan, rows, observed)
     for key, previous in stopped.items():
         _carry(scan, rows[key], previous)
-    gone = _vanished(scan, set(rows), observed.probes, changed)
+    _former_links(scan)
+    _absent_sites(scan, observed.probes, were, changed, now)
+    gone = _vanished(scan, set(rows), observed.probes)
+    changed |= visitors.write_down(scan, were)
     _keep_known_since(scan, observed.probes, changed, now)
     derive(scan, rows.values())
     counts: dict[str, int] = {}

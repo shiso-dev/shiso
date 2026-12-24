@@ -649,3 +649,13 @@ def test_an_older_platform_takes_the_scan_of_a_new_agent():
     assert list(Draft202012Validator(older).iter_errors(edge)) == []
     edge["probes"]["nginx"]["unread"] = []
     assert protocol.schema_problem("discover-edge-output.json", edge) is not None
+
+    ok = {"status": "ok"}
+    systemd = new["discover.systemd"] | {"services_known": 1, "services_truncated": False}
+    systemd["probes"] = {"units": ok, "cmdline": ok}
+    systemd["units"]["items"][0]["process"]["interpreter_verified"] = False
+    assert systemd["units"]["items"][0]["listens"]
+    assert protocol.schema_problem("discover-systemd-output.json", systemd) is None
+    older = json.loads((schemas / "discover-systemd-output.json").read_text("utf-8"))
+    del older["properties"]["units"]["properties"]["items"]["items"]["properties"]["listens"]
+    assert list(Draft202012Validator(older).iter_errors(systemd)) == []

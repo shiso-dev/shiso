@@ -9,6 +9,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 ### Before you upgrade
 
 - SHISO has one more program to run: `manage.py run_background_worker`. Start it beside `manage.py run_worker`, with the same settings, when you start the new release. It gets no password that `run_worker` does not have, and opens up to `SHISO_WORKER_ACTIVITY_SLOTS` + 1 more database connections. Without it no server is scanned automatically, and with Monitoring the alert "Job not run in time" opens. What people start works either way. See [the programs of SHISO](docs/admin/processes.md).
+- On a server where a site was removed from the web proxy before this release, only administrators can read the web proxy's log for 30 days from the first complete scan: SHISO did not keep whose site it was. After that other people read the lines written from then on; the older ones stay with administrators.
 
 ### Added
 
@@ -19,6 +20,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 - The automatic scans of your servers have a worker of their own. They no longer take the place of what people start, however many of them wait for a server.
 - You can scan a server by hand while its automatic scan still waits to begin.
+- After a site is removed from a web proxy, its visitors count for 30 more days when SHISO decides who may read the proxy's log. People who may not read the logs of that site's environment get the log again after those days, from then on. The Logs tab says until when. See [who sees the web proxy's log](docs/helper.md).
 - The key of each server's agent is renewed once a year, by itself. The server's page shows since when the key is in use, and says so when a replaced key is used again.
 
 ### Fixed
