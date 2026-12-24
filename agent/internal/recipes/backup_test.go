@@ -426,3 +426,30 @@ func TestCancelIsForOneRun(t *testing.T) {
 		t.Error("the job of another service was cancelled")
 	}
 }
+
+// What the last line says about Odoo's subscription goes on as it is; one of an older job has none.
+func TestTheStatusSaysWhatOdooWroteAboutItsSubscription(t *testing.T) {
+	const id = "08258c65f7e6c0605849022375352655db9ed310f354be0966fae572e0e30e7a"
+	for more, want := range map[string]map[string]any{
+		``:                     {},
+		`,"enterprise":false}`: {"enterprise": false},
+		`,"enterprise":true,"enterprise_until":"2027-03-12","enterprise_reason":"trial","odoo_checked_at":"2026-12-20T02:10:00Z","odoo_id_sha256":"` + id + `"}`: {
+			"enterprise": true, "enterprise_until": "2027-03-12", "enterprise_reason": "trial", "odoo_checked_at": "2026-12-20T02:10:00Z", "odoo_id_sha256": id},
+	} {
+		h := newUnit()
+		line := doneAs
+		if more != "" {
+			line = strings.TrimSuffix(doneAs, "}") + more
+		}
+		h.say(job, runA, started(runA), line)
+		s := status(h, runA, "1")
+		if s["state"] != "done" {
+			t.Errorf("%s: %v", more, s)
+		}
+		for _, k := range []string{"enterprise", "enterprise_until", "enterprise_reason", "odoo_checked_at", "odoo_id_sha256"} {
+			if s[k] != want[k] {
+				t.Errorf("%s: %s is %v, want %v", more, k, s[k], want[k])
+			}
+		}
+	}
+}

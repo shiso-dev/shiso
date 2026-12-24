@@ -25,6 +25,7 @@ from base.configuration import api as configuration_api
 from base.configuration import services, values
 from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
+from base.tenancy.models import Client
 
 from .invitations_grants_helpers import api_as, make_admin, make_user
 
@@ -42,7 +43,7 @@ DAYS = [
     "discovery.rescan_retention_days", "monitoring.raw_retention_days",
     "monitoring.average_retention_days", "monitoring.incident_retention_days",
     "mail.notification_retention_days",
-    "monitoring.delivery_retention_days",
+    "monitoring.delivery_retention_days", "backup.enterprise_notice_days",
 ]  # fmt: skip
 HOURS = [
     "base.session_max_hours", "base.invite_link_hours", "fleet.approval_valid_hours",
@@ -82,6 +83,9 @@ def url(key: str) -> str:
 
 
 def patch(api, key: str, value: str):
+    if section := Setting.objects.get(key=key).section:  # it stands with its subject
+        field = key.replace(".", "__")
+        return api.patch(f"/api/v1/settings/{section}", {field: value}, format="json")
     return api.patch(url(key), {"value": value}, format="json")
 
 
@@ -146,7 +150,9 @@ def test_an_absurd_number_is_refused_not_stored(key):
 def test_the_ceiling_itself_is_saved(key):
     row = Setting.objects.get(key=key)
     assert patch(api_as(make_admin("setting-admin")), key, str(row.ceiling)).status_code == 200
-    assert settings_value(key) == row.ceiling
+    # one that can differ by client is read for a client
+    reader = Client.objects.create(name="Any", slug="any") if row.levels else None
+    assert settings_value(key, reader) == row.ceiling
 
 
 @pytest.mark.parametrize("key", TIMES)

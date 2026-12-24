@@ -42,13 +42,15 @@ def plain(value: Any) -> Any:
 
 
 ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab")  # the tabs `monitoring` adds
+ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id")  # the rows `backup` adds to a database
 SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
 
 def without_added_parts(node: Any) -> Any:
-    """The screens as the snapshots knew them: without the tabs `monitoring` adds, without the
-    chatter and its Clear history action (`test_chatter.py` checks them), and with a form's second
-    column folded back into the group it was split from."""
+    """The screens as the snapshots knew them: without the tabs and rows that
+    `monitoring` and `backup` add, without the chatter and its Clear history action
+    (`test_chatter.py` checks them), and with a form's second column folded back into the group
+    it was split from."""
     if isinstance(node, list):
         out: list[Any] = []
         for item in (without_added_parts(n) for n in node if not is_added(n)):
@@ -68,6 +70,8 @@ def is_added(node: Any) -> bool:
     kind = str(node.get("_type") or node.get("type")).lower()  # a declaration, or the wire
     if kind == "tab":
         return node.get("key") in ADDED_TABS
+    if kind == "field":
+        return node.get("key") in ADDED_FIELDS
     return kind == "chatter" or node.get("key") == "clear_history"
 
 

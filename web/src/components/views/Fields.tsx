@@ -87,10 +87,10 @@ function Observed({ value, node }: FieldProps) {
   const data = object(value);
   const freshness = text(data.freshness) || "unknown";
   const look = node.looks?.[freshness];
-  return (
+  const line = (
     <span className={styles.observed} data-tone={look?.tone ?? "neutral"}>
       <Icon name={look?.icon ?? "unknown"} />
-      <span>{look?.label ?? freshness}</span>
+      <span>{text(data.label) || (look?.label ?? freshness)}</span>
       {data.observed_at != null && (
         <span className={styles.muted}>
           {" "}
@@ -101,6 +101,13 @@ function Observed({ value, node }: FieldProps) {
         <span className={styles.muted}> · Incomplete check</span>
       )}
     </span>
+  );
+  if (data.note == null) return line;
+  return (
+    <div>
+      {line}
+      <div className={styles.muted}>{text(data.note)}</div>
+    </div>
   );
 }
 export function EnvironmentType({ value }: Pick<FieldProps, "value">) {

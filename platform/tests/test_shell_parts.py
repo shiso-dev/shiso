@@ -45,6 +45,10 @@ ATTENTION_KINDS = (
     "same_project_not_approved",
     "open_incident",
     "foreign_backup",
+    "enterprise_ended",
+    "enterprise_ends_soon",
+    "enterprise_not_checked",
+    "same_odoo_id",
 )
 URGENT_KINDS = {
     "scheduled_work",
@@ -55,6 +59,7 @@ URGENT_KINDS = {
     "needs_separation",
     "open_incident",
     "foreign_backup",
+    "enterprise_ended",
 }
 LATER_KINDS = {"open_proposal", "unassigned_database"}
 

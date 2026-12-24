@@ -64,10 +64,11 @@ def test_the_list_shows_every_declared_setting(page, live_server):  # noqa: F811
     page.goto(f"{live_server.url}/configuration")
     expect(page.get_by_role("row").filter(has_text="base.list_page_size")).to_be_visible()
     # the list pages like every other list (base.list_page_size, 25): no pager of its own
-    assert Setting.objects.count() > 25
+    shown = Setting.objects.filter(section="").count()  # one with a section is not in this list
+    assert shown > 25
     expect(page.get_by_role("row")).to_have_count(25 + 1)  # + header row
     page.get_by_role("button", name="Next page", exact=True).click()
-    expect(page.get_by_role("row")).to_have_count(Setting.objects.count() - 25 + 1)
+    expect(page.get_by_role("row")).to_have_count(shown - 25 + 1)
 
 
 def test_a_value_outside_the_range_is_saved_with_a_warning_on_the_field(page, live_server):  # noqa: F811

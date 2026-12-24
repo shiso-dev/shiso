@@ -2,10 +2,13 @@ package backup
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,7 +46,12 @@ func (j *Job) snapshot(ctx context.Context) (_ *snapshot, err error) {
 	// now() is the start of the transaction, just before the snapshot: never later than it.
 	f, err := s.Row(`SELECT pg_export_snapshot(), to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
  current_setting('server_version_num'), pg_database_size(current_database()), (SELECT left(value, 200) FROM public.ir_config_parameter WHERE key = 'database.uuid'),
- pg_encoding_to_char(encoding), datcollate, datctype FROM pg_database WHERE datname = current_database()`)
+ pg_encoding_to_char(encoding), datcollate, datctype,
+ (SELECT left(value, 200) FROM public.ir_config_parameter WHERE key = 'database.expiration_date' LIMIT 1),
+ (SELECT left(value, 200) FROM public.ir_config_parameter WHERE key = 'database.expiration_reason' LIMIT 1),
+ (SELECT left(to_jsonb(c)->>'lastcall', 19) FROM public.ir_cron c JOIN public.ir_model_data d ON d.res_id = c.id
+  AND d.model = 'ir.cron' AND d.module = 'mail' AND d.name = 'ir_cron_module_update_notification' LIMIT 1)
+ FROM pg_database WHERE datname = current_database()`) // to_jsonb: an Odoo without that column still gets its backup
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +77,8 @@ func (j *Job) snapshot(ctx context.Context) (_ *snapshot, err error) {
 	if err := snap.odoo(j.DB.Name); err != nil {
 		return nil, err
 	}
+	_, enterprise := m.Odoo.Modules["web_enterprise"]
+	m.Subscription = subscription(enterprise, f[4], f[8], f[9], f[10])
 	if err := snap.records(); err != nil {
 		return nil, err
 	}
@@ -82,6 +92,34 @@ func (j *Job) snapshot(ctx context.Context) (_ *snapshot, err error) {
 		}
 	}
 	return snap, snap.attachments()
+}
+
+// subscription keeps of these texts what has the form of Odoo's own.
+func subscription(enterprise bool, uuid, until, reason, checked string) *copydb.Subscription {
+	s := &copydb.Subscription{Enterprise: &enterprise}
+	if uuid != copydb.Null && uuid != "" {
+		sum := sha256.Sum256([]byte(uuid))
+		s.OdooID = hex.EncodeToString(sum[:])
+	}
+	if until = until[:min(len(until), len(time.DateOnly))]; isTime(time.DateOnly, until) { // a time may follow
+		s.Until = until
+	}
+	if slices.Contains(copydb.Reasons, reason) {
+		s.Reason = reason
+	} else if reason != copydb.Null && reason != "" {
+		s.Reason = "unknown"
+	}
+	if checked += "Z"; isTime(utcSecond, checked) { // Odoo writes UTC
+		s.CheckedAt = checked
+	}
+	return s
+}
+
+const utcSecond = "2006-01-02T15:04:05Z"
+
+func isTime(layout, text string) bool {
+	_, err := time.Parse(layout, text)
+	return err == nil && len(text) == len(layout) // Parse also takes fractions of a second
 }
 
 // object is a schema, table or sequence. PostgreSQL writes a new version of an object's catalogue rows whenever

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +36,8 @@ type Line struct {
 	Error          string `json:"error,omitempty"`
 	Removed        int    `json:"removed,omitempty"`        // backups that SHISO ordered away
 	PostgresMajor  int    `json:"postgres_major,omitempty"` // with pg_dump_version_missing
+
+	*copydb.Subscription // in done and not_complete only
 }
 
 const progressEvery = 5 * time.Second
@@ -117,7 +120,7 @@ func ParseLine(text string) (Line, bool) {
 			return Line{}, false
 		}
 	}
-	bare := l.Backup == "" && l.ManifestSHA256 == "" && l.Complete == nil
+	bare := l.Backup == "" && l.ManifestSHA256 == "" && l.Complete == nil && l.Subscription == nil
 	switch l.Event {
 	case "started":
 		return l, bare && invocationID.MatchString(l.InvocationID)
@@ -125,13 +128,22 @@ func ParseLine(text string) (Line, bool) {
 		return l, bare && l.InvocationID == ""
 	case "failed":
 		if l.Error == "unsent_backup_waiting" && IsFinished(l.Backup) && !strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) {
-			bare = l.ManifestSHA256 == "" && l.Complete == nil
+			bare = l.ManifestSHA256 == "" && l.Complete == nil && l.Subscription == nil
 		}
 		return l, bare && l.InvocationID == "" && l.Error != ""
 	case "done", "not_complete":
 		done := l.Event == "done"
 		return l, l.InvocationID == "" && l.Complete != nil && *l.Complete == done && (l.Missing+l.Damaged+l.LeftOut == 0) == done && checksum.MatchString(l.ManifestSHA256) &&
-			finishedName.MatchString(l.Backup) && strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) != done
+			finishedName.MatchString(l.Backup) && strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) != done && wellFormed(l.Subscription)
 	}
 	return Line{}, false
+}
+
+// wellFormed: a job from before says nothing (nil); else every text has its form.
+func wellFormed(s *copydb.Subscription) bool {
+	return s == nil || s.Enterprise != nil &&
+		(s.Until == "" || isTime(time.DateOnly, s.Until)) &&
+		(s.Reason == "" || s.Reason == "unknown" || slices.Contains(copydb.Reasons, s.Reason)) &&
+		(s.CheckedAt == "" || isTime(utcSecond, s.CheckedAt)) &&
+		(s.OdooID == "" || checksum.MatchString(s.OdooID))
 }

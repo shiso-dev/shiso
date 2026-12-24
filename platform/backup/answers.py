@@ -3,10 +3,11 @@ user and a server can be taken over, so everything is looked at again here: know
 range, names and hashes of the right form. Nothing else goes on to the database or to a person."""
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.utils.crypto import salted_hmac
 
 from backup.texts import ERRORS
 from fleet.agents.job_answers import CURSOR, RUN, fits
@@ -19,6 +20,11 @@ BYTES = 2**53 - 1  # the largest number of the agent's protocol
 COUNTS = {"files": 2**31 - 1, **dict.fromkeys(LACKS, 2**31 - 1), "bytes": BYTES}
 PROGRESS = {**COUNTS, "files_total": 2**31 - 1, "bytes_total": BYTES, "attempt": 9}
 PHASES = ("fence", "snapshot", "copy", "dump", "check")
+# Odoo's words for why its subscription ends.
+REASONS = ("trial", "demo", "renewal", "upsell")
+YEARS = range(
+    2000, 2100
+)  # of a time that a client's database names: nobody has to calculate with others
 NOT_READABLE = "The server's answer about this backup cannot be right."
 
 
@@ -76,6 +82,55 @@ def end(output: dict[str, Any]) -> dict[str, Any] | None:
     }  # fmt: skip
 
 
+def _moment(value: Any, form: str) -> datetime | None:
+    try:
+        moment = datetime.strptime(value, form).replace(tzinfo=UTC)
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.year in YEARS else None
+
+
+def _day(value: Any) -> date | None:
+    moment = _moment(value, "%Y-%m-%d")
+    return moment.date() if moment else None
+
+
+def _checked_at(value: Any) -> datetime | None:
+    return _moment(value, "%Y-%m-%dT%H:%M:%SZ")
+
+
+def _subscription(answer: dict[str, Any]) -> dict[str, Any]:
+    """What Odoo wrote into its database about its Enterprise subscription, as SHISO may store it.
+    An agent from before says nothing. The database is the client's: what has not the form is left
+    out, and the backup counts all the same. Of the database's ID there is a hash that is good for
+    comparing in this SHISO only."""
+    if type(answer.get("enterprise")) is not bool:
+        return {}
+    kept = {"enterprise": answer["enterprise"]}
+    if _day(answer.get("enterprise_until")):
+        kept["enterprise_until"] = answer["enterprise_until"]
+    if reason := answer.get("enterprise_reason"):
+        kept["enterprise_reason"] = reason if reason in REASONS else "unknown"
+    if _checked_at(answer.get("odoo_checked_at")):
+        kept["odoo_checked_at"] = answer["odoo_checked_at"]
+    if fits(HASH, answer.get("odoo_id_sha256")):
+        kept["odoo_id"] = salted_hmac(
+            "shiso.backup.odoo_id", answer["odoo_id_sha256"], algorithm="sha256"
+        ).hexdigest()
+    return kept
+
+
+def subscription(stored: dict[str, Any]) -> dict[str, Any]:
+    """The same in fields of `Backup`, from an answer as `checked` left it."""
+    return {
+        "enterprise": stored.get("enterprise"),
+        "enterprise_until": _day(stored.get("enterprise_until")),
+        "enterprise_reason": stored.get("enterprise_reason", ""),
+        "odoo_checked_at": _checked_at(stored.get("odoo_checked_at")),
+        "odoo_id": stored.get("odoo_id", ""),
+    }
+
+
 def checked(output: Any) -> dict[str, Any]:
     """`Action.check_answer`: the state of a run as SHISO may store it, only what it believes.
     Raises ValidationError when the answer is an end that cannot be right."""
@@ -97,6 +152,7 @@ def checked(output: Any) -> dict[str, Any]:
     return {
         "state": answer["state"], **kept, "backup": fields["name"],
         **{k: v for k, v in fields.items() if k not in ("name", "data_as_of")},
+        **_subscription(answer),
     }  # fmt: skip
 
 

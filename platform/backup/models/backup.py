@@ -50,6 +50,12 @@ class Backup(models.Model):
     error = models.CharField(max_length=40, blank=True)  # a word of `texts.ERRORS`
     # With `unsent_backup_waiting`: the finished backup on the server that was in the way.
     unsent = models.CharField(max_length=40, blank=True)
+    # What Odoo had written about its Enterprise subscription. None: an agent from before.
+    enterprise = models.BooleanField(null=True)  # whether it is installed
+    enterprise_until = models.DateField(null=True)
+    enterprise_reason = models.CharField(max_length=10, blank=True)  # `answers.REASONS`, "unknown"
+    odoo_checked_at = models.DateTimeField(null=True)  # the last run of Odoo's own weekly check
+    odoo_id = models.CharField(max_length=64, blank=True)  # `answers`: a hash, for comparing only
     data_as_of = models.DateTimeField(null=True)  # by the server's clock
     received_at = models.DateTimeField(null=True)  # by SHISO's: the one that counts
     created_at = models.DateTimeField(auto_now_add=True)

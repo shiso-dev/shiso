@@ -809,7 +809,7 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 	if err := self.Sync(); err != nil {
 		return Line{}, copydb.FolderError(err)
 	}
-	l := Line{Event: event, Complete: &m.Complete, Attempt: m.Attempts, Files: len(m.Files), Backup: name, ManifestSHA256: manifest, Removed: j.removed}
+	l := Line{Event: event, Complete: &m.Complete, Attempt: m.Attempts, Files: len(m.Files), Backup: name, ManifestSHA256: manifest, Removed: j.removed, Subscription: m.Subscription}
 	l.count(m)
 	for _, f := range m.Files {
 		l.Bytes += f.Size

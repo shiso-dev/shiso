@@ -179,8 +179,9 @@ def test_clients_counts_are_constant_and_match_attention(world, django_assert_ma
             Environment.objects.create(
                 project=project, client=client, name=f"Count {index}", kind="staging"
             )
-        # one query for each source of Attention; the last one more is that of the backups
-        with django_assert_max_num_queries(14), CaptureQueriesContext(connection) as queries:
+        # one query for each source of Attention, as many for 20 clients as for 2; the last two are
+        # backups that SHISO did not start, and Odoo Enterprise in the last backup of each database
+        with django_assert_max_num_queries(15), CaptureQueriesContext(connection) as queries:
             response = api.get("/api/v1/models/tenancy.client/?page_size=100")
             assert response.status_code == 200
             rows = response.json()["results"]

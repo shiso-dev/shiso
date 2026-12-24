@@ -51,7 +51,22 @@ type Manifest struct {
 	PGDumpVersion string         `json:"pg_dump_version"`
 	Records       map[string]int `json:"records"`       // rows of a few base tables, in the same snapshot
 	NewestRecord  time.Time      `json:"newest_record"` // the newest create or write date among them
+	Subscription  *Subscription  `json:"-"`             // for the job's last line only: the dump has it
 }
+
+// Subscription is what Odoo itself wrote into the database about its Enterprise subscription, once a week, from
+// the answer of its own check. The database is the client's and can hold anything: what has not the form of
+// Odoo's own words is left out. The code of the subscription is never read.
+type Subscription struct {
+	Enterprise *bool  `json:"enterprise"`                  // whether Odoo Enterprise is installed; never nil in a line of the job
+	Until      string `json:"enterprise_until,omitempty"`  // the day it ends
+	Reason     string `json:"enterprise_reason,omitempty"` // a word of Reasons, or "unknown"
+	CheckedAt  string `json:"odoo_checked_at,omitempty"`   // when the scheduled action of that check last ran
+	OdooID     string `json:"odoo_id_sha256,omitempty"`    // of database.uuid: good for comparing, and not the ID itself
+}
+
+// Reasons are Odoo's words for why the subscription ends.
+var Reasons = []string{"trial", "demo", "renewal", "upsell"}
 
 // ExtensionMembers is in the list of what was not checked, always: pg_dump leaves out everything that belongs
 // to an extension, because CREATE EXTENSION makes it again. For tables and sequences the backup says so. A

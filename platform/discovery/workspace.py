@@ -63,6 +63,12 @@ def isolation_look(resource: Resource) -> dict[str, str] | None:
     return None if label is None else look("discovery.Resource", "isolation_label", label)
 
 
+def environment_title(env: Environment) -> str:
+    """An environment with its project, wherever a name alone does not say whose it is."""
+    project = f"{env.project.name} / "
+    return env.name if env.name.startswith(project) else project + env.name
+
+
 def environment_targets(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
     """Link targets (`type`, `id`, `name`, `project`) for environments the caller already sees."""
     found = Environment.objects.filter(pk__in=set(ids)).select_related("project")
@@ -71,9 +77,7 @@ def environment_targets(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
             "type": "environment",
             "id": env.pk,
             "project": env.project_id,
-            "name": env.name
-            if env.name.startswith(f"{env.project.name} / ")
-            else f"{env.project.name} / {env.name}",
+            "name": environment_title(env),
         }
         for env in found
     }

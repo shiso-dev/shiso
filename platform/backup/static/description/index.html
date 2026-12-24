@@ -7,7 +7,7 @@
 <body>
 <p>Backups of an Odoo's database and files, made on its own server. The server's administrator allows each one with a command that SHISO shows. SHISO starts the backup, watches it, and says whether it is complete. The backups stay on their server in this version.</p>
 <h2>Django apps</h2>
-<p>This module is one app, <code>backup</code>. It has no screen and no menu yet; backups are made and read through the API.</p>
+<p>This module is one app, <code>backup</code>. It has no menu yet; backups are made and read through the API. The page of a database says until when its Odoo Enterprise is valid, as the last backup found it, and Attention says it before that day.</p>
 <h2>Depends on</h2>
 <ul>
 <li><code>base</code></li>
@@ -16,6 +16,6 @@
 <li><code>workflows</code></li>
 </ul>
 <h2>Settings</h2>
-<p>None.</p>
+<p>Days before Odoo Enterprise ends: 30, with an own value for a client.</p>
 </body>
 </html>

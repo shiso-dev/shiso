@@ -1,5 +1,6 @@
-"""What backup brings to the shell (`base/shell_parts.py`): backups that SHISO did not start. One
-that failed is a failed operation, which fleet shows."""
+"""What backup brings to the shell (`base/shell_parts.py`): backups that SHISO did not start, and
+what the backups say about Odoo Enterprise. A backup that failed is a failed operation, which
+fleet shows."""
 
 from collections.abc import Iterable
 from typing import Any
@@ -7,10 +8,11 @@ from typing import Any
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from rest_framework.request import Request
 
+from backup import enterprise
 from backup.api import BackupViewSet
 from backup.models import Backup
 from base.shell import environment_address
-from base.shell_parts import URGENT, AttentionKind, AttentionSource, attention_item
+from base.shell_parts import SOON, URGENT, AttentionKind, AttentionSource, attention_item
 from fleet.permission_keys import DISCOVER_HOSTS
 
 
@@ -66,5 +68,24 @@ ATTENTION = [
         ),
         viewset=BackupViewSet,
         clients=_clients,
-    )
+    ),
+    AttentionSource(
+        enterprise.items,
+        (
+            AttentionKind("enterprise_ended", "Odoo Enterprise ended", URGENT, "danger", "cross"),
+            AttentionKind(
+                "enterprise_ends_soon", "Odoo Enterprise ends soon", SOON, "warning", "warning"
+            ),
+            AttentionKind(
+                "enterprise_not_checked",
+                "Odoo's weekly check is overdue",
+                SOON,
+                "warning",
+                "clock",
+            ),
+            AttentionKind("same_odoo_id", "Same Odoo ID", SOON, "warning", "warning"),
+        ),
+        viewset=BackupViewSet,
+        clients=enterprise.clients,
+    ),
 ]

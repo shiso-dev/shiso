@@ -131,6 +131,10 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
         return capabilities(obj, timezone.now(), in_a_list=self.parent is not None)
 
 
+class ResourceDetailSerializer(ResourceSerializer):
+    """With the fields a module adds to the page of a resource only (`detail_only`)."""
+
+
 class RelationSerializer(ActionSerializer[Relation]):
     class Meta:
         model = Relation
@@ -260,7 +264,7 @@ def change(verb: str) -> Callable[[Request, Any, dict[str, Any]], dict[str, Any]
         )
         ctx = adopt_authority(request)
         context = {"request": request, "ctx": ctx, "adopt_ctx": ctx}
-        return dict(ResourceSerializer(changed, context=context).data)
+        return dict(ResourceDetailSerializer(changed, context=context).data)
 
     return run
 
@@ -306,7 +310,7 @@ def resource_shape(found: QuerySet[Resource], adopt: AuthorityContext) -> QueryS
 RESOURCE_API = ModelAPI(
     model="discovery.Resource",
     list_serializer=ResourceSerializer,
-    detail_serializer=ResourceSerializer,
+    detail_serializer=ResourceDetailSerializer,
     actions=(
         resource_action("accept", adoption.check_adopt, True),
         resource_action("edit", adoption.check_edit, True),

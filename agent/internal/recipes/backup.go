@@ -297,6 +297,14 @@ func describe(out map[string]any, l backup.Line) {
 	if l.Complete != nil {
 		out["complete"] = *l.Complete
 	}
+	if s := l.Subscription; s != nil {
+		out["enterprise"] = *s.Enterprise
+		for k, v := range map[string]string{"enterprise_until": s.Until, "enterprise_reason": s.Reason, "odoo_checked_at": s.CheckedAt, "odoo_id_sha256": s.OdooID} {
+			if v != "" {
+				out[k] = v
+			}
+		}
+	}
 }
 
 // CancelBackup asks one run to stop at its next safe point: an empty file in the folder that the job

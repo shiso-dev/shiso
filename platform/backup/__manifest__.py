@@ -9,6 +9,8 @@
         "security/ir.model.access.csv",
         "security/backup_backup_security.xml",
         "data/audit_auditeventtype_data.xml",
+        "data/configuration_setting_data.xml",
+        "views/discovery_resource_views.xml",
     ],
     "contract": 1,
 }

@@ -451,6 +451,23 @@ def test_without_a_setting_with_levels_the_own_values_are_not_read():
     assert len(queries) == 1
 
 
+def test_the_own_values_are_read_with_the_first_setting_that_has_levels():
+    declare(levels=["client"])
+    env = make_env()
+    own(env.client, 7)
+    values.forget()
+    with CaptureQueriesContext(connection) as plain:
+        values.settings_value("base.list_page_size")
+    assert len(plain) == 1  # a setting with levels exists, and nobody asked for it
+    with CaptureQueriesContext(connection) as levelled:
+        assert values.settings_value(KEY, env) == 7
+    assert len(levelled) == 2  # both tables again, so that neither is older than the other
+    with CaptureQueriesContext(connection) as after:
+        values.settings_value("base.list_page_size")
+        assert values.settings_value(KEY, env) == 7
+    assert len(after) == 0
+
+
 def test_the_server_is_only_looked_up_when_its_value_could_count(lookup):
     declare(levels=LEVELS)
     declare("sample.other", levels=LEVELS)

@@ -117,7 +117,7 @@ def _other(name: str, resource: Resource, in_a_list: bool) -> tuple[str, str]:
         if why:  # unknown whose service it is: an administrator still can, through the server
             return "unknown" if controllable else "unsupported", why
         return "enabled", "the server's helper.toml must allow it; production waits for approval"
-    return "available", f"not enabled yet: delivered by {TABLE[name][0]}"
+    return "available", "not enabled yet"
 
 
 # isolation (decision 0113) -> (milestone that delivers the fix, why restart and deploy wait)

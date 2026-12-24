@@ -3963,7 +3963,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Resource"
+                                    "$ref": "#/components/schemas/ResourceDetail"
                                 }
                             }
                         },
@@ -10959,10 +10959,14 @@
                     "needs_separation",
                     "same_project_not_approved",
                     "open_incident",
-                    "foreign_backup"
+                    "foreign_backup",
+                    "enterprise_ended",
+                    "enterprise_ends_soon",
+                    "enterprise_not_checked",
+                    "same_odoo_id"
                 ],
                 "type": "string",
-                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `foreign_backup` - foreign_backup"
+                "description": "* `scheduled_work` - scheduled_work\n* `waiting_for_approval` - waiting_for_approval\n* `failed_operation` - failed_operation\n* `operation_needs_attention` - operation_needs_attention\n* `rejected_operation` - rejected_operation\n* `offline_host` - offline_host\n* `stale_environment` - stale_environment\n* `unknown_environment` - unknown_environment\n* `open_proposal` - open_proposal\n* `unassigned_database` - unassigned_database\n* `needs_separation` - needs_separation\n* `same_project_not_approved` - same_project_not_approved\n* `open_incident` - open_incident\n* `foreign_backup` - foreign_backup\n* `enterprise_ended` - enterprise_ended\n* `enterprise_ends_soon` - enterprise_ends_soon\n* `enterprise_not_checked` - enterprise_not_checked\n* `same_odoo_id` - same_odoo_id"
             },
             "AttentionPage": {
                 "type": "object",
@@ -12191,6 +12195,48 @@
                     "has_chatter": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string"
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -12200,6 +12246,7 @@
                     "environment_count",
                     "has_chatter",
                     "id",
+                    "inherited_settings",
                     "is_active",
                     "name",
                     "project_count",
@@ -12284,6 +12331,11 @@
                         "items": {
                             "$ref": "#/components/schemas/ClientContactRequest"
                         }
+                    },
+                    "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -17648,6 +17700,11 @@
                         "items": {
                             "$ref": "#/components/schemas/ClientContactRequest"
                         }
+                    },
+                    "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -19212,6 +19269,334 @@
                     "members",
                     "name",
                     "observation",
+                    "scan",
+                    "state",
+                    "state_label",
+                    "status",
+                    "workspace_group",
+                    "workspace_rank",
+                    "workspace_route"
+                ]
+            },
+            "ResourceDetail": {
+                "type": "object",
+                "description": "With the fields a module adds to the page of a resource only (`detail_only`).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "kind": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ResourceKindEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "flavor": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "identity": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "host": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ResourceStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "attributes": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "readOnly": true
+                    },
+                    "status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ResourceStatus"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "evidence": {
+                        "readOnly": true
+                    },
+                    "derived": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "readOnly": true
+                    },
+                    "corrections": {
+                        "readOnly": true
+                    },
+                    "capabilities": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "readOnly": true
+                    },
+                    "environment": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "first_seen": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "last_seen": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "scan": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "host_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "also_serves_outside_scope": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "observation": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Observation"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "kind_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "workspace_group": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "workspace_rank": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "isolation_label": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "members": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "type": "string"
+                                },
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "project": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "type",
+                                "id",
+                                "name",
+                                "project"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "environment_link": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "type": "string"
+                                },
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "project": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "type",
+                                "id",
+                                "name",
+                                "project"
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "looks_like": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "workspace_route": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "odoo_enterprise": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "Until when Odoo Enterprise is valid. null: not a database, or Community.",
+                        "properties": {
+                            "freshness": {
+                                "type": "string",
+                                "enum": [
+                                    "valid",
+                                    "ends_soon",
+                                    "ended",
+                                    "unknown"
+                                ]
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "observed_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "note": {
+                                "type": "string",
+                                "description": "Why the date is not known; when Odoo last checked, while overdue."
+                            }
+                        },
+                        "required": [
+                            "freshness",
+                            "label",
+                            "observed_at"
+                        ],
+                        "readOnly": true
+                    },
+                    "same_odoo_id": {
+                        "type": "array",
+                        "nullable": true,
+                        "description": "The other databases with the same Odoo ID; without an address if the caller may not see it. null: none.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name"
+                            ]
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "also_serves_outside_scope",
+                    "attributes",
+                    "capabilities",
+                    "corrections",
+                    "derived",
+                    "environment",
+                    "environment_link",
+                    "evidence",
+                    "first_seen",
+                    "flavor",
+                    "host",
+                    "host_name",
+                    "id",
+                    "identity",
+                    "isolation_label",
+                    "kind",
+                    "kind_label",
+                    "last_seen",
+                    "looks_like",
+                    "members",
+                    "name",
+                    "observation",
+                    "odoo_enterprise",
+                    "same_odoo_id",
                     "scan",
                     "state",
                     "state_label",

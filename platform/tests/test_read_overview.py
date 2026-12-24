@@ -10,11 +10,13 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from backup.models import Backup
+from backup.tests.enterprise_helpers import backed_up
 from base.accounts.models import Grant, Role
 from base.tenancy.models import Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.runner_helpers import last_run as last_run
 from discovery.models import DriftProposal, Resource
+from discovery.tests.discovery_access_helpers import seed_resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
 from fleet.operations.models import Operation
@@ -156,6 +158,12 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
         database_name="acme", step_id="step-1", state=Backup.State.FAILED, error="storage_full",
         started_at=timezone.now(), foreign_at=timezone.now(),
     )  # fmt: skip
+    asked = timezone.now() - timedelta(days=30)  # Odoo's last check; and both have one Odoo ID
+    live = Environment.objects.get(pk=world.a.envs["prod"]["id"])
+    for name, days in (("ended", -1), ("soon", 10)):  # Odoo Enterprise ended, and ends soon
+        found = seed_resource(Host.objects.get(pk=world.a.host["id"]), f"enterprise-{name}", live)
+        Resource.objects.filter(pk=found.pk).update(kind="database")
+        backed_up(live, days, of=found, odoo_id="a" * 64, odoo_checked_at=asked)
     last_run(timedelta(hours=4))
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)

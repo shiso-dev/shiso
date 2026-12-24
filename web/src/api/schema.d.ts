@@ -2065,9 +2065,13 @@ export interface components {
          *     * `same_project_not_approved` - same_project_not_approved
          *     * `open_incident` - open_incident
          *     * `foreign_backup` - foreign_backup
+         *     * `enterprise_ended` - enterprise_ended
+         *     * `enterprise_ends_soon` - enterprise_ends_soon
+         *     * `enterprise_not_checked` - enterprise_not_checked
+         *     * `same_odoo_id` - same_odoo_id
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "foreign_backup";
+        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
         AttentionPage: {
             count: number;
             /** Format: uri */
@@ -2382,6 +2386,18 @@ export interface components {
             readonly environment_count: number;
             readonly attention_count: number;
             readonly has_chatter: boolean;
+            backup__enterprise_notice_days?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    value: string;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /** @description The client's own page and what saves it. */
         ClientDetailRequest: {
@@ -2398,6 +2414,7 @@ export interface components {
             website?: string;
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
+            backup__enterprise_notice_days?: string | null;
         };
         /** @description The list never shows people; only the detail and writes carry them. */
         ClientList: {
@@ -3895,6 +3912,7 @@ export interface components {
             website?: string;
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
+            backup__enterprise_notice_days?: string | null;
         };
         PatchedColumnsRequest: {
             columns?: string[];
@@ -4369,6 +4387,83 @@ export interface components {
             }[] | null;
             readonly looks_like: string;
             readonly workspace_route: string | null;
+        };
+        /** @description With the fields a module adds to the page of a resource only (`detail_only`). */
+        ResourceDetail: {
+            readonly id: number;
+            readonly kind: components["schemas"]["ResourceKindEnum"];
+            readonly flavor: string;
+            readonly identity: string;
+            readonly name: string;
+            readonly host: number;
+            readonly state: components["schemas"]["ResourceStateEnum"];
+            readonly attributes: {
+                [key: string]: unknown;
+            };
+            readonly status: components["schemas"]["ResourceStatus"];
+            readonly evidence: unknown;
+            readonly derived: {
+                [key: string]: unknown;
+            };
+            readonly corrections: unknown;
+            readonly capabilities: {
+                [key: string]: unknown;
+            };
+            readonly environment: number | null;
+            /** Format: date-time */
+            readonly first_seen: string;
+            /** Format: date-time */
+            readonly last_seen: string;
+            readonly scan: number;
+            readonly host_name: string;
+            readonly also_serves_outside_scope: boolean;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+            readonly observation: components["schemas"]["Observation"];
+            readonly kind_label: string;
+            readonly state_label: string;
+            readonly workspace_group: string;
+            readonly workspace_rank: number;
+            readonly isolation_label: string | null;
+            readonly members: {
+                type: string;
+                id: number;
+                name: string;
+                project: number;
+            }[] | null;
+            readonly environment_link: {
+                type: string;
+                id: number;
+                name: string;
+                project: number;
+            }[] | null;
+            readonly looks_like: string;
+            readonly workspace_route: string | null;
+            /** @description Until when Odoo Enterprise is valid. null: not a database, or Community. */
+            readonly odoo_enterprise: {
+                /** @enum {string} */
+                freshness: "valid" | "ends_soon" | "ended" | "unknown";
+                label: string;
+                /** Format: date-time */
+                observed_at: string | null;
+                /** @description Why the date is not known; when Odoo last checked, while overdue. */
+                note?: string;
+            } | null;
+            /** @description The other databases with the same Odoo ID; without an address if the caller may not see it. null: none. */
+            readonly same_odoo_id: {
+                name: string;
+                href?: string;
+            }[] | null;
         };
         /**
          * @description * `runtime` - Odoo service
@@ -6718,7 +6813,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Resource"];
+                    "application/json": components["schemas"]["ResourceDetail"];
                 };
             };
         };

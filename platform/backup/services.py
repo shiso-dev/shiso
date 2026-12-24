@@ -194,7 +194,7 @@ def _write_end(row: Backup, output: Any, *, doubt: bool = False) -> bool:
         operation__in=_of_database(row).values("operation"), type="core.backup.start",
         args__remove=fields["name"], last_offered_at__isnull=False,
     )  # fmt: skip
-    _capture(row, fields, doubt or ordered_away.exists())
+    _capture(row, fields | answers.subscription(output), doubt or ordered_away.exists())
     return True
 
 

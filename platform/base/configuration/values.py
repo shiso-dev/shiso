@@ -61,8 +61,8 @@ class _Loaded(NamedTuple):
     values: dict[str, dict[str, Value]]  # without levels: key -> environment type ("": all)
     levelled: dict[str, Setting]
     # (key, environment type) -> level -> record id -> stored text, so that a value of one type is
-    # never at hand when another is read
-    own: dict[tuple[str, str], dict[str, dict[str, str]]]
+    # never at hand when another is read; None: not read yet
+    own: dict[tuple[str, str], dict[str, dict[str, str]]] | None
 
 
 _CACHE: _Loaded | None = None
@@ -122,7 +122,7 @@ def _own_values() -> dict[tuple[str, str], dict[str, dict[str, str]]]:
     return own
 
 
-def _read() -> _Loaded:
+def _read(with_own: bool) -> _Loaded:
     at, settings = time.monotonic(), list(Setting.objects.all())
     # A level on one that protects SHISO is refused when declared; one that got in otherwise does
     # not count.
@@ -135,11 +135,13 @@ def _read() -> _Loaded:
             if s.key not in levelled
         },
         levelled,
-        _own_values() if levelled else {},
+        (_own_values() if levelled else {}) if with_own else None,
     )
 
 
-def _load() -> _Loaded:
+def _load(with_own: bool = False) -> _Loaded:
+    """Own values are read only once a setting with levels is: nearly every request reads settings,
+    few need one of those. Both are then read again together, so neither is older than the other."""
     global _CACHE
     # The changes of this connection that are neither committed nor rolled back.
     open_changes = [run for _, run, *_ in connection.run_on_commit if isinstance(run, _Change)]
@@ -149,8 +151,8 @@ def _load() -> _Loaded:
             loaded = None
     else:
         loaded = _CACHE
-    if loaded is None or time.monotonic() - loaded.at > TTL:
-        loaded = _read()
+    if loaded is None or (with_own and loaded.own is None) or time.monotonic() - loaded.at > TTL:
+        loaded = _read(with_own)
         if open_changes:
             _OWN_CACHE.filled = (open_changes, loaded)
         else:
@@ -223,7 +225,7 @@ def _standing(
 def _levelled(
     key: str, record: Any, environment_type: str
 ) -> tuple[Setting, Iterator[tuple[Place | None, str]]]:
-    loaded = _load()
+    loaded = _load(with_own=True)
     if key in loaded.values:
         raise WrongRead(f"{key} has one value for everybody; read it without a record")
     if key not in loaded.levelled:
@@ -232,7 +234,7 @@ def _levelled(
     if setting.environment_types:
         environment_type = environment_type or type_of(record)
     _check_type(key, _types(setting), environment_type)
-    own = loaded.own.get((key, environment_type), {})
+    own = (loaded.own or {}).get((key, environment_type), {})
     return setting, _standing(setting, own, record, environment_type)
 
 

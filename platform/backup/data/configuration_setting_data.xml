@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Read again at every upgrade: a changed text, range or default reaches an installed SHISO, and
+       a value an administrator chose stays, because no file names one. -->
+  <data noupdate="0">
+    <record id="configuration_setting_enterprise_notice_days" model="configuration.Setting">
+      <field name="key">backup.enterprise_notice_days</field>
+      <field name="label">Days before Odoo Enterprise ends</field>
+      <field name="help">So many days before the Odoo Enterprise subscription of a database ends, Attention starts to say so. SHISO reads the end from the backups it made of that database.</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">7</field>
+      <field name="maximum">90</field>
+      <field name="ceiling">3650</field>
+      <field name="section">backups</field>
+      <field name="heading">Odoo Enterprise</field>
+      <field name="levels" eval="['client']"/>
+    </record>
+  </data>
+</odoo>

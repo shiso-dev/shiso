@@ -13,6 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from backup.models import Backup
+from backup.tests.enterprise_helpers import backed_up
 from base import shell_parts
 from base.accounts.models import Grant, Role, User
 from base.audit.models import ServerError
@@ -64,6 +65,16 @@ def foreign_backup(env: Environment) -> Backup:
     )  # fmt: skip
 
 
+def enterprise(env: Environment, days: int) -> Backup:
+    """A backup of a database of its own whose Odoo Enterprise ends in `days` days, with the Odoo ID
+    of all others and a check by Odoo that is too old."""
+    found = seed_resource(make_host(), f"db-{env.name}", env)
+    Resource.objects.filter(pk=found.pk).update(kind="database")
+    asked = timezone.now() - timedelta(days=30)
+    made: Backup = backed_up(env, days, of=found, odoo_id="a" * 64, odoo_checked_at=asked)
+    return made
+
+
 @pytest.fixture
 def people(world) -> dict[str, User]:  # noqa: F811
     found = {"administrator": make_admin()}
@@ -99,7 +110,7 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     for person in people.values():
         operation("rejected", envs["A2-stg"], by=person)
     agent, _ = make_agent()  # it answers, but the last scan is old
-    stale = seed_resource(agent.host, "old", envs["A1-prod"])
+    stale = seed_resource(agent.host, "old", envs["A2-stg"])
     long_ago = timezone.now() - timedelta(days=90)
     Resource.objects.filter(pk=stale.pk).update(last_seen=long_ago)
     DriftProposal.objects.create(resource=stale, changes={"port": {"from": 1, "to": 2}})
@@ -110,6 +121,8 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     make_incident(environment=envs["A2-stg"])
     make_incident(host=make_host(), event_type="agent_offline")
     foreign_backup(envs["A1-prod"])
+    for name, days in (("A1-prod", -1), ("B1-prod", 10)):  # Odoo Enterprise ended, and ends soon
+        enterprise(envs[name], days)
     monkeypatch.setattr(runs, "any_job_since", lambda: long_ago)
     return world
 
@@ -253,21 +266,24 @@ def test_a_source_the_caller_may_not_see_adds_nothing_and_is_not_asked(
 # --- what it costs -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("who", "most"), [("administrator", 15), ("developer", 21)])
+@pytest.mark.parametrize(("who", "most"), [("administrator", 17), ("developer", 23)])
 def test_the_client_list_needs_no_more_queries_than_before(every_kind, people, who, most):
-    """`most` was measured when every module still counted its own part. Since then one more: each
-    source costs one query, and backups are a new one."""
+    """`most` was measured when every module still counted its own part. Since then three more: each
+    source costs one query, backups are a new one, and what they say about Odoo Enterprise two:
+    the last backups of the caller, and who else has their Odoo IDs."""
     person, needed = people[who], Counter[int]()
+    numbers(person)  # the settings are read once for many requests, not by each
     for total in (3, 50):
         for n in range(Client.objects.count(), total):
             client = Client.objects.create(name=f"C{n}", slug=f"c{n}")
             project = Project.objects.create(client=client, name=f"P{n}")
             env = Environment.objects.create(
-                project=project, client=client, name=f"E{n}", kind="staging"
+                project=project, client=client, name=f"E{n}", kind="production"
             )
             operation("failed", env)
             make_incident(environment=env)
             foreign_backup(env)
+            enterprise(env, 10)
             if who != "administrator":
                 Grant.objects.create(user=person, role=Role.objects.get(key=who), client=client)
         with CaptureQueriesContext(connection) as captured:

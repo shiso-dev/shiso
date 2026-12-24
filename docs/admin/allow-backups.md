@@ -53,6 +53,17 @@ The databases of an environment are backed up one after the other. When one fail
 - The clock of the server has to be right: SHISO starts no backup while it is more than a day off.
 - The folder keeps the newest complete backup, and the newest one that is not complete. An older one is deleted after a newer one has ended.
 
+## Until when Odoo Enterprise is valid
+
+With each backup SHISO also reads what Odoo wrote into the database about its Enterprise subscription. The page of the database then says "Valid until". For a production database, Attention says it to the people of that client from 30 days before the end, when it has ended, and when Odoo's own weekly check has not run for 21 days; the page then also says when Odoo last checked. The date of a copy for staging stays that of the day of the copy, so a staging database raises none of these.
+
+Attention also says when databases have the same Odoo ID, as after a copy, whatever their environment. The page of each names the others under "Same Odoo ID as". Give the copy an ID of its own.
+
+- SHISO knows this only of a database that it has a finished backup of, and as it was at the last one. Before that the page says "Not known yet", and why. An agent from before this version does not read it: update the agent.
+- Odoo writes the date once a week, after it asked `services.odoo.com`. A database that cannot reach that address keeps its old date, also after you renewed.
+- SHISO only reads. It never changes the date, the reason or the code of the subscription, and never reads the code. The date, the reason, the time of the check and a hash of the ID leave the server.
+- To change the 30 days for everybody, send `PATCH /api/v1/settings/backups` with `{"backup__enterprise_notice_days": "45"}`; for one client, send the same to `/api/v1/models/tenancy.client/<id>`. This version has no page for it.
+
 ## See it and take it back
 
 `sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove backup --name e41-d7` takes it back; the backups stay in their folder.

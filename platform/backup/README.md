@@ -1,6 +1,6 @@
 # backup
 
-Backups of an Odoo's database and files, made on its own server by a job that the server's administrator allowed. SHISO starts the job, watches it and writes down what came out. It has no screen yet.
+Backups of an Odoo's database and files, made on its own server by a job that the server's administrator allowed. SHISO starts the job, watches it and writes down what came out. Backups have no screen yet; a database's page says until when its Odoo Enterprise is valid, as the last backup found it.
 
 ## Django apps
 
@@ -11,6 +11,7 @@ This module is one app, `backup`.
 - A database can move to another client at any time. So its service and folders are looked up through the backup's own environment each time, and are left out when that no longer fits.
 - `answers.py` looks at every word of the server again. What it does not believe is not stored, and the backup counts as failed.
 - `texts.py` has every sentence a person reads about a backup, also for each error word. The agent's own message for a start that failed is stored with the operation, as for every task.
+- `enterprise.py` is the row "Odoo Enterprise" on a database's page, and Attention about it: the subscription ends soon or has ended, or Odoo's own weekly check has not run for 21 days (these for production only), or databases have the same Odoo ID. The row "Same Odoo ID as" names the others on the database's page. Only a database with a finished backup that was made at its present environment is known. SHISO never changes the date, the reason or the code of a subscription, and never reads the code. Of the ID it keeps a hash with its own key, so it compares within one SHISO; after a change of `SHISO_SECRET_KEY` two databases compare again once both had a backup.
 - `Backup` keeps the hash of the manifest: whatever is done with the backup later is compared with this number, never with a file on the server. Runs count in the order of their starts (`started_at`): a newer complete backup expires the older ones, as the job deletes them. After a run whose end is not known, or that SHISO did not start, they are "May be deleted". `prune_expired_rows` removes failed and expired rows.
 
 The job itself is in `agent/internal/jobs/backup`; its tasks are section E.8 of `docs/protocol/agent-v1.md`.
@@ -24,4 +25,8 @@ The job itself is in `agent/internal/jobs/backup`; its tasks are section E.8 of 
 
 ## Settings
 
-None.
+| Setting | Default | Own value for |
+|---|---|---|
+| `backup.enterprise_notice_days` Days before Odoo Enterprise ends | 30 | a client |
+
+It is in the section `backups`, `GET` and `PATCH /api/v1/settings/backups`; the own value of a client is the field `backup__enterprise_notice_days` of `/api/v1/models/tenancy.client/<id>`. There is no page for it yet.

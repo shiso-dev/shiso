@@ -1033,7 +1033,7 @@
    "title": "name"
   },
   "create_label": "",
-  "detail_serializer": "discovery.api.ResourceSerializer",
+  "detail_serializer": "discovery.api.ResourceDetailSerializer",
   "endpoint": "/api/v1/models/discovery.resource/",
   "filters": {
    "_type": "Filters",

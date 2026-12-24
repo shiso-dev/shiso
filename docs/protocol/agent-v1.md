@@ -673,7 +673,7 @@ A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`,
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
 | `core.backup.start` | `unit`; optional `remove`, the name of a finished backup | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word: `job_not_allowed` when the server does not allow this job for this service, or the job's own word such as `template_outdated`. SHISO never reads the message to find out why; without a word it says only that the backup did not start |
-| `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump), `removed` (backups deleted because `remove` said so); at the end `complete`, `backup` (the folder's name), `manifest_sha256`; `error`, a word; `other_run` and `other_cursor` when the unit has run again since |
+| `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump), `removed` (backups deleted because `remove` said so); at the end `complete`, `backup` (the folder's name), `manifest_sha256`, and what Odoo wrote about its subscription (below); `error`, a word; `other_run` and `other_cursor` when the unit has run again since |
 | `core.backup.cancel` | `unit`, `invocation_id` | yes | `result` `asked`; the run stops at its next safe point and ends `failed` / `cancelled` |
 
 The `resource` of `start` and `cancel` is that of the Odoo service, `service:<host id>.<Odoo unit>`, the same as for E.6, so that nothing restarts Odoo during its backup. The agent refuses a job that was not made for that service. A run that is over has a result only by the job's own last line in the journal, written by that run: anything else is `failed`, with `error` `time_limit` or `memory_limit` when systemd ended it, or `ended_without_result`. A cursor may be used again. An agent that was restarted answers the same.
@@ -681,6 +681,18 @@ The `resource` of `start` and `cancel` is that of the Odoo service, `service:<ho
 SHISO asks for the state again and again, first after 10 seconds, then less often. A question that nobody answers in time means nothing: SHISO asks again, with the last `cursor` it got. An answer counts only for the run that it names. Each text in a line of the job is checked, also in lines that are no result: the job runs as the user of the client's Odoo.
 
 `failed` with `error` `unsent_backup_waiting` means that the disk has no room for a second backup and an earlier one is complete and was not sent. `backup` then names one of those. When SHISO was never told about that one, it has no hash for it and cannot send it: the next `start` says `remove` with its name, and that run deletes exactly this backup before it looks at the space. A name that is not in the backup folder does nothing, and a backup that is being sent stays. The order counts for that run only.
+
+At the end the answer also says what Odoo itself wrote into the database about its Enterprise subscription. The database is the client's, so the job leaves out what has not the form below, and SHISO checks it again; none of it ever fails a backup. An agent from before these fields sends none of them, and a SHISO from before drops them.
+
+| Field | Means |
+|---|---|
+| `enterprise` | `true` when the module `web_enterprise` is installed. Always there when one of the others is |
+| `enterprise_until` | the day the subscription ends, `2027-03-12` |
+| `enterprise_reason` | `trial`, `demo`, `renewal` or `upsell`; `unknown` for any other word |
+| `odoo_checked_at` | when Odoo's own weekly check last ran, `2026-12-20T02:10:03Z` |
+| `odoo_id_sha256` | the SHA-256 of the database's Odoo ID, to notice two databases with the same one. The ID itself stays on the server |
+
+The code of the subscription is never read, so it is in no answer and no journal.
 
 `other_run` is a run of the same unit after the one that was asked for, and `other_cursor` the place where its output begins: somebody started the job on the server. Use both in a question of their own.
 

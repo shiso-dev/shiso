@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- On a database; a field without a value has no row (Odoo Community, an ID that is unique). -->
+  <record id="discovery_resource_view_form_inherit_backup" model="ir.ui.view">
+    <field name="name">resources.form.backup</field>
+    <field name="model">discovery.Resource</field>
+    <field name="inherit_id" ref="discovery.discovery_resource_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='observation']" position="after">
+        <field name="odoo_enterprise" readonly="1" string="Odoo Enterprise" widget="observed"
+               help="Odoo asks services.odoo.com for this date once a week. If it cannot reach it, the date stays old, also after a renewal. SHISO reads it with each backup."/>
+        <field name="same_odoo_id" readonly="1" string="Same Odoo ID as" widget="reference"
+               help="Odoo tells databases apart by this ID. A copy has kept the ID of its original: give the copy an ID of its own."/>
+      </xpath>
+    </field>
+  </record>
+</odoo>
