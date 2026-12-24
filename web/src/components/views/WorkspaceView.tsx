@@ -15,7 +15,8 @@ import { RecordNew } from "./CreateButton";
 import { RecordPage } from "./RecordPage";
 import { RecordPager } from "./RecordPager";
 import { WorkspacePane } from "./WorkspacePane";
-import { RequestState } from "./RequestState";
+import { refused, RequestState } from "./RequestState";
+import { NotFound } from "../NotFound";
 import { text } from "./Fields";
 import { recordName } from "../../lib/record-name";
 import { useRecentRecord } from "../../lib/use-recent-record";
@@ -103,6 +104,8 @@ export default function WorkspaceView({
         location.pathname,
     );
     const prefix = index >= 0 ? trail.slice(0, index) : trail;
+    // The pager belongs to the step the list opened: the child when one is shown.
+    const own = index >= 0 && !trail[index].href.includes("child=");
     const breadcrumbs = [
       ...prefix,
       {
@@ -113,6 +116,11 @@ export default function WorkspaceView({
           true,
         ),
         href: `${location.pathname}?view=workspace`,
+        recordTrail: selected
+          ? own
+            ? trail[index].recordTrail
+            : undefined
+          : location.state.recordTrail,
       },
       ...(selected
         ? [
@@ -124,6 +132,7 @@ export default function WorkspaceView({
                 true,
               ),
               href: location.href,
+              recordTrail: location.state.recordTrail,
             },
           ]
         : []),
@@ -161,6 +170,7 @@ export default function WorkspaceView({
     });
   }
   const error = parent.error ?? children.error ?? childMetadata.error;
+  if (!parent.data && refused(parent.error)) return <NotFound />;
   if (!parent.data || !children.data || !childMetadata.data)
     return (
       <RequestState

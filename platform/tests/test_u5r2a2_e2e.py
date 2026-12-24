@@ -135,10 +135,10 @@ def test_a_failed_load_shows_the_shared_notice_and_a_filter_with_no_match_the_sh
     assert failures_of(page, STATE_JS) == []
 
 
-def test_a_missing_record_says_not_found_with_no_try_again(page, live_server, ui_world):
+def test_a_missing_record_says_page_not_found_with_no_try_again(page, live_server, ui_world):
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(live_server.url + "/environments/99999999")
-    expect(page.locator("main h1")).to_have_text("Not found", timeout=15000)
+    expect(page.locator("main h1")).to_have_text("Page not found", timeout=15000)
     assert page.get_by_role("button", name="Try again").count() == 0
 
 

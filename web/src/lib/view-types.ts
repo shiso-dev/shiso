@@ -192,4 +192,12 @@ export interface RecordTrail {
   pageHref: string;
   start: number;
   index: number;
+  /** The list's own trail, which every record of it is reached from. */
+  crumbs?: import("./navigation").Crumb[];
+  /** Where a row names its own address (Attention lists several kinds). */
+  routeField?: string;
+  /** The field a row is named by, where it is not the shown page's. */
+  titleField?: string;
+  /** Rows that open inside their parent's workspace. */
+  parent?: { route: string; field: string };
 }

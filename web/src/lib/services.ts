@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
-import { createApiClient, readJSON, writeJSON } from "../api/client";
+import { ApiError, createApiClient, readJSON, writeJSON } from "../api/client";
 import { notify } from "./notifications";
 import { reportError } from "./error-routing";
 import type { StartData } from "../api/start-data";
@@ -40,7 +40,9 @@ export function createServices(startData: StartData) {
           // a reason (a deploy-only value, a poll, a permission check).
           staleTime: STALE_FRESH_MS,
           refetchOnWindowFocus: true,
-          retry: 1,
+          // A refusal (4xx) is the answer; a lost connection or a server fault is tried once more.
+          retry: (count, error) =>
+            count < 1 && !(error instanceof ApiError && error.status < 500),
           refetchInterval: false,
           refetchIntervalInBackground: false,
         },

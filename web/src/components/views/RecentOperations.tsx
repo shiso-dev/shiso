@@ -10,6 +10,7 @@ import { ErrorNotice } from "./ErrorNotice";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
 import { modelRoute } from "../../api/model-path";
+import { breadcrumbTrail } from "../../lib/navigation";
 
 const LATEST = 5;
 
@@ -69,13 +70,10 @@ function RecentOperations({ node, record }: FieldProps) {
         state={{
           pointer: false,
           navigationKind: "breadcrumb",
-          breadcrumbs: [
-            ...(location.state.breadcrumbs ?? []),
-            {
-              label: "Operations",
-              href: `${node.route}?${new URLSearchParams(parameters)}`,
-            },
-          ],
+          breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+            label: "Operations",
+            href: `${node.route}?${new URLSearchParams(parameters)}`,
+          }),
         }}
       >
         View all

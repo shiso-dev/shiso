@@ -2,7 +2,9 @@
 both settings of the pair, whichever was changed, and never refuses."""
 
 import pytest
+from django.apps import apps
 
+from base.configuration import services as configuration
 from base.configuration.models import Setting
 from base.tests.invitations_grants_helpers import api_as, make_admin
 
@@ -59,3 +61,9 @@ def test_the_warning_about_the_suggested_range_stays_beside_it():
     assert body["warning_level"] == "security"
     assert "suggested range (30 to 365)" in body["warning"]
     assert "API tokens last at most (days)" in body["warning"]
+
+
+def test_a_module_that_starts_again_adds_no_second_pair():
+    before = list(configuration.OVERRULED)
+    apps.get_app_config("audit").ready()
+    assert configuration.OVERRULED == before

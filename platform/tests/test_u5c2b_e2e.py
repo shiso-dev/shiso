@@ -128,7 +128,9 @@ def test_an_environment_from_attention_opens_inside_its_project(page, live_serve
     page.wait_for_url(re.compile(r"/projects/\d+\?view=workspace&child=\d+"))
     settled(page)
     crumbs = page.get_by_role("navigation", name="Breadcrumb")
-    expect(crumbs.get_by_role("link").first).to_have_text("Projects")
+    # The trail keeps the list the person came from.
+    expect(crumbs.get_by_role("link").first).to_have_text("Attention")
+    expect(crumbs.get_by_role("link", name="Acme ERP", exact=True)).to_be_visible()
     expect(pane(page)).to_be_visible()
     capture(page, "attention-to-workspace", 1280)
 

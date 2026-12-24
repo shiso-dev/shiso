@@ -1,17 +1,18 @@
 import { reportError } from "./error-routing";
 import { useNavigate } from "@tanstack/react-router";
+import type { HistoryState } from "@tanstack/history";
 import { useServices } from "./services";
 
 export function useOpenAction() {
   const navigate = useNavigate();
   const services = useServices();
-  return (route: string) => {
+  return (route: string, state: Partial<HistoryState> = {}) => {
     if (!route.startsWith("/") || route.startsWith("//")) return;
     const [path, search = ""] = route.split("?");
     void navigate({
       to: path,
       search: () => Object.fromEntries(new URLSearchParams(search)),
-      state: { navigationKind: "menu", pointer: false },
+      state: { navigationKind: "menu", pointer: false, ...state },
     });
     const match = /^\/(projects|hosts)\/(\d+)$/.exec(path);
     if (match)

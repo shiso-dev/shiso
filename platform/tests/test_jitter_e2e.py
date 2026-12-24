@@ -35,11 +35,8 @@ def open_page(page: Page, live_server, ui_world, route: str) -> None:
     settled(page)
 
 
-def test_the_title_starts_at_the_same_x_whether_or_not_the_person_may_use_new(
-    page, live_server, ui_world
-):
-    # A model that declares New keeps its place when the role cannot create (JITFIX-2: Operations
-    # declares none, since its form has nothing to fill, so its title starts at the page edge).
+def test_a_person_who_may_not_create_has_no_empty_place_for_new(page, live_server, ui_world):
+    # As Operations, which declares none: the title starts at the page edge.
     open_page(page, live_server, ui_world, "/projects?view=list")
     assert page.get_by_role("button", name=re.compile("^New")).count() >= 1
     with_new = box(page, "main h1")
@@ -47,7 +44,7 @@ def test_the_title_starts_at_the_same_x_whether_or_not_the_person_may_use_new(
     page.goto(f"{live_server.url}/projects?view=list")
     settled(page)
     assert page.get_by_role("button", name=re.compile("^New")).count() == 0
-    assert box(page, "main h1")[0] == with_new[0]
+    assert box(page, "main h1")[0] == box(page, "[data-page-frame]")[0] < with_new[0]
 
 
 def test_the_control_panel_is_as_tall_on_a_list_as_on_a_record(page, live_server, ui_world):

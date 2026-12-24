@@ -26,7 +26,8 @@ def register_check(key: str, check: Callable[[str, Any], None]) -> None:
 
 def register_overruled(key: str, by: str) -> None:
     """Warn on both settings while `key` is longer than `by`; nothing is refused."""
-    OVERRULED.append((key, by))
+    if (key, by) not in OVERRULED:  # a module may start more than once in a process
+        OVERRULED.append((key, by))
 
 
 def warning(setting: Setting) -> str:

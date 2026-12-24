@@ -15,6 +15,9 @@ export function ErrorId({ error }: { error?: Error | null }) {
   ) : null;
 }
 
+/** Not found or not allowed: the two are one page, so neither says whether a record exists. */
+export const refused = (error: unknown) =>
+  error instanceof ApiError && (error.status === 404 || error.status === 403);
 export function errorTitle(error: Error) {
   return error instanceof ApiError && error.status === 404
     ? "Not found"
@@ -36,15 +39,13 @@ export function RequestState({
   if (isNetworkError(error))
     return <p role="status">Waiting for the connection…</p>;
   // A refusal (not found, not allowed) is not cured by asking again: the way back is the breadcrumb.
-  const refused =
-    error instanceof ApiError && (error.status === 404 || error.status === 403);
   return (
     <div className={styles.empty}>
       <p role="alert">
         {error.message}
         <ErrorId error={error} />
       </p>
-      {!refused && (
+      {!refused(error) && (
         <Button icon="refresh-cw" onPress={retry}>
           Try again
         </Button>

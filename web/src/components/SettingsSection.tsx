@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Tabs, TabList, Tab, TabPanel } from "react-aria-components";
 import { useServices } from "../lib/services";
+import { usePageLocation } from "../lib/use-page-location";
 import { useOpenAction } from "../lib/open-action";
 import { NotFound } from "./NotFound";
 import { BarHost, TitleOwned, useFoldedTitle } from "./PageFrame";
@@ -11,7 +12,8 @@ import { SETTINGS_GROUP } from "../lib/navigation";
 
 export function SettingsSection({ children }: { children: ReactNode }) {
   const { navigation } = useServices();
-  const path = useLocation({ select: (location) => location.pathname });
+  // The page being shown, so the title does not change before its content (0175).
+  const path = usePageLocation().pathname;
   const open = useOpenAction();
   const navigate = useNavigate();
   // Settings' tabs sit under its title, so the section's own list bar goes below them.
@@ -21,8 +23,8 @@ export function SettingsSection({ children }: { children: ReactNode }) {
     .flatMap((app) => app.items);
   const first = tabs[0];
   const selected = tabs.find((tab) => tab.route === path);
-  // Settings names itself once, in the one-row title; the tabs name the sections (decision 0122).
-  useFoldedTitle(selected ? "Settings" : null);
+  // One title for the page, its tab's name, which the tabs' own lists leave alone (0122).
+  useFoldedTitle(selected?.label ?? null);
   useEffect(() => {
     if (path === "/settings" && first)
       void navigate({

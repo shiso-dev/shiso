@@ -7,7 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { breadcrumbTrail, type Crumb } from "../lib/navigation";
+import { addressOf, breadcrumbTrail, type Crumb } from "../lib/navigation";
 import { Icon } from "./views/Icon";
 import { usePrefetch } from "../lib/prefetch";
 import styles from "./Shell.module.css";
@@ -58,7 +58,7 @@ export function PageFrame({
   const [named, fold] = useState<string | null>(null);
   const title = named ?? heading;
   // A list's title row replaces its current crumb, whatever the trail length: the parent crumbs
-  // stay as small links above it (decision 0128), so the page is named once.
+  // are small links above the title, in its row (decision 0128), so the page is named once.
   const folded = title !== null;
   const parents = trail.slice(0, -1);
   const parentLinks = (
@@ -67,11 +67,12 @@ export function PageFrame({
         <li key={crumb.href}>
           {index > 0 && <Icon name="next" />}
           <Link
-            to={crumb.href}
+            {...addressOf(crumb.href)}
             {...prefetch.onPath(crumb.href)}
             state={{
               navigationKind: "breadcrumb",
               pointer: false,
+              recordTrail: crumb.recordTrail,
               breadcrumbs: breadcrumbTrail(trail, crumb),
             }}
           >
@@ -92,11 +93,6 @@ export function PageFrame({
       >
         {folded ? (
           <>
-            {parents.length > 0 && (
-              <nav aria-label="Breadcrumb" className={styles.titleParents}>
-                {parentLinks}
-              </nav>
-            )}
             <div className={styles.pageTitle}>
               <div
                 id="record-buttons"
@@ -104,7 +100,14 @@ export function PageFrame({
                 data-new={newLabel}
                 ref={setButtons}
               />
-              <h1 className={styles.crumbTitle}>{title}</h1>
+              <div className={styles.titleStack}>
+                {parents.length > 0 && (
+                  <nav aria-label="Breadcrumb" className={styles.titleParents}>
+                    {parentLinks}
+                  </nav>
+                )}
+                <h1 className={styles.crumbTitle}>{title}</h1>
+              </div>
               <span id="record-actions" ref={setActions} />
             </div>
             {/* A list's second row: search, pager and view switch, on the page background. */}

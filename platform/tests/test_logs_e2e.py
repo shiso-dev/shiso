@@ -149,7 +149,7 @@ def test_logs_tab_shows_lines_at_once_and_lays_out_cleanly(page, live_server, ui
                 page.get_by_text("INFO acme odoo.modules.loading: loading").wait_for()
                 assert page.locator("select").count() == 0
                 assert page.get_by_role("combobox", name="Search this list").is_visible()
-                assert page.locator("details").count() == 1
+                assert page.locator("article details").count() == 1
                 # default source and time are facets; the old "Showing" line is gone
                 assert page.get_by_text("Time: last 24 hours").is_visible()
                 assert page.get_by_text("Source: Odoo").is_visible()

@@ -47,5 +47,5 @@ class ClientActionView(APIView):
                 ):
                     matches.append(item)
         if len(matches) == 1:
-            return Response(matches[0].action(), headers={"Cache-Control": "no-store"})
+            return Response(matches[0].action(request), headers={"Cache-Control": "no-store"})
         raise Http404

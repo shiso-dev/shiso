@@ -13,10 +13,11 @@ from rest_framework.request import Request
 from base.accounts.scoping import authority_of
 
 
-def offers_new(declaration: Any) -> bool:
-    """The list shows New, whoever may use it (the page keeps its place): the API creates and the
-    form has an input to fill. Operations are requested from an environment or a host, so their
-    form has none and their list has no New, though the API can create one."""
+def offers_new(declaration: Any, request: Request) -> bool:
+    """The list shows New to this person: the API creates, the form has an input to fill and the
+    person may add one. Operations are requested from an environment or a host, so their form has
+    none and their list has no New, though the API can create one."""
+    from base.view_engine import access
     from base.view_engine.declarations import Input, walk
 
     api = getattr(getattr(declaration, "view", None), "api", None)
@@ -25,6 +26,7 @@ def offers_new(declaration: Any) -> bool:
         and api.creates
         and not api.read_only
         and any(isinstance(node, Input) for node in walk(declaration.form))
+        and access.load().refusal(declaration.model, "create", authority_of(request)) is None
     )
 
 
@@ -52,7 +54,7 @@ class Item:
     # The heading it sits under in its app's menu: the key and label of an actionless submenu.
     section: tuple[str, str] | None = None
 
-    def action(self) -> dict[str, Any]:
+    def action(self, request: Request) -> dict[str, Any]:
         if self.tag:
             return {"type": "client", "tag": self.tag, "parameters": dict(self.parameters)}
         from base.view_engine.registry import declarations
@@ -64,12 +66,13 @@ class Item:
             *([declarations_[workspace.model].route] if workspace else []),
             *self.child_routes,
         ]
+        creates = offers_new(declaration, request)
         return {
             "type": "window",
             "model": declaration.model if declaration else self.model,
             "views": list(declaration.view_mode) if declaration else ["list", "form"],
-            "creates": offers_new(declaration),
-            **({"create_label": new_label(declaration)} if offers_new(declaration) else {}),
+            "creates": creates,
+            **({"create_label": new_label(declaration)} if creates else {}),
             "parameters": dict(self.parameters),
             # Lists that open inside this item's workspace belong to this menu item.
             **({"child_routes": routes} if routes else {}),
@@ -80,8 +83,8 @@ class Item:
                         {
                             "route": d.route,
                             "label": d.label,
-                            "creates": offers_new(d),
-                            "create_label": new_label(d) if offers_new(d) else "",
+                            "creates": (child := offers_new(d, request)),
+                            "create_label": new_label(d) if child else "",
                             # Opens inside this item's workspace: its title has the item above it.
                             "nested": bool(
                                 workspace and d.route == declarations_[workspace.model].route
@@ -169,7 +172,7 @@ def navigation_for(request: Request, version: int = 2) -> dict[str, Any]:
                     "key": item.key,
                     "label": item.label,
                     "route": item.route,
-                    "action": item.action(),
+                    "action": item.action(request),
                     **icon_of(item),
                     **section_of(item),
                 }

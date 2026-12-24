@@ -155,7 +155,8 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     page.goto(f"{live_server.url}/settings")
     expect(page).to_have_url(re.compile(r"/access$"))
     settled(page)
-    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
+    # the title is the tab's own name
+    expect(page.get_by_role("heading", name="People and access", exact=True)).to_be_visible()
     tabs = page.get_by_role("tablist", name="Settings", exact=True)
     tab = tabs.get_by_role("tab", name="People and access", exact=True)
     expect(tab).to_have_attribute("aria-selected", "true")

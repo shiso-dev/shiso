@@ -292,6 +292,12 @@ a.appName {
   flex: 0 1 auto;
   min-inline-size: 0;
 }
+/* Wider than a phone, long names are cut short before anything drops to a second line. */
+@media (min-width: 45.0625rem) {
+  .panelTop {
+    flex-wrap: nowrap;
+  }
+}
 .recordSave {
   display: flex;
   align-items: center;
@@ -379,12 +385,22 @@ a.appName {
   margin: 0;
   padding: 0;
 }
-/* A folded list keeps its parent crumbs as small links above the title row. */
-.titleParents {
+/* A folded list's parent crumbs are small links above its title, together as tall as a button. */
+.titleStack {
   min-inline-size: 0;
 }
+.titleParents .parents {
+  font-size: var(--text-12);
+}
 .titleParents .parents a {
-  line-height: var(--space-6);
+  line-height: 1;
+}
+.titleParents .parents li > svg {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
+.titleParents + .crumbTitle {
+  line-height: 1;
 }
 .pageTitle {
   display: flex;
@@ -424,6 +440,10 @@ a.appName {
   flex: none;
 }
 .titleButtons:not([data-new]):empty {
+  display: none;
+}
+/* A page that is not there brings no New. */
+body:has([data-not-found]) .recordCreate:empty {
   display: none;
 }
 /* Until the button arrives, an invisible one of the same wording holds its width. */
@@ -569,7 +589,8 @@ a.appName {
   .content {
     padding-block: var(--space-4);
   }
-  .parents a {
+  .parents a,
+  .titleParents .parents a {
     line-height: var(--space-6);
     max-inline-size: var(--breadcrumb-phone-width);
   }

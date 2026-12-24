@@ -4,7 +4,13 @@ import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
-import { listBreadcrumbs } from "../../lib/navigation";
+import {
+  addressOf,
+  listBreadcrumbs,
+  listTrail,
+  rowHref,
+} from "../../lib/navigation";
+import { useParentLanding } from "../../lib/use-parent-landing";
 import {
   listQuery,
   groupsQuery,
@@ -34,7 +40,8 @@ import { useWorkspaceLanding } from "../../lib/use-workspace-landing";
 import { text } from "./Fields";
 import { LazyRecordPage } from "./LazyRecordPage";
 import { RecordPager } from "./RecordPager";
-import { errorTitle, RequestState } from "./RequestState";
+import { errorTitle, refused, RequestState } from "./RequestState";
+import { NotFound } from "../NotFound";
 import { ListHeader } from "./ListHeader";
 import { ColumnOptions } from "./ColumnOptions";
 import { useFoldedTitle, useIsFolded } from "../PageFrame";
@@ -60,10 +67,19 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const params = new URLSearchParams(location.searchStr);
   const selection = useSelection(metadata.data?.list.bulk?.key);
   const folded = useIsFolded();
+  // A workspace child's own address opens it inside its parent; that page writes the trail.
+  const parented = Boolean(
+    metadata.data?.workspace_parent && id && id !== "new",
+  );
+  const pointing = useParentLanding(
+    config,
+    id,
+    parented ? metadata.data?.workspace_parent : undefined,
+  );
   useModelBreadcrumbs(
     config,
     id,
-    Boolean(metadata.data) || Boolean(metadata.error),
+    !parented && (Boolean(metadata.data) || Boolean(metadata.error)),
     // a refused list still shows a way back: the landing page is the parent
     metadata.data?.workspace_parent ??
       (metadata.error
@@ -118,7 +134,9 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       .find((item) => item.route === config.route)?.label ??
     metadata.data?.resource?.label ??
     config.label;
-  useFoldedTitle(matchesRoute && !id ? label : null);
+  useFoldedTitle(
+    matchesRoute && !id && !refused(metadata.error) ? label : null,
+  );
   function change(values: Record<string, string | undefined>) {
     // While the last change still loads, the screen shows the address before it (0175): build on
     // the newest address of this list, so a filter and then a sort both stay.
@@ -159,16 +177,6 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     });
   }
   function open(record: RecordData, pointer: boolean, context?: ListContext) {
-    // A workspace child opens inside its parent's workspace, whichever list it was found in.
-    const parent = metadata.data?.workspace_parent;
-    if (parent && record[parent.parent_filter] != null) {
-      void navigate({
-        to: `${parent.route}/${text(record[parent.parent_filter])}`,
-        search: () => ({ view: "workspace", child: String(record.id) }),
-        state: { navigationKind: "drill-in", pointer },
-      });
-      return;
-    }
     const active = (params.get("filter") ?? "").split(",").filter(Boolean);
     const filterLabel = active
       .map(
@@ -178,7 +186,17 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       )
       .filter(Boolean)
       .join(", ");
-    const trail: RecordTrail = {
+    const crumbs = listBreadcrumbs(
+      location.state.breadcrumbs,
+      label,
+      config.route,
+      location.href,
+      filterLabel ||
+        (params.get("search") ? `Search: ${params.get("search")}` : ""),
+    );
+    // A workspace child opens inside its parent's workspace, whichever list it was found in.
+    const parent = metadata.data?.workspace_parent;
+    const trail: RecordTrail = listTrail({
       ...config,
       label,
       listHref: location.href,
@@ -188,26 +206,31 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         (context?.page ?? page.data)?.results.findIndex(
           (row) => row.id === record.id,
         ) ?? 0,
-    };
+      crumbs,
+      titleField: metadata.data?.form.title ?? "name",
+      parent:
+        parent && record[parent.parent_filter] != null
+          ? { route: parent.route, field: parent.parent_filter }
+          : undefined,
+    });
+    const href = rowHref(trail, record);
+    const address = addressOf(href);
     void navigate({
-      to: `${config.route}/${record.id}`,
-      search: () => (metadata.data?.workspace ? { view: "workspace" } : {}),
+      to: address.to,
+      search: () =>
+        trail.parent || !metadata.data?.workspace
+          ? address.search()
+          : { view: "workspace" },
       state: {
         navigationKind: "drill-in",
         pointer,
         recordTrail: trail,
         breadcrumbs: [
-          ...listBreadcrumbs(
-            location.state.breadcrumbs,
-            label,
-            config.route,
-            location.href,
-            filterLabel ||
-              (params.get("search") ? `Search: ${params.get("search")}` : ""),
-          ),
+          ...crumbs,
           {
-            label: text(record[metadata.data?.form.title ?? "name"]),
-            href: `${config.route}/${record.id}`,
+            label: text(record[trail.titleField!]),
+            href,
+            recordTrail: trail,
           },
         ],
       },
@@ -226,6 +249,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     prefetchTarget.record(config.endpoint, record.id);
   };
   if (!matchesRoute) return null;
+  if (!metadata.data && refused(metadata.error)) return <NotFound />;
   if (!metadata.data)
     return (
       <section aria-busy={!error}>
@@ -245,17 +269,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         metadata={metadata.data}
       />
     ) : (
-      <section>
-        <h1 className={styles.title}>
-          New {metadata.data.form.label.toLowerCase()}
-        </h1>
-        <p className={styles.notice} role="alert">
-          {metadata.data.create.reason ??
-            "A new record cannot be created here."}
-        </p>
-      </section>
+      <NotFound title={`New ${metadata.data.form.label.toLowerCase()}`}>
+        {metadata.data.create.reason ?? "A new record cannot be created here."}
+      </NotFound>
     );
-  if (landing) return null;
+  if (landing || pointing) return null;
   if (id) {
     const inWorkspace =
       metadata.data.workspace && params.get("view") === "workspace";

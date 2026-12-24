@@ -11,6 +11,7 @@ import { usePrefetch } from "../../lib/prefetch";
 import { refetching } from "../../lib/background";
 import { useOpenAction } from "../../lib/open-action";
 import { ListView } from "../views/ListView";
+import { listQuery } from "../../lib/view-data";
 import { ListToolbar } from "../views/ListToolbar";
 import { RequestState } from "../views/RequestState";
 import { useState } from "react";
@@ -52,6 +53,7 @@ export default function Attention() {
   const services = useServices();
   const prefetch = usePrefetch();
   const open = useOpenAction();
+  const { queryClient } = services;
   const location = usePageLocation();
   const navigate = useNavigate();
   // The same bar as every list: the search and the page size live in the address.
@@ -150,7 +152,40 @@ export default function Attention() {
             route=""
             ordering=""
             sort={() => {}}
-            open={(row) => open(String(row.route))}
+            open={(row) => {
+              const href = String(row.route);
+              // The pager walks this page of items, kept under the list's own cache key.
+              const url = new URL(address, window.location.origin);
+              queryClient.setQueryData(
+                listQuery("/api/v1/attention", url.search).queryKey,
+                page.data,
+              );
+              const crumbs = [{ label: "Attention", href: location.href }];
+              const recordTrail = {
+                model: "",
+                endpoint: "/api/v1/attention",
+                route: location.pathname,
+                label: "Attention",
+                listHref: location.href,
+                pageHref: location.pathname + url.search,
+                start,
+                // Two items may open one page, so the row is found by kind and id.
+                index: page.data.results.findIndex(
+                  (item) => `${item.kind}:${item.id}` === row.id,
+                ),
+                crumbs,
+                routeField: "route",
+                titleField: "label",
+              };
+              open(href, {
+                navigationKind: "drill-in",
+                recordTrail,
+                breadcrumbs: [
+                  ...crumbs,
+                  { label: String(row.label), href, recordTrail },
+                ],
+              });
+            }}
             prefetch={(row) => prefetch.path(String(row.route))}
           />
         ) : (

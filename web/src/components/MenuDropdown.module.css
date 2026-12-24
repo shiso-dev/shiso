@@ -68,6 +68,17 @@
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: calc(-1 * var(--focus-offset));
 }
+.lines {
+  display: grid;
+}
+.description {
+  color: var(--text-muted);
+  font-size: var(--text-12);
+}
+.item[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: default;
+}
 .separator {
   border: 0;
   border-block-start: 1px solid var(--border);

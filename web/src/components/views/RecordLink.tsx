@@ -2,6 +2,7 @@ import { usePageLocation } from "../../lib/use-page-location";
 import type { ReactNode } from "react";
 import { usePrefetch } from "../../lib/prefetch";
 import { Link } from "@tanstack/react-router";
+import { addressOf, breadcrumbTrail } from "../../lib/navigation";
 
 export function RecordLink({
   to,
@@ -14,21 +15,22 @@ export function RecordLink({
 }) {
   const location = usePageLocation();
   const prefetch = usePrefetch();
-  // `to` may carry a query (a workspace link); the router takes the path and search apart.
-  const [path, query = ""] = to.split("?");
+  // A record already in the trail is gone back to, at the address and pager it was left with.
+  const breadcrumbs = breadcrumbTrail(location.state.breadcrumbs ?? [], {
+    label,
+    href: to,
+  });
+  const step = breadcrumbs.at(-1)!;
+  const address = addressOf(step.href);
   return (
     <Link
-      to={path}
-      {...prefetch.onPath(path)}
-      search={() => Object.fromEntries(new URLSearchParams(query))}
+      {...address}
+      {...prefetch.onPath(address.to)}
       state={{
         navigationKind: "breadcrumb",
         pointer: false,
-        recordTrail: undefined,
-        breadcrumbs: [
-          ...(location.state.breadcrumbs ?? []),
-          { label, href: to },
-        ],
+        recordTrail: step.recordTrail,
+        breadcrumbs,
       }}
     >
       {children ?? label}

@@ -134,8 +134,9 @@ function stubForm(
 
 export default function ComponentsPage() {
   const services = useServices();
-  useFoldedTitle("Components");
-  if (!services.startData.authority.is_administrator) return <NotFound />;
+  const allowed = services.startData.authority.is_administrator;
+  useFoldedTitle(allowed ? "Components" : null);
+  if (!allowed) return <NotFound />;
   return (
     <div className={styles.page}>
       <section>

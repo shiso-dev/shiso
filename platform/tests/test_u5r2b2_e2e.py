@@ -210,7 +210,7 @@ def test_a_render_error_shows_the_boundary_not_a_blank_page_and_opens_the_dialog
     page.route(re.compile(r"/api/v1/views/"), poisoned)
     page.goto(f"{live_server.url}/environments/{ui_world['prod'].pk}")
     expect(page.get_by_role("heading", name="This page did not load")).to_be_visible()
-    expect(page.get_by_role("link", name="Open Overview")).to_be_visible()
+    expect(page.get_by_role("link", name="Open Attention")).to_be_visible()
     dialog = page.get_by_role("dialog", name="Something went wrong")
     expect(dialog).to_be_visible()
     expect(dialog.get_by_text("Error ID")).to_have_count(0)  # a front-end error has no server ID

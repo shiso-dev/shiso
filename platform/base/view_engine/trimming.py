@@ -271,6 +271,16 @@ def views_offered(declaration: ModelViews, request: Request) -> list[str]:
     return view_mode_for(declaration, _Trimmer(declaration, request))
 
 
+def _create(declaration: ModelViews, request: Request) -> dict[str, Any]:
+    if may_use_list(request, declaration.view, "POST"):
+        return {"allowed": True}
+    api = getattr(declaration.view, "api", None)
+    # A model nobody creates through its page is not the role's doing, so no reason is given.
+    if api and (api.read_only or not api.creates):
+        return {"allowed": False}
+    return {"allowed": False, "reason": reasons.not_allowed("create", declaration.model)}
+
+
 def trimmed(declaration: ModelViews, request: Request) -> dict[str, Any]:
     trimmer = _Trimmer(declaration, request)
     more = trimmer.more_action()
@@ -282,12 +292,7 @@ def trimmed(declaration: ModelViews, request: Request) -> dict[str, Any]:
             "label": declaration.label,
             "create_label": declaration.create_label,
         },
-        "create": {"allowed": True}
-        if may_use_list(request, declaration.view, "POST")
-        else {
-            "allowed": False,
-            "reason": reasons.not_allowed("create", declaration.model),
-        },
+        "create": _create(declaration, request),
         "list": trimmer.trim(declaration.list, trimmer.visible[0]),
         "form": trimmer.trim(declaration.form, trimmer.visible[1]),
         "filters": trimmer.trim(declaration.filters, trimmer.filter_fields),

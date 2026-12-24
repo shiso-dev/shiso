@@ -1,6 +1,8 @@
 export interface Crumb {
   label: string;
   href: string;
+  /** The list and place this record was opened with, so going back to it brings its pager. */
+  recordTrail?: RecordTrail;
 }
 /** The menu group whose items are the Settings tabs (`base.menu_settings` in the XML files). */
 export const SETTINGS_GROUP = "base.menu_settings";
@@ -32,9 +34,73 @@ export const OUTSIDE_THE_MENUS: Record<string, Crumb[]> = {
   ],
 };
 
+/** One record has one step, with or without `?view`; a list's query tells its steps apart. */
+function placeOf(href: string): string {
+  const [path, query = ""] = href.split("#")[0].split("?");
+  return /^\/[\w-]+\/\d+$/.test(path)
+    ? `${path}?${new URLSearchParams(query).get("child") ?? ""}`
+    : href;
+}
+
+/** The trail at `target`: a step that is already there is gone back to, else it is added. */
 export function breadcrumbTrail(trail: Crumb[], target: Crumb): Crumb[] {
-  const existing = trail.findIndex((crumb) => crumb.href === target.href);
+  let existing = trail.findIndex((crumb) => crumb.href === target.href);
+  if (existing < 0)
+    existing = trail.findIndex(
+      (crumb) => placeOf(crumb.href) === placeOf(target.href),
+    );
   return existing < 0 ? [...trail, target] : trail.slice(0, existing + 1);
+}
+
+/** An address's path, query and tab (its hash) apart, as the router takes them. */
+export function addressOf(href: string) {
+  const [address, hash] = href.split("#");
+  const [to, query = ""] = address.split("?");
+  return {
+    to,
+    search: () => Object.fromEntries(new URLSearchParams(query)),
+    hash,
+  };
+}
+
+/** Where a row of a list opens. */
+export function rowHref(
+  trail: Pick<RecordTrail, "route" | "routeField" | "parent">,
+  row: Record<string, unknown>,
+): string {
+  if (trail.routeField) return String(row[trail.routeField]);
+  const owner = trail.parent && row[trail.parent.field];
+  return owner != null
+    ? `${trail.parent!.route}/${String(owner)}?view=workspace&child=${String(row.id)}`
+    : `${trail.route}/${String(row.id)}`;
+}
+
+/**
+ * The trail a list gives the record it opens. Its earlier steps are label and address only: a
+ * step that kept its own trail would double the history state with every record opened.
+ */
+export function listTrail(trail: RecordTrail): RecordTrail {
+  const crumbs = trail.crumbs?.map(({ label, href }) => ({ label, href }));
+  return { ...trail, crumbs };
+}
+
+/** The steps before the record the pager moves to: the page's own where it has them. */
+export function pagedCrumbs(crumbs: Crumb[], live: Crumb[]): Crumb[] {
+  return crumbs.map(
+    (crumb) => live.find((step) => step.href === crumb.href) ?? crumb,
+  );
+}
+
+/** The trail after an address that only points on (`from`) opened the record's page at `to`. */
+export function landedTrail(
+  trail: Crumb[] | undefined,
+  from: string,
+  to: string,
+): Crumb[] | undefined {
+  const last = trail?.at(-1);
+  return last && last.href.split(/[?#]/)[0] === from
+    ? breadcrumbTrail(trail!.slice(0, -1), { ...last, href: to })
+    : trail;
 }
 
 export function listBreadcrumbs(

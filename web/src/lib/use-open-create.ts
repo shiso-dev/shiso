@@ -1,6 +1,7 @@
 import { usePageLocation } from "./use-page-location";
 import { useNavigate } from "@tanstack/react-router";
 import type { RecordData, ViewAction } from "./view-types";
+import { breadcrumbTrail } from "./navigation";
 
 /** Opens the model's own form, empty and editable, at its `new` route (decision 0122). The
  * action's parameters preset fields in the address; names for presets travel in route state. */
@@ -31,13 +32,10 @@ export function useOpenCreate() {
         navigationKind: "drill-in",
         pointer: false,
         prefill,
-        breadcrumbs: [
-          ...(location.state.breadcrumbs ?? []),
-          {
-            label: "New",
-            href: `${action.route}/new${query && `?${query}`}`,
-          },
-        ],
+        breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+          label: "New",
+          href: `${action.route}/new${query && `?${query}`}`,
+        }),
       },
     });
   };

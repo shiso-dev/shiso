@@ -10,6 +10,8 @@ export interface StartData {
   authority: { is_administrator: boolean };
   /** Rows per page when the address names none: the setting base.list_page_size. */
   page_size: number;
+  /** The most rows one export holds: the setting base.export_row_limit. */
+  export_row_limit: number;
   navigation: components["schemas"]["Navigation"];
   csrf_token: string;
   server_time: string;

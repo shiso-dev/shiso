@@ -155,10 +155,10 @@ def test_environment_list_roles(page, live_server, ui_world, role):
     )
     page.get_by_role("link", name="Acme ERP / Staging 24", exact=True).click()
     expect(page.get_by_role("heading", name="Staging 24", exact=True)).to_be_visible()
-    # An environment opens in its project's workspace (0120): no list pager, a project-first trail.
+    # An environment opens in its project's workspace (0120) and keeps the list it came from.
     crumbs = page.get_by_role("navigation", name="Breadcrumb")
     expect(crumbs.get_by_role("link", name="Acme ERP", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Next record")).to_have_count(0)
+    expect(page.get_by_role("button", name="Next record")).to_be_visible()
     axe(page)
     page.goto(f"{live_server.url}/environments/{ui_world['prod'].pk}")
     expect(page.get_by_role("heading", name="Production", exact=True)).to_be_visible()

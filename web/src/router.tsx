@@ -38,7 +38,7 @@ export function makeRouter(history?: RouterHistory) {
         Object.entries(search).map(([key, value]) => [key, String(value)]),
       ),
     component: Shell,
-    notFoundComponent: NotFound,
+    notFoundComponent: () => <NotFound />,
   });
   /** A page that reads data: the router holds the current screen until its first reads are in. */
   const page = (

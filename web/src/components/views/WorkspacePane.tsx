@@ -9,6 +9,7 @@ import { EmptyState } from "./EmptyState";
 import viewStyles from "./Views.module.css";
 import shellStyles from "../Shell.module.css";
 import styles from "./Layouts.module.css";
+import { breadcrumbTrail } from "../../lib/navigation";
 
 type Spec = NonNullable<ViewMetadata["workspace"]>;
 const label = (group: string) =>
@@ -161,10 +162,10 @@ export function WorkspacePane({
                   state={{
                     pointer: false,
                     navigationKind: "breadcrumb",
-                    breadcrumbs: [
-                      ...(location.state.breadcrumbs ?? []),
+                    breadcrumbs: breadcrumbTrail(
+                      location.state.breadcrumbs ?? [],
                       more.crumb,
-                    ],
+                    ),
                   }}
                 >
                   {more.label} {more.count}

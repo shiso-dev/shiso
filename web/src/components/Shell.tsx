@@ -96,16 +96,22 @@ function ShellFrame() {
     (list) => list.route === location.pathname,
   );
   // A record's New is on the control panel's first row: its place is kept from the first frame.
-  const recordCreates = items.some(
-    (item) =>
-      (within(item.route) && item.action.creates) ||
-      item.action.child_lists?.some(
-        (list) => within(list.route) && list.creates,
-      ),
-  );
+  // A new record's own page has no New.
+  const recordCreates =
+    !location.pathname.endsWith("/new") &&
+    items.some(
+      (item) =>
+        (within(item.route) && item.action.creates) ||
+        item.action.child_lists?.some(
+          (list) => within(list.route) && list.creates,
+        ),
+    );
   const defaultTrail: Crumb[] = current
     ? [{ label: current.label, href: current.route }]
-    : (OUTSIDE_THE_MENUS[location.pathname] ?? []);
+    : // Those pages are the administrator's; for anyone else nothing there has a name.
+      (startData.authority.is_administrator &&
+        OUTSIDE_THE_MENUS[location.pathname]) ||
+      [];
   if (current && child)
     defaultTrail.splice(
       0,
@@ -137,9 +143,7 @@ function ShellFrame() {
       }
     : trail.length === 1 && current && location.pathname === current.route
       ? {
-          title: tabs.some((tab) => tab.key === current.key)
-            ? "Settings"
-            : current.label,
+          title: current.label,
           creates: current.action.creates ?? false,
           newLabel: current.action.creates
             ? current.action.create_label

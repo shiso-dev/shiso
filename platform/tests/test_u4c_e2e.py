@@ -130,10 +130,10 @@ def test_grouped_list_journey(page, live_server, ui_world, role, model):
         expect(page.get_by_text("26–28 of 28", exact=True)).to_be_visible()
         expanded_url = page.url
     page.locator("tbody tr").first.get_by_role("link").first.click()
-    if model == "environments":  # an environment opens in its project's workspace: no pager (0120)
+    if model == "environments":  # an environment opens in its project's workspace (0120)
         crumbs = page.get_by_role("navigation", name="Breadcrumb")
         expect(crumbs.get_by_role("link", name="Acme ERP", exact=True)).to_be_visible()
-        expect(page.get_by_role("button", name="Next record", exact=True)).to_have_count(0)
+        expect(page.get_by_role("button", name="Next record", exact=True)).to_be_visible()
         page.go_back()
     else:
         expect(page.get_by_role("button", name="Next record", exact=True)).to_be_visible()

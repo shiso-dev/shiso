@@ -10,12 +10,12 @@ export function CrashPanel({ retry }: { retry: () => void }) {
   return (
     <section className={styles.crash} role="alert">
       <h1>This page did not load</h1>
-      <p>Drawing it failed. Try again, or go back to Overview.</p>
+      <p>Drawing it failed. Try again, or go back to Attention.</p>
       <div>
         <Button kind="primary" onPress={retry}>
           Try again
         </Button>
-        <a href="/">Open Overview</a>
+        <a href="/attention">Open Attention</a>
       </div>
     </section>
   );

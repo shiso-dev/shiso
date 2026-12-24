@@ -5,6 +5,7 @@ import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
 import { listQuery, smartButtonSearch } from "../../lib/view-data";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
+import { breadcrumbTrail } from "../../lib/navigation";
 
 export function SmartButton({
   node,
@@ -28,10 +29,10 @@ export function SmartButton({
       state={{
         pointer: false,
         navigationKind: "breadcrumb",
-        breadcrumbs: [
-          ...(location.state.breadcrumbs ?? []),
-          { label: node.label, href: target },
-        ],
+        breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+          label: node.label,
+          href: target,
+        }),
       }}
     >
       <b>

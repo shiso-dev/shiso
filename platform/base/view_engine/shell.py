@@ -2,7 +2,7 @@ from dataclasses import asdict
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect
 from django.template import TemplateDoesNotExist
@@ -33,7 +33,7 @@ def _api_request(request: HttpRequest) -> Request:
 
 
 def _render_shell(
-    request: HttpRequest, api_request: Request, navigation: dict[str, Any]
+    request: HttpRequest, api_request: Request, navigation: dict[str, Any], status: int = 200
 ) -> HttpResponse:
     try:
         template = get_template("index.html")
@@ -41,7 +41,8 @@ def _render_shell(
         return HttpResponse(
             "The web app is not built: run npm run build in web/",
             content_type="text/plain",
-            status=503,
+            # A page that is not there stays so, built or not.
+            status=503 if status == 200 else status,
             headers={"Cache-Control": "no-cache"},
         )
     user = request.user
@@ -71,10 +72,12 @@ def _render_shell(
         "csrf_token": get_token(request),
         "session": session_timeout.start_data(request),
         "page_size": settings_value("base.list_page_size"),
+        "export_row_limit": settings_value("base.export_row_limit"),
         "theme": theme,
     }
     response = HttpResponse(
         template.render({"start_data": start_data, "theme": theme}, request),
+        status=status,
         headers={"Cache-Control": "no-cache"},
     )
     # The sign-in pages are drawn before anyone is known, so the choice also lives in a cookie
@@ -109,9 +112,9 @@ def shell(request: HttpRequest) -> HttpResponse:
 def design_components(request: HttpRequest) -> HttpResponse:
     """The design components page: administrators only, and in no menu (decision 0130)."""
     api_request = _api_request(request)
-    if not api_request.authority.is_administrator:  # type: ignore[attr-defined]
-        raise Http404
-    return _render_shell(request, api_request, navigation_for(api_request))
+    # Not found is the app's own page, sent as 404.
+    status = 200 if api_request.authority.is_administrator else 404  # type: ignore[attr-defined]
+    return _render_shell(request, api_request, navigation_for(api_request), status)
 
 
 @require_safe
@@ -125,10 +128,7 @@ def settings_shell(request: HttpRequest) -> HttpResponse:
         if group["key"] == "base.menu_settings"
         for item in group["items"]
     ]
-    if not tabs:
-        raise Http404
-    if request.path == "/settings":
+    if tabs and request.path == "/settings":
         return redirect(tabs[0]["route"])
-    if request.path not in {tab["route"] for tab in tabs}:
-        raise Http404
-    return _render_shell(request, api_request, navigation)
+    status = 200 if request.path in {tab["route"] for tab in tabs} else 404
+    return _render_shell(request, api_request, navigation, status)

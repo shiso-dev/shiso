@@ -30,6 +30,17 @@ def migrate_conn() -> Iterator[psycopg.Connection]:
 
 
 def _manage(*args: str, **env: str) -> subprocess.CompletedProcess[str]:
+    """Run a management command. Test files run side by side and share this one database, so two
+    `migrate` runs take turns (the lock goes with its connection)."""
+    if args[0] == "migrate" and "SHISO_DB_NAME" not in env:
+        with _connect("shiso_migrate", os.environ["SHISO_MIGRATE_DB_PASSWORD"]) as conn:
+            conn.execute("SET lock_timeout = 0")
+            conn.execute("SELECT pg_advisory_lock(hashtext('shiso tests: migrate'))")
+            return _run(*args, **env)
+    return _run(*args, **env)
+
+
+def _run(*args: str, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "django", *args],
         cwd=PLATFORM_DIR,

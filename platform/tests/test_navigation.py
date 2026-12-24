@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 import pytest
+from django.test import RequestFactory
 
 from base.accounts.models import Grant, Role, RoleCapability, User
 from base.audit.models import AuditEvent
@@ -12,6 +13,7 @@ from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.model_urls import model_url
 from base.view_engine.menu import declared_groups
+from base.view_engine.shell import _api_request
 
 pytestmark = pytest.mark.django_db
 
@@ -20,6 +22,13 @@ MODEL_LESS_BEHIND_A_LIST = {
     "base.accounts_menu_service_accounts",
     "base.accounts_menu_security",
 }
+
+
+def asking(user: User) -> Any:
+    """A request of this person, as the menu reads it: New is offered per person."""
+    request = RequestFactory().get("/")
+    request.user = user
+    return _api_request(request)
 
 
 def person(world: Any, role: str) -> User:
@@ -78,7 +87,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             status = api.get(model_url(endpoint)).status_code if has_list else 200
             assert (item.key in items) == (status == 200), (role, item.key, status)
             if item.key in items:
-                assert items[item.key]["action"] == item.action()
+                assert items[item.key]["action"] == item.action(asking(user))
                 if item.tag:
                     action = api.get(f"/api/v1/client-actions/{item.tag}")
                     assert action.status_code == 200

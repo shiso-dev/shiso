@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePrefetch } from "../../lib/prefetch";
 import { useNavigate } from "@tanstack/react-router";
 import { listQuery } from "../../lib/view-data";
+import { addressOf, pagedCrumbs, rowHref } from "../../lib/navigation";
 import { useServices } from "../../lib/services";
 import { Icon } from "./Icon";
 import { text } from "./Fields";
@@ -34,7 +35,9 @@ export function RecordPager({ titleField }: { titleField: string }) {
   // The next or previous record on this page is known; read it before the click.
   function near(direction: number) {
     const row = trail && currentPage?.results[trail.index + direction];
-    if (trail && row) prefetch.record(trail.endpoint, row.id);
+    if (!trail || !row) return;
+    if (trail.routeField || trail.parent) prefetch.path(rowHref(trail, row));
+    else prefetch.record(trail.endpoint, row.id);
   }
   async function step(direction: number) {
     if (!trail || pending) return;
@@ -66,20 +69,27 @@ export function RecordPager({ titleField }: { titleField: string }) {
       }
       const record = page.results[index];
       if (!record) return;
-      const href = `${trail.route}/${record.id}`;
+      let href = rowHref(trail, record);
       const view = new URLSearchParams(location.searchStr).get("view");
-      const crumbs = location.state.breadcrumbs ?? [
-        { label: trail.label, href: trail.listHref },
-      ];
+      if (view && !href.includes("?")) href += `?view=${view}`;
+      const live = location.state.breadcrumbs?.slice(0, -1);
+      const crumbs = trail.crumbs
+        ? pagedCrumbs(trail.crumbs, live ?? [])
+        : (live ?? [{ label: trail.label, href: trail.listHref }]);
+      const recordTrail = { ...trail, index, pageHref, start };
       await navigate({
-        to: view ? `${href}?view=${view}` : href,
+        ...addressOf(href),
         state: {
           pointer: false,
           navigationKind: "breadcrumb",
-          recordTrail: { ...trail, index, pageHref, start },
+          recordTrail,
           breadcrumbs: [
-            ...crumbs.slice(0, -1),
-            { label: text(record[titleField]), href },
+            ...crumbs,
+            {
+              label: text(record[trail.titleField ?? titleField]),
+              href,
+              recordTrail,
+            },
           ],
         },
       });

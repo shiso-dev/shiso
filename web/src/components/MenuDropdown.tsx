@@ -9,6 +9,7 @@ import {
   RouterProvider,
   Separator,
   SubmenuTrigger,
+  Text,
 } from "react-aria-components";
 import { Popover } from "./ui/Popover";
 import { useOpenAction } from "../lib/open-action";
@@ -26,6 +27,10 @@ export interface DropdownItem {
   current?: boolean;
   onAction?: () => void;
   separator?: boolean;
+  /** A second line under the label. */
+  description?: string;
+  /** Reachable, so its description is read, but it does nothing and the menu stays. */
+  disabled?: boolean;
   /** A registered shortcut that does the same: its keys show at the right of the item. */
   shortcut?: ShortcutId;
   /** Entries of a submenu that opens beside this item. */
@@ -174,7 +179,8 @@ function entry(item: DropdownItem) {
           id={item.key}
           textValue={item.label}
           href={item.href}
-          onAction={item.onAction}
+          onAction={item.disabled ? undefined : item.onAction}
+          shouldCloseOnSelect={item.disabled ? false : undefined}
           render={(props) =>
             "href" in props ? (
               <a {...props} aria-current={item.current ? "page" : undefined} />
@@ -182,12 +188,22 @@ function entry(item: DropdownItem) {
               <div
                 {...props}
                 aria-current={item.current ? "page" : undefined}
+                aria-disabled={item.disabled || undefined}
               />
             )
           }
           className={styles.item}
         >
-          {item.label}
+          {item.description ? (
+            <span className={styles.lines}>
+              <Text slot="label">{item.label}</Text>
+              <Text slot="description" className={styles.description}>
+                {item.description}
+              </Text>
+            </span>
+          ) : (
+            item.label
+          )}
           {item.shortcut && <Kbd id={item.shortcut} />}
         </MenuItem>
       )}

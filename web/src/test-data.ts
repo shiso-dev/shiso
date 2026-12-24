@@ -10,6 +10,7 @@ export const startData: StartData = {
   user: { id: 7, username: "sam", display_name: "Sam Operator" },
   authority: { is_administrator: true },
   page_size: 25,
+  export_row_limit: 10000,
   navigation: {
     hash: "test-tree",
     version: 2,

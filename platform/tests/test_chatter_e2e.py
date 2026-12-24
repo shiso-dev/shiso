@@ -68,7 +68,7 @@ def test_the_chatter_sits_beside_the_form_from_1534_px_and_below_it_otherwise(
     page, live_server, world
 ):
     authenticate(page, live_server, world.admin)
-    visit(page, live_server, f"/environments/{world.a.env.pk}")
+    visit(page, live_server, f"/projects/{world.a.project.pk}")
     expect(history(page)).to_be_visible()
     expect(page.get_by_role("heading", name="Activity")).to_have_count(0)
     for width, wide in ((1800, True), (1534, True), (1533, False), (1440, False), (1280, False)):

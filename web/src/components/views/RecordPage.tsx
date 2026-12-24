@@ -20,7 +20,8 @@ import { RecordNew } from "./CreateButton";
 import { text, views } from "./Fields";
 import styles from "./Views.module.css";
 import { ErrorNotice } from "./ErrorNotice";
-import { errorTitle, RequestState } from "./RequestState";
+import { errorTitle, refused, RequestState } from "./RequestState";
+import { NotFound } from "../NotFound";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
 import { useScanRunning } from "../../lib/use-scan-running";
@@ -29,6 +30,7 @@ import { recordName } from "../../lib/record-name";
 import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
+import { breadcrumbTrail } from "../../lib/navigation";
 
 const RecordFormHost = lazy(() =>
   import("./RecordForm").then((module) => ({ default: module.RecordFormHost })),
@@ -143,32 +145,15 @@ export function RecordPage({
       short,
     );
     const crumbs = location.state.breadcrumbs;
-    // A workspace child's default trail is parent-first: Projects / <project> / <environment>.
-    const parentName = parent ? text(data[`${parent.parent_filter}_name`]) : "";
-    if (compactTitle) {
-      // Inside a workspace: the workspace alone writes the trail.
-    } else if (parent && parentName && crumbs?.[0]?.href === config.route) {
-      const trail = [
-        { label: parent.label, href: parent.route },
-        {
-          label: parentName,
-          href: `${parent.route}/${text(data[parent.parent_filter])}?view=workspace`,
-        },
-        { label: title, href: location.pathname },
-      ];
-      if (JSON.stringify(trail) !== JSON.stringify(crumbs))
-        router.history.replace(location.href, {
-          ...location.state,
-          breadcrumbs: trail,
-        });
-    } else if (crumbs?.at(-1)?.label !== title)
+    // Inside a workspace, the workspace alone writes the trail.
+    if (!compactTitle && crumbs?.at(-1)?.label !== title)
       router.history.replace(location.href, {
         ...location.state,
         breadcrumbs: [
           ...(crumbs?.slice(0, -1) ?? [
             { label: config.label, href: config.route },
           ]),
-          { label: title, href: location.pathname },
+          { ...crumbs?.at(-1), label: title, href: location.pathname },
         ],
       });
     if (lastStatus.current && lastStatus.current !== data.status)
@@ -206,13 +191,10 @@ export function RecordPage({
               ]),
             ),
           state: {
-            breadcrumbs: [
-              ...(location.state.breadcrumbs ?? []),
-              {
-                label: openAction.model.split(".").at(-1) ?? "Records",
-                href: openAction.route,
-              },
-            ],
+            breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+              label: openAction.model.split(".").at(-1) ?? "Records",
+              href: openAction.route,
+            }),
           },
         });
       return;
@@ -363,13 +345,17 @@ export function RecordPage({
       return;
     }
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
-    leave(crumbs.at(-1)?.href ?? config.route, { breadcrumbs: crumbs });
+    leave(crumbs.at(-1)?.href ?? config.route, {
+      breadcrumbs: crumbs,
+      recordTrail: crumbs.at(-1)?.recordTrail,
+    });
   }
   usePageCommands(
     data && !creating && !editing
       ? recordCommands(metadata.form, data, (verb) => void run(verb))
       : [],
   );
+  if (!data && refused(record.error)) return <NotFound />;
   if (!data)
     return (
       <section>
