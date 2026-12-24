@@ -199,9 +199,6 @@ INVENTORY: dict[str, Any] = {
     "declared": False,
     "read_only": True,
 }
-ADOPT_REASONS = frozenset(
-    {reasons.ADMINISTRATOR, reasons.ADOPTION, reasons.HOST_RESOURCE, reasons.OUTSIDE_SCOPE}
-)
 
 
 def scan_shape(rows: QuerySet[Scan], ctx: AuthorityContext, action: str | None) -> QuerySet[Scan]:
@@ -310,7 +307,6 @@ RESOURCE_API = ModelAPI(
     model="discovery.Resource",
     list_serializer=ResourceSerializer,
     detail_serializer=ResourceSerializer,
-    permission_reasons=ADOPT_REASONS,
     actions=(
         resource_action("accept", adoption.check_adopt, True),
         resource_action("edit", adoption.check_edit, True),
@@ -391,7 +387,6 @@ PROPOSAL_API = ModelAPI(
     list_serializer=ProposalSerializer,
     detail_serializer=ProposalSerializer,
     list_only=True,
-    permission_reasons=ADOPT_REASONS,
     actions=(
         ModelAction(
             key="accept",

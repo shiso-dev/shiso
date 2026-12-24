@@ -64,7 +64,9 @@ def forged(user: User, method: str, url: str, body: Any = None) -> int:
 def parity(decision: dict[str, Any], expected: bool, status: int) -> None:
     assert decision["allowed"] is expected
     assert decision["allowed"] == (200 <= status < 300), status
-    assert set(decision) == ({"allowed"} if expected else {"allowed", "reason"})
+    refused = {"allowed", "reason", "hidden"} if status in {403, 404} else {"allowed", "reason"}
+    # a refusal by role (403, or 404 out of reach) is marked hidden; one by state (409) never is
+    assert set(decision) == ({"allowed"} if expected else refused), status
 
 
 @pytest.mark.parametrize("role", ROLES)

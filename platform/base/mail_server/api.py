@@ -12,7 +12,7 @@ from base.audit import services as audit
 from base.audit.redaction import scrub_error_text
 from base.mail_server import services
 from base.mail_server.models import MailServer
-from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 
 
 class MailServerSerializer(ActionSerializer[MailServer]):
@@ -32,8 +32,8 @@ class MailServerSerializer(ActionSerializer[MailServer]):
         return actions(
             edit=MAIL_SERVER_API.edit(self.authority, obj),
             delete=MAIL_SERVER_API.delete(self.authority, obj),
-            deactivate=_state_check(False)(self.authority, obj),
-            reactivate=_state_check(True)(self.authority, obj),
+            archive=_state_check(False)(self.authority, obj),
+            unarchive=_state_check(True)(self.authority, obj),
             send_test=None,
             remove_password=_password_check(self.authority, obj),
         )
@@ -73,6 +73,7 @@ class MailServerSerializer(ActionSerializer[MailServer]):
             "id", "name", "host", "port", "security", "user", "from_address", "timeout",
             "sequence", "active", "password", "has_password", "actions",
         ]  # fmt: skip
+        read_only_fields = ["active"]  # Archive and Unarchive are the one way
         extra_kwargs = {
             "timeout": {"min_value": 1, "max_value": services.MAX_TIMEOUT},
             "port": {"min_value": 1, "max_value": 65535},
@@ -82,7 +83,9 @@ class MailServerSerializer(ActionSerializer[MailServer]):
 def _state_check(active: bool) -> Any:
     def check(ctx: Any, server: MailServer) -> str | None:
         return MAIL_SERVER_API.edit(ctx, server) or (
-            ("Already on." if active else "Already off.") if server.active == active else None
+            ("Not archived." if active else "Already archived.")
+            if server.active == active
+            else None
         )
 
     return check
@@ -120,16 +123,17 @@ MAIL_SERVER_API = ModelAPI(
     list_serializer=MailServerSerializer,
     detail_serializer=MailServerSerializer,
     audited=True,
-    retired=(),
+    # archived rows leave the list and every picker; the Archived filter finds them
+    retired=(RetiredRule("active", False, list_only=True),),
     actions=(
         ModelAction(
-            key="deactivate",
+            key="archive",
             check=_state_check(False),
             run=_state_run(False),
             audit="mailserver.deactivated",
         ),
         ModelAction(
-            key="reactivate",
+            key="unarchive",
             check=_state_check(True),
             run=_state_run(True),
             audit="mailserver.reactivated",

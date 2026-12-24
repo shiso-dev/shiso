@@ -14,7 +14,10 @@ export function RecordActions({
   run: (verb: string) => void;
 }) {
   const host = useRecordFrameHost("actions");
-  const items = nodes.filter((node) => record.actions?.[node.action ?? ""]);
+  const items = nodes.filter((node) => {
+    const state = record.actions?.[node.action ?? ""];
+    return state && !state.hidden;
+  });
   if (!host || !items.length) return null;
   return createPortal(
     <MenuDropdown

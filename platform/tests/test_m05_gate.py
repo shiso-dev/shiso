@@ -300,10 +300,13 @@ def test_approve_is_offered_and_accepted_only_for_the_role_that_may_approve(
     ).json()
     assert shown["actions"]["approve"]["allowed"] is allowed
     look(page, live_server, f"/operations/{operation.pk}")
-    expect(page.get_by_role("button", name="Approve", exact=True)).to_have_attribute(
-        "aria-disabled", "false" if allowed else "true"
-    )
-    if not allowed:
+    button = page.get_by_role("button", name="Approve", exact=True)
+    if allowed:
+        expect(button).to_have_attribute("aria-disabled", "false")
+    else:
+        # the record is on the page, so the button is not just late
+        expect(page.get_by_role("heading", name=shown["summary"].rstrip("."))).to_be_visible()
+        expect(button).to_have_count(0)
         token = json.loads(page.locator("#start-data").text_content())["csrf_token"]
         forged = page.request.post(
             f"{live_server.url}/api/v1/models/operations.operation/{operation.pk}/actions/approve",

@@ -8,7 +8,6 @@
       <list name="channels.list" string="Alert channels" create_label="New alert channel">
         <field name="name" string="Name" ordering="name" weight="2"/>
         <field name="kind_label" string="Kind" ordering="kind"/>
-        <field name="active" string="Active"/>
         <field name="needs_attention" string="Needs attention"/>
       </list>
     </field>
@@ -24,9 +23,11 @@
           <button name="remove_next_secret" string="Remove next secret" class="btn-menu" destructive="1"
                   invisible="[('has_next_secret', '=', False)]"
                   confirm="Messages are signed with the main secret only, so a receiver that has switched to the next one stops verifying them."/>
-          <button name="deactivate" string="Turn off" class="btn-menu" destructive="1"
-                  confirm="Nothing is sent over this channel until you turn it on again."/>
-          <button name="reactivate" string="Turn on"/>
+          <button name="archive" string="Archive" class="btn-menu" destructive="1"
+                  invisible="[('active', '=', False)]"
+                  confirm="Nothing is sent over this channel until you unarchive it."/>
+          <button name="unarchive" string="Unarchive" class="btn-menu"
+                  invisible="[('active', '=', True)]"/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
                   confirm="This permanently deletes the channel, its stored secrets and the recipients that name it. It cannot be undone."/>
         </header>
@@ -36,7 +37,6 @@
                  help="Chosen once: a channel keeps its kind."/>
           <field name="kind_label" readonly="1" string="Kind" invisible="[('id', '=', 'new')]"
                  help="Chosen once: a channel keeps its kind."/>
-          <field name="active" string="Active"/>
           <field name="needs_attention" readonly="1" string="Needs attention"
                  invisible="['|', ('id', '=', 'new'), ('needs_attention', '=', False)]"
                  help="The last three messages over this channel all failed."/>
@@ -64,8 +64,7 @@
         <field name="name"/>
         <field name="url"/>
         <filter name="kind" string="Kind" context="{'group_by': 'kind'}" label_field="kind_label"/>
-        <filter name="active" string="Active" domain="[('active', '=', True)]"/>
-        <filter name="inactive" string="Inactive" domain="[('active', '=', False)]"/>
+        <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
       </search>
     </field>
   </record>

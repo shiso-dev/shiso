@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import Page
 
 from base.tests.outbox_helpers import committed
+from fleet.operations import services
 
 from .test_jitter_e2e import open_page
 from .test_u4a_e2e import ui_world as ui_world
@@ -91,10 +92,16 @@ def test_a_boolean_sits_in_the_value_column(page, live_server, hook, width):
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-def test_the_reason_does_not_cover_the_form(page, live_server, hook, width):
-    hook_page(page, live_server, width)
-    edit(page)
-    page.get_by_role("button", name="Turn on").hover()
+def test_the_reason_does_not_cover_the_form(page, live_server, ui_world, width):
+    # a step that cannot be run again keeps its grey Retry, with the reason
+    stuck = ui_world["operations"][0]
+    for state in ("queued", "running", "needs_attention"):
+        services.transition(stuck, state)
+    open_page(page, live_server, ui_world, "/attention")
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{live_server.url}/operations/{stuck.pk}")
+    settled(page)
+    page.get_by_role("button", name="Retry").hover()
     page.wait_for_timeout(300)
     rects = page.evaluate("""() => {
       const r = e => e.getBoundingClientRect();

@@ -203,11 +203,10 @@ def test_operation_list_and_status_roles(page, live_server, ui_world, role):
     page.get_by_role("button", name="Next record", exact=True).click()
     expect(page.get_by_text("2 / 3", exact=True)).to_be_visible()
     button = page.get_by_role("button", name="Approve", exact=True)
-    expect(button).to_have_attribute(
-        "aria-disabled", "false" if role == "administrator" else "true"
-    )
-    if role == "developer":
-        assert button.get_attribute("aria-describedby")
+    if role == "administrator":
+        expect(button).to_have_attribute("aria-disabled", "false")
+    else:
+        expect(button).to_have_count(0)
     if role == "functional_consultant":
         token = json.loads(page.locator("#start-data").text_content())["csrf_token"]
         forged = page.request.post(

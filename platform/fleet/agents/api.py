@@ -221,9 +221,6 @@ HOST_API = ModelAPI(
     create=not_a_service_account("create"),
     edit=not_a_service_account("write"),
     patch_only=True,
-    permission_reasons=frozenset(
-        {reasons.ADMINISTRATOR, action_checks.ADD_SERVERS, reasons.SCAN_ROLE}
-    ),
     actions=(
         ModelAction(
             key="enrollment-tokens",

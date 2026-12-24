@@ -124,9 +124,7 @@ def test_client_deactivate_and_reactivate_act_on_the_client(page, live_server, u
     expect(page.get_by_role("link", name="Acme Trading", exact=True)).to_have_count(0)
     page.goto(f"{live_server.url}/clients/{acme.pk}")
     page.get_by_role("button", name="Reactivate", exact=True).click()
-    expect(page.get_by_role("button", name="Reactivate", exact=True)).to_have_attribute(
-        "aria-disabled", "true"
-    )
+    expect(page.get_by_role("button", name="Reactivate", exact=True)).to_have_count(0)
     acme.refresh_from_db()
     assert acme.is_active
 

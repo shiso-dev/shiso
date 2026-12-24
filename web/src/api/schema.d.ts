@@ -1851,7 +1851,8 @@ export interface components {
             readonly id: number;
             address?: string;
             channel?: number | null;
-            readonly channel_name: string;
+            /** @description An archived channel sends nothing, so the name says it. */
+            readonly channel_name: string | null;
             environment?: number | null;
             readonly environment_name: string;
             project?: number | null;
@@ -1864,6 +1865,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -1902,6 +1905,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -1933,6 +1938,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -1957,6 +1964,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             token: string;
@@ -2093,6 +2102,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -2144,6 +2155,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             /**
@@ -2202,7 +2215,7 @@ export interface components {
             name: string;
             kind: components["schemas"]["ChannelKindEnum"];
             readonly kind_label: string;
-            active?: boolean;
+            readonly active: boolean;
             url?: string;
             allow_private?: boolean;
             timeout?: number;
@@ -2219,6 +2232,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -2232,7 +2247,6 @@ export interface components {
         ChannelRequest: {
             name: string;
             kind: components["schemas"]["ChannelKindEnum"];
-            active?: boolean;
             url?: string;
             allow_private?: boolean;
             timeout?: number;
@@ -2310,6 +2324,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             /** @default 0 */
@@ -2361,6 +2377,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             /** @default 0 */
@@ -2405,6 +2423,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -2449,6 +2469,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -2470,6 +2492,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -2574,6 +2598,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -2628,6 +2654,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly user_display_name: string;
@@ -2686,6 +2714,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly sole_client: number | null;
@@ -2780,6 +2810,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly sole_client: number | null;
@@ -2878,6 +2910,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -2995,7 +3029,7 @@ export interface components {
             from_address: string;
             timeout?: number;
             sequence?: number;
-            active?: boolean;
+            readonly active: boolean;
             readonly has_password: boolean;
             readonly actions: {
                 [key: string]: {
@@ -3005,6 +3039,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -3027,7 +3063,6 @@ export interface components {
             from_address: string;
             timeout?: number;
             sequence?: number;
-            active?: boolean;
             /** @description Write only: it can be replaced, never shown again. */
             password?: string;
         };
@@ -3050,6 +3085,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -3124,6 +3161,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly depends: string;
@@ -3160,6 +3199,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -3202,6 +3243,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             /** Format: date-time */
@@ -3251,6 +3294,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             /** Format: date-time */
@@ -3734,7 +3779,6 @@ export interface components {
         PatchedChannelRequest: {
             name?: string;
             kind?: components["schemas"]["ChannelKindEnum"];
-            active?: boolean;
             url?: string;
             allow_private?: boolean;
             timeout?: number;
@@ -3798,7 +3842,6 @@ export interface components {
             from_address?: string;
             timeout?: number;
             sequence?: number;
-            active?: boolean;
             /** @description Write only: it can be replaced, never shown again. */
             password?: string;
         };
@@ -4009,6 +4052,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             first_name?: string;
@@ -4056,6 +4101,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly environment_count: number;
@@ -4076,6 +4123,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly environment_count: number;
@@ -4114,6 +4163,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4151,6 +4202,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4199,6 +4252,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly observation: components["schemas"]["Observation"];
@@ -4265,6 +4320,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4287,6 +4344,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             view_inventory?: components["schemas"]["PermissionLevel1Enum"];
@@ -4382,6 +4441,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4426,6 +4487,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4488,6 +4551,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4527,6 +4592,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
             readonly help: string;
@@ -4552,6 +4619,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -4635,6 +4704,8 @@ export interface components {
                     /** @enum {boolean} */
                     allowed: false;
                     reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
                 };
             };
         };
@@ -6917,7 +6988,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "deactivate" | "reactivate" | "remove_password" | "send_test";
+                action: "archive" | "remove_password" | "send_test" | "unarchive";
                 id: number;
             };
             cookie?: never;
@@ -7551,7 +7622,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "deactivate" | "reactivate" | "remove_next_secret";
+                action: "archive" | "remove_next_secret" | "unarchive";
                 id: number;
             };
             cookie?: never;

@@ -35,13 +35,15 @@ export function BlockedResources({ record }: { record: RecordData }) {
         {list.map((resource) => (
           <li key={resource}>
             {nameOf(resource)}{" "}
-            <Button
-              isDisabled={state.allowed === false}
-              onPress={() => setOpen(resource)}
-            >
-              Reconcile
-            </Button>
-            {state.allowed === false && (
+            {!state.hidden && (
+              <Button
+                isDisabled={state.allowed === false}
+                onPress={() => setOpen(resource)}
+              >
+                Reconcile
+              </Button>
+            )}
+            {!state.hidden && state.allowed === false && (
               <FieldHelp>{text(state.reason)}</FieldHelp>
             )}
           </li>

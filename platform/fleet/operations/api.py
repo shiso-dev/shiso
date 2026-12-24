@@ -106,15 +106,6 @@ OPERATION_API = ModelAPI(
     edit=lambda ctx, obj: reasons.OPERATION_HISTORY,
     append_only=reasons.OPERATION_HISTORY,
     pk_type="uuid",
-    permission_reasons=frozenset(
-        {
-            reasons.ADMINISTRATOR,
-            reasons.APPROVAL,
-            reasons.CANCEL_PRINCIPAL,
-            reasons.PLAN_PRINCIPAL,
-            reasons.ADMINISTRATOR_ROLE_REQUIRED,
-        }
-    ),
     actions=(
         ModelAction(
             key="approve",

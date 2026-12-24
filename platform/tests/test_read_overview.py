@@ -40,7 +40,7 @@ def test_counts_and_latest_operation_use_only_caller_scope(world):
     env_url = f"/api/v1/models/tenancy.environment/{world.a.envs['staging']['id']}"
     summary = api.get(env_url).json()["summary"]
     assert summary["latest_operation"]["id"] == world.a.operation_id
-    assert "hidden" not in str(summary) and world.marker not in str(summary)
+    assert "hidden-" not in str(summary) and world.marker not in str(summary)
     assert "summary" not in api.get("/api/v1/models/tenancy.environment/").json()["results"][0]
     items = api.get("/api/v1/attention", {"client": world.a.client["id"]}).json()
     assert after["attention_count"] == items["count"]

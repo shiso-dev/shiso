@@ -184,9 +184,6 @@ class ModelAPI:
     capability: str | None = None
     # Extra serializer context, from the request and the authority the scope used.
     context: Callable[[Request, AuthorityContext], dict[str, Any]] | None = None
-    # Reasons that mean "your role does not allow this" (403 and a denial row); any other reason
-    # is a state refusal (409).
-    permission_reasons: frozenset[str] = frozenset({reasons.ADMINISTRATOR})
     actions: tuple[ModelAction, ...] = ()
     # The reason a record cannot be deleted; set, the model is append-only (DELETE answers 405).
     append_only: str = ""
@@ -247,7 +244,7 @@ class ModelAPI:
 
     def is_permission(self, reason: str | None) -> bool:
         """True for a refusal of the person's role (403), not of a record's state (409)."""
-        return isinstance(reason, reasons.NotAllowed) or reason in self.permission_reasons
+        return isinstance(reason, reasons.NotAllowed)
 
     @property
     def slug(self) -> str:

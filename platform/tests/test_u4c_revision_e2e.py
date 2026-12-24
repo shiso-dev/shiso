@@ -147,14 +147,17 @@ def test_common_form_frame_and_prototype_comparison(page, live_server, ui_world)
             expect(page.get_by_role("link", name="1 Project", exact=True)).to_be_visible()
         axe(page)
         screenshot(page, f"form-{kind}")
-        if kind in {"client", "environment", "operation"}:
+        if kind == "operation":
+            # history is never deleted, so there is no Delete
+            page.get_by_role("button", name="Record actions", exact=True).click()
+            expect(page.get_by_role("menuitem")).to_have_text(["Clear history"])
+            page.keyboard.press("Escape")
+        if kind in {"client", "environment"}:
             page.get_by_role("button", name="Record actions", exact=True).click()
             delete = page.get_by_role("menuitem", name="Delete", exact=True)
             expect(delete).to_have_attribute("aria-disabled", "true")
             assert delete.get_attribute("aria-describedby")
-            expect(delete).to_contain_text(
-                "Operations are kept as history" if kind == "operation" else "This " + kind
-            )
+            expect(delete).to_contain_text("This " + kind)
             delete.focus()
             page.keyboard.press("Enter")
             expect(delete).to_be_visible()

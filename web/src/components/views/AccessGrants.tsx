@@ -346,27 +346,33 @@ function Grants({ value, record }: FieldProps) {
                         : "Never"}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.button}
-                        data-kind="danger-soft"
-                        aria-disabled={state.allowed !== true}
-                        aria-describedby={state.allowed ? undefined : reasonId}
-                        onClick={() => {
-                          if (state.allowed === true)
-                            setDialog({ kind: "revoke", grant: line });
-                        }}
-                      >
-                        Revoke
-                      </button>
-                      {state.allowed !== true && (
-                        <p
-                          className={styles.reason}
-                          id={reasonId}
-                          role="tooltip"
-                        >
-                          {text(state.reason) || "This cannot be revoked."}
-                        </p>
+                      {!state.hidden && (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.button}
+                            data-kind="danger-soft"
+                            aria-disabled={state.allowed !== true}
+                            aria-describedby={
+                              state.allowed ? undefined : reasonId
+                            }
+                            onClick={() => {
+                              if (state.allowed === true)
+                                setDialog({ kind: "revoke", grant: line });
+                            }}
+                          >
+                            Revoke
+                          </button>
+                          {state.allowed !== true && (
+                            <p
+                              className={styles.reason}
+                              id={reasonId}
+                              role="tooltip"
+                            >
+                              {text(state.reason) || "This cannot be revoked."}
+                            </p>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>

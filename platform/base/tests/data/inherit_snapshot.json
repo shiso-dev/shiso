@@ -725,6 +725,7 @@
         },
         "cancel": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it."
         },
         "clear_history": {
@@ -751,6 +752,7 @@
         },
         "revise": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who requested this operation can revise its plan."
         }
        },
@@ -927,6 +929,7 @@
         },
         "cancel": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it."
         },
         "clear_history": {
@@ -953,6 +956,7 @@
         },
         "revise": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who requested this operation can revise its plan."
         }
        },
@@ -1514,18 +1518,22 @@
        "actions": {
         "deactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "reactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -1557,10 +1565,12 @@
      "actions": {
       "delete": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       }
      },
@@ -1652,10 +1662,12 @@
        "actions": {
         "approve": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "cancel": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it."
         },
         "delete": {
@@ -1664,22 +1676,27 @@
         },
         "fail": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reconcile": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reject": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "retry": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "revise": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who requested this operation can revise its plan."
         }
        },
@@ -1739,10 +1756,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -1763,10 +1782,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -1826,18 +1847,22 @@
        "actions": {
         "deactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "reactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -1869,10 +1894,12 @@
      "actions": {
       "delete": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       }
      },
@@ -1964,10 +1991,12 @@
        "actions": {
         "approve": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "cancel": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it."
         },
         "delete": {
@@ -1976,22 +2005,27 @@
         },
         "fail": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reconcile": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reject": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "retry": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "revise": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who requested this operation can revise its plan."
         }
        },
@@ -2051,10 +2085,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -2075,10 +2111,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -2194,18 +2232,22 @@
        "actions": {
         "deactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "reactivate": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -2237,10 +2279,12 @@
      "actions": {
       "delete": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can make this change."
       }
      },
@@ -2332,10 +2376,12 @@
        "actions": {
         "approve": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "cancel": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who asked for this operation can cancel it."
         },
         "delete": {
@@ -2344,22 +2390,27 @@
         },
         "fail": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reconcile": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "reject": {
          "allowed": false,
+         "hidden": true,
          "reason": "Your role does not allow approving changes over every target."
         },
         "retry": {
          "allowed": false,
+         "hidden": true,
          "reason": "Administrator role required."
         },
         "revise": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only the person who requested this operation can revise its plan."
         }
        },
@@ -2419,10 +2470,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },
@@ -2443,10 +2496,12 @@
        "actions": {
         "delete": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         },
         "edit": {
          "allowed": false,
+         "hidden": true,
          "reason": "Only an administrator can make this change."
         }
        },

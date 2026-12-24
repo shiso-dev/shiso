@@ -7,6 +7,7 @@ from django.db.models import Model
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 
 ACTIONS_SCHEMA = {
@@ -24,6 +25,7 @@ ACTIONS_SCHEMA = {
                 "properties": {
                     "allowed": {"type": "boolean", "enum": [False]},
                     "reason": {"type": "string"},
+                    "hidden": {"type": "boolean", "enum": [True]},
                 },
                 "required": ["allowed", "reason"],
                 "additionalProperties": False,
@@ -34,10 +36,14 @@ ACTIONS_SCHEMA = {
 
 
 def actions(**reasons: str | None) -> dict[str, dict[str, Any]]:
-    return {
-        verb: {"allowed": True} if reason is None else {"allowed": False, "reason": reason}
-        for verb, reason in reasons.items()
-    }
+    return {verb: _state(reason) for verb, reason in reasons.items()}
+
+
+def _state(reason: str | None) -> dict[str, Any]:
+    if reason is None:
+        return {"allowed": True}
+    hidden = {"hidden": True} if isinstance(reason, NotAllowed) else {}
+    return {"allowed": False, "reason": reason, **hidden}
 
 
 @extend_schema_field(ACTIONS_SCHEMA)

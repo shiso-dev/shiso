@@ -10,7 +10,7 @@ from fleet.operations.models import Operation, OperationTarget
 from fleet.operations.services import TERMINAL
 from fleet.permission_keys import DISCOVER_HOSTS
 
-ADD_SERVERS = "Your role does not allow adding servers."
+ADD_SERVERS = reasons.NotAllowed("Your role does not allow adding servers.")
 
 
 def check_edit(may_add: bool) -> str | None:

@@ -17,7 +17,7 @@ from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.vault import services as vault
 from base.vault.models import Secret
-from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
+from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
 from monitoring.alert_api import ScopedEnvironmentField, ScopedProjectField
 from monitoring.channels import contract
 from monitoring.channels.target_check import TargetRefused, check_target
@@ -123,8 +123,8 @@ class ChannelSerializer(ActionSerializer[Channel]):
         return actions(
             edit=CHANNEL_API.edit(self.authority, obj),
             delete=CHANNEL_API.delete(self.authority, obj),
-            deactivate=_state_check(False)(self.authority, obj),
-            reactivate=_state_check(True)(self.authority, obj),
+            archive=_state_check(False)(self.authority, obj),
+            unarchive=_state_check(True)(self.authority, obj),
             remove_next_secret=_next_secret_check(self.authority, obj),
         )
 
@@ -258,6 +258,7 @@ class ChannelSerializer(ActionSerializer[Channel]):
             "actions",
         ]  # fmt: skip
         extra_kwargs = {"timeout": {"min_value": 1, "max_value": contract.MAX_TIMEOUT}}
+        read_only_fields = ["active"]  # Archive and Unarchive are the one way
 
 
 def kind_label(key: str) -> str:
@@ -268,7 +269,9 @@ def kind_label(key: str) -> str:
 def _state_check(active: bool) -> Any:
     def check(ctx: Any, channel: Channel) -> str | None:
         return CHANNEL_API.edit(ctx, channel) or (
-            ("Already on." if active else "Already off.") if channel.active == active else None
+            ("Not archived." if active else "Already archived.")
+            if channel.active == active
+            else None
         )
 
     return check
@@ -315,11 +318,17 @@ class AlertRecipientSerializer(ActionSerializer[AlertRecipient]):
         queryset=Environment.objects.none(), required=False, allow_null=True
     )
     project = ScopedProjectField(queryset=Project.objects.none(), required=False, allow_null=True)
-    channel_name = serializers.CharField(source="channel.name", read_only=True, default=None)
+    channel_name = serializers.SerializerMethodField()
     environment_name = serializers.CharField(
         source="environment.name", read_only=True, default=None
     )
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
+
+    def get_channel_name(self, obj: AlertRecipient) -> str | None:
+        """An archived channel sends nothing, so the name says it."""
+        if obj.channel is None:
+            return None
+        return obj.channel.name if obj.channel.active else f"{obj.channel.name} (archived)"
 
     def get_actions(self, obj: AlertRecipient) -> dict[str, dict[str, Any]]:
         return actions(
@@ -427,16 +436,17 @@ CHANNEL_API = ModelAPI(
     list_serializer=ChannelSerializer,
     detail_serializer=ChannelSerializer,
     grouped=False,
-    retired=(),
+    # archived rows leave the list and every picker; the Archived filter finds them
+    retired=(RetiredRule("active", False, list_only=True),),
     actions=(
         ModelAction(
-            key="deactivate",
+            key="archive",
             check=_state_check(False),
             run=_state_run(False),
             audit="monitoring.channel_deactivated",
         ),
         ModelAction(
-            key="reactivate",
+            key="unarchive",
             check=_state_check(True),
             run=_state_run(True),
             audit="monitoring.channel_reactivated",

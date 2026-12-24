@@ -4615,10 +4615,10 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "deactivate",
-                                "reactivate",
+                                "archive",
                                 "remove_password",
-                                "send_test"
+                                "send_test",
+                                "unarchive"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -5879,9 +5879,9 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "deactivate",
-                                "reactivate",
-                                "remove_next_secret"
+                                "archive",
+                                "remove_next_secret",
+                                "unarchive"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -10114,6 +10114,8 @@
                     },
                     "channel_name": {
                         "type": "string",
+                        "nullable": true,
+                        "description": "An archived channel sends nothing, so the name says it.",
                         "readOnly": true
                     },
                     "environment": {
@@ -10162,6 +10164,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -10327,6 +10335,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -10440,6 +10454,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -10536,6 +10556,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -11044,6 +11070,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -11273,6 +11305,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -11480,7 +11518,8 @@
                         "readOnly": true
                     },
                     "active": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "readOnly": true
                     },
                     "url": {
                         "oneOf": [
@@ -11555,6 +11594,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -11570,6 +11615,7 @@
                 },
                 "required": [
                     "actions",
+                    "active",
                     "has_next_secret",
                     "id",
                     "kind",
@@ -11598,9 +11644,6 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/ChannelKindEnum"
-                    },
-                    "active": {
-                        "type": "boolean"
                     },
                     "url": {
                         "oneOf": [
@@ -11877,6 +11920,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12120,6 +12169,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12283,6 +12338,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12447,6 +12508,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12538,6 +12605,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -12970,6 +13043,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -13171,6 +13250,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -13411,6 +13496,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -13800,6 +13891,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14218,6 +14315,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14659,7 +14762,8 @@
                         "minimum": 0
                     },
                     "active": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "readOnly": true
                     },
                     "has_password": {
                         "type": "boolean",
@@ -14695,6 +14799,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14710,6 +14820,7 @@
                 },
                 "required": [
                     "actions",
+                    "active",
                     "from_address",
                     "has_password",
                     "host",
@@ -14799,9 +14910,6 @@
                         "maximum": 2147483647,
                         "minimum": 0
                     },
-                    "active": {
-                        "type": "boolean"
-                    },
                     "password": {
                         "type": "string",
                         "writeOnly": true,
@@ -14880,6 +14988,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15171,6 +15285,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15361,6 +15481,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15529,6 +15655,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15737,6 +15869,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -17009,9 +17147,6 @@
                     "kind": {
                         "$ref": "#/components/schemas/ChannelKindEnum"
                     },
-                    "active": {
-                        "type": "boolean"
-                    },
                     "url": {
                         "oneOf": [
                             {
@@ -17255,9 +17390,6 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": 0
-                    },
-                    "active": {
-                        "type": "boolean"
                     },
                     "password": {
                         "type": "string",
@@ -17810,6 +17942,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -17980,6 +18118,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18067,6 +18211,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18233,6 +18383,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18373,6 +18529,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18532,6 +18694,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18765,6 +18933,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -18850,6 +19024,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19247,6 +19427,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19397,6 +19583,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19593,6 +19785,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19742,6 +19940,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -19863,6 +20067,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -20092,6 +20302,12 @@
                                         },
                                         "reason": {
                                             "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
                                         }
                                     },
                                     "required": [

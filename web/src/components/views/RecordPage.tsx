@@ -42,6 +42,12 @@ const OperationDialog = lazy(() => import("./OperationDialogs"));
 const ModuleDialog = lazy(() => import("./ModuleDialog"));
 const HistoryDialog = lazy(() => import("./HistoryDialog"));
 
+/** The confirmed verbs that offer Undo, each with the verb that takes it back. */
+const REVERSE: Record<string, string> = {
+  deactivate: "reactivate",
+  archive: "unarchive",
+};
+
 /** The form's button for a verb, wherever the XML put it. */
 function buttonFor(node: ViewNode, verb: string): ViewNode | undefined {
   if (node.type === "button" && node.action === verb) return node;
@@ -226,8 +232,12 @@ export function RecordPage({
     try {
       await handler(data, services, config.endpoint);
       notify(
-        verb === "reactivate"
-          ? `${text(data.display_name)} was reactivated.`
+        verb === "reactivate" || verb === "unarchive"
+          ? actionWords(
+              verb,
+              "",
+              recordName(data, metadata.form.title ?? "name"),
+            ).toast
           : verb === "retry"
             ? "Started a new run."
             : verb === "send_test"
@@ -257,7 +267,7 @@ export function RecordPage({
     });
   }
   /** A confirmed destructive verb: send it, refresh, and name the record in a toast. Only a
-   * verb with a reverse action (deactivate) offers Undo. */
+   * verb with a reverse action (REVERSE) offers Undo. */
   async function confirmed(verb: string, name: string, label: string) {
     if (!data) return;
     const csrf = services.startData.csrf_token;
@@ -283,18 +293,15 @@ export function RecordPage({
         },
       });
     }
-    if (verb === "deactivate")
+    const reverse = REVERSE[verb];
+    if (reverse)
       notifyUndo(message, {
         undo: () =>
           void (async () => {
             try {
-              await actions.get("reactivate")?.(
-                data,
-                services,
-                config.endpoint,
-              );
+              await actions.get(reverse)?.(data, services, config.endpoint);
               lastStatus.current = "";
-              notify(`${name} was reactivated.`);
+              notify(actionWords(reverse, "", name).toast);
               await refresh();
             } catch (error) {
               reportError(error);

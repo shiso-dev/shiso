@@ -102,7 +102,14 @@
        "key": "deactivate",
        "kind": "menu",
        "label": "Deactivate",
-       "visible": null
+       "visible": [
+        "!",
+        [
+         "is_active",
+         "=",
+         false
+        ]
+       ]
       },
       {
        "_type": "Button",
@@ -114,7 +121,14 @@
        "key": "reactivate",
        "kind": "secondary",
        "label": "Reactivate",
-       "visible": null
+       "visible": [
+        "!",
+        [
+         "is_active",
+         "=",
+         true
+        ]
+       ]
       },
       {
        "_type": "Button",

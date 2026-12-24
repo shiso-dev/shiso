@@ -10,7 +10,6 @@
         <field name="security" string="Security"/>
         <field name="from_address" string="From address" weight="2"/>
         <field name="sequence" string="Order" ordering="sequence" widget="number"/>
-        <field name="active" string="Active"/>
       </list>
     </field>
   </record>
@@ -26,9 +25,11 @@
           <button name="remove_password" string="Remove password" class="btn-menu" destructive="1"
                   invisible="[('has_password', '=', False)]"
                   confirm="Mail to a server that needs a password fails until you enter one again."/>
-          <button name="deactivate" string="Turn off" class="btn-menu" destructive="1"
-                  confirm="Mail stops going through this server. You can turn it on again later."/>
-          <button name="reactivate" string="Turn on"/>
+          <button name="archive" string="Archive" class="btn-menu" destructive="1"
+                  invisible="[('active', '=', False)]"
+                  confirm="Mail stops going through this server until you unarchive it. If no other server is left, no email is sent."/>
+          <button name="unarchive" string="Unarchive" class="btn-menu"
+                  invisible="[('active', '=', True)]"/>
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
                   confirm="This permanently deletes the server and its stored password. It cannot be undone."/>
         </header>
@@ -46,8 +47,7 @@
           <field name="from_address" string="From address"/>
         </group>
         <group name="use" string="Use">
-          <field name="sequence" string="Order" help="Mail goes through the first active server in this order, lowest first."/>
-          <field name="active" string="Active"/>
+          <field name="sequence" string="Order" help="Mail goes through the first server in this order that is not archived, lowest first."/>
         </group>
       </form>
     </field>
@@ -65,8 +65,7 @@
         <filter name="none" string="None" domain="[('security', '=', 'none')]"/>
         <filter name="starttls" string="STARTTLS" domain="[('security', '=', 'starttls')]"/>
         <filter name="ssl" string="SSL" domain="[('security', '=', 'ssl')]"/>
-        <filter name="active" string="Active" domain="[('active', '=', True)]"/>
-        <filter name="inactive" string="Inactive" domain="[('active', '=', False)]"/>
+        <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
       </search>
     </field>
   </record>

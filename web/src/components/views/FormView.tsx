@@ -42,8 +42,11 @@ function present(
   if (form && node.input)
     return !node.visible || evaluateDomain(node.visible, now);
   // New shows the record's form empty: read-only fields keep their place and their label
-  if (creating && node.field)
+  if (creating && node.field) {
+    // a section that lists what a saved record has is not on New
+    if (node.block && record[node.field] == null) return false;
     return !node.visible || evaluateDomain(node.visible, now);
+  }
   if (node.display_field && record[node.display_field] == null) return false;
   if (node.visible && !evaluateDomain(node.visible, now)) return false;
   if (node.field)
@@ -75,14 +78,11 @@ function GroupFields({
   node,
   record,
   form,
-  kind,
   creating = false,
 }: {
   node: ViewNode;
   record: RecordData;
   form?: RecordForm;
-  /** The record's kind, for the line a section shows while the record is not saved yet. */
-  kind: string;
   creating?: boolean;
 }) {
   const children =
@@ -91,12 +91,6 @@ function GroupFields({
   const value = (child: ViewNode) =>
     form && child.input ? (
       <FieldInput node={child} form={form} record={record} />
-    ) : creating && child.block && record[child.field ?? ""] == null ? (
-      // a section that needs a saved record keeps its frame and says so
-      <>
-        {node.type === "tab" && <h2>{child.label}</h2>}
-        <p className={styles.muted}>Save the {kind} to give access.</p>
-      </>
     ) : (
       <FieldValue
         node={child}
@@ -157,6 +151,11 @@ function GroupFields({
     </>
   );
 }
+/** A button the role may never use is not drawn; one the state forbids is, with its reason. */
+function offered(record: RecordData, node: ViewNode) {
+  const state = record.actions?.[node.action ?? ""];
+  return Boolean(node.open_action) || Boolean(state && !state.hidden);
+}
 /** Buttons shown in the record's gear menu: destructive or rarely used verbs. */
 function inMenu(node: ViewNode) {
   return node.kind === "menu";
@@ -205,8 +204,7 @@ export function FormView({
         !creating &&
         child.type === "button" &&
         !inMenu(child) &&
-        // Edit gives way to the Save and Discard icons while the form is editable.
-        !(form && child.action === "edit") &&
+        offered(record, child) &&
         present(child, record),
     ) ?? [];
   const headerStatus =
@@ -266,7 +264,14 @@ export function FormView({
   const buttons = headerActions.length > 0 && (
     <div className={styles.actions}>
       {headerActions.map((child) => (
-        <ActionButton key={child.key} node={child} record={record} run={run} />
+        <ActionButton
+          key={child.key}
+          node={child}
+          record={record}
+          run={run}
+          // Edit gives way to Save and Discard but keeps its place, so nothing slides
+          held={Boolean(form) && child.action === "edit"}
+        />
       ))}
     </div>
   );
@@ -277,8 +282,19 @@ export function FormView({
   const selected = new URLSearchParams(location.hash.replace(/^#/, "")).get(
     "tab",
   );
+  // By role and declaration, never by state: the row keeps its height between records and on Edit.
+  const bare = !header?.children?.some(
+    (child) =>
+      child.type === "statusbar" ||
+      (child.type === "button" &&
+        !inMenu(child) &&
+        (creating || offered(record, child))),
+  );
   return (
-    <article className={Chatter ? styles.withChatter : undefined}>
+    <article
+      data-bare-form={bare || undefined}
+      className={Chatter ? styles.withChatter : undefined}
+    >
       {menuActions.length > 0 && (
         <RecordActions nodes={menuActions} record={record} run={run} />
       )}
@@ -407,7 +423,6 @@ export function FormView({
                               node={group}
                               record={record}
                               form={form}
-                              kind={node.label.toLowerCase()}
                               creating={creating}
                             />
                           </div>
@@ -424,7 +439,6 @@ export function FormView({
               node={tabs[0]}
               record={record}
               form={form}
-              kind={node.label.toLowerCase()}
               creating={creating}
             />
           </section>
@@ -467,7 +481,6 @@ export function FormView({
                     node={tab}
                     record={record}
                     form={form}
-                    kind={node.label.toLowerCase()}
                     creating={creating}
                   />
                 </TabPanel>

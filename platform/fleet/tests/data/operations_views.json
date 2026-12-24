@@ -182,18 +182,6 @@
      "children": [
       {
        "_type": "Button",
-       "action": "delete",
-       "confirm": "This permanently deletes the operation. It cannot be undone.",
-       "destructive": true,
-       "dialog": "",
-       "key": "delete",
-       "kind": "menu",
-       "label": "Delete",
-       "permission": "",
-       "visible": null
-      },
-      {
-       "_type": "Button",
        "action": "approve",
        "confirm": "",
        "destructive": false,

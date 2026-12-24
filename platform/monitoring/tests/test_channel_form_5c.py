@@ -49,11 +49,9 @@ def hook(**extra: Any) -> dict[str, Any]:
 
 def test_the_forms_carry_the_models_defaults(api):
     channel = form_of(api, "monitoring.Channel")
-    assert channel["active"]["input"]["default"] is True
     assert channel["timeout"]["input"]["default"] == 10
     server = form_of(api, "mail_server.MailServer")
-    assert [server[k]["input"]["default"] for k in ("active", "port", "timeout", "sequence")] == [
-        True,
+    assert [server[k]["input"]["default"] for k in ("port", "timeout", "sequence")] == [
         587,
         10,
         10,
@@ -131,7 +129,7 @@ def test_a_header_is_given_once(api):
 def test_a_header_action_that_cannot_run_says_why(api):
     channel_id = api.post(CHANNELS, hook(), format="json").json()["id"]
     record = api.get(f"{CHANNELS}{channel_id}").json()
-    assert record["actions"]["reactivate"] == {"allowed": False, "reason": "Already on."}
+    assert record["actions"]["unarchive"] == {"allowed": False, "reason": "Not archived."}
 
 
 def test_the_alert_setup_is_in_settings_and_incidents_keeps_what_people_read(api):

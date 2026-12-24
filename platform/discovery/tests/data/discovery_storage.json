@@ -2477,18 +2477,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -2651,18 +2655,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -2811,18 +2819,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -3131,18 +3143,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -3350,18 +3366,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -3524,18 +3544,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -3699,18 +3723,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -3873,18 +3901,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -4033,18 +4065,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -4353,18 +4389,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -4695,18 +4735,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -4869,18 +4913,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -5029,18 +5077,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -5349,18 +5401,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -5568,18 +5624,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -5742,18 +5802,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -5917,18 +5981,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -6091,18 +6159,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -6251,18 +6323,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -6571,18 +6647,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Only an administrator can change host-level resources."
       }
      },
@@ -6933,18 +7013,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7107,18 +7191,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7267,18 +7355,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7430,18 +7522,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7590,18 +7686,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7809,18 +7909,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -7983,18 +8087,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8158,18 +8266,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8332,18 +8444,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8492,18 +8608,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8655,18 +8775,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8815,18 +8939,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },
@@ -8990,18 +9118,22 @@
      "actions": {
       "adopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "edit": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "reject": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       },
       "unadopt": {
        "allowed": false,
+       "hidden": true,
        "reason": "Your role does not allow adopting databases."
       }
      },

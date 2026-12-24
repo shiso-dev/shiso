@@ -151,8 +151,12 @@ function ShellFrame() {
           list: showsList(current),
         }
       : undefined;
+  // A Settings page keeps its bar below the tabs; a record under a tab is any other record.
   const inSettings = Boolean(
-    current && tabs.some((tab) => tab.key === current.key) && !child,
+    current &&
+    tabs.some((tab) => tab.key === current.key) &&
+    !child &&
+    location.pathname === current.route,
   );
   const heading = listing?.title ?? null;
   // Which app's menus the header shows. The home page is in none.

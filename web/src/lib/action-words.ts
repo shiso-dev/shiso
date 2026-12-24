@@ -3,7 +3,14 @@
  * other action is a real question and a real sentence, built from the button's own label:
  * "Remove next secret?" and "Next secret removed.", with the record's name in the dialog's text. */
 
-const BUILT_IN = new Set(["deactivate", "reactivate", "delete", "revoke"]);
+const BUILT_IN = new Set([
+  "deactivate",
+  "reactivate",
+  "archive",
+  "unarchive",
+  "delete",
+  "revoke",
+]);
 const IRREGULAR: Record<string, string> = {
   reset: "reset",
   set: "set",

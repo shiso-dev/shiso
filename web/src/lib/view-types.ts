@@ -1,6 +1,9 @@
 export interface RecordData {
   id: string | number;
-  actions?: Record<string, { allowed: boolean; reason?: string }>;
+  actions?: Record<
+    string,
+    { allowed: boolean; reason?: string; hidden?: boolean }
+  >;
   [field: string]: unknown;
 }
 /** A value as the server says it is shown: its word, colour and icon. */

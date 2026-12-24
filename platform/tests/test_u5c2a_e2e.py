@@ -193,15 +193,8 @@ def test_operation_record_control_row_for_a_consultant(page, live_server, ui_wor
     page.locator("main a[href^='/operations/']").first.click()
     page.wait_for_url("**/operations/*")
     settled(page)
-    approve = page.get_by_role("button", name="Approve", exact=True)
-    expect(approve).to_have_attribute("aria-disabled", "true")
-    tooltip = page.get_by_role("tooltip")
-    expect(tooltip).to_be_hidden()
-    approve.hover()
-    expect(tooltip).to_be_visible()
-    expect(tooltip).to_contain_text("Your role does not allow approving")
-    page.mouse.move(0, 0)
-    expect(tooltip).to_be_hidden()
+    # a role that may never approve is not shown the button
+    expect(page.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="New", exact=True)).to_have_count(0)
     capture(page, "panel-operation-record", width)
 

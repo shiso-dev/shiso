@@ -72,6 +72,7 @@ vi.mock("../../lib/view-data", () => ({
           deactivate: { allowed: true },
           delete: { allowed: true },
           revoke: { allowed: true },
+          archive: { allowed: true },
         },
       }
     ),
@@ -109,6 +110,7 @@ const metadata = {
           button("deactivate", "Deactivate"),
           button("delete", "Delete"),
           button("revoke", "Revoke"),
+          button("archive", "Archive"),
         ],
       },
     ],
@@ -145,4 +147,18 @@ it("Undo refetches the record and toasts the reactivation", async () => {
   expect(getNotifications().items.map((item) => item.message)).toContain(
     "Ada Lovelace was reactivated.",
   );
+});
+it("Undo after Archive calls unarchive", async () => {
+  await userEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  await userEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Archive",
+    }),
+  );
+  await waitFor(() => expect(getNotifications().items).toHaveLength(1));
+  await waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+  post.mockClear();
+  getNotifications().items[0].undo!.run();
+  await waitFor(() => expect(fetched).toHaveBeenCalledTimes(3));
+  expect(JSON.stringify(post.mock.calls)).toContain("unarchive");
 });

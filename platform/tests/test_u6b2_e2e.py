@@ -108,15 +108,9 @@ def test_reject_revise_and_a_second_approver_approves(page, live_server, ui_worl
         "Rejected",
         REASON,
     )
-    # status rules a button out: it is absent; a role refusal keeps it, disabled, with its reason
-    for gone in ("Approve", "Reject", "Retry", "Close as failed"):
+    # the state or the role rules a button out: it is absent
+    for gone in ("Approve", "Reject", "Retry", "Close as failed", "Revise"):
         expect(page.get_by_role("button", name=gone, exact=True)).to_have_count(0)
-    revise_button = page.get_by_role("button", name="Revise", exact=True)
-    expect(revise_button).to_have_attribute("aria-disabled", "true")
-    revise_button.hover()
-    expect(page.get_by_role("tooltip")).to_contain_text(
-        "Only the person who requested this operation"
-    )
     # one message per action
     expect(page.get_by_text("Operation rejected.")).to_have_count(1)
     page.wait_for_timeout(1500)
@@ -271,18 +265,12 @@ def test_buttons_a_role_may_not_use_are_refused_with_a_reason_and_forged_request
         services.transition(stuck_op, state)
     sign_in(page, live_server, user)
     open_operation(page, live_server, waiting)
-    reject = page.get_by_role("button", name="Reject", exact=True)
-    expect(reject).to_have_attribute("aria-disabled", "true")
-    reject.hover()
-    assert page.get_by_role("tooltip").inner_text().strip()
+    expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Retry", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Close as failed", exact=True)).to_have_count(0)
     open_operation(page, live_server, stuck_op)
     expect(page.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
-    fail = page.get_by_role("button", name="Close as failed", exact=True)
-    expect(fail).to_have_attribute("aria-disabled", "true")
-    fail.hover()
-    assert page.get_by_role("tooltip").inner_text().strip()
+    expect(page.get_by_role("button", name="Close as failed", exact=True)).to_have_count(0)
     open_operation(page, live_server, waiting)
     token = json.loads(page.locator("#start-data").text_content())["csrf_token"]
     headers = {"X-CSRFToken": token, "Content-Type": "application/json"}

@@ -87,7 +87,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
           From {where.get(text(first[0].grant)) ?? text(first[0].role)}
         </p>
       )}
-      {refused && (
+      {refused && !state.hidden && (
         <p className={styles.muted}>
           {text(state.reason) || "These permissions cannot be changed."}
         </p>

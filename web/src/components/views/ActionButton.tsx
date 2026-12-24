@@ -40,7 +40,12 @@ actions.add("scan", async (record, services) => {
     );
 });
 
-for (const verb of ["deactivate", "reactivate"] as const)
+for (const verb of [
+  "deactivate",
+  "reactivate",
+  "archive",
+  "unarchive",
+] as const)
   actions.add(verb, async (record, services, endpoint) => {
     // The record's own model endpoint: people and clients both declare these verbs.
     if (!endpoint) throw new Error(`${verb} needs the model endpoint`);
@@ -50,7 +55,11 @@ for (const verb of ["deactivate", "reactivate"] as const)
         "{id}",
         "{action}",
       ) as "/api/v1/models/accounts.user/{id}/actions/{action}",
-      { params: { path: { id: Number(record.id), action: verb } } },
+      {
+        params: {
+          path: { id: Number(record.id), action: verb as "deactivate" },
+        },
+      },
     );
     if (!response.ok)
       throw refused(
@@ -106,19 +115,25 @@ export function ActionButton({
   node,
   record,
   run,
+  held = false,
 }: {
   node: ViewNode;
   record: RecordData;
   run: (verb: string) => void;
+  /** Keeps its place, unseen and out of reach. */
+  held?: boolean;
 }) {
   const reasonId = useId();
   const state = node.open_action
     ? { allowed: true }
     : record.actions?.[node.action ?? ""];
-  if (!state) return null;
+  if (!state || state.hidden) return null;
   const allowed = state.allowed;
   return (
-    <div className={styles.action}>
+    <div
+      className={styles.action}
+      style={held ? { visibility: "hidden" } : undefined}
+    >
       <button
         type="button"
         className={styles.button}

@@ -266,7 +266,9 @@ a.appName {
   margin-block-end: var(--space-4);
   min-inline-size: 0;
 }
-.controlPanel[data-single-row] {
+.controlPanel[data-single-row],
+/* A form with no button and no step tracker has no second row (decision 0119). */
+.content:has([data-bare-form]) .controlPanel {
   min-block-size: var(--control-height);
 }
 .panelTop,
