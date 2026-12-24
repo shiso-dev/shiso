@@ -1,6 +1,7 @@
 """The chatter on the models of `base` (decision 0163); `base` cannot name `mail`, as in Odoo,
 where `mail` inherits `res.users` and `res.partner`. `fleet` and `monitoring` do the same for
-theirs. Never track a secret, a hash, a token or a long text (`thread.validate_tracked`)."""
+theirs. Never track a secret, a hash, a token or a long text (`thread.validate_tracked`), and track
+only what the model's API sends (`thread.check_tracked`)."""
 
 from collections.abc import Sequence
 from typing import Any

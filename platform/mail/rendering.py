@@ -12,6 +12,7 @@ from base.view_engine.declarations import Field, walk
 from base.view_engine.registry import declarations
 from mail import access
 from mail.models import TrackingValue
+from mail.thread import is_sent, sent_by
 
 HIDDEN = "a record you cannot see"
 DELETED = "deleted"
@@ -25,7 +26,9 @@ class Renderer:
         form = declarations()[api.model].form
         self.labels = {n.field: n.label for n in walk(form) if isinstance(n, Field) and n.label}
         serializer = api.detail_serializer(context={"request": request})
-        self.hidden = set(serializer.fields) - set(serializer.visible_fields())
+        visible = serializer.visible_fields()
+        self.sent = sent_by(serializer, visible)
+        self.hidden = set(serializer.fields) - visible
         self.names = self.linked_names(list(values), request.user)
 
     def field(self, name: str) -> Any | None:
@@ -80,7 +83,7 @@ class Renderer:
     def changes(self, values: Iterable[TrackingValue]) -> list[dict[str, str]]:
         shown = []
         for value in values:
-            if value.field in self.hidden:
+            if value.field in self.hidden or not is_sent(value.field, self.sent):
                 continue
             field = self.field(value.field)
             named = str(field.verbose_name) if field is not None else value.field.replace("_", " ")

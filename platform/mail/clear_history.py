@@ -3,13 +3,16 @@
 Followers stay. One audit event names who, when, which record and the counts, never the content."""
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import replace
+from itertools import batched
 from typing import Any
 
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from base import retention
 from base.accounts import action_reasons as reasons
 from base.accounts.authority import AuthorityContext
 from base.audit import services as audit
@@ -48,6 +51,13 @@ def check(ctx: AuthorityContext, record: Any) -> str | None:
     return None if covered(held, record) else REFUSED
 
 
+def delete_messages(ids: Iterable[int]) -> None:
+    """Delete these messages a batch at a time, so that the rows of a long history are not all
+    collected at once. No commit in between: the caller holds the transaction."""
+    for batch in batched(ids, retention.BATCH_SIZE):
+        Message.objects.filter(pk__in=batch).delete()
+
+
 def run(request: Request, record: Any, data: dict[str, Any]) -> Response:
     # The ids are locked and only they are deleted: a post that arrives meanwhile stays.
     entries = dict(
@@ -64,7 +74,7 @@ def run(request: Request, record: Any, data: dict[str, Any]) -> Response:
         "changes": kinds[Message.Kind.TRACKING],
         "attachments": Attachment.objects.filter(message__in=entries).count(),
     }
-    Message.objects.filter(pk__in=entries).delete()
+    delete_messages(entries)
     audit.record(request.user, "mail.history_cleared", record, detail=detail)  # type: ignore[arg-type]
     return Response({"count": len(entries)})
 

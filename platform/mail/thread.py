@@ -13,9 +13,11 @@ show a wrong old value (no row lock is taken).
 
 import logging
 import sys
+from collections.abc import Container
 from typing import Any, ClassVar
 
 from django.apps import apps
+from django.core import checks
 from django.core.exceptions import ImproperlyConfigured
 from django.db import ProgrammingError, connection, models, transaction
 from django.db.models.functions import Cast
@@ -111,6 +113,53 @@ def validate_tracked(label: str, names: tuple[str, ...]) -> None:
                 raise ImproperlyConfigured(f"{label}: the field {name!r} cannot be tracked (vault)")
 
 
+def sent_by(serializer: Any, visible: Container[str] | None = None) -> set[str]:
+    """The names a serializer sends (only its `visible` fields, if given): each field's source, up
+    to its first dot; the field's own name where the source is the whole record."""
+    return {
+        name if field.source == "*" else field.source.split(".")[0]
+        for name, field in serializer.fields.items()
+        if not field.write_only and (visible is None or name in visible)
+    }
+
+
+def is_sent(name: str, sent: set[str]) -> bool:
+    """Whether a tracked field is among them, perhaps as `<name>_id` or `<name>_name`."""
+    return bool(sent & {name, f"{name}_id", f"{name}_name"})
+
+
+@checks.register()
+def check_tracked(app_configs: Any = None, **kwargs: Any) -> list[checks.Error]:
+    """The chatter shows every tracked value, so each tracked field is one the record's own API
+    sends. A field some people may not see is left out by the serializer's `visible_fields` or
+    `get_fields` (not in `to_representation`): the chatter then leaves it out too."""
+    from base.view_engine.registry import VIEWSETS, declarations
+
+    try:
+        declarations()  # imports the modules that declare the APIs
+    except ValueError:
+        return []  # `check_views` reports it
+    errors = []
+    views = {label.lower(): view for label, view in VIEWSETS.items()}
+    for model in apps.get_models():
+        # A proxy's history is filed under, and shown as, its real model's.
+        view = views.get(model._meta.label_lower)
+        if model._meta.proxy or view is None or not hasattr(model, "tracked_fields"):
+            continue
+        sent = sent_by(view.api.detail_serializer())
+        errors += [
+            checks.Error(
+                f"The tracked field '{name}' of {model._meta.label} is not sent by its API: "
+                "add it to the detail serializer or take it out of tracked_fields.",
+                obj=model._meta.label,
+                id="mail.E001",
+            )
+            for name in model.tracked_fields
+            if not is_sent(name, sent)
+        ]
+    return errors
+
+
 def _json(value: Any) -> Any:
     return value if value is None or isinstance(value, (bool, int, str)) else str(value)
 
@@ -139,18 +188,22 @@ def _clean(value: Any) -> Any:
 
 def purge(label: str, ids: Any) -> None:
     """Delete the chatter of the records `ids` of model `label`, followers included."""
-    keys = [str(pk) for pk in ids]
-    Message.objects.filter(model=label, record_id__in=keys).delete()
-    Follower.objects.filter(model=label, record_id__in=keys).delete()
+    _purge(label, [str(pk) for pk in ids])
+
+
+def _purge(label: str, keys: Any) -> None:
+    """All or nothing, also for a caller whose own transaction is on another connection."""
+    with transaction.atomic():
+        messages = Message.objects.filter(model=label, record_id__in=keys)
+        clear_history.delete_messages(messages.values_list("pk", flat=True))
+        Follower.objects.filter(model=label, record_id__in=keys).delete()
 
 
 def purge_queryset(queryset: Any) -> None:
     """Delete the chatter of every row of `queryset`, before the rows themselves go, without
     loading them."""
     keys = queryset.order_by().annotate(_key=Cast("pk", models.CharField())).values("_key")
-    label = _label(queryset.model)
-    Message.objects.filter(model=label, record_id__in=keys).delete()
-    Follower.objects.filter(model=label, record_id__in=keys).delete()
+    _purge(_label(queryset.model), keys)
 
 
 def _deleting(sender: Any, instance: Any, origin: Any = None, **kwargs: Any) -> None:
