@@ -71,6 +71,8 @@ def test_a_level_on_a_setting_that_protects_shiso_is_refused():
         "base.system_audit_retention_days", "fleet.operation_retention_days",
         # SHISO's own server
         "base.search_rate_per_minute", "base.export_row_limit",
+        # the backups on a shared storage
+        "base.unchangeable_unseen_days",
     }  # fmt: skip
     for key in PROTECTS_SHISO:
         for level in ("client", "project", "environment", "server"):

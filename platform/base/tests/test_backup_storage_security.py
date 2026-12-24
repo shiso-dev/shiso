@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 from base.audit.models import AuditEvent, ServerError
 from base.tests.authority_helpers import grant, make_user, world  # noqa: F401
@@ -122,7 +123,9 @@ def test_an_environment_is_never_given_another_clients_destination(world: Any, b
     assert ids(destinations_for(env_a)) == {a}
     assert ids(destinations_for(env_b)) == {b}
     assert ids(usable_by(None)) == set()  # what a value for everybody may name
-    Destination.objects.filter(pk=shared).update(protection="unchangeable")
+    Destination.objects.filter(pk=shared).update(
+        protection="unchangeable", protection_seen_at=timezone.now()
+    )
     assert ids(destinations_for(env_a)) == {a, shared}
     assert ids(usable_by(None)) == {shared}
     Destination.objects.filter(pk__in=[a, shared]).update(active=False)

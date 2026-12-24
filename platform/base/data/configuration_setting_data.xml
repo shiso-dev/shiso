@@ -95,6 +95,17 @@
       <field name="ceiling">31536000</field>
       <field name="sensitive" eval="True"/>
     </record>
+    <record id="configuration_setting_unchangeable_unseen_days" model="configuration.Setting">
+      <field name="key">base.unchangeable_unseen_days</field>
+      <field name="label">Days "Unchangeable" lasts without a successful look</field>
+      <field name="help">SHISO looks every day whether backup storage marked "Unchangeable" still locks its files. After this many days without a successful look the mark is removed, and a shared destination takes no new backups until it is tested again.</field>
+      <field name="type">int</field>
+      <field name="default">7</field>
+      <field name="minimum">2</field>
+      <field name="maximum">30</field>
+      <field name="ceiling">3650</field>
+      <field name="sensitive" eval="True"/>
+    </record>
     <record id="configuration_setting_invite_link_hours" model="configuration.Setting">
       <field name="key">base.invite_link_hours</field>
       <field name="label">Invitation links expire after (hours)</field>

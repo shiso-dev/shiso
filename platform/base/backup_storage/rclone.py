@@ -7,13 +7,14 @@ import shutil
 import subprocess
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from base.backup_storage.connection import Place, StorageError
 
 PROGRAM = "rclone"
 REMOTE = "store"
 NOT_FOUND = (3, 4)  # rclone's exit codes for a folder and for a file
+REMOVE_SECONDS = 10  # its own, so that a test file does not stay because the time is over
 TRUST = ("SSL_CERT_FILE", "SSL_CERT_DIR")  # where this SHISO keeps its certificate authorities
 
 NOT_INSTALLED = "rclone, the program that reaches backup storage, is not installed on this SHISO."
@@ -90,7 +91,8 @@ class Storage:
 
     def remove(self, name: str) -> None:
         """Also when it is gone already: `kinds.Kind.prove` may have deleted its only version."""
-        self._run("deletefile", f"{REMOTE}:{self.path(name)}", may_miss=True)
+        own = replace(self, end=time.monotonic() + REMOVE_SECONDS)
+        own._run("deletefile", f"{REMOTE}:{self.path(name)}", may_miss=True)
 
     def keeps_versions(self) -> bool:
         bucket = self.remote.root.partition("/")[0]
@@ -106,7 +108,7 @@ class Storage:
         argv = [
             program, *words, "--config=", f"--http-proxy=http://127.0.0.1:{self.port}",
             "--retries=1", "--low-level-retries=2", "--contimeout=10s", "--timeout=15s",
-            "--log-level=ERROR",
+            "--log-level=ERROR", "--no-gzip-encoding",  # what is counted is what is held
         ]  # fmt: skip
         env = _environment(self.remote)
         try:

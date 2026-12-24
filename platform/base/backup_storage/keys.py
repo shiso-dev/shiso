@@ -55,10 +55,16 @@ def recovery_key(wanted: str) -> str:
 
 
 def write_fingerprints() -> None:
-    """Note which keys there are and their order. For a job with the role `backup`."""
+    """Note which keys there are and their order. For a job with the role `backup`. A key that
+    kept backups need is not taken out of the list."""
     known = [fingerprint("recovery", key) for key in settings.SHISO_RECOVERY_KEYS]
     if not known:
         raise NoRecoveryKey("This process holds no recovery key.")
+    if gone := sorted(still_needed() - set(known)):
+        raise NoRecoveryKey(
+            "Kept backups were made with a recovery key that is no longer in SHISO_RECOVERY_KEY: "
+            f"{', '.join(gone)}. Put it back behind the newest one."
+        )
     with transaction.atomic():
         RecoveryKey.objects.exclude(fingerprint__in=known).update(position=None)
         for position, one in enumerate(known):

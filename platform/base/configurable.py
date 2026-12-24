@@ -11,8 +11,9 @@ from django.apps import apps
 CLIENT, PROJECT, ENVIRONMENT, SERVER = "client", "project", "environment", "server"
 # The one order in which own values count, the nearest first; the global value is last.
 LEVELS = (ENVIRONMENT, SERVER, PROJECT, CLIENT)
-# These protect SHISO itself (sign-in, approval, the record of who did what, its own server), so
-# they have one value for everybody: a level on one of them is refused when it is declared.
+# These protect SHISO itself (sign-in, approval, the record of who did what, its own server, the
+# backups on a shared storage), so they have one value for everybody: a level on one of them is
+# refused when it is declared.
 PROTECTS_SHISO = frozenset({
     "base.session_idle_minutes", "base.session_max_hours", "base.mfa_trust_enabled",
     "base.mfa_trust_days", "base.mfa_required_roles", "base.password_min_length",
@@ -21,6 +22,7 @@ PROTECTS_SHISO = frozenset({
     "base.api_token_default_days", "base.api_token_max_days", "fleet.enrollment_link_minutes",
     "fleet.approval_valid_hours", "base.audit_retention_days", "base.system_audit_retention_days",
     "fleet.operation_retention_days", "base.search_rate_per_minute", "base.export_row_limit",
+    "base.unchangeable_unseen_days",
 })  # fmt: skip
 
 

@@ -9,20 +9,25 @@ import re
 import socket
 import socketserver
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from urllib.parse import urlsplit
 
 from base.addresses import UnknownName, addresses_of, is_own_machine, is_public
-from base.deadline import Tether
+from base.deadline import Tether, run_within
 
 CONNECT_SECONDS = 10
 HEAD_LIMIT = 8 * 1024  # bytes of a CONNECT request
+# What one forwarder takes from a storage; a test of a destination moves a few kilobytes.
+BYTES_FROM_STORAGE = 16 * 1024 * 1024
 HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?", re.ASCII)
 
 OTHER_FORM = "Use https:// and the name of the storage server, without a path or a login."
 OWN_MACHINE = "This address leads to SHISO's own machine or network link."
 PRIVATE = "This address leads into a private network, which has to be allowed first."
+NOT_FOUND_IN_TIME = "The name of the storage server was not found in time."
 
 
 class StorageError(Exception):
@@ -82,9 +87,11 @@ def _head(link: socket.socket) -> bytes:
     return head
 
 
-def _pass_on(source: socket.socket, target: socket.socket) -> None:
+def _pass_on(
+    source: socket.socket, target: socket.socket, take: Callable[[int], bool] = lambda _: True
+) -> None:
     with contextlib.suppress(OSError):
-        while data := source.recv(64 * 1024):
+        while (data := source.recv(64 * 1024)) and take(len(data)):
             target.sendall(data)
     with contextlib.suppress(OSError):
         target.shutdown(socket.SHUT_WR)
@@ -98,6 +105,16 @@ class _Forwarder(socketserver.ThreadingTCPServer):
         super().__init__(("127.0.0.1", 0), _Link)
         self.wanted = f"CONNECT {place.host}:{place.port} HTTP/1.".encode()
         self.address, self.port, self.tether = address, place.port, tether
+        self.room, self.counting = BYTES_FROM_STORAGE, threading.Lock()
+
+    def take(self, size: int) -> bool:
+        """Count what the storage sends, over all connections; too much cuts them all."""
+        with self.counting:
+            self.room -= size
+            if self.room >= 0:
+                return True
+        self.tether.cut()
+        return False
 
     def handle_error(self, request: object, client_address: object) -> None:
         pass  # whoever asked sees a closed connection and says so
@@ -116,7 +133,9 @@ class _Link(socketserver.BaseRequestHandler):
             link.settimeout(None)  # the tether ends both, after the whole time at the latest
             far.settimeout(None)
             link.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
-            back = threading.Thread(target=_pass_on, args=(far, link), daemon=True)
+            back = threading.Thread(
+                target=_pass_on, args=(far, link, self.server.take), daemon=True
+            )
             back.start()
             _pass_on(link, far)
             back.join()
@@ -124,10 +143,16 @@ class _Link(socketserver.BaseRequestHandler):
 
 @contextlib.contextmanager
 def forwarder(place: Place, *, allow_private: bool, seconds: float) -> Iterator[int]:
-    """The port on this machine that leads to `place`, for at most `seconds`."""
+    """The port on this machine that leads to `place`, for at most `seconds` with the lookup."""
+    end_at = time.monotonic() + seconds
+    try:
+        lookup = partial(checked_address, place, allow_private=allow_private)
+        address = run_within(seconds, Tether(), lookup)
+    except TimeoutError:
+        raise StorageError(NOT_FOUND_IN_TIME) from None
     tether = Tether()
-    server = _Forwarder(place, checked_address(place, allow_private=allow_private), tether)
-    end = threading.Timer(seconds, tether.cut)
+    server = _Forwarder(place, address, tether)
+    end = threading.Timer(max(0.0, end_at - time.monotonic()), tether.cut)
     end.daemon = True
     end.start()
     threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()

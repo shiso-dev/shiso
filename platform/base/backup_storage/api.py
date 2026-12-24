@@ -58,7 +58,10 @@ def _state_run(active: bool) -> Any:
 
 
 def _run_test(request: Request, destination: Destination, data: dict[str, Any]) -> dict[str, Any]:
-    found = services.test(destination.pk, request.user)
+    try:
+        found = services.test(destination.pk, request.user)
+    except services.Busy as busy:
+        raise Conflict(str(busy)) from None
     if found is None:
         raise Conflict(CHANGED)
     return {"id": destination.pk, "ok": found.ok, "result": found.text}
@@ -205,7 +208,9 @@ DESTINATION_API = ModelAPI(
     grouped=False,
     retired=(RetiredRule("active", value=False, list_only=True),),
     actions=(
-        # Not atomic: it asks another machine first and writes afterwards.
+        # Not atomic: it asks another machine first and writes afterwards. With an
+        # `Idempotency-Key` the whole call runs in a transaction all the same, so only one test
+        # runs at a time (`services.test`).
         ModelAction(key="test", check=_test_check, run=_run_test, atomic=False),
         ModelAction(
             key="archive",

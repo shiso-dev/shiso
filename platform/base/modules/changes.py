@@ -28,6 +28,8 @@ from django.utils.module_loading import import_string
 
 from base import http
 from base.accounts import permission_files
+from base.configurable import PROTECTS_SHISO
+from base.configuration import declarations
 from base.inheritance import Extends
 from base.modules import files
 from base.modules.names import (
@@ -48,6 +50,8 @@ from base.view_engine import access, data_files, xml_views
 # Apps whose models decide who someone is and what they may do; extending one of them is a
 # security change.
 SECURITY_MODEL_APPS = ("accounts",)
+# Single models of that kind: whoever changes how a setting is read can weaken any of them.
+SECURITY_MODELS = ("configuration.setting",)
 
 # Controllers whose routes decide who may sign in; extending one is a security change, and so is
 # an address of one's own among theirs: it is asked before allauth's pages.
@@ -318,7 +322,7 @@ def _models_in(source: Source, own: set[str], code: Code, unclear: list[str]) ->
         for label in sorted(label for label in labels if label):
             # Whoever changes people or roles is shown, whatever the class builds on and holds.
             app = label.split(".")[0]
-            security = app in SECURITY_MODEL_APPS
+            security = app in SECURITY_MODEL_APPS or label.lower() in SECURITY_MODELS
             if not (security or extends):
                 continue
             fields, changed = _members(cls, everything=security)
@@ -769,6 +773,15 @@ def _people(module: Any) -> Iterator[Change]:
             yield Change("records", model, text, security=True)
 
 
+def _protecting_settings(module: Any, known: Sequence[Any]) -> Iterator[Change]:
+    """A data record that writes anew a setting of another module that protects SHISO."""
+    theirs = declarations.declared(known)
+    for key in declarations.declared([module]):
+        if key in PROTECTS_SHISO and key in theirs:
+            text = f"changes the security setting {theirs[key].label}"
+            yield Change("records", key, text, security=True)
+
+
 def _permissions(module: Any, known: Sequence[Any]) -> Iterator[Change]:
     """The permissions this module declares: the catalogue with it, less the one without."""
     by_name = {m.name: m for m in known}
@@ -856,6 +869,7 @@ def module_changes(module: Any) -> list[Change]:
         *_while_running(module, sources, code),
         *_access(module),
         *_people(module),
+        *_protecting_settings(module, known),
         *_permissions(module, known),
     ]
     return [*found, *_browser(module)]

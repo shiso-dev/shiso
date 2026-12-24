@@ -137,7 +137,7 @@ def _ask(
         text = found.read(BODY_LIMIT).decode(errors="replace")
     except TimeoutError:
         raise StorageError(TOOK_TOO_LONG) from None
-    except (OSError, HTTPException):
+    except (OSError, HTTPException, ValueError, OverflowError):  # the last two: a bad chunk size
         storage.left()  # cut at the end of the whole time: say that
         raise StorageError(UNREACHABLE) from None
     finally:

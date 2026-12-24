@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from django.db.models import ProtectedError
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from base.audit.models import AuditEvent
@@ -70,7 +71,9 @@ def test_a_shared_one_comes_back_only_with_its_proof(boss: Any) -> None:
     pk = made(boss)
     for proven, serves in ((False, set()), (True, {pk})):
         if proven:
-            Destination.objects.filter(pk=pk).update(protection="unchangeable")
+            Destination.objects.filter(pk=pk).update(
+                protection="unchangeable", protection_seen_at=timezone.now()
+            )
         assert act(boss, pk, "archive").status_code == 200
         assert not usable_by(None).exists()
         assert act(boss, pk, "unarchive").status_code == 200

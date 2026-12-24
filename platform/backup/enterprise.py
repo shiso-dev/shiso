@@ -1,6 +1,7 @@
 """Until when the Odoo Enterprise of a database is valid, and databases with the same Odoo ID: what
 the last backup of each database found in it. Odoo writes both itself; SHISO only reads them."""
 
+import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
@@ -13,7 +14,8 @@ from rest_framework.request import Request
 from backup.api import BackupViewSet
 from backup.models import Backup
 from base.accounts.list_permissions import list_view
-from base.configuration.values import settings_value
+from base.configuration import declarations
+from base.configuration.values import UnreadableValue, settings_value
 from base.shell_parts import attention_item
 from base.tenancy.models import Environment
 from discovery.capabilities import effective_value
@@ -21,6 +23,7 @@ from discovery.models import Relation, Resource
 from discovery.observation import rescan_stale_after
 from discovery.workspace import environment_title
 
+logger = logging.getLogger(__name__)
 NOTICE = "backup.enterprise_notice_days"
 NO_CHECK_FOR = timedelta(days=21)  # Odoo's own check runs once a week
 ANOTHER = "another database"  # all that is said of one that this person may not see
@@ -60,7 +63,12 @@ def _known(rows: QuerySet[Backup]) -> list[Known]:
 
 
 def _notice(environment: Environment) -> timedelta:
-    return timedelta(days=int(settings_value(NOTICE, environment)))
+    try:
+        days = settings_value(NOTICE, environment)
+    except UnreadableValue as error:  # one client's bad value must not take Attention from all
+        logger.warning("%s; its default applies", error)
+        days = declarations.installed()[NOTICE].start()
+    return timedelta(days=int(days))
 
 
 def _state(until: date, environment: Environment) -> str:
