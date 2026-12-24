@@ -233,7 +233,8 @@ def test_the_data_ends_now_and_exactly_one_day_is_due_for_pruning(seeded) -> Non
     slots = 86400 // rescan.slot_seconds()
     assert abs(prune_rescans(kept, dry_run=True)["operations"] - SERVERS * slots) <= SERVERS
     oldest = rescans().aggregate(at=Min("created_at"))["at"]
-    assert timedelta(days=kept) < now - oldest <= timedelta(days=kept + 1)
+    # the data was laid down a moment before `now`, so its edge is a moment older
+    assert timedelta(days=kept) < now - oldest <= timedelta(days=kept + 1, minutes=5)
 
 
 @pytest.mark.django_db
