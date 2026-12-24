@@ -3,15 +3,18 @@
 Identity keys (decision 0040), all text:
 - systemd runtime `h<host>:systemd:<unit>`, Compose runtime `h<host>:compose:<project>/<service>`
   (never the container ID), an Odoo container outside Compose `h<host>:container:<name>`;
-- PostgreSQL server `pg@<location>:<port>`, database `pg@<location>:<port>/<name>`, where the
-  location is the endpoint as resolved (`h<host>` for localhost, `h<host>/<project>/<service>` for
-  a Compose service, otherwise the host name as written);
+- PostgreSQL server `pg@<place>:<port>`, database `pg@<place>:<port>/<name>`; what a place is
+  stands in `database_server`;
 - filestore `h<host>:fs:<path>`, route `h<host>:<proxy kind>:<server name>`.
 """
 
 import re
 from dataclasses import dataclass, field
+from hashlib import sha256
 from typing import Any
+
+from discovery import database_server
+from discovery.database_server import Containers
 
 LOCAL = frozenset({"", "localhost", "127.0.0.1", "::1", "False"})
 PORT_IN_URL = re.compile(r"^(?:[a-z]+://)?(?P<host>[^/:]+|\[[^\]]+\])(?::(?P<port>\d+))?(?:/|$)")
@@ -22,7 +25,7 @@ CONFIG_FIELDS = frozenset(  # decision 0037: the only config keys that are kept
 # Options that say which database or server an Odoo uses: its configuration file then does not. The
 # agent sends their names, never a value. (`-D` is where the names of the databases are looked up.)
 SHORT_OPTIONS = frozenset({"d", "r", "D"})
-LONG_OPTIONS = ("database", "db_host", "db_port", "db_user", "data-dir", "config")
+LONG_OPTIONS = ("database", "db_host", "db_port", "db_user", "db-filter", "data-dir", "config")
 # the options of Odoo's two ports, the current name first, and what it uses without one
 MAIN_PORT = (("http_port", "xmlrpc_port"), "8069")
 SECOND_PORT = (("gevent_port", "longpolling_port"), "8072")
@@ -32,6 +35,7 @@ REACHED_BY_LOOPBACK = frozenset({"", "0.0.0.0", "127.0.0.1"})
 PROXIES = ("nginx", "caddy", "traefik")
 NAMELESS = re.compile(r"^(?:_|:\d+)?$")  # a site for whatever name no other site has
 FIXED_NAME = re.compile(r"^(?!_$)[\w-][\w.-]*(?::\d+)?$")  # no pattern, no variable, not "any"
+LONGEST_IDENTITY, LONGEST_NAME = 500, 300  # the columns of `Resource` and `PlaceName`
 VOLATILE_UNIT = ("active_state", "sub_state", "load_state", "unit_file_state", "main_pid")
 
 Key = tuple[str, str]  # (kind, identity)
@@ -48,7 +52,13 @@ class Obs:
     status: dict[str, Any] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)  # task types that saw it
     networks: frozenset[str] = frozenset()  # Compose networks; used to resolve names, not stored
-    command_line: bool = False  # it names a database or a server (`_names_database`); not stored
+    # Of an Odoo, not stored: what the agent read beside its configuration file, and whether
+    # something else says which database or server it uses, that nobody can tell from here.
+    database: dict[str, Any] | None = None  # None: an older agent
+    command_line: bool = False
+    container: dict[str, Any] | None = None
+    place_name: str = ""  # of a database: `PlaceName`
+    formerly: tuple[str, ...] = ()  # the identities a scan before may have given it; not stored
     blocks: list[dict[str, Any]] = field(default_factory=list)  # every proxy block of a route's
     # name, not stored: the attributes keep the first one, targets and certificates read them all
     # Of an Odoo, not stored: where this server's loopback reaches it and nothing else, first the
@@ -61,6 +71,12 @@ class Obs:
     ports_known: bool = True
 
 
+def _fitting(text: str) -> str:
+    if len(text) <= LONGEST_IDENTITY:
+        return text
+    return f"{text[:400]} {sha256(text.encode()).hexdigest()}"  # cut, it could be another one's
+
+
 @dataclass
 class Observed:
     resources: dict[Key, Obs] = field(default_factory=dict)
@@ -69,6 +85,8 @@ class Observed:
     probes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def add(self, obs: Obs) -> Obs:
+        obs.identity, obs.place_name = _fitting(obs.identity), _fitting(obs.place_name)
+        obs.name = obs.name[:LONGEST_NAME]
         return self.resources.setdefault((obs.kind, obs.identity), obs)
 
     def relate(self, kind: str, source: Obs, target: Obs, basis: str) -> None:
@@ -117,6 +135,12 @@ def _names_database(command: dict[str, Any] | None) -> bool:
     )
 
 
+def _reads_database(obs: Obs, command: dict[str, Any]) -> None:
+    """An older agent sends only the names of the options."""
+    obs.database = command.get("database")
+    obs.command_line = obs.database is None and _names_database(command)
+
+
 def _unit_runtime(host: int, unit: dict[str, Any], cfgs: dict[str, Any], out: Observed) -> Obs:
     process = unit.get("process") or {}
     obs = Obs(
@@ -134,7 +158,7 @@ def _unit_runtime(host: int, unit: dict[str, Any], cfgs: dict[str, Any], out: Ob
     if cfg is not None:
         obs.attributes.update(_config_attributes(cfg))
         obs.sources.append("discover.odoo_files")
-    obs.command_line = _names_database(process)
+    _reads_database(obs, process)
     names = [str(n) for n in process.get("option_names") or []]
     if (
         cfg is None
@@ -198,7 +222,9 @@ def _container_runtime(host: int, c: dict[str, Any], cfgs: dict[str, Any], out: 
     # the command may start Odoo with another file than the mounted one, which is the one read here
     named = (c.get("command") or {}).get("config_path")
     other_file = bool(named) and named != (c.get("config") or {}).get("path_in_container")
-    obs.command_line = other_file or _names_database(c.get("command"))
+    _reads_database(obs, c.get("command") or {})
+    obs.command_line = obs.command_line or other_file
+    obs.container = c
     obs.ports = {
         str(p["public"]) for p in c.get("ports") or []
         if p.get("public") and p.get("type", "tcp") == "tcp"
@@ -210,21 +236,21 @@ def _container_runtime(host: int, c: dict[str, Any], cfgs: dict[str, Any], out: 
     return kept
 
 
-def _location(host: int, runtime: Obs, pg: dict[tuple[str, str], Obs]) -> tuple[str, str]:
-    """(location, basis) of the PostgreSQL endpoint a runtime's db_host names."""
-    db_host = str(runtime.attributes.get("db_host") or "")
-    if db_host in LOCAL:
+def _as_before(host: int, runtime: Obs, word: str, pg: dict[Key2, Obs]) -> tuple[str, str]:
+    """(place, basis) by the names of the Compose services alone: what an older agent allows to
+    say of a container, and what the records from before were called by."""
+    if word in LOCAL:
         return f"h{host}", "local"
     project = runtime.attributes.get("project")
-    if (project, db_host) in pg:
-        return f"h{host}/{project}/{db_host}", "compose_service"
-    named = [o for k, o in pg.items() if k[1] == db_host]
+    if (project, word) in pg:
+        return f"h{host}/{project}/{word}", "compose_service"
+    named = [o for k, o in pg.items() if k[1] == word]
     reachable = [o for o in named if o.networks & runtime.networks]
     if len(reachable) == 1:  # the name resolves only over a network both containers are on
-        return f"h{host}/{reachable[0].attributes['project']}/{db_host}", "shared_network"
+        return f"h{host}/{reachable[0].attributes['project']}/{word}", "shared_network"
     if not runtime.networks and len(named) == 1:  # an agent that did not report networks
-        return f"h{host}/{named[0].attributes['project']}/{db_host}", "unique_service_on_host"
-    return db_host, "literal"
+        return f"h{host}/{named[0].attributes['project']}/{word}", "unique_service_on_host"
+    return word, "literal"
 
 
 def _mixed(containers: list[dict[str, Any]]) -> set[Key2]:
@@ -464,25 +490,59 @@ def _ports_of(runtime: Obs) -> set[str]:
     return ports
 
 
-def _databases(host: int, rt: Obs, cfg: dict[str, Any], pg: dict[Key2, Obs], out: Observed) -> None:
+def _server(where: str, basis: str, c: dict[str, Any] | None) -> Obs:
+    if c is None:
+        return Obs("postgres_server", f"pg@{where}", where, basis, {"endpoint": where}, {},
+                   ["discover.odoo_files"])  # fmt: skip
+    port = where.rpartition(":")[2]
+    attributes = {"image": c.get("image"), "project": c.get("project", ""),
+                  "service": c.get("service", ""), "port": port}  # fmt: skip
+    status = {"state": c.get("state"), "container": c.get("name")}
+    server = Obs("postgres_server", f"pg@{where}", where, "compose", attributes, status,
+                 ["discover.compose"])  # fmt: skip
+    server.networks = frozenset(c.get("networks") or [])
+    return server
+
+
+def _databases(
+    host: int, rt: Obs, cfg: dict[str, Any], pg: dict[Key2, Obs], containers: Containers,
+    out: Observed,
+) -> None:  # fmt: skip
     """The PostgreSQL server a runtime uses, the databases it may serve and their filestores."""
-    loc, basis = _location(host, rt, pg)
-    port = str(rt.attributes.get("db_port") or "5432")
-    where = f"{loc}:{port}"
-    server = out.add(
-        Obs("postgres_server", f"pg@{where}", where, basis, {"endpoint": where}, {},
-            ["discover.odoo_files"])
-    )  # fmt: skip
+    fields_ = cfg.get("fields") or {}
+    known = not rt.command_line and not cfg.get("unclear")
+    said = database_server.said(rt.database or {}, fields_, known=known)
+    service = rt.identity.partition(":")[2]
+    written = str(fields_.get("db_host") or "")
+    before = _as_before(host, rt, written, pg)
+    place, basis, container = database_server.locate(containers, service, rt.container, said.host)
+    older = rt.database is None and "endpoints" not in (rt.container or {})
+    if rt.container is not None and older and before[1] not in ("local", "literal"):
+        place, basis = before  # the Compose service of this name
+    where = f"{place}:{said.port}"
+    old = [before[0], database_server.locate(Containers(host), service, rt.container, written)[0]]
+    if basis == "container" and database_server.address_of(said.host):
+        old = []  # a container's address may have been another one's before
+    port = str(fields_.get("db_port") or "5432")
+    formerly = [f"pg@{o}:{port}" for o in dict.fromkeys(old) if f"{o}:{port}" != where]
+    server = _server(where, basis, container)
+    server = out.add(server)
+    server.formerly = server.formerly or tuple(formerly)
     # what the file says is kept as found, but nobody can tell whether it is what the service uses
-    out.relate("uses_server", rt, server, "command_line" if rt.command_line else basis)
+    link = basis if said.known else "command_line"
+    out.relate("uses_server", rt, server, link + (database_server.MORE if said.more else ""))
     stores = {f["database"]: f["path"] for f in _items(cfg, "filestores")}
-    for cand in _items(cfg, "database_candidates"):
-        name = cand["name"]
-        db = out.add(
-            Obs("database", f"pg@{where}/{name}", name, "",
-                {"verified": False, "label": "unverified", "sources": cand.get("sources", []),
-                 "endpoint": where}, {}, ["discover.odoo_files"])
-        )  # fmt: skip
+    found = {c["name"]: c.get("sources", []) for c in _items(cfg, "database_candidates")}
+    called = database_server.place_name(place, basis, service)
+    names = said.names or []
+    served = {n: s for n, s in found.items() if n in names or s != ["db_name"]}
+    for name, sources in (dict.fromkeys(names, ["options"]) | served).items():
+        db = Obs("database", f"pg@{where}/{name}", name, "",
+                 {"verified": False, "label": "unverified", "sources": sources,
+                  "endpoint": where}, {}, ["discover.odoo_files"])  # fmt: skip
+        db.place_name = f"{called}:{said.port}/{name}" if called else ""
+        db = out.add(db)
+        db.formerly = db.formerly or tuple(f"{o}/{name}" for o in formerly)
         out.relate("serves", rt, db, "database_candidates")
         out.relate("on_server", db, server, basis)
         if name in stores:
@@ -492,6 +552,24 @@ def _databases(host: int, rt: Obs, cfg: dict[str, Any], pg: dict[Key2, Obs], out
                     {}, ["discover.odoo_files"])
             )  # fmt: skip
             out.relate("stored_in", db, fs, "filestore_name")
+
+
+def _containers(
+    containers: Containers, cfgs: dict[str, Any], out: Observed
+) -> tuple[list[Obs], dict[Key2, Obs]]:
+    """The Odoo containers, and the PostgreSQL ones of an older agent by project and service."""
+    runtimes, pg = [], dict[Key2, Obs]()
+    mixed = _mixed(containers.items)
+    for c in containers.items:
+        if c.get("odoo"):
+            runtimes.append(rt := _container_runtime(containers.host, c, cfgs, out))
+            if (c.get("project", ""), c.get("service", "")) in mixed:
+                rt.status["mixed"] = True
+        elif c.get("postgres") or "postgres" in str(c.get("image", "")):
+            server = out.add(_server(f"{containers.place(c)}:5432", "compose", c))
+            if "endpoints" not in c:  # an older agent
+                pg[(c.get("project", ""), c.get("service", ""))] = server
+    return runtimes, pg
 
 
 def observe(host: int, outputs: dict[str, dict[str, Any]]) -> Observed:
@@ -508,30 +586,18 @@ def observe(host: int, outputs: dict[str, dict[str, Any]]) -> Observed:
         for u in _items(outputs.get("discover.systemd", {}), "units")
         if u.get("status") == "ok"
     ]
-    pg: dict[Key2, Obs] = {}
-    containers = _items(outputs.get("discover.compose", {}), "containers")
-    mixed = _mixed(containers)
-    for c in containers:
-        if c.get("odoo"):
-            runtimes.append(rt := _container_runtime(host, c, cfgs, out))
-            if (c.get("project", ""), c.get("service", "")) in mixed:
-                rt.status["mixed"] = True
-        elif "postgres" in str(c.get("image", "")):
-            project, service = c.get("project", ""), c.get("service", "")
-            where = f"h{host}/{project}/{service}:5432"
-            server = Obs("postgres_server", f"pg@{where}", where, "compose",
-                         {"image": c.get("image"), "project": project, "service": service,
-                          "port": "5432"}, {"state": c.get("state")},
-                         ["discover.compose"])  # fmt: skip
-            server.networks = frozenset(c.get("networks") or [])
-            pg[(project, service)] = out.add(server)
+    compose = outputs.get("discover.compose", {})
+    whole = not (compose.get("containers") or {}).get("truncated")
+    containers = Containers(host, _items(compose, "containers"), whole)
+    odoos, pg = _containers(containers, cfgs, out)
+    runtimes += odoos
     for rt in runtimes:
         path = rt.attributes.get("config_path") or (rt.attributes.get("config") or {}).get(
             "path_on_host"
         )
         cfg = cfgs.get(path or "")
         if cfg is not None and cfg.get("status") == "ok":
-            _databases(host, rt, cfg, pg, out)
+            _databases(host, rt, cfg, pg, containers, out)
     edge = outputs.get("discover.edge", {})
     _routes(host, edge, out)
     if _is_old(outputs, out.probes):

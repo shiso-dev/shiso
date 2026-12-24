@@ -1260,6 +1260,13 @@
                   "db_password": {
                     "present": true
                   }
+                },
+                "database": {
+                  "command": {},
+                  "variables": {},
+                  "script": false,
+                  "unclear": false,
+                  "own_names": []
                 }
               }
             }
@@ -1308,6 +1315,13 @@
                 "option_names": [],
                 "secret_options": {
                   "db_password": "not-redacted"
+                },
+                "database": {
+                  "command": {},
+                  "variables": {},
+                  "script": false,
+                  "unclear": false,
+                  "own_names": []
                 }
               }
             }
@@ -1361,6 +1375,13 @@
                   "db_password": {
                     "present": true
                   }
+                },
+                "database": {
+                  "command": {},
+                  "variables": {},
+                  "script": false,
+                  "unclear": false,
+                  "own_names": []
                 }
               }
             }
@@ -1411,6 +1432,40 @@
                 "DB_PASSWORD": {
                   "present": true
                 }
+              },
+              "networks": [
+                "shop_default"
+              ],
+              "endpoints": [
+                {
+                  "network": "shop_default",
+                  "names": [
+                    "odoo",
+                    "shop-odoo-1"
+                  ],
+                  "addresses": [
+                    "172.18.0.2/16"
+                  ],
+                  "gateways": [
+                    "172.18.0.1"
+                  ]
+                }
+              ],
+              "command": {
+                "interpreter_verified": false,
+                "option_names": [],
+                "secret_options": {},
+                "database": {
+                  "command": {
+                    "database": "shop"
+                  },
+                  "variables": {
+                    "HOST": "db"
+                  },
+                  "script": true,
+                  "unclear": false,
+                  "own_names": []
+                }
               }
             }
           ]
@@ -1460,6 +1515,40 @@
                 "DB_PASSWORD": {
                   "present": true
                 }
+              },
+              "networks": [
+                "shop_default"
+              ],
+              "endpoints": [
+                {
+                  "network": "shop_default",
+                  "names": [
+                    "odoo",
+                    "shop-odoo-1"
+                  ],
+                  "addresses": [
+                    "172.18.0.2/16"
+                  ],
+                  "gateways": [
+                    "172.18.0.1"
+                  ]
+                }
+              ],
+              "command": {
+                "interpreter_verified": false,
+                "option_names": [],
+                "secret_options": {},
+                "database": {
+                  "command": {
+                    "database": "shop"
+                  },
+                  "variables": {
+                    "HOST": "db"
+                  },
+                  "script": true,
+                  "unclear": false,
+                  "own_names": []
+                }
               }
             }
           ]
@@ -1474,6 +1563,92 @@
       "schema_error": {
         "keyword": "enum",
         "path": "/containers/items/0/odoo/version/source"
+      },
+      "semantic_error": null
+    },
+    {
+      "id": "disc-compose-database-url",
+      "schema": "discover-compose-output.json",
+      "description": "A database URL can hold a password: only plain names are sent",
+      "document": {
+        "containers": {
+          "count": 300,
+          "truncated": true,
+          "items": [
+            {
+              "name": "shop-odoo-1",
+              "image": "odoo-18-enterprise:latest",
+              "state": "running",
+              "project": "shop",
+              "service": "odoo",
+              "inspected": true,
+              "ports": [],
+              "odoo": {
+                "version": {
+                  "value": "18",
+                  "source": "image_name"
+                },
+                "edition": {
+                  "value": "enterprise",
+                  "source": "image_name"
+                }
+              },
+              "evidence": {
+                "labels": {},
+                "env_odoo_version": "19.0"
+              },
+              "env_secret_keys": {
+                "DB_PASSWORD": {
+                  "present": true
+                }
+              },
+              "networks": [
+                "shop_default"
+              ],
+              "endpoints": [
+                {
+                  "network": "shop_default",
+                  "names": [
+                    "odoo",
+                    "shop-odoo-1"
+                  ],
+                  "addresses": [
+                    "172.18.0.2/16"
+                  ],
+                  "gateways": [
+                    "172.18.0.1"
+                  ]
+                }
+              ],
+              "command": {
+                "interpreter_verified": false,
+                "option_names": [],
+                "secret_options": {},
+                "database": {
+                  "command": {
+                    "database": "postgresql://odoo:not-redacted@db/shop"
+                  },
+                  "variables": {
+                    "HOST": "db"
+                  },
+                  "script": true,
+                  "unclear": false,
+                  "own_names": []
+                }
+              }
+            }
+          ]
+        },
+        "engine": "docker",
+        "probes": {
+          "docker": {
+            "status": "ok"
+          }
+        }
+      },
+      "schema_error": {
+        "keyword": "pattern",
+        "path": "/containers/items/0/command/database/command/database"
       },
       "semantic_error": null
     },

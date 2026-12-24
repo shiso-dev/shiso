@@ -15,6 +15,9 @@ const (
 	maxIncludes = 8 // how deep files may include each other
 
 	maxNginxFiles = 4 * maxFiles
+	// all directives with every file and snippet in each place where it is included: files that include
+	// the next one many times would take the agent hours
+	maxDirectives = 100_000
 )
 
 var errNotRead = errors.New("not read")
@@ -33,6 +36,8 @@ type nginxTree struct {
 	files     map[string][]nginxDirective
 	open      []string            // the files being read, to stop at one that includes itself
 	upstreams map[string][]string // a name in small letters -> the servers of every block of that name
+	weights   map[string]int      // the directives of each file, with what it includes
+	placed    int                 // the directives of all includes so far
 	errorPage bool                // an error_page for all sites: `return 404` may then lead anywhere
 }
 
@@ -47,8 +52,18 @@ func (t *nginxTree) add(file string, data []byte) nginxFile {
 	t.open = append(t.open, file)
 	t.expand(file, ds)
 	t.open = t.open[:len(t.open)-1]
-	t.files[file] = ds
+	t.files[file], t.weights[file] = ds, t.weight(ds)
 	return nginxFile{file, ds}
+}
+
+func (t *nginxTree) weight(ds []nginxDirective) (n int) {
+	for _, d := range ds {
+		n += 1 + t.weight(d.block)
+		for _, f := range d.included {
+			n += t.weights[f.name]
+		}
+	}
+	return n
 }
 
 func (t *nginxTree) expand(file string, ds []nginxDirective) {
@@ -96,6 +111,11 @@ func (t *nginxTree) include(pattern string) []nginxFile {
 	}
 	var out []nginxFile
 	for _, f := range files {
+		if t.placed += t.weights[f]; t.placed > maxDirectives {
+			t.unread(f)
+			out = append(out, nginxFile{})
+			continue
+		}
 		if ds, known := t.files[f]; known {
 			out = append(out, nginxFile{f, ds})
 			continue

@@ -579,6 +579,8 @@ def discovery_cases() -> list:
             "argv0": "/bin/sh", "config_path": "/opt/acme19/odoo.conf",
             "interpreter_verified": False,
             "option_names": [], "secret_options": {"db_password": {"present": True}},
+            "database": {"command": {}, "variables": {}, "script": False, "unclear": False,
+                         "own_names": []},
         },
     }  # fmt: skip
     systemd = {
@@ -596,10 +598,21 @@ def discovery_cases() -> list:
         },
         "evidence": {"labels": {}, "env_odoo_version": "19.0"},
         "env_secret_keys": {"DB_PASSWORD": {"present": True}},
+        "networks": ["shop_default"],
+        "endpoints": [{"network": "shop_default", "names": ["odoo", "shop-odoo-1"],
+                       "addresses": ["172.18.0.2/16"], "gateways": ["172.18.0.1"]}],
+        "command": {
+            "interpreter_verified": False, "option_names": [], "secret_options": {},
+            "database": {"command": {"database": "shop"}, "variables": {"HOST": "db"},
+                         "script": True, "unclear": False, "own_names": []},
+        },
     }  # fmt: skip
     compose = {"containers": cap([container], 300), "engine": "docker", "probes": {"docker": probe}}
     guess = json.loads(json.dumps(compose))
     guess["containers"]["items"][0]["odoo"]["version"]["source"] = "label"
+    dsn = json.loads(json.dumps(compose))
+    url = "postgresql://odoo:not-redacted@db/shop"
+    dsn["containers"]["items"][0]["command"]["database"]["command"]["database"] = url
     config = {
         "path": "/opt/shop/odoo.conf", "origins": ["systemd:odoo-shop.service"], "status": "denied",
         "detail": "refused", "missing": ["/opt/shop/*.conf"],
@@ -667,6 +680,11 @@ def discovery_cases() -> list:
             "disc-compose-source-not-the-name", co, guess,
             "A version can come from the image name only",
             err("enum", "/containers/items/0/odoo/version/source"),
+        ),
+        doc_case(
+            "disc-compose-database-url", co, dsn,
+            "A database URL can hold a password: only plain names are sent",
+            err("pattern", "/containers/items/0/command/database/command/database"),
         ),
         doc_case("disc-files-valid-denied", fi, files, "A denied configuration and its pattern"),
         doc_case(

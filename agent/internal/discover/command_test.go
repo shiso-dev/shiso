@@ -52,8 +52,8 @@ func TestAPlainConfigurationPathIsReported(t *testing.T) {
 func TestTheVariablesThatNameADatabaseCountAsTheirOptions(t *testing.T) {
 	h := newHost()
 	h.setContainers([]fakeContainer{
-		{"a1b2c3d4e5f6", "b", "odoo", "odoo:19", []string{"PGHOST=" + secret, "PGPORT=5433", "PGDATABASE=b", "PGPASSWORD=" + secret}, nil, bind("/b.conf"), []string{"odoo"}},
-		{"c1b2c3d4e5f6", "c", "odoo", "odoo:19", nil, nil, bind("/c.conf"), []string{"env", "PGHOST=" + secret, "odoo"}},
+		{"a1b2c3d4e5f6", "b", "odoo", "odoo:19", []string{"PGHOST=odoo:" + secret + "@db", "PGPORT=5433", "PGDATABASE=b", "PGPASSWORD=" + secret}, nil, bind("/b.conf"), []string{"odoo"}},
+		{"c1b2c3d4e5f6", "c", "odoo", "odoo:19", nil, nil, bind("/c.conf"), []string{"env", "PGHOST=odoo:" + secret + "@db", "odoo"}},
 		{"b1b2c3d4e5f6", "a", "odoo", "odoo:19", []string{"HOST=db", "PGUSER=odoo", "NOTPGHOST=x"}, nil, bind("/a.conf"), []string{"odoo"}},
 	})
 	containers := items(t, run(t, Compose, h.env()), "containers")
@@ -70,7 +70,7 @@ func TestTheVariablesThatNameADatabaseCountAsTheirOptions(t *testing.T) {
 
 func TestTheVariablesOfAUnitAreReadFromItsFile(t *testing.T) {
 	for name, c := range map[string]struct{ file, want string }{
-		"plain":        {"Environment=PGHOST=" + secret, "[db_host]"},
+		"plain":        {"Environment=PGHOST=odoo:" + secret + "@db", "[db_host]"},
 		"quoted":       {`Environment="LANG=C" "PGPORT=5433"`, "[db_port]"},
 		"next line":    {"Environment=LANG=C \\\n  PGDATABASE=b", "[database]"},
 		"env":          {"ExecStart=/usr/bin/env PGSERVICE=b /opt/odoo-bin -c /etc/odoo.conf", "[db_host]"},

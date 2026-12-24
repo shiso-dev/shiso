@@ -135,6 +135,9 @@ func passTargets(targets []string) []any {
 	for i, t := range targets {
 		t = userInfoRe.ReplaceAllString(t, "${1}[redacted]@")
 		host := len(schemeRe.FindString(t)) // RedactText would take the port of a host named "auth" for a value
+		if q := strings.IndexByte(t, '?'); q >= 0 && q+1 < len(t) {
+			t = t[:q] + "?[redacted]" // a secret there can have any name
+		}
 		if path := strings.IndexAny(t[host:], "/?"); path >= 0 {
 			t = t[:host+path] + RedactText(t[host+path:])
 		}
@@ -171,6 +174,9 @@ func collect(ds []nginxDirective, name string, all bool) []string {
 	}
 	return out
 }
+
+// caddyDefault is a variable of a Caddyfile with the value it has when nobody sets it.
+var caddyDefault = regexp.MustCompile(`\{\$([^:{}\s]+):[^{}\n]*\}`)
 
 type caddySite struct{ addresses, upstreams []string }
 

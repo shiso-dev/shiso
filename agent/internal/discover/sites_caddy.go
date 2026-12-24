@@ -103,6 +103,7 @@ func caddyFields(line string) (f []string, ok bool) {
 type caddyConfig struct {
 	pr       probes
 	snippets map[string][]nginxDirective
+	placed   *int // the directives of all snippets so far
 }
 
 func (c caddyConfig) unread(what string) { c.pr.skip("caddy", what) }
@@ -110,7 +111,7 @@ func (c caddyConfig) unread(what string) { c.pr.skip("caddy", what) }
 // caddySites returns what each site block of parseCaddy does. When the two read the file differently,
 // nothing is certain.
 func caddySites(data []byte, pr probes) []M {
-	c := caddyConfig{pr, map[string][]nginxDirective{}}
+	c := caddyConfig{pr, map[string][]nginxDirective{}, new(int)}
 	top, whole := caddyTree(data)
 	if !whole {
 		c.unread("a part of " + caddyFile)
@@ -171,6 +172,10 @@ func caddySites(data []byte, pr probes) []M {
 func (c caddyConfig) expand(ds []nginxDirective, depth int) (out []nginxDirective, whole bool) {
 	whole = true
 	for _, d := range ds {
+		if *c.placed++; *c.placed > maxDirectives {
+			c.unread("a part of " + caddyFile)
+			return out, false
+		}
 		if d.name != "import" {
 			in, ok := c.expand(d.block, depth)
 			d.block, whole = in, whole && ok

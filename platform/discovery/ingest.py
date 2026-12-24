@@ -10,6 +10,7 @@ started, and its attributes are compared again when it next runs. Only a contain
 somewhere else than the adopted one is told apart also when it does not run.
 """
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -19,13 +20,14 @@ from django.utils import timezone
 
 from discovery import visitors
 from discovery.derive import K, derive
-from discovery.models import DriftProposal, Relation, Resource, Scan
+from discovery.models import DriftProposal, PlaceName, Relation, Resource, Scan
 from discovery.models.resource import UNCONFIRMED
 from discovery.observation import clock_ahead, last_good_scan, saw_everything
 from discovery.observe import PROXIES, Key, Obs, Observed, observe
 from fleet.agents.models import AgentTaskResult
 
 R = Resource.State
+UNSTORABLE = re.compile("[\x00\ud800-\udfff]")  # PostgreSQL takes no text with one of these
 PLACE = ("config", "config_path", "folder")  # where the service of these names was found
 STATE_KEYS = ("state", "active_state", "sub_state", "main_pid")
 PRIMARY_PROBES = {  # the probe whose silence means "not there", by resource flavor
@@ -43,6 +45,16 @@ def _stopped(status: dict[str, Any]) -> bool:
     if "active_state" in status:
         return status["active_state"] != "active" and not status.get("main_pid")
     return status.get("state") in ("created", "exited", "dead")
+
+
+def clean(value: Any) -> Any:
+    """What an agent sent, as PostgreSQL can store it: a client writes some of these texts. The
+    replaced character stays visible, so that no name becomes another one's."""
+    if isinstance(value, str):
+        return UNSTORABLE.sub("\ufffd", value)
+    if isinstance(value, dict):
+        return {clean(k): clean(v) for k, v in value.items()}
+    return [clean(v) for v in value] if isinstance(value, list) else value
 
 
 def changes_between(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -270,16 +282,30 @@ def _carry(scan: Scan, runtime: Resource, previous: int) -> None:
 
 
 def _relate(scan: Scan, rows: dict[Key, Resource], observed: Observed) -> None:
+    """A database that a service has left can come back with another client's data: its link waits
+    until an administrator assigns it again."""
+    serving = set()
     for (kind, src, tgt), basis in observed.relations.items():
         seen: dict[str, Any] = {"basis": basis, "last_scan": scan}
         found = seen
         if kind == K.SERVES:  # who confirmed the link counts, not how this scan saw it
             seen = {"last_scan": scan}
+            serving.add(rows[src].pk)
             if rows[tgt].environment_id is not None:
                 found = {"basis": UNCONFIRMED, "last_scan": scan}
         Relation.objects.update_or_create(
             kind=kind, source=rows[src], target=rows[tgt], defaults=seen, create_defaults=found
         )
+    left = Relation.objects.filter(kind=K.SERVES, source__in=serving).exclude(last_scan=scan)
+    left.update(basis=UNCONFIRMED)
+
+
+def _name_places(rows: dict[Key, Resource], observed: Observed) -> None:
+    """In one order for every scan: two of them that write the same new names wait, never both."""
+    named = [(o.place_name, rows[k]) for k, o in observed.resources.items() if o.place_name]
+    for text, row in sorted(named, key=lambda n: n[0]):
+        row.place_name, _ = PlaceName.objects.get_or_create(text=text)
+        row.save(update_fields=["place_name"])
 
 
 def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
@@ -290,7 +316,28 @@ def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
         Q(identity__in=[i for _, i in observed.resources]) | Q(host=scan.host) | Q(pk__in=linked)
     )
     found = {(r.kind, r.identity): r for r in rows.order_by("pk")}
+    _rename(found, observed)
     return {key: r for key, r in found.items() if key in observed.resources}
+
+
+def _rename(found: dict[Key, Resource], observed: Observed) -> None:
+    """A PostgreSQL server or database that this scan calls by a better identity stays the same
+    record, with its environment and the doubts about it. Only when this very service, as it is
+    now, had the former one, and no other service ever did: else it is offered again."""
+    link_of = {Resource.Kind.DATABASE: K.SERVES, Resource.Kind.POSTGRES_SERVER: K.USES_SERVER}
+    for key, obs in observed.resources.items():
+        former = next((f for i in obs.formerly if (f := found.get((obs.kind, i)))), None)
+        if key in found or former is None or (obs.kind, former.identity) in observed.resources:
+            continue
+        link = link_of[Resource.Kind(obs.kind)]
+        users = Resource.objects.filter(relations_out__kind=link, relations_out__target=former)
+        ever = {(r.kind, r.identity) for r in users}
+        now = {s for kind, s, target in observed.relations if kind == link and target == key}
+        if len(ever) == 1 and ever == now:
+            del found[(obs.kind, former.identity)]
+            former.identity, former.name = obs.identity, obs.name
+            former.attributes = obs.attributes
+            found[key] = former
 
 
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
@@ -316,6 +363,7 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
     rows = {
         k: _upsert(scan, o, existing.get(k), now, controlled) for k, o in observed.resources.items()
     }
+    _name_places(rows, observed)
     _relate(scan, rows, observed)
     for key, previous in stopped.items():
         _carry(scan, rows[key], previous)
@@ -336,7 +384,7 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
 
 @transaction.atomic
 def ingest(scan: Scan, outputs: dict[str, dict[str, Any]]) -> Scan:
-    observed = observe(scan.host_id, outputs)
+    observed = observe(scan.host_id, clean(outputs))
     scan.summary = store(scan, observed)
     scan.probes, scan.jobs = observed.probes, observed.jobs
     scan.state, scan.finished_at = Scan.State.SUCCEEDED, timezone.now()

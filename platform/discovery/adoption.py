@@ -222,13 +222,26 @@ def _change_detail(
     return detail
 
 
+def _leave(links: QuerySet[Relation]) -> None:
+    """The services no longer have these databases. That they had them stays known."""
+    for link in links:
+        Relation.objects.update_or_create(
+            kind=Relation.Kind.SERVED, source_id=link.source_id, target_id=link.target_id,
+            defaults={"basis": "former", "last_scan_id": link.last_scan_id},
+        )  # fmt: skip
+        link.delete()
+
+
 def _confirm_services(ctx: AuthorityContext, database: Resource, before: int | None) -> None:
     """Whose are the services that use this database? An administrator who assigns it says that:
     the ones the last scans found on it are its environment's. One that is gone no longer counts
-    once another uses it, and does not move along to another environment. A client's own people
+    once another uses it, and does not move along to another environment; that it was there stays
+    known, for its name can come back as another client's. A client's own people
     cannot say it: the service on it may be another client's, so what they take from "nobody's"
-    or move to another environment waits for an administrator."""
+    or move to another environment waits for an administrator. What a service wrote before that
+    moment can be another client's, unless this is the first time that anybody gets it."""
     serving = Relation.objects.filter(kind=Relation.Kind.SERVES, target=database)
+    bases = dict(serving.values_list("pk", "basis"))
     if ctx.is_administrator or before != database.environment_id:
         serving.update(basis=UNCONFIRMED)
     if not ctx.is_administrator:
@@ -236,10 +249,22 @@ def _confirm_services(ctx: AuthorityContext, database: Resource, before: int | N
     now = serving.filter(last_scan=F("source__last_scan"))
     lost = Resource.objects.filter(LOST, kind=Resource.Kind.RUNTIME)
     if now.exclude(source__in=lost).exists():
-        serving.filter(source__in=lost).delete()
+        _leave(serving.filter(source__in=lost))
     elif before != database.environment_id:
         now = now.exclude(source__in=lost)
-    now.update(basis="administrator")
+    for link in now.select_related("source"):
+        links = link.source.relations_out
+        serves = links.filter(kind=Relation.Kind.SERVES)
+        _leave(serves.exclude(last_scan=link.source.last_scan_id))
+        # a service found before any database of it was: nobody knows whose it was until then
+        known = serves.filter(target__first_scan=link.source.first_scan_id).exists()
+        left = not known or links.filter(kind=Relation.Kind.SERVED).exists()
+        first = bases[link.pk] == "database_candidates" and before is None and not left
+        same = bases[link.pk] == "administrator" and before == database.environment_id
+        if not first and not same:
+            link.since = timezone.now()
+        link.basis = "administrator"
+        link.save(update_fields=["basis", "since"])
 
 
 @transaction.atomic

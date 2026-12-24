@@ -85,7 +85,14 @@ func configEntry(ctx context.Context, env Env, pr probes, r configRef) M {
 		return e
 	}
 	e["status"] = StatusOK
-	fields, addons, secrets := configFields(ParseOptions(data))
+	opts := ParseOptions(data)
+	if unclearOptions(data, opts) {
+		e["unclear"] = true
+	}
+	if strings.Contains(opts["db_name"], "://") { // it can hold a password
+		delete(opts, "db_name")
+	}
+	fields, addons, secrets := configFields(opts)
 	e["fields"], e["fields_source"], e["secret_keys"] = fields, "odoo_conf", secrets
 
 	e["addons"], e["duplicates"] = addonDirs(ctx, env, pr, addons)

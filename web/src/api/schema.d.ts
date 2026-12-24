@@ -4320,13 +4320,14 @@ export interface components {
         };
         /**
          * @description * `serves` - Serves
+         *     * `served` - Served
          *     * `stored_in` - Stored In
          *     * `on_server` - On Server
          *     * `uses_server` - Uses Server
          *     * `routes_to` - Routes To
          * @enum {string}
          */
-        RelationKindEnum: "serves" | "stored_in" | "on_server" | "uses_server" | "routes_to";
+        RelationKindEnum: "serves" | "served" | "stored_in" | "on_server" | "uses_server" | "routes_to";
         Resource: {
             readonly id: number;
             readonly kind: components["schemas"]["ResourceKindEnum"];

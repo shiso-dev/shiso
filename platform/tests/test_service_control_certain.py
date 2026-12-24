@@ -85,9 +85,6 @@ UNCERTAIN = [
     (two_containers, "db", PGVECTOR),  # a database server the scan does not recognise
     (two_containers, "", "postgres:17"),  # no db_host in odoo.conf
     (two_servers, "db", PGVECTOR),
-    (two_servers, "10.0.0.5", "postgres:17"),  # a private address says nothing on another server
-    (two_units, "10.0.0.5", ""),
-    (two_units, "/var/run/postgresql", ""),
 ]
 
 
@@ -101,6 +98,18 @@ def test_an_uncertain_service_is_not_controlled_from_an_environment(
     for verb in VERBS:
         text = refused(ask(people[who], env_target(env), verb), "for certain", "administrator")
         assert "b-odoo" not in text and "b/odoo" not in text
+
+
+@pytest.mark.parametrize(
+    ("place", "db_host"),
+    [(two_servers, "10.0.0.5"), (two_units, "10.0.0.5"), (two_units, "/var/run/postgresql")],
+)
+def test_the_same_word_on_another_server_is_another_database(world, people, place, db_host):
+    """Only the service of its own server is stopped; the other one belongs to nobody yet."""
+    env = world.envs["A1-stg"]
+    place(people, {"a-odoo-1": env}, db_host, "postgres:17")
+    (step,) = planned(ask(people["admin"], env_target(env)))
+    assert next(iter(step.values())).startswith("a-odoo-1")
 
 
 @pytest.mark.parametrize("who", ["dev", "admin"])
@@ -123,12 +132,9 @@ def test_a_service_with_a_database_nobody_assigned_is_not_controlled(world, peop
     server = Scanned(people)
     server.scan([], {"odoo-a": ("localhost", "odoo")}, [unit("odoo-a")])
     server.adopt({"odoo-a.service": env})
-    server.scan([], {"odoo-a": ("localhost", "other")}, [unit("odoo-a")])
+    server.scan([], {"odoo-a": ("localhost", "odoo,other")}, [unit("odoo-a")])
     Resource.objects.filter(kind="database", name="other").update(environment=None)
     runtime = Resource.objects.get(kind="runtime")
-    link = runtime.relations_out.get(target__name="odoo")
-    link.last_scan = runtime.last_scan  # one Odoo that serves both databases
-    link.save()
     runtime.derived["isolation"] = "unknown"
     runtime.save()
     for who in ("dev", "admin"):
@@ -187,7 +193,7 @@ def test_a_service_that_became_uncertain_after_the_plan_is_not_touched(world, pe
     server.scan(client("a"), {"a-odoo-1": ("10.0.0.5", "odoo")})
     server.adopt({"a-odoo-1": env})
     operation = ask(people["dev"], env_target(env)).json()["id"]
-    Scanned(people).scan(client("b"), {"b-odoo-1": ("10.0.0.5", "odoo")})
+    server.scan(client("a"), {"a-odoo-1": ("db.lan", "odoo")})
     assert activities.begin_execution(operation, 0, 1) == ""
     with pytest.raises(ApplicationError, match="changed since the plan"):
         activities.run_action(operation)

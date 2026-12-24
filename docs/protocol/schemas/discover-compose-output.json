@@ -84,6 +84,21 @@
                 "maxItems": 16,
                 "items": { "$ref": "#/$defs/text" }
               },
+              "endpoints": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "required": ["network", "names", "addresses", "gateways"],
+                  "properties": {
+                    "network": { "$ref": "#/$defs/text" },
+                    "names": { "$ref": "#/$defs/strings" },
+                    "addresses": { "$ref": "#/$defs/strings" },
+                    "gateways": { "$ref": "#/$defs/strings" }
+                  }
+                }
+              },
+              "postgres": { "const": true },
               "evidence": {
                 "type": "object",
                 "required": [
@@ -224,6 +239,11 @@
         }
       }
     },
+    "plain": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[^\\s@=]*$"
+    },
     "argv": {
       "type": "object",
       "required": [
@@ -244,6 +264,40 @@
         },
         "secret_options": {
           "$ref": "#/$defs/present_map"
+        },
+        "database": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "variables", "script", "unclear", "own_names"],
+          "properties": {
+            "command": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "db_host": { "$ref": "#/$defs/plain" },
+                "db_port": { "$ref": "#/$defs/plain" },
+                "database": { "$ref": "#/$defs/plain" },
+                "dbfilter": { "$ref": "#/$defs/plain" }
+              }
+            },
+            "variables": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "HOST": { "$ref": "#/$defs/plain" },
+                "PORT": { "$ref": "#/$defs/plain" },
+                "DB_PORT_5432_TCP_ADDR": { "$ref": "#/$defs/plain" },
+                "DB_PORT_5432_TCP_PORT": { "$ref": "#/$defs/plain" },
+                "PGHOST": { "$ref": "#/$defs/plain" },
+                "PGPORT": { "$ref": "#/$defs/plain" },
+                "PGDATABASE": { "$ref": "#/$defs/plain" },
+                "ODOO_DBFILTER": { "$ref": "#/$defs/plain" }
+              }
+            },
+            "script": { "type": "boolean" },
+            "unclear": { "type": "boolean" },
+            "own_names": { "$ref": "#/$defs/strings" }
+          }
         }
       }
     }

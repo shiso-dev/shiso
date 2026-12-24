@@ -2,7 +2,7 @@
 {kind, ref} the agent reads; nothing here comes from the browser except the key."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any
@@ -209,13 +209,35 @@ def proxy_since(host_id: int) -> dict[str, int]:
     }
 
 
-def _behind(host_id: int, source: Source) -> set[int | None]:
+def _behind(host_id: int, source: Source) -> tuple[set[int | None], datetime | None]:
     """The environments of every runtime on this server with this source: a container's name may
-    have moved to another one while the runtime that had it is still adopted."""
+    have moved to another one while the runtime that had it is still adopted. And since when it is
+    theirs, if it was somebody else's before."""
     out: set[int | None] = set()
+    since: list[datetime] = []
     for runtime in _present(host_id, "runtime"):
         if _odoo(runtime.attributes, runtime.status) == source:
             out |= runtime.certain_environments()
+            links = runtime.relations_out.filter(kind="serves", last_scan=runtime.last_scan_id)
+            since += links.exclude(since=None).values_list("since", flat=True)
+    return out, max(since, default=None)
+
+
+def _own_odoo(
+    host_id: int, environment_id: int, sources: list[Source], may_read: MayRead
+) -> list[Source]:
+    """The Odoo logs of an environment that this person may read. Lines from before a service was
+    its own are left out for whoever does not read everybody's."""
+    out, everything = [], may_read({None})
+    ahead = clock_ahead(host_id)
+    present = _ms(timezone.now() + ahead) + CLOCK_SLACK * 1000
+    for source in sources:
+        behind, since = _behind(host_id, source)
+        if behind != {environment_id} and not may_read(behind):
+            continue
+        if since and not everything:
+            source = replace(source, since=_ms(since + ahead), until=present)
+        out.append(source)
     return out
 
 
@@ -231,14 +253,10 @@ def for_subject(host_id: int, environment_id: int | None, may_read: MayRead) -> 
     odoo = [
         source
         for r in runtimes
-        if (source := _odoo(r.attributes, r.status))
-        and not _several(r.status)
-        and (
-            not environment_id
-            or (behind := _behind(host_id, source)) == {environment_id}
-            or may_read(behind)
-        )
+        if (source := _odoo(r.attributes, r.status)) and not _several(r.status)
     ]
+    if environment_id:
+        odoo = _own_odoo(host_id, environment_id, odoo, may_read)
     postgres = not environment_id or may_read(postgresql_users(host_id))
     flavors = {r.flavor for r in _resources(host_id, "route", None)}
     since, present = None, 0

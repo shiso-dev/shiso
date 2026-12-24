@@ -279,6 +279,7 @@ func bind(src string) []map[string]any {
 
 func (h *fakeHost) setContainers(cs []fakeContainer) {
 	h.docker["/version"] = `{"Version":"29.0","Components":[{"Name":"Engine"}]}`
+	h.docker["/info"] = `{"Swarm":{"LocalNodeState":"inactive"}}`
 	var list []map[string]any
 	for _, c := range cs {
 		labels := map[string]string{"com.docker.compose.project": c.project, "com.docker.compose.service": c.service, "com.docker.compose.config-files": "/srv/m03/" + c.project + "/compose.yaml"}

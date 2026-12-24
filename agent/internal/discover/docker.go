@@ -36,7 +36,24 @@ type dockerInspected struct {
 		Entrypoint []string          `json:"Entrypoint"`
 		Labels     map[string]string `json:"Labels"`
 		WorkingDir string            `json:"WorkingDir"`
+		Hostname   string            `json:"Hostname"`
 	} `json:"Config"`
+	HostConfig struct {
+		ExtraHosts []string `json:"ExtraHosts"`
+		Links      []string `json:"Links"`
+	} `json:"HostConfig"`
+	NetworkSettings struct {
+		Networks map[string]struct {
+			Aliases             []string `json:"Aliases"`
+			DNSNames            []string `json:"DNSNames"`
+			IPAddress           string   `json:"IPAddress"`
+			IPPrefixLen         int      `json:"IPPrefixLen"`
+			Gateway             string   `json:"Gateway"`
+			GlobalIPv6Address   string   `json:"GlobalIPv6Address"`
+			GlobalIPv6PrefixLen int      `json:"GlobalIPv6PrefixLen"`
+			IPv6Gateway         string   `json:"IPv6Gateway"`
+		} `json:"Networks"`
+	} `json:"NetworkSettings"`
 	State struct {
 		Status string `json:"Status"`
 	} `json:"State"`

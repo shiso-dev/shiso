@@ -19001,13 +19001,14 @@
             "RelationKindEnum": {
                 "enum": [
                     "serves",
+                    "served",
                     "stored_in",
                     "on_server",
                     "uses_server",
                     "routes_to"
                 ],
                 "type": "string",
-                "description": "* `serves` - Serves\n* `stored_in` - Stored In\n* `on_server` - On Server\n* `uses_server` - Uses Server\n* `routes_to` - Routes To"
+                "description": "* `serves` - Serves\n* `served` - Served\n* `stored_in` - Stored In\n* `on_server` - On Server\n* `uses_server` - Uses Server\n* `routes_to` - Routes To"
             },
             "Resource": {
                 "type": "object",

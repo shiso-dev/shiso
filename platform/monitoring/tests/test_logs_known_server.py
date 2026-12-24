@@ -161,7 +161,10 @@ def test_a_container_whose_database_server_is_not_known_is_for_administrators(
     names = ("container:a-odoo-1", "container:b-odoo-1")
     nobody_but_administrators(world, people, fake, *names)
     a = world.envs["A1-stg"]
-    assert set(names) <= offered(people["admin"], a)
+    # each environment offers its own one: SHISO does not take the two for one database
+    for env, own, other in ((a, *names), (world.envs["B1-stg"], *reversed(names))):
+        assert offered(people["admin"], env) >= {own}
+        assert other not in offered(people["admin"], env)
     assert codes(people["admin"], a, "container:a-odoo-1") == [200, 200, 200]
     on_server = f"/api/v1/monitoring/logs/sources/?subject=host:{server.agent.host_id}"
     assert set(names) <= KEYS(server.admin.get(on_server))
@@ -186,7 +189,7 @@ def test_a_live_view_ends_when_the_database_server_is_no_longer_known(world, peo
     api, read = api_as(people["a"]), {"source": "container:a-odoo-1"}
     first = api.post(*log_read("/logs/", env, **read), format="json")
     assert first.status_code == 200
-    Scanned(people).scan(client("b"), {"b-odoo-1": ("192.168.1.10", "odoo")})  # another network
+    server.scan(client("a"), {"a-odoo-1": ("db.lan", "odoo")})
     asked = len(fake.asked)
     poll = log_read("/logs/", env, cursor=first.json()["cursor"], **read)
     assert api.post(*poll, format="json").status_code == 404
@@ -218,16 +221,17 @@ def test_one_database_record_of_a_service_and_a_container_is_nobodys(world, peop
 
 
 @pytest.mark.parametrize("host", ["192.168.1.10", "172.17.0.1", "/var/run/postgresql", "db"])
-@pytest.mark.parametrize("first", ["a", "b"])
-def test_a_private_address_or_a_name_on_two_servers_is_not_one_place(
-    world, people, fake, host, first
-):
+def test_a_private_address_or_a_name_on_two_servers_is_not_one_place(world, people, fake, host):
+    """Each server has its own record: what one client gets says nothing about the other."""
     envs = {"a": world.envs["A1-stg"], "b": world.envs["B1-stg"]}
     for who in ("a", "b"):
         server = Scanned(people)
         server.scan([], {f"odoo-{who}": (host, "odoo")}, [unit(f"odoo-{who}")])
-        server.adopt({f"odoo-{who}.service": envs[first]})
-    nobody_but_administrators(world, people, fake, "odoo:odoo-a.service", "odoo:odoo-b.service")
+        assert offered(people["a"], envs["a"]) == ({"odoo:odoo-a.service"} if who == "b" else set())
+        server.adopt({f"odoo-{who}.service": envs[who]})
+    for who, other in (("a", "b"), ("b", "a")):
+        assert offered(people[who], envs[who]) == {f"odoo:odoo-{who}.service"}
+        assert codes(people[who], envs[who], f"odoo:odoo-{other}.service") == [404] * 3
 
 
 # ------------------------------------------------------------------------------ what stays

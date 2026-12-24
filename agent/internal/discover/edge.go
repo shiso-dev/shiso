@@ -97,7 +97,7 @@ func readFamily(ctx context.Context, env Env, pr probes, probe, dir string, keep
 }
 
 func nginxRoutes(ctx context.Context, env Env, pr probes, routes *capList) []string {
-	t := &nginxTree{ctx: ctx, env: env, pr: pr, files: map[string][]nginxDirective{}, upstreams: map[string][]string{}}
+	t := &nginxTree{ctx: ctx, env: env, pr: pr, files: map[string][]nginxDirective{}, weights: map[string]int{}, upstreams: map[string][]string{}}
 	var files []nginxFile
 	for _, dir := range []string{"/etc/nginx/sites-enabled", "/etc/nginx/conf.d"} {
 		keep := func(n string) bool { return dir == "/etc/nginx/sites-enabled" || strings.HasSuffix(n, ".conf") }
@@ -133,6 +133,7 @@ func caddyRoutes(ctx context.Context, env Env, pr probes, routes *capList) {
 		pr.skip("caddy", caddyFile)
 		return
 	}
+	data = caddyDefault.ReplaceAll(data, []byte("{$$$1}")) // the usual value may be a secret
 	does := caddySites(data, pr)
 	for i, s := range parseCaddy(data) {
 		r := M{"kind": "caddy", "file": caddyFile, "server_names": anys(s.addresses, 16), "proxy_pass": passTargets(s.upstreams)}

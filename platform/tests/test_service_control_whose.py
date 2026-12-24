@@ -53,7 +53,7 @@ def two_with_options(people: Any, env: Any, kind: str, options: list[str]) -> Sc
 @pytest.mark.parametrize(
     ("kind", "option"),
     [("systemd", o) for o in ("d", "r", "db_user", "db_host", "db_port", "db_h", "D", "data-dir")]
-    + [("compose", "database")],
+    + [("compose", "database"), ("systemd", "db-filter"), ("compose", "db-filter")],
 )
 def test_a_service_whose_command_line_names_its_database_is_uncertain(world, people, kind, option):
     env = world.envs["A1-stg"]
@@ -67,7 +67,7 @@ def test_a_service_whose_command_line_names_its_database_is_uncertain(world, peo
 @pytest.mark.parametrize("kind", ["systemd", "compose"])
 def test_other_options_on_the_command_line_change_nothing(world, people, kind):
     env = world.envs["A1-stg"]
-    options = ["http-port", "workers", "u", "i", "db-filter", "db_maxconn", "logfile", "no-http"]
+    options = ["http-port", "workers", "u", "i", "db_maxconn", "logfile", "no-http"]
     two_with_options(people, env, kind, options)
     assert len(planned(ask(people["dev"], env_target(env)))) == 2  # both serve A's database
 

@@ -9,6 +9,7 @@ recomputed by correlation on every scan.
 
 from discovery.models.candidate import Candidate
 from discovery.models.drift_proposal import DriftProposal
+from discovery.models.place_name import PlaceName
 from discovery.models.relation import Relation
 from discovery.models.resource import Resource
 from discovery.models.scan import Scan
@@ -16,6 +17,7 @@ from discovery.models.scan import Scan
 __all__ = [
     "Candidate",
     "DriftProposal",
+    "PlaceName",
     "Relation",
     "Resource",
     "Scan",

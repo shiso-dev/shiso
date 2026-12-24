@@ -176,12 +176,16 @@ def test_a_running_service_that_lost_a_database_does_not_keep_it():
     configs = data["discover.odoo_files"]["configs"]["items"]
     config = next(c for c in configs if c["path"] == CONFIG)
     config["database_candidates"]["items"] = []
+    del config["fields"]["db_name"]  # the agent lists every database that the file names
     config["fields"]["http_port"] = "8070"
     server.scan(data)
     server.runtime.refresh_from_db()
     assert server.runtime.derived["databases"] == []
     (proposal,) = DriftProposal.objects.filter(resource=server.runtime)
-    assert proposal.changes == {"http_port": {"from": "8069", "to": "8070"}}
+    assert proposal.changes == {
+        "db_name": {"from": DATABASE, "to": None},
+        "http_port": {"from": "8069", "to": "8070"},
+    }
 
 
 def test_a_stopped_candidate_behaves_as_before():

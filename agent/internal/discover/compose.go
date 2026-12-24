@@ -19,7 +19,8 @@ func labelAllowed(k string) bool {
 	return strings.HasPrefix(k, "com.docker.compose.") || strings.HasPrefix(k, "org.opencontainers.image.")
 }
 
-// Compose is `discover.compose`: the Compose services (and other containers that look like Odoo)
+// Compose is `discover.compose`: the Compose services (and other containers that look like Odoo or
+// PostgreSQL, or that others find by a name)
 // with image, state, version and edition from the image name only (D10), the environment
 // reduced to the evidence variables and the names of the secret-bearing ones, mounts, ports and
 // the command without option values.
@@ -41,6 +42,7 @@ func containers(ctx context.Context, env Env, pr probes, cs *capList, refs *[]co
 		pr.note("docker", o)
 		return "unavailable"
 	}
+	single := cs != nil && alone(ctx, env)
 	for i, l := range list {
 		if i >= 512 || ctx.Err() != nil {
 			if cs != nil {
@@ -51,7 +53,9 @@ func containers(ctx context.Context, env Env, pr probes, cs *capList, refs *[]co
 		project := l.Labels["com.docker.compose.project"]
 		image := l.Image
 		if _, _, odoo := imageIdentity(image); project == "" && !odoo {
-			if d, got := inspect(ctx, env, l.ID); !got || !isOdooRef(d.Config.Image) {
+			// one without a project counts when an Odoo may use it as its database server
+			d, got := inspect(ctx, env, l.ID)
+			if odoo := got && isOdooRef(d.Config.Image); !odoo && (cs == nil || !l.named() && !(got && isPostgres(d))) {
 				continue
 			}
 		}
@@ -59,7 +63,7 @@ func containers(ctx context.Context, env Env, pr probes, cs *capList, refs *[]co
 			cs.count++
 			continue
 		}
-		e, ref := containerEntry(ctx, env, l)
+		e, ref := containerEntry(ctx, env, l, single)
 		if cs != nil {
 			cs.add(e)
 		}
@@ -72,7 +76,8 @@ func containers(ctx context.Context, env Env, pr probes, cs *capList, refs *[]co
 
 func isOdooRef(image string) bool { _, _, ok := imageIdentity(image); return ok }
 
-func containerEntry(ctx context.Context, env Env, l dockerListed) (M, *configRef) {
+// containerEntry: `single` says that this server's containers are all there are in its networks.
+func containerEntry(ctx context.Context, env Env, l dockerListed, single bool) (M, *configRef) {
 	d, got := inspect(ctx, env, l.ID)
 	image, labels := l.Image, l.Labels
 	if got {
@@ -114,6 +119,12 @@ func containerEntry(ctx context.Context, env Env, l dockerListed) (M, *configRef
 		e["evidence"] = evidence
 		return e, nil
 	}
+	if at := endpoints(l, d); at != nil && single {
+		e["endpoints"] = at
+	}
+	if isPostgres(d) {
+		e["postgres"] = true
+	}
 	secrets := M{}
 	envRC := ""
 	for _, kv := range d.Config.Env {
@@ -130,7 +141,11 @@ func containerEntry(ctx context.Context, env Env, l dockerListed) (M, *configRef
 	}
 	e["evidence"], e["env_secret_keys"] = evidence, secrets
 	argv := append(append([]string{}, d.Config.Entrypoint...), d.Config.Cmd...)
-	e["command"] = describeArgv(argv, variableOptions(append(argv, d.Config.Env...))...)
+	command := describeArgv(argv, variableOptions(append(argv, d.Config.Env...))...)
+	if odoo {
+		addContainerDatabase(command, d)
+	}
+	e["command"] = command
 	mounts, ref := []any{}, (*configRef)(nil)
 	inContainer := firstNonEmpty(envRC, "/etc/odoo/odoo.conf")
 	for _, m := range d.Mounts {

@@ -15,7 +15,7 @@ import (
 var (
 	traefikMiddlewareRe = regexp.MustCompile(`^traefik\.http\.middlewares\.([^.]+)\.(redirectregex|redirectscheme)\.(\w+)$`)
 	namedLabelRe        = regexp.MustCompile(`(?i)^(traefik\.\w+\.\w+\.)([^.]+)(\..+)$`)
-	secretMatcherRe     = regexp.MustCompile("(?i)\\b((?:Headers?|Query)(?:Regexp)?\\()(?:[^`\")]|`[^`]*`|\"[^\"]*\")*")
+	secretMatcherRe     = regexp.MustCompile("(?i)\\b((?:Headers?|Query)(?:Regexp)?\\s*\\()(?:[^`\")]|`[^`]*`|\"[^\"]*\")*")
 	noPathRe            = regexp.MustCompile(`$^`) // a replacement has to write the slash itself
 
 	hostMatcherRe  = regexp.MustCompile("\\bHost\\(\\s*`[^`]*`(?:\\s*,\\s*`[^`]*`)*\\s*\\)")

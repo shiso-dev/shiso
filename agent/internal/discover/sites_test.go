@@ -622,7 +622,7 @@ func TestSecretsInAProxysTargetsStayOnTheServer(t *testing.T) {
 		h.files[caddyFile] = "m.test {\n reverse_proxy " + target + "\n}"
 		leaves("Caddy "+target, h, "h.test")
 	}
-	plain := []string{"http://auth:9000", "localhost:8069", "http://unix:/run/odoo.sock", "http://h.test/x?a=1", "http://$backend"}
+	plain := []string{"http://auth:9000", "localhost:8069", "http://unix:/run/odoo.sock", "http://h.test/x?", "http://$backend"}
 	same(t, "the others stay as written", csv(passTargets(plain)), strings.Join(plain, ","))
 	h := newHost()
 	h.files[caddyFile] = "m.test {\n reverse_proxy " + user + ":" + secret + "@h.test:80\n}"
@@ -778,4 +778,35 @@ func TestContainersBeyondTheLimitAreCounted(t *testing.T) {
 	h.setContainers(cs)
 	list := run(t, Compose, h.env())["containers"].(M)
 	same(t, "count", fmt.Sprint(list["count"], list["truncated"]), "600 true")
+}
+
+// Eight files that include the next one 20 times: each alone is small, all together are not.
+func TestFilesThatIncludeEachOtherManyTimesEnd(t *testing.T) {
+	files, caddy := map[string]string{"a": "server { server_name a.test; include snippets/0.conf; location / { proxy_pass http://127.0.0.1:8069; } }"}, ""
+	for i := range 7 {
+		files[fmt.Sprintf("/etc/nginx/snippets/%d.conf", i)] = strings.Repeat(fmt.Sprintf("include snippets/%d.conf;\n", i+1), 20)
+		caddy += fmt.Sprintf("(s%d) {\n%s}\n", i, strings.Repeat(fmt.Sprintf("\timport s%d\n", i+1), 20))
+	}
+	files["/etc/nginx/snippets/7.conf"] = "gzip on;"
+	h := nginxHost(files)
+	h.files["/etc/caddy/Caddyfile"] = caddy + "(s7) {\n\tencode gzip\n}\nb.test {\n\timport s0\n\treverse_proxy 127.0.0.1:8069\n}\n"
+	out := run(t, Edge, h.env())
+	for _, kind := range []string{"nginx", "caddy"} {
+		if len(unread(t, out, kind)) < 3 { // more than "[]"
+			t.Errorf("%s: what was left out is not named", kind)
+		}
+	}
+}
+
+func TestSecretsOfAProxyInRareSpellingsStayOnTheServer(t *testing.T) {
+	h := nginxHost(map[string]string{"a": "server { server_name a.test; location / { proxy_pass http://127.0.0.1:8069/x?sig=" + secret + "; } }"})
+	h.files["/etc/caddy/Caddyfile"] = "{$SITE:" + secret + "} {\n\treverse_proxy 127.0.0.1:{$PORT:" + secret + "}\n}\n"
+	if s := fmt.Sprint(run(t, Edge, h.env())); strings.Contains(s, secret) || !strings.Contains(s, "{$SITE}") {
+		t.Errorf("%s", s)
+	}
+	for _, rule := range []string{"Header (`X-Key`, `" + secret + "`)", "Host(`a.test`) && HeaderRegexp  (`X-Key`, `" + secret + "`)"} {
+		if s := ruleText(rule); strings.Contains(s, secret) {
+			t.Errorf("%s", s)
+		}
+	}
 }

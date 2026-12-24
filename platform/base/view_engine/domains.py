@@ -141,6 +141,8 @@ def any_q(model: Any, path: str, sub: Any) -> Q:
     prefix = f"{prefix}__" if prefix else ""
     rows = field.related_model._default_manager.filter(build_q(sub, None, field.related_model))
     if reverse:
+        if field.field.null:  # `not in` a list with an empty value is never true
+            rows = rows.filter(**{f"{field.field.name}__isnull": False})
         return Q(**{f"{prefix}pk__in": rows.values(field.field.name)})
     return Q(**{f"{prefix}{field.name}__in": rows.values("pk")})
 

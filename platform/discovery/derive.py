@@ -86,6 +86,27 @@ def _runtime(r: Resource, current: Any) -> dict[str, Any]:
     }
 
 
+def _elsewhere(r: Resource) -> bool:
+    """Whether another record may be the same PostgreSQL server, and nothing here can tell: another
+    server's services name the same private address or name, or something reaches this server by
+    another address of its own ("::1", or the one in a network of its containers)."""
+    own = Q(flavor="gateway") | Q(identity__startswith=f"pg@h{r.host_id}/::1:")
+    if r.flavor == "gateway" or r.identity.startswith(f"pg@h{r.host_id}/::1:"):
+        return True
+    servers = Resource.objects.filter(kind=Resource.Kind.POSTGRES_SERVER)
+    if r.flavor == "local":
+        port = r.identity.rpartition(":")[2]
+        ends = servers.filter(own, host=r.host_id)
+        return ends.filter(identity__endswith=f":{port}").exists()
+    word = r.identity.removeprefix(f"pg@h{r.host_id}/")
+    same = servers.filter(flavor="literal").exclude(host=r.host_id)
+    return (
+        r.flavor == "literal"
+        and word != r.identity
+        and same.filter(identity__endswith=f"/{word}").exists()
+    )
+
+
 def _server(r: Resource, current: Any) -> dict[str, Any]:
     """Members: the environments of the databases on the server and of what the runtimes that use
     it serve. Every database found on either side without an environment is an unknown member."""
@@ -108,6 +129,8 @@ def _server(r: Resource, current: Any) -> dict[str, Any]:
     elif len(members) == 1 and not unassigned:
         isolation = "own"
     else:
+        isolation = "unknown"
+    if isolation == "own" and _elsewhere(r):
         isolation = "unknown"
     return {
         "shared_by": sorted(u.name for u in users),

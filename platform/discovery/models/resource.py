@@ -1,25 +1,20 @@
-from ipaddress import IPv4Address, IPv6Address, ip_address
-
 from django.db import models
 
 from base.tenancy.models import Environment
+from discovery.database_server import MORE, Address, address_of, word_of
+from discovery.models.place_name import PlaceName
 from discovery.models.scan import Scan
 from fleet.agents.models import Host
 
 
-def _address(place: str) -> IPv4Address | IPv6Address | None:
-    try:
-        address = ip_address(place)
-    except ValueError:
-        return None
-    return getattr(address, "ipv4_mapped", None) or address
-
-
-def _is_known(basis: str, flavor: str, address: IPv4Address | IPv6Address | None) -> bool:
+def _is_known(basis: str, flavor: str, address: Address | None) -> bool:
     """Whether a scan knows which PostgreSQL server a service means, by how it found it. A systemd
     service shares the names of its server. A container has its own: "localhost", a socket and an
-    empty host are the container itself or say nothing, and a name found anywhere but in its own
-    Compose project is a guess; an address is the same place for all of them."""
+    empty host are the container itself or say nothing, and a name counts only when one container
+    of its networks answers to it (for an older agent: a service of its own Compose project); an
+    address is the same place for all of them."""
+    if basis in ("container", "gateway"):
+        return True
     if flavor == "systemd":
         return basis in ("local", "literal")
     if basis == "literal" and address is not None:
@@ -103,6 +98,9 @@ class Resource(models.Model):
     environment = models.ForeignKey(
         Environment, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    place_name = models.ForeignKey(  # of a database, when another record may be the same one
+        PlaceName, null=True, blank=True, on_delete=models.PROTECT, related_name="resources"
+    )
     first_seen = models.DateTimeField()
     last_seen = models.DateTimeField()
     first_scan = models.ForeignKey(Scan, on_delete=models.PROTECT, related_name="+")
@@ -153,14 +151,17 @@ class Resource(models.Model):
         )
         if served_by.exclude(pk=self.pk).exists():
             return environments, "replaced"
-        place = used.target.identity.removeprefix("pg@").rpartition(":")[0]
+        if used.basis.endswith(MORE):
+            return environments, "unknown"
         users = used.target.relations_in.filter(
             kind="uses_server",
             source__relations_out__kind="serves",
             source__relations_out__target__in=serves.values("target"),
         ).values_list("basis", "source__flavor", "source__host_id")
-        address = _address(place)
-        one_server = all(_is_known(basis, flavor, address) for basis, flavor, _ in users)
+        address = address_of(word_of(used.target.identity))
+        one_server = all(
+            _is_known(basis.removesuffix(MORE), flavor, address) for basis, flavor, _ in users
+        )
         everywhere = address is not None and address.is_global
         if one_server and (everywhere or len({host for _, _, host in users}) == 1):
             return environments, ""

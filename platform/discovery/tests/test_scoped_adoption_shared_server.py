@@ -91,11 +91,12 @@ def test_two_servers_sharing_one_remote_database_server_both_show_their_database
             if config["fields"].get("db_user") == "odoo19":
                 config["fields"]["db_host"] = "db.remote"
     first, second = (scan(make_host(n), remote) for n in ("x", "y"))
-    done = c.post(
-        c.admin_api, first.host.resources.get(kind="database", name="acme_staging"), "accept",
-        {"environment": c.env_a.pk},
-    )  # fmt: skip
-    assert done.status_code == 200, done.content  # client A alone uses both x and y
+    for each in (first, second):  # a name is not known to be one machine for two servers
+        done = c.post(
+            c.admin_api, each.host.resources.get(kind="database", name="acme_staging"), "accept",
+            {"environment": c.env_a.pk},
+        )  # fmt: skip
+        assert done.status_code == 200, done.content  # client A alone uses both x and y
 
     for host in (first.host, second.host):
         runtime = host.resources.get(kind="runtime", name="odoo19.service")
@@ -133,14 +134,17 @@ def exported(api: APIClient, url: str) -> str:
     return b"".join(response.streaming_content).decode()  # type: ignore[attr-defined]
 
 
-def two_clients_one_remote_database_server(c: Ctx, order: tuple[str, str]):
-    """Servers x (client A only) and z (client B only) both use the PostgreSQL on `db.remote`;
-    the one row for each of its databases sits on whichever server scanned first."""
+def two_clients_one_remote_database_server(
+    c: Ctx, order: tuple[str, str], place: str = "db.remote"
+):
+    """Servers x (client A only) and z (client B only) both use the PostgreSQL on `place`. A public
+    address is one place: the one row for each of its databases sits on whichever server scanned
+    first. By a name each server has its own rows, which may be the same databases."""
     remote = json.loads(json.dumps(outputs("debian", "odoo_files-mirrored")))
     for output in remote.values():
         for config in output.get("configs", {}).get("items", []):
             if config["fields"].get("db_user") == "odoo19":
-                config["fields"]["db_host"] = "db.remote"
+                config["fields"]["db_host"] = place
     hosts = {}
     for name in order:
         hosts[name] = scan(make_host(name), remote).host
@@ -153,9 +157,10 @@ def two_clients_one_remote_database_server(c: Ctx, order: tuple[str, str]):
     return hosts
 
 
+@pytest.mark.parametrize(("place", "rows"), [("db.remote", 6), ("9.9.9.9", 3)])
 @pytest.mark.parametrize("order", [("x", "z"), ("z", "x")])
-def test_one_remote_database_server_reached_by_two_clients_is_shared(c: Ctx, order):
-    hosts = two_clients_one_remote_database_server(c, order)
+def test_one_remote_database_server_reached_by_two_clients_is_shared(c: Ctx, order, place, rows):
+    hosts = two_clients_one_remote_database_server(c, order, place)
     RoleCapability.objects.filter(role__key="developer", capability="adopt_inventory").update(
         level="assigned"
     )
@@ -168,8 +173,8 @@ def test_one_remote_database_server_reached_by_two_clients_is_shared(c: Ctx, ord
         user = make_user(f"adopt-{name}")
         Grant.objects.create(user=user, role=Role.objects.get(key="developer"), client=client)
         apis[name] = api_as(user)
-    remote = Resource.objects.filter(kind="database", identity__contains="db.remote")
-    assert {r.name for r in remote} == REMOTE
+    remote = Resource.objects.filter(kind="database", identity__contains=place)
+    assert {r.name for r in remote} == REMOTE and len(remote) == rows
     for name, other in (("x", "z"), ("z", "x")):
         api = apis[name]
         for url in ENDPOINTS:
@@ -204,8 +209,8 @@ def test_one_remote_database_server_reached_by_two_clients_is_shared(c: Ctx, ord
 def test_a_remote_database_stays_with_the_client_whose_server_reaches_it_in_either_scan_order(
     c: Ctx, order
 ):
-    """w is used by nobody, z by client B alone; both reach `db.remote`. Whichever scans first
-    holds the one row, and client B's adopter sees it either way."""
+    """w is used by nobody, z by client B alone; both reach `db.remote`. Client B's adopter sees
+    the databases as z reaches them, whichever scans first; those of w are for administrators."""
     api_a = adopter(c)  # before the remote scans: client A uses debian
     remote_out = json.loads(json.dumps(outputs("debian", "odoo_files-mirrored")))
     for output in remote_out.values():
@@ -231,14 +236,60 @@ def test_a_remote_database_stays_with_the_client_whose_server_reaches_it_in_eith
         assert response.status_code == 200, response.content
         return {row["id"] for row in response.json()["results"]}
 
-    wanted = {r.pk for r in rows}
+    wanted = {r.pk for r in rows if r.host_id == hosts["z"].pk}
+    others = {r.pk for r in rows} - wanted
+    assert {r.name for r in rows if r.pk in wanted} == REMOTE
     for url in ENDPOINTS:
-        assert wanted <= ids(api_b, url), url
-        assert not wanted & ids(api_a, url), url
+        assert wanted <= ids(api_b, url) and not others & ids(api_b, url), url
+        assert not (wanted | others) & ids(api_a, url), url
+        assert wanted | others <= ids(c.admin_api, url), url
     runtime = hosts["z"].resources.get(kind="runtime", name="odoo19.service")
     seen = api_b.get(f"/api/v1/models/discovery.resource/{runtime.pk}").json()["derived"]
     assert REMOTE <= set(seen["databases"])
     assert wanted <= relation_ends(api_b)
+
+
+@pytest.mark.parametrize("scans", [False, True])
+def test_a_database_that_may_be_another_clients_waits_for_an_administrator(c: Ctx, scans):
+    """Client B has `acme_main` on `db.remote` as z reaches it. Nobody can tell whether x means the
+    same one, so client A's people get neither it nor its service or files, until an administrator
+    says whose it is. Then each client has its own record."""
+    hosts = two_clients_one_remote_database_server(c, ("x", "z"))
+    RoleCapability.objects.filter(role__key="developer", capability="adopt_inventory").update(
+        level="none" if scans else "assigned"
+    )
+    RoleCapability.objects.filter(role__key="developer", capability="discover_hosts").update(
+        level="all" if scans else "none"
+    )
+    user = make_user("reads-x")
+    Grant.objects.create(user=user, role=Role.objects.get(key="developer"), client=c.a)
+    api = api_as(user)
+
+    def found(host: str) -> tuple[Resource, ...]:
+        rows = hosts[host].resources
+        return (
+            rows.get(kind="database", name="acme_main"),
+            rows.get(kind="runtime", name="odoo19.service"),
+            rows.get(kind="filestore", name__endswith="/acme_main"),
+        )
+
+    def seen(rows: tuple[Resource, ...]) -> list[bool]:
+        return [
+            api.get(f"/api/v1/models/discovery.resource/{r.pk}").status_code == 200 for r in rows
+        ]
+
+    own, theirs = found("x"), found("z")
+    assert own[0].pk != theirs[0].pk
+    given = c.post(c.admin_api, theirs[0], "accept", {"environment": c.env_b.pk})
+    assert given.status_code == 200, given.content
+    assert seen(own) == seen(theirs) == [False, False, False]
+    assert not {r.pk for r in own} & relation_ends(api)
+    assert c.post(api, own[0], "accept", {"environment": c.env_a.pk}).status_code in (403, 404)
+    given = c.post(c.admin_api, own[0], "accept", {"environment": c.env_a.pk})
+    assert given.status_code == 200, given.content
+    assert seen(own) == [True, True, True] and seen(theirs) == [False, False, False]
+    theirs[0].refresh_from_db()
+    assert theirs[0].environment_id == c.env_b.pk
 
 
 def relation_ends(api: APIClient) -> set[int]:
