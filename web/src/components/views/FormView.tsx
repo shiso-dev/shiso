@@ -307,6 +307,7 @@ export function FormView({
               value={record[child.field ?? ""]}
               stages={child.stages}
               looks={child.looks}
+              record={record}
             />,
             trackerHost,
             child.key,
@@ -324,6 +325,7 @@ export function FormView({
                       value={record[child.field ?? ""]}
                       stages={child.stages}
                       looks={child.looks}
+                      record={record}
                     />
                   ) : (
                     <FieldValue node={child} record={record} />
@@ -366,6 +368,12 @@ export function FormView({
                 </div>
               )}
             </div>
+            {/* one rule for every model that Archive retires, as Odoo's ribbon */}
+            {!creating && record.active === false && (
+              <span className={styles.status} data-tone="danger">
+                Archived
+              </span>
+            )}
             {header?.children
               ?.filter(
                 (child) =>

@@ -12,8 +12,18 @@ import { modelRoute, recordPath } from "../../api/model-path";
 
 const SAME = "same";
 
-/** A person's permissions: per permission the role level on each access line, and a Select with
- * "Same as role" first (the server sends the choices, their meanings and the help). Set and clear go through the per-person permission route. */
+const choicesOf = (row: Record<string, unknown>) =>
+  (Array.isArray(row.choices) ? row.choices : []).map((choice) => ({
+    value: text(object(choice).value),
+    label: text(object(choice).label),
+    description: text(object(choice).description) || undefined,
+  }));
+const levelName = (row: Record<string, unknown>, level: string) =>
+  choicesOf(row).find((choice) => choice.value === level)?.label ?? level;
+
+/** A person's permissions: per permission a Select with "Same as role" first (the server sends the
+ * choices, their meanings and the help), the role's level beside it. Several access lines have one
+ * table of their own below, a column per client or project. Set and clear go through the per-person permission route. */
 export default function PermissionsSection({ value, record }: FieldProps) {
   const { data } = useServices();
   const queryClient = useQueryClient();
@@ -75,7 +85,7 @@ export default function PermissionsSection({ value, record }: FieldProps) {
       setBusy(null);
     }
   }
-  // One access line is named once under the title; several are a Scope and Level table per permission.
+  // One access line is named once under the title; several are the columns of the table below.
   const first = (rows[0]?.lines as unknown[]).map(object);
   const single = first.length === 1;
   const groups = [...new Set(rows.map((row) => text(row.group)))];
@@ -112,84 +122,41 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                             .map((row) => {
                               const capability = text(row.capability);
                               const label = text(row.label);
-                              const choices = (
-                                Array.isArray(row.choices) ? row.choices : []
-                              ).map((choice) => ({
-                                value: text(object(choice).value),
-                                label: text(object(choice).label),
-                                description:
-                                  text(object(choice).description) || undefined,
-                              }));
-                              const name = (level: string) =>
-                                choices.find((choice) => choice.value === level)
-                                  ?.label ?? level;
+                              const choices = choicesOf(row);
+                              const role = single
+                                ? text(
+                                    object((row.lines as unknown[])[0])
+                                      .role_level,
+                                  )
+                                : "";
                               return (
                                 <FieldRow
                                   key={capability}
                                   label={
-                                    <>
-                                      <LabelUnit
-                                        label={label}
-                                        htmlFor={`permission-${capability}`}
-                                        help={text(row.help)}
-                                      />
-                                      {row.differs === true && (
-                                        <span className={styles.chip}>
-                                          Differs from role
-                                        </span>
-                                      )}
-                                      {single && (
-                                        <p
-                                          className={`${styles.muted} ${layout.levels}`}
-                                        >
-                                          {name(
-                                            text(
-                                              (row.lines as unknown[]).map(
-                                                object,
-                                              )[0].role_level,
-                                            ),
-                                          )}
-                                        </p>
-                                      )}
-                                    </>
+                                    <LabelUnit
+                                      label={label}
+                                      htmlFor={`permission-${capability}`}
+                                      help={text(row.help)}
+                                    />
                                   }
                                 >
-                                  <Select
-                                    id={`permission-${capability}`}
-                                    label={label}
-                                    value={text(row.override) || SAME}
-                                    options={choices}
-                                    disabled={refused || busy === capability}
-                                    onChange={(next) =>
-                                      void change(capability, next)
-                                    }
-                                  />
-                                  {!single && (
-                                    <table className={layout.levelTable}>
-                                      <thead>
-                                        <tr>
-                                          <th scope="col">Scope</th>
-                                          <th scope="col">Level</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {(row.lines as unknown[]).map((raw) => {
-                                          const line = object(raw);
-                                          return (
-                                            <tr key={text(line.grant)}>
-                                              <td>
-                                                {where.get(text(line.grant)) ??
-                                                  text(line.role)}
-                                              </td>
-                                              <td>
-                                                {name(text(line.role_level))}
-                                              </td>
-                                            </tr>
-                                          );
-                                        })}
-                                      </tbody>
-                                    </table>
-                                  )}
+                                  <div className={layout.level}>
+                                    <Select
+                                      id={`permission-${capability}`}
+                                      label={label}
+                                      value={text(row.override) || SAME}
+                                      options={choices}
+                                      disabled={refused || busy === capability}
+                                      onChange={(next) =>
+                                        void change(capability, next)
+                                      }
+                                    />
+                                    {single && (
+                                      <span className={styles.muted}>
+                                        Role: {levelName(row, role)}
+                                      </span>
+                                    )}
+                                  </div>
                                 </FieldRow>
                               );
                             })}
@@ -201,6 +168,50 @@ export default function PermissionsSection({ value, record }: FieldProps) {
             ),
         )}
       </div>
+      {!single && (
+        <section className={layout.scopes}>
+          <h3 id="permission-scopes" className={layout.heading}>
+            Level by client and project
+          </h3>
+          <div
+            role="region"
+            aria-labelledby="permission-scopes"
+            tabIndex={0}
+            className={layout.scroll}
+          >
+            <table className={layout.levelTable}>
+              <thead>
+                <tr>
+                  <th scope="col">Permission</th>
+                  {first.map((line) => (
+                    <th key={text(line.grant)} scope="col">
+                      {where.get(text(line.grant)) ?? text(line.role)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={text(row.capability)}>
+                    <th scope="row">{text(row.label)}</th>
+                    {(row.lines as unknown[]).map(object).map((line) => (
+                      <td key={text(line.grant)}>
+                        {levelName(row, text(line.effective_level))}
+                        {line.effective_level !== line.role_level && (
+                          <span className={styles.muted}>
+                            {" "}
+                            (role: {levelName(row, text(line.role_level))})
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

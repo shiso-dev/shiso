@@ -37,16 +37,16 @@ def test_raise_clear_and_lower_one_permission_for_a_person(page, live_server, ui
     assert level(page, live_server, pk, "approve_prod_change")["override"] is None
 
     choose(page, "Approve production", "All")
-    expect(page.get_by_text("Differs from role")).to_have_count(1)
+    expect(select_button(page, "Approve production")).to_contain_text("All")
     row = level(page, live_server, pk, "approve_prod_change")
     assert (row["override"], row["differs"]) == ("all", True)
 
     choose(page, "Approve production", "Same as role")
-    expect(page.get_by_text("Differs from role")).to_have_count(0)
+    expect(select_button(page, "Approve production")).to_contain_text("Same as role")
     assert level(page, live_server, pk, "approve_prod_change")["override"] is None
 
     choose(page, "View logs", "None")  # a shown permission (decision 0148 hides unread ones)
-    expect(page.get_by_text("Differs from role")).to_have_count(1)
+    expect(select_button(page, "View logs")).to_contain_text("None")
     row = level(page, live_server, pk, "view_logs")
     assert (row["override"], row["lines"][0]["effective_level"]) == ("none", "none")
     expect(page.get_by_text("Backups and servers")).to_have_count(0)
@@ -117,7 +117,7 @@ def test_captures(page, live_server, ui_world):
     adm = next(r for r in roles if r["key"] == "administrator")
     open_person(page, live_server, pk)
     choose(page, "Approve production", "All")
-    expect(page.get_by_text("Differs from role")).to_have_count(1)
+    expect(select_button(page, "Approve production")).to_contain_text("All")
     OUT.mkdir(exist_ok=True)
     for width in (1280,):
         page.set_viewport_size({"width": width, "height": 900})

@@ -69,5 +69,6 @@ def check_references(ctx: AuthorityContext, obj: Any) -> str | None:
                     count,
                     str(relation.related_model._meta.verbose_name),
                     str(relation.related_model._meta.verbose_name_plural),
+                    active=getattr(obj, "is_active", True),
                 )
     return reasons.REFERENCED

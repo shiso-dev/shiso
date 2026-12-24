@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogShell,
 } from "./DialogFrame";
-import { EnvironmentType, object, text } from "./Fields";
+import { object, ProductionSign, text } from "./Fields";
 import { modelRoute, recordPath } from "../../api/model-path";
 
 /** Per verb: the title, the button, the one text the server needs, and the toast. */
@@ -120,13 +120,8 @@ function Targets({ record }: { record: RecordData }) {
           return (
             <span key={index}>
               {index > 0 && ", "}
+              {target.production === true && <ProductionSign />}
               <span>{text(target.name) || "Target"}</span>
-              {target.production === true && (
-                <>
-                  {" "}
-                  <EnvironmentType value="production" />
-                </>
-              )}
             </span>
           );
         })}

@@ -22,7 +22,7 @@ def not_allowed(operation: str, model: str) -> NotAllowed:
     return NotAllowed(f"Your role does not allow {VERBS[operation]} {plural}.")
 
 
-def referenced(noun: str, count: int, singular: str, plural: str) -> str:
+def referenced(noun: str, count: int, singular: str, plural: str, active: bool = True) -> str:
     """The server names the protected child in words, including singular grammar."""
     if singular == "operation target":
         return (
@@ -30,10 +30,9 @@ def referenced(noun: str, count: int, singular: str, plural: str) -> str:
             "Its history must be kept."
         )
     if noun == "client":  # a client with history is archived, never deleted (decision 0176 Q3)
-        return (
-            f"This client still has {count} {singular if count == 1 else plural}. "
-            "Archive it instead: choose Deactivate."
-        )
+        has = f"This client still has {count} {singular if count == 1 else plural}."
+        # a deactivated client has no Deactivate to choose
+        return f"{has} Archive it instead: choose Deactivate." if active else has
     if singular == "grant":
         return (
             f"This {noun} still has {count} access {'rule' if count == 1 else 'rules'}. "

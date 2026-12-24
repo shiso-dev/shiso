@@ -52,7 +52,7 @@ def test_the_secret_form_does_not_invite_a_saved_login(page: Page, live_server, 
     shot(page, "secret-new-error")
 
 
-def test_a_person_with_two_access_lines_shows_a_scope_and_level_table(
+def test_a_person_with_two_access_lines_has_a_table_of_levels_by_scope(
     page: Page, live_server, ui_world
 ):
     person = User.objects.create(username="screenfix-person")
@@ -62,10 +62,10 @@ def test_a_person_with_two_access_lines_shows_a_scope_and_level_table(
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/access/{person.pk}")
     expect(page.get_by_role("heading", name="Permissions")).to_be_visible()
-    table = (
-        page.get_by_role("table").filter(has=page.get_by_role("columnheader", name="Level")).first
+    table = page.get_by_role("region", name="Level by client and project").get_by_role("table")
+    expect(table.get_by_role("columnheader")).to_have_text(
+        ["Permission", f"Developer on {client.name} (client)", "Functional consultant"]
     )
-    expect(table.get_by_role("row")).not_to_have_count(0)
-    expect(table.get_by_role("columnheader")).to_have_text(["Scope", "Level"])
+    expect(table.get_by_role("rowheader").first).to_be_visible()
     shot(page, "person-permissions")
     assert Environment.objects.exists()

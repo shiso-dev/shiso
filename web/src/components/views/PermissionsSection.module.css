@@ -4,24 +4,40 @@
   font-weight: var(--weight-semibold);
   color: var(--text-muted);
 }
-/* The level each access line gives, under the permission's name in the label cell. */
-.levels {
-  margin: 0;
+/* The choice and, beside it on the same line, what the role gives. */
+.level {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) auto;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-3);
 }
-/* The role's level per scope, under the Select: a table as wide as its text, never the full row. */
+.scopes {
+  margin-block-start: var(--space-6);
+}
+.scroll {
+  overflow-x: auto;
+}
 .levelTable {
-  inline-size: max-content;
-  max-inline-size: 100%;
-  margin-block-start: var(--space-2);
+  inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-13);
 }
-.levelTable th {
-  font-weight: var(--weight-semibold);
-  color: var(--text-muted);
+.levelTable :is(th, td) {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  min-inline-size: 8rem;
+  border-block-end: var(--line-width) solid var(--border);
   text-align: start;
+  overflow-wrap: normal;
 }
-.levelTable th,
-.levelTable td {
-  padding: var(--space-half) var(--space-3) var(--space-half) 0;
+.levelTable tbody tr:last-child > * {
+  border-block-end: 0;
+}
+.levelTable thead th {
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+.levelTable tbody th {
+  white-space: nowrap;
+  font-weight: var(--weight-medium);
 }

@@ -964,6 +964,12 @@
   font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
+.productionSign {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+  color: var(--production);
+}
 .chip[data-kind="production"] {
   color: var(--production);
   border-color: var(--production);

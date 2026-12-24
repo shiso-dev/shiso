@@ -21,7 +21,7 @@
       <form name="mail_servers.form" string="Outgoing mail server" title="name" title_placeholder="e.g. Company SMTP">
         <header>
           <button name="edit" string="Edit server" class="btn-primary"/>
-          <button name="send_test" string="Send test email"/>
+          <button name="send_test" string="Send test email" invisible="[('active', '=', False)]"/>
           <button name="remove_password" string="Remove password" class="btn-menu" destructive="1"
                   invisible="[('has_password', '=', False)]"
                   confirm="Mail to a server that needs a password fails until you enter one again."/>

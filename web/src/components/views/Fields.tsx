@@ -112,6 +112,16 @@ export function EnvironmentType({ value }: Pick<FieldProps, "value">) {
     </span>
   );
 }
+/** Before the name of something in production: a small sign, never a badge, because the name often
+ * says the word itself, and need not. */
+export function ProductionSign() {
+  return (
+    <span className={styles.productionSign} title="Production">
+      <Icon name={STAGE_ICONS.production} />
+      <span className={styles.sr}>Production</span>
+    </span>
+  );
+}
 /** Where a link target opens. An environment or a resource opens inside the workspace of the
  * project or server that holds it, when the target says which. */
 function targetHref(data: Record<string, unknown>) {
@@ -139,16 +149,11 @@ function Reference({ value, node, record }: FieldProps) {
           return (
             <span key={index}>
               {index > 0 && ", "}
+              {data.production === true && <ProductionSign />}
               {data.name && href ? (
                 <RecordLink to={href} label={text(data.name)} />
               ) : (
                 text(data.name) || "Target"
-              )}
-              {data.production === true && (
-                <>
-                  {" "}
-                  <EnvironmentType value="production" />
-                </>
               )}
             </span>
           );

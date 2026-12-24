@@ -1,4 +1,4 @@
-import type { Look } from "../../lib/view-types";
+import type { Look, RecordData } from "../../lib/view-types";
 import { text } from "./Fields";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
@@ -22,6 +22,7 @@ export function ProgressTracker({
   compact = false,
   step,
   looks,
+  record,
 }: {
   value: unknown;
   stages?: string[];
@@ -30,6 +31,8 @@ export function ProgressTracker({
   step?: number;
   /** How the model says each value of its own stages looks. */
   looks?: Record<string, Look>;
+  /** The record the value is from: an empty `<stage>_at` says that stage never happened. */
+  record?: RecordData;
 }) {
   const status = text(value);
   // A value that is neither an operation's word nor a declared stage marks no step.
@@ -58,7 +61,8 @@ export function ProgressTracker({
         ? stages
         : ["Requested", "Approval", "Running", "Finished"]
       ).map((label, index) => {
-        const done = index < current || finished;
+        const skipped = index !== current && record?.[`${label}_at`] === null;
+        const done = (index < current || finished) && !skipped;
         const active = index === current && !done;
         const state = done ? "done" : active ? "current" : "not started";
         const tone = done

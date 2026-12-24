@@ -69,14 +69,13 @@ function mount(
   );
   return { ...view, write, user: userEvent.setup() };
 }
-it("shows the role level per access line and marks a differing permission", () => {
+it("shows what the role gives beside each choice, on one line", () => {
   mount();
   expect(screen.getAllByText(/Developer on Acme Trading/)).toHaveLength(1);
   expect(screen.getByText("From Developer on Acme Trading")).toBeTruthy();
-  expect(screen.getAllByText("Assigned only", { selector: "p" })).toHaveLength(
-    2,
-  );
-  expect(screen.getAllByText("Differs from role")).toHaveLength(1);
+  expect(screen.getAllByText("Role: Assigned only")).toHaveLength(2);
+  expect(screen.queryByText("Differs from role")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByText("assigned")).toBeNull();
   const logs = screen.getByRole("button", { name: /^(?!Help: ).*View logs/ });
   expect(logs.textContent).toContain("All");
@@ -85,7 +84,7 @@ it("shows the role level per access line and marks a differing permission", () =
       .textContent,
   ).toContain("Same as role");
 });
-it("shows a Scope and Level table, one row per access line, when there are several", () => {
+it("shows one table of its own, a column per access line, when there are several", () => {
   const two = permissions.map((p) => ({
     ...p,
     lines: [
@@ -94,7 +93,7 @@ it("shows a Scope and Level table, one row per access line, when there are sever
         grant: 8,
         role: "Auditor",
         role_level: "none",
-        effective_level: "none",
+        effective_level: p.override ?? "none",
       },
     ],
   }));
@@ -109,13 +108,15 @@ it("shows a Scope and Level table, one row per access line, when there are sever
     two,
   );
   expect(screen.queryByText(/^From /)).toBeNull();
-  const tables = screen.getAllByRole("table");
-  expect(tables).toHaveLength(2);
-  const rows = within(tables[0]).getAllByRole("row");
-  expect(rows.map((r) => r.textContent)).toEqual([
-    "ScopeLevel",
-    "Developer on Acme TradingAssigned only",
-    "AuditorNone",
+  expect(screen.queryByText(/^Role: /)).toBeNull();
+  const table = screen.getByRole("table");
+  const rows = within(table).getAllByRole("row");
+  expect(
+    rows.map((r) => [...r.children].map((cell) => cell.textContent)),
+  ).toEqual([
+    ["Permission", "Developer on Acme Trading", "Auditor"],
+    ["View inventory", "Assigned only", "None"],
+    ["View logs", "All (role: Assigned only)", "All (role: None)"],
   ]);
 });
 it("raises by keyboard and clears back to Same as role", async () => {
