@@ -379,7 +379,7 @@ func (s server) equalToRoot(ctx context.Context, l List, p properties, who accou
 			}
 		}
 	}
-	return s.variables(l, p)
+	return nil
 }
 
 type unitLine struct{ file, text string }
@@ -419,27 +419,24 @@ func (s server) unitLines(p properties, but string) (lines []unitLine, err error
 	return lines, nil
 }
 
-// variables is an error when the service has a PYTHONPATH that is not ours, because ours would take its place, or
-// variables that say another database or role than its odoo.conf.
-func (s server) variables(l List, p properties) error {
+// variables gives the PYTHONPATH that the administrator set. It is an error when that one cannot be kept beside ours, and
+// when the service has variables that say another database or role than its odoo.conf.
+func (s server) variables(l List, p properties, who accountOf) (own string, err error) {
 	lines, err := s.unitLines(p, dropInPath(l.systemd()))
 	if err != nil {
-		return err
+		return "", err
 	}
 	others := false
 	for _, c := range commands {
 		others = others || c != "ExecStartEx" && len(p[c]) > 0
 	}
-	login := func(name string) error {
-		return fmt.Errorf("%s has the variable %s: SHISO reads the database and its role from odoo.conf only. Take it away and set db_name, db_user, db_host or db_port there", l.systemd(), name)
+	login := func(name string) (string, error) {
+		return "", fmt.Errorf("%s has the variable %s: SHISO reads the database and its role from odoo.conf only. Take it away and set db_name, db_user, db_host or db_port there", l.systemd(), name)
 	}
 	for _, line := range lines {
 		// systemd shows this old setting nowhere: every command but the start line then runs as root.
 		if k, v, _ := strings.Cut(line.text, "="); strings.TrimSpace(k) == "PermissionsStartOnly" && others && !slices.Contains([]string{"no", "false", "0", "off", "n", "f"}, strings.ToLower(strings.TrimSpace(v))) {
-			return fmt.Errorf("%s has PermissionsStartOnly in %s: its other commands run as root and would load the packages of a release", l.systemd(), line.file)
-		}
-		if strings.Contains(line.text, "PYTHONPATH") {
-			return fmt.Errorf("%s sets PYTHONPATH in %s: SHISO's own value would take its place", l.systemd(), line.file)
+			return "", fmt.Errorf("%s has PermissionsStartOnly in %s: its other commands run as root and would load the packages of a release", l.systemd(), line.file)
 		}
 		if name := loginVariable.FindString(line.text); name != "" {
 			return login(name)
@@ -447,17 +444,12 @@ func (s server) variables(l List, p properties) error {
 	}
 	environ, _, err := s.readSmall("/proc/"+p.one("MainPID")+"/environ", 0)
 	if err != nil {
-		return err
-	}
-	for _, v := range strings.Split(string(environ), "\x00") {
-		if v, ok := strings.CutPrefix(v, "PYTHONPATH="); ok && v != "" && v != l.python() {
-			return fmt.Errorf("%s runs with a PYTHONPATH already: SHISO's own value would take its place", l.systemd())
-		}
+		return "", err
 	}
 	if m := loginInEnviron.FindSubmatch(environ); m != nil {
 		return login(string(m[1]))
 	}
-	return nil
+	return s.pythonPathOf(l, p, lines, string(environ), who)
 }
 
 // reached is one thing of another environment that the code of this one can reach.
@@ -511,7 +503,12 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 			}
 			continue
 		}
-		if why := s.reachedAsOdoo(l, s.odoosOf(ctx, p, running, other.name)); why != "" {
+		odoos := s.odoosOf(ctx, p, running, other.name)
+		why := s.reachedAsOdoo(l, odoos)
+		if why == "" && len(odoos) > 0 {
+			why = s.loadsCodeOf(who, p, running)
+		}
+		if why != "" {
 			shared = append(shared, reached{"service:" + unit, unit + " " + why})
 		}
 	}
@@ -586,7 +583,8 @@ func parseBackupUnit(name, text string) (backupUnit, bool) {
 // roleQuery asks what a role reaches, through every role it is a member of. The list of names are roles that read or
 // write everything, or make themselves a member of others. pg_shdepend knows for all databases at once what a role owns
 // in them and what it was given a right on; it does not know what is given to everybody (PUBLIC): for that each of the
-// doors is asked itself.
+// doors is asked itself, unless somebody holds or waits for a lock on it that keeps every new connection waiting. A
+// template can be copied, with all that is in it, by every role that may create databases.
 const roleQuery = `WITH r AS (SELECT oid FROM pg_roles WHERE rolname = '%s')
 SELECT json_build_object(
  'found', EXISTS (SELECT FROM r),
@@ -594,15 +592,18 @@ SELECT json_build_object(
   OR p.rolname IN ('pg_read_all_data', 'pg_write_all_data', 'pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program'))),
  'databases', coalesce((SELECT json_agg(json_build_array(d.datname, pg_has_role(r.oid, d.datdba, 'MEMBER') OR EXISTS (
    SELECT FROM pg_shdepend s JOIN pg_roles p ON p.oid = s.refobjid WHERE s.refclassid = 'pg_authid'::regclass AND pg_has_role(r.oid, p.oid, 'MEMBER')
-    AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid)), d.datdba = r.oid) ORDER BY d.datname)
-  FROM r, pg_database d WHERE NOT d.datistemplate AND d.datname <> 'postgres'), '[]'::json),
+    AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid))
+   OR d.datistemplate AND EXISTS (SELECT FROM pg_roles p WHERE p.rolcreatedb AND pg_has_role(r.oid, p.oid, 'MEMBER')), d.datdba = r.oid, d.datistemplate) ORDER BY d.datname)
+  FROM r, pg_database d WHERE d.datname NOT IN ('postgres', 'template0', 'template1')), '[]'::json),
  'doors', coalesce((SELECT json_agg(json_build_array(d.datname, has_database_privilege(r.oid, d.oid, 'CONNECT'), EXISTS (
-   SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT'))) ORDER BY d.datname)
+   SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT')), EXISTS (
+   SELECT FROM pg_locks k WHERE k.locktype = 'object' AND k.classid = 'pg_database'::regclass AND k.objid = d.oid
+    AND k.mode IN ('ShareLock', 'ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock'))) ORDER BY d.datname)
   FROM r, pg_database d WHERE d.datallowconn AND d.datconnlimit <> -2), '[]'::json))`
 
 type databaseOf struct {
-	name           string
-	reached, owned bool
+	name                     string
+	reached, owned, template bool
 }
 
 // databasesOf are the databases of the PostgreSQL server and what the role can do with them. It asks as the user
@@ -628,7 +629,7 @@ func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountO
 	}
 	var answer struct {
 		Found, Strong    bool
-		Databases, Doors [][3]any
+		Databases, Doors [][4]any
 	}
 	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, set.Role), &answer); err != nil {
 		return pg, fmt.Errorf("the database server cannot be asked: %w", err)
@@ -636,11 +637,11 @@ func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountO
 	pg.owner, pg.found = owner, answer.Found
 	for _, d := range answer.Databases {
 		name, _ := d[0].(string)
-		pg.databases = append(pg.databases, databaseOf{name, answer.Strong || d[1] == true, d[2] == true})
+		pg.databases = append(pg.databases, databaseOf{name, answer.Strong || d[1] == true, d[2] == true, d[3] == true})
 	}
 	for _, d := range answer.Doors {
 		name, _ := d[0].(string)
-		pg.doors = append(pg.doors, doorOf{name, d[1] == true, d[2] == true})
+		pg.doors = append(pg.doors, doorOf{name, d[1] == true, d[2] == true, d[3] == true})
 	}
 	return pg, nil
 }
@@ -668,6 +669,9 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 		return nil, err
 	}
 	if err := s.equalToRoot(ctx, *l, p, who); err != nil {
+		return nil, err
+	}
+	if l.PythonPath, err = s.variables(*l, p, who); err != nil {
 		return nil, err
 	}
 	if err := errors.Join(s.onlyOdoo(*l), s.alsoIsNoOdoo(ctx, *l)); err != nil {
@@ -733,7 +737,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		return nil, fmt.Errorf("PostgreSQL does not know the role %s of %s", l.Role, l.systemd())
 	}
 	for _, d := range all {
-		if len(set.Databases) == 0 && d.owned {
+		if len(set.Databases) == 0 && d.owned && !d.template { // Odoo does not serve a template
 			l.Databases = append(l.Databases, d.name)
 		}
 	}

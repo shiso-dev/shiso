@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -127,6 +128,9 @@ func (c *odooConf) addons() *option {
 	return nil
 }
 
+// fromTheTop is how a folder begins that does not depend on where Odoo was started: /, ~/, ~user/, $NAME/ or ${NAME}/.
+var fromTheTop = regexp.MustCompile(`^(~[A-Za-z0-9_.-]*|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})?/`)
+
 // folders are the entries of addons_path as they are written there. One that an order cannot name, that Odoo reads from
 // the folder it was started in, or that is no folder but the rest of something else, is refused.
 func (c *odooConf) folders() ([]string, error) {
@@ -138,6 +142,8 @@ func (c *odooConf) folders() ([]string, error) {
 		return nil, confRefused("its addons_path names no folder: write all folders there that Odoo uses now")
 	case len(o.value) > maxText:
 		return nil, confRefused("its addons_path is too long")
+	case strings.Count(o.value, ",") >= maxList:
+		return nil, confRefused("its addons_path names more than %d folders", maxList)
 	}
 	var all []string
 	for i, f := range strings.Split(o.value, ",") {
@@ -152,7 +158,7 @@ func (c *odooConf) folders() ([]string, error) {
 			return refused("goes on in the next line: write a comma between two folders, and other options from the start of a line")
 		case strings.ContainsAny(f, "=#;"):
 			return refused("has a comment or another option in it, which Odoo reads as part of the folder: write that on a line of its own")
-		case !strings.ContainsRune("/~$", rune(f[0])):
+		case !fromTheTop.MatchString(f): // it can be a password on a line of its own, so it is not shown
 			return refused("does not begin with /: write the full path")
 		case strings.ContainsAny(f, `'"\`):
 			return refused(fmt.Sprintf("is %.200q: rename the folder, a quote or a backslash cannot be in a deploy", f))

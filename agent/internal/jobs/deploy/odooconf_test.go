@@ -277,6 +277,12 @@ func TestOnlyTheValueChanges(t *testing.T) {
 	if back, err := conf.back("/a,/c", "/new", []string{"/a", "/b"}, []string{"/new"}); err == nil {
 		t.Errorf("another list went back: %q", back)
 	}
+	// Nor is another option, wherever the text of before comes from.
+	for _, was := range []string{"/a,/b\ndb_password = x", "/a,/b\n[other]", "/a,/b\n[other]\nk = 1"} {
+		if back, err := conf.back(was, "/new", []string{"/a", "/b"}, []string{"/new"}); err == nil {
+			t.Errorf("%q brought something along: %q", was, back)
+		}
+	}
 	// Somebody wrote the old list in another form, and it begins like the new one.
 	other, _ := parseConf([]byte("[options]\naddons_path = /a, /b\ndb_name = x\n"))
 	if back, err := other.back("/a,/b", "/a", []string{"/a", "/b"}, []string{"/a"}); err != nil || string(back) != "[options]\naddons_path = /a,/b\ndb_name = x\n" {
@@ -289,6 +295,8 @@ func TestTheFoldersOfAFile(t *testing.T) {
 		debianConf: "/usr/lib/python3/dist-packages/odoo/addons",
 		sourceConf: "/opt/odoo/addons|/opt/odoo/enterprise|/opt/custom",
 		"[options]\naddons_path = ~/addons , $HOME/x,/opt/é,/opt/my addons,/opt/*\n": "~/addons|$HOME/x|/opt/é|/opt/my addons|/opt/*",
+		"[options]\naddons_path = ~odoo/x,${HOME}/x,/\n":                             "~odoo/x|${HOME}/x|/",
+		"[options]\naddons_path = /a" + strings.Repeat(",/a", maxList-1) + "\n":      "/a" + strings.Repeat("|/a", maxList-1),
 	} {
 		c, err := parseConf([]byte(text))
 		if err != nil {
@@ -315,6 +323,10 @@ func TestTheFoldersOfAFile(t *testing.T) {
 		"two quotes":              {`addons_path = "/a"`, "entry 1"},
 		"a backslash":             {`addons_path = /a\ b`, `/a\\ b`},
 		"a character of no width": {"addons_path = /a\u200b", "entry 1"},
+		"a password alone":        {"addons_path = /a,\n  $pbkdf2-sha512$planted-secret/x", "entry 2"},
+		"a word":                  {"addons_path = /a,~planted-secret", "entry 2"},
+		"a variable alone":        {"addons_path = /a,${planted-secret/x", "entry 2"},
+		"too many":                {"addons_path = /a" + strings.Repeat(",/a", maxList), "more than 1024 folders"},
 		"far too long":            {"addons_path = /" + strings.Repeat("a", 9000), "too long"},
 	} {
 		conf, err := parseConf([]byte("[options]\n" + c[0] + "\n"))

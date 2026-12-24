@@ -271,13 +271,16 @@ type work struct {
 func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
 
 // dropIn is what a job of SHISO's adds to an Odoo service: it does not start while it is closed, and it finds the
-// packages of the release beside its code. Either line can be there without the other.
+// packages of the release beside its code. Either line can be there without the other, and without both there is none.
 func dropIn(unit, python string, closable bool) string {
 	text := "# Made by \"shiso-agent job allow\".\n"
 	if closable {
 		text += "[Unit]\nConditionPathExists=!" + helper.ClosedMark("systemd:"+unit) + "\n"
 	}
-	return text + "[Service]\nEnvironment=PYTHONPATH=" + python + "\n"
+	if python != "" {
+		text += "[Service]\nEnvironment=PYTHONPATH=" + python + "\n"
+	}
+	return text
 }
 
 // Below a release's code, a module lies at most three levels deep: OCA/server-tools/<module> is one of a submodule.
@@ -328,10 +331,11 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err != nil {
 		return w, err
 	}
+	confFolder, _ := s.confFolder(l) // without it a check says why
 	// The state before the list: a list without its state would be a fault.
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
-		{dropInPath(l.systemd()), dropIn(l.systemd(), l.python(), true), 0o644}, {unitDir + "/" + unit, l.render(), 0o644},
+		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
 		{helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
@@ -378,6 +382,9 @@ func (l List) lines() (all [][2]string) {
 	if l.Backups != "" {
 		add("backups in", l.Backups)
 	}
+	if l.PythonPath != "" {
+		add("PYTHONPATH", l.PythonPath)
+	}
 	add("approval key", l.Keys...)
 	add("without a person", rules)
 	add("code from", l.Repository)
@@ -403,7 +410,7 @@ Compare the approval key with the one that SHISO shows, and the keys of the Git 
 This Odoo gets a drop-in, and is not restarted now:
 
 %s
-`, dropIn(w.list.systemd(), w.list.python(), true))
+`, dropIn(w.list.systemd(), w.list.pythonPath(), true))
 	} else {
 		was := old.lines()
 		for _, l := range was {
@@ -478,16 +485,25 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if err := s.free(ctx, l); err != nil {
 		return err
 	}
-	unit, closable := l.unitName()+".service", s.closedByOthers(l)
-	fmt.Fprintf(out, `%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go.
-
-These stay, because Odoo needs them for its next start:
+	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go.\n\n", unit, l.systemd(), l.Environment)
+	if python == "" {
+		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
+These stay: %s, and %s as it is.
+`, l.folder(), l.Conf)
+	} else {
+		fmt.Fprintf(out, `These stay, because Odoo needs them for its next start:
   %s, with the code that runs now
   %s, the PYTHONPATH line
   %s, as it is
 Before you take away the first, change addons_path in odoo.conf, take the drop-in away, run systemctl daemon-reload and
 restart %s.
-`, unit, l.systemd(), l.Environment, l.folder(), dropInPath(l.systemd()), l.Conf, l.systemd())
+Until you take the drop-in away, a PYTHONPATH in your own files has no effect. After that it counts again.
+`, l.folder(), dropInPath(l.systemd()), l.Conf, l.systemd())
+		if l.PythonPath != "" {
+			fmt.Fprintf(out, "Of yours the drop-in holds, behind the packages of the release: %s\n", l.PythonPath)
+		}
+	}
 	if err := confirmed(in, out); err != nil {
 		return err
 	}
@@ -499,13 +515,22 @@ restart %s.
 	if err := s.free(ctx, l); err != nil { // the question may have waited for hours
 		return err
 	}
+	if s.pythonPathAfter(l) != python {
+		return fmt.Errorf("a deploy to %s ended meanwhile: run this command again", l.systemd())
+	}
 	// Any of this may be gone already, when an earlier try was cut off.
 	if _, err := os.Lstat(s.at(unitDir + "/" + unit)); err == nil {
 		if _, err := s.systemctl(ctx, "disable", "--", unit); err != nil {
 			return err
 		}
 	}
-	if err := errors.Join(writeFile(s.at(dropInPath(l.systemd())), dropIn(l.systemd(), l.python(), closable), 0o644),
+	var dropin error
+	if closable := s.closedByOthers(l); python == "" && !closable {
+		dropin = gone(os.Remove(s.at(dropInPath(l.systemd()))))
+	} else {
+		dropin = writeFile(s.at(dropInPath(l.systemd())), dropIn(l.systemd(), python, closable), 0o644)
+	}
+	if err := errors.Join(dropin,
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
@@ -513,6 +538,15 @@ restart %s.
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
+}
+
+// pythonPathAfter is what the drop-in still sets without the job. Before the first release Odoo needs nothing of ours,
+// and our line would hide a value that the administrator set after he allowed the job.
+func (s server) pythonPathAfter(l List) string {
+	if state, err := s.readState(l); err == nil && state.Current == nil {
+		return ""
+	}
+	return l.pythonPath()
 }
 
 func gone(err error) error {
@@ -534,10 +568,10 @@ func (s server) closedByOthers(l List) bool {
 	return false
 }
 
-func (l List) render() string {
+func (l List) render(confFolder string) string {
 	var b strings.Builder
 	unit := l.unitName()
-	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit), "ConfFolder": l.confFolder()}); err != nil {
+	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit), "ConfFolder": confFolder}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()

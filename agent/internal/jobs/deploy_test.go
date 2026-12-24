@@ -785,6 +785,11 @@ func (w *world) remove(answer string) (string, error) {
 	return out.String(), err
 }
 
+// deployed is the state while a release runs that was deployed here.
+func (w *world) deployed() {
+	os.WriteFile(w.s.at(state41), []byte(`{"change":null,"current":`+recordOf("r2")+`,"last_number":7,"version":1}`+"\n"), 0o600)
+}
+
 // Case 9: the job believes only a list that nobody but root can have written.
 func TestDeployTheJobReadsItsList(t *testing.T) {
 	run := func(w *world) (int, string) {
@@ -846,6 +851,7 @@ func TestDeployTheJobReadsItsList(t *testing.T) {
 func TestDeployRemove(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
+	w.deployed()
 	before := w.tree()
 	if _, err := w.remove("no"); err == nil || w.tree() != before {
 		t.Errorf("no: %v", err)

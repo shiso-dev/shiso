@@ -289,7 +289,24 @@ func (e *Environment) openConf() (*confFile, error) {
 	if e.Conf == "" {
 		return nil, ErrConfClosed
 	}
-	return openConf(e.Server, e.Conf)
+	c, err := openConf(e.Server, e.Conf)
+	if err != nil {
+		return nil, err
+	}
+	if err := e.sticky(c); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+// sticky is an error when only the owner of the file or of its folder can replace it, and neither is the job.
+func (e *Environment) sticky(c *confFile) error {
+	folder, err := c.folder.Stat(".")
+	if err == nil && folder.Mode()&os.ModeSticky != 0 && int(folder.Sys().(*syscall.Stat_t).Uid) != e.UID {
+		err = confRefused("its folder %s has the sticky bit (t) and is not root's, so the job cannot replace a file there: sudo chmod -t %s", path.Dir(c.path), path.Dir(c.path))
+	}
+	return err
 }
 
 var fingerprintKey = regexp.MustCompile(`^[0-9a-f]{64}\n$`)
@@ -379,7 +396,7 @@ func (e *Environment) mayName(before, after []string, release string) error {
 	}
 	defer folder.Close()
 	for i, f := range after {
-		if !strings.HasPrefix(f+"/", all) {
+		if !strings.HasPrefix(path.Clean(f)+"/", all) {
 			if !slices.Contains(before, f) {
 				return refused(f, "is neither in the file already nor a folder of this release")
 			}
@@ -472,9 +489,13 @@ func (e *Environment) foldersBack() error {
 		return err
 	}
 	if bytes.Equal(text, c.text) {
-		return errors.Join(c.clean(), written(synced(c.folder)))
+		c.clean() // a half file that stays has the rights of the file, and the next deploy looks for it before it begins
+		return written(synced(c.folder))
 	}
-	return c.replace(text, e.at)
+	if err = c.replace(text, e.at); errors.Is(err, fs.ErrPermission) {
+		return errors.Join(e.sticky(c), err) // set since the deploy began, and what to do comes first
+	}
+	return err
 }
 
 // forget takes away what keep wrote, when nothing goes back any more.

@@ -55,13 +55,31 @@ func settings(argv []string, conf []byte, user, defaultData string) (odooSetting
 	return s, err
 }
 
+// shortened is an option that Odoo's parser completes to one that is read here, "" without one.
+func shortened(argv []string) string {
+	for _, a := range argv {
+		name, _, _ := strings.Cut(a, "=")
+		for _, long := range []string{"--config", "--database", "--db_user", "--db_host", "--db_port", "--data-dir"} {
+			if len(name) > 2 && name != long && strings.HasPrefix(long, name) {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 // readSettings is settings also for a database on another server, whose name is then in Socket.
 func readSettings(argv []string, conf []byte, user, defaultData string) (odooSettings, error) {
+	if name := shortened(argv); name != "" {
+		return odooSettings{}, fmt.Errorf("its command has the shortened option %s: write the option in full", name)
+	}
 	opts := discover.ParseOptions(conf)
 	get := func(key, short, long string) string {
 		v := option(argv, short, long)
 		if v == "" {
-			v = opts[key]
+			if v = opts[key]; v == "false" {
+				return ""
+			}
 		}
 		if v == "False" || v == "None" {
 			return ""

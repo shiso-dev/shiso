@@ -22,10 +22,11 @@ type cluster struct {
 	doors     []doorOf
 }
 
-// doorOf is one database that takes connections, "postgres" and the templates too.
+// doorOf is one database that takes connections, "postgres" and "template1" too.
 type doorOf struct {
 	name         string
-	ours, others bool // the role may connect to it; another one that is no superuser may
+	ours, others bool // the role may connect to it; another one may
+	busy         bool // whoever connects to it has to wait, without any limit
 }
 
 // openMax: more open databases than this are not named, because the answer of a check has a size.
@@ -42,7 +43,7 @@ const everybodyQuery = `SELECT json_build_object('create', d.can_create OR n.nsp
   CASE WHEN n.nspname IS NOT NULL THEN format('REVOKE CREATE ON SCHEMA %I FROM PUBLIC;', n.nspname) END,
   CASE WHEN n.nspname IS NOT NULL AND NOT d.common THEN format('GRANT ALL ON SCHEMA %I TO %I;', n.nspname, d.owner) END,
   t.line))
-FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datistemplate OR datname = 'postgres' AS common,
+FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datname IN ('postgres', 'template0', 'template1') AS common,
    has_database_privilege('public'::name, oid, 'CREATE') AS can_create FROM pg_database WHERE datname = current_database()) d
  LEFT JOIN (SELECT nspname FROM pg_namespace WHERE has_schema_privilege('public'::name, oid, 'CREATE') ORDER BY oid LIMIT 1) n ON true
  LEFT JOIN (SELECT count(*) OVER () AS tables, format('REVOKE %s ON %I.%I FROM PUBLIC;', string_agg(DISTINCT x.privilege_type, ', '), s.nspname, a.relname) AS line
@@ -71,7 +72,7 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 }
 
 // openToAll names the databases in which every role meets every other one: those of other environments that the role can
-// connect to, and, when there is another role that can, those of the list, "postgres" and the templates.
+// connect to, and, when there is another role that can, those of the list, "postgres" and "template1".
 func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *List) (open []reached) {
 	ctx, stop := context.WithTimeout(ctx, s.limit/2) // a neighbour can have many databases, or one that does not answer
 	defer stop()
@@ -97,6 +98,10 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			Lines  string
 		}
 		what := "database:" + d.name
+		if d.busy {
+			open = append(open, reached{what, fmt.Sprintf("nobody can say who may use the database %q: it is being renamed, copied or dropped. Wait until that has ended, and look again", d.name)})
+			continue
+		}
 		if err := s.ask(ctx, pg.owner, set, d.name, everybodyQuery, &may); err != nil {
 			open = append(open, reached{what, fmt.Sprintf("nobody can say who may use the database %q: %v", d.name, err)})
 			continue
@@ -115,9 +120,13 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 		if may.Owner != "" { // an Odoo can use a database only through PUBLIC, when somebody made it by hand
 			text += fmt.Sprintf(" Once it is closed, only its owner %q and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", may.Owner)
 		}
-		text += " Its administrator closes it with these lines, connected to this database: " + may.Lines
-		if may.Tables > 1 {
-			text += " And so for each other table."
+		switch {
+		case plain(may.Lines) != may.Lines: // shown as another letter, a line could close another database
+			text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown: its administrator takes the rights of PUBLIC away by hand."
+		case may.Tables > 1:
+			text += " Its administrator closes it with these lines, connected to this database: " + may.Lines + " And so for each other table."
+		default:
+			text += " Its administrator closes it with these lines, connected to this database: " + may.Lines
 		}
 		open = append(open, reached{what, text})
 	}

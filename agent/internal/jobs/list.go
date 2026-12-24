@@ -52,6 +52,7 @@ type List struct {
 	User              string   `json:"user"`
 	Role              string   `json:"role"`
 	Backups           string   `json:"backup_folder"` // of this service's backup job, "" without one
+	PythonPath        string   `json:"python_path"`   // what the administrator set for this Odoo, "" for nothing
 	Keys              []string `json:"approval_keys"`
 	AcceptsRules      bool     `json:"accepts_rules"`
 	AcceptsEnterprise bool     `json:"accepts_enterprise"`
@@ -167,6 +168,11 @@ func (l List) check() error {
 	if l.Backups != "" && checkPath("the backup folder", l.Backups) != nil || l.Port < 1 || l.Port > 65535 || l.Version != 1 {
 		return errors.New("a value of the list is not valid")
 	}
+	if l.PythonPath != "" {
+		if err := checkPythonPath(l.PythonPath); err != nil {
+			return err
+		}
+	}
 	if l.Also == nil || l.Submodules == nil || l.HostKeys == nil {
 		return errors.New("a list is missing")
 	}
@@ -191,7 +197,7 @@ func (s server) readList(name string) (List, error) {
 		return l, err
 	}
 	if json.Unmarshal(raw, &l) != nil || !bytes.Equal([]byte(l.text()), raw) || l.Name != name {
-		return List{}, fmt.Errorf("%s is not a list that this version of the agent wrote", path)
+		return List{}, fmt.Errorf("%s is not a list that this version of the agent wrote: it is of an older version, or somebody changed it", path)
 	}
 	if err := l.check(); err != nil {
 		return List{}, fmt.Errorf("%s: %w", path, err)
@@ -284,7 +290,7 @@ func (s server) lists() ([]List, error) {
 	for _, f := range files {
 		l, err := s.readList(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "deploy-"), ".json"))
 		if err != nil {
-			return nil, fmt.Errorf("%w: find out who changed it, then take it away and run this command again", err)
+			return nil, fmt.Errorf("%w. If the agent was updated since, take it away and run \"shiso-agent job allow deploy\" for it again. If not, find out first who changed it", err)
 		}
 		all = append(all, l)
 	}

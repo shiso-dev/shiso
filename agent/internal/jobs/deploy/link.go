@@ -148,6 +148,9 @@ func (e *Environment) Apply(o statement.Statement) error {
 		}
 		if folders != nil {
 			defer folders.Close()
+			if err := folders.clean(); err != nil { // found now, while nothing has changed
+				return err
+			}
 		}
 	}
 	next, err := releases.Check(e.Folder, o.Deploy.Release.Name, e.UID)
@@ -182,7 +185,7 @@ func (e *Environment) Apply(o statement.Statement) error {
 	return nil
 }
 
-// Finish makes the new release the one that runs: from here on nothing goes back.
+// Finish makes the new release the one that runs: from here on nothing goes back. An error means that it does not run.
 func (e *Environment) Finish() error {
 	if e.State.Change == nil {
 		return ErrNoChange
@@ -197,7 +200,8 @@ func (e *Environment) Finish() error {
 		return err
 	}
 	e.State = done
-	return e.forget()
+	e.forget() // what stays is taken away by the next start
+	return nil
 }
 
 // Restore puts back what an unfinished change replaced. It needs nothing but the state: no order, no release that is

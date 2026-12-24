@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/release"
 	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
@@ -83,7 +84,7 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 		return fail("bad_list")
 	}
 	unit := l.unitName()
-	l, e, lock, broken := s.repair(l.Name)
+	l, e, lock, broken, why := s.repair(l.Name)
 	if lock != nil {
 		lock.Close() // a check changes nothing and can take a minute, and so can the deletion of what the agent left
 	}
@@ -93,7 +94,8 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 	}
 	switch {
 	case broken != "":
-		return fail(broken)
+		out.FailBecause(broken, why)
+		return 1
 	case refused != nil:
 		return fail("bad_request")
 	case !asked:
@@ -105,35 +107,39 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 }
 
 // repair takes the lock, reads the list and the state, and puts back what a change that was cut off replaced. The lock
-// is the caller's to close. broken says what is wrong.
-func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken string) {
+// is the caller's to close. broken says what is wrong, and why is more about it for the journal: Odoo's user can stand
+// in the way of a repair, and then only the administrator can go on.
+func (s server) repair(name string) (l List, e *deploy.Environment, lock *os.File, broken, why string) {
 	l, err := s.readList(name)
 	if err != nil {
-		return l, nil, nil, "bad_list"
+		return l, nil, nil, "bad_list", ""
 	}
 	records, err := s.openOwn(l.stateFolder(), true)
 	if err != nil {
-		return l, nil, nil, "bad_state"
+		return l, nil, nil, "bad_state", ""
 	}
 	defer records.Close()
 	if lock, err = deploy.Lock(records, s.patience); errors.Is(err, deploy.ErrLocked) {
-		return l, nil, nil, "locked"
+		return l, nil, nil, "locked", ""
 	} else if err != nil {
-		return l, nil, nil, "bad_state"
+		return l, nil, nil, "bad_state", ""
 	}
 	// Whoever had the lock may have been the command, with another list.
 	environment := l.Environment
 	if l, err = s.readList(name); err != nil || l.Environment != environment {
-		return l, nil, lock, "bad_list"
+		return l, nil, lock, "bad_list", ""
 	}
 	if e, err = s.openEnvironment(l); err != nil {
-		return l, nil, lock, "bad_state"
+		return l, nil, lock, "bad_state", ""
 	}
-	if e.Restore() != nil {
-		return l, nil, lock, "not_repaired"
+	if err := e.Restore(); err != nil {
+		return l, nil, lock, "not_repaired", said(err)
 	}
-	return l, e, lock, ""
+	return l, e, lock, "", ""
 }
+
+// said is an error as an administrator reads it, in one line and without the word that SHISO knows it by.
+func said(err error) string { return short(strings.TrimPrefix(err.Error(), release.CodeOf(err)+": ")) }
 
 func (s server) takeRequest(unit string) (deploy.Request, bool, error) {
 	folder, err := s.openOwn(RequestFolder(unit), false)
@@ -209,6 +215,7 @@ func (l List) changedTo(now List) (fields []string) {
 	}{
 		{"user", l.User == now.User}, {"odoo_conf", l.Conf == now.Conf}, {"databases", slices.Equal(l.Databases, now.Databases)},
 		{"role", l.Role == now.Role}, {"database_server", l.Socket == now.Socket}, {"database_port", l.Port == now.Port}, {"backup_folder", l.Backups == now.Backups},
+		{"python_path", l.PythonPath == now.PythonPath},
 	} {
 		if !f.same {
 			fields = append(fields, f.name)

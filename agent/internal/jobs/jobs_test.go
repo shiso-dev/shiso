@@ -57,7 +57,7 @@ func TestTheUnitsOfEveryTemplate(t *testing.T) {
 	name := regexp.MustCompile(`^shiso-(job-(` + strings.Join(kinds, "|") + `)-[a-z0-9][a-z0-9-]*|copy-[a-z0-9-]+)$`)
 	deploy := List{Name: "acme-prod", Environment: 41, Service: "systemd:odoo-17.service"}
 	restore := restoreUnit{Name: "acme", Environment: "41", Service: "odoo-17.service"}
-	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render(), restore.unit(): restore.render()}
+	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render()}
 	if len(texts) != len(kinds) {
 		t.Fatalf("%d kinds, %d templates tested", len(kinds), len(texts))
 	}
@@ -130,6 +130,16 @@ func TestSettingsOfTheRunningOdoo(t *testing.T) {
 		{"odoo -c /etc/odoo.conf", "[options]\ndb_host = db.example.com\n", "error"},
 		{"odoo -c /etc/odoo.conf --db_port=x", conf, "error"},
 		{"odoo -c /etc/odoo.conf --db_user postgres", conf, "error"},
+		{"odoo -c /etc/odoo.conf -D /data", "[options]\ndb_host = false\ndb_port = false\ndb_user = false\ndb_name = false\n", "/data /run/postgresql 5432 odoo"},
+		// Odoo's parser completes a shortened option.
+		{"odoo -c /etc/odoo.conf --db_us=x", conf, "error"},
+		{"odoo -c /etc/odoo.conf --db_us x", conf, "error"},
+		{"odoo -c /etc/odoo.conf --db_h=/tmp", conf, "error"},
+		{"odoo -c /etc/odoo.conf --db_p 5433", conf, "error"},
+		{"odoo -c /etc/odoo.conf --datab=x", conf, "error"},
+		{"odoo -c /etc/odoo.conf --data-d=/x", conf, "error"},
+		{"odoo -c /etc/odoo.conf --conf=/etc/other.conf", conf, "error"},
+		{"odoo -c /etc/odoo.conf --db_maxconn=8 --db-filter=x --http-port 1", conf, "/srv/odoo /run/postgresql 5432 erp"},
 	} {
 		s, err := settings(strings.Fields(c.argv), []byte(c.conf), "odoo", "/home/deploy/.local/share/Odoo")
 		got := "error"

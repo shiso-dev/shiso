@@ -614,8 +614,16 @@ func TestServer2GTheFoldersInTheSettings(t *testing.T) {
 	if now, _ := os.ReadFile(conf); !strings.Contains(string(now), "\naddons_path = "+envFolder+"/current/code,/srv/addons\n  # planted-secret\nworkers = 0") || look() != before {
 		t.Errorf("%q %s, before %s", now, look(), before)
 	}
-	// The run ends here. The next start of the real unit has to put it all back.
-	sh(t, "systemctl start "+deployUnit+"; until [ \"$(systemctl is-active "+deployUnit+")\" != active ]; do sleep 0.05; done; ! systemctl is-failed "+deployUnit)
+	// The run ends here. The next start of the real unit has to put it all back. In a sticky folder of Odoo's user it
+	// cannot, and says what to do.
+	// systemd refuses a sixth start within 10 seconds, and this test makes six: those before it do not count.
+	const start = "systemctl reset-failed " + deployUnit + "; systemctl start " + deployUnit + "; until [ \"$(systemctl is-active " + deployUnit + ")\" != active ]; do sleep 0.05; done; "
+	folder := strings.Fields(sh(t, "stat -c '%u:%g %a' /etc/odoo"))
+	sh(t, "chown odoo /etc/odoo; chmod 1755 /etc/odoo; "+start+"systemctl is-failed "+deployUnit)
+	if said := sh(t, "journalctl -u "+deployUnit+" -o cat | grep not_repaired | tail -1"); !strings.Contains(said, `"error":"not_repaired","why":"`) || !strings.Contains(said, "sudo chmod -t /etc/odoo") {
+		t.Errorf("sticky: %s", said)
+	}
+	sh(t, "chmod -t /etc/odoo; "+start+"! systemctl is-failed "+deployUnit+"; chown "+folder[0]+" /etc/odoo; chmod "+folder[1]+" /etc/odoo")
 	if now, _ := os.ReadFile(conf); string(now) != text || look() != before {
 		t.Errorf("back: %q %s, before %s", now, look(), before)
 	}
@@ -623,7 +631,7 @@ func TestServer2GTheFoldersInTheSettings(t *testing.T) {
 		t.Errorf("left: %s", left)
 	}
 	if again := checkDeploy(t); again["odoo_conf_fingerprint"] != out["odoo_conf_fingerprint"] {
-		t.Error("the same file has another mark")
+		t.Errorf("the same file has another mark: %v", again)
 	}
 }
 
@@ -667,6 +675,8 @@ func TestServer3AClosedOdooStaysDown(t *testing.T) {
 }
 
 func TestServer4Remove(t *testing.T) {
+	state, _ := os.ReadFile(stateFolder + "/state.json") // a release runs, so Odoo needs its packages
+	os.WriteFile(stateFolder+"/state.json", []byte(strings.Replace(string(state), `"current":null`, `"current":{"version":1,"name":"r1","commit":"`+strings.Repeat("a", 40)+`","content_number":"`+strings.Repeat("0", 64)+`","python_number":null,"packages":[],"enterprise":null}`, 1)), 0o600)
 	out, err := command("yes", "job", "remove", "deploy", "--name", "acme")
 	if err != nil {
 		t.Fatal(err, out)
@@ -684,4 +694,65 @@ func TestServer4Remove(t *testing.T) {
 	}
 	time.Sleep(time.Second)
 	sh(t, "systemctl is-active shiso-agent-helper")
+}
+
+// An Odoo with a PYTHONPATH of its own: what systemd makes of both lines, and that the first one is back afterwards.
+func TestServer5APythonPathOfItsOwn(t *testing.T) {
+	const own = "/opt/own/odoo"
+	runsWith := func(what, want string) {
+		t.Helper()
+		sh(t, "systemctl restart odoo-17; sleep 1")
+		if got := sh(t, "tr '\\0' '\\n' </proc/"+pidOf(t, "odoo-17")+"/environ | grep ^PYTHONPATH="); got != want {
+			t.Errorf("%s: Odoo runs with %s, want %s", what, got, want)
+		}
+	}
+	const dir = "/run/systemd/system/odoo-17.service.d"
+	sh(t, "rm -rf "+odooDropIn+" /var/lib/shiso-deploy/41 /opt/shiso/envs/41; mkdir -p "+own+" "+dir+"; printf '[Service]\\nEnvironment=PYTHONPATH="+own+"\\n' >"+dir+"/own.conf; systemctl daemon-reload")
+	t.Cleanup(func() { sh(t, "rm -rf "+dir+" "+odooDropIn+"; systemctl daemon-reload; systemctl restart odoo-17") })
+	runsWith("before", "PYTHONPATH="+own)
+	if out, err := command("yes", rules()...); err != nil {
+		t.Fatal(err, out)
+	}
+	runsWith("allowed", odooPath+":"+own)
+	if out := checkDeploy(t); out["result"] != "checked" || fmt.Sprint(out["changed"]) != "[]" {
+		t.Errorf("%v", out)
+	}
+	sh(t, "chmod 0777 "+own)
+	if out := checkDeploy(t); out["result"] != "refused" || !strings.Contains(fmt.Sprint(out["reason"]), own) {
+		t.Errorf("everybody can put code there: %v", out)
+	}
+	sh(t, "chmod 0755 "+own+"; mv "+dir+"/own.conf "+dir+"/zz.conf; systemctl daemon-reload")
+	runsWith("read after ours, it wins", "PYTHONPATH="+own)
+	if out := checkDeploy(t); out["result"] != "refused" || !strings.Contains(fmt.Sprint(out["reason"]), "zz.conf") {
+		t.Errorf("it wins over the packages of a release: %v", out)
+	}
+	sh(t, "mv "+dir+"/zz.conf "+dir+"/own.conf; systemctl daemon-reload")
+	runsWith("first again", odooPath+":"+own)
+	// Another Odoo finds the same folder behind a link. That is right while the folder is root's.
+	sh(t, "ln -sfn "+own+" /opt/link; mkdir -p /run/systemd/system/odoo-root.service.d; printf '[Service]\\nEnvironment=PYTHONPATH=/opt/link\\n' >/run/systemd/system/odoo-root.service.d/own.conf; systemctl daemon-reload")
+	t.Cleanup(func() { sh(t, "rm -rf /run/systemd/system/odoo-root.service.d /opt/link; systemctl daemon-reload") })
+	if out := checkDeploy(t); fmt.Sprint(out["shared"]) != "[]" {
+		t.Errorf("root's folder: %v", out)
+	}
+	sh(t, "chown odoo: "+own)
+	if out := checkDeploy(t); fmt.Sprint(out["shared"]) != "[service:odoo-root.service]" || !strings.Contains(fmt.Sprint(out["shared_text"]), "loads Python code from "+own) {
+		t.Errorf("what is deployed here can write in it: %v", out)
+	}
+	sh(t, "chown root: "+own)
+	remove := func(what string) {
+		t.Helper()
+		if out, err := command("yes", "job", "remove", "deploy", "--name", "acme"); err != nil || !strings.Contains(out, "counts again") {
+			t.Fatal(what, err, out)
+		}
+		runsWith(what, "PYTHONPATH="+own)
+	}
+	remove("removed")
+	// The administrator sets it only after the command.
+	sh(t, "mv "+dir+"/own.conf /opt/own.conf; systemctl daemon-reload; systemctl restart odoo-17; sleep 1")
+	if out, err := command("yes", rules()...); err != nil {
+		t.Fatal(err, out)
+	}
+	sh(t, "mv /opt/own.conf "+dir+"/own.conf; systemctl daemon-reload")
+	runsWith("ours hides it", odooPath)
+	remove("set later, and removed")
 }

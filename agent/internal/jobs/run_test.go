@@ -390,7 +390,7 @@ func TestAStartRepairsAnUnfinishedChange(t *testing.T) {
 	os.WriteFile(w.s.at(state41), []byte(`{"change":{"new":`+record+`,"phase":"link"},"current":null,"last_number":7,"version":1}`+"\n"), 0o600)
 	os.MkdirAll(env+"/current/x", 0o755)
 	w.ask(checkText)
-	if code, lines := w.start(); code == 0 || lines[len(lines)-1] != `{"v":1,"event":"failed","error":"not_repaired"}` {
+	if code, lines := w.start(); code == 0 || !strings.HasPrefix(lines[len(lines)-1], `{"v":1,"event":"failed","error":"not_repaired","why":"`) || !strings.Contains(lines[len(lines)-1], "current") {
 		t.Errorf("%d %q", code, lines)
 	}
 }
@@ -597,6 +597,24 @@ func TestTheLookKeepsLittle(t *testing.T) {
 		if got["result"][0] != "checked" || !slices.Equal(got["shared"], []string{"service:b.service"}) || !strings.Contains(got["shared_text"][0], "more than") {
 			t.Errorf("%s: %.600v", what, got)
 		}
+	}
+}
+
+// A stopped service can name as many settings files as systemd takes lines: what is kept of them is counted too.
+func TestTheLookAtManyStartLinesHasAnEnd(t *testing.T) {
+	w := allowed(t)
+	w.service("b.service", "other", "/usr/bin/b")
+	var lines []string
+	for i := range 3 * keptMax / maxSmall {
+		conf := fmt.Sprintf("/etc/odoo/b%d.conf", i)
+		w.write(conf, "[options]\ndb_user = b\ndb_name = b\n# "+strings.Repeat("a", maxSmall-200)+"\n")
+		lines = append(lines, execLine("/usr/bin/odoo -c "+conf, ""))
+	}
+	w.units["b.service"]["ExecStartEx"] = strings.Join(lines, "\n")
+	w.stop("b.service")
+	got := w.checked()
+	if !slices.Equal(got["shared"], []string{"service:b.service"}) || !strings.Contains(got["shared_text"][0], "more than 4 MB") {
+		t.Errorf("%.600v", got)
 	}
 }
 

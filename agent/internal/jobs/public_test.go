@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -39,6 +40,10 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 		"ours may not connect":       {`["else",false,true],["postgres",false,true]`, "else", open, nil, []string{}},
 		"nobody else can":            {`["else",true,false],["postgres",true,false],["prod",true,false]`, "prod", open, nil, []string{"else"}},
 		"nobody else, and not to it": {`["else",true,false]`, "else", readable, []string{"else"}, nil},
+		// Connecting would wait for that lock before any limit of the question counts.
+		"it is being renamed":        {`["else",true,true,true],["postgres",true,true,false],["prod",true,true,false]`, "else", closed, []string{"else"}, []string{"postgres", "prod"}},
+		"its own is being copied":    {`["else",true,true,false],["postgres",true,true,false],["prod",true,true,true]`, "prod", closed, []string{"prod"}, []string{"else", "postgres"}},
+		"ours may not, and it is so": {`["else",false,true,true]`, "else", closed, nil, []string{}},
 	} {
 		w := newWorld(t)
 		w.doors(c.doors)
@@ -71,6 +76,30 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	w.refuses("without a person", said, staging())
 	if got := w.checked(); fmt.Sprint(got["shared"], got["shared_text"]) != "[database:else] ["+said+"]" {
 		t.Errorf("%v", got)
+	}
+}
+
+// Lines with a letter that a screen or SHISO shows as another one would close another database.
+func TestLinesThatCannotBeCopied(t *testing.T) {
+	for _, odd := range []string{"\u00a0", "\n", "\u202e", "\u200b", "\x1b"} {
+		w := allowed(t)
+		w.doors(`["else",true,true]`)
+		lines, _ := json.Marshal(`REVOKE CREATE ON SCHEMA "a` + odd + `b" FROM PUBLIC;`)
+		w.inside = map[string]string{"else": `{"create":true,"tables":2,"lines":` + string(lines) + `}`}
+		got := strings.Join(w.checked()["shared_text"], "|")
+		if !strings.Contains(got, `the database "else" is open`) || strings.Contains(got, "REVOKE") || strings.Contains(got, "each other table") || !strings.Contains(got, "cannot be shown") {
+			t.Errorf("%q: %s", odd, got)
+		}
+	}
+}
+
+// PostgreSQL lets every role that may create databases copy a template, whoever owns it and whoever may connect to it.
+func TestATemplateThatSomebodyMade(t *testing.T) {
+	w := newWorld(t)
+	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\n")
+	w.pg = `{"found":true,"strong":false,"databases":[["mould",true,true,true],["prod",true,true,false]]}`
+	if out := w.mustAllow(argsOf()); !slices.Equal(w.list().Databases, []string{"prod"}) || !strings.Contains(out, `"mould"`) {
+		t.Errorf("Odoo does not serve a template: %q\n%s", w.list().Databases, out)
 	}
 }
 

@@ -41,6 +41,7 @@ type line struct {
 	Value string `json:"value,omitempty"`
 	Parts int    `json:"parts,omitempty"`
 	Error string `json:"error,omitempty"`
+	Why   string `json:"why,omitempty"` // for the administrator, who reads the journal
 }
 
 // Output writes what a run has to say, for the journal.
@@ -56,7 +57,12 @@ func (o Output) write(l line) {
 func (o Output) Start(id string) { o.write(line{Event: "started", ID: id}) }
 
 // Fail is the last line of a run that did not do what it was started for.
-func (o Output) Fail(code string) { o.write(line{Event: "failed", Error: code}) }
+func (o Output) Fail(code string) { o.FailBecause(code, "") }
+
+// FailBecause is Fail with a short text for whoever reads the journal of the server.
+func (o Output) FailBecause(code, why string) {
+	o.write(line{Event: "failed", Error: code, Why: why})
+}
 
 // Done is the last line of every other run, after the whole result. One that is too large is a failure, never a
 // shorter one.
@@ -131,7 +137,7 @@ func (g *Gather) Add(text string) (ended bool, err error) {
 	if again, err := json.Marshal(l); err != nil || string(again) != text { // no unknown, repeated or other field
 		return false, errNotWhole
 	}
-	if l.Event == "failed" && l == (line{V: 1, Event: "failed", Error: l.Error}) && word.MatchString(l.Error) {
+	if l.Event == "failed" && l == (line{V: 1, Event: "failed", Error: l.Error, Why: l.Why}) && word.MatchString(l.Error) {
 		return false, Failed(l.Error)
 	}
 	if !g.started {

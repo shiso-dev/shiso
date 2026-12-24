@@ -491,6 +491,27 @@ func TestNothingCanBeWritten(t *testing.T) {
 	}
 }
 
+// The release runs and the state says so: that something of the change cannot be taken away makes no failed deploy.
+func TestWhatIsLeftOfAChangeFailsNothing(t *testing.T) {
+	s := newServer(t)
+	e := s.open(t)
+	if err := change(e, "r1", s.place(t, "r1")); err != nil {
+		t.Fatal(err)
+	}
+	left := s.records + "/" + savedFile
+	os.MkdirAll(left+"/x", 0o755)
+	if err := e.Finish(); err != nil || current(e) != "r1" || current(s.open(t)) != "r1" {
+		t.Errorf("%v", err)
+	}
+	os.RemoveAll(left + "/x")
+	if err := s.open(t).Restore(); err != nil { // the next start takes it away
+		t.Error(err)
+	}
+	if _, err := os.Lstat(left); err == nil {
+		t.Error("it is still there")
+	}
+}
+
 // Rule 12: one form, every field written, "none yet" too.
 func TestTheStateHasOneForm(t *testing.T) {
 	s := newServer(t)

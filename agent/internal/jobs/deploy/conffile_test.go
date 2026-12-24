@@ -171,7 +171,7 @@ func TestTheSameFoldersWriteNothing(t *testing.T) {
 // Rules 2, 8 and 9: what an order may put into the file.
 func TestTheFoldersOfAnOrder(t *testing.T) {
 	const old = "/opt/odoo/addons"
-	s := newWithConf(t, strings.Replace(acme, "/opt/custom", "/opt/custom*,/opt/my addons,"+place+"/releases/r0/code,"+ours+"/gone", 1))
+	s := newWithConf(t, strings.Replace(acme, "/opt/custom", "/opt/custom*,/opt/my addons,"+place+"/releases/r0/code,"+ours+"/gone,//opt/shiso/envs/42/current/code,/opt/./shiso/envs/42/current/code,/opt/x/../shiso/envs/42/code", 1))
 	number := s.module(t, "r1")
 	os.MkdirAll(s.env+"/releases/r2/code/other", 0o755)
 	os.MkdirAll(s.root+"/tmp/x/sale_x", 0o755)
@@ -207,6 +207,9 @@ func TestTheFoldersOfAnOrder(t *testing.T) {
 	refused("an old one with a blank", ours, " "+old)
 	refused("an old one of another release", ours, place+"/releases/r0/code")
 	refused("an old one that this release does not have", ours, ours+"/gone")
+	for _, other := range []string{"//opt/shiso/envs/42/current/code", "/opt/./shiso/envs/42/current/code", "/opt/x/../shiso/envs/42/code"} {
+		refused("an old one of another environment, written otherwise", ours, other)
+	}
 	refused("none")
 	// What is there already stays exactly as written, whatever it is; what is missing was signed away.
 	e := s.open(t)
@@ -513,6 +516,9 @@ func TestTheNewFileCannotBeWritten(t *testing.T) {
 			}
 		}
 		err := carryOut(e, o)
+		if now := s.open(t); now.State.Change != nil { // the file is the old one: what lies beside it holds nothing up
+			t.Errorf("%s: the change is still open", name)
+		}
 		os.RemoveAll(half)
 		if again := s.open(t).Restore(); err == nil || again != nil || s.conf() != old || s.link() != "" {
 			t.Errorf("%s: %v, %v, %q", name, err, again, s.conf())
@@ -559,6 +565,100 @@ func TestTheRepairKeepsWhatOthersWrote(t *testing.T) {
 		if err := s.open(t).Restore(); err == nil || s.conf() != acmeNew {
 			t.Errorf("what was kept is %s: %v %q", what, err, s.conf())
 		}
+	}
+}
+
+// Something stands in the place of the new file before the deploy begins. It is found while nothing has changed yet.
+func TestSomethingInThePlaceOfTheNewFile(t *testing.T) {
+	s := newWithConf(t, acme)
+	number := s.module(t, "r1")
+	half := s.root + "/etc/odoo/.odoo.conf.shiso-new"
+	os.MkdirAll(half+"/x", 0o755)
+	e := s.open(t)
+	o := s.orderWith(t, e, "r1", number, ours)
+	linked := false
+	e.step = func() { linked = linked || s.link() != "" }
+	if err := carryOut(e, o); err == nil || linked || s.open(t).State.Change != nil || s.conf() != acme {
+		t.Errorf("%v, link moved %v, %q", err, linked, s.conf())
+	}
+	if _, err := os.Lstat(half + "/x"); err != nil {
+		t.Error("it was taken away")
+	}
+	os.RemoveAll(half)
+	os.WriteFile(half, []byte("of a cut"), 0o600) // of ours: it goes, but not in a check
+	e = s.open(t)
+	o = s.orderWith(t, e, "r1", number, ours)
+	if _, err := os.Lstat(half); err != nil {
+		t.Error("a check took it away")
+	}
+	if err := carryOut(e, o); err != nil || !strings.Contains(s.conf(), ours) {
+		t.Errorf("%v %q", err, s.conf())
+	}
+}
+
+// In a sticky folder only the owner of a file or of the folder can replace it, and the job has no right around that.
+func TestAStickyFolderOfSomebodyElse(t *testing.T) {
+	s := newWithConf(t, acme)
+	folder := s.root + "/etc/odoo"
+	os.Chmod(folder, 0o755|os.ModeSticky)
+	e := s.open(t)
+	if _, _, err := e.Addons(); err != nil {
+		t.Errorf("a sticky folder of its own: %v", err)
+	}
+	e.UID++
+	if _, _, err := e.Addons(); err == nil || !strings.Contains(err.Error(), "chmod -t") {
+		t.Errorf("%v", err)
+	}
+	os.Chmod(folder, 0o755)
+	if _, _, err := e.Addons(); err != nil {
+		t.Errorf("not sticky: %v", err)
+	}
+}
+
+// The folder becomes a sticky one while a deploy is unfinished: the repair says what to do, and goes on after it.
+func TestAFolderThatBecomesSticky(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("nothing stops root here")
+	}
+	s := newWithConf(t, acme)
+	number := s.module(t, "r1")
+	if err := carryOut(s.open(t), s.orderWith(t, s.open(t), "r1", number, ours)); err != nil {
+		t.Fatal(err)
+	}
+	folder := s.root + "/etc/odoo"
+	os.Chmod(folder, 0o555|os.ModeSticky)
+	defer os.Chmod(folder, 0o755)
+	e := s.open(t)
+	e.UID++
+	err := e.Restore()
+	if err == nil || !strings.HasPrefix(err.Error(), ErrConf.Error()+": its folder ") || !strings.Contains(err.Error(), "chmod -t /etc/odoo") || s.conf() == acme {
+		t.Errorf("%v", err)
+	}
+	os.Chmod(folder, 0o755)
+	if err := s.open(t).Restore(); err != nil || s.conf() != acme {
+		t.Errorf("after chmod -t: %v %q", err, s.conf())
+	}
+}
+
+// An attribute that SHISO does not know would be missing in the new file, so such a file is left alone.
+func TestAnAttributeThatNobodyKnows(t *testing.T) {
+	s := newWithConf(t, acme)
+	file := s.root + confPath
+	if err := unix.Setxattr(file, "user.note", []byte("x"), 0); err != nil {
+		t.Skip("this disk has no attributes: ", err)
+	}
+	e := s.open(t)
+	if _, _, err := e.Addons(); err != nil {
+		t.Errorf("a note of the administrator: %v", err)
+	}
+	rights := make([]byte, 20) // the right to use low ports, in the form of linux/capability.h
+	binary.LittleEndian.PutUint32(rights, 0x02000000)
+	binary.LittleEndian.PutUint32(rights[4:], 1<<unix.CAP_NET_BIND_SERVICE)
+	if err := unix.Setxattr(file, "security.capability", rights, 0); err != nil {
+		t.Skip("only root can set such an attribute: ", err)
+	}
+	if _, _, err := e.Addons(); err == nil || !strings.Contains(err.Error(), "security.capability") {
+		t.Errorf("%v", err)
 	}
 }
 

@@ -34,12 +34,14 @@ While a deploy runs, or an unfinished one has Odoo closed, neither command chang
 
 `sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove deploy --name acme-prod` takes it back; what Odoo needs for its next start stays and is named.
 
+After an update of the agent, SHISO can show `bad_list`, and a command can say that a list is of an older version. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and run `job allow deploy` for that environment again, with the same options. If the agent was not updated since, find out first who changed the file.
+
 ## What it writes
 
 | Where | What |
 |---|---|
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
-| `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. Odoo is not restarted |
+| `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
 | `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
 | `/opt/shiso/envs/<environment>/` | The releases |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
@@ -51,23 +53,62 @@ While a deploy runs, or an unfinished one has Odoo closed, neither command chang
 Only `addons_path`, and only when a person approved it. Every other line stays as it is, comments too, and so do the owner and the rights of the file. For that the file needs:
 
 - a line `addons_path` in `[options]` with all folders that Odoo uses now, each with its full path;
-- a folder of its own, such as `/etc/odoo`: directly in `/etc`, `/opt`, `/srv` or `/home` SHISO does not change it;
+- a folder of its own, such as `/etc/odoo`. Directly in `/`, `/etc`, `/opt`, `/srv`, `/home`, `/var`, `/var/lib`, `/mnt`, `/media`, `/tmp` or `/var/tmp` SHISO does not change it. Below `/etc` the folder may hold nothing but such files: no other file, no folder and no link;
+- only folders above that one in which nobody but root can write. `/etc/odoo` itself may belong to Odoo's user;
 - one service. A second one needs a file of its own;
 - no `--addons-path` in the start command and no variable `ODOO_ADDONS_PATH`.
 
 A check says which of these is missing.
 
+The job can write in the whole folder of its `odoo.conf`. When the files of several clients lie together in `/etc/odoo`, the job of each could therefore write in all of them. A folder for each, such as `/etc/odoo/acme`, keeps them apart.
+
 ## What is refused
 
 An Odoo that is as good as root. Whoever can deploy code there would have the server. This is about a service that runs as root; is in the group `docker`, `lxd`, `incus-admin`, `disk`, `sudo`, `wheel`, `admin` or `root`; has `sudo` rights without a password; or has added rights (`AmbientCapabilities`) other than for low ports.
 
-A command with full rights (`+`, `!` or `!!` before a command of the service), and a service that sets `PYTHONPATH` itself.
+A command with full rights (`+`, `!` or `!!` before a command of the service), and a `PYTHONPATH` that SHISO cannot keep (below).
 
 An `odoo.conf` that is a link or lies in a folder of the system.
 
 An `odoo.conf` that Odoo could read in another way than SHISO. Write each option of `[options]` once, as `name = value`, from the start of the line, and nothing below `[DEFAULT]`: Odoo reads those options too. The command names the line.
 
 An Odoo whose start line does not say its settings. `ExecStart` must have `-c /full/path/odoo.conf`, without a variable, and the running Odoo must use that file and the same database options. The database and its role are read from there only: a service with `PGUSER`, `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is refused. Use `db_user`, `db_host`, `db_port` and `db_name` in `odoo.conf`.
+
+### An Odoo with a `PYTHONPATH` of its own
+
+Some Odoos find their own program through it. SHISO then puts the packages of a release in front and keeps your value behind them, letter for letter. It never writes in your file. The command shows the value before it asks. When you change it later, a check says so (`python_path`), and nothing is deployed until you ran the command again.
+
+Your value has to be
+
+- one line in the unit, or in a drop-in whose name comes before `shiso.conf` in the alphabet: `Environment=PYTHONPATH=/opt/odoo`, with nothing beside it, and no line `Environment=` without a value;
+- full paths of folders, with `:` between them, plain letters and no links;
+- folders in which only root and the service's own user can write, and so for every folder above them. SHISO does not look at what lies in them: keep files and folders of other users out;
+- what the running Odoo has: restart it after a change.
+
+A value from an `EnvironmentFile`, from the start line or from `PassEnvironment` is refused: it would win over SHISO's, or be lost.
+
+`job remove deploy` takes SHISO's line away if nothing was ever deployed, so what your own files set counts again, also when you set it only after the command. While a release runs, Odoo needs its packages, so the line stays, with the value that you last said yes to. The command says so: until you take the drop-in away, what you set or change in your own files has no effect.
+
+## When a deploy could not be put back
+
+A deploy that was cut off, for example by a power cut, is put back when the job starts next. If something stands in the way, SHISO shows `not_repaired`, and no deploy goes on until it is gone. The server's journal says what it is:
+
+```
+sudo journalctl -u shiso-job-deploy-acme-prod -n 5
+```
+
+| `why` says | What to do |
+|---|---|
+| Somebody else changed `addons_path` | Look into `/var/lib/shiso-deploy/<environment>/odoo.conf.was`. Write the folders of `before` into `addons_path` of the `odoo.conf` that `path` names, with a comma between them |
+| `odoo.conf` is a link, has a second name, or is not there | Put a file of its own there again |
+| The folder of `odoo.conf` has the sticky bit | `sudo chmod -t` that folder, for example `sudo chmod -t /etc/odoo`. In such a folder the job cannot replace a file of somebody else |
+| Something named `.odoo.conf.shiso-new` cannot be taken away | Take it away. It is what a cut left, or a folder that somebody put in its place |
+
+Then start the service again, and it finishes the repair:
+
+```
+sudo systemctl start shiso-job-deploy-acme-prod
+```
 
 ## When it says SHARED
 
@@ -77,15 +118,18 @@ The code of this environment can reach another one. Deploys then need a person w
 |---|---|
 | Another service runs as the same user | Give each Odoo a user of its own. A process counts too, for example one that supervisord or `sudo` starts |
 | Another Odoo has the same database role, or nobody can say which one it has | Give each Odoo a role of its own, and start the other one with `-c /full/path/odoo.conf` that names it in `db_user`, without `PGUSER` |
-| The role reaches another database, or has a right on something in it | Take the right away |
+| Another Odoo loads Python code from a folder that belongs to this service's user, or nobody can say from where it loads it | What is deployed here could change that code. Give the other Odoo a copy of its own, or give this folder and those above it to root. Its `PYTHONPATH` has to be a list of full paths |
+| The role reaches another database, or has a right on something in it | Take the right away. If that database is a template, every role that may create databases can copy it: `ALTER DATABASE ... IS_TEMPLATE false` |
 | A database in `db_name` does not belong to the role | Make the role its owner |
 | No `db_name`, and the role has more than one database | Name the databases of this environment in `db_name` |
 | A database is open | Every role of this PostgreSQL can create things in it, or has a right on a table. Run the lines that the command prints (below) |
 | The database is on another server | Nothing: nobody can see from here who else uses it |
 
+This is about what the code of this environment reaches. Whether another one reaches this one is said there, when the command or a check looks at the other one: for example when its role is a member of this role, may create roles, or was given a right in this database by its name. An Odoo that SHISO never looked at says nothing, so allow the deploys of each Odoo on a server that has several.
+
 ### Databases that are open to every role
 
-Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and the templates count only while another role can connect to them.
+Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and `template1` count only while another role can connect to them.
 
 Close each database to the others, as PostgreSQL's administrator. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 

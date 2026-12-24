@@ -33,6 +33,7 @@ func twoOdoos(t *testing.T) *world {
 func TestDeployAnotherServiceBefore(t *testing.T) {
 	w := twoOdoos(t)
 	w.mustAllow(argsOf("--kind", "staging"))
+	w.deployed() // so what Odoo needs stays after a remove
 	dev := argsOf("--kind", "staging", "--unit", odooDev)
 	w.refuses("a corrected --unit", dropIn17, dev)
 	if _, err := w.remove("yes"); err != nil {

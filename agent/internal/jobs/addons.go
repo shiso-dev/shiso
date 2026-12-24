@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 )
@@ -19,12 +22,53 @@ import (
 
 // sharedFolders hold the files of many programs. The deploy job gets the folder of odoo.conf to write in, because a file
 // is replaced by a new one beside it; it never gets one of these.
-var sharedFolders = []string{"/", "/etc", "/opt", "/srv", "/home", "/var", "/var/lib", "/mnt", "/media"}
+var sharedFolders = []string{"/", "/etc", "/opt", "/srv", "/home", "/var", "/var/lib", "/mnt", "/media", "/tmp", "/var/tmp"}
 
-// confFolder is what the deploy job may write in for the odoo.conf, "" when that would be too much.
-func (l List) confFolder() string {
-	if folder := filepath.Dir(l.Conf); !slices.Contains(sharedFolders, folder) {
-		return folder
+// maxBeside is how many files are looked at beside an odoo.conf.
+const maxBeside = 200
+
+// confFolder is what the deploy job may write in for the odoo.conf, and an error when that would be too much.
+func (s server) confFolder(l List) (string, error) {
+	folder := filepath.Dir(l.Conf)
+	refused := func(why string) (string, error) {
+		return "", fmt.Errorf("%s %s: move it to a folder of its own, for example /etc/odoo, name it in the service's -c and run \"shiso-agent job allow deploy\" again", l.Conf, why)
+	}
+	if slices.Contains(sharedFolders, folder) {
+		return refused("lies in a folder that many programs share, where SHISO's job cannot write")
+	}
+	if err := s.parents(folder); err != nil { // systemd follows a link on the way, and gives the job what it leads to
+		return refused(fmt.Sprintf("lies where SHISO's job cannot be kept to one folder, because %v", err))
+	}
+	if strings.HasPrefix(folder, "/etc/") {
+		if other := s.besideConf(folder); other != "" {
+			return refused("lies in a folder with settings of other programs, where SHISO's job cannot write (" + other + ")")
+		}
+	}
+	return folder, nil
+}
+
+// besideConf names something in the folder that is no odoo.conf, "" when there is nothing else.
+func (s server) besideConf(folder string) string {
+	at, err := os.Open(s.at(folder))
+	if err != nil {
+		return folder + " cannot be read"
+	}
+	defer at.Close()
+	entries, err := at.ReadDir(maxBeside + 1) // no more: Odoo's user can own the folder and fill it
+	if err != nil && !errors.Is(err, io.EOF) {
+		return folder + " cannot be read"
+	}
+	if len(entries) > maxBeside {
+		return fmt.Sprintf("it has more than %d entries", maxBeside)
+	}
+	for _, e := range entries {
+		at := folder + "/" + e.Name()
+		if strings.HasPrefix(e.Name(), ".") && strings.HasSuffix(e.Name(), ".shiso-new") {
+			continue // of a run of ours that was cut off
+		}
+		if text, _, err := s.readSmall(at, unix.O_NOFOLLOW); err != nil || !isOdooConf(text) {
+			return at
+		}
 	}
 	return ""
 }
@@ -50,10 +94,10 @@ func (s server) addons(ctx context.Context, l, now List, e *deploy.Environment, 
 		return a, err
 	})
 	if errors.Is(err, errNoAnswer) {
-		err = errors.New("looking at the add-ons folders took too long: one of them is on a disk that does not answer")
+		err = errors.New("there was not enough time to look at the add-ons folders: the server is slow, or a disk does not answer. Check again")
 	}
 	if err != nil {
-		r["addons_path_reason"] = []string{plain(err.Error())}
+		r["addons_path_reason"] = []string{said(err)}
 		return
 	}
 	r["addons_path"], r["addons_path_ignored"], r["odoo_conf_fingerprint"] = a.folders, a.ignored, []string{a.mark}
@@ -69,8 +113,12 @@ var (
 // mayChangeConf is an error when the add-ons folders in the odoo.conf of the list are not what its service uses, or not
 // for it alone. A run asks it before it changes them, as every check does.
 func (s server) mayChangeConf(ctx context.Context, l List) error {
-	if l.confFolder() == "" {
-		return fmt.Errorf("%s lies in a folder that many programs share, where SHISO's job cannot write: move it to a folder of its own, for example /etc/odoo, name it in the service's -c and run \"shiso-agent job allow deploy\" again", l.Conf)
+	folder, err := s.confFolder(l)
+	if err != nil {
+		return err
+	}
+	if unit, err := s.readOwn(unitDir + "/" + l.unitName() + ".service"); err != nil || !strings.Contains(string(unit), "\nReadWritePaths=-"+folder+"\n") {
+		return fmt.Errorf("SHISO's job may not write in %s yet: run \"shiso-agent job allow deploy\" again", folder)
 	}
 	names, err := s.everyService(ctx)
 	if err != nil {
@@ -140,10 +188,16 @@ func (s server) readsConf(conf string, p properties, lines [][]string, running [
 	unknown := fmt.Errorf("nobody can say which odoo.conf %s uses: name it there with its full path (-c /full/path/odoo.conf), then check again", p.one("Id"))
 	var files []string
 	odoo := false
+	ours := func(f string) bool { return filepath.Base(f) == filepath.Base(conf) } // from the folder it is started in
 	for _, argv := range lines {
-		files = append(append(files, configPath(argv)), longOption(argv, "--config")...)
-		odoo = odoo || anyOdoo.MatchString(strings.Join(argv, " "))
-		if named := option(argv, "-c", "--config"); startsOdoo(argv) && named != "" && !filepath.IsAbs(named) {
+		is := startsOdoo(argv) || anyOdoo.MatchString(strings.Join(argv, " "))
+		odoo = odoo || is
+		for _, f := range append(longOption(argv, "--config"), configPath(argv)) {
+			if is || filepath.IsAbs(f) || ours(f) { // OpenVPN has such an option too, with a name in a folder of its own
+				files = append(files, f)
+			}
+		}
+		if named := option(argv, "-c", "--config"); named != "" && !filepath.IsAbs(named) && (startsOdoo(argv) || ours(named)) {
 			return unknown
 		}
 	}
