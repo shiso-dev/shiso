@@ -33,7 +33,7 @@ wait_for() { # wait_for SECONDS <command...>
 # The patterns start at the beginning of the command line, so this shell's own never matches.
 stop_platform() {
   dev 'for p in /proc/[0-9]*; do case "$(tr "\0" " " <$p/cmdline 2>/dev/null)" in
-    "/tmp/venv/bin/python platform/manage.py runserver"* | "/tmp/venv/bin/python manage.py run_worker"* | "/tmp/venv/bin/python manage.py run_dispatcher"* | "/tmp/venv/bin/python platform/manage.py run_worker"* | "/tmp/venv/bin/python platform/manage.py run_dispatcher"*) kill ${p#/proc/} ;; esac; done' >/dev/null 2>&1
+    "/tmp/venv/bin/python platform/manage.py runserver"* | "/tmp/venv/bin/python manage.py run_worker"* | "/tmp/venv/bin/python manage.py run_dispatcher"* | "/tmp/venv/bin/python platform/manage.py run_worker"* | "/tmp/venv/bin/python platform/manage.py run_background_worker"* | "/tmp/venv/bin/python platform/manage.py run_dispatcher"*) kill ${p#/proc/} ;; esac; done' >/dev/null 2>&1
   true
 }
 start_platform() { # runserver, the Temporal worker and the dispatcher, as three processes

@@ -94,10 +94,11 @@ DATABASES = {
         "PASSWORD": _env("SHISO_DB_PASSWORD"),
         # connect_timeout and the pool's timeout: readiness must answer fast when PostgreSQL is down
         # (the pool alone would wait 30 s). The pool is Django's own (it cannot be combined with
-        # CONN_MAX_AGE, which stays 0). Every SHISO process (web, worker, prune worker, dispatcher)
+        # CONN_MAX_AGE, which stays 0). Every SHISO process (web, the workers, dispatcher)
         # holds up to SHISO_DB_POOL_MAX_SIZE connections: all of them x that value, plus Temporal's
-        # own, < max_connections. The main worker raises its own pool to SHISO_WORKER_ACTIVITY_SLOTS
-        # + 1 when this value is lower (base/runner/worker.py), so count it as that many.
+        # own, < max_connections. The main and the background worker each raise their own pool to
+        # SHISO_WORKER_ACTIVITY_SLOTS + 1 when this value is lower (base/runner/worker.py), so count
+        # each as that many.
         "OPTIONS": {
             "connect_timeout": 2,
             "pool": {
@@ -356,7 +357,7 @@ if not (
 # `manage.py build_agent_dist`. The default is the gitignored dist/ at the repo root.
 SHISO_AGENT_DIST_DIR = Path(_env("SHISO_AGENT_DIST_DIR", str(BASE_DIR.parent / "dist")))
 
-# Activity slots of the main Temporal worker (a free value). Each
+# Activity slots of the main Temporal worker, and of the background one (a free value). Each
 # slot is a thread that may hold one Django DB connection, so keep slots well below the database's
 # max_connections (the dev stack allows 300). Prunes have their own small worker.
 SHISO_WORKER_ACTIVITY_SLOTS = _env_int("SHISO_WORKER_ACTIVITY_SLOTS", 32)

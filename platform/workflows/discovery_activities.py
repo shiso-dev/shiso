@@ -2,6 +2,7 @@
 shared `run_agent_task`. Safe to repeat, like the others (`begin_scan` reuses the scan,
 `close_scan` does nothing to a closed one)."""
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -15,6 +16,8 @@ from discovery.schedules import RESCAN
 from fleet.operations import services
 from fleet.operations.models import Operation
 from workflows.activities import S, _lock
+
+logger = logging.getLogger(__name__)
 
 
 @activity.defn(name="begin_scan")
@@ -42,9 +45,13 @@ def close_scan(operation_id: str, reason: str) -> str:
 @activity.defn(name="start_rescans")
 @_db
 def start_rescans() -> int:
-    """The scheduled re-scan (decision 0045): returns how many scans it started."""
+    """The scheduled re-scan (decision 0045): returns how many scans it started. It is a good run
+    only while its scans begin, else the alert about missed runs would never speak of them."""
     started = rescan.start_rescans()
-    runs.record(RESCAN.id)  # DAT-4: the last good run
+    if rescan.held_up():
+        logger.warning("Automatic scans wait to begin: does run_background_worker run?")
+    else:
+        runs.record(RESCAN.id)  # DAT-4: the last good run
     return started
 
 

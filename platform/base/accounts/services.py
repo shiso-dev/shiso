@@ -14,6 +14,7 @@ from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, models, transaction
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from base.accounts import action_reasons, trusted_browsers
@@ -113,6 +114,14 @@ def system_actor() -> User:
     """The actor scheduled work runs as (decision 0170): one record, made by a data file."""
     ident = ExternalId.objects.get(module="base", name=SYSTEM_ACTOR_ID)
     return User.objects.get(pk=ident.res_id)
+
+
+def system_actors() -> models.QuerySet[User]:
+    """The same record, for a condition inside another query: a list asks for it only once."""
+    named = ExternalId.objects.filter(module="base", name=SYSTEM_ACTOR_ID)
+    return User.objects.filter(
+        pk__in=named.values_list(Cast("res_id", models.BigIntegerField()), flat=True)
+    )
 
 
 def is_system_actor(user: User) -> bool:

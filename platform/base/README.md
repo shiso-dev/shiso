@@ -7,7 +7,7 @@ The core of SHISO: who is who, who may do what, what was done, and how lists and
 - `tenancy`: clients, projects and environments.
 - `accounts`: users, roles, grants, invitations, service accounts and API tokens, sign-in rules and sessions. Several add-ons may extend its sign-in controller (`SignIn`); their overrides chain through `super()`.
 - `audit`: the append-only audit trail and the server error log.
-- `runner`: the two workers that run scheduled work (Temporal).
+- `runner`: the workers that run operations and scheduled work (Temporal).
 - `view_engine`: the declarations behind lists, forms and filters, and the generic model API.
 
 In code, a model is named after its app: `accounts.User`, `tenancy.environment`.
@@ -19,8 +19,8 @@ Nothing. Every other module depends on this one.
 ## Settings
 
 - `SHISO_TEMPORAL_ADDRESS` and `SHISO_TEMPORAL_NAMESPACE`: the Temporal server.
-- `SHISO_TASK_QUEUE`: the task queue the worker listens on.
-- `SHISO_WORKER_ACTIVITY_SLOTS`: activity slots of the main worker (each may hold a database connection).
+- `SHISO_TASK_QUEUE`: the task queue of the main worker; those of the background and the prune worker are named after it.
+- `SHISO_WORKER_ACTIVITY_SLOTS`: activity slots of the main worker, and as many of the background worker (each may hold a database connection).
 - `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`: for the prune worker only, when a job's role needs them.
 - `SHISO_MFA_ENCRYPTION_KEY`, `SHISO_VAULT_KEYS`, `SHISO_IDEMPOTENCY_KEYS`: Fernet keys (comma separated, newest first) for TOTP secrets, the secrets vault and stored Idempotency-Key responses; `manage.py rotate_secret_keys` re-encrypts all three after a new key is put first. With `--check` it changes nothing: it counts the rows each key opens, names those no key opens (exit code 1) and prints a fingerprint of each key. A secret is encrypted together with its name: `vault.get` refuses a text that was encrypted for another one. `SHISO_SECRET_KEY_FALLBACKS` lists old Django keys.
 - Roles that need two-step sign-in: the setting `base.mfa_required_roles` (comma separated, default `administrator`; Settings screen).

@@ -290,7 +290,7 @@ Most jobs need nothing else. A module that needs a workflow of its own adds two 
 - **`job_workflows.py`** holds the workflow classes (`@workflow.defn`). Temporal loads this file again in a sandbox, so it imports only `temporalio`, the standard library and `base.runner.names`, and calls activities by name.
 - **`jobs.py`** holds the activities, which may use Django, and two lists, `WORKFLOWS` and `ACTIVITIES`. Put `_db` from `base.runner.errors` around an activity that uses the database, and raise `_non_retryable(...)` from there for an error that a second attempt would not mend. Give each activity a name no other module uses (`@activity.defn(name="<module>_<what>")`).
 
-The main worker reads `jobs.py` at its start; the web process never does. Example: `platform/base/jobs.py`. A `ScheduledJob(..., workflow="<name>")` in `schedules.py` runs the workflow on a timetable.
+The main and the background worker read `jobs.py` at their start; the web process never does. Example: `platform/base/jobs.py`. A `ScheduledJob(..., workflow="<name>")` in `schedules.py` runs the workflow on a timetable.
 
 ### Attention, search and pinned pages
 

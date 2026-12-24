@@ -130,6 +130,7 @@ def test_a_scheduled_rescan_updates_last_seen_and_status_and_proposes_drift_only
     always_due = next(i for i in count(10**9) if offset(i) == 0)
     agent, _ = enrolled_agent(host=make_host(enrolled=True, pk=always_due))
     make_worker(**WITH_SCHEDULE)
+    make_worker("run_background_worker")  # the automatic scan runs there
     wait_until(exists, "the schedule", 60)
     first = outputs()
     with answering(agent, first):  # the first scan, started by hand

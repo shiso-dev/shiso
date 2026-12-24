@@ -33,10 +33,11 @@ MODE=$(tr -d '\r\n' <"$FIX/.state/mode")
 SECRETF=/workspaces/shiso/$FIX/.state/planted-secret
 D() { "${DC[@]}" exec -T dind docker -H unix:///dind/docker.sock "$@"; }
 
-start_platform_c4() { # the three processes; the worker creates the re-scan schedule (lease sweep off)
+start_platform_c4() { # the four processes; the main worker creates the re-scan schedule (lease sweep off)
   local env="export UV_PROJECT_ENVIRONMENT=/tmp/venv; $RANGE; cd /workspaces/shiso"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py runserver 0.0.0.0:8000 --noreload >/tmp/c4-runserver.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; SHISO_LEASE_SWEEP_SCHEDULE=0 SHISO_DISCOVERY_SCHEDULE=1 SHISO_PRUNE_SCHEDULES=0 SHISO_COMMAND_SCHEDULES=0 exec $PY platform/manage.py run_worker >/tmp/c4-worker.log 2>&1"
+  "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_background_worker >/tmp/c4-background.log 2>&1"
   "${DC[@]}" exec -d -T dev bash -c "$env; exec $PY platform/manage.py run_dispatcher >/tmp/c4-dispatcher.log 2>&1"
 }
 

@@ -7,6 +7,7 @@ Pages on `development` describe the next version. Yours is at the tag of your re
 - [Somebody else had access to SHISO](admin/after-a-takeover.md): its server, its keys or an administrator's account.
 - [The key of the vault was lost](admin/after-a-takeover.md#when-the-key-of-the-vault-was-lost), so SHISO cannot read its stored secrets.
 - [An upgrade says that no key opens a secret](admin/after-a-takeover.md#when-an-upgrade-says-that-no-key-opens-a-secret).
+- [Automatic scans do not run](admin/processes.md#when-automatic-scans-do-not-run), or the alert "Job not run in time" names `shiso-discovery-rescan`.
 - [An agent stops with `wrong_host`](agent-install.md#wrong-host): its server was cloned, or its files were copied to another server.
 - [An agent has lost its key](agent-install.md#re-enrol-a-lost-key-or-a-replaced-agent), or its folder is gone.
 - [An update of an agent went wrong](agent-install.md#updating-and-rolling-back).
@@ -16,6 +17,7 @@ Pages on `development` describe the next version. Yours is at the tag of your re
 
 You run the server that SHISO is on.
 
+- [The programs of SHISO](admin/processes.md): which ones must run, and what you see when one does not.
 - [Let SHISO deploy to an Odoo](admin/allow-deploys.md): the command for the administrator of its server, and what it refuses.
 - [After somebody took over SHISO](admin/after-a-takeover.md): new keys and a check of all accounts, in the right order.
 

@@ -10,6 +10,7 @@ from base.configuration import values
 from base.configuration.models import Setting
 from discovery import rescan
 from discovery.models import Scan
+from discovery.retention import rescans
 from discovery.tests.test_prune_rescans import resource
 from fleet.tests.agents_helpers import make_agent, make_host, make_operation
 
@@ -84,8 +85,9 @@ def test_the_job_itself_scans_the_last_server_of_the_interval(minutes):
     pk = max(IDS, key=rescan.offset)
     first = START - START % rescan.slot_seconds()
     adopted_host(pk)
-    started = [
-        rescan.start_rescans(at=datetime.fromtimestamp(first, UTC) + timedelta(minutes=m))
-        for m in range(2 * minutes)
-    ]
+    started = []
+    for m in range(2 * minutes):
+        at = datetime.fromtimestamp(first, UTC) + timedelta(minutes=m)
+        started.append(rescan.start_rescans(at=at))
+        rescans().filter(state="queued").update(state="running")  # its worker begins it
     assert (sum(started[:minutes]), sum(started[minutes:])) == (1, 1), started

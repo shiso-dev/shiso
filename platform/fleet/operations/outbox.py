@@ -4,6 +4,8 @@ fleet.operations.dispatch).
 Callers hold the surrounding transaction, so an event exists if and only if its change committed.
 """
 
+from base.accounts.services import is_system_actor
+from base.runner.names import BACKGROUND
 from base.tenancy.models import PartnerInstallation
 from fleet.operations.actions import ACTIONS
 from fleet.operations.models import Approval, Operation, OutboxEvent
@@ -24,6 +26,8 @@ def workflow_id(operation: Operation, attempt: int = 1) -> str:
 
 
 def enqueue_start(operation: Operation, attempt: int = 1) -> OutboxEvent:
+    """The stored principal decides the queue, so a retry goes the same way: what the system actor
+    started runs in the background, everything else on the main queue (no `queue` in the event)."""
     return OutboxEvent.objects.create(
         kind=OutboxEvent.Kind.START_WORKFLOW,
         operation=operation,
@@ -32,6 +36,7 @@ def enqueue_start(operation: Operation, attempt: int = 1) -> OutboxEvent:
             "workflow_id": workflow_id(operation, attempt),
             "workflow_type": ACTIONS[operation.action_type].workflow,
             **({"attempt": attempt} if attempt > 1 else {}),  # the first run keeps its old shape
+            **({"queue": BACKGROUND} if is_system_actor(operation.principal) else {}),
         },
     )
 

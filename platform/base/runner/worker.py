@@ -1,7 +1,8 @@
-"""The main Temporal worker: makes the schedules, and runs the workflows and activities the loaded
-modules list in their `jobs.py`. It holds no secret but the runtime database password.
+"""The main and the background Temporal worker: both run the workflows and activities the loaded
+modules list in their `jobs.py`, each on its own queue. Only the main one makes the schedules. They
+hold no secret but the runtime database password.
 
-Imports temporalio, so it is loaded only by the `run_worker` command, never by the web process.
+Imports temporalio, so it is loaded only by their commands, never by the web process.
 """
 
 import asyncio
@@ -32,6 +33,7 @@ from temporalio.worker import Worker
 
 from base import scheduling
 from base.runner.queues import (
+    BACKGROUND_QUEUE,
     CONNECT_TIMEOUT,
     GRACEFUL_SHUTDOWN,
     PRUNE_QUEUE,
@@ -155,18 +157,20 @@ async def reconcile_schedules(client: Client) -> None:
         await ensure_schedule(client, wanted_id, schedule)
 
 
-async def serve() -> None:
-    """Poll until SIGTERM/SIGINT, then let running activities finish (up to GRACEFUL_SHUTDOWN)."""
+async def _connect() -> Client:
     # A polling activity keeps its connection while it sleeps, so every slot may hold one: the pool
     # must reach slots + 1, whatever SHISO_DB_POOL_MAX_SIZE says (it is read at the first query).
     pool = connections["default"].settings_dict["OPTIONS"].get("pool")
     if isinstance(pool, dict):
         pool["max_size"] = max(pool["max_size"], settings.SHISO_WORKER_ACTIVITY_SLOTS + 1)
-    client = await asyncio.wait_for(
+    return await asyncio.wait_for(
         Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE),
         CONNECT_TIMEOUT,
     )
-    await reconcile_schedules(client)
+
+
+async def _poll(client: Client, queue: str) -> None:
+    """Poll until SIGTERM/SIGINT, then let running activities finish (up to GRACEFUL_SHUTDOWN)."""
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -174,12 +178,22 @@ async def serve() -> None:
     with ThreadPoolExecutor(max_workers=settings.SHISO_WORKER_ACTIVITY_SLOTS) as pool:
         async with Worker(
             client,
-            task_queue=TASK_QUEUE,
+            task_queue=queue,
             workflows=WORKFLOWS,
             activities=ACTIVITIES,
             activity_executor=pool,
             max_concurrent_activities=settings.SHISO_WORKER_ACTIVITY_SLOTS,
             graceful_shutdown_timeout=GRACEFUL_SHUTDOWN,
         ):
-            print(f"worker polling {TASK_QUEUE}", flush=True)
+            print(f"worker polling {queue}", flush=True)
             await stop.wait()
+
+
+async def serve() -> None:
+    client = await _connect()
+    await reconcile_schedules(client)
+    await _poll(client, TASK_QUEUE)
+
+
+async def serve_background() -> None:
+    await _poll(await _connect(), BACKGROUND_QUEUE)

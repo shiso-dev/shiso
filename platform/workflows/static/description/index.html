@@ -17,8 +17,8 @@
 <h2>Settings</h2>
 <ul>
 <li><code>SHISO_TEMPORAL_ADDRESS</code> and <code>SHISO_TEMPORAL_NAMESPACE</code>: the Temporal server.</li>
-<li><code>SHISO_TASK_QUEUE</code>: the task queue the worker listens on.</li>
-<li><code>SHISO_WORKER_ACTIVITY_SLOTS</code>: activity slots of the main worker (each may hold a database connection).</li>
+<li><code>SHISO_TASK_QUEUE</code>: the task queue of the main worker; those of the background and the prune worker are named after it.</li>
+<li><code>SHISO_WORKER_ACTIVITY_SLOTS</code>: activity slots of the main worker, and as many of the background worker (each may hold a database connection).</li>
 </ul>
 </body>
 </html>

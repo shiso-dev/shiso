@@ -1,6 +1,6 @@
 # workflows
 
-The Temporal workflows and activities that run operations, discovery scans and sweeps. Its `jobs.py` lists them for the main worker, which is in `base` (`platform/base/runner/`).
+The Temporal workflows and activities that run operations, discovery scans and sweeps. Its `jobs.py` lists them for the main and the background worker, which are in `base` (`platform/base/runner/`).
 
 ## Django apps
 

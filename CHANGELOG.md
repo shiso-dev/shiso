@@ -6,6 +6,10 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ## [Unreleased]
 
+### Before you upgrade
+
+- SHISO has one more program to run: `manage.py run_background_worker`. Start it beside `manage.py run_worker`, with the same settings, when you start the new release. It gets no password that `run_worker` does not have, and opens up to `SHISO_WORKER_ACTIVITY_SLOTS` + 1 more database connections. Without it no server is scanned automatically, and with Monitoring the alert "Job not run in time" opens. What people start works either way. See [the programs of SHISO](docs/admin/processes.md).
+
 ### Added
 
 - `shiso-agent job allow deploy`: the administrator of a server says which Odoo SHISO may deploy to, with which key and from which repository. The deploy itself follows in a later version.
@@ -13,6 +17,8 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 
 ### Changed
 
+- The automatic scans of your servers have a worker of their own. They no longer take the place of what people start, however many of them wait for a server.
+- You can scan a server by hand while its automatic scan still waits to begin.
 - The key of each server's agent is renewed once a year, by itself. The server's page shows since when the key is in use, and says so when a replaced key is used again.
 
 ### Fixed

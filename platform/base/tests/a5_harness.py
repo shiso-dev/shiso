@@ -105,15 +105,16 @@ class Platform:
 
 
 class Worker:
-    """`manage.py run_worker`, the Temporal worker; its lease-sweep schedule is off unless asked."""
+    """`manage.py run_worker`, the Temporal worker, or another of the worker commands; the schedules
+    of the main one are off unless asked."""
 
-    def __init__(self, **env: str) -> None:
-        self.env = env
+    def __init__(self, command: str = "run_worker", **env: str) -> None:
+        self.command, self.env = command, env
         self.proc: subprocess.Popen[bytes] | None = None
 
     def start(self) -> None:
         self.proc = subprocess.Popen(
-            [sys.executable, "manage.py", "run_worker"],
+            [sys.executable, "manage.py", self.command],
             cwd=PLATFORM_DIR,
             env=dispatcher_env(**self.env),
             stdout=subprocess.DEVNULL,
@@ -139,8 +140,8 @@ def platform() -> Iterator[Platform]:
 def make_worker() -> Iterator[Callable[..., Worker]]:
     made: list[Worker] = []
 
-    def make(**env: str) -> Worker:
-        worker = Worker(**env)
+    def make(command: str = "run_worker", **env: str) -> Worker:
+        worker = Worker(command, **env)
         worker.start()
         made.append(worker)
         return worker

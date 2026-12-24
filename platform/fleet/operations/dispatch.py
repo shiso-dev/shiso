@@ -31,7 +31,8 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
 from base.audit.redaction import scrub_secrets
-from base.runner.queues import CONNECT_TIMEOUT
+from base.runner.names import BACKGROUND
+from base.runner.queues import BACKGROUND_QUEUE, CONNECT_TIMEOUT
 from base.runner.queues import TASK_QUEUE as TASK_QUEUE
 from fleet.operations.models import OutboxEvent
 
@@ -79,13 +80,14 @@ class Dispatcher:
         run = self.loop.run_until_complete
         if event.kind == OutboxEvent.Kind.START_WORKFLOW:
             workflow_type = payload.get("workflow_type", WORKFLOW_TYPE)  # older events: no type
+            background = payload.get("queue") == BACKGROUND
             try:
                 run(
                     client.start_workflow(
                         workflow_type,
                         payload["operation_id"],
                         id=payload["workflow_id"],
-                        task_queue=TASK_QUEUE,
+                        task_queue=BACKGROUND_QUEUE if background else TASK_QUEUE,
                         id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                         id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
                         priority=WORKFLOW_PRIORITY.get(workflow_type, Priority.default),
