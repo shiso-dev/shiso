@@ -40,7 +40,7 @@ The member named like the kind holds the rest. `deploy`:
 | `enterprise` | Null, or `commit`, `content_number` and `odoo_version`: Odoo's version text as the check of this same deploy read it on the server |
 | `packages` | Ready-built Python packages: `file` and `sha256` |
 | `modules`, `databases` | The only source of what is updated, and where. `all` is not a module |
-| `addons_path` | Null, or `before`, `after` and `file_sha256` of the settings file |
+| `addons_path` | Null, or `before`, `after` and `file_sha256`: the folders in the settings file, and the mark of the whole file that the check of the server gave (`odoo_conf_fingerprint`, [agent-v1.md](agent-v1.md) E.9). The server compares both with the file as it is |
 | `backup` | Null, or `id` and `manifest_sha256` |
 
 `packages`, `modules` and `databases` are in ascending order, none twice.

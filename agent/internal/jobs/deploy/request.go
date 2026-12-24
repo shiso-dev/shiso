@@ -67,40 +67,46 @@ func Take(folder *os.Root) (r Request, found bool, err error) {
 	return r, true, nil
 }
 
+var errNotPlain = errors.New("not a small file of its own")
+
 func readRequest(folder *os.Root) ([]byte, error) {
-	info, err := folder.Lstat(RequestFile)
+	f, info, raw, err := readWhole(folder, RequestFile, maxRequest)
 	if err != nil {
 		return nil, err
 	}
-	refused := errors.New("not a small file of the agent's own")
-	if !info.Mode().IsRegular() {
-		return nil, refused
-	}
+	f.Close()
 	owner, err := folder.Stat(".")
 	if err != nil {
 		return nil, err
 	}
-	f, err := folder.OpenFile(RequestFile, os.O_RDONLY|unix.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, errors.Join(refused, errors.New(err.Error())) // gone meanwhile is no "none"
-	}
-	defer f.Close()
-	before, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	st, ok := before.Sys().(*syscall.Stat_t)
-	if !ok || !os.SameFile(info, before) || !before.Mode().IsRegular() || st.Nlink != 1 || before.Size() > maxRequest || st.Uid != owner.Sys().(*syscall.Stat_t).Uid {
-		return nil, refused
-	}
-	raw, err := io.ReadAll(io.LimitReader(f, maxRequest+1))
-	if err != nil {
-		return nil, err
-	}
-	whileReading()
-	after, err := f.Stat()
-	if err != nil || after.Size() != int64(len(raw)) || !after.ModTime().Equal(before.ModTime()) || after.Sys().(*syscall.Stat_t).Ctim != st.Ctim {
-		return nil, refused
+	if info.Sys().(*syscall.Stat_t).Uid != owner.Sys().(*syscall.Stat_t).Uid {
+		return nil, errNotPlain
 	}
 	return raw, nil
+}
+
+// readWhole reads a small file in a folder where somebody else can put anything in its place at any moment: only a plain
+// file with one name is read, and only when nobody writes to it meanwhile. The file stays open for the caller.
+func readWhole(folder *os.Root, name string, most int64) (f *os.File, info os.FileInfo, raw []byte, err error) {
+	seen, err := folder.Lstat(name)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !seen.Mode().IsRegular() {
+		return nil, nil, nil, errNotPlain
+	}
+	f, err = folder.OpenFile(name, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, nil, errors.Join(errNotPlain, errors.New(err.Error())) // gone meanwhile is no "none"
+	}
+	if info, err = f.Stat(); err == nil && os.SameFile(seen, info) && info.Mode().IsRegular() && info.Sys().(*syscall.Stat_t).Nlink == 1 && info.Size() <= most {
+		if raw, err = io.ReadAll(io.LimitReader(f, most+1)); err == nil {
+			whileReading()
+			after, err := f.Stat()
+			if err == nil && after.Size() == int64(len(raw)) && sameAs(info, after) {
+				return f, info, raw, nil
+			}
+		}
+	}
+	return nil, nil, nil, errors.Join(errNotPlain, err, f.Close())
 }

@@ -37,6 +37,10 @@ type Environment struct {
 	UID     int      // root; who owns every release
 	State   State    // as it was read from Records
 
+	Server string // "/": what the paths below start from
+	Place  string // the environment's folder as its Odoo sees it
+	Conf   string // the odoo.conf that may be changed; "": nobody has looked whether it may
+
 	step  func()                  // the tests end the process here
 	write func(text string) error // the tests fill the disk here; nil: writeState
 	sync  func() error            // the tests look here at what comes first; nil: syncfs
@@ -124,8 +128,8 @@ func (e *Environment) onDisk(name string) error {
 	return errors.Join(unix.Syncfs(int(f.Fd())), f.Close())
 }
 
-// Apply lets the link lead to the finished release of the order that was accepted last. After an error everything is as
-// before, or the next start makes it so.
+// Apply lets the link lead to the finished release of the order that was accepted last, and writes the folders of the
+// order into odoo.conf. After an error everything is as before, or the next start makes it so.
 func (e *Environment) Apply(o statement.Statement) error {
 	if e.State.Change != nil {
 		return ErrUnfinished
@@ -135,6 +139,16 @@ func (e *Environment) Apply(o statement.Statement) error {
 	}
 	if !e.pointsAt(e.State.Current) {
 		return ErrLinkChanged
+	}
+	var folders *confChange
+	if a := o.Deploy.AddonsPath; a != nil {
+		var err error
+		if folders, err = e.changeOf(a, o.Deploy.Release.Name); err != nil {
+			return err
+		}
+		if folders != nil {
+			defer folders.Close()
+		}
 	}
 	next, err := releases.Check(e.Folder, o.Deploy.Release.Name, e.UID)
 	if err != nil {
@@ -146,12 +160,21 @@ func (e *Environment) Apply(o statement.Statement) error {
 	if err := e.onDisk(next.Name); err != nil {
 		return written(err)
 	}
-	e.State.Change = &Change{New: next, Phase: phaseLink}
+	phase := phaseLink
+	if folders != nil {
+		if phase, err = phaseConf, e.keep(folders.saved); err != nil {
+			return errors.Join(err, e.forget())
+		}
+	}
+	e.State.Change = &Change{New: next, Phase: phase}
 	e.at()
 	err = e.save(e.State)
 	if err == nil {
 		e.at()
 		err = written(e.point(&next))
+	}
+	if err == nil && folders != nil {
+		err = folders.replace(folders.text, e.at)
 	}
 	if err != nil {
 		return errors.Join(err, e.Restore())
@@ -174,16 +197,20 @@ func (e *Environment) Finish() error {
 		return err
 	}
 	e.State = done
-	return nil
+	return e.forget()
 }
 
 // Restore puts back what an unfinished change replaced. It needs nothing but the state: no order, no release that is
-// still whole, no Odoo. Without such a change it does nothing.
+// still whole, no Odoo. Without such a change it only takes away what was kept for one that has ended.
 func (e *Environment) Restore() error {
 	if e.State.Change == nil {
-		return nil
+		return e.forget()
 	}
-	if err := written(e.point(e.State.Current)); err != nil {
+	var err error
+	if e.State.Change.Phase == phaseConf {
+		err = e.foldersBack()
+	}
+	if err := errors.Join(err, written(e.point(e.State.Current))); err != nil { // each is tried, and both again at the next start
 		return err
 	}
 	old := e.State
@@ -193,7 +220,7 @@ func (e *Environment) Restore() error {
 		return err
 	}
 	e.State = old
-	return nil
+	return e.forget()
 }
 
 // point moves the link in one step; for nil it takes the link away. The link is relative, so it is right inside a

@@ -316,6 +316,10 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err != nil {
 		return w, err
 	}
+	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
+	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
+		fingerprint = []byte(deploy.NewFingerprintKey())
+	}
 	conf, err := os.ReadFile(s.at(helper.DefaultConfig))
 	if err != nil {
 		return w, err
@@ -326,7 +330,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	// The state before the list: a list without its state would be a fault.
 	w.files = []file{
-		{l.stateFolder() + "/state.json", state, 0o600}, {listPath(l.Name), l.text(), 0o644},
+		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.python(), true), 0o644}, {unitDir + "/" + unit, l.render(), 0o644},
 		{helper.DefaultConfig, allowed, 0o644},
 	}
@@ -533,7 +537,7 @@ func (s server) closedByOthers(l List) bool {
 func (l List) render() string {
 	var b strings.Builder
 	unit := l.unitName()
-	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit)}); err != nil {
+	if err := deployTemplate.Execute(&b, map[string]any{"L": l, "Service": l.systemd(), "Folder": l.folder(), "State": l.stateFolder(), "Request": RequestFolder(unit), "ConfFolder": l.confFolder()}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()
@@ -543,10 +547,11 @@ func (l List) render() string {
 // start. It has only After=, so nothing of its own ever stops or starts another unit.
 // Its rights are those of the look at the rules: files that only Odoo's user can read and the request that the agent owns
 // (CAP_DAC_OVERRIDE), the environment of a running process (CAP_SYS_PTRACE), and a question to PostgreSQL and to sudo
-// as another user (the other two). There is no User=root: it is root without that line, and with it systemd 255 takes
-// CAP_SETUID away. It can write in three folders, whatever its rights are, and not in the releases, which another job
-// places. Everybody it asks answers through a socket of this server. Its memory has a limit, because what it reads
-// belongs in part to other users; what the kernel keeps of a release's files it takes back by itself.
+// as another user (CAP_SETUID and CAP_SETGID); and CAP_CHOWN, because the odoo.conf it writes keeps its owner. There is no
+// User=root: it is root without that line, and with it systemd 255 takes CAP_SETUID away. It can write in three folders
+// and in that of odoo.conf, whatever its rights are, and not in the releases, which another job places. Everybody it
+// asks answers through a socket of this server. Its memory has a limit, because what it reads belongs in part to other
+// users; what the kernel keeps of a release's files it takes back by itself.
 // shortcut: two minutes are enough for a check; a run will need more time.
 var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
 [Unit]
@@ -566,7 +571,8 @@ UMask=0077
 
 ProtectSystem=strict
 ReadWritePaths={{.Folder}} {{.State}} {{.Request}}
-ReadOnlyPaths=-{{.Folder}}/releases
+{{with .ConfFolder}}ReadWritePaths=-{{.}}
+{{end}}ReadOnlyPaths=-{{.Folder}}/releases
 ProtectHome=read-only
 InaccessiblePaths=-/run/docker.sock
 PrivateTmp=yes
@@ -574,7 +580,7 @@ PrivateDevices=yes
 IPAddressDeny=any
 RestrictAddressFamilies=AF_UNIX
 NoNewPrivileges=yes
-CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_SYS_PTRACE
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_SETUID CAP_SETGID CAP_SYS_PTRACE
 AmbientCapabilities=
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

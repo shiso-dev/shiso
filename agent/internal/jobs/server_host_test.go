@@ -7,7 +7,9 @@ package jobs_test
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -259,7 +261,7 @@ func TestServer2BCheck(t *testing.T) {
 	}
 }
 
-// What the job could do if somebody took it over: write in its three folders, and talk to sockets of this server.
+// What the job could do if somebody took it over: write in its three folders and in that of odoo.conf, and talk to sockets of this server.
 func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 	const dir = "/run/systemd/system/" + deployUnit + ".d"
 	os.MkdirAll(dir, 0o755)
@@ -267,24 +269,25 @@ func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 	address := sh(t, "hostname -I | cut -d' ' -f1")
 	try := func(script string) bool {
 		os.WriteFile("/usr/local/bin/tried", []byte("#!/bin/bash\n"+script+"\n"), 0o755)
-		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nType=oneshot\nRuntimeMaxSec=infinity\nExecStart=\nExecStart=/usr/local/bin/tried\n"), 0o644)
+		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nReadWritePaths=-/home/deploy/conf\nType=oneshot\nRuntimeMaxSec=infinity\nExecStart=\nExecStart=/usr/local/bin/tried\n"), 0o644)
 		sh(t, "systemctl daemon-reload")
 		return exec.Command("systemctl", "start", deployUnit).Run() == nil
 	}
-	for _, can := range []string{"touch /opt/shiso/envs/41/x && rm /opt/shiso/envs/41/x", "touch /var/lib/shiso-deploy/41/x && rm /var/lib/shiso-deploy/41/x", "socat -V"} {
+	sh(t, "mkdir -p /home/deploy/conf") // an odoo.conf can lie below somebody's home
+	for _, can := range []string{"touch /home/deploy/conf/x && rm /home/deploy/conf/x", "touch /opt/shiso/envs/41/x && rm /opt/shiso/envs/41/x", "touch /var/lib/shiso-deploy/41/x && rm /var/lib/shiso-deploy/41/x", "touch /etc/odoo/x && chown odoo /etc/odoo/x && rm /etc/odoo/x", "socat -V"} {
 		if !try(can) {
 			t.Errorf("it cannot: %s", can)
 		}
 	}
 	sh(t, "mkdir -p /opt/shiso/envs/42 /var/lib/shiso-deploy/42 /opt/shiso/envs/41/releases")
-	for _, cannot := range []string{"touch /etc/x", "touch /etc/odoo/odoo.conf", "echo x >>/etc/shiso-agent/jobs/deploy-acme.json", "touch /opt/shiso/envs/42/x", "touch /opt/shiso/envs/41/releases/x", "rmdir /opt/shiso/envs/41/releases", "touch /var/lib/shiso-deploy/42/x",
-		"touch /var/lib/odoo/x", "touch /usr/local/bin/x", "touch /etc/systemd/system/x.service", "mount -o remount,rw /etc", "chown odoo /var/lib/shiso-deploy/41", "mknod /opt/shiso/envs/41/d b 8 0",
+	for _, cannot := range []string{"touch /etc/x", "touch /home/deploy/x", "echo x >>/etc/shiso-agent/jobs/deploy-acme.json", "touch /opt/shiso/envs/42/x", "touch /opt/shiso/envs/41/releases/x", "rmdir /opt/shiso/envs/41/releases", "touch /var/lib/shiso-deploy/42/x",
+		"touch /var/lib/odoo/x", "touch /usr/local/bin/x", "touch /etc/systemd/system/x.service", "mount -o remount,rw /etc", "chown odoo /etc/passwd", "chown odoo /opt/shiso/envs/41/releases", "mknod /opt/shiso/envs/41/d b 8 0",
 		"socat -u OPEN:/dev/null UNIX-CONNECT:/run/docker.sock", "timeout 3 bash -c '</dev/tcp/127.0.0.1/8099'", "timeout 3 bash -c '</dev/tcp/" + address + "/8099'"} {
 		if try(cannot) {
 			t.Errorf("it can: %s", cannot)
 		}
 	}
-	sh(t, "rmdir /opt/shiso/envs/42 /opt/shiso/envs/41/releases /var/lib/shiso-deploy/42; rm /usr/local/bin/tried; systemctl reset-failed "+deployUnit)
+	sh(t, "rmdir /home/deploy/conf /home/deploy /opt/shiso/envs/42 /opt/shiso/envs/41/releases /var/lib/shiso-deploy/42; rm /usr/local/bin/tried; systemctl reset-failed "+deployUnit)
 }
 
 const envFolder, stateFolder = "/opt/shiso/envs/41", "/var/lib/shiso-deploy/41"
@@ -521,6 +524,106 @@ func TestServer2EAFullDisk(t *testing.T) {
 	os.Remove(small + "/full")
 	if err := environment(t, small+"/env", small+"/state").Restore(); err != nil || now() != old {
 		t.Errorf("repaired: %v, %s", err, now())
+	}
+}
+
+// The odoo.conf on a real server: what the check says of it, and the job putting it back from inside its own sandbox.
+
+// placedWithModule is placed, with a module in the code.
+func placedWithModule(t *testing.T, name string) string {
+	t.Helper()
+	at := envFolder + "/releases/" + name
+	os.MkdirAll(at+"/code/sale_x", 0o755)
+	os.WriteFile(at+"/code/sale_x/__init__.py", nil, 0o644)
+	os.WriteFile(at+"/code/sale_x/__manifest__.py", []byte("{}"), 0o644)
+	placed(t, envFolder, name)
+	code, err := os.OpenRoot(at + "/code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer code.Close()
+	files, err1 := releases.Read(code, 0)
+	number, err2 := statement.ContentNumber(files)
+	raw, err3 := os.ReadFile(at + "/release.json")
+	var r releases.Record
+	if err1 != nil || err2 != nil || err3 != nil || json.Unmarshal(raw, &r) != nil {
+		t.Fatal(err1, err2, err3)
+	}
+	r.ContentNumber = number
+	os.WriteFile(at+"/release.json", []byte(r.Text()), 0o600)
+	return number
+}
+
+func TestServer2GTheFoldersInTheSettings(t *testing.T) {
+	const conf, rootUnit = "/etc/odoo/odoo.conf", "/etc/systemd/system/odoo-root.service"
+	was, _ := os.ReadFile(conf)
+	unit, _ := os.ReadFile(rootUnit)
+	state, _ := os.ReadFile(stateFolder + "/state.json")
+	rights := sh(t, "stat -c '%u:%g %a' "+conf)
+	t.Cleanup(func() {
+		os.WriteFile(conf, was, 0o644)
+		unix.Removexattr(conf, "system.posix_acl_access")
+		sh(t, "chown "+strings.Fields(rights)[0]+" "+conf+"; chmod "+strings.Fields(rights)[1]+" "+conf)
+		os.WriteFile(rootUnit, unit, 0o644)
+		os.Remove(envFolder + "/current")
+		os.RemoveAll(envFolder + "/releases")
+		os.WriteFile(stateFolder+"/state.json", state, 0o600)
+		sh(t, "rm -f /etc/odoo/root.conf; systemctl daemon-reload; systemctl restart odoo-root; systemctl reset-failed "+deployUnit)
+	})
+	if out := checkDeploy(t); out["result"] != "checked" || !strings.Contains(fmt.Sprint(out["addons_path_reason"]), "odoo-root.service") {
+		t.Errorf("two services with one file: %v", out)
+	}
+	sh(t, "cp "+conf+" /etc/odoo/root.conf; sed -i 's|/etc/odoo/odoo.conf|/etc/odoo/root.conf|' "+rootUnit+"; systemctl daemon-reload; systemctl restart odoo-root")
+	if out := checkDeploy(t); !strings.Contains(fmt.Sprint(out["addons_path_reason"]), "no addons_path") {
+		t.Errorf("no such line: %v", out)
+	}
+
+	text := string(was) + "db_password = planted-secret\naddons_path = /srv/addons,\n  # planted-secret\n  /srv/more\nworkers = 0"
+	os.WriteFile(conf, []byte(text), 0o644)
+	acl := binary.LittleEndian.AppendUint32(nil, 2) // u::rw u:1234:r g::r m::r o::-
+	for _, e := range [][3]uint32{{1, 6, ^uint32(0)}, {2, 4, 1234}, {4, 4, ^uint32(0)}, {16, 4, ^uint32(0)}, {32, 0, ^uint32(0)}} {
+		acl = binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint16(binary.LittleEndian.AppendUint16(acl, uint16(e[0])), uint16(e[1])), e[2])
+	}
+	if err := unix.Setxattr(conf, "system.posix_acl_access", acl, 0); err != nil {
+		t.Fatal(err)
+	}
+	sh(t, "chown odoo:odoo "+conf)
+	look := func() string {
+		b := make([]byte, 1024)
+		n, err := unix.Getxattr(conf, "system.posix_acl_access", b)
+		return fmt.Sprintf("%s %x %v", sh(t, "stat -c '%U:%G %a' "+conf), b[:max(n, 0)], err)
+	}
+	before := look()
+	out := checkDeploy(t)
+	if fmt.Sprint(out["addons_path"], out["addons_path_ignored"]) != "[/srv/addons /srv/more] [/srv/addons /srv/more]" {
+		t.Fatalf("%v", out)
+	}
+
+	number := placedWithModule(t, "r1")
+	e := environment(t, envFolder, stateFolder)
+	e.Server, e.Place, e.Conf = "/", envFolder, conf
+	o := statement.Statement{Kind: "deploy", Number: e.State.LastNumber + 1, Deploy: &statement.Deploy{Direction: "deploy",
+		Release: statement.Release{Name: "r1", Commit: strings.Repeat("a", 40), ContentNumber: number}, Packages: []statement.Package{},
+		AddonsPath: &statement.AddonsPath{Before: []string{"/srv/addons", "/srv/more"}, After: []string{envFolder + "/current/code", "/srv/addons"}, FileSHA256: fmt.Sprint(out["odoo_conf_fingerprint"])}}}
+	if err := e.Accept(o); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Apply(o); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(conf); !strings.Contains(string(now), "\naddons_path = "+envFolder+"/current/code,/srv/addons\n  # planted-secret\nworkers = 0") || look() != before {
+		t.Errorf("%q %s, before %s", now, look(), before)
+	}
+	// The run ends here. The next start of the real unit has to put it all back.
+	sh(t, "systemctl start "+deployUnit+"; until [ \"$(systemctl is-active "+deployUnit+")\" != active ]; do sleep 0.05; done; ! systemctl is-failed "+deployUnit)
+	if now, _ := os.ReadFile(conf); string(now) != text || look() != before {
+		t.Errorf("back: %q %s, before %s", now, look(), before)
+	}
+	if left := sh(t, "ls -A /etc/odoo "+stateFolder+"; grep -rl planted-secret "+stateFolder+" || true; journalctl -u "+deployUnit+" -u shiso-agent-helper -o cat | grep planted-secret || true"); strings.Contains(left, "shiso-new") || strings.Contains(left, "odoo.conf.was") || strings.Contains(left, "planted") || strings.Contains(left, stateFolder+"/") {
+		t.Errorf("left: %s", left)
+	}
+	if again := checkDeploy(t); again["odoo_conf_fingerprint"] != out["odoo_conf_fingerprint"] {
+		t.Error("the same file has another mark")
 	}
 }
 

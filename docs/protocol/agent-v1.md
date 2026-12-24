@@ -668,13 +668,16 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 | `result` | Means | Other fields |
 |---|---|---|
-| `checked` | The rules of `job allow deploy` were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing |
+| `checked` | The rules of `job allow deploy` were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing; `addons_path`, `addons_path_ignored`, `odoo_conf_fingerprint`, or `addons_path_reason`: see below |
 | `refused` | No deploy is possible: this service could take over the server, a service that belongs to the same environment (`--also`) is an Odoo or does not run, or something cannot be found out | the same, but for the lists, and `reason`, a text |
 | `busy` | The job does something else, or another check is under way; nothing was asked | none |
 
 - `changed` names what the server answers differently since the administrator said yes: `user`, `odoo_conf`, `databases`, `role`, `database_server`, `database_port`, `backup_folder`.
 - While `changed` names the database server or its port, PostgreSQL is not asked: only the administrator can say yes to another one. `shared` then has `unknown`.
 - `shared` has one entry for each thing through which this code can reach another environment, or another one this code: `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
+- `addons_path` lists the add-ons folders in `odoo.conf`, letter for letter as they stand there; `addons_path_ignored` those of them that are not there or hold no module, which Odoo passes over. `odoo_conf_fingerprint` is a mark of the whole file, 64 hex digits. An order repeats folders and mark, and the server refuses it when either is not that of the file any more. The mark is made with a key that never leaves the server; it is no hash of the file.
+- An entry below `releases/` in place of `current/` was written by Odoo: when it saves its settings, it writes the real path of each folder. Odoo then stays on that release, whatever `current` leads to, so the next order has to name the folder below `current/` again. The server refuses an order that keeps the other one.
+- `addons_path_reason` is there in place of the three when SHISO cannot change the folders: they are set in the start command or by `ODOO_ADDONS_PATH`, the line is missing or has something SHISO cannot repeat, another service uses the same file, it is another file than the administrator allowed, or it lies in a folder that many programs share. A deploy that leaves them alone is still possible. A file whose options cannot be read for certain (a section `[DEFAULT]`, an option that is there twice) refuses the whole check.
 - Every other end is a failed task, with the job's word for it: `bad_list`, `bad_state` (a file of the server is missing or changed), `bad_request`, `not_repaired` (an unfinished change could not be put back), `locked` (the command of the administrator, or another job of this environment, was at work for longer than 10 seconds), `too_large`.
 - An agent that does not know this type rejects it (`unsupported_type`), so an older one never answers "done".
 

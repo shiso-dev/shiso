@@ -201,7 +201,7 @@ func TestCheckChangesNothingAndSaysWhatRuns(t *testing.T) {
 	w := allowed(t)
 	before := w.whole()
 	got := w.checked()
-	want := deploy.Result{"result": {"checked"}, "environment": {"41"}, "environment_kind": {"production"}, "service": {"systemd:" + odoo}, "release": {""}}
+	want := deploy.Result{"result": {"checked"}, "environment": {"41"}, "environment_kind": {"production"}, "service": {"systemd:" + odoo}, "release": {""}, "addons_path_reason": got["addons_path_reason"]} // this odoo.conf has no such line
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("%v, want %v", got, want)
 	}
@@ -395,13 +395,13 @@ func TestAStartRepairsAnUnfinishedChange(t *testing.T) {
 	}
 }
 
-// What the unit may do: no more than the look at the rules, the request and the link need.
+// What the unit may do: no more than the look at the rules, the request, the link and odoo.conf need.
 func TestTheRightsOfTheDeployUnit(t *testing.T) {
 	w := allowed(t)
 	unit := w.read(unit41)
 	for _, line := range []string{"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41 " + requests, "ReadOnlyPaths=-/opt/shiso/envs/41/releases", "RestrictAddressFamilies=AF_UNIX", "IPAddressDeny=any",
 		"MemoryMax=512M", "MemorySwapMax=0", "TasksMax=64", "ProtectHome=read-only", "InaccessiblePaths=-/run/docker.sock", "NoNewPrivileges=yes", "AmbientCapabilities=",
-		"CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_SYS_PTRACE", "RuntimeMaxSec=2min"} {
+		"CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_SETUID CAP_SETGID CAP_SYS_PTRACE", "RuntimeMaxSec=2min"} {
 		if !strings.Contains(unit, "\n"+line+"\n") {
 			t.Errorf("the unit does not say %s", line)
 		}

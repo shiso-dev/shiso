@@ -40,10 +40,22 @@ While a deploy runs, or an unfinished one has Odoo closed, neither command chang
 |---|---|
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. Odoo is not restarted |
-| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders, and uses no network |
+| `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
 | `/opt/shiso/envs/<environment>/` | The releases |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
+| `/var/lib/shiso-deploy/<environment>/fingerprint.key` | A random key, for root only. The job names the state of `odoo.conf` by a mark made with it, so nobody can try passwords with that mark |
 | `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. No other file of the code can be read |
+
+## What a deploy changes in `odoo.conf`
+
+Only `addons_path`, and only when a person approved it. Every other line stays as it is, comments too, and so do the owner and the rights of the file. For that the file needs:
+
+- a line `addons_path` in `[options]` with all folders that Odoo uses now, each with its full path;
+- a folder of its own, such as `/etc/odoo`: directly in `/etc`, `/opt`, `/srv` or `/home` SHISO does not change it;
+- one service. A second one needs a file of its own;
+- no `--addons-path` in the start command and no variable `ODOO_ADDONS_PATH`.
+
+A check says which of these is missing.
 
 ## What is refused
 

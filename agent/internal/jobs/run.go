@@ -168,7 +168,7 @@ func (s server) openEnvironment(l List) (*deploy.Environment, error) {
 	if err != nil {
 		return nil, errors.Join(err, records.Close())
 	}
-	return &deploy.Environment{Folder: folder, Records: records, UID: s.uid, State: state}, nil
+	return &deploy.Environment{Folder: folder, Records: records, UID: s.uid, State: state, Server: s.at("/"), Place: l.folder()}, nil
 }
 
 // check says what runs, what the administrator's list says that is not so any more, and whom the code of this
@@ -178,7 +178,7 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 	if e.State.Current != nil {
 		r["release"][0] = e.State.Current.Name
 	}
-	now := l
+	now, start := l, time.Now()
 	shared, err := s.judge(ctx, &now)
 	if err == nil {
 		if wrong := e.CheckLink(); wrong != nil {
@@ -196,6 +196,7 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 		r["shared"] = append(r["shared"], plain(other.what))
 		r["shared_text"] = append(r["shared_text"], plain(other.text))
 	}
+	s.addons(ctx, l, now, e, s.limit-time.Since(start), r)
 	return r
 }
 

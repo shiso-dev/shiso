@@ -21,7 +21,7 @@ const StateFile = "state.json"
 // State is what changes with every run. Every field is always written, "none yet" too: a missing one is a fault,
 // and never the same as "none".
 type State struct {
-	Change     *Change          `json:"change"`      // a change of the link that is not finished; null: none
+	Change     *Change          `json:"change"`      // a change of the link, or of it and odoo.conf, that is not finished; null: none
 	Current    *releases.Record `json:"current"`     // the release that runs, and the one to go back to while Change is there; null: none yet
 	LastNumber int64            `json:"last_number"` // of the last order that was accepted; 0: none yet
 	Version    int              `json:"version"`
@@ -34,7 +34,10 @@ type Change struct {
 	Phase string          `json:"phase"`
 }
 
-const phaseLink = "link"
+const (
+	phaseLink = "link"
+	phaseConf = "link_and_conf" // what stood in odoo.conf is kept beside the state
+)
 
 // NoState is that of an environment nothing was deployed to yet.
 func NoState() State { return State{Version: 1} }
@@ -48,7 +51,7 @@ func (s State) Text() string {
 func ParseState(raw []byte) (State, error) {
 	var s State
 	if json.Unmarshal(raw, &s) != nil || !bytes.Equal([]byte(s.Text()), raw) || s.Version != 1 || s.LastNumber < 0 ||
-		s.Current != nil && !s.Current.Valid() || s.Change != nil && (!s.Change.New.Valid() || s.Change.Phase != phaseLink) {
+		s.Current != nil && !s.Current.Valid() || s.Change != nil && (!s.Change.New.Valid() || s.Change.Phase != phaseLink && s.Change.Phase != phaseConf) {
 		return State{}, errors.New("it does not have the form that this version of the agent writes")
 	}
 	return s, nil
@@ -78,10 +81,14 @@ func synced(dir *os.Root) error {
 	return errors.Join(f.Sync(), f.Close())
 }
 
-// writeState replaces the state in one step. Only root enters the folder, so the name in between can be a fixed one,
-// and what a power cut leaves there is written over.
-func (e *Environment) writeState(text string) error {
-	const half = StateFile + ".new"
+func (e *Environment) writeState(text string) error { return e.writeRecord(StateFile, text) }
+
+const halfEnd = ".new"
+
+// writeRecord replaces a file beside the state in one step. Only root enters the folder, so the name in between can be a
+// fixed one, and what a power cut leaves there is written over.
+func (e *Environment) writeRecord(name, text string) error {
+	half := name + halfEnd
 	f, err := e.Records.OpenFile(half, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -91,7 +98,7 @@ func (e *Environment) writeState(text string) error {
 		return errors.Join(err, e.Records.Remove(half))
 	}
 	e.at()
-	if err := e.Records.Rename(half, StateFile); err != nil {
+	if err := e.Records.Rename(half, name); err != nil {
 		return err
 	}
 	e.at()
