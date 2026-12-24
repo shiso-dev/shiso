@@ -60,7 +60,8 @@ def test_a_failed_or_stuck_operation_is_audited_as_the_system_actor(outcome: str
     operation = make_operation()
     Operation.objects.filter(pk=operation.pk).update(state="running")
     agent, _ = make_agent()
-    make_task(agent, operation=operation)  # offered: `unsure` then needs attention
+    # it changes something and was offered: `unsure` then needs attention
+    make_task(agent, operation=operation, type="noop.marker", generation=1, args={"name": "x"})
     from fleet.agents.models import AgentTask
 
     AgentTask.objects.update(last_offered_at=timezone.now())
