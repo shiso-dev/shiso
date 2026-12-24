@@ -7,7 +7,7 @@
 # debian: Odoo's default data folder, below the home of its user. ubuntu: a filestore on another disk,
 # through a link. Needs Docker, and Go on the PATH (or BACKUP_UNIT_BIN, a folder with shiso-agent,
 # shiso-agent-helper and host.test). With old-helper in that folder, an older helper is started on the
-# list that the command wrote. BACKUP_UNIT_RUN names the tests to run. The container is privileged, which systemd needs, and is removed at the end.
+# list that the command wrote. BACKUP_UNIT_RUN names the tests to run, BACKUP_UNIT_PACKAGES what they need besides. The container is privileged, which systemd needs, and is removed at the end.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -29,7 +29,7 @@ if [ -z "$bin" ]; then
 fi
 
 docker build -q --build-arg "BASE_IMAGE=$base" -t "$name-base" deploy/dev/hosts >/dev/null
-printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql && rm -rf /var/lib/apt/lists/*\n' "$name-base" |
+printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql %s && rm -rf /var/lib/apt/lists/*\n' "$name-base" "${BACKUP_UNIT_PACKAGES:-}" |
   docker build -q -t "$name" - >/dev/null
 docker run -d --name "$name" --privileged --cpus 2 --memory 2g --tmpfs /run --tmpfs /run/lock --tmpfs /tmp --stop-signal SIGRTMIN+3 "$name" >/dev/null
 # A command that enters while systemd starts can keep it from handing out memory limits, and then the

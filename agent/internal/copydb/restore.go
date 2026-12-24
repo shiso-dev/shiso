@@ -9,10 +9,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // Check proves that a finished backup restores: it loads the dump into a private PostgreSQL
@@ -58,61 +56,30 @@ func Check(ctx context.Context, backup, manifestSHA256, scratch string) (*Manife
 		return nil, FolderError(err)
 	}
 	defer os.RemoveAll(dir)
-	fail := func(what string, err error, out []byte) error {
-		return &Error{Code: "restore_failed", Detail: fmt.Sprintf("%s: %v: %s", what, err, out)}
-	}
-	tool := func(stdin *os.File, name string, args ...string) error {
-		var stderr Tail
-		cmd := exec.CommandContext(ctx, filepath.Join(bin, name), args...)
-		if stdin != nil {
-			cmd.Stdin = stdin
-		}
-		cmd.Env, cmd.Stderr = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}, &stderr
-		if err := run(cmd); err != nil {
-			return fail(name, err, stderr.b)
-		}
-		return nil
-	}
-	data := filepath.Join(dir, "data")
-	if err := tool(nil, "initdb", "-D", data, "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--locale=C", "--no-sync"); err != nil {
+	cluster, err := StartCluster(ctx, bin, filepath.Join(dir, "data"), dir)
+	if err != nil {
 		return nil, err
 	}
-	var log Tail
-	server := exec.CommandContext(ctx, filepath.Join(bin, "postgres"), "-D", data, "-k", dir, "-c", "listen_addresses=",
-		"-c", "fsync=off", "-c", "jit=off", "-c", "dynamic_shared_memory_type=mmap", "-c", "autovacuum=off")
-	server.Env, server.Stderr = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}, &log
-	if err := Start(server); err != nil {
-		return nil, fail("postgres", err, nil)
-	}
-	defer server.Wait()
-	defer server.Process.Signal(os.Interrupt) // fast shutdown: it takes its own processes with it
-
-	db := Conn{Host: dir, Port: 5432, Role: "postgres", Name: "postgres"}
-	s, err := db.Open(ctx, bin, checkApp)
-	for deadline := time.Now().Add(time.Minute); err != nil; s, err = db.Open(ctx, bin, checkApp) {
-		if ctx.Err() != nil || time.Now().After(deadline) {
-			return nil, fail("postgres", err, log.b)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	s.Close()
-	if db, err = forLoader(ctx, bin, db, m.Database.Extensions); err != nil {
+	defer cluster.Stop()
+	db, err := forLoader(ctx, bin, cluster.Superuser, m.Database.Extensions)
+	if err != nil {
 		return nil, err
 	}
 	// Without comments: one on an extension that the loader does not own would end the load.
 	if _, err := dump.Seek(0, io.SeekStart); err != nil {
 		return nil, FolderError(err)
 	}
-	if err := tool(dump, "pg_restore", "-h", dir, "-U", db.Role, "-d", db.Name, "--no-owner", "--no-acl", "--no-comments", "--exit-on-error"); err != nil {
+	if err := tool(ctx, bin, dump, "pg_restore", "-h", dir, "-U", db.Role, "-d", db.Name, "--no-owner", "--no-acl", "--no-comments", "--exit-on-error"); err != nil {
 		return nil, err
 	}
-	if s, err = db.Open(ctx, bin, checkApp); err != nil {
+	s, err := db.Open(ctx, bin, checkApp)
+	if err != nil {
 		return nil, err
 	}
 	defer s.Close()
 	rows, _, err := Records(s)
 	if err != nil {
-		return nil, fail("count", err, nil)
+		return nil, toolFailed("count", err, nil)
 	}
 	for table, n := range m.Records {
 		if rows[table] != n {

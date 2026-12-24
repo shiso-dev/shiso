@@ -15,7 +15,7 @@ import (
 )
 
 // kinds of jobs. A kind has no hyphen, or two jobs could get the same unit name.
-var kinds = []string{"backup", "deploy"}
+var kinds = []string{"backup", "deploy", "restoretest"}
 
 const (
 	unitDir    = "/etc/systemd/system"

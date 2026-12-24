@@ -18,6 +18,7 @@ from django.utils import timezone
 from temporalio.converter import default as default_converter
 
 from base.accounts.models import User
+from base.audit.services import forget_detail_keys
 
 from .environment import PLATFORM_DIR
 from .invitations_grants_helpers import api_as
@@ -87,11 +88,13 @@ def add_module(
         settings.SHISO_MODULES = [*settings.SHISO_MODULES, module]
         return module
 
-    before = set(sys.modules)
+    modules, before = settings.SHISO_MODULES, set(sys.modules)
     yield add
     for name in set(sys.modules) - before:
         if str(root) in str(getattr(sys.modules[name], "__file__", "")):
             del sys.modules[name]
+    settings.SHISO_MODULES = modules
+    forget_detail_keys()  # the module's own event goes with the test's rows, without a signal
 
 
 def job(command: str, role: str = "runtime", more: str = "", kind: str = "prune") -> str:

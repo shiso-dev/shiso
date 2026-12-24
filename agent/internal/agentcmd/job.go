@@ -6,6 +6,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/restoretest"
 )
 
 // ExitNotComplete is a backup without some files that no longer exist. It is not success, so nothing
@@ -17,6 +18,9 @@ const ExitNotComplete = 5
 func Job(ctx context.Context, args []string, getenv func(string) string, out io.Writer) int {
 	if len(args) > 1 && args[0] == "run" && args[1] == "deploy" {
 		return jobs.RunDeploy(args[2:], out)
+	}
+	if len(args) > 1 && args[0] == "run" && args[1] == "restoretest" {
+		return restoretest.Run(ctx, args[2:], out)
 	}
 	if len(args) < 2 || args[0] != "run" || args[1] != "backup" {
 		return ExitUsage

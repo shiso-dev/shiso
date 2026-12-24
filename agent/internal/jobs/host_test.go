@@ -33,6 +33,10 @@ const (
 var home = os.Getenv("ODOO_HOME") // of the user the Odoo service runs as
 
 func TestMain(m *testing.M) {
+	if os.Getenv("PROBE") != "" { // looks for ways out of the unit it runs in; see restore_host_test.go
+		json.NewEncoder(os.Stdout).Encode(reachable())
+		os.Exit(0)
+	}
 	// This process is one task of the agent, in the agent's own sandbox and as its user.
 	if name := os.Getenv("TASK"); name != "" {
 		var args map[string]any

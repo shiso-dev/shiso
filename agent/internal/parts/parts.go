@@ -22,7 +22,7 @@ var All = []Part{
 	}},
 	{Name: "jobs", Deleted: []string{
 		units + "shiso-job-*", units + "shiso-agent.service.d/shiso-jobs.conf",
-		"/etc/shiso-agent/jobs", "/var/lib/shiso-jobs", "/var/lib/shiso-deploy", "/var/lib/shiso-closed", "/run/shiso-job*",
+		"/etc/shiso-agent/jobs", "/var/lib/shiso-jobs", "/var/lib/shiso-deploy", "/var/lib/shiso-closed", "/var/lib/shiso-restoretest", "/run/shiso-job*",
 	}, Stays: []string{"/opt/shiso/envs"}, Why: "Odoo runs from it"},
 	{Name: "helper", Deleted: []string{
 		units + "shiso-agent-helper.service", "/run/shiso-agent-helper", "/usr/local/bin/shiso-agent-helper*",

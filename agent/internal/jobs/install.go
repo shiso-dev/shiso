@@ -34,8 +34,9 @@ const (
        shiso-agent job allow deploy --name N --environment ID --kind production|staging|development --unit U.service
              --approval-key KEY [--approval-key KEY] --repository ADDRESS [--submodule ADDRESS]...
              [--host-key "HOST TYPE KEY"]... [--also OTHER.service]... [--accept-rules]
+       shiso-agent job allow restoretest --name N --environment ID --unit U.service --code FOLDER [--code FOLDER]...
        shiso-agent job list
-       shiso-agent job remove backup|deploy --name N`
+       shiso-agent job remove backup|deploy|restoretest --name N`
 
 	agentUnit  = "shiso-agent.service"
 	helperUnit = "shiso-agent-helper.service"
@@ -60,8 +61,11 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" {
 		return errors.New(usage)
 	}
-	if args[1] == "deploy" {
+	switch args[1] {
+	case "deploy":
 		return deployCommand(ctx, args[0], args[2:], in, out)
+	case "restoretest":
+		return restoreCommand(ctx, args[0], args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -220,48 +224,56 @@ func show(ctx context.Context, unit string) map[string]string {
 	return m
 }
 
-// inspect fills in what the running service says about itself.
-func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
-	if !service.MatchString(u.Service) {
-		return nil, fmt.Errorf("--unit %q is not the name of a service", u.Service)
+// running is what a running Odoo says about itself: its user, its odoo.conf and what it uses.
+func running(ctx context.Context, unit string) (who *user.User, path string, s odooSettings, err error) {
+	if !service.MatchString(unit) {
+		return nil, "", s, fmt.Errorf("--unit %q is not the name of a service", unit)
 	}
-	props := show(ctx, u.Service)
-	if props["LoadState"] != "loaded" || props["Id"] != u.Service {
-		return nil, fmt.Errorf("%s is not a service of this server, or only another name of one", u.Service)
+	props := show(ctx, unit)
+	if props["LoadState"] != "loaded" || props["Id"] != unit {
+		return nil, "", s, fmt.Errorf("%s is not a service of this server, or only another name of one", unit)
 	}
 	if props["User"] == "" {
-		return nil, fmt.Errorf("%s runs as root: a backup does not. Give the service a user of its own first", u.Service)
+		return nil, "", s, fmt.Errorf("%s runs as root: give the service a user of its own first", unit)
 	}
-	who, err := user.Lookup(props["User"])
+	who, err = user.Lookup(props["User"])
 	if err != nil {
-		return nil, err
+		return nil, "", s, err
 	}
 	if who.Uid == "0" {
-		return nil, fmt.Errorf("%s runs as root: a backup does not. Give the service a user of its own first", u.Service)
+		return nil, "", s, fmt.Errorf("%s runs as root: give the service a user of its own first", unit)
 	}
 	if props["MainPID"] == "" || props["MainPID"] == "0" {
-		return nil, fmt.Errorf("%s is not running: start it, its settings are read from the running service", u.Service)
+		return nil, "", s, fmt.Errorf("%s is not running: start it, its settings are read from the running service", unit)
 	}
 	raw, _, err := here.readSmall("/proc/"+props["MainPID"]+"/cmdline", 0)
 	if err != nil {
-		return nil, err
+		return nil, "", s, err
 	}
 	argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	if u.Conf = configPath(argv); u.Conf == "" {
-		return nil, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", u.Service)
+	path = configPath(argv)
+	if path == "" {
+		return nil, "", s, fmt.Errorf("%s does not name its odoo.conf: add -c /full/path/odoo.conf to its command", unit)
 	}
-	conf, _, err := here.readSmall(u.Conf, 0)
+	conf, _, err := here.readSmall(path, 0)
 	if err != nil {
-		return nil, err
+		return nil, "", s, err
 	}
 	data := "/var/lib/odoo" // Odoo's default without a home folder
 	if info, err := os.Stat(who.HomeDir); err == nil && info.IsDir() {
 		data = filepath.Join(who.HomeDir, ".local/share/Odoo")
 	}
-	s, err := settings(argv, conf, who.Username, data)
+	s, err = settings(argv, conf, who.Username, data)
+	return who, path, s, err
+}
+
+// inspect fills in what the running service says about itself.
+func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
+	who, conf, s, err := running(ctx, u.Service)
 	if err != nil {
 		return nil, err
 	}
+	u.Conf = conf
 	u.User, u.Role, u.Socket, u.Port = who.Username, s.Role, s.Socket, s.Port
 	if info, err := os.Lstat(s.Socket); err != nil || !info.IsDir() || filesRoot(s.Socket) != s.Socket {
 		return nil, fmt.Errorf("the socket folder %s is not there, is a link, or somebody other than root can replace it: Odoo's db_host must name the server's own folder, such as /run/postgresql", s.Socket)
@@ -493,22 +505,14 @@ func allow(ctx context.Context, u backupUnit, environment, agent string, in io.R
 		return err
 	}
 	transfer := "shiso-transfer-" + environment
-	gid := "" // none yet
-	if g, err := user.LookupGroup(transfer); err == nil {
-		gid = g.Gid
-		// name:password:number:members. A member could read and delete the backups.
-		line, err := run(ctx, 0, "getent", "group", transfer)
-		if err != nil {
-			return err
-		}
-		if f := strings.Split(strings.TrimSpace(line), ":"); f[len(f)-1] != "" {
-			return fmt.Errorf("the group %s has members (%s): only the user of the same name may be in it", transfer, f[len(f)-1])
-		}
-		if !u.groupInUse(gid) {
-			return fmt.Errorf("the group %[1]s is there already, and neither --folder nor another backup job here has it. It can read the backups of an earlier environment %[2]s, perhaps of another SHISO. "+
-				"If they are of this environment, name their folder with --folder. If not, or if an earlier run of this command was cut off, give the user and the group another name, and run this command again: "+
-				"usermod -l shiso-old-%[3]s %[1]s; groupmod -n shiso-old-%[3]s %[1]s", transfer, environment, gid)
-		}
+	gid, err := lone(ctx, transfer)
+	if err != nil {
+		return err
+	}
+	if gid != "" && !u.groupInUse(gid) {
+		return fmt.Errorf("the group %[1]s is there already, and neither --folder nor another backup job here has it. It can read the backups of an earlier environment %[2]s, perhaps of another SHISO. "+
+			"If they are of this environment, name their folder with --folder. If not, or if an earlier run of this command was cut off, give the user and the group another name, and run this command again: "+
+			"usermod -l shiso-old-%[3]s %[1]s; groupmod -n shiso-old-%[3]s %[1]s", transfer, environment, gid)
 	}
 	if err := checkFolder(u, who.Uid, gid); err != nil {
 		return err
@@ -545,10 +549,8 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 		return err
 	}
 
-	if _, err := user.Lookup(transfer); err != nil {
-		if _, err := run(ctx, 0, "useradd", "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", transfer); err != nil {
-			return err
-		}
+	if err := systemUser(ctx, transfer); err != nil {
+		return err
 	}
 	group, err := user.LookupGroup(transfer)
 	if err != nil {
@@ -571,6 +573,33 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	}
 	fmt.Fprintf(out, "\nSHISO can now start %s.\n", unit)
 	return nil
+}
+
+// lone is the number of a group in which only the user of the same name may be, "" when there is none. A member could read
+// and delete the backups that pass through its folder.
+func lone(ctx context.Context, name string) (gid string, err error) {
+	g, err := user.LookupGroup(name)
+	if err != nil {
+		return "", nil
+	}
+	line, err := run(ctx, 0, "getent", "group", name)
+	if err != nil {
+		return "", err
+	}
+	// name:password:number:members
+	if f := strings.Split(strings.TrimSpace(line), ":"); f[len(f)-1] != "" {
+		return "", fmt.Errorf("the group %s has members (%s): only the user of the same name may be in it", name, f[len(f)-1])
+	}
+	return g.Gid, nil
+}
+
+// systemUser makes a user, with a group of the same name, that nobody can log in as.
+func systemUser(ctx context.Context, name string, options ...string) error {
+	if _, err := user.Lookup(name); err == nil {
+		return nil
+	}
+	_, err := run(ctx, 0, "useradd", append(options, "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", name)...)
+	return err
 }
 
 // startable lets the agent write requests for the unit, and the helper start it.
