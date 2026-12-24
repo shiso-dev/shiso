@@ -138,7 +138,7 @@ def test_a_page_of_a_person_without_access_shows_nothing(page, live_server, worl
 
 
 def test_a_mention_arrives_in_an_open_page_and_reading_it_reaches_the_other(
-    page, live_server, world, monkeypatch
+    monkeypatch, page, live_server, world
 ):
     from mail import live
 
@@ -160,6 +160,9 @@ def test_a_mention_arrives_in_an_open_page_and_reading_it_reaches_the_other(
         told(world, world.a.env, "shown in the open record")  # it is open in the other window
         expect(other.get_by_text("shown in the open record")).to_be_visible(timeout=15_000)
         expect(bell(page)).to_be_visible(timeout=15_000)
+        # A poll that only now begins to wait misses the wake below. `monkeypatch` stands first, so
+        # this holds until the page fixture has seen the last request end.
+        monkeypatch.setattr(live, "POLL_SECONDS", 0.2)
         for each in (page, other):
             each.goto("about:blank")
         live.wake([world.ann.pk])  # ends the polls the closed pages left behind

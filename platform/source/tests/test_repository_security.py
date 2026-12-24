@@ -101,6 +101,8 @@ def test_another_clients_repository_does_not_exist(world: Any) -> None:  # noqa:
     theirs, ours = confirmed(world.b1), confirmed(world.a1)
     ann = api_of("ann", "developer", client=world.a)
     assert ann.get(of(ours.pk)).status_code == 200  # the route is there
+    # A name that no random key can contain: base64 has no dash.
+    type(world.b1).objects.filter(pk=world.b1.pk).update(name="client-b")
     assert [row["id"] for row in ann.get(LIST).json()["results"]] == [ours.pk]
     calls = [
         ann.get(of(theirs.pk)),
@@ -111,9 +113,9 @@ def test_another_clients_repository_does_not_exist(world: Any) -> None:  # noqa:
     ]
     assert [answer.status_code for answer in calls] == [404] * 5
     for query in ("search=acme", f"project={world.b1.pk}", "group_by=project"):
-        assert "B1" not in ann.get(f"{LIST}?{query}").content.decode()
+        assert "client-b" not in ann.get(f"{LIST}?{query}").content.decode()
     exported = b"".join(ann.get(EXPORT)).decode()
-    assert "git.example.com" in exported and "B1" not in exported
+    assert "git.example.com" in exported and "client-b" not in exported
     assert add(ann, world.b1, "git@git.example.com:acme/y.git").status_code == 400
     theirs.refresh_from_db()
     assert theirs.use == "main"
