@@ -44,6 +44,7 @@ DAYS = [
     "monitoring.average_retention_days", "monitoring.incident_retention_days",
     "mail.notification_retention_days",
     "monitoring.delivery_retention_days", "backup.enterprise_notice_days",
+    "base.unchangeable_unseen_days",
 ]  # fmt: skip
 HOURS = [
     "base.session_max_hours", "base.invite_link_hours", "fleet.approval_valid_hours",
