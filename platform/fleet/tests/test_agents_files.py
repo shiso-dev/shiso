@@ -54,6 +54,8 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     next(n for n in dicts(expected[MODEL]) if n.get("key") == "pending")["label"] = (
         "Waiting to enrol"
     )
+    # A server's own page also carries its own values of settings.
+    expected[MODEL]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"
 

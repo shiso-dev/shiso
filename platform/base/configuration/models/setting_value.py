@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db import models
 
 from base.configuration.models.setting import Setting
@@ -31,3 +33,8 @@ class SettingValue(models.Model):
             ),
         ]
         indexes = [models.Index(fields=["model", "record_id"], name="settingvalue_record_idx")]
+
+    @classmethod
+    def declaration_error(cls, values: dict[str, Any]) -> str:
+        """The data loader asks; no file may bring one."""
+        return "the own value of a record is chosen by an administrator, never declared"

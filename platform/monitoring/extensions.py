@@ -61,7 +61,6 @@ class EnvironmentMonitoring(Extends):
 class HostMonitoring(Extends):
     _inherit = "agents.Host"
 
-    # Not detail_only: the Host's list and detail share one serializer, which skips such a field.
     @computed(schema=health.SCHEMA)
     def health(cls, records: Sequence[Host], request: Request) -> dict[Any, Any]:
         """The agent connection, the server's values and its clock skew."""
@@ -125,7 +124,6 @@ class EnvironmentLogs(Extends):
         return _environment_panels(records, request)
 
 
-# Not detail_only: the Host list and detail share one serializer, which skips such a field.
 class HostLogs(Extends):
     _inherit = "agents.Host"
 

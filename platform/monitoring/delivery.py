@@ -42,7 +42,7 @@ def retry_steps(raw: str) -> list[int]:
     return [int(part) for part in parts]
 
 
-def check_retry_minutes(raw: str) -> None:
+def check_retry_minutes(raw: str, record: object = None) -> None:
     retry_steps(raw)
 
 

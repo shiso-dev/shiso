@@ -24,6 +24,7 @@ from base.accounts.trust_views import (
     TrustedBrowsersView,
     TrustedBrowserView,
 )
+from base.configuration.section_api import SectionView
 from base.tenancy.models import Client, Environment, Project
 from base.tests.authority_helpers import api_as
 from base.tests.authority_helpers import users as users
@@ -332,6 +333,10 @@ ALLOWLIST = {
     SessionLimitsView: (
         "administrator-only through IsAdministrator's subclass AdministratorOr404, which gives "
         "everyone else a 404; the two installation numbers hold no client-owned data (0123)"
+    ),
+    SectionView: (
+        "administrator-only through AdministratorOr404; it names the clients, projects, "
+        "environments and servers with own values, all of which an administrator sees"
     ),
     RolesView: "role and capability definitions; identical for everyone, no client-owned rows",
     # decision 0064: no query of its own; tested by test_search.py and the leak mutations of U3a

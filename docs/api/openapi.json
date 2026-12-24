@@ -2801,7 +2801,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Host"
+                                    "$ref": "#/components/schemas/HostDetail"
                                 }
                             }
                         },
@@ -2828,7 +2828,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedHostRequest"
+                                "$ref": "#/components/schemas/PatchedHostDetailRequest"
                             }
                         }
                     }
@@ -2846,7 +2846,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Host"
+                                    "$ref": "#/components/schemas/HostDetail"
                                 }
                             }
                         },
@@ -7020,7 +7020,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/ClientRequest"
+                                "$ref": "#/components/schemas/ClientDetailRequest"
                             }
                         }
                     },
@@ -7039,7 +7039,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Client"
+                                    "$ref": "#/components/schemas/ClientDetail"
                                 }
                             }
                         },
@@ -7077,7 +7077,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Client"
+                                    "$ref": "#/components/schemas/ClientDetail"
                                 }
                             }
                         },
@@ -7104,7 +7104,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/ClientRequest"
+                                "$ref": "#/components/schemas/ClientDetailRequest"
                             }
                         }
                     },
@@ -7123,7 +7123,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Client"
+                                    "$ref": "#/components/schemas/ClientDetail"
                                 }
                             }
                         },
@@ -7150,7 +7150,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedClientRequest"
+                                "$ref": "#/components/schemas/PatchedClientDetailRequest"
                             }
                         }
                     }
@@ -7168,7 +7168,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Client"
+                                    "$ref": "#/components/schemas/ClientDetail"
                                 }
                             }
                         },
@@ -7428,7 +7428,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/EnvironmentRequest"
+                                "$ref": "#/components/schemas/EnvironmentWriteRequest"
                             }
                         }
                     },
@@ -7447,7 +7447,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Environment"
+                                    "$ref": "#/components/schemas/EnvironmentWrite"
                                 }
                             }
                         },
@@ -7512,7 +7512,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/EnvironmentRequest"
+                                "$ref": "#/components/schemas/EnvironmentWriteRequest"
                             }
                         }
                     },
@@ -7531,7 +7531,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Environment"
+                                    "$ref": "#/components/schemas/EnvironmentWrite"
                                 }
                             }
                         },
@@ -7558,7 +7558,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedEnvironmentRequest"
+                                "$ref": "#/components/schemas/PatchedEnvironmentWriteRequest"
                             }
                         }
                     }
@@ -7576,7 +7576,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Environment"
+                                    "$ref": "#/components/schemas/EnvironmentWrite"
                                 }
                             }
                         },
@@ -7811,7 +7811,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/ProjectRequest"
+                                "$ref": "#/components/schemas/ProjectDetailRequest"
                             }
                         }
                     },
@@ -7830,7 +7830,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Project"
+                                    "$ref": "#/components/schemas/ProjectDetail"
                                 }
                             }
                         },
@@ -7868,7 +7868,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Project"
+                                    "$ref": "#/components/schemas/ProjectDetail"
                                 }
                             }
                         },
@@ -7895,7 +7895,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/ProjectRequest"
+                                "$ref": "#/components/schemas/ProjectDetailRequest"
                             }
                         }
                     },
@@ -7914,7 +7914,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Project"
+                                    "$ref": "#/components/schemas/ProjectDetail"
                                 }
                             }
                         },
@@ -7941,7 +7941,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedProjectRequest"
+                                "$ref": "#/components/schemas/PatchedProjectDetailRequest"
                             }
                         }
                     }
@@ -7959,7 +7959,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Project"
+                                    "$ref": "#/components/schemas/ProjectDetail"
                                 }
                             }
                         },
@@ -9361,6 +9361,253 @@
                 }
             }
         },
+        "/api/v1/settings/{section}": {
+            "get": {
+                "operationId": "settings_retrieve",
+                "description": "The value chosen for everybody, or null, with the default that counts then.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "section",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "inherited_settings": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "value": {
+                                                        "type": "string"
+                                                    },
+                                                    "source": {
+                                                        "type": "object",
+                                                        "nullable": true,
+                                                        "description": "The record it stands on; null: it counts for everybody.",
+                                                        "properties": {
+                                                            "level": {
+                                                                "type": "string"
+                                                            },
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "level",
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "value",
+                                                    "source"
+                                                ]
+                                            }
+                                        },
+                                        "different_for": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "model": {
+                                                        "type": "string"
+                                                    },
+                                                    "level": {
+                                                        "type": "string"
+                                                    },
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "settings": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "model",
+                                                    "level",
+                                                    "id",
+                                                    "name",
+                                                    "settings"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "inherited_settings",
+                                        "different_for"
+                                    ],
+                                    "additionalProperties": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "settings_partial_update",
+                "description": "All or nothing: each impossible value is named, and then none is stored.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "section",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "inherited_settings": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "value": {
+                                                        "type": "string"
+                                                    },
+                                                    "source": {
+                                                        "type": "object",
+                                                        "nullable": true,
+                                                        "description": "The record it stands on; null: it counts for everybody.",
+                                                        "properties": {
+                                                            "level": {
+                                                                "type": "string"
+                                                            },
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "level",
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "value",
+                                                    "source"
+                                                ]
+                                            }
+                                        },
+                                        "different_for": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "model": {
+                                                        "type": "string"
+                                                    },
+                                                    "level": {
+                                                        "type": "string"
+                                                    },
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "settings": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "model",
+                                                    "level",
+                                                    "id",
+                                                    "name",
+                                                    "settings"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "inherited_settings",
+                                        "different_for"
+                                    ],
+                                    "additionalProperties": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/view-preferences/{model}": {
             "get": {
                 "operationId": "view_preferences_retrieve",
@@ -10725,8 +10972,64 @@
                     "route"
                 ]
             },
-            "Client": {
+            "ClientContact": {
                 "type": "object",
+                "description": "One person line. `id` is read-only so it is not a column; a saved person keeps their\nidentity across an edit because the line sends it back and `to_internal_value` keeps it.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "role": {
+                        "type": "string",
+                        "title": "Role at the client",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "email",
+                    "id",
+                    "name"
+                ]
+            },
+            "ClientContactRequest": {
+                "type": "object",
+                "description": "One person line. `id` is read-only so it is not a column; a saved person keeps their\nidentity across an edit because the line sends it back and `to_internal_value` keeps it.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 1,
+                        "maxLength": 254
+                    },
+                    "role": {
+                        "type": "string",
+                        "title": "Role at the client",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "email",
+                    "name"
+                ]
+            },
+            "ClientDetail": {
+                "type": "object",
+                "description": "The client's own page and what saves it.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -10888,59 +11191,89 @@
                     "slug"
                 ]
             },
-            "ClientContact": {
+            "ClientDetailRequest": {
                 "type": "object",
-                "description": "One person line. `id` is read-only so it is not a column; a saved person keeps their\nidentity across an edit because the line sends it back and `to_internal_value` keeps it.",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "readOnly": true
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "email": {
-                        "type": "string",
-                        "format": "email",
-                        "maxLength": 254
-                    },
-                    "role": {
-                        "type": "string",
-                        "title": "Role at the client",
-                        "maxLength": 200
-                    }
-                },
-                "required": [
-                    "email",
-                    "id",
-                    "name"
-                ]
-            },
-            "ClientContactRequest": {
-                "type": "object",
-                "description": "One person line. `id` is read-only so it is not a column; a saved person keeps their\nidentity across an edit because the line sends it back and `to_internal_value` keeps it.",
+                "description": "The client's own page and what saves it.",
                 "properties": {
                     "name": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
                     },
-                    "email": {
+                    "slug": {
                         "type": "string",
-                        "format": "email",
                         "minLength": 1,
-                        "maxLength": 254
+                        "maxLength": 50,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
                     },
-                    "role": {
+                    "street": {
                         "type": "string",
-                        "title": "Role at the client",
                         "maxLength": 200
+                    },
+                    "street2": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "city": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "state": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "postal_code": {
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "country": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "email": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "email",
+                                "maxLength": 254
+                            },
+                            {
+                                "type": "string",
+                                "maxLength": 0
+                            }
+                        ]
+                    },
+                    "website": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uri",
+                                "maxLength": 200
+                            },
+                            {
+                                "type": "string",
+                                "maxLength": 0
+                            }
+                        ]
+                    },
+                    "tax_id": {
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "contacts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ClientContactRequest"
+                        }
                     }
                 },
                 "required": [
-                    "email",
-                    "name"
+                    "name",
+                    "slug"
                 ]
             },
             "ClientList": {
@@ -11093,90 +11426,6 @@
                     "is_active",
                     "name",
                     "project_count",
-                    "slug"
-                ]
-            },
-            "ClientRequest": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                    },
-                    "slug": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 50,
-                        "pattern": "^[-a-zA-Z0-9_]+$"
-                    },
-                    "street": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "street2": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "city": {
-                        "type": "string",
-                        "maxLength": 100
-                    },
-                    "state": {
-                        "type": "string",
-                        "maxLength": 100
-                    },
-                    "postal_code": {
-                        "type": "string",
-                        "maxLength": 20
-                    },
-                    "country": {
-                        "type": "string",
-                        "maxLength": 100
-                    },
-                    "phone": {
-                        "type": "string",
-                        "maxLength": 50
-                    },
-                    "email": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "email",
-                                "maxLength": 254
-                            },
-                            {
-                                "type": "string",
-                                "maxLength": 0
-                            }
-                        ]
-                    },
-                    "website": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uri",
-                                "maxLength": 200
-                            },
-                            {
-                                "type": "string",
-                                "maxLength": 0
-                            }
-                        ]
-                    },
-                    "tax_id": {
-                        "type": "string",
-                        "maxLength": 50
-                    },
-                    "contacts": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/ClientContactRequest"
-                        }
-                    }
-                },
-                "required": [
-                    "name",
                     "slug"
                 ]
             },
@@ -11501,6 +11750,7 @@
             },
             "EnvironmentDetail": {
                 "type": "object",
+                "description": "What saves an environment, and its answer.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -11930,8 +12180,102 @@
                     "results"
                 ]
             },
-            "EnvironmentRequest": {
+            "EnvironmentWrite": {
                 "type": "object",
+                "description": "What saves an environment, and its answer.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "project": {
+                        "type": "integer"
+                    },
+                    "client": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "project_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "observation": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Observation"
+                            }
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "client",
+                    "client_name",
+                    "id",
+                    "kind",
+                    "name",
+                    "observation",
+                    "project",
+                    "project_name"
+                ]
+            },
+            "EnvironmentWriteRequest": {
+                "type": "object",
+                "description": "What saves an environment, and its answer.",
                 "properties": {
                     "project": {
                         "type": "integer"
@@ -12582,6 +12926,372 @@
                 },
                 "required": [
                     "name"
+                ]
+            },
+            "HostDetail": {
+                "type": "object",
+                "description": "The server's own page and what saves it. Whoever may add servers edits one, but only an\nadministrator its settings.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 140
+                    },
+                    "machine_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "location": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "provider": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "state": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/HostStateEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "created_by": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "enrolled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "revoked_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "agent": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AgentSummary"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "client": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "resource_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "last_heartbeat": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "agent_version": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "agent_key_since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "replaced_key_used": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "card_status": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "state_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "place": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "sole_client": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "client_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "scanned": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "health": {
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "status_label",
+                            "agent",
+                            "layers",
+                            "values",
+                            "charts"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "healthy",
+                                    "service_stopped",
+                                    "odoo_hung",
+                                    "business_failed",
+                                    "agent_gone",
+                                    "unknown"
+                                ]
+                            },
+                            "status_label": {
+                                "type": "string"
+                            },
+                            "agent": {
+                                "type": "object",
+                                "required": [
+                                    "connected"
+                                ],
+                                "properties": {
+                                    "connected": {
+                                        "type": "boolean"
+                                    },
+                                    "last_seen": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    }
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "state",
+                                        "look"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "failed",
+                                                "unknown",
+                                                "off"
+                                            ]
+                                        },
+                                        "look": {
+                                            "type": "object",
+                                            "required": [
+                                                "label",
+                                                "tone",
+                                                "icon"
+                                            ],
+                                            "properties": {
+                                                "label": {
+                                                    "type": "string"
+                                                },
+                                                "tone": {
+                                                    "type": "string"
+                                                },
+                                                "icon": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    }
+                                }
+                            },
+                            "sampled_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "probe_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                            },
+                            "clock_skew_seconds": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "clock_skewed": {
+                                "type": "boolean"
+                            },
+                            "charts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "subject",
+                                        "metric",
+                                        "label",
+                                        "unit"
+                                    ],
+                                    "properties": {
+                                        "subject": {
+                                            "type": "string"
+                                        },
+                                        "metric": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "can_view_logs": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "logs": {
+                        "type": "object",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "agent",
+                    "agent_key_since",
+                    "agent_version",
+                    "can_view_logs",
+                    "card_status",
+                    "client",
+                    "client_count",
+                    "client_name",
+                    "created_at",
+                    "created_by",
+                    "enrolled_at",
+                    "health",
+                    "id",
+                    "last_heartbeat",
+                    "logs",
+                    "machine_id",
+                    "name",
+                    "place",
+                    "replaced_key_used",
+                    "resource_count",
+                    "revoked_at",
+                    "scanned",
+                    "sole_client",
+                    "state",
+                    "state_label"
                 ]
             },
             "HostListResponse": {
@@ -15601,8 +16311,9 @@
                     }
                 }
             },
-            "PatchedClientRequest": {
+            "PatchedClientDetailRequest": {
                 "type": "object",
+                "description": "The client's own page and what saves it.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -15704,8 +16415,9 @@
                     }
                 }
             },
-            "PatchedEnvironmentRequest": {
+            "PatchedEnvironmentWriteRequest": {
                 "type": "object",
+                "description": "What saves an environment, and its answer.",
                 "properties": {
                     "project": {
                         "type": "integer"
@@ -15720,8 +16432,9 @@
                     }
                 }
             },
-            "PatchedHostRequest": {
+            "PatchedHostDetailRequest": {
                 "type": "object",
+                "description": "The server's own page and what saves it. Whoever may add servers edits one, but only an\nadministrator its settings.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -15867,8 +16580,9 @@
                     }
                 }
             },
-            "PatchedProjectRequest": {
+            "PatchedProjectDetailRequest": {
                 "type": "object",
+                "description": "The project's own page and what saves it.",
                 "properties": {
                     "client": {
                         "type": "integer"
@@ -16563,6 +17277,112 @@
                     "name"
                 ]
             },
+            "ProjectDetail": {
+                "type": "object",
+                "description": "The project's own page and what saves it.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "client": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "environment_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "environment_statuses": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "has_chatter": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "actions",
+                    "client",
+                    "client_name",
+                    "environment_count",
+                    "environment_statuses",
+                    "has_chatter",
+                    "id",
+                    "name"
+                ]
+            },
+            "ProjectDetailRequest": {
+                "type": "object",
+                "description": "The project's own page and what saves it.",
+                "properties": {
+                    "client": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "client",
+                    "name"
+                ]
+            },
             "ProjectListResponse": {
                 "oneOf": [
                     {
@@ -16602,23 +17422,6 @@
                     "next",
                     "previous",
                     "results"
-                ]
-            },
-            "ProjectRequest": {
-                "type": "object",
-                "properties": {
-                    "client": {
-                        "type": "integer"
-                    },
-                    "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                    }
-                },
-                "required": [
-                    "client",
-                    "name"
                 ]
             },
             "Proposal": {

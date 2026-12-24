@@ -484,6 +484,14 @@
    "old",
    "out_of_range"
   ],
+  "setting.own_changed": [
+   "environment_type",
+   "inherited",
+   "key",
+   "new",
+   "old",
+   "out_of_range"
+  ],
   "setting.own_removed": [
    "environment_type",
    "key",

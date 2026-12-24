@@ -20,6 +20,7 @@ from base.accounts.authority import (
     visible_projects,
 )
 from base.accounts.scoping import authority_of
+from base.configuration.record_settings import RecordSettings
 from base.tenancy.models import Client, ClientContact, Environment, Project
 from base.tenancy.read_api import project_summaries
 from base.tracking import track
@@ -170,6 +171,10 @@ class ClientSerializer(ActionSerializer[Client]):
         }
 
 
+class ClientDetailSerializer(RecordSettings, ClientSerializer):
+    """The client's own page and what saves it."""
+
+
 class ClientListSerializer(ClientSerializer):
     """The list never shows people; only the detail and writes carry them."""
 
@@ -237,6 +242,10 @@ class ProjectSerializer(ActionSerializer[Project]):
         if not value.is_active and not self.instance:
             raise serializers.ValidationError(INACTIVE_CLIENT)
         return value
+
+
+class ProjectDetailSerializer(RecordSettings, ProjectSerializer):
+    """The project's own page and what saves it."""
 
 
 class EnvironmentSerializer(ActionSerializer[Environment]):
@@ -318,8 +327,12 @@ def prepare_environments(
     return inventory_actions.with_delete_state(queryset).select_related("client", "project")
 
 
-class EnvironmentDetailSerializer(EnvironmentSerializer):
-    pass  # the detail is the same fields; what discovery adds to it comes from `extensions`
+class EnvironmentWriteSerializer(RecordSettings, EnvironmentSerializer):
+    """What saves an environment, and its answer."""
+
+
+class EnvironmentDetailSerializer(EnvironmentWriteSerializer):
+    pass  # the same fields; what discovery adds to the detail comes from `extensions`
 
 
 # Who may read and write inventory is `security/ir.model.access.csv`, what each person sees is
@@ -350,7 +363,7 @@ CLIENT_API = ModelAPI(
     model="tenancy.Client",
     prepare=prepare_clients,
     list_serializer=ClientListSerializer,
-    detail_serializer=ClientSerializer,
+    detail_serializer=ClientDetailSerializer,
     delete=inventory_actions.check_references,
     audited=True,
     actions=(
@@ -378,7 +391,7 @@ PROJECT_API = ModelAPI(
     prepare=prepare_projects,
     audited=True,
     list_serializer=ProjectSerializer,
-    detail_serializer=ProjectSerializer,
+    detail_serializer=ProjectDetailSerializer,
     delete=inventory_actions.check_references,
     filter_params={"client": "client_id"},
     ordering_fields=("id", "name", "client_id"),
@@ -390,7 +403,7 @@ ENVIRONMENT_API = ModelAPI(
     audited=True,
     list_serializer=EnvironmentSerializer,
     detail_serializer=EnvironmentDetailSerializer,
-    write_serializer=EnvironmentSerializer,
+    write_serializer=EnvironmentWriteSerializer,
     delete=inventory_actions.check_references,
     filter_params={"project": "project_id", "client": "client_id"},
     filter_text={"kind": "kind", "name": "name"},

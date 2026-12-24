@@ -54,7 +54,7 @@ def mfa_required_roles() -> list[str]:
     return named if "administrator" in named else ["administrator", *named]
 
 
-def check_mfa_required_roles(raw: str) -> None:
+def check_mfa_required_roles(raw: str, record: object = None) -> None:
     """The setting names real roles (ValueError names the unknown ones)."""
     named = [r.strip() for r in raw.split(",") if r.strip()]
     unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))

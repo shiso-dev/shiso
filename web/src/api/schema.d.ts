@@ -1711,6 +1711,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The value chosen for everybody, or null, with the default that counts then. */
+        get: operations["settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description All or nothing: each impossible value is named, and then none is stored. */
+        patch: operations["settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/view-preferences/{model}": {
         parameters: {
             query?: never;
@@ -2069,7 +2087,31 @@ export interface components {
             create_label: string;
             nested: boolean;
         };
-        Client: {
+        /**
+         * @description One person line. `id` is read-only so it is not a column; a saved person keeps their
+         *     identity across an edit because the line sends it back and `to_internal_value` keeps it.
+         */
+        ClientContact: {
+            readonly id: number;
+            name: string;
+            /** Format: email */
+            email: string;
+            /** Role at the client */
+            role?: string;
+        };
+        /**
+         * @description One person line. `id` is read-only so it is not a column; a saved person keeps their
+         *     identity across an edit because the line sends it back and `to_internal_value` keeps it.
+         */
+        ClientContactRequest: {
+            name: string;
+            /** Format: email */
+            email: string;
+            /** Role at the client */
+            role?: string;
+        };
+        /** @description The client's own page and what saves it. */
+        ClientDetail: {
             readonly id: number;
             name: string;
             slug: string;
@@ -2104,28 +2146,21 @@ export interface components {
             readonly attention_count: number;
             readonly has_chatter: boolean;
         };
-        /**
-         * @description One person line. `id` is read-only so it is not a column; a saved person keeps their
-         *     identity across an edit because the line sends it back and `to_internal_value` keeps it.
-         */
-        ClientContact: {
-            readonly id: number;
+        /** @description The client's own page and what saves it. */
+        ClientDetailRequest: {
             name: string;
-            /** Format: email */
-            email: string;
-            /** Role at the client */
-            role?: string;
-        };
-        /**
-         * @description One person line. `id` is read-only so it is not a column; a saved person keeps their
-         *     identity across an edit because the line sends it back and `to_internal_value` keeps it.
-         */
-        ClientContactRequest: {
-            name: string;
-            /** Format: email */
-            email: string;
-            /** Role at the client */
-            role?: string;
+            slug: string;
+            street?: string;
+            street2?: string;
+            city?: string;
+            state?: string;
+            postal_code?: string;
+            country?: string;
+            phone?: string;
+            email?: string;
+            website?: string;
+            tax_id?: string;
+            contacts?: components["schemas"]["ClientContactRequest"][];
         };
         /** @description The list never shows people; only the detail and writes carry them. */
         ClientList: {
@@ -2160,21 +2195,6 @@ export interface components {
             /** @default 0 */
             readonly environment_count: number;
             readonly attention_count: number;
-        };
-        ClientRequest: {
-            name: string;
-            slug: string;
-            street?: string;
-            street2?: string;
-            city?: string;
-            state?: string;
-            postal_code?: string;
-            country?: string;
-            phone?: string;
-            email?: string;
-            website?: string;
-            tax_id?: string;
-            contacts?: components["schemas"]["ClientContactRequest"][];
         };
         Columns: {
             columns: string[];
@@ -2260,6 +2280,7 @@ export interface components {
             };
             readonly observation: components["schemas"]["Observation"];
         };
+        /** @description What saves an environment, and its answer. */
         EnvironmentDetail: {
             readonly id: number;
             project: number;
@@ -2363,7 +2384,29 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Environment"][];
         };
-        EnvironmentRequest: {
+        /** @description What saves an environment, and its answer. */
+        EnvironmentWrite: {
+            readonly id: number;
+            project: number;
+            readonly client: number;
+            name: string;
+            kind: components["schemas"]["EnvironmentKindEnum"];
+            readonly client_name: string;
+            readonly project_name: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+            readonly observation: components["schemas"]["Observation"];
+        };
+        /** @description What saves an environment, and its answer. */
+        EnvironmentWriteRequest: {
             project: number;
             name: string;
             kind: components["schemas"]["EnvironmentKindEnum"];
@@ -2523,6 +2566,93 @@ export interface components {
             location: string;
             /** @default  */
             provider: string;
+        };
+        /**
+         * @description The server's own page and what saves it. Whoever may add servers edits one, but only an
+         *     administrator its settings.
+         */
+        HostDetail: {
+            readonly id: number;
+            name: string;
+            readonly machine_id: string;
+            location?: string;
+            provider?: string;
+            readonly state: components["schemas"]["HostStateEnum"];
+            readonly created_by: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly enrolled_at: string | null;
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+            readonly agent: components["schemas"]["AgentSummary"] | null;
+            readonly client: number | null;
+            readonly client_name: string;
+            readonly resource_count: number;
+            /** Format: date-time */
+            readonly last_heartbeat: string | null;
+            readonly agent_version: string;
+            /** Format: date-time */
+            readonly agent_key_since: string | null;
+            /** Format: date-time */
+            readonly replaced_key_used: string | null;
+            readonly card_status: string[];
+            readonly state_label: string;
+            readonly place: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+            readonly sole_client: number | null;
+            readonly client_count: number;
+            readonly scanned: boolean;
+            readonly health: {
+                /** @enum {string} */
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status_label: string;
+                agent: {
+                    connected: boolean;
+                    /** Format: date-time */
+                    last_seen?: string | null;
+                };
+                layers: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    state: "ok" | "failed" | "unknown" | "off";
+                    look: {
+                        label: string;
+                        tone: string;
+                        icon: string;
+                    };
+                }[];
+                values: {
+                    key: string;
+                    label: string;
+                    unit: string;
+                    value: number;
+                }[];
+                /** Format: date-time */
+                sampled_at?: string | null;
+                /** Format: date-time */
+                probe_at?: string | null;
+                clock_skew_seconds?: number | null;
+                clock_skewed?: boolean;
+                charts: {
+                    subject: string;
+                    metric: string;
+                    label: string;
+                    unit: string;
+                }[];
+            };
+            readonly can_view_logs: boolean;
+            readonly logs: Record<string, never>;
         };
         HostListResponse: components["schemas"]["HostPage"] | components["schemas"]["ListGroups"];
         HostPage: {
@@ -3434,7 +3564,8 @@ export interface components {
             signing_secret_next?: string;
             headers?: components["schemas"]["HeaderLineRequest"][];
         };
-        PatchedClientRequest: {
+        /** @description The client's own page and what saves it. */
+        PatchedClientDetailRequest: {
             name?: string;
             slug?: string;
             street?: string;
@@ -3455,12 +3586,17 @@ export interface components {
         PatchedEditBodyRequest: {
             body?: string;
         };
-        PatchedEnvironmentRequest: {
+        /** @description What saves an environment, and its answer. */
+        PatchedEnvironmentWriteRequest: {
             project?: number;
             name?: string;
             kind?: components["schemas"]["EnvironmentKindEnum"];
         };
-        PatchedHostRequest: {
+        /**
+         * @description The server's own page and what saves it. Whoever may add servers edits one, but only an
+         *     administrator its settings.
+         */
+        PatchedHostDetailRequest: {
             name?: string;
             location?: string;
             provider?: string;
@@ -3508,7 +3644,8 @@ export interface components {
             first_name?: string;
             last_name?: string;
         };
-        PatchedProjectRequest: {
+        /** @description The project's own page and what saves it. */
+        PatchedProjectDetailRequest: {
             client?: number;
             name?: string;
         };
@@ -3746,6 +3883,31 @@ export interface components {
             readonly environment_statuses: string[];
             readonly has_chatter: boolean;
         };
+        /** @description The project's own page and what saves it. */
+        ProjectDetail: {
+            readonly id: number;
+            client: number;
+            name: string;
+            readonly client_name: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                };
+            };
+            readonly environment_count: number;
+            readonly environment_statuses: string[];
+            readonly has_chatter: boolean;
+        };
+        /** @description The project's own page and what saves it. */
+        ProjectDetailRequest: {
+            client: number;
+            name: string;
+        };
         ProjectListResponse: components["schemas"]["ProjectPage"] | components["schemas"]["ListGroups"];
         ProjectPage: {
             count: number;
@@ -3754,10 +3916,6 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["Project"][];
-        };
-        ProjectRequest: {
-            client: number;
-            name: string;
         };
         Proposal: {
             readonly id: number;
@@ -5733,7 +5891,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Host"];
+                    "application/json": components["schemas"]["HostDetail"];
                 };
             };
         };
@@ -5749,7 +5907,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedHostRequest"];
+                "application/json": components["schemas"]["PatchedHostDetailRequest"];
             };
         };
         responses: {
@@ -5758,7 +5916,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Host"];
+                    "application/json": components["schemas"]["HostDetail"];
                 };
             };
         };
@@ -7747,7 +7905,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClientRequest"];
+                "application/json": components["schemas"]["ClientDetailRequest"];
             };
         };
         responses: {
@@ -7756,7 +7914,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Client"];
+                    "application/json": components["schemas"]["ClientDetail"];
                 };
             };
         };
@@ -7777,7 +7935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Client"];
+                    "application/json": components["schemas"]["ClientDetail"];
                 };
             };
         };
@@ -7793,7 +7951,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClientRequest"];
+                "application/json": components["schemas"]["ClientDetailRequest"];
             };
         };
         responses: {
@@ -7802,7 +7960,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Client"];
+                    "application/json": components["schemas"]["ClientDetail"];
                 };
             };
         };
@@ -7838,7 +7996,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedClientRequest"];
+                "application/json": components["schemas"]["PatchedClientDetailRequest"];
             };
         };
         responses: {
@@ -7847,7 +8005,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Client"];
+                    "application/json": components["schemas"]["ClientDetail"];
                 };
             };
         };
@@ -7955,7 +8113,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EnvironmentRequest"];
+                "application/json": components["schemas"]["EnvironmentWriteRequest"];
             };
         };
         responses: {
@@ -7964,7 +8122,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Environment"];
+                    "application/json": components["schemas"]["EnvironmentWrite"];
                 };
             };
         };
@@ -8001,7 +8159,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EnvironmentRequest"];
+                "application/json": components["schemas"]["EnvironmentWriteRequest"];
             };
         };
         responses: {
@@ -8010,7 +8168,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Environment"];
+                    "application/json": components["schemas"]["EnvironmentWrite"];
                 };
             };
         };
@@ -8046,7 +8204,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedEnvironmentRequest"];
+                "application/json": components["schemas"]["PatchedEnvironmentWriteRequest"];
             };
         };
         responses: {
@@ -8055,7 +8213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Environment"];
+                    "application/json": components["schemas"]["EnvironmentWrite"];
                 };
             };
         };
@@ -8160,7 +8318,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectRequest"];
+                "application/json": components["schemas"]["ProjectDetailRequest"];
             };
         };
         responses: {
@@ -8169,7 +8327,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["ProjectDetail"];
                 };
             };
         };
@@ -8190,7 +8348,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["ProjectDetail"];
                 };
             };
         };
@@ -8206,7 +8364,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectRequest"];
+                "application/json": components["schemas"]["ProjectDetailRequest"];
             };
         };
         responses: {
@@ -8215,7 +8373,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["ProjectDetail"];
                 };
             };
         };
@@ -8251,7 +8409,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedProjectRequest"];
+                "application/json": components["schemas"]["PatchedProjectDetailRequest"];
             };
         };
         responses: {
@@ -8260,7 +8418,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["ProjectDetail"];
                 };
             };
         };
@@ -9041,6 +9199,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        inherited_settings: {
+                            [key: string]: {
+                                value: string;
+                                /** @description The record it stands on; null: it counts for everybody. */
+                                source: {
+                                    level: string;
+                                    id: string;
+                                    name: string;
+                                } | null;
+                            };
+                        };
+                        different_for: {
+                            model: string;
+                            level: string;
+                            id: string;
+                            name: string;
+                            settings: string[];
+                        }[];
+                    } & {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+        };
+    };
+    settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        inherited_settings: {
+                            [key: string]: {
+                                value: string;
+                                /** @description The record it stands on; null: it counts for everybody. */
+                                source: {
+                                    level: string;
+                                    id: string;
+                                    name: string;
+                                } | null;
+                            };
+                        };
+                        different_for: {
+                            model: string;
+                            level: string;
+                            id: string;
+                            name: string;
+                            settings: string[];
+                        }[];
+                    } & {
+                        [key: string]: string | null;
+                    };
+                };
             };
         };
     };

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.db import models, transaction
@@ -47,6 +47,14 @@ class Environment(Trackable, Configurable, models.Model):
             super().save(*args, **kwargs)
             if before not in (None, self.kind):
                 remove_other_types(self, self.kind, self.audit_actor)
+
+    @classmethod
+    def setting_servers(cls) -> dict[str, Callable[["Environment"], Any]]:
+        """Which server is meant for a setting that a server and an environment can both have: by
+        key, a function that returns that server, or None while there is none. An environment can
+        run on several, and only the module that owns the setting knows. It overrides this and adds
+        its own to `super()`."""
+        return {}
 
     @classmethod
     def statuses(cls, records: Sequence["Environment"], request: Request) -> dict[int, str]:

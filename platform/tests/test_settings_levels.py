@@ -2,7 +2,8 @@
 server; the nearest one counts, and one client's value never counts for another.
 
 The settings and the server lookups are declared here: no module declares one with levels yet.
-Values are written straight into the table, because nothing writes them through a screen yet.
+Values are written straight into the table; `test_settings_own_values.py` writes them as a
+person does.
 """
 
 import re
@@ -72,8 +73,8 @@ def make_env(client: Client | None = None, project: Project | None = None) -> En
 
 @pytest.fixture
 def lookup(monkeypatch):
-    """Registers the server lookup of a key: a dict of environment id to server, or a function.
-    Returns the environments it was asked for."""
+    """Says which server is meant for a key, as a module does that overrides the method: a dict of
+    environment id to server, or a function. Returns the environments it was asked for."""
 
     def register(answer: Any, key: str = KEY) -> list[Any]:
         asked: list[Any] = []
@@ -82,8 +83,8 @@ def lookup(monkeypatch):
             asked.append(environment.pk)
             return answer(environment) if callable(answer) else answer.get(environment.pk)
 
-        monkeypatch.setattr(values, "SERVERS", dict(values.SERVERS))
-        values.register_server(key, server_of)
+        found = {**Environment.setting_servers(), key: server_of}
+        monkeypatch.setattr(Environment, "setting_servers", classmethod(lambda cls: found))
         return asked
 
     return register

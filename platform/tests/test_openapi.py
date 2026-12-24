@@ -52,7 +52,7 @@ def test_scope_dependent_names_are_optional_read_only_fields(schema):
 
 def test_actions_are_read_only_with_allowed_or_reason_shapes(schema):
     for name in (
-        "Client",
+        "ClientDetail",
         "Project",
         "Environment",
         "Host",
@@ -188,11 +188,11 @@ def test_session_and_bearer_authentication_and_existing_filters(schema):
 
 
 def test_serializer_field_change_changes_the_generated_contract(schema, monkeypatch):
-    from base.tenancy.api import ClientSerializer
+    from base.tenancy.api import ClientDetailSerializer
 
     monkeypatch.setattr(
-        ClientSerializer.Meta,
+        ClientDetailSerializer.Meta,
         "fields",
-        [field for field in ClientSerializer.Meta.fields if field != "slug"],
+        [field for field in ClientDetailSerializer.Meta.fields if field != "slug"],
     )
     assert json.loads(generate()) != schema

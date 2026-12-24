@@ -151,13 +151,11 @@ class Setting(models.Model):
 
     @classmethod
     def levels_error(cls, values: dict[str, Any]) -> str | None:
-        from base.configuration.values import SERVERS  # it imports this module
-
         if problem := cls.names_error(values, "levels", LEVELS):
             return problem
         key, levels = values.get("key", ""), values.get("levels", [])
-        if SERVER in levels and len(levels) > 1 and key not in SERVERS:
-            return f"{key} has the level server beside another, but no module registered its server"
+        if SERVER in levels and len(levels) > 1 and key not in Environment.setting_servers():
+            return f"{key} has the level server beside another, but no module says which server"
         return None
 
     @classmethod
@@ -188,11 +186,21 @@ class Setting(models.Model):
         """What counts until somebody chooses a value."""
         return str(self.type_defaults.get(environment_type, self.default))
 
+    def chosen(self, environment_type: str = "") -> str | None:
+        """The global value somebody chose, for one type if the setting differs by type."""
+        return self.type_values.get(environment_type) if environment_type else self.value
+
+    def unchosen(self, environment_type: str = "") -> str:
+        """What counts for everybody without `chosen`. A value chosen before the setting had types
+        counts for each type without one of its own."""
+        if environment_type and self.value is not None:
+            return self.value
+        return self.start(environment_type)
+
     def text(self, environment_type: str = "") -> str:
-        """The global value as it is stored: for one type if the setting differs by type. A value
-        chosen before the setting had types counts for each type without one of its own."""
-        chosen = self.type_values.get(environment_type, self.value)
-        return self.start(environment_type) if chosen is None else str(chosen)
+        """The global value as it is stored: for one type if the setting differs by type."""
+        chosen = self.chosen(environment_type)
+        return self.unchosen(environment_type) if chosen is None else chosen
 
     @property
     def current(self) -> str:

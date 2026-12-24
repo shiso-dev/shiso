@@ -10,6 +10,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
@@ -22,6 +23,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.idempotency import idempotent
 from base.accounts.models import User
 from base.accounts.scoping import Conflict, authority_of
+from base.configuration.record_settings import RecordSettings
 from base.view_engine.model_api import Check, ModelAction, ModelAPI, model_viewset
 from fleet.agents import action_checks, protocol, services
 from fleet.agents.access import may_add_servers
@@ -151,6 +153,11 @@ class HostSerializer(ActionSerializer[Host]):
         return services.host_word(host)
 
 
+class HostDetailSerializer(RecordSettings, HostSerializer):
+    """The server's own page and what saves it. Whoever may add servers edits one, but only an
+    administrator its settings."""
+
+
 class HostCreateSerializer(serializers.Serializer[Any]):
     name = serializers.CharField(max_length=140)
     location = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
@@ -210,7 +217,7 @@ HOST_API = ModelAPI(
     model="agents.Host",
     prepare=lambda rows, ctx, action: action_checks.with_open_scan(Host.shape(rows, ctx)),
     list_serializer=HostSerializer,
-    detail_serializer=HostSerializer,
+    detail_serializer=HostDetailSerializer,
     create=not_a_service_account("create"),
     edit=not_a_service_account("write"),
     patch_only=True,
@@ -238,6 +245,8 @@ HOST_API = ModelAPI(
 @extend_schema(request=HostCreateSerializer, responses={201: HostSerializer})
 @idempotent()
 def create_host(self: Any, request: Request, **kwargs: Any) -> Response:
+    # What this person may not set is refused, with one answer whether or not it exists.
+    self.get_serializer(data=request.data).refuse_new(request.data)
     data = HostCreateSerializer(data=request.data)
     data.is_valid(raise_exception=True)
     host = services.create_host(request.user, **data.validated_data)  # type: ignore[arg-type]
@@ -248,9 +257,15 @@ def create_host(self: Any, request: Request, **kwargs: Any) -> Response:
 
 
 def perform_update(self: Any, serializer: Any) -> None:
-    host = services.update_host(
-        self.request.user, serializer.instance, dict(serializer.validated_data)
-    )
+    host, changes = serializer.instance, dict(serializer.validated_data)
+    if serializer.own_settings:
+        with transaction.atomic():
+            serializer.lock(host)
+            if changes:
+                services.update_host(self.request.user, host, changes)
+            serializer.save_settings(host)
+    else:  # without a transaction around it, so that a refusal keeps its audit row
+        services.update_host(self.request.user, host, changes)
     serializer.instance = self.get_queryset().get(pk=host.pk)
 
 

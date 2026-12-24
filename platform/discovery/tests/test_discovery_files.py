@@ -99,6 +99,9 @@ def test_the_declarations_equal_the_snapshot_after_the_rename_map():
         expected[model]["actions"] = by_action_key(expected[model]["actions"])
         taken[model]["actions"] = by_action_key(taken[model]["actions"])
     expected["tenancy.Environment"]["actions"] = []
+    # A record's own page also carries its own values of settings.
+    expected["agents.Host"]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
+    expected["tenancy.Project"]["detail_serializer"] = "base.tenancy.api.ProjectDetailSerializer"
     state_as_status(expected)
     assert dump(taken) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"

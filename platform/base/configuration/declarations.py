@@ -2,6 +2,7 @@
 their names and types at start."""
 
 from collections.abc import Sequence
+from functools import cache
 from typing import Any
 
 from base.configuration.models import Setting
@@ -17,3 +18,10 @@ def declared(modules: Sequence[Any] | None = None) -> dict[str, Setting]:
             values = data_files.field_values(el, Setting)
             found.setdefault(values.get("key", ""), {}).update(values)
     return {key: Setting(**values) for key, values in found.items()}
+
+
+@cache
+def installed() -> dict[str, Setting]:
+    """The settings of the modules this process runs with. Read names and types only: the values
+    and the limits of the moment are in the database."""
+    return declared()

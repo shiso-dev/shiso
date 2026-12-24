@@ -56,6 +56,7 @@ SEGMENT_KIND = {
     "messages": "chatter_message",
     "attachments": "chatter_file",
     "followers": "user",
+    "settings": "settings_section",  # the values of one settings page
     "modules": "module_name",  # the description page of a module
     "description": "module_file",  # an image or style sheet of that page
 }

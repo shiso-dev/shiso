@@ -158,6 +158,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "module": ModuleRow.objects.get(name="base").pk,
         "secret": Secret.objects.get_or_create(name="gate.secret")[0].pk,  # administrator only
         "audit_event": AuditEvent.objects.values_list("pk", flat=True).earliest("pk"),
+        "settings_section": "backup",  # administrator only
         "module_name": "base",
         "module_file": "icon.svg",
     }

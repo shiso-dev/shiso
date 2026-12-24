@@ -11,6 +11,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from base.configuration import values
 from base.configuration.models import Setting
+from base.tenancy.models import Environment
 from base.tests.m02_world import ensure_roles
 from base.view_engine import data_files
 
@@ -45,7 +46,7 @@ def declaration(**given: Any) -> dict[str, Any]:
         ({"levels": ["client"], "section": None}, "section"),
         ({"levels": ["client"], "section": ""}, "section"),
         ({"levels": ["server"], "section": None}, "section"),
-        ({"levels": ["client", "server"]}, KEY),  # nobody registered its server lookup
+        ({"levels": ["client", "server"]}, KEY),  # no module says which server
         ({"levels": ["environment", "server"]}, KEY),
     ],
 )
@@ -86,11 +87,11 @@ def test_every_security_setting_of_today_is_one_of_them_and_they_all_exist():
 
 
 def test_declarations_that_can_work_pass(monkeypatch):
-    monkeypatch.setattr(values, "SERVERS", dict(values.SERVERS))
     for levels in ([], ["server"], ["client"], ["client", "project", "environment"]):
         assert Setting.declaration_error(declaration(levels=levels)) is None
     assert Setting.declaration_error(declaration(section=None)) is None
-    values.register_server(KEY, lambda environment: None)
+    servers = {KEY: lambda environment: None}
+    monkeypatch.setattr(Environment, "setting_servers", classmethod(lambda cls: servers))
     levels = ["client", "project", "environment", "server"]
     assert Setting.declaration_error(declaration(levels=levels)) is None
     other = Setting.declaration_error(declaration(key="sample.other", levels=levels))

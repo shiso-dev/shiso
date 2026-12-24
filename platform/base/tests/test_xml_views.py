@@ -67,6 +67,10 @@ def test_tenancy_declarations_equal_the_part_1a_snapshot_after_the_rename_map():
     for declaration in (*taken.values(), *expected.values()):
         declaration["actions"] = sorted(declaration["actions"], key=lambda a: a["key"])
     expected["tenancy.Environment"]["actions"] = []
+    # A record's own page also carries its own values of settings.
+    for name in ("Client", "Project"):
+        page = f"base.tenancy.api.{name}DetailSerializer"
+        expected[f"tenancy.{name}"]["detail_serializer"] = page
     assert dump(taken) == dump(expected)
     unused = entries(RENAMES)[0] - used
     assert not unused, f"rename entries that matched nothing: {sorted(unused)}"

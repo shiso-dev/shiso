@@ -12,7 +12,7 @@ class ConfigurationConfig(AppConfig):
         from base.configuration import api  # noqa: F401  (registers the model API)
         from base.configuration.models import Setting, SettingValue
         from base.configuration.services import remove_own_values
-        from base.configuration.values import forget
+        from base.configuration.values import changed
 
         levels = [model.settings_level for model in configurable_models()]
         if len(set(levels)) != len(levels):  # their records would share values
@@ -20,7 +20,7 @@ class ConfigurationConfig(AppConfig):
         for signal in (post_save, post_delete):
             for model in (Setting, SettingValue):
                 uid = f"forget_{model.__name__}_{signal}"
-                signal.connect(forget, sender=model, dispatch_uid=uid)
+                signal.connect(changed, sender=model, dispatch_uid=uid)
         # One sender each: a receiver for every model would slow every delete down.
         for model in configurable_models():
             post_delete.connect(remove_own_values, sender=model, dispatch_uid="remove_own_values")

@@ -216,6 +216,10 @@
       <field name="action">setting.changed</field>
       <field name="detail_keys" eval="['environment_type', 'key', 'new', 'old', 'out_of_range']"/>
     </record>
+    <record id="audit_auditeventtype_setting_own_changed" model="audit.AuditEventType">
+      <field name="action">setting.own_changed</field>
+      <field name="detail_keys" eval="['environment_type', 'inherited', 'key', 'new', 'old', 'out_of_range']"/>
+    </record>
     <record id="audit_auditeventtype_setting_own_removed" model="audit.AuditEventType">
       <field name="action">setting.own_removed</field>
       <field name="detail_keys" eval="['environment_type', 'key', 'old']"/>

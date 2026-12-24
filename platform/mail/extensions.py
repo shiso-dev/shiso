@@ -32,7 +32,6 @@ class ProjectThread(MailThread):
     _inherit = "tenancy.Project"
     tracked_fields = ("name",)
 
-    # Not `detail_only`: the list and the form of a project share one serializer.
     @computed(schema={"type": "boolean"})
     def has_chatter(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
         """Whether this person may open the project's chatter; its form leaves it out if not."""

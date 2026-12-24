@@ -3,10 +3,12 @@ levels is read for a record, `settings_value(key, record)`. One that differs by 
 read for one type: an environment has its own, for any other record the caller names it."""
 
 import logging
+import threading
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Collection, Iterator
 from typing import Any, NamedTuple
 
+from django.db import connection, transaction
 from django.db.models import Model
 
 from base.configurable import (
@@ -18,21 +20,13 @@ from base.configurable import (
     configurable_models,
 )
 from base.configuration.models import Setting, SettingValue
+from base.tenancy.models import Environment
 
 # shortcut: the cache is per process, so another worker sees a change after TTL seconds, at once
 # in the process that wrote it; upgrade to a shared cache if workers must agree instantly.
 TTL = 10.0
 log = logging.getLogger(__name__)
 Value = int | bool | str
-
-# An environment can run on several servers, and only the module that owns a setting knows which
-# one is meant. It registers one function for the key, which returns that server, or None while
-# there is none.
-SERVERS: dict[str, Callable[[Any], Any]] = {}
-
-
-def register_server(key: str, server_of: Callable[[Any], Any]) -> None:
-    SERVERS[key] = server_of
 
 
 class UnknownSetting(KeyError):
@@ -72,6 +66,9 @@ class _Loaded(NamedTuple):
 
 
 _CACHE: _Loaded | None = None
+# A transaction that changed a setting reads its own change, and nobody else may: it has a cache of
+# its own, with the changes (`_Change`) it was filled after.
+_OWN_CACHE = threading.local()
 
 
 def _types(setting: Setting) -> list[str]:
@@ -93,9 +90,24 @@ def _typed(setting: Setting, environment_type: str) -> Value:
         return setting.parse(setting.start(environment_type))
 
 
-def forget(**kwargs: object) -> None:
+def forget() -> None:
     global _CACHE
     _CACHE = None
+    _OWN_CACHE.filled = None
+
+
+class _Change:
+    """One saved change. Django holds it until its transaction (or savepoint) ends, however it ends,
+    and calls it after a commit only: another thread may have stored the old value in between."""
+
+    def __call__(self) -> None:
+        forget()
+
+
+def changed(using: str, **kwargs: object) -> None:
+    """A setting or an own value was saved or deleted."""
+    forget()
+    transaction.on_commit(_Change(), using=using)
 
 
 def _own_values() -> dict[tuple[str, str], dict[str, dict[str, str]]]:
@@ -110,24 +122,39 @@ def _own_values() -> dict[tuple[str, str], dict[str, dict[str, str]]]:
     return own
 
 
+def _read() -> _Loaded:
+    at, settings = time.monotonic(), list(Setting.objects.all())
+    # A level on one that protects SHISO is refused when declared; one that got in otherwise does
+    # not count.
+    levelled = {s.key: s for s in settings if s.levels and s.key not in PROTECTS_SHISO}
+    return _Loaded(
+        at,
+        {
+            s.key: {kind: _typed(s, kind) for kind in _types(s)}
+            for s in settings
+            if s.key not in levelled
+        },
+        levelled,
+        _own_values() if levelled else {},
+    )
+
+
 def _load() -> _Loaded:
     global _CACHE
-    loaded = _CACHE
+    # The changes of this connection that are neither committed nor rolled back.
+    open_changes = [run for _, run, *_ in connection.run_on_commit if isinstance(run, _Change)]
+    if open_changes:
+        after, loaded = getattr(_OWN_CACHE, "filled", None) or (None, None)
+        if after != open_changes:
+            loaded = None
+    else:
+        loaded = _CACHE
     if loaded is None or time.monotonic() - loaded.at > TTL:
-        at, settings = time.monotonic(), list(Setting.objects.all())
-        # A level on one that protects SHISO is refused when declared; one that got in otherwise
-        # does not count.
-        levelled = {s.key: s for s in settings if s.levels and s.key not in PROTECTS_SHISO}
-        loaded = _CACHE = _Loaded(
-            at,
-            {
-                s.key: {kind: _typed(s, kind) for kind in _types(s)}
-                for s in settings
-                if s.key not in levelled
-            },
-            levelled,
-            _own_values() if levelled else {},
-        )
+        loaded = _read()
+        if open_changes:
+            _OWN_CACHE.filled = (open_changes, loaded)
+        else:
+            _CACHE = loaded
     return loaded
 
 
@@ -143,9 +170,10 @@ def _places(key: str, record: Any) -> dict[str, str]:
 
 
 def _server_of(key: str, environment: Any) -> str | None:
-    if key not in SERVERS:
-        raise WrongRead(f"{key}: no module registered which server is meant")
-    server = SERVERS[key](environment)
+    server_of = Environment.setting_servers().get(key)
+    if server_of is None:
+        raise WrongRead(f"{key}: no module says which server is meant")
+    server = server_of(environment)
     if server is None:
         return None
     if _places(key, server).keys() != {SERVER}:
@@ -153,7 +181,7 @@ def _server_of(key: str, environment: Any) -> str | None:
     return str(server.pk)
 
 
-def _type_of(record: Any) -> str:
+def type_of(record: Any) -> str:
     """The environment type a record has itself; "" for every record but an environment."""
     if not isinstance(record, Configurable) or not record.settings_type:
         return ""
@@ -202,7 +230,7 @@ def _levelled(
         raise UnknownSetting(key)
     setting = loaded.levelled[key]
     if setting.environment_types:
-        environment_type = environment_type or _type_of(record)
+        environment_type = environment_type or type_of(record)
     _check_type(key, _types(setting), environment_type)
     own = loaded.own.get((key, environment_type), {})
     return setting, _standing(setting, own, record, environment_type)
@@ -222,8 +250,8 @@ def settings_value(key: str, record: Any = None, environment_type: str = "") -> 
         by_type = loaded.values[key]
         _check_type(key, by_type, environment_type)
         return by_type[environment_type]
-    if environment_type and _type_of(record) not in ("", environment_type):
-        raise WrongRead(f"{key} is read for {environment_type}, but this is {_type_of(record)}")
+    if environment_type and type_of(record) not in ("", environment_type):
+        raise WrongRead(f"{key} is read for {environment_type}, but this is {type_of(record)}")
     setting, standing = _levelled(key, record, environment_type)
     place, raw = next(standing)
     try:

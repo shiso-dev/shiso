@@ -21,7 +21,7 @@ def _channel(name: str) -> Channel | None:
     return Channel.objects.filter(name=name, kind="webhook", active=True).first() if name else None
 
 
-def check_channel(raw: str) -> None:
+def check_channel(raw: str, record: object = None) -> None:
     if raw and _channel(raw) is None:
         raise ValueError("There is no active webhook channel with this name.")
 

@@ -31,7 +31,7 @@ from mail.thread import purge
 AUDIT_ACTION = "retention.operations_pruned"
 
 
-def check_days(raw: str) -> None:
+def check_days(raw: str, record: object = None) -> None:
     """The setting's limit with its reason; what is no whole number is refused by its type."""
     if raw.strip().lstrip("+-").isdigit() and int(raw) < retention.KEEP_AT_LEAST_DAYS:
         raise ValueError(
