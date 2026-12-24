@@ -119,7 +119,10 @@ def test_authority_is_checked_live_on_every_request(users, world):
     url = f"{PROJECT}/{world.a1.pk}"
     assert api.get(url).status_code == 200
     Grant.objects.filter(user=users["client_a"]).delete()
-    assert api.get(url).status_code == 404
+    # without any access the list is closed: the same answer for a record that is there or not
+    refused = [api.get(u) for u in (url, f"{PROJECT}/999999999")]
+    assert [r.status_code for r in refused] == [403, 403]
+    assert refused[0].json() == refused[1].json()
 
 
 @with_actions

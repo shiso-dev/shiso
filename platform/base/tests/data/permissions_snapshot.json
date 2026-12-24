@@ -19,7 +19,7 @@
   "restart_service": "Restart an environment's Odoo service.",
   "restore_new_nonprod": "Restore a backup into a new test or staging environment.",
   "trigger_backup": "Start a backup of an environment's database and files.",
-  "view_inventory": "See clients, projects, environments and their servers.",
+  "view_inventory": "See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.",
   "view_logs": "Read logs from environments, servers and operations."
  },
  "CAPABILITY_LABELS": {
@@ -208,8 +208,8 @@
   ]
  },
  "LEVEL_HELP": {
-  "all": "Everywhere, on every client.",
-  "assigned": "Only on the clients, projects and environments this person has access to.",
+  "all": "Everything the person has access to.",
+  "assigned": "Only on the clients, projects and environments the person has access to.",
   "assigned_nonprod": "Only on their test and staging environments, never production.",
   "assigned_nonprod_readonly": "Only on their test and staging environments, and only reading.",
   "assigned_readonly": "Only on their environments, and only reading.",
@@ -691,19 +691,19 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
    ],
    "differs": false,
    "group": "Projects and deployments",
-   "help": "See clients, projects, environments and their servers.",
+   "help": "See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.",
    "label": "View projects",
    "lines": [
     {
@@ -728,12 +728,12 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
@@ -765,7 +765,7 @@
      "value": "none"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
@@ -797,7 +797,7 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
@@ -807,7 +807,7 @@
      "value": "sanitized"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
@@ -839,12 +839,12 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
@@ -908,12 +908,12 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }
@@ -977,12 +977,12 @@
      "value": "none"
     },
     {
-     "description": "Only on the clients, projects and environments this person has access to.",
+     "description": "Only on the clients, projects and environments the person has access to.",
      "label": "Assigned only",
      "value": "assigned"
     },
     {
-     "description": "Everywhere, on every client.",
+     "description": "Everything the person has access to.",
      "label": "All",
      "value": "all"
     }

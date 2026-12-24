@@ -494,14 +494,12 @@
    },
    "http": {
     "create": 400,
-    "delete": 403,
-    "detail": 200,
-    "edit": 403,
-    "list": 200
+    "delete": 404,
+    "detail": 404,
+    "edit": 404,
+    "list": 404
    },
-   "visible": [
-    "Admin shared"
-   ]
+   "visible": []
   },
   "accounts.ServiceAccount": {
    "actions": {

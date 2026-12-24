@@ -78,7 +78,11 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
                 "choices": [
                     SAME_CHOICE,
                     *(
-                        {"value": v, "label": label, "description": level_sets.LEVEL_HELP[v]}
+                        {
+                            "value": v,
+                            "label": label,
+                            "description": level_sets.level_help(capability, v),
+                        }
                         for v, label in choices(capability)
                     ),
                 ],

@@ -80,4 +80,6 @@ def test_the_person_page_rows_carry_help_and_level_meanings(world):
     first = row["choices"][0]
     assert first == {"value": "same", "label": "Same as role", "description": first["description"]}
     assert first["description"] == "Uses the level from this person's role."
-    assert {c["description"] for c in row["choices"][1:]} <= set(level_sets.LEVEL_HELP.values())
+    assert len(row["choices"]) > 1
+    for c in row["choices"][1:]:
+        assert c["description"] == level_sets.level_help("discover_hosts", c["value"])

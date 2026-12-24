@@ -15,7 +15,9 @@ from base.accounts.models import ADMINISTRATOR, Role
 class LevelField(serializers.ChoiceField):
     def __init__(self, capability: str) -> None:
         super().__init__(choices=choices(capability), required=False)
-        self.choice_descriptions = level_sets.LEVEL_HELP
+        self.choice_descriptions = {
+            level: level_sets.level_help(capability, level) for level, _ in choices(capability)
+        }
 
     def get_attribute(self, instance: Role) -> str | None:
         return role_levels.read_levels(instance).get(self.field_name or "")

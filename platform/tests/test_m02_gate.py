@@ -784,13 +784,14 @@ def test_revoked_grant_removes_the_developer_and_their_service_account_from_the_
     ok(w.admin_api.delete(f"/api/v1/models/accounts.grant/{revoked}"), 204)
 
     for who, api in {"developer": w.a.dev_api, "their service account": w.a.sa_api}.items():
-        for path in ("clients", "projects", "environments", "operations"):
-            assert ok(api.get(model_url(path))) == [], (who, path)
-        assert api.get(f"/api/v1/models/tenancy.client/{a_client}").status_code == 404, who
+        for path in ("clients", "projects", "environments"):
+            assert api.get(model_url(path)).status_code == 403, (who, path)
+        assert ok(api.get(model_url("operations"))) == [], who
+        assert api.get(f"/api/v1/models/tenancy.client/{a_client}").status_code == 403, who
         assert api.get(f"/api/v1/models/operations.operation/{a_op}").status_code == 404, who
         assert w.create_operation(api, w.a.envs["prod"]).status_code == 400, who  # unknown target
     # the token itself still authenticates (the service account is active): it just sees nothing
-    assert w.a.sa_api.get("/api/v1/models/tenancy.client/").status_code == 200
+    assert w.a.sa_api.get("/api/v1/models/operations.operation/").status_code == 200
     # nobody else lost anything
     assert listed_names(w.proj_api, "projects") == [w.a.project["name"]]
     assert listed_names(w.b.dev_api, "clients") == [w.b.client["name"]]

@@ -71,7 +71,7 @@ def make_sa(admin: User, owner: User, *scopes) -> tuple[User, str, ApiToken]:
 # --- 1. the token is shown once and only its hash is stored ---------------------------------
 
 
-def test_the_raw_token_is_returned_once_and_only_its_hash_is_stored(admin, owner):
+def test_the_raw_token_is_returned_once_and_only_its_hash_is_stored(admin, owner, world):
     api = api_as(admin)
     sa_id = api.post(
         "/api/v1/models/accounts.serviceaccount/", {"name": "ci", "owner": owner.pk}, format="json"
@@ -100,8 +100,9 @@ def test_the_raw_token_is_returned_once_and_only_its_hash_is_stored(admin, owner
     assert raw not in text and secret not in text and "token_hash" not in text
     # expiry defaults to 90 days
     assert abs(row.expires_at - (timezone.now() + timedelta(days=90))) < timedelta(minutes=1)
-    # and the token works
-    assert bearer(raw).get("/api/v1/models/tenancy.client/").status_code == 200
+    # and the token works: it reads exactly the client its account is given
+    services.create_grant(admin, User.objects.get(pk=sa_id), role("developer"), world.a)
+    assert names(bearer(raw).get("/api/v1/models/tenancy.client/")) == {"A"}
 
 
 @pytest.mark.parametrize(
@@ -277,7 +278,10 @@ def test_losing_mfa_costs_the_service_account_the_scope_it_took_from_an_mfa_role
         "A"
     }  # exempt from the TOTP gate
     Authenticator.objects.filter(user=owner).delete()  # the owner's MFA is reset
-    assert bearer(raw).get("/api/v1/models/tenancy.client/").json()["results"] == []
+    refusal = {"detail": "You do not have permission to perform this action."}  # no name
+    for url in ("/api/v1/models/tenancy.client/", f"/api/v1/models/tenancy.client/{world.a.pk}"):
+        response = bearer(raw).get(url)
+        assert (response.status_code, response.json()) == (403, refusal), url
 
 
 def test_only_service_accounts_are_exempt_from_the_totp_gate(admin, owner, world):

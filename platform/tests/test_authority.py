@@ -15,7 +15,7 @@ from base.accounts.authority import (
     visible_environments,
     visible_projects,
 )
-from base.accounts.models import Grant
+from base.accounts.models import Grant, PersonCapability
 from base.accounts.own_sessions import OwnSessionsView, OwnSessionView
 from base.accounts.scoping import ScopedViewSet
 from base.accounts.session_api import SessionActivityView, SessionLimitsView
@@ -77,6 +77,9 @@ VISIBLE = {
     "nobody": NOTHING,
     "nomfa": NOTHING,
 }
+# No live access at all: refused, not answered with an empty list.
+NO_ACCESS = ["expired", "inactive", "nobody", "nomfa"]
+REFUSAL = b'{"detail":"You do not have permission to perform this action."}'
 
 
 def names(response) -> set[str]:
@@ -131,7 +134,11 @@ def test_a_context_does_not_outlive_the_grant_it_was_built_from(users, world):
 @pytest.mark.parametrize("resource", RESOURCES)
 def test_list_returns_exactly_the_visible_scope(users, who, resource):
     expected = VISIBLE[who][RESOURCES.index(resource)]
-    assert names(api_as(users[who]).get(model_url(resource))) == expected
+    response = api_as(users[who]).get(model_url(resource))
+    if who in NO_ACCESS:
+        assert (response.status_code, response.content) == (403, REFUSAL)  # names nothing
+    else:
+        assert names(response) == expected
 
 
 def test_admin_without_mfa_gets_the_p08_403_through_a_real_session(users):
@@ -166,22 +173,48 @@ def b_ids(world) -> dict[str, int]:
     }
 
 
-@pytest.mark.parametrize("who", ["client_a", "project_a1", "env_a1_stg", "expired", "nobody"])
+def detail_answers(api, url) -> list[tuple[int, bytes]]:
+    """What read, put, patch and delete answer."""
+    responses = [
+        api.get(url),
+        api.put(url, {"name": "x"}, format="json"),
+        api.patch(url, {"name": "x"}, format="json"),
+        api.delete(url),
+    ]
+    return [(r.status_code, r.content) for r in responses]
+
+
+def inventory() -> list[object]:
+    return [list(m.objects.order_by("pk").values()) for m in (Client, Project, Environment)]
+
+
+# "view_none" has live access, with "View projects" at None on every line.
+@pytest.mark.parametrize("who", ["client_a", "project_a1", "env_a1_stg", *NO_ACCESS, "view_none"])
 @pytest.mark.parametrize("resource", RESOURCES)
-def test_a01_other_clients_objects_are_404_for_every_detail_action(users, world, who, resource):
-    api = api_as(users[who])
-    url = model_url(f"{resource}/{b_ids(world)[resource]}")
-    before = (Client.objects.count(), Project.objects.count(), Environment.objects.count())
+def test_a01_other_clients_objects_are_closed_for_every_detail_action(users, world, who, resource):
+    if who == "view_none":
+        user = users["client_a"]
+        PersonCapability.objects.create(user=user, capability="view_inventory", level="none")
+        response = api_as(user).get(model_url(resource))
+        assert (response.status_code, response.content) == (403, REFUSAL)
+    else:
+        user = users[who]
+    api = api_as(user)
+    before = inventory()
 
-    assert api.get(url).status_code == 404
-    assert api.put(url, {"name": "x"}, format="json").status_code == 404
-    assert api.patch(url, {"name": "x"}, format="json").status_code == 404
-    assert api.delete(url).status_code == 404
+    existing = detail_answers(api, model_url(f"{resource}/{b_ids(world)[resource]}"))
+    missing = detail_answers(api, model_url(f"{resource}/999999"))
 
-    assert before == (Client.objects.count(), Project.objects.count(), Environment.objects.count())
-    assert not Client.objects.filter(name="x").exists()
-    assert not Project.objects.filter(name="x").exists()
-    assert not Environment.objects.filter(name="x").exists()
+    assert existing == missing  # nobody learns what exists
+    if who in NO_ACCESS or who == "view_none":
+        assert existing == [(403, REFUSAL)] * 4
+        # nor is their own client's record, which their line still points at, answered apart
+        env = world.envs["A1-stg"].pk
+        own = {"clients": world.a.pk, "projects": world.a1.pk, "environments": env}  # fmt: skip
+        assert detail_answers(api, model_url(f"{resource}/{own[resource]}")) == missing
+    else:
+        assert [status for status, _ in existing] == [404] * 4
+    assert inventory() == before
 
 
 def test_a01_filtering_into_client_b_returns_empty_not_b_data(users, world):

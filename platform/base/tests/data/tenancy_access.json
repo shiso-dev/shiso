@@ -186,14 +186,14 @@
     "create": "Only an administrator can make this change.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
-    "read": null
+    "read": "Your role does not allow viewing clients."
    },
    "http": {
     "create": 403,
-    "delete": 404,
-    "detail": 404,
-    "edit": 404,
-    "list": 200
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
    },
    "visible": []
   },
@@ -202,14 +202,14 @@
     "create": "Only an administrator can make this change.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
-    "read": null
+    "read": "Your role does not allow viewing environments."
    },
    "http": {
     "create": 403,
-    "delete": 404,
-    "detail": 404,
-    "edit": 404,
-    "list": 200
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
    },
    "visible": []
   },
@@ -218,14 +218,14 @@
     "create": "Only an administrator can make this change.",
     "delete": "Only an administrator can make this change.",
     "edit": "Only an administrator can make this change.",
-    "read": null
+    "read": "Your role does not allow viewing projects."
    },
    "http": {
     "create": 403,
-    "delete": 404,
-    "detail": 404,
-    "edit": 404,
-    "list": 200
+    "delete": 403,
+    "detail": 403,
+    "edit": 403,
+    "list": 403
    },
    "visible": []
   }

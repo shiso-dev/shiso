@@ -4,7 +4,8 @@ Lives in `accounts` because it is derived from grants and `base.accounts.service
 (which already applies expiry, inactive users and the MFA gate); `tenancy` cannot import
 `accounts` without a cycle. Never cache a context across requests: rebuild it from the user.
 
-Visibility (the approved matrix: non-administrators see only assigned scope):
+Visibility (the approved matrix: non-administrators see only assigned scope, and only through the
+grants whose effective level of "View projects" is not none):
 - unscoped administrator grant: everything;
 - client grant: the client, all its projects and environments;
 - project grant: the project, its environments and its parent client (read-only context);
@@ -24,7 +25,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce
 
-from base.accounts import permission_files, services
+from base.accounts import permission_files, permission_keys, services
 from base.accounts.models import ADMINISTRATOR, Grant, PersonCapability, RoleCapability, User
 from base.tenancy.models import Client, Environment, Project
 
@@ -148,7 +149,13 @@ class AuthorityContext:
                 del scoped[pk]
         if not scoped:
             return found
-        every = [grant for grants in scoped.values() for grant in grants]
+        # "View projects" decides which grants reach anything, one grant at a time; what a person
+        # holds (`ranks`) still counts every grant.
+        sees = 4 + keys.index(permission_keys.VIEW_INVENTORY)
+        reaching = {
+            pk: [g for g in grants if g[sees] in CAPABILITY_LEVELS] for pk, grants in scoped.items()
+        }
+        every = [grant for grants in reaching.values() for grant in grants]
         cids, pids, eids = ({grant[n] for grant in every if grant[n]} for n in (1, 2, 3))
         project_rows = list(
             Project.objects.filter(Q(client_id__in=cids) | Q(id__in=pids)).values_list(
@@ -165,7 +172,7 @@ class AuthorityContext:
                 k: max((order.index(g[4 + n]) for g in grants if g[4 + n] in order), default=-1)
                 for n, k in enumerate(keys)
             }
-            found[pk] = cls._reaching(pk, grants, project_rows, env_rows, ranks)
+            found[pk] = cls._reaching(pk, reaching[pk], project_rows, env_rows, ranks)
         return found
 
     @classmethod

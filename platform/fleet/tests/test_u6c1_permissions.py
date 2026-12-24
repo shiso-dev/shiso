@@ -144,9 +144,10 @@ def test_a_context_still_takes_three_queries_with_overrides(world, django_assert
     with django_assert_num_queries(1):  # no grant survives the lowered capability
         AuthorityContext.for_user(user, "view_inventory")
     override(user, "approve_prod_change", "all")
-    with django_assert_num_queries(3):
+    # "View projects" at None: no line reaches anything, so only the grants are read
+    with django_assert_num_queries(1):
         AuthorityContext.for_user(user, "approve_prod_change")
-    with django_assert_num_queries(3):
+    with django_assert_num_queries(1):
         AuthorityContext.for_user(user)
 
 

@@ -2264,27 +2264,27 @@
   "nobody": {
    "client_list": {
     "body": {
-     "results": []
+     "detail": "You do not have permission to perform this action."
     },
-    "status": 200
+    "status": 403
    },
    "environment_a": {
     "body": {
-     "detail": "No Environment matches the given query."
+     "detail": "You do not have permission to perform this action."
     },
-    "status": 404
+    "status": 403
    },
    "environment_b": {
     "body": {
-     "detail": "No Environment matches the given query."
+     "detail": "You do not have permission to perform this action."
     },
-    "status": 404
+    "status": 403
    },
    "environment_list": {
     "body": {
-     "results": []
+     "detail": "You do not have permission to perform this action."
     },
-    "status": 200
+    "status": 403
    },
    "host_a": {
     "body": {

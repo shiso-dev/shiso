@@ -14,7 +14,7 @@
   <record id="shiso_permission_level_assigned" model="shiso.permission_level">
     <field name="key">assigned</field>
     <field name="name">Assigned only</field>
-    <field name="help">Only on the clients, projects and environments this person has access to.</field>
+    <field name="help">Only on the clients, projects and environments the person has access to.</field>
   </record>
   <record id="shiso_permission_level_assigned_nonprod" model="shiso.permission_level">
     <field name="key">assigned_nonprod</field>
@@ -39,7 +39,7 @@
   <record id="shiso_permission_level_all" model="shiso.permission_level">
     <field name="key">all</field>
     <field name="name">All</field>
-    <field name="help">Everywhere, on every client.</field>
+    <field name="help">Everything the person has access to.</field>
   </record>
 
   <!-- The headings of the role form, in this order. -->
@@ -61,7 +61,7 @@
     <field name="key">view_inventory</field>
     <field name="name">View projects</field>
     <field name="group" ref="shiso_permission_group_projects"/>
-    <field name="help">See clients, projects, environments and their servers.</field>
+    <field name="help">See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.</field>
     <field name="levels" eval="['assigned', 'all']"/>
     <field name="shown" eval="True"/>
   </record>

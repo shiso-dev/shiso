@@ -20,7 +20,7 @@ from .read_operations_helpers import read_operation as read_operation
 pytestmark = pytest.mark.django_db
 PLAN = {"latest_plan", "plan_identifiers"}
 ROLES = ("administrator", "developer", "functional_consultant")
-APPROVE, LOGS = "approve_prod_change", "view_logs"
+APPROVE, LOGS, VIEW = "approve_prod_change", "view_logs", "view_inventory"
 
 
 def url(operation: Operation, action: str = "") -> str:
@@ -40,9 +40,9 @@ def of(role: str, client: Any, name: str) -> User:
 def release_manager(
     client: Any, name: str = "release", logs: str = "none", approve: str = "assigned"
 ) -> User:
-    """A role that a partner made: it approves for this client and reads no logs."""
+    """A role that a partner made: it sees and approves for this client and reads no logs."""
     role, _ = Role.objects.get_or_create(key="release_manager", defaults={"name": "Releases"})
-    for capability, level in ((APPROVE, approve), (LOGS, logs)):
+    for capability, level in ((VIEW, "assigned"), (APPROVE, approve), (LOGS, logs)):
         RoleCapability.objects.update_or_create(
             role=role, capability=capability, defaults={"level": level}
         )

@@ -40,7 +40,7 @@
       "display_field": "",
       "field": "view_inventory",
       "groups": "",
-      "help": "See clients, projects, environments and their servers.",
+      "help": "See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.",
       "hide": "",
       "key": "view_inventory",
       "label": "View projects",

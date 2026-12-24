@@ -371,32 +371,6 @@
     "items": [
      {
       "action": {
-       "child_routes": [
-        "/environments",
-        "/clients"
-       ],
-       "model": "tenancy.Project",
-       "parameters": {},
-       "type": "window",
-       "views": [
-        "card",
-        "list",
-        "workspace",
-        "form"
-       ]
-      },
-      "key": "base.tenancy_project_menu",
-      "label": "Projects",
-      "route": "/projects"
-     }
-    ],
-    "key": "base.menu_projects",
-    "label": "Projects"
-   },
-   {
-    "items": [
-     {
-      "action": {
        "model": "operations.Operation",
        "parameters": {},
        "type": "window",

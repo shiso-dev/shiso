@@ -232,7 +232,7 @@ def test_fleet_overrides_no_method_and_adds_what_an_operation_allows():
     )
 
 
-def test_core_add_ons_change_no_access_of_another_module_and_add_their_permissions():
+def test_core_add_ons_add_their_permissions_and_one_right_to_read_projects():
     secure = [c for c in core("discovery") + core("fleet") if c.security]
     assert {(c.kind, c.target) for c in secure} == {
         ("permission", "discover_hosts"),
@@ -240,6 +240,7 @@ def test_core_add_ons_change_no_access_of_another_module_and_add_their_permissio
         ("permission", "add_servers"),
         ("permission", "view_logs"),
         ("records", "accounts.RoleCapability"),  # what the ready-made roles may do with them
+        ("access", "tenancy.Project"),  # whoever may adopt a database reads the projects
     }
 
 
@@ -271,6 +272,7 @@ def test_the_detail_shows_changes_and_security_changes_apart(users):  # noqa: F8
     rows = [row["change"] for row in detail["changes"]]
     assert any(row.startswith("adds 3 fields to Servers") for row in rows)  # one row per change
     assert [row["change"] for row in detail["security_changes"]] == [
+        "changes who can use Projects (1 access row)",
         "changes Role permissions (4 records)",
         "Adopt databases",
     ]

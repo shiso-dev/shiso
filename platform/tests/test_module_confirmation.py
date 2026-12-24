@@ -1024,7 +1024,11 @@ def test_shisos_own_modules_ask_for_their_permissions_and_the_chatter_on_people(
     names = {name for name, text in found if text.startswith("changes Role permissions (")}
     assert names == {"mail", "fleet", "discovery", "monitoring"}  # what their roles may do
     rest = {(name, text) for name, text in found if "Role permissions" not in text}
-    assert rest == {("mail", "changes how Users work"), ("mail", "changes how Roles work")}
+    assert rest == {
+        ("mail", "changes how Users work"),
+        ("mail", "changes how Roles work"),
+        ("discovery", "changes who can use Projects (1 access row)"),  # whoever adopts databases
+    }
 
 
 @pytest.mark.parametrize(

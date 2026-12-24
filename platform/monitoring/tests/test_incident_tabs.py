@@ -114,8 +114,8 @@ def test_a_person_who_may_not_read_incidents_gets_no_tab_and_no_word_of_it(world
     make_incident(environment=env, subject="mine")
     api = api_as(person("blind", client=world.a))
     answer = api.get(f"/api/v1/views/{VIEWS['environment']}")
-    assert answer.status_code == 200 and "incident" not in answer.content.decode().lower()
-    assert "operations" in tabs(api, VIEWS["environment"])
+    # without "View projects" there is no environment form at all, so no tab on it
+    assert answer.status_code == 404 and "incident" not in answer.content.decode().lower()
     found = api.get(INCIDENTS, {"environment": env.pk})
     assert found.status_code == 403 or found.json()["count"] == 0
 

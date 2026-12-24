@@ -5,3 +5,4 @@ access_relation_everyone,Relations: everyone signed in reads,discovery.model_dis
 access_driftproposal_everyone,Drift proposals: everyone signed in reads and acts; adoption checks its own scope,discovery.model_discovery_driftproposal,,,1,1,0,0
 access_candidate_discoverer,Discovery: whoever runs scans reads,discovery.model_discovery_candidate,discover_hosts,all,1,0,0,0
 access_candidate_adopter,Discovery: whoever adopts databases reads what they may adopt,discovery.model_discovery_candidate,adopt_inventory,assigned,1,0,0,0
+access_project_adopter,Projects: whoever adopts databases reads what their scope reaches,base.model_tenancy_project,adopt_inventory,assigned,1,0,0,0

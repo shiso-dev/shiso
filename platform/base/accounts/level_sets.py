@@ -40,6 +40,14 @@ def choices(
     return [(level, label) for level, label in catalogue.level_labels.items() if level in allowed]
 
 
+def level_help(capability: str, level: str) -> str:
+    """What `level` of `capability` gives, in words. "All" counts inside the access a person has,
+    except for the permissions that say otherwise (`all_help`)."""
+    catalogue = permission_files.catalogue()
+    own = catalogue.permissions[capability].all_help if level == permission_files.ALL else ""
+    return own or catalogue.level_help[level]
+
+
 def enum_groups(
     catalogue: permission_files.Catalogue | None = None,
 ) -> dict[str, list[tuple[str, str]]]:

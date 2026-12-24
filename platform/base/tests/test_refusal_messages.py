@@ -46,9 +46,14 @@ def test_a_row_refusal_is_generated_from_the_operation_and_the_model() -> None:
 
 @pytest.mark.django_db
 def test_the_create_button_says_what_the_person_may_not_add() -> None:
+    from base.accounts.models import Grant, Role
     from base.tests.invitations_grants_helpers import api_as, make_user
+    from base.tests.m02_world import ensure_roles
 
-    shown = api_as(make_user("refusal-nobody")).get("/api/v1/views/tenancy.Client").json()
+    ensure_roles()
+    person = make_user("refusal-reader")
+    Grant.objects.create(user=person, role=Role.objects.get(key="developer"))
+    shown = api_as(person).get("/api/v1/views/tenancy.Client").json()
     assert shown["create"] == {
         "allowed": False,
         "reason": "Your role does not allow adding clients.",

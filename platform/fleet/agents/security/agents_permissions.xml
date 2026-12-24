@@ -8,6 +8,7 @@
     <field name="group" ref="base.shiso_permission_group_administration"/>
     <field name="sequence" eval="10"/>
     <field name="help">Scan servers for Odoo and see every scan, on every client.</field>
+    <field name="all_help">Everywhere, on every client.</field>
     <field name="levels" eval="['all']"/>
     <field name="shown" eval="True"/>
   </record>
@@ -17,6 +18,7 @@
     <field name="group" ref="base.shiso_permission_group_administration"/>
     <field name="sequence" eval="30"/>
     <field name="help">Connect a new server by installing the SHISO agent on it.</field>
+    <field name="all_help">Everywhere, on every client.</field>
     <field name="levels" eval="['all']"/>
     <field name="shown" eval="True"/>
   </record>
