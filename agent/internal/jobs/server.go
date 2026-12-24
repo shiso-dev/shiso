@@ -16,8 +16,10 @@ type server struct {
 	now    func() time.Time
 	settle time.Duration // how long a restarted helper is watched
 	limit  time.Duration // how long looking at the rules may take
-	// patience is how long a start of the deploy job waits for the lock of its environment.
+	// patience is how long a start of the deploy job waits for the lock of its environment, and a command for that of the server.
 	patience time.Duration
+	// taking: removeServer runs the other commands, after its own question and with the lock.
+	taking bool
 }
 
 var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second}

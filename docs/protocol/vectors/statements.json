@@ -16,6 +16,8 @@
     "keys": [
       "shiso"
     ],
+    "takes": "deploy",
+    "for_server": false,
     "agent_id": "00000000-0000-4000-8000-00000000000a",
     "machine_id": "0123456789abcdef0123456789abcdef",
     "environment": 41,
@@ -27,8 +29,6 @@
     ],
     "separate": true,
     "accepts_rules": false,
-    "accepts_enterprise": false,
-    "odoo_version": "20.0-20261215",
     "last_number": 1792583999999,
     "current": {
       "name": "aaaaaaaaaaaa-0001",
@@ -154,61 +154,9 @@
       "error": null
     },
     {
-      "id": "enterprise-where-the-server-said-yes",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "accepts_enterprise": true
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "kKhpR/ZBZ0FsZjFeXxnRiwKEahn7fNU5rZtUdMawuemdhqMwUFnBvALPzf51f9St6Fcwpndtph/QKWt3GIptBw==",
-      "well_formed": true,
-      "error": null
-    },
-    {
-      "id": "rule-repeats-the-enterprise",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "environment_kind": "development",
-        "accepts_rules": true,
-        "accepts_enterprise": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261215"
-          }
-        }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "x7LEm/XDkYAFaUUYG+bvO4hC0OWZz492URGNwoXXgHedVDtxRuU225mD+Si9YcoAcGls9DK3E3/Hkc1DiBw9Ag==",
-      "well_formed": true,
-      "error": null
-    },
-    {
-      "id": "rule-keeps-the-enterprise-of-a-renewed-odoo",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "environment_kind": "development",
-        "accepts_rules": true,
-        "accepts_enterprise": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261101"
-          }
-        }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "x7LEm/XDkYAFaUUYG+bvO4hC0OWZz492URGNwoXXgHedVDtxRuU225mD+Si9YcoAcGls9DK3E3/Hkc1DiBw9Ag==",
-      "well_formed": true,
-      "error": null
-    },
-    {
       "id": "a-person-drops-the-enterprise",
       "now": "2026-10-21T12:00:05Z",
       "server": {
-        "accepts_enterprise": true,
         "current": {
           "enterprise": {
             "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -219,42 +167,6 @@
       },
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "z9gf+H0djdIjkvRMDcIHiHN/j2NXPNa7W/aH+I6jGFCbyZfP5itpkkiaBo/q5KBQPT3ru7Tja/CVXTAkevlYBQ==",
-      "well_formed": true,
-      "error": null
-    },
-    {
-      "id": "a-person-takes-another-enterprise-commit",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "accepts_enterprise": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261215"
-          }
-        }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"ffffffffffffffffffffffffffffffffffffffff\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "XxfnJjdvI9pakVNaHs0qtAy2dI23s53kH0m1udmaK6lr+ZJ+a3wzPTAtUkT31vIDFu/IFc5YT0BQ0PebN+uUBQ==",
-      "well_formed": true,
-      "error": null
-    },
-    {
-      "id": "a-person-takes-other-files-of-that-commit",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "accepts_enterprise": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261215"
-          }
-        }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "5JzPZLEzqVNIKU7Dz48iyEMSACepBT7H9bmLPo0bYXZl9uNKGfLzn4RXuDWAD8uS5+qyD7WhxrjXAo99Q+DIBA==",
       "well_formed": true,
       "error": null
     },
@@ -282,6 +194,164 @@
       "server": {},
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "z9gf+H0djdIjkvRMDcIHiHN/j2NXPNa7W/aH+I6jGFCbyZfP5itpkkiaBo/q5KBQPT3ru7Tja/CVXTAkevlYBQ==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "a-number-exactly-70-minutes-ahead",
+      "now": "2026-10-21T12:00:00Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792588200000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "jy+A2fR7+4DgoYbtpkEP70m/bkf7ic92ZmhwOB6gMPRBF4xBilqCDNFiZKmYCmi9mDh+vhFWdkscT+/+q9uGDw==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-deploys",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "QWMedOTHNkG+18MBDsJBAjs5hvy0fm36zQZxJBNr6Mvfjz+CR8tzPFCu5ntggkQFTiSljXNZRmZYt+VxrwcCBg==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-deploys-in-staging",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"staging\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "8rgeW15OKf0vKJwQ5vrWZGqVTWw+964YLJIGySoTcuborudaurTAa+1plpRY9jHv2lPZJG6Lp3tTQ2u9H6bXCA==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-deploys-by-rules",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":true,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "IOMoMcsCkh3LhyMh0QVPvNRTuuN+sHT3/h3kKDZcIF/SFarD7VEFjafTgvCNohO6Lu0BLhUyFTRBkA17QtHDCg==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-another-service-than-before",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-18.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-18.service\"},\"version\":1}",
+      "signature": "X5GHTyLU85Yfz2hOjQsjzrUo4/i8Ui0d3KbVt5b+t6kg2qQSgyXZ/VG/1gG/ou/RcUtoEh/Ih2t6V8bEab0kCg==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-a-backup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Ndw/khBwoXTnK7YfqEcm7nhPAy1cGv6VXfCtfCtZutOugAgIeDEfZPeOQlvt0kqCB12fYRWeilKwTI4u5khRBw==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-a-restore-test",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "6OjyylADWCZcDlWSOJXO2XpSvZckBGjS5rE2XskmrpSkDAaiyFyh51MkLli6GQCspTiYaRp0devJ6EDjTDX1DQ==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-the-two-ticks",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":true,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "hwCcGWsJRnuQiKqma4+wKQGF95XBu/eoGxZ3WlohXeDwH2bcQp+fX5VCRuNUbk2IqRAkiueP00xn76XPXbf3DA==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "taking-deploys-away",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"control\":false,\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "IhTeuqkvLhwbN11x1VVyFLIlegTmzlI1Gg/muGGXUY9YDQ704cV4zFyWa/bk0LZhOQsR/hf3qSqmNeZmPNnNCA==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "taking-a-backup-away",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":false,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "0SNoDUgeBjXX/0qu49Yynbu7Vd1mGkSH3gRRGsrO34BtNNCkHolOwkybprcTzjR2hHjx6C10ifSkQpaKEzOpAQ==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "taking-both-ticks-away",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"control\":false,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ReqzoNrRxn6/vJD5fNMBJw9z+Pv5WNVXRz8oui6uSmhnrPgERaekZQV+UkpDZRD5mQW138q15AFrWZVbhrUuCA==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-a-web-proxy",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "for_server": true,
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "k6N9MfRhErF+1uJYWaqIWdmGF9Rk+BKc7FZQW4C91A0AXkzbXiCkvYDXrxnx4WvEXoaHbDpSCkrTLqx8fxNlCg==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "setup-of-postgresql",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "for_server": true,
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-main.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-main.service\"},\"version\":1}",
+      "signature": "BLzFQKGndwr49F4AsJDe3v6LC10FG8XxZ4MnGHQMhILrTKVPxkp9Mlp5JWw5P1HGfAghS7U71XmG+mX/1BggDw==",
+      "well_formed": true,
+      "error": null
+    },
+    {
+      "id": "taking-postgresql-away",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "for_server": true,
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-main.service\",\"setup\":{\"action\":\"remove\",\"control\":false,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-main.service\"},\"version\":1}",
+      "signature": "TyAfBZzHz3oC3OhZ4j+hXmdVxqi1zlNYFa8GIbl7b6+Zi3RKdre/w75zbV0xWcF8ql4TSew0viTCnTfHmYJZCg==",
       "well_formed": true,
       "error": null
     },
@@ -594,40 +664,48 @@
       "error": "wrong_release"
     },
     {
-      "id": "enterprise-without-the-yes-of-the-server",
+      "id": "a-number-71-minutes-ahead",
+      "now": "2026-10-21T12:00:00Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792588260000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "mIv8JQG5DkiF271eISwtjQgA33w6OMO8ABsVH2OT3u0/TYTo0LaMJ7rvAOic3CE8TlLqhs6uuJb4MncN+lu/Aw==",
+      "well_formed": true,
+      "error": "number_ahead"
+    },
+    {
+      "id": "the-highest-number-there-is",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":9007199254740991,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "Rylf7J6Rxkk47l7BOYugzAu525EfcFfjj3qwKbSJrGs9rOv2asSn7+96502yZo/98122W7DEGlg/qsiILYcVBQ==",
+      "well_formed": true,
+      "error": "number_ahead"
+    },
+    {
+      "id": "any-enterprise",
       "now": "2026-10-21T12:00:05Z",
       "server": {},
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "kKhpR/ZBZ0FsZjFeXxnRiwKEahn7fNU5rZtUdMawuemdhqMwUFnBvALPzf51f9St6Fcwpndtph/QKWt3GIptBw==",
-      "well_formed": true,
+      "well_formed": false,
       "error": "enterprise_refused"
     },
     {
-      "id": "rule-repeats-the-enterprise-without-the-yes-of-the-server",
+      "id": "any-enterprise-of-a-rule",
       "now": "2026-10-21T12:00:05Z",
       "server": {
         "environment_kind": "development",
-        "accepts_rules": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261215"
-          }
-        }
+        "accepts_rules": true
       },
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "x7LEm/XDkYAFaUUYG+bvO4hC0OWZz492URGNwoXXgHedVDtxRuU225mD+Si9YcoAcGls9DK3E3/Hkc1DiBw9Ag==",
-      "well_formed": true,
+      "well_formed": false,
       "error": "enterprise_refused"
     },
     {
-      "id": "rule-with-enterprise-for-an-odoo-renewed-since",
+      "id": "the-enterprise-that-runs-already",
       "now": "2026-10-21T12:00:05Z",
       "server": {
-        "environment_kind": "development",
-        "accepts_rules": true,
-        "accepts_enterprise": true,
         "current": {
           "enterprise": {
             "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -635,42 +713,18 @@
             "odoo_version": "20.0-20261215"
           }
         }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261101\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "s57zXCVqfP+c4Y/wX+mAZsTDjJPIiwS8+s8hYcYkwts97/KvVGxUQVPSSnrv7dsSEojla4vXltILLifw5IETBg==",
-      "well_formed": true,
-      "error": "wrong_odoo"
-    },
-    {
-      "id": "enterprise-for-an-odoo-renewed-since",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "accepts_enterprise": true
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261101\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "hGq8EAD7KoK8H9P7bP2Kp7+kRII8ufDG/3+LOC/rY+frGNB8+EIwJzQe8cduPBmNvPEzsiH87B5AjoCblGSyCQ==",
-      "well_formed": true,
-      "error": "wrong_odoo"
-    },
-    {
-      "id": "enterprise-and-no-odoo-could-be-read",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "accepts_enterprise": true,
-        "odoo_version": ""
       },
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "kKhpR/ZBZ0FsZjFeXxnRiwKEahn7fNU5rZtUdMawuemdhqMwUFnBvALPzf51f9St6Fcwpndtph/QKWt3GIptBw==",
-      "well_formed": true,
-      "error": "wrong_odoo"
+      "well_formed": false,
+      "error": "enterprise_refused"
     },
     {
-      "id": "rule-with-other-files-of-that-commit",
+      "id": "the-enterprise-that-runs-already-by-rule",
       "now": "2026-10-21T12:00:05Z",
       "server": {
         "environment_kind": "development",
         "accepts_rules": true,
-        "accepts_enterprise": true,
         "current": {
           "enterprise": {
             "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -678,44 +732,11 @@
             "odoo_version": "20.0-20261215"
           }
         }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "7mHjZksqe9dZYh0Uer9J7Wi7NMKDEweXOLgZFMFhJaSi4YGOuXVY5eyw3aMzFGejmS3IbbuzSQ8TS0ttx5SuBg==",
-      "well_formed": true,
-      "error": "rule_refused"
-    },
-    {
-      "id": "rule-brings-enterprise",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "environment_kind": "development",
-        "accepts_rules": true,
-        "accepts_enterprise": true
       },
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "x7LEm/XDkYAFaUUYG+bvO4hC0OWZz492URGNwoXXgHedVDtxRuU225mD+Si9YcoAcGls9DK3E3/Hkc1DiBw9Ag==",
-      "well_formed": true,
-      "error": "rule_refused"
-    },
-    {
-      "id": "rule-changes-enterprise",
-      "now": "2026-10-21T12:00:05Z",
-      "server": {
-        "environment_kind": "development",
-        "accepts_rules": true,
-        "accepts_enterprise": true,
-        "current": {
-          "enterprise": {
-            "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            "content_number": "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
-            "odoo_version": "20.0-20261215"
-          }
-        }
-      },
-      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":{\"commit\":\"ffffffffffffffffffffffffffffffffffffffff\",\"content_number\":\"9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0\",\"odoo_version\":\"20.0-20261215\"},\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
-      "signature": "5Ifsag7e9g9sAUWi9d+AHUxZywV2O3+kCa38OxhZhiD8flTzeNo2m8f8TUBS7QqK475EKyz3brkr7i7zr1uGDQ==",
-      "well_formed": true,
-      "error": "rule_refused"
+      "well_formed": false,
+      "error": "enterprise_refused"
     },
     {
       "id": "rule-drops-enterprise",
@@ -723,7 +744,6 @@
       "server": {
         "environment_kind": "development",
         "accepts_rules": true,
-        "accepts_enterprise": true,
         "current": {
           "enterprise": {
             "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -736,6 +756,187 @@
       "signature": "vNhv2cAwNyyCKaupxOGS/K+csSZywFFkAHtszEsGuaYlZai7ntc0Xz4tKwWlQKHr4f09N+h4BynOe2T80qiNBA==",
       "well_formed": true,
       "error": "rule_refused"
+    },
+    {
+      "id": "a-setup-where-a-deploy-is-taken",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "QWMedOTHNkG+18MBDsJBAjs5hvy0fm36zQZxJBNr6Mvfjz+CR8tzPFCu5ntggkQFTiSljXNZRmZYt+VxrwcCBg==",
+      "well_formed": true,
+      "error": "wrong_order"
+    },
+    {
+      "id": "a-deploy-where-a-setup-is-taken",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "z9gf+H0djdIjkvRMDcIHiHN/j2NXPNa7W/aH+I6jGFCbyZfP5itpkkiaBo/q5KBQPT3ru7Tja/CVXTAkevlYBQ==",
+      "well_formed": true,
+      "error": "wrong_order"
+    },
+    {
+      "id": "a-job-that-does-not-say-what-it-takes",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": ""
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "z9gf+H0djdIjkvRMDcIHiHN/j2NXPNa7W/aH+I6jGFCbyZfP5itpkkiaBo/q5KBQPT3ru7Tja/CVXTAkevlYBQ==",
+      "well_formed": true,
+      "error": "wrong_order"
+    },
+    {
+      "id": "setup-for-another-agent",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000b\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "MBp2DCHwTjoQRsHRHUtEoiVjmL7mjmcTDS2kQBW7c1BitXhCG4fi4UjxBcjFTS/GRLo7kQHzxQ1MwXS0HWv3DQ==",
+      "well_formed": true,
+      "error": "wrong_server"
+    },
+    {
+      "id": "setup-for-another-machine",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"ffffffffffffffffffffffffffffffff\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Eekrm6iISGjxbZfmR4OAiWIZkoK5y4tZ6pS18NEy/4nDf+5Yi90WD8Zbc9g8H8CEtPb+YZ0Umpb3uHsDJlS4AQ==",
+      "well_formed": true,
+      "error": "wrong_server"
+    },
+    {
+      "id": "setup-for-another-environment",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":42,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "L1po/D+BF/6PxO0n1D3Rv9MXlEkpAiti+9yIG2Xkndzv4nVlgyutVhFqOqHQv6p4GCtacKS3IizqR4VY+Jd/BA==",
+      "well_formed": true,
+      "error": "wrong_environment"
+    },
+    {
+      "id": "setup-expired",
+      "now": "2026-10-21T13:00:00Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "QWMedOTHNkG+18MBDsJBAjs5hvy0fm36zQZxJBNr6Mvfjz+CR8tzPFCu5ntggkQFTiSljXNZRmZYt+VxrwcCBg==",
+      "well_formed": true,
+      "error": "expired"
+    },
+    {
+      "id": "setup-with-the-same-number-again",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "last_number": 1792584000000
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "QWMedOTHNkG+18MBDsJBAjs5hvy0fm36zQZxJBNr6Mvfjz+CR8tzPFCu5ntggkQFTiSljXNZRmZYt+VxrwcCBg==",
+      "well_formed": true,
+      "error": "old_number"
+    },
+    {
+      "id": "setup-with-a-number-71-minutes-ahead",
+      "now": "2026-10-21T12:00:00Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792588260000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "+zcp4dr36U/BzujWQv42ZhpP++ByJLua+Xlhb4i0KvKHp4syT6KmKxfpj2+XYYUSx29NLOO1/dbl82SuPlwOBQ==",
+      "well_formed": true,
+      "error": "number_ahead"
+    },
+    {
+      "id": "setup-by-a-person-without-code",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "E6KgzYz2WhIEuhWQ5ozpqIA5UJvfPja44Ou66TXJx0/4e0KE1Yx0+rqYyJKITnzm7IoyTabTpRuY8lOHzx7pCg==",
+      "well_formed": false,
+      "error": "code_required"
+    },
+    {
+      "id": "setup-of-a-development-without-code",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person\",\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "5X0HuXaBmykhqjnk1kQW/8TrR2Fy7Y96ZolTUlWwIy5LIqWqRmkHGLGxuJSnd+x8YK8DPBKPyXr4wG9AhufuDQ==",
+      "well_formed": false,
+      "error": "code_required"
+    },
+    {
+      "id": "setup-by-rule",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "accepts_rules": true
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"rule:deploy.development\",\"authority\":\"rule\",\"environment\":41,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "tXtnG1mMms/AN9AdARMW+1X1kXAjfWIMRxEiOxjtUc8S09977ZdbG4HgBYYfS45TZifJM0JsAzd5x3jLLZK8Cg==",
+      "well_formed": false,
+      "error": "code_required"
+    },
+    {
+      "id": "server-order-without-code",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "for_server": true,
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "EBh3y1ivzY9gayPYNety3iX97pI6O2Ba8UItO8RGeez1a+q1+YEa2ZiMynNchAWWK2C4LnbR3q0FkieCb2TnBA==",
+      "well_formed": false,
+      "error": "code_required"
+    },
+    {
+      "id": "server-order-for-an-environment",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup"
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "k6N9MfRhErF+1uJYWaqIWdmGF9Rk+BKc7FZQW4C91A0AXkzbXiCkvYDXrxnx4WvEXoaHbDpSCkrTLqx8fxNlCg==",
+      "well_formed": true,
+      "error": "wrong_environment"
+    },
+    {
+      "id": "server-order-where-the-environment-was-forgotten",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "k6N9MfRhErF+1uJYWaqIWdmGF9Rk+BKc7FZQW4C91A0AXkzbXiCkvYDXrxnx4WvEXoaHbDpSCkrTLqx8fxNlCg==",
+      "well_formed": true,
+      "error": "wrong_environment"
+    },
+    {
+      "id": "order-of-an-environment-for-the-server",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {
+        "takes": "setup",
+        "for_server": true,
+        "environment": 0
+      },
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "QWMedOTHNkG+18MBDsJBAjs5hvy0fm36zQZxJBNr6Mvfjz+CR8tzPFCu5ntggkQFTiSljXNZRmZYt+VxrwcCBg==",
+      "well_formed": true,
+      "error": "wrong_environment"
     },
     {
       "id": "signed-by-another-key",
@@ -889,6 +1090,15 @@
       "server": {},
       "text": "deploy",
       "signature": "zkPlNzCZlEr6N5wE7zTeu6dMPJFug163wEGUWHg8gjalR+KgqwA4NUjWgmOS04q0EKCA5psrfDatV012/afeBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "number-of-64-bits",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":9223372036854775807,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "YHQb34dA47zcmAcrL9pHtYmNTy1TYIZ4BeZCkfc85PDLXDyhQ5GWk3pMpMp86DthMhkLwc+kSCQ0k6/6423jCw==",
       "well_formed": false,
       "error": "bad_statement"
     },
@@ -1492,6 +1702,870 @@
       "server": {},
       "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
       "signature": "AKuLG+iuPYvr5FOEPnuD/NBQvwLvfkgXTUIC8m94z7N0q+YNc6ecogUCfDWO1X8T9Bbykjc6lrX07qUSC69qBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-deploys",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "9UMyZjphOqPL4nkFixCsqW7jX4QFfuSxlnwuKciGo7inzO5YuZWUXH7/nA7+ZHjWGIYuaghx5RlgsyotDdS8DA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-backup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "WQdjmZSHEMe6/5jqKzVO+RHxd15SImmaEttCt4ftpk93oLGt87V3U+hD8Ovxi+VMq1ORwVEMXwg9ObxqemBVBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-restore-test",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "XCL7ncl6NZKgb+/eHv4K5IyElBkG1GcwER7IvNm9QrLMp32kd5SDEJbYqEOWQKXDRvc3fZxYDy/3ArkWCF6QBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-the-order-of-a-deploy",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "xLGc40d+AyVc2KRVMB9rraV1iwJyGj/CYuwzvwTK2yXrvjGvTD7SFo3TX+mGgQw7iQ9YvDmUqPIoWy7tYM05DQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-staging",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"staging\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "BwNBjRM5Pv8+e7/iNi9o+eq9o/aVtU8VfIJjuQCpxW6jQGoRS2okwBnEH2qu4RMTB8VxvXcVVysZ6anuhiUTCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-development",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"development\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "mkbba9NmzMviVdxid+UdXyolyyaprQHxN4bO9OfUj+HYaZRVolGcNtJD8q1wqr9f7XfSJHEGQ06yFOppVfJECA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-logs",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":true,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "rIzeKcQAQeymWQ4qZN7SYtlXITBayM7nwy0UiXACeZQBwkxgdXzyC8kpwYF0udxjQZ3FhIbMe7on2wUiowOPBA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-container",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"docker:nginx\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "1LYm7UWXr4fF8tYdJlD7bjJlmSvdra4kbiGw0szVIxg+U4vBQdXpyJHc97V6lzpH91qOGIaPoy5IR2lncJPBAw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "environment-0-with-a-negative-number",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":-1,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:nginx.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"nginx.service\"},\"version\":1}",
+      "signature": "cBJnl03kkHnmi/xSpMmiXS6thRwC6QsR7rvyTIuOuaXxpi1jZeGYEJQRstqP+XR+H1CHUI+SMSElDmRx3vTeBA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "a-deploy-inside-a-setup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ovmeG79Deb1ojJVaPS/W+HjGK7ORrBwX0/tvoyw7xn9wV+UIcR067/Zw9ssJlvXpCZCtFVCYJibds6n61enACQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "a-setup-inside-a-deploy",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "+BA5SgN7UBJQ4i9/2XV9jH7tWHPh/oZWuf6nvnMTflxlTwXqmopT3EfmVZWO/0PujP8IniFVBabBh1Pln2GMCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "a-setup-called-deploy",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"deploy\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "jyywePcBmdb7HpI1LbXe7ZOL6MeIyCXfmNF9SBIPTd1yLs1X1LywBn8larmDW6rjc3SehCYtBonC3uS6TeaXAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "a-deploy-called-setup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"deploy\":{\"addons_path\":null,\"backup\":{\"id\":\"before-0002\",\"manifest_sha256\":\"05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"},\"databases\":[\"acme\"],\"direction\":\"deploy\",\"enterprise\":null,\"modules\":[\"sale_acme\",\"stock_acme\"],\"packages\":[{\"file\":\"phonenumbers-8.13.50-py2.py3-none-any.whl\",\"sha256\":\"45569da57f4b7bf472d7a864ef4781451cae6383fee9fb0ae40c59aa1ce475b7\"},{\"file\":\"xlrd-2.0.1-py2.py3-none-any.whl\",\"sha256\":\"6baab75838f232a50afdc176e6eb379e8eccc0b5534b81c4ade2134dc3f181d7\"}],\"release\":{\"commit\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"content_number\":\"5de76c5ae436d8e19ed10e855a11288f8378fb22a26cd1cd9224bc1c9ac59d27\",\"name\":\"bbbbbbbbbbbb-0002\",\"replaces\":\"aaaaaaaaaaaa-0001\"}},\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "WTh50QoXLGO5QQiciaUeSsOhd+awg4a/3rxF1PHLIdkngolHrf6DCgscu8S6FplIwySKmKeuK+71osMWPpmODQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-two-parts",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "wXYtFoUiq4LGYvhIL4iOahnpiDeN/utFujScd5OKjXd83ZYtfW4u2Ea3EYviVUvUhEvP+kxwgbMykVgk1f2UDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-an-unknown-part",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"copy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Fbn/WUtS3s/4CE7ZoJbqC98s+eSiZdfeGElDz2EPIAjLVQrQuupvQlLKEjowv/FXBjkyaK8v6eIrLY7VHYB2DQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-that-names-another-part",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "jxZPsE1DkNE14tmnbY7H8KJAP4DaubJwvAi/5PsiAN0zS1rtdmOkSNpNAvwsY2t9g0FyVJVcMwcEYP85COMoDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-with-an-unknown-action",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"renew\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "nY+v167znLAOW6AyKKkfXVQLV1cHk4YIH1R/td/X22P4pmZhN3rGoLaO5BV7EuweMOqKopKIRZ21Z5+ad4KyDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-another-unit-than-its-service",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-18.service\"},\"version\":1}",
+      "signature": "VnLMAgnu4v8gCauf5vaZ6jiMZY2WzYRu+riWgDW4ecXZFOYPDg/r9B00usSh01CHv0OnWYfRKNVTBuYO5L2uCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-container",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"docker:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "zWAMY1LlP3+mcXUUc0Bh9jdanflyDb42WD2qXr7rkteYU865NVsY3KVb3++ZQsqb8+TPYQbBSYt82jwQXlZICg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-nothing",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":false,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "mnCY7dEbDMakunv3lm8BsGJ41GMfH/q1X+fxM/tbKvXKXXzxdZnXYyitJrSpNMfGo5Vhq8mh2MBMJIke0K0RCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "taking-the-ticks-away-and-leaving-one",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Lw/sXOSzXegZbSFj28/ScZnLmSDLI50IqZMeLllCYADYuL5BqZgQx6accMCbNxG/stGI7WdssFQHiye+8E7/DQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "taking-deploys-away-with-a-repository",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "rCdfAsrTLMM2I9DOBKDbzxCqmae60nhjz43kCkhmm3wUHLNoX0/Rmg7YxbGf2ET7Pijp6c3qdoz/x4dAJCM/Cw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "taking-an-unnamed-backup-away",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"remove\",\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "CeasaaSZPWODoOHSU82WXWAQAZ7g+ZGHfwdmz0mY79d1PBRJ5KwgahjeZrNABl0Qj7MgZab9TxHpp2B0FL+WDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-with-a-folder",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7,\"folder\":\"/etc\"},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "czuh9hPkLiVaFxTtg1NgqLojZrLV+HrSNccx/JxfEEidO9N1zxj6T17b+F3Jmq5Ov+3v0Lw4iylicOa1swI9DA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-with-a-user",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"],\"user\":\"root\"},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "1Jb0bb6g/Gq5c172aZ6VSXiGxQ6ZS3bzA8aPkvir+g84McC3aEN2HFllyRWGMlqRajgr4atujfBmYONa+iHTBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-with-a-group",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"],\"group\":\"docker\"},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ADcYEGdp7Q3DOXdA//mWZIQqFs6tZmVb20O05d9roxhnFC+PFvDVIIyHKLqkiKXWMBNfIVXdc101UXt3aarJCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-with-a-command",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"command\":\"true\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "O6vqklj1qDNPVzoqF259cxPpUyRSDfQlzIezahYRbJY20x60NgAQaTSHjJe2PmFqonIIu8QFlIdIGe9P81V0AA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-that-saw-nothing",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ZCIQIg2QnOkKhajKIf0YN0TUhHRWL1IysLJ+T8RJGWnI9zEzihBOsmKdGQ39UWDFT88Ca6dViW2Qd2m/xOI6DQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-null-for-a-list",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":null,\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Xvy26m8+f8lOn3w0mYC2sP2a9TZF72weSnFVzPcr0Nc3wg+l2XuYgrxLy6W3RLoHDEH0538Q9YqFkIxVmAbQAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-unit-with-a-line-break",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo\\n.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo\\n.service\"},\"version\":1}",
+      "signature": "gfD0akLmlNcdLkW9L68BXt0bOgW1f1024/yRKcsphCkGEmStWvLXcUZm5Gt8Op6B/pXZTwfyTdkLy6xywBGOCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-unit-with-a-quote",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo\\\".service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo\\\".service\"},\"version\":1}",
+      "signature": "ePVieHWGL3pss05OqOUwR1JYJZXiqe/GKhUcxLu6MmpBOZADv0JC0eYYI7ZODtqdDVmCdmig4HxXD8wNAAlZCg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-unit-with-a-path",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:../odoo.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"../odoo.service\"},\"version\":1}",
+      "signature": "ulBmw3VJURLC5T+oMxLzR6xvZk+agL30nuGfoPG8ykDxrMWVyHXoTZ83Qxb5axsUT6qrfABaQgz25F+5zpGYDg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-unit-with-a-percent",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo%h.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo%h.service\"},\"version\":1}",
+      "signature": "/xv/MWEau6CTKwGnv608Wte/TyK/Fy/3SRF0gJMTzu3+0XoigU3Rb/xKJ0TlGlnyC11Km0O4b6dFumaq2QgpDg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-unit-with-an-instance",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo@1.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo@1.service\"},\"version\":1}",
+      "signature": "ZmWygAo+8LO8IX8xeNetOl5g3akwpmwELo3UP4GZX2r5LR3Gr6OhGEbLZw8bx/EA/fxJDeVjQL0YDYzcxcpmDg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-postgresql-of-an-environment",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-main.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-main.service\"},\"version\":1}",
+      "signature": "CDo7hogYE963yk6/D8qEQmiH2qi1Pr+lYdb0ZkIyCnF08GiMnIb6HduyxQtob3XAcmDgbMX6jQnbeaFnXyjtCg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-postgresql-with-deploys",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-main.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-main.service\"},\"version\":1}",
+      "signature": "RBDUpJ1+fq3PvVYfh0YNN69o+5gfzJM6EL7U1QyaF0r1glCOA2pkOyvi1nWi9k8H2yZt4q1NgBKqbLcOs4+5Cw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-ssh@1",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:ssh@1.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"ssh@1.service\"},\"version\":1}",
+      "signature": "kyK2U0QqqaiHk4/maWFfXdRdWeddmiu9994qmQDTk27HXEI6tfJOtY+qY14x+SmRb0wN8Y6A+i1D9UBWpblxDg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-user@0",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:user@0.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"user@0.service\"},\"version\":1}",
+      "signature": "4HyYY2VO9EhdR9j1F8a78f8KZ9iiw6knphtJNTGX4xxzoLr8G0JtxfMeKYuUj+xAJNOl0z1mjwRMi3FLNJe+Ag==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-getty@tty1",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:getty@tty1.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"getty@tty1.service\"},\"version\":1}",
+      "signature": "0L1igfyNHvFbjSEVIyNDQc1e+WltpXYw7nNCbUwQBv1P4BIvA3CYOtQFv8+a1CBzadcbOkdALkG7e3VVeJr9Bw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@.service\"},\"version\":1}",
+      "signature": "+tvSkbNzRt0QlyyaiBIu/H/nTnTl6tnlKMiLRv6OkTOawkv0xY2aRwA5dVt2uQNuktGt+Kr4tDAlnZhNh9+tAw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@16",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16.service\"},\"version\":1}",
+      "signature": "zfeIU+OHXDmexKlKac2VzYAvScl4SH9rPKOxsgDVGbrOOnq8KKul4rRGCptYh9j4VRM8CcukXIDWjsSlDbSXCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@6-main",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@6-main.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@6-main.service\"},\"version\":1}",
+      "signature": "G5udtHijGX9bGju10O02Po/W1T0OZ6i57Dz3R7xEJ5PKYno4Yn6xzqXyVonTNgVUQhnJmTcqO1vLr9g1ZwBKCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@16-a-b",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-a-b.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-a-b.service\"},\"version\":1}",
+      "signature": "2QiFZS7tW8QhdlsQsQ3HPE+GtUZEwG2vOuaelN+INrGh7beqxsJg0eqPB/0de94vKN1eFLNuDy/YdCCMahYqAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@16-main@x",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-main@x.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-main@x.service\"},\"version\":1}",
+      "signature": "z837YSEjLPSeqmd6ZwEtENiImYrrxCShfuFjqi0SHJUuX0Yfz80Gubc821Pl3HTKW1RsnCHxxGWi1JcnG8OBBA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@16-..",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-...service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-...service\"},\"version\":1}",
+      "signature": "+N2TRERvTHK25Lgy2HbG0xOmH1sE5a983sVj/5wfxwz83MXY4xlBf4Pzwx/Jv5WojdRQWbKHpfv7JHlJ1ZIoBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@16-a..b",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@16-a..b.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@16-a..b.service\"},\"version\":1}",
+      "signature": "hm8SSpXJj0kW7rnt7Z0JQSzAHffE26XVxx4ZqEcdnByhmTxwjLaxNgnScnxrrfncKjDDZrvToT02ybs2lvR4Cw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "server-order-for-postgresql@%i",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":0,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:postgresql@%i.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"service\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"postgresql@%i.service\"},\"version\":1}",
+      "signature": "USAgrLXGWuuFZyBt/TmeG8/v6vYYDH7CGDjWdPOGA6T1/Ngbmlcf80NmDjc56PPJHcC0jdLkyrxjeM45f2wtAw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-repository-is-a-program",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"ext::sh -c x\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "n7IpSDWPnYoe94EPX+0RoRbKCKMaIef/qqBvpqPkYsUn5MnolcyUBQl+kDs4+lF15QB+g2SLu45WBdzIcgeCBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-repository-is-a-file",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"file:///etc\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "JgymkyKXlBkeUDDss9hq03SMydqF0Ub6ZdM07N6FNsAnKLo7n7iaP6FREVguUFNAjcxLQeBox/p89n/p2O1kCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-repository-is-an-option",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"--upload-pack=x\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Cbdfx85E0hquce74Hvn+3oMnsg2aQD+sCBafwhRsdfkqXCz5QlRtOdpzHuXwWby8rpeBprFMz6gkpZZumVKwCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-repository-leaves-its-folder",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:a/x..y\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "nbL22tp2pFcMdPKj2VWbSt/iMDYJx5bSB4TBz/9WHy6MEcbP6/79pjPpXsAjY3OFGwI29lZhPUhFaIpoWHdUDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-repository-with-a-password",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"https://a:b@git.example.com/a/b\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "87HJB2j8T4psH6QKtyKpj6X6EhECpESjZb+yCpjdq9HiGxj+rKtdhxS1iak93ZxtON8ErkAnkHNPd8W4ZJRICw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-submodules-out-of-order",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"https://git.example.com/b/b\",\"https://git.example.com/a/a\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "pTIQZ0ATyaaySFFkRXZDM2HMQ2WV3N5BC5s0hnmHo08e4anZ6gZDrhL7H7NK9hDszCcxPaCJCdYKn+czRzcYCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-host-key-for-every-host",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"* ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "e/52f58TI6nXLqzqDBcplqQfwQAZDHqeMrd8KfnIzVc/DmlVTlE7hv+E2nC4KmQuUf1gW6b2Xw7oKqxLxN+XDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-also-its-own-service",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"odoo-17.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "hro976s1kKRBiTrfW+pT5XjXdWEKMIoYj03hIoGOgJzWKPHKOr0d6yuMqgK+xLvVgpQip1273Frh1L1ByF6QBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-also-a-service-twice",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"a.service\",\"a.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "0wYFD7Rv/vkbL4NababYuwz5z+faYQX152o/7cE4fOjP7oD7DT9xSnQJUjehijbU36nAr7zbpgxECFalVpT/Cg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-database-is-an-option",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"-d\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "UUr6ZgDvvfeVfvlNXe5NDlyzgW8j325rWwymWlCqsHI+onfc8OOKmkU5zFlyyecIeGlFlHqcgSPPDj8q+E/VDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-database-number-zero",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":0},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "OYexad6DtoCnD0V8o8rUk5fCLdXVM5aGSIlSDcOvEgRtRviwq8JNLIO5KgmYaWUfArbTaaq9jdkbRULvnhv8AQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-without-a-folder-of-code",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "f17oZPZLgkW5Ae+xkayMecUHu8ss+X8yDqXQRVHRFXI0fNrLNG3MtFMQLG7mLarOW6Z/jquQHq6sH2L6Z1/bDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-code-with-a-parent-folder",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/../etc\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "8RXfZuweoIEkVLfVp/6oc4K+u0wi3fWnY0FG4vdDS6ii44nElv11Ccgq9Y15kRU2t1LG3u9TS5AAHXCxp+UuBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-code-that-is-not-a-full-path",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"opt/odoo\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "rxiNlqCgR8GRIXufhTDQ/pCc80pIrA9HJriB2TyjxJOj9ppzWTdIogkx3Ya9ilUhbmWgFfbgjsH29TgvtCnSAw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-code-that-is-the-whole-server",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "dlXG8uYCF9weusmIbbAXt9RxUDrc0fPIiUsMqNZkSUCROAXoFWDPlr3dlfdM+N56vzfLSsubdXvL3jZJ6/hOBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-code-with-a-colon",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/a:b\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "v+HkXfUmWnjyRFiQXV0M5iPVPkbHWg2joyKiEagieUiPgR1hYAhY5ucqZOnXboFMxK0Iinz/bFtqZdGfv/O3DA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-code-out-of-order",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/srv/b\",\"/srv/a\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ar1lmqhar2bY0bEAEULTiFXXJdeZ6rYiMzklBk/bL54IaazVJaGb30huMqz9+qVz0igAjlqMj3R7Un9KfW/5Aw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "T0zyFpqT2M7jKPuwDEefGvHiPMCrMLTr30tox0Pozy93y4ll9ZZP3lEZvTCdxrscdlTlZF8GVRdHoghN7gJUAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.action",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "n9RdJQ9KLHHMASg4XfqJnCwkRlb8yGY9/i3xJrV1XkzPbj5OHyozYV1vMdLPNctVjjQtpqBLK/UZkoCqtE13BA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.part",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "5DnsLhQnqCtSj9bu2pdsYthMsL9ge5LrcMtYTDpTDh152CI9lyJfACCk1J8dAUeC58M1NB+2NMZonsJjWQi+Bw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.control",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "c5wzcakU1m8iAVnLpzVC0fvqs3wY0/yMzJD1Qp0G97s6SxtJI2WYlIqwWlYAbHiXbG0Uejbfa8vhAwnhaxiuDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.logs",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "ZU5Ku6KUFdgOzY5cCUPB7vjkh9zLv9LtxPQzoJaHrhyL/tsSeqiQ7U1XG6UKY/WBReK0ynP4sITioN7oXWR5Cw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.unit",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\"},\"version\":1}",
+      "signature": "R978TAz7xk3Hsu/uhCaOvakwX1evTZdwBW4ZbI2W8kUdPl1KI3kG4s8c2dSS1Vqrw/v/dGCddldDzVwbmwUyDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.seen",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "prDgejcIZ6oguc9RnuAb2K5tB8sKlpPXmjHYB3Drwx2zB7W8U9xp9UKQwsfRRbXVG7rEtWNyG1Cuq9OGPZaRCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "b7DBVJPq+2FEVYVYagkt+U+1cKgbnXMFpOjqwuchfHBJNvfI8/T7Ca4c4Z4zry6YkTxc2CjBm/qPFW++F815Cg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy.also",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "OTtSdKsRcnksKwLnhK09VqjUWEucGrNPUAZuVsorNTN0GzPx4wx4JTiIwTayZvlXhjEowk5eH+OdS6mg2ILyBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy.repository",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "NORcux4AMTxmN7ha0CG6vffj7S0QfsSBxavl9Awyy0wWf63UaPlKJCBYlHuDupV8V4rPyRouLDzAKokoO70fCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy.submodules",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\"},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "wRuRZGM2wBOdc2venVRu74asZvwXJTx0PZ/xHP0UNr/9m83zvcFX7G61pgE7zK04a3ZbrUxbxTU1FOrA1W8WBg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy.host_keys",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "PAg6/7twPIpX9qcxoOxFbNNKZ+CBawSvd5k7olfKTqHSqpykeDsMrnTuR2pK3UG1YtkSsd7dZKwsVVXsmpqqDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-deploys-without-setup.deploy.accepts_rules",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"git@git.example.com:acme/odoo.git\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "aj1ooexdkZ6o1XjHio2ouhsCY3hp3osJRpz7/NVHKKaiDpzja3MvQ1C+aFSZdXIpTRbjlGghepTvregKdQdlBA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "T0zyFpqT2M7jKPuwDEefGvHiPMCrMLTr30tox0Pozy93y4ll9ZZP3lEZvTCdxrscdlTlZF8GVRdHoghN7gJUAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.action",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "gIEjroPDQqMcF1M6Q2VzKtEjRSO4UK7s0n2FaUDO3Be0S1BRhnJo6nEwiVGaWst2kodpnSxkbA313uBHO1dDDg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.part",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "dz43zuqBrEltqvyfslbk6QrLtyav2XeMtxGSJzboWd52IqUFigepl4SyGbZMfpRdMScP1njsWlsjachVk4qpCQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.control",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Jj172zEt260w5oXsXMM5tiRJ7wJpSeiy/c7I+90ZcdV2sK4NRFg9yW5S3Dq4vRANFTcJ9eMtZcZB7+69EGFUDw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.logs",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "zsQ6Q70GxnnI61IU/mlGoJFcPpM/r7NwCItUDNi1Wrvhp11Rrc2JWBxo+c/lCNB4k0gmtpDFj3UlgArPyTmZDA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.unit",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\"},\"version\":1}",
+      "signature": "yWkZDDOgij1lLJ+pSKdoiA68tRBCyA/1updUkxBCpBy1rL7bEvC783juCpA/o5sdRcQjgik0u0r2mm/F/plLCQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.seen",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\",\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "pzfZcQt9NfsycEEJcsxiVfCMr/SwoM11Kwp76tJpsyOEVIoLr2QkPYmChWq3cOcGSPMKJv+IQ6E88aBvy1e1Cg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.backup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "fGVveeK0gX/i+T4IEclM8OI3T9dPpFJHnP5quy7pHI/C/S/f0cmNEmR+ex7neWqyBOzFHG9ndl53WOpHoqi2Dg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.backup.database",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database_number\":7},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "2dbnwXFwSnOl79D0iuooj8Dw7aewdmR+yggX8PMC18s2DuJC2cZQwUDBdx8Bo8NUsOy3Dc/8oIns53Ly52CCCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-backup-without-setup.backup.database_number",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"backup\":{\"database\":\"acme\"},\"control\":true,\"logs\":false,\"part\":\"backup\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "whpeoimTodUgoYpoUKhDgY1Gkj5Sdwsk7C29j1+lZapa2KGti7hlABhAMNZO4vpWpHdtkSWLXEnVh97/Oxt/CA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"version\":1}",
+      "signature": "T0zyFpqT2M7jKPuwDEefGvHiPMCrMLTr30tox0Pozy93y4ll9ZZP3lEZvTCdxrscdlTlZF8GVRdHoghN7gJUAA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.action",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "X5/9yZlfnvZP1ggWFyirZI0iUZButMT0gsLoOdIef7sJHJaHhl8SwRLpqR/Bl4ZkmWEPO2WVUzWwLEXeDulXCw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.part",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "JKYu5Rf4TVJmAfAeZFH3CiH8DG/28Y+NOsaxe+dMw89tzhqEZiSXhZ1RBjaRG0ZwBBBvrOjt0K86HHC61sb1Dg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.control",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "GoURURyqJpL0x0LIExBKXr1iJDO+kb09peMR7XFiVQADP5d9TU485nd11BVZk5rcd8ZTliRYGJD6LH0+6d0/Cg==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.logs",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "v6m9EO7EfP4S1JNJLfHR3fLUkqxV2IbXc94BmMPtDNnc2M9q2LUuMM6wK2FOnrjlJ0PNh9UXPAUJdyEzQJkXCA==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.unit",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\"},\"version\":1}",
+      "signature": "a9Bv9ivh4aHOAn590Mz8FQ9FsiwKrJeQ/pFN/yxoiJhMf5fkmGDY+Ayq5mSQYn9/I/HbnjquRmKOvGMT5K3OBQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.seen",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{\"code\":[\"/opt/odoo/addons\",\"/srv/acme/addons\"]},\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Ad3NNk1jthNkvvx58LdU+hy6w9uD8A71X1wVyRrmn2wZrhmuPU43OQw2D0aXfmhPCAfL7Xq1GwtN0u1kAGE/Ag==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.restoretest",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "uLSWeJG4IYohuazxLL6w2eTvmeoMMv0sNgZYz2G8cExZ2vzpQUep+Avep90tMS7winj5hBduXciQ11z7396ADw==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
+      "id": "setup-of-a-test-without-setup.restoretest.code",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"logs\":false,\"part\":\"restoretest\",\"restoretest\":{},\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "YsoDbtPvkiFHbB/mLWyD2HPPWRDrrKJ8qYQ0PCWFj6naJzbOajK62qbr6V/r48diki97LG9K4U9ArAEJCUjnCw==",
       "well_formed": false,
       "error": "bad_statement"
     }

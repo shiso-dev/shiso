@@ -12,9 +12,10 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
+        public = services.replace_key()
         self.stdout.write(
-            f"New public key: {services.replace_key()}\n"
-            "Now run `shiso-agent job allow` again, as root and with this key, on every server "
-            "that has the old one. Until then that server refuses SHISO's orders and still accepts "
-            "orders signed with the old key."
+            f"New public key: {public}\n"
+            "Now run this command once on every server that has the old key. Until then that "
+            "server refuses SHISO's orders and still accepts orders signed with the old key.\n"
+            f"sudo shiso-agent job allow server --approval-key {public}"
         )

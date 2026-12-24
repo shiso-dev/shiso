@@ -52,15 +52,19 @@ func texts(shared []reached) (all []string) {
 }
 
 // orderFacts is what the server's own files say about its environment, for the check of an order: there are none when
-// what judge found (now) is not what the administrator said yes to. It leaves out what is
-// read where the order is used: the agent, the machine, whether the service is separate, and Odoo's version. Each of
-// those refuses while it is not filled in.
-func orderFacts(l, now List, st deploy.State) (statement.Server, error) {
+// what judge found (now) is not what the administrator said yes to, or when he did not say yes for this server: then an
+// order meets no key. It leaves out what is read where the order is used: the agent, the machine, and whether the
+// service is separate. Each of those refuses while it is not filled in.
+func (s server) orderFacts(l, now List, st deploy.State) (statement.Server, error) {
 	if changed := l.changedTo(now); len(changed) > 0 {
 		return statement.Server{}, fmt.Errorf("the server is not as its administrator allowed it (%s): run the command again", strings.Join(changed, ", "))
 	}
-	facts := statement.Server{Keys: strings.Join(l.Keys, ","), Environment: l.Environment, EnvironmentKind: l.Kind, Service: l.Service, Databases: l.Databases,
-		AcceptsRules: l.AcceptsRules, AcceptsEnterprise: l.AcceptsEnterprise, LastNumber: st.LastNumber}
+	y, err := s.readYes()
+	if err != nil {
+		return statement.Server{}, fmt.Errorf("no order counts on this server: %w", err)
+	}
+	facts := statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindDeploy, Environment: l.Environment, EnvironmentKind: l.Kind, Service: l.Service, Databases: l.Databases,
+		AcceptsRules: l.AcceptsRules, LastNumber: max(st.LastNumber, y.LowestNumber)}
 	if c := st.Current; c != nil {
 		facts.Current = &statement.Current{Name: c.Name, Packages: c.Packages, Enterprise: c.Enterprise}
 	}

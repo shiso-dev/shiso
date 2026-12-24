@@ -4,13 +4,38 @@ For the administrator of the server on which Odoo runs. SHISO can change nothing
 
 State of this version: the command prepares a server, and SHISO can ask it to check again what you allowed. The deploy itself comes with a later version. Odoo as a service of systemd is supported, Docker is not yet.
 
-## The command
+## First, once for each server
+
+```sh
+sudo shiso-agent job allow server --approval-key '<the key that SHISO shows>'
+```
+
+This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy is refused. Backups and restore tests that you allowed with their own command need no such yes.
+
+| Option | Meaning |
+|---|---|
+| `--approval-key` | The key whose signature an order must have. Two while SHISO changes from one key to another |
+| `--backup-folder` | Where the backups that SHISO sets up will lie, `/var/backups/shiso` without it. Backups that you allowed with `job allow backup` keep their own folder |
+| `--postgres-user` | The user as which PostgreSQL runs here, `postgres` without it |
+
+Run it again to change one of them; what you do not name stays. When a key goes, nothing that it signed counts any more, for no environment. The yes is in `/etc/shiso-agent/server.json`. If that file is damaged, was changed by hand or belongs to somebody else, no order counts.
+
+To take it back:
+
+```sh
+sudo shiso-agent job remove server
+```
+
+It works also when SHISO cannot be reached or a file of the agent is broken. No order counts from then on, and every job of SHISO's on this server ends: deploys, backups and tests, also one that runs now. Odoo keeps running, and releases and backups stay. If a deploy was cut off, the command first lets its job put back what ran before. If that fails, that one job stays, and the command says what to do. What it could not clean up is listed under `THIS STAYED`.
+
+SHISO goes on watching. Services that you wrote into `helper.toml` yourself stay there too: until you take those lines away, SHISO can still start and stop them.
+
+## The command for one environment
 
 SHISO shows the line to type. Read it before you run it: it says what SHISO may do from then on.
 
 ```sh
 sudo shiso-agent job allow deploy --name acme-prod --environment 41 --kind production --unit odoo-17.service \
-  --approval-key '<the key that SHISO shows>' \
   --repository git@git.example.com:acme/odoo.git --submodule git@git.example.com:OCA/server-tools.git \
   --host-key "git.example.com ssh-ed25519 AAAA..."
 ```
@@ -20,7 +45,6 @@ sudo shiso-agent job allow deploy --name acme-prod --environment 41 --kind produ
 | `--name` | Your name for it, with small letters, digits and hyphens. The unit is `shiso-job-deploy-<name>` |
 | `--environment`, `--kind` | SHISO's number of the environment, and `production`, `staging` or `development`. If the kind changes in SHISO, this server refuses its orders until you run the command again |
 | `--unit` | The Odoo service |
-| `--approval-key` | The key whose signature an order must have. Two while SHISO changes from one key to another |
 | `--repository`, `--submodule` | Where the code may come from; `--submodule` once for each |
 | `--host-key` | The key of a Git host, as in a `known_hosts` file; once for each. Compare the printed fingerprint with the one the host publishes |
 | `--also` | Another service of the same environment that is not an Odoo, such as a web server that reads its files |
@@ -166,4 +190,4 @@ A database that Odoo makes later is open again on such a version, and the next c
 
 ## After somebody took over SHISO
 
-Run the command again with the new approval key in place of the old one. From then on the server refuses everything that was signed with the old key.
+Run `sudo shiso-agent job allow server --approval-key '<the new key>'` once on the server. From then on it refuses everything that was signed with the old key, for every environment.

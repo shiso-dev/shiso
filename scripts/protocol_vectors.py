@@ -1076,17 +1076,54 @@ STATEMENT = {
 ENTERPRISE = {
     "commit": "e" * 40,
     "content_number": digest_of("enterprise"),
-    "odoo_version": "20.0-20261215",  # the text this deploy's own check read on the server
+    "odoo_version": "20.0-20261215",
 }
-OLDER_ODOO = {**ENTERPRISE, "odoo_version": "20.0-20261101"}
 ADDONS_PATH = {
     "before": ["/opt/odoo/addons", "/srv/old add-ons"],
     "after": ["/opt/shiso/envs/41/current/code", "/opt/odoo/addons"],
     "file_sha256": digest_of("odoo.conf"),
 }
+HOST_KEY = "git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"  # noqa: E501
+SETUP_PARTS = {
+    "deploy": {
+        "also": ["acme-web.service"],
+        "repository": "git@git.example.com:acme/odoo.git",
+        "submodules": ["git@git.example.com:OCA/server-tools.git"],
+        "host_keys": [HOST_KEY],
+        "accepts_rules": False,
+    },
+    "backup": {"database": "acme", "database_number": 7},
+    "restoretest": {"code": ["/opt/odoo/addons", "/srv/acme/addons"]},
+}
+
+
+def setup_order(part: str, **changes: object) -> dict:
+    """The order that sets up one part of environment 41, as it is signed."""
+    setup = {
+        "action": "allow",
+        "part": part,
+        "control": True,
+        "logs": False,
+        "unit": "odoo-17.service",
+        "seen": digest_of("what root said\n"),
+    }
+    if part in SETUP_PARTS:
+        setup[part] = SETUP_PARTS[part]
+    common = {k: v for k, v in STATEMENT.items() if k != "deploy"}
+    return {**common, "kind": "setup", "setup": {**setup, **changes}}
+
+
+def service_order(unit: str, **changes: object) -> dict:
+    """The order for a service of the whole server: its environment is 0."""
+    order = setup_order("service", unit=unit)
+    return changed(order, {"environment": 0, "service": f"systemd:{unit}", **changes})
+
+
 # What the server knows itself, from files only root can write.
 STATEMENT_SERVER = {
     "keys": ["shiso"],
+    "takes": "deploy",
+    "for_server": False,
     "agent_id": STATEMENT["agent_id"],
     "machine_id": STATEMENT["machine_id"],
     "environment": 41,
@@ -1095,8 +1132,6 @@ STATEMENT_SERVER = {
     "databases": ["acme", "acme_test"],
     "separate": True,
     "accepts_rules": False,
-    "accepts_enterprise": False,
-    "odoo_version": ENTERPRISE["odoo_version"],
     "last_number": NOW * 1000 - 1,
     "current": {
         "name": "aaaaaaaaaaaa-0001",
@@ -1110,6 +1145,8 @@ BY_RULE = {
     "approved_by": "rule:deploy.development",
 }
 RULE_SERVER = {"environment_kind": "development", "accepts_rules": True}
+TAKES_SETUP = {"takes": "setup"}
+FOR_SERVER = {"takes": "setup", "for_server": True, "environment": 0}
 REMOVED = object()
 
 
@@ -1136,7 +1173,8 @@ def statement_case(case_id, error=None, change=None, server=None, **options) -> 
     """`error` is what the server answers, null when it accepts. `well_formed`: whether SHISO itself
     would sign this text; it does not know what the server knows. `server`: what differs from the
     `server` of the whole file."""
-    text = options.get("text") or canonical_json(changed(STATEMENT, change or {})).decode()
+    order = changed(options.get("order", STATEMENT), change or {})
+    text = options.get("text") or canonical_json(order).decode()
     signature = signed_text(
         text, options.get("key", "shiso"), options.get("prefix", STATEMENT_PREFIX)
     )
@@ -1155,8 +1193,7 @@ def accepted_statements() -> list[dict]:
     ok = statement_case
     shared = {"environment_kind": "staging", "separate": False}
     docker = {"service": "docker:acme-odoo-1"}
-    same_enterprise = {"accepts_enterprise": True, "current": {"enterprise": ENTERPRISE}}
-    renewed_odoo = {"accepts_enterprise": True, "current": {"enterprise": OLDER_ODOO}}
+    has_enterprise = {"current": {"enterprise": ENTERPRISE}}
     odd_names = {**ADDONS_PATH, "before": ["/srv/pièces\u2028/<a>&b"]}
     return [
         ok("production-with-code"),
@@ -1172,22 +1209,85 @@ def accepted_statements() -> list[dict]:
            "deploy.databases": []}),
         ok("go-back", change={"deploy.direction": "go_back"}),
         ok("keep", change={"deploy.direction": "keep"}),
-        ok("enterprise-where-the-server-said-yes", change={"deploy.enterprise": ENTERPRISE},
-           server={"accepts_enterprise": True}),
-        ok("rule-repeats-the-enterprise", change={**BY_RULE, "deploy.enterprise": ENTERPRISE},
-           server={**RULE_SERVER, **same_enterprise}),
-        # the administrator renewed Odoo; the push keeps the Enterprise that was there
-        ok("rule-keeps-the-enterprise-of-a-renewed-odoo",
-           change={**BY_RULE, "deploy.enterprise": ENTERPRISE},
-           server={**RULE_SERVER, **renewed_odoo}),
-        ok("a-person-drops-the-enterprise", server=same_enterprise),
-        ok("a-person-takes-another-enterprise-commit", server=same_enterprise,
-           change={"deploy.enterprise": {**ENTERPRISE, "commit": "f" * 40}}),
-        ok("a-person-takes-other-files-of-that-commit", server=same_enterprise,
-           change={"deploy.enterprise": {**ENTERPRISE, "content_number": digest_of("other")}}),
+        ok("a-person-drops-the-enterprise", server=has_enterprise),
         ok("names-outside-ascii", change={"deploy.addons_path": odd_names}),
         ok("exactly-70-minutes-ahead", now="2026-10-21T11:50:00Z"),
         ok("one-second-before-the-end", now="2026-10-21T12:59:59Z"),
+        ok("a-number-exactly-70-minutes-ahead", change={"number": NUMBER_70}, now=NOW_TEXT),
+        *accepted_setups(),
+    ]  # fmt: skip
+
+
+NOW_TEXT = "2026-10-21T12:00:00Z"
+NUMBER_70 = (NOW + 70 * 60) * 1000
+NUMBER_71 = (NOW + 71 * 60) * 1000
+
+
+def accepted_setups() -> list[dict]:
+    """The server knows neither the kind of the environment nor its service before the first one."""
+
+    def ok(case_id: str, change=None, server=TAKES_SETUP, **options) -> dict:
+        return statement_case(case_id, None, change, server, **options)
+
+    on_server = functools.partial(ok, server=FOR_SERVER)
+    removed = {"setup.action": "remove", "setup.control": False}
+    without = {**removed, "setup.deploy": REMOVED}
+    postgres = "postgresql@16-main.service"
+    return [
+        ok("setup-of-deploys", order=setup_order("deploy")),
+        ok("setup-of-deploys-in-staging", {"environment_kind": "staging"},
+           order=setup_order("deploy")),
+        ok("setup-of-deploys-by-rules", {"environment_kind": "development",
+           "setup.deploy.accepts_rules": True}, order=setup_order("deploy")),
+        ok("setup-of-another-service-than-before", {"service": "systemd:odoo-18.service"},
+           order=setup_order("deploy", unit="odoo-18.service")),
+        ok("setup-of-a-backup", order=setup_order("backup")),
+        ok("setup-of-a-restore-test", order=setup_order("restoretest")),
+        ok("setup-of-the-two-ticks", order=setup_order("service", logs=True)),
+        ok("taking-deploys-away", without, order=setup_order("deploy")),
+        ok("taking-a-backup-away", removed, order=setup_order("backup")),
+        ok("taking-both-ticks-away", removed, order=setup_order("service")),
+        on_server("setup-of-a-web-proxy", order=service_order("nginx.service")),
+        on_server("setup-of-postgresql", order=service_order(postgres)),
+        on_server("taking-postgresql-away", removed, order=service_order(postgres)),
+    ]  # fmt: skip
+
+
+def refused_setups() -> list[dict]:
+    """Correctly signed and well formed, but not for this server, or not for this job."""
+    no = statement_case
+    deploys, proxy = setup_order("deploy"), service_order("nginx.service")
+    person, development = {"authority": "person"}, {"environment_kind": "development"}
+    return [
+        no("a-setup-where-a-deploy-is-taken", "wrong_order", order=deploys),
+        no("a-deploy-where-a-setup-is-taken", "wrong_order", server=TAKES_SETUP),
+        no("a-job-that-does-not-say-what-it-takes", "wrong_order", server={"takes": ""}),
+        no("setup-for-another-agent", "wrong_server", {"agent_id": KEYS["agent-b"]["agent_id"]},
+           TAKES_SETUP, order=deploys),
+        no("setup-for-another-machine", "wrong_server", {"machine_id": "f" * 32}, TAKES_SETUP,
+           order=deploys),
+        no("setup-for-another-environment", "wrong_environment", {"environment": 42}, TAKES_SETUP,
+           order=deploys),
+        no("setup-expired", "expired", server=TAKES_SETUP, order=deploys,
+           now="2026-10-21T13:00:00Z"),
+        no("setup-with-the-same-number-again", "old_number", order=deploys,
+           server={**TAKES_SETUP, "last_number": NOW * 1000}),
+        no("setup-with-a-number-71-minutes-ahead", "number_ahead", {"number": NUMBER_71},
+           TAKES_SETUP, order=deploys, now=NOW_TEXT),
+        no("setup-by-a-person-without-code", "code_required", person, TAKES_SETUP, order=deploys,
+           well_formed=False),
+        no("setup-of-a-development-without-code", "code_required", {**person, **development},
+           TAKES_SETUP, order=deploys, well_formed=False),
+        no("setup-by-rule", "code_required", BY_RULE, {**TAKES_SETUP, "accepts_rules": True},
+           order=deploys, well_formed=False),
+        no("server-order-without-code", "code_required", person, FOR_SERVER, order=proxy,
+           well_formed=False),
+        no("server-order-for-an-environment", "wrong_environment", server=TAKES_SETUP,
+           order=proxy),
+        no("server-order-where-the-environment-was-forgotten", "wrong_environment", order=proxy,
+           server={**TAKES_SETUP, "environment": 0}),
+        no("order-of-an-environment-for-the-server", "wrong_environment", server=FOR_SERVER,
+           order=deploys),
     ]  # fmt: skip
 
 
@@ -1198,8 +1298,7 @@ def statements_against_the_server() -> list[dict]:
     rule, on_rule = BY_RULE, RULE_SERVER
     other_package = [{"file": "xlrd-2.0.1-py2.py3-none-any.whl", "sha256": digest_of("other")}]
     enterprise = {"deploy.enterprise": ENTERPRISE}
-    has_enterprise = {**on_rule, "accepts_enterprise": True, "current": {"enterprise": ENTERPRISE}}
-    newer = {"deploy.enterprise": {**ENTERPRISE, "commit": "f" * 40}}
+    has_enterprise = {"current": {"enterprise": ENTERPRISE}}
     first = {"deploy.release.replaces": None, "deploy.packages": []}
     return [
         no("another-agent", "wrong_server", {"agent_id": KEYS["agent-b"]["agent_id"]}),
@@ -1240,22 +1339,17 @@ def statements_against_the_server() -> list[dict]:
         no("replaces-another-release", "wrong_release", {"deploy.release.replaces": "cccc-0003"}),
         no("replaces-nothing-but-one-runs", "wrong_release", {"deploy.release.replaces": None}),
         no("replaces-one-but-none-runs", "wrong_release", server={"current": None}),
-        no("enterprise-without-the-yes-of-the-server", "enterprise_refused", enterprise),
-        no("rule-repeats-the-enterprise-without-the-yes-of-the-server", "enterprise_refused",
-           {**rule, **enterprise}, {**on_rule, "current": {"enterprise": ENTERPRISE}}),
-        no("rule-with-enterprise-for-an-odoo-renewed-since", "wrong_odoo",
-           {**rule, "deploy.enterprise": OLDER_ODOO}, has_enterprise),
-        no("enterprise-for-an-odoo-renewed-since", "wrong_odoo", {"deploy.enterprise": OLDER_ODOO},
-           {"accepts_enterprise": True}),
-        no("enterprise-and-no-odoo-could-be-read", "wrong_odoo", enterprise,
-           {"accepts_enterprise": True, "odoo_version": ""}),
-        no("rule-with-other-files-of-that-commit", "rule_refused",
-           {**rule, "deploy.enterprise": {**ENTERPRISE, "content_number": digest_of("other")}},
-           has_enterprise),
-        no("rule-brings-enterprise", "rule_refused", {**rule, **enterprise},
-           {**on_rule, "accepts_enterprise": True}),
-        no("rule-changes-enterprise", "rule_refused", {**rule, **newer}, has_enterprise),
-        no("rule-drops-enterprise", "rule_refused", rule, has_enterprise),
+        no("a-number-71-minutes-ahead", "number_ahead", {"number": NUMBER_71}, now=NOW_TEXT),
+        no("the-highest-number-there-is", "number_ahead", {"number": 2**53 - 1}),
+        no("any-enterprise", "enterprise_refused", enterprise, well_formed=False),
+        no("any-enterprise-of-a-rule", "enterprise_refused", {**rule, **enterprise}, on_rule,
+           well_formed=False),
+        no("the-enterprise-that-runs-already", "enterprise_refused", enterprise, has_enterprise,
+           well_formed=False),
+        no("the-enterprise-that-runs-already-by-rule", "enterprise_refused", {**rule, **enterprise},
+           {**on_rule, **has_enterprise}, well_formed=False),
+        no("rule-drops-enterprise", "rule_refused", rule, {**on_rule, **has_enterprise}),
+        *refused_setups(),
     ]  # fmt: skip
 
 
@@ -1302,6 +1396,7 @@ def malformed_statements() -> list[dict]:
         "number-with-a-point": good.replace('"environment":41', '"environment":41.0'),
         "not-an-object": "[]",
         "not-json": "deploy",
+        "number-of-64-bits": good.replace(str(NOW * 1000), str(2**63 - 1)),
     }
     folders = "deploy.addons_path"
     changes = {
@@ -1346,8 +1441,101 @@ def malformed_statements() -> list[dict]:
         "half-a-backup": {"deploy.backup": {"id": "before-0002"}},
         **{f"without-{path}": {path: REMOVED} for path in leaf_paths(STATEMENT)},
     }
-    return [statement_case(i, "bad_statement", text=text) for i, text in texts.items()] + [
-        statement_case(i, "bad_statement", change) for i, change in changes.items()
+    return (
+        [statement_case(i, "bad_statement", text=text) for i, text in texts.items()]
+        + [statement_case(i, "bad_statement", change) for i, change in changes.items()]
+        + malformed_setups()
+    )
+
+
+def malformed_setups() -> list[dict]:
+    deploys, backup = setup_order("deploy"), setup_order("backup")
+    tests, ticks = setup_order("restoretest"), setup_order("service")
+    proxy = service_order("nginx.service")
+
+    def unit(name: str) -> dict:
+        return {"service": f"systemd:{name}", "setup.unit": name}
+
+    many = {"control": False, "logs": False}
+    on_server = {
+        "deploys": {**deploys, "environment": 0},
+        "a-backup": {**backup, "environment": 0},
+        "a-restore-test": {**tests, "environment": 0},
+        "the-order-of-a-deploy": {**STATEMENT, "environment": 0},
+        "a-staging": {**proxy, "environment_kind": "staging"},
+        "a-development": {**proxy, "environment_kind": "development"},
+        "logs": changed(proxy, {"setup.logs": True}),
+        "a-container": {**proxy, "service": "docker:nginx"},
+        "a-negative-number": {**proxy, "environment": -1},
+    }
+    repo, path = "setup.deploy.repository", "setup.restoretest.code"
+    orders = {
+        **{f"environment-0-with-{name}": (order, {}) for name, order in on_server.items()},
+        "a-deploy-inside-a-setup": (deploys, {"deploy": STATEMENT["deploy"]}),
+        "a-setup-inside-a-deploy": (STATEMENT, {"setup": deploys["setup"]}),
+        "a-setup-called-deploy": (deploys, {"kind": "deploy"}),
+        "a-deploy-called-setup": (STATEMENT, {"kind": "setup"}),
+        "setup-of-two-parts": (deploys, {"setup.backup": SETUP_PARTS["backup"]}),
+        "setup-of-an-unknown-part": (ticks, {"setup.part": "copy"}),
+        "setup-that-names-another-part": (deploys, {"setup.part": "backup"}),
+        "setup-with-an-unknown-action": (ticks, {"setup.action": "renew"}),
+        "setup-of-another-unit-than-its-service": (deploys, {"setup.unit": "odoo-18.service"}),
+        "setup-of-a-container": (deploys, {"service": "docker:odoo-17.service"}),
+        "setup-of-nothing": (setup_order("service", **many), {}),
+        "taking-the-ticks-away-and-leaving-one": (ticks, {"setup.action": "remove"}),
+        "taking-deploys-away-with-a-repository": (deploys, {"setup.action": "remove"}),
+        "taking-an-unnamed-backup-away": (
+            backup, {"setup.action": "remove", "setup.backup": REMOVED}),
+        "setup-with-a-folder": (backup, {"setup.backup.folder": "/etc"}),
+        "setup-with-a-user": (deploys, {"setup.deploy.user": "root"}),
+        "setup-with-a-group": (tests, {"setup.restoretest.group": "docker"}),
+        "setup-with-a-command": (deploys, {"setup.command": "true"}),
+        "setup-that-saw-nothing": (deploys, {"setup.seen": ""}),
+        "setup-null-for-a-list": (deploys, {"setup.deploy.also": None}),
+        "setup-unit-with-a-line-break": (deploys, unit("odoo\n.service")),
+        "setup-unit-with-a-quote": (deploys, unit('odoo".service')),
+        "setup-unit-with-a-path": (deploys, unit("../odoo.service")),
+        "setup-unit-with-a-percent": (deploys, unit("odoo%h.service")),
+        "setup-unit-with-an-instance": (ticks, unit("odoo@1.service")),
+        "setup-postgresql-of-an-environment": (ticks, unit("postgresql@16-main.service")),
+        "setup-postgresql-with-deploys": (deploys, unit("postgresql@16-main.service")),
+        **{
+            f"server-order-for-{name}": (proxy, unit(f"{name}.service"))
+            for name in (
+                "ssh@1", "user@0", "getty@tty1", "postgresql@", "postgresql@16",
+                "postgresql@6-main", "postgresql@16-a-b", "postgresql@16-main@x",
+                "postgresql@16-..", "postgresql@16-a..b", "postgresql@%i",
+            )
+        },
+        "setup-repository-is-a-program": (deploys, {repo: "ext::sh -c x"}),
+        "setup-repository-is-a-file": (deploys, {repo: "file:///etc"}),
+        "setup-repository-is-an-option": (deploys, {repo: "--upload-pack=x"}),
+        "setup-repository-leaves-its-folder": (deploys, {repo: "git@git.example.com:a/x..y"}),
+        "setup-repository-with-a-password": (deploys, {repo: "https://a:b@git.example.com/a/b"}),
+        "setup-submodules-out-of-order": (deploys, {"setup.deploy.submodules": [
+            "https://git.example.com/b/b", "https://git.example.com/a/a"]}),
+        "setup-host-key-for-every-host": (
+            deploys, {"setup.deploy.host_keys": [HOST_KEY.replace("git.example.com", "*")]}),
+        "setup-also-its-own-service": (deploys, {"setup.deploy.also": ["odoo-17.service"]}),
+        "setup-also-a-service-twice": (deploys, {"setup.deploy.also": ["a.service"] * 2}),
+        "setup-database-is-an-option": (backup, {"setup.backup.database": "-d"}),
+        "setup-database-number-zero": (backup, {"setup.backup.database_number": 0}),
+        "setup-without-a-folder-of-code": (tests, {path: []}),
+        "setup-code-with-a-parent-folder": (tests, {path: ["/opt/../etc"]}),
+        "setup-code-that-is-not-a-full-path": (tests, {path: ["opt/odoo"]}),
+        "setup-code-that-is-the-whole-server": (tests, {path: ["/"]}),
+        "setup-code-with-a-colon": (tests, {path: ["/opt/a:b"]}),
+        "setup-code-out-of-order": (tests, {path: ["/srv/b", "/srv/a"]}),
+        **{
+            f"setup-of-{part}-without-{place}": (order, {place: REMOVED})
+            for part, order in (("deploys", deploys), ("a-backup", backup), ("a-test", tests))
+            for place in leaf_paths(order)
+            if place.startswith("setup")
+        },
+    }  # fmt: skip
+    return [
+        statement_case(i, "bad_statement", change, order=order)
+        for i, (order, change) in orders.items()
     ]
 
 

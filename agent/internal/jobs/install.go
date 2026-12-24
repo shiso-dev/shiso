@@ -30,12 +30,14 @@ import (
 )
 
 const (
-	usage = `usage: shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
+	usage = `usage: shiso-agent job allow server --approval-key KEY [--approval-key KEY] [--backup-folder PATH] [--postgres-user USER]
+       shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
        shiso-agent job allow deploy --name N --environment ID --kind production|staging|development --unit U.service
-             --approval-key KEY [--approval-key KEY] --repository ADDRESS [--submodule ADDRESS]...
+             --repository ADDRESS [--submodule ADDRESS]...
              [--host-key "HOST TYPE KEY"]... [--also OTHER.service]... [--accept-rules]
        shiso-agent job allow restoretest --name N --environment ID --unit U.service --code FOLDER [--code FOLDER]...
        shiso-agent job list
+       shiso-agent job remove server
        shiso-agent job remove backup|deploy|restoretest --name N`
 
 	agentUnit  = "shiso-agent.service"
@@ -57,6 +59,9 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	}
 	if len(args) == 1 && args[0] == "list" {
 		return list(out)
+	}
+	if len(args) > 1 && args[1] == "server" && (args[0] == "allow" || args[0] == "remove") {
+		return serverCommand(ctx, args[0], args[2:], in, out)
 	}
 	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" {
 		return errors.New(usage)
@@ -89,7 +94,7 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return err
 	}
 	if args[0] == "remove" {
-		return remove(ctx, u, in, out)
+		return here.removeBackup(ctx, u, in, out)
 	}
 	if err := allow(ctx, u, environment, conf.AgentUser, in, out); err != nil {
 		return errors.New(plain(err.Error()))
@@ -99,10 +104,17 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 
 // ready: root asks, the helper is there, and the job does not run now.
 func ready(ctx context.Context, unit string) (helper.Config, error) {
-	if os.Geteuid() != 0 {
-		return helper.Config{}, errors.New("run this as root")
+	conf, err := helperReady()
+	if err != nil {
+		return conf, err
 	}
-	syscall.Umask(0o022)
+	return conf, here.idle(ctx, unit)
+}
+
+func helperReady() (helper.Config, error) {
+	if err := asRoot(); err != nil {
+		return helper.Config{}, err
+	}
 	conf, err := helper.LoadConfig(helper.DefaultConfig)
 	if err != nil {
 		return conf, err
@@ -110,7 +122,7 @@ func ready(ctx context.Context, unit string) (helper.Config, error) {
 	if _, err := os.Stat(unitDir + "/" + helperUnit); err != nil {
 		return conf, errors.New("the root helper is not installed on this server, and SHISO starts jobs through it")
 	}
-	return conf, here.idle(ctx, unit)
+	return conf, nil
 }
 
 func (s server) idle(ctx context.Context, unit string) error {
@@ -397,10 +409,8 @@ func checkFolder(u backupUnit, uid, gid string) error {
 	if inside(u.Folder, store) || inside(store, u.Folder) {
 		return errors.New("--folder must be outside Odoo's filestore")
 	}
-	for _, own := range []string{"/opt/shiso", stateDir, requestDir, listDir, helper.ClosedDir} {
-		if inside(u.Folder, own) {
-			return fmt.Errorf("--folder must be outside %s, which is SHISO's own", own)
-		}
+	if err := outsideOurs("--folder", u.Folder); err != nil {
+		return err
 	}
 	for _, other := range here.installed() {
 		if deploy := strings.HasPrefix(other.unit, "shiso-job-deploy-"); !deploy && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
@@ -427,6 +437,15 @@ func checkFolder(u backupUnit, uid, gid string) error {
 	st := info.Sys().(*syscall.Stat_t)
 	if ours := strconv.Itoa(int(st.Uid)) == uid && strconv.Itoa(int(st.Gid)) == gid; len(entries) > 0 && !ours {
 		return fmt.Errorf("--folder %s is not empty and not a backup folder of this environment", u.Folder)
+	}
+	return nil
+}
+
+func outsideOurs(option, folder string) error {
+	for _, own := range []string{"/opt/shiso", stateDir, requestDir, listDir, helper.ClosedDir} {
+		if inside(folder, own) {
+			return fmt.Errorf("%s must be outside %s, which is SHISO's own", option, own)
+		}
 	}
 	return nil
 }
@@ -496,6 +515,7 @@ func allow(ctx context.Context, u backupUnit, environment, agent string, in io.R
 	if !environmentID.MatchString(environment) {
 		return fmt.Errorf("--environment %q is not the number of an environment in SHISO", environment)
 	}
+	before := here.see(filepath.Join(unitDir, u.unit()+".service"))
 	who, err := inspect(ctx, &u)
 	if err != nil {
 		return err
@@ -545,9 +565,11 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	if u.Role != u.User {
 		fmt.Fprint(out, u.loginHint())
 	}
-	if err := confirmed(in, out); err != nil {
+	lock, err := here.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
+	defer lock.Close()
 
 	if err := systemUser(ctx, transfer); err != nil {
 		return err
@@ -627,7 +649,8 @@ func (s server) startable(ctx context.Context, unit string, readable ...string) 
 }
 
 // listUnit puts the unit on the helper's two lists or takes it off, adds the patterns that it may read from now
-// on, and restarts the helper. When the helper does not come back, it gets its old lists again.
+// on, and restarts the helper. When the helper does not come back, it gets its old lists again. Its caller has the lock
+// of the server.
 func (s server) listUnit(ctx context.Context, unit string, allow bool, readable ...string) error {
 	conf := s.at(helper.DefaultConfig)
 	before, err := os.ReadFile(conf)
@@ -717,6 +740,14 @@ func (s server) installed() (jobs []installedJob) {
 }
 
 func list(out io.Writer) error {
+	switch y, err := here.readYes(); {
+	case err == nil:
+		fmt.Fprintf(out, "SHISO may work on this server since %s, with orders signed with %s\n", y.Since[:10], strings.Join(y.Keys, " or "))
+	case errors.Is(err, fs.ErrNotExist):
+		fmt.Fprintln(out, "no order of SHISO's counts on this server: nobody allowed it")
+	default:
+		fmt.Fprintf(out, "no order of SHISO's counts here: %s\n", plain(err.Error()))
+	}
 	for _, j := range here.installed() {
 		in := ""
 		if j.folder != "" {
@@ -727,12 +758,13 @@ func list(out io.Writer) error {
 	return nil
 }
 
-// remove takes the unit away and leaves the backups, and with them the group they belong to: the next
+// removeBackup takes the unit away and leaves the backups, and with them the group they belong to: the next
 // group on this server could otherwise get its number, and with it the backups.
-func remove(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) error {
+func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) error {
 	unit := u.unit() + ".service"
+	before := s.see(filepath.Join(unitDir, unit))
 	var found *installedJob
-	for _, j := range here.installed() {
+	for _, j := range s.installed() {
 		if j.unit == u.unit() {
 			found = &j
 		}
@@ -741,11 +773,21 @@ func remove(ctx context.Context, u backupUnit, in io.Reader, out io.Writer) erro
 		return fmt.Errorf("there is no %s", unit)
 	}
 	fmt.Fprintf(out, "%s: %s.\nIts unit goes and SHISO can no longer start it. The backups in %s stay, with their user and group.\n", unit, found.description, found.folder)
-	if err := confirmed(in, out); err != nil {
+	lock, err := s.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
-	if err := errors.Join(os.Remove(filepath.Join(unitDir, unit)), os.RemoveAll(RequestFolder(unit))); err != nil {
+	defer lock.Close()
+	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	return here.listUnit(ctx, unit, false)
+	return s.unlist(ctx, unit)
+}
+
+// unlist takes the unit off the helper's lists, unless removeServer did it for all of them.
+func (s server) unlist(ctx context.Context, unit string) error {
+	if s.taking {
+		return nil
+	}
+	return s.listUnit(ctx, unit, false)
 }

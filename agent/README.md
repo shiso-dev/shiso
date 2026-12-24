@@ -62,6 +62,10 @@ It works for an Odoo service of systemd with a user of its own, started with `-c
 
 `internal/jobs/secrets` hands a job what it needs to know, from the agent's memory to the job's, through a socket in the job's request folder (section 6.6 of the protocol). A task type that starts such a job asks SHISO with `RunContext.Secrets` and calls `secrets.Give` around the start of the unit; the job calls `secrets.Take`. The start must first make sure that no run is on. On the platform, the operation's action names the function that answers (`Action.secrets`). `scripts/acceptance/backup_unit.sh` tests both ends on a real systemd.
 
+## The yes for the server
+
+`shiso-agent job allow server` writes `/etc/shiso-agent/server.json`: the keys whose orders count, and the lowest number that an order may have. `yes.go` has the text that the administrator reads, the reading of the file (`readYes`: anything but exactly what the command writes is no yes) and `job remove server`, which takes away the yes first and then every job. Every command that asks goes through `agreed`: it takes `/run/shiso-jobs.lock` after the answer and writes nothing when the yes, or the command's own list or unit, changed since it began. A change of the text that gives away more needs a new `version`.
+
 ## Deploy jobs
 
 `shiso-agent job allow deploy` lets a server take the deploys of one environment; for the administrator: [docs/admin/allow-deploys.md](../docs/admin/allow-deploys.md). In `internal/jobs`:

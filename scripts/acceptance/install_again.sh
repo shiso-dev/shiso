@@ -697,7 +697,7 @@ expect "the next replacement clears it away, and has nothing to say about it" "$
 url=http://127.0.0.1:9000
 
 # The agent was removed by hand, and one thing that the administrator had allowed was left.
-for what in helper.toml probe-targets jobs shiso-job-backup-acme.service /var/lib/shiso-deploy; do
+for what in server.json helper.toml probe-targets jobs shiso-job-backup-acme.service /var/lib/shiso-deploy; do
   old 1.0.0
   systemctl stop shiso-agent.service shiso-agent-helper.service
   rm -rf "$state" "$conf" "$enrolled" /etc/shiso-agent/helper.toml
@@ -750,6 +750,7 @@ expect "a job is running: named" "$(has "shiso-job-backup-acme.service is runnin
 systemctl stop shiso-job-backup-acme.service
 mkdir -p /etc/shiso-agent/jobs /var/lib/shiso-deploy/41 /var/lib/shiso-closed
 echo '{}' >/etc/shiso-agent/jobs/deploy-acme-prod.json
+echo '# mine' >/etc/shiso-agent/server.json
 printf '[Service]\nExecStart=/bin/true\n' >/etc/systemd/system/shiso-job-deploy-acme-prod.service
 printf '[Service]\nBindPaths=/srv/backups/acme:/run/shiso-job/folder\nExecStart=/bin/true\n' >/etc/systemd/system/shiso-job-backup-acme.service
 echo 'mine:5' >/etc/shiso-agent/probe-targets
@@ -766,7 +767,7 @@ expect "to another platform: nothing of the old one allows anything" \
   "agent.toml
 enrolled.json
 helper.toml  0"
-for what in shiso-job-deploy-acme-prod.service shiso-job-backup-acme.service helper.toml probe-targets jobs /var/lib/shiso-deploy; do
+for what in server.json shiso-job-deploy-acme-prod.service shiso-job-backup-acme.service helper.toml probe-targets jobs /var/lib/shiso-deploy; do
   expect "to another platform: $what is named and kept" \
     "$(grep -c "set aside: .*$what$" <<<"$out") $(ls -d "$state-old/etc/$what" "$state-old/${what##*/}" 2>/dev/null | wc -l)" "1 1"
 done

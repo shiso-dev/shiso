@@ -102,6 +102,6 @@ func main() {
 func flagSet(name string) *flag.FlagSet { return flag.NewFlagSet(name, flag.ExitOnError) }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: shiso-agent enroll [--url U] [--token-stdin] | run | rotate-key | apply-update [--health-timeout D] | job allow backup|deploy ... | job list | job remove backup|deploy --name N | job run backup|deploy ... | helper-status [--socket S] | journal-dump FILE | release-key | version  (enroll reads the token from $SHISO_ENROLL_TOKEN or stdin)  [--config /etc/shiso-agent/agent.toml]")
+	fmt.Fprintln(os.Stderr, "usage: shiso-agent enroll [--url U] [--token-stdin] | run | rotate-key | apply-update [--health-timeout D] | job allow server|backup|deploy ... | job list | job remove server | job remove backup|deploy --name N | job run backup|deploy ... | helper-status [--socket S] | journal-dump FILE | release-key | version  (enroll reads the token from $SHISO_ENROLL_TOKEN or stdin)  [--config /etc/shiso-agent/agent.toml]")
 	os.Exit(agentcmd.ExitUsage)
 }

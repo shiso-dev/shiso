@@ -1,6 +1,6 @@
 # Signed statements, version 1
 
-SHISO signs an order for one environment; a job on the server checks it there, **without asking SHISO**, and takes everything it does from the order. The agent only carries it: a taken-over agent can hold an order back, but cannot change it, use it twice or use it later.
+SHISO signs an order for one environment, or for a service of a whole server; a job on the server checks it there, **without asking SHISO**, and takes everything it does from the order. The agent only carries it: a taken-over agent can hold an order back, but cannot change it, use it twice or use it later.
 
 Nothing acts on an order yet. This version defines the format, the signer (`platform/server_config/services.py`) and the verifier (Go package `agent/internal/statement`).
 
@@ -15,7 +15,7 @@ Where this text and the vectors disagree, the vectors win.
 
 - **Text:** the canonical JSON of [agent-v1.md, section 5](agent-v1.md#5-canonical-json-for-args_sha256), at most 65536 bytes.
 - **Signed bytes:** `shiso-statement-v1`, a line feed, then the text. Ed25519; written as standard Base64, one spelling only.
-- **Key:** SHISO's own for this one use, made when the module is installed, the private half in the vault. The server holds the public key, or two while the key is changed, in a file only root can write.
+- **Key:** SHISO's own for this one use, made when the module is installed, the private half in the vault. The server holds the public key, or two while the key is changed, in `/etc/shiso-agent/server.json`, a file only root can write. The administrator makes it once for the whole server (`shiso-agent job allow server`). Without a valid file there is no key, and every order is refused.
 - The signature is checked before the text is read. The text must then be exactly what canonical JSON makes of the known fields: an unknown, missing or repeated field, a null, a fraction or another order of fields is refused.
 - No value holds a control character below U+0020, a quote or a backslash.
 
@@ -23,27 +23,43 @@ Where this text and the vectors disagree, the vectors win.
 
 | Field | Meaning |
 |---|---|
-| `version`, `kind` | 1; `deploy`. The kinds are compiled in on the server |
-| `number` | The time of signing in milliseconds, or one more than the last order of this environment if that is higher |
+| `version`, `kind` | 1; `deploy` or `setup`. The kinds are compiled in on the server |
+| `number` | The time of signing in milliseconds, or one more than the last order of this environment if that is higher. An order for the server counts by itself |
 | `agent_id`, `machine_id` | The server |
-| `environment`, `environment_kind`, `service` | SHISO's number of the environment; `production`, `staging` or `development`; `systemd:<unit>` or `docker:<container>` |
+| `environment`, `environment_kind`, `service` | SHISO's number of the environment, or 0 (see below); `production`, `staging` or `development`; `systemd:<unit>` or `docker:<container>` |
 | `authority`, `approved_by` | `rule`, `person` or `person_with_code` (a fresh second factor); a reference such as `user:12` |
 | `operation_id`, `plan_digest` | Kept with the result |
 | `expires_at` | 60 minutes after signing, UTC |
 
-The member named like the kind holds the rest. `deploy`:
+The member named like the kind holds the rest, and the other one is not there. `deploy`:
 
 | Field | Meaning |
 |---|---|
 | `direction` | `deploy`, `go_back` or `keep` |
 | `release` | `name` of its folder, `commit`, `content_number`, and `replaces`: the name of the release that runs now, null when there is none |
-| `enterprise` | Null, or `commit`, `content_number` and `odoo_version`: Odoo's version text as the check of this same deploy read it on the server |
+| `enterprise` | Null. SHISO signs nothing else, and the server refuses anything else |
 | `packages` | Ready-built Python packages: `file` and `sha256` |
 | `modules`, `databases` | The only source of what is updated, and where. `all` is not a module |
 | `addons_path` | Null, or `before`, `after` and `file_sha256`: the folders in the settings file, and the mark of the whole file that the check of the server gave (`odoo_conf_fingerprint`, [agent-v1.md](agent-v1.md) E.9). The server compares both with the file as it is |
 | `backup` | Null, or `id` and `manifest_sha256` |
 
 `packages`, `modules` and `databases` are in ascending order, none twice.
+
+`setup` lets the server work for one part of an environment, or takes that away. It is always signed with `person_with_code`, for staging and development too. **Nothing acts on it yet.**
+
+| Field | Meaning |
+|---|---|
+| `action`, `part` | `allow` or `remove`; `deploy`, `backup`, `restoretest`, or `service`, which is the two ticks alone |
+| `control`, `logs` | The two ticks as they are afterwards: SHISO may start and stop the service, and read its log. For `service`, `allow` has at least one of them, `remove` none |
+| `unit` | The service of the order, without `systemd:` |
+| `seen` | SHA-256 of the text that the server gave and that the person read |
+| `deploy` | With `allow` of this part only: `also`, `repository`, `submodules`, `host_keys`, `accepts_rules` |
+| `backup` | With this part only, also to take it away: `database`, and `database_number`, SHISO's own |
+| `restoretest` | With `allow` of this part only: `code`, the folders that a person named |
+
+`also`, `submodules`, `host_keys` and `code` are in ascending order, none twice. No field names a folder to write to, a user, a group or a command.
+
+**Environment 0** is the server itself: its web proxy or its PostgreSQL, which serve many environments. It is valid only for `setup` with the part `service`, `production` and without `logs`. Only there the service may be `postgresql@<version>-<cluster>.service`; no other name with an `@` is valid anywhere.
 
 ## 3. What the server checks
 
@@ -54,20 +70,22 @@ From the top; the rows for `rule` stand where their check comes. The facts come 
 | there is no valid key | `no_key` |
 | no key of the server signed exactly this text | `bad_signature` |
 | it is larger than 65536 bytes (checked before the signature), or not one complete order | `bad_statement` |
+| the job that asks does not take an order of this kind | `wrong_order` |
 | the agent or the machine is another one | `wrong_server` |
-| the environment or its service is another one | `wrong_environment` |
-| the kind of the environment differs, in either direction | `wrong_kind` |
+| the environment is another one, or (not for `setup`, which sets it) its service | `wrong_environment` |
+| the kind of the environment differs, in either direction (not for `setup`, which sets it) | `wrong_kind` |
 | it has expired, or ends more than 70 minutes ahead | `expired`, `too_far_ahead` |
-| the number is not higher than the last one accepted for this environment, of any kind | `old_number` |
-| production, or a service whose system user or database login reaches another environment, without `person_with_code` | `code_required` |
+| the number is more than 70 minutes ahead of the server's clock | `number_ahead` |
+| the number is not higher than the last one accepted for this environment, of any kind, or than the lowest one that the server takes | `old_number` |
+| a `setup`, production, or a service whose system user or database login reaches another environment, without `person_with_code` | `code_required` |
 | `rule`, and the server does not accept rules | `rule_refused` |
+| `enterprise` is not null | `enterprise_refused` |
 | `databases` names one that is not on the server's own list | `wrong_database` |
 | another release runs than `replaces` | `wrong_release` |
 | `rule`, and no release runs, the direction is not `deploy`, `addons_path` changes, or the packages or the Enterprise differ from the release that runs | `rule_refused` |
-| `enterprise`, and the server's admin did not allow it | `enterprise_refused` |
-| `enterprise`, and Odoo's version text on the server is another one now | `wrong_odoo` |
 
-- For `rule`, the Enterprise is the same when commit and content number are; the version text of Odoo may differ, because an admin may have renewed Odoo. Null in place of an Enterprise is a change.
+- The lowest number is the server's time when its admin gave the yes, or when a key went. The limit of 70 minutes keeps a stolen key from using up every number: it can hold up an environment for 70 minutes, not for good.
+- For `rule`, null in place of the Enterprise that runs is a change.
 - A fact the server could not find out counts against the order. "No order yet" and "no release runs" are facts too: a record that cannot be read is an error, not one of these.
 - The time is looked at once, at the start.
 
@@ -85,6 +103,7 @@ The hashed bytes are `shiso-content-v1`, a line feed, then for each file, sorted
 
 ## 5. Limits
 
-- Whoever controls SHISO can sign, and can copy the key and sign until every server has another one (`manage.py replace_signing_key`, then every server: [after-a-takeover.md](../admin/after-a-takeover.md)). A server tells a real order from a false one when its agent is taken over, not when SHISO is.
+- Whoever controls SHISO can sign, and can copy the key and sign until every server has another one (`manage.py replace_signing_key`, then `shiso-agent job allow server` once on every server: [after-a-takeover.md](../admin/after-a-takeover.md)). A server tells a real order from a false one when its agent is taken over, not when SHISO is.
 - The server judges an order by its own clock. An order that was never used, and that somebody held back, counts again when that clock is set back into its 60 minutes, as long as no later order was accepted.
+- When SHISO's clock was more than 70 minutes ahead and was set right, its next orders are refused with `number_ahead` until the clock has caught up with the last number.
 - A virtual machine that is set back to a snapshot, or copied, forgets the last number. An order from before can then be used again until it expires, at most 60 minutes after it was signed.

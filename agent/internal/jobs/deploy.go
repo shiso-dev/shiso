@@ -59,7 +59,6 @@ func deployArguments(args []string, allow bool) (l List, container string, err e
 		f.StringVar(&container, "container", "", "")
 		f.StringVar(&l.Repository, "repository", "", "")
 		f.BoolVar(&l.AcceptsRules, "accept-rules", false, "")
-		f.Var((*several)(&l.Keys), "approval-key", "")
 		f.Var((*several)(&l.Submodules), "submodule", "")
 		f.Var((*several)(&l.HostKeys), "host-key", "")
 		f.Var((*several)(&l.Also), "also", "")
@@ -84,7 +83,7 @@ func deployArguments(args []string, allow bool) (l List, container string, err e
 		unit = "container.service" // the other checks are the same
 	}
 	l.Service = "systemd:" + unit
-	for _, list := range []*[]string{&l.Keys, &l.Also, &l.Submodules, &l.HostKeys} {
+	for _, list := range []*[]string{&l.Also, &l.Submodules, &l.HostKeys} {
 		slices.Sort(*list)
 		*list = slices.Compact(*list)
 	}
@@ -100,6 +99,10 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	}
 	if container != "" {
 		return s.judgeContainer(ctx, container, l.AcceptsRules)
+	}
+	before := s.see(listPath(l.Name))
+	if err := s.needsYes(); err != nil {
+		return err
 	}
 	old, err := s.beside(l)
 	if err != nil {
@@ -138,9 +141,11 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
 	}
-	if err := confirmed(in, out); err != nil {
+	whole, err := s.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
+	defer whole.Close()
 	lock, err := s.lock(l)
 	if err != nil {
 		return err
@@ -385,7 +390,6 @@ func (l List) lines() (all [][2]string) {
 	if l.PythonPath != "" {
 		add("PYTHONPATH", l.PythonPath)
 	}
-	add("approval key", l.Keys...)
 	add("without a person", rules)
 	add("code from", l.Repository)
 	add("submodule", l.Submodules...)
@@ -401,12 +405,12 @@ func (w work) print(out io.Writer, old *List, shared []string) {
 	line := func(sign string, l [2]string) { fmt.Fprintf(out, "%s%-16s %s\n", sign, l[0], l[1]) }
 	now := w.list.lines()
 	if old == nil {
-		fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders that one of these keys signed, and nothing else:\n\n")
+		fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders signed with the key of the yes for this server, and nothing else:\n\n")
 		for _, l := range now {
 			line("  ", l)
 		}
 		fmt.Fprintf(out, `
-Compare the approval key with the one that SHISO shows, and the keys of the Git hosts with those that the hosts publish.
+Compare the keys of the Git hosts with those that the hosts publish.
 This Odoo gets a drop-in, and is not restarted now:
 
 %s
@@ -479,6 +483,7 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if err != nil {
 		return err
 	}
+	before := s.see(listPath(l.Name))
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
@@ -504,9 +509,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 			fmt.Fprintf(out, "Of yours the drop-in holds, behind the packages of the release: %s\n", l.PythonPath)
 		}
 	}
-	if err := confirmed(in, out); err != nil {
+	whole, err := s.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
+	defer whole.Close()
 	lock, err := s.lock(l)
 	if err != nil {
 		return err
@@ -534,7 +541,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := s.listUnit(ctx, unit, false); err != nil {
+	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again

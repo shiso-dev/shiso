@@ -23,7 +23,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
-	"github.com/shiso-dev/shiso/agent/internal/release"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 const (
@@ -39,36 +39,29 @@ const (
 // List is what the server's administrator said yes to for one environment. Every field is always written, so
 // a reader can take a missing one for a fault.
 type List struct {
-	Version           int      `json:"version"`
-	Name              string   `json:"name"`
-	Environment       int64    `json:"environment"`
-	Kind              string   `json:"kind"`
-	Service           string   `json:"service"` // as an order names it: systemd:<unit> or docker:<container>
-	Also              []string `json:"also"`    // of the same environment, and not an Odoo
-	Conf              string   `json:"odoo_conf"`
-	Databases         []string `json:"databases"`
-	Socket            string   `json:"database_server"` // the folder of its socket, or the name of another server
-	Port              int      `json:"database_port"`
-	User              string   `json:"user"`
-	Role              string   `json:"role"`
-	Backups           string   `json:"backup_folder"` // of this service's backup job, "" without one
-	PythonPath        string   `json:"python_path"`   // what the administrator set for this Odoo, "" for nothing
-	Keys              []string `json:"approval_keys"`
-	AcceptsRules      bool     `json:"accepts_rules"`
-	AcceptsEnterprise bool     `json:"accepts_enterprise"`
-	Repository        string   `json:"repository"`
-	Submodules        []string `json:"submodules"`
-	HostKeys          []string `json:"host_keys"`
+	Version      int      `json:"version"`
+	Name         string   `json:"name"`
+	Environment  int64    `json:"environment"`
+	Kind         string   `json:"kind"`
+	Service      string   `json:"service"` // as an order names it: systemd:<unit> or docker:<container>
+	Also         []string `json:"also"`    // of the same environment, and not an Odoo
+	Conf         string   `json:"odoo_conf"`
+	Databases    []string `json:"databases"`
+	Socket       string   `json:"database_server"` // the folder of its socket, or the name of another server
+	Port         int      `json:"database_port"`
+	User         string   `json:"user"`
+	Role         string   `json:"role"`
+	Backups      string   `json:"backup_folder"` // of this service's backup job, "" without one
+	PythonPath   string   `json:"python_path"`   // what the administrator set for this Odoo, "" for nothing
+	AcceptsRules bool     `json:"accepts_rules"`
+	Repository   string   `json:"repository"`
+	Submodules   []string `json:"submodules"`
+	HostKeys     []string `json:"host_keys"`
 }
 
 var (
 	environmentKinds = []string{"production", "staging", "development"}
-	hostName         = `[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?`
-	repositoryPath   = `[A-Za-z0-9_~][A-Za-z0-9._~-]*(/[A-Za-z0-9_~][A-Za-z0-9._~-]*)*`
-	// The three ways to write an address. None starts with a hyphen, holds a password or names a program or a file.
-	repository  = regexp.MustCompile(`^([a-z_][a-z0-9_-]{0,31}@` + hostName + `:/?|ssh://([a-z_][a-z0-9_-]{0,31}@)?` + hostName + `(:[0-9]{1,5})?/|https://` + hostName + `(:[0-9]{1,5})?/)` + repositoryPath + `$`)
-	hostKeyLine = regexp.MustCompile(`^(` + hostName + `|\[` + hostName + `\]:[0-9]{1,5}) ([a-z0-9@.-]{1,64}) ([A-Za-z0-9+/]{16,1000}={0,2})$`)
-	serverName  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.:-]{0,251}[A-Za-z0-9])?$`)
+	serverName       = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.:-]{0,251}[A-Za-z0-9])?$`)
 )
 
 func (l List) unitName() string { return "shiso-job-deploy-" + l.Name }
@@ -92,18 +85,11 @@ func (l List) checkArguments() error {
 		return bad("--kind", l.Kind, "one of "+strings.Join(environmentKinds, ", "))
 	case !ownService(l.systemd()):
 		return bad("--unit", l.systemd(), "not a service that SHISO can change")
-	case len(l.Keys) < 1 || len(l.Keys) > 2:
-		return errors.New("--approval-key: one key, or two while SHISO changes from one to the other")
-	case !repository.MatchString(l.Repository) || strings.Contains(l.Repository, ".."):
+	case !statement.ValidRepository(l.Repository):
 		return bad("--repository", l.Repository, "must look like git@host:folder/name.git, ssh://git@host/folder/name.git or https://host/folder/name.git")
 	}
-	for _, k := range l.Keys {
-		if key, err := release.ParseKey(k); err != nil || base64.StdEncoding.EncodeToString(key) != k {
-			return bad("--approval-key", k, "not a key of SHISO's")
-		}
-	}
 	for _, m := range l.Submodules {
-		if !repository.MatchString(m) || strings.Contains(m, "..") {
+		if !statement.ValidRepository(m) {
 			return bad("--submodule", m, "must have the form of --repository")
 		}
 	}
@@ -127,8 +113,7 @@ func ownService(unit string) bool {
 
 // hostKeyOf splits a line of --host-key and gives the fingerprint as ssh shows it.
 func hostKeyOf(line string) (host, fingerprint string, err error) {
-	m := hostKeyLine.FindStringSubmatch(line)
-	if m == nil {
+	if !statement.ValidHostKey(line) {
 		return "", "", errors.New("not a host key")
 	}
 	f := strings.Fields(line)
@@ -298,8 +283,9 @@ func (s server) lists() ([]List, error) {
 }
 
 // state is the text of the environment's state after this command: what the job writes there stays, but for the
-// number of the last order when a key is taken away. Whoever had that key can have used up every number, and the
-// clock is higher than that of any order signed so far. A number just above the clock is one of those: it stays.
+// number of the last order when the environment was not allowed here until now. An order from before a removal does not
+// count again: the clock is higher than the number of any order signed so far. A number just above the clock is one of
+// those: it stays.
 func (s server) state(l List, old *List) (string, error) {
 	facts, err := s.readState(l)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -309,12 +295,8 @@ func (s server) state(l List, old *List) (string, error) {
 		return "", err
 	}
 	last := facts.LastNumber
-	taken := old == nil
-	if old != nil {
-		taken = slices.ContainsFunc(old.Keys, func(k string) bool { return !slices.Contains(l.Keys, k) })
-	}
 	const hour = 60 * 60 * 1000
-	if now := s.now().UnixMilli(); taken && (last < now || last > now+hour) {
+	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+hour) {
 		facts.LastNumber = now
 	}
 	return facts.Text(), nil

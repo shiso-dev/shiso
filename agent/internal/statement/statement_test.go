@@ -16,19 +16,19 @@ import (
 )
 
 type vectorServer struct {
-	Keys              []string `json:"keys"`
-	AgentID           string   `json:"agent_id"`
-	MachineID         string   `json:"machine_id"`
-	Environment       int64    `json:"environment"`
-	EnvironmentKind   string   `json:"environment_kind"`
-	Service           string   `json:"service"`
-	Databases         []string `json:"databases"`
-	Separate          bool     `json:"separate"`
-	AcceptsRules      bool     `json:"accepts_rules"`
-	AcceptsEnterprise bool     `json:"accepts_enterprise"`
-	OdooVersion       string   `json:"odoo_version"`
-	LastNumber        int64    `json:"last_number"`
-	Current           *Current `json:"current"`
+	Keys            []string `json:"keys"`
+	Takes           string   `json:"takes"`
+	ForServer       bool     `json:"for_server"`
+	AgentID         string   `json:"agent_id"`
+	MachineID       string   `json:"machine_id"`
+	Environment     int64    `json:"environment"`
+	EnvironmentKind string   `json:"environment_kind"`
+	Service         string   `json:"service"`
+	Databases       []string `json:"databases"`
+	Separate        bool     `json:"separate"`
+	AcceptsRules    bool     `json:"accepts_rules"`
+	LastNumber      int64    `json:"last_number"`
+	Current         *Current `json:"current"`
 }
 
 type vectorCase struct {
@@ -89,10 +89,9 @@ func (f vectorFile) server(t *testing.T, changes json.RawMessage) Server {
 		keys = append(keys, f.Keys[name].Public)
 	}
 	return Server{
-		Keys: strings.Join(keys, ","), AgentID: s.AgentID, MachineID: s.MachineID,
+		Keys: strings.Join(keys, ","), Takes: s.Takes, ForServer: s.ForServer, AgentID: s.AgentID, MachineID: s.MachineID,
 		Environment: s.Environment, EnvironmentKind: s.EnvironmentKind, Service: s.Service,
-		Separate: s.Separate, AcceptsRules: s.AcceptsRules, AcceptsEnterprise: s.AcceptsEnterprise,
-		Databases: s.Databases, OdooVersion: s.OdooVersion, LastNumber: s.LastNumber, Current: s.Current,
+		Separate: s.Separate, AcceptsRules: s.AcceptsRules, Databases: s.Databases, LastNumber: s.LastNumber, Current: s.Current,
 	}
 }
 
@@ -147,7 +146,7 @@ func TestVectors(t *testing.T) {
 // SHISO to ask. The places are found by walking the document, so a new field is covered too.
 func TestNoValueOfAGenuineOrderCanBeChangedOnTheWay(t *testing.T) {
 	file := vectors(t)
-	for _, id := range []string{"production-with-code", "first-deploy", "enterprise-where-the-server-said-yes"} {
+	for _, id := range []string{"production-with-code", "first-deploy", "setup-of-deploys", "setup-of-postgresql"} {
 		genuine := file.find(t, id)
 		server := file.server(t, genuine.Server)
 		_, err := Verify([]byte(genuine.Text), genuine.Signature, server, genuine.Now)
@@ -160,7 +159,7 @@ func TestNoValueOfAGenuineOrderCanBeChangedOnTheWay(t *testing.T) {
 				expect(t, err, "bad_signature")
 			})
 		})
-		if places < 25 {
+		if places < 19 {
 			t.Fatalf("%s: only %d places were changed", id, places)
 		}
 	}
@@ -199,6 +198,8 @@ func forEachChange(t *testing.T, text string, f func(place, text string)) {
 			emit(place, set, v, "x"+v)
 		case int64:
 			emit(place, set, v, v+1)
+		case bool:
+			emit(place, set, v, !v)
 		case nil:
 			emit(place, set, v, map[string]any{"commit": "f"})
 		default:
@@ -236,6 +237,7 @@ func TestAForgottenFactRefuses(t *testing.T) {
 	expect(t, err, "")
 	for name, forget := range map[string]func(*Server){
 		"keys":         func(s *Server) { s.Keys = "" },
+		"takes":        func(s *Server) { s.Takes = "" },
 		"agent":        func(s *Server) { s.AgentID = "" },
 		"machine":      func(s *Server) { s.MachineID = "" },
 		"environment":  func(s *Server) { s.Environment = 0 },
@@ -257,6 +259,18 @@ func TestAForgottenFactRefuses(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 0 is an environment in one order only, and never the value of a fact that nobody filled in.
+func TestAForgottenEnvironmentIsNotTheServer(t *testing.T) {
+	file := vectors(t)
+	genuine := file.find(t, "setup-of-a-web-proxy")
+	server := file.server(t, genuine.Server)
+	_, err := Verify([]byte(genuine.Text), genuine.Signature, server, genuine.Now)
+	expect(t, err, "")
+	server.ForServer = false
+	_, err = Verify([]byte(genuine.Text), genuine.Signature, server, genuine.Now)
+	expect(t, err, "wrong_environment")
 }
 
 func TestAKeyThatIsNoKeyOpensNothing(t *testing.T) {

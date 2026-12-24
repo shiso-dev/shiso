@@ -1,4 +1,4 @@
-// Package statement checks the orders SHISO signs for one environment
+// Package statement checks the orders SHISO signs for one environment, or for a service of the whole server
 // (docs/protocol/statement-v1.md) on the server, without SHISO: who signed, for which server and
 // environment, how it was approved, until when, and that it is newer than the last one. What an
 // order names on the disk (releases, packages, odoo.conf, the backup) is for the job to compare.
@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,30 +26,37 @@ const (
 	// MaxBytes is the size of the largest text that is read or signed.
 	MaxBytes = 64 << 10
 
-	maxAhead   = 70 * time.Minute // SHISO signs for 60 minutes; the rest is for clocks that differ
+	maxAhead   = 70 * time.Minute // for the end and the number: SHISO signs for 60 minutes; the rest is for clocks that differ
 	timeFormat = "2006-01-02T15:04:05Z"
 
 	production = "production"
 	byRule     = "rule"
 	withCode   = "person_with_code"
+
+	// The kinds of orders, which a job names in Server.Takes.
+	KindDeploy = "deploy"
+	KindSetup  = "setup"
+
+	partDeploy, partBackup, partRestoreTest, partService = "deploy", "backup", "restoretest", "service"
 )
 
 var (
 	ErrNoKey            = &release.Refusal{Code: "no_key", Msg: "this server has no valid approval key"}
 	ErrBadSignature     = &release.Refusal{Code: "bad_signature", Msg: "the signature of the order does not verify"}
 	ErrBadStatement     = &release.Refusal{Code: "bad_statement", Msg: "the order is not valid"}
+	ErrWrongOrder       = &release.Refusal{Code: "wrong_order", Msg: "this job does not take an order of this kind"}
 	ErrWrongServer      = &release.Refusal{Code: "wrong_server", Msg: "the order is for another server or agent"}
 	ErrWrongEnvironment = &release.Refusal{Code: "wrong_environment", Msg: "the order is for another environment or service"}
 	ErrWrongDatabase    = &release.Refusal{Code: "wrong_database", Msg: "the order names a database that this server does not let SHISO change: run the command again"}
 	ErrWrongKind        = &release.Refusal{Code: "wrong_kind", Msg: "the kind of the environment has changed: run the command again"}
 	ErrExpired          = &release.Refusal{Code: "expired", Msg: "the order has expired: if it is new, compare the clocks"}
 	ErrTooFarAhead      = &release.Refusal{Code: "too_far_ahead", Msg: "the order ends too far in the future: compare the clocks"}
+	ErrNumberAhead      = &release.Refusal{Code: "number_ahead", Msg: "the number of the order is too far in the future: compare the clocks"}
 	ErrOldNumber        = &release.Refusal{Code: "old_number", Msg: "a newer order was already accepted here"}
 	ErrCodeRequired     = &release.Refusal{Code: "code_required", Msg: "this environment needs a person with the code"}
 	ErrRuleRefused      = &release.Refusal{Code: "rule_refused", Msg: "this change needs a person"}
 	ErrWrongRelease     = &release.Refusal{Code: "wrong_release", Msg: "another release runs than the one the order replaces"}
 	ErrEnterprise       = &release.Refusal{Code: "enterprise_refused", Msg: "this server does not take Odoo Enterprise from SHISO"}
-	ErrWrongOdoo        = &release.Refusal{Code: "wrong_odoo", Msg: "Odoo was changed since the plan: check again"}
 )
 
 // Server is what the server knows itself, read from files that only root can write. A field that
@@ -56,7 +64,10 @@ var (
 // Current nil, Current.Packages nil and Current.Enterprise nil all say "none". A record that cannot
 // be read, or lacks one of them, is an error of the caller.
 type Server struct {
-	Keys            string // the approval key, or two with a comma between (release.ParseKeys)
+	Keys  string // the approval key, or two with a comma between (release.ParseKeys)
+	Takes string // the one kind of order that the asking job acts on
+	// ForServer: the order is asked for a service of the whole server. Only then is Environment 0 a fact.
+	ForServer       bool
 	AgentID         string
 	MachineID       string
 	Environment     int64
@@ -64,12 +75,10 @@ type Server struct {
 	Service         string   // "systemd:<unit>" or "docker:<container>"
 	Databases       []string // those of this environment; an order names no other
 	// Separate: this service's system user and database login reach no other environment.
-	Separate          bool
-	AcceptsRules      bool
-	AcceptsEnterprise bool
-	OdooVersion       string // Odoo's version text, read now where this Odoo runs
-	// LastNumber is the number of the last order accepted for this environment, of any kind; 0:
-	// none yet.
+	Separate     bool
+	AcceptsRules bool
+	// LastNumber is the number of the last order accepted for this environment, of any kind, or the lowest that
+	// the server takes when that is higher; 0: none yet.
 	LastNumber int64
 	Current    *Current // the release that runs now; nil: none
 }
@@ -99,6 +108,40 @@ type Statement struct {
 	// One member for each kind, named like it. Another kind adds its member here, its checks to
 	// `kinds` and its form to docs/protocol/schemas/statement.json.
 	Deploy *Deploy `json:"deploy,omitempty"`
+	Setup  *Setup  `json:"setup,omitempty"`
+}
+
+// Setup lets this server work for one part of an environment, or takes that away. It names no folder to write to, no
+// user, no group and no command: root finds or makes those itself.
+type Setup struct {
+	Action string `json:"action"`
+	Part   string `json:"part"`
+	// Control and Logs are the two ticks as they are afterwards: SHISO may start and stop the service, and read its log.
+	Control bool   `json:"control"`
+	Logs    bool   `json:"logs"`
+	Unit    string `json:"unit"`
+	Seen    string `json:"seen"` // the SHA-256 of the text of root's that the person read
+	// The member of its part, and no other. The part service has none.
+	Deploy      *SetupDeploy      `json:"deploy,omitempty"`
+	Backup      *SetupBackup      `json:"backup,omitempty"`
+	RestoreTest *SetupRestoreTest `json:"restoretest,omitempty"`
+}
+
+type SetupDeploy struct {
+	Also         []string `json:"also"`
+	Repository   string   `json:"repository"`
+	Submodules   []string `json:"submodules"`
+	HostKeys     []string `json:"host_keys"`
+	AcceptsRules bool     `json:"accepts_rules"`
+}
+
+type SetupBackup struct {
+	Database       string `json:"database"`
+	DatabaseNumber int64  `json:"database_number"` // SHISO's own
+}
+
+type SetupRestoreTest struct {
+	Code []string `json:"code"` // folders that a person named; they are only read
 }
 
 type Deploy struct {
@@ -147,7 +190,8 @@ var kinds = map[string]struct {
 	form  func(Statement) error
 	facts func(Statement, Server) error
 }{
-	"deploy": {deployForm, deployFacts},
+	KindDeploy: {deployForm, deployFacts},
+	KindSetup:  {setupForm, func(Statement, Server) error { return nil }}, // what it changes is compared with the text that was read
 }
 
 // Verify accepts raw only when one of the server's keys signed exactly these bytes, they are one
@@ -234,7 +278,28 @@ var (
 	moduleRe     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,99}$`)
 	databaseRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
 	backupRe     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$`)
+	unitRe       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.service$`)
+	// PostgreSQL on Debian and Ubuntu: the one service with an @, and only in an order for the server.
+	postgresRe = regexp.MustCompile(`^postgresql@[0-9]{2}-[A-Za-z0-9_](\.?[A-Za-z0-9_]){0,62}\.service$`)
+
+	hostName       = `[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?`
+	repositoryPath = `[A-Za-z0-9_~][A-Za-z0-9._~-]*(/[A-Za-z0-9_~][A-Za-z0-9._~-]*)*`
+	// The three ways to write an address. None starts with a hyphen, holds a password or names a program or a file.
+	repositoryRe = regexp.MustCompile(`^([a-z_][a-z0-9_-]{0,31}@` + hostName + `:/?|ssh://([a-z_][a-z0-9_-]{0,31}@)?` + hostName + `(:[0-9]{1,5})?/|https://` + hostName + `(:[0-9]{1,5})?/)` + repositoryPath + `$`)
+	hostKeyRe    = regexp.MustCompile(`^(` + hostName + `|\[` + hostName + `\]:[0-9]{1,5}) ([a-z0-9@.-]{1,64}) ([A-Za-z0-9+/]{16,1000}={0,2})$`)
+	folderRe     = regexp.MustCompile(`^(/[A-Za-z0-9_.+@=][A-Za-z0-9_.+@=-]*)+$`)
 )
+
+// ValidRepository: an address that Git can take code from.
+func ValidRepository(address string) bool {
+	return repositoryRe.MatchString(address) && !strings.Contains(address, "..")
+}
+
+// ValidHostKey: one line HOST TYPE KEY, as in a known_hosts file. What the key itself says is not looked at.
+func ValidHostKey(line string) bool { return hostKeyRe.MatchString(line) }
+
+// ValidFolder: nothing that systemd or a command line could read as more than the full name of one folder.
+func ValidFolder(name string) bool { return folderRe.MatchString(name) && path.Clean(name) == name }
 
 type check struct {
 	place string
@@ -260,9 +325,9 @@ func commonForm(s Statement) error {
 		{"number", s.Number >= 1},
 		{"agent_id", uuidRe.MatchString(s.AgentID)},
 		{"machine_id", machineRe.MatchString(s.MachineID)},
-		{"environment", s.Environment >= 1},
+		{"environment", s.Environment >= 1 || forServer(s)},
 		{"environment_kind", slices.Contains([]string{production, "staging", "development"}, s.EnvironmentKind)},
-		{"service", serviceRe.MatchString(s.Service)},
+		{"service", serviceRe.MatchString(s.Service) || s.Environment == 0 && postgresRe.MatchString(strings.TrimPrefix(s.Service, "systemd:"))},
 		{"authority", slices.Contains([]string{byRule, "person", withCode}, s.Authority)},
 		{"approved_by", approvedByRe.MatchString(s.ApprovedBy)},
 		{"operation_id", uuidRe.MatchString(s.OperationID)},
@@ -271,8 +336,40 @@ func commonForm(s Statement) error {
 	})
 }
 
+// forServer: the one order that belongs to no environment. It starts and stops a service that serves the whole server.
+func forServer(s Statement) bool {
+	return s.Environment == 0 && s.Setup != nil && s.Setup.Part == partService && !s.Setup.Logs && s.EnvironmentKind == production
+}
+
+func setupForm(s Statement) error {
+	if s.Setup == nil || s.Deploy != nil {
+		return refuse("setup")
+	}
+	o := *s.Setup
+	allow := o.Action == "allow"
+	return first([]check{
+		{"setup.action", allow || o.Action == "remove"},
+		{"setup.part", slices.Contains([]string{partDeploy, partBackup, partRestoreTest, partService}, o.Part)},
+		// To set up neither of the two ticks is to take both away, and that has one spelling.
+		{"setup.control", o.Part != partService || allow == (o.Control || o.Logs)},
+		{"setup.unit", s.Service == "systemd:"+o.Unit},
+		{"setup.seen", sha256Re.MatchString(o.Seen)},
+		{"setup.deploy", (o.Deploy != nil) == (o.Part == partDeploy && allow) && (o.Deploy == nil || o.Deploy.valid(o.Unit))},
+		// Also to take one away: an environment has a backup for each database.
+		{"setup.backup", (o.Backup != nil) == (o.Part == partBackup) &&
+			(o.Backup == nil || databaseRe.MatchString(o.Backup.Database) && o.Backup.DatabaseNumber >= 1)},
+		{"setup.restoretest", (o.RestoreTest != nil) == (o.Part == partRestoreTest && allow) &&
+			(o.RestoreTest == nil || len(o.RestoreTest.Code) > 0 && ascending(o.RestoreTest.Code, ValidFolder))},
+	})
+}
+
+func (d SetupDeploy) valid(unit string) bool {
+	return d.Also != nil && names(d.Also, unitRe) && !slices.Contains(d.Also, unit) && ValidRepository(d.Repository) &&
+		d.Submodules != nil && ascending(d.Submodules, ValidRepository) && d.HostKeys != nil && ascending(d.HostKeys, ValidHostKey)
+}
+
 func deployForm(s Statement) error {
-	if s.Deploy == nil {
+	if s.Deploy == nil || s.Setup != nil {
 		return refuse("deploy")
 	}
 	d := *s.Deploy
@@ -325,9 +422,11 @@ func folders(list []string) bool {
 }
 
 // names says whether each is a name, in ascending order, none twice: one list has one spelling.
-func names(list []string, re *regexp.Regexp) bool {
+func names(list []string, re *regexp.Regexp) bool { return ascending(list, re.MatchString) }
+
+func ascending(list []string, valid func(string) bool) bool {
 	for i, name := range list {
-		if !re.MatchString(name) || (i > 0 && list[i-1] >= name) {
+		if !valid(name) || (i > 0 && list[i-1] >= name) {
 			return false
 		}
 	}
@@ -339,20 +438,25 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 	if err != nil {
 		return refuse("expires_at")
 	}
+	setup := s.Kind == KindSetup // it says itself which kind and which service the environment has from now on
 	switch {
+	case s.Kind != server.Takes:
+		return ErrWrongOrder
 	case s.AgentID != server.AgentID || s.MachineID != server.MachineID:
 		return ErrWrongServer
-	case s.Environment != server.Environment || s.Service != server.Service:
+	case s.Environment != server.Environment || (s.Environment == 0) != server.ForServer || !setup && s.Service != server.Service:
 		return ErrWrongEnvironment
-	case s.EnvironmentKind != server.EnvironmentKind:
+	case !setup && s.EnvironmentKind != server.EnvironmentKind:
 		return ErrWrongKind
 	case !now.Before(end):
 		return ErrExpired
 	case end.Sub(now) > maxAhead:
 		return ErrTooFarAhead
+	case s.Number > now.Add(maxAhead).UnixMilli(): // or one stolen order could use up every number
+		return ErrNumberAhead
 	case s.Number <= server.LastNumber:
 		return ErrOldNumber
-	case s.Authority != withCode && (server.EnvironmentKind == production || !server.Separate):
+	case s.Authority != withCode && (setup || server.EnvironmentKind == production || !server.Separate):
 		return ErrCodeRequired
 	case s.Authority == byRule && !server.AcceptsRules:
 		return ErrRuleRefused
@@ -363,16 +467,14 @@ func commonFacts(s Statement, server Server, now time.Time) error {
 func deployFacts(s Statement, server Server) error {
 	d := s.Deploy
 	switch {
+	case d.Enterprise != nil: // nothing here checks yet where it comes from
+		return ErrEnterprise
 	case slices.ContainsFunc(d.Databases, func(name string) bool { return !slices.Contains(server.Databases, name) }):
 		return ErrWrongDatabase
 	case !replaces(d.Release.Replaces, server.Current):
 		return ErrWrongRelease
 	case s.Authority == byRule && !ruleMay(d, server.Current):
 		return ErrRuleRefused
-	case d.Enterprise != nil && !server.AcceptsEnterprise:
-		return ErrEnterprise
-	case d.Enterprise != nil && d.Enterprise.OdooVersion != server.OdooVersion:
-		return ErrWrongOdoo
 	}
 	return nil
 }

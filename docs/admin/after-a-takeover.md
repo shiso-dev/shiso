@@ -13,19 +13,17 @@ Whoever had the server also had every key in `.env`. With those he can read ever
 3. Encrypt everything again: `manage.py rotate_secret_keys`. Then take the old keys out of `.env` and check with `manage.py rotate_secret_keys --check`.
 4. Make a new key for signing orders: `manage.py replace_signing_key`. It prints the new public key and leaves two lines in the audit log, one for the key and one for the stored secret.
 5. Start SHISO so that only you reach it, for example behind a firewall rule for your own address, and look at the people: remove administrators, service accounts, API tokens, open invitations and grants that you do not know, give the other administrators new passwords, and set up two-step sign-in again for every person (the secrets of their phone apps were readable too). Read the audit log since the takeover. Revoke the agent of each server that you do not trust ([agent-install.md](../agent-install.md#revoke)). Then open SHISO for everybody.
-6. Give the new key to every server that takes signed orders from SHISO. On such a server, `sudo shiso-agent job list` names each deploy job. For each one, run the command of the first time again, with the new key in place of the old one and every other option as before:
+6. Give the new key to every server on which SHISO may work. One command for each server, whatever runs there:
 
    ```sh
-   sudo shiso-agent job allow deploy --name acme-prod --environment 41 --kind production \
-     --unit odoo-17.service --repository git@git.example.com:acme/odoo.git \
-     --approval-key '<the new public key of step 4>'
+   sudo shiso-agent job allow server --approval-key '<the new public key of step 4>'
    ```
 
-   If you no longer have that command, its values are in `/etc/shiso-agent/jobs/deploy-<name>.json`; repeat `--submodule`, `--host-key`, `--also` and `--accept-rules` too, if they were used. The command prints only what changes, and that must be the two lines `approval key`: the old one with `-`, the new one with `+`. Answer `yes` only then.
+   It prints the old key with `-` and the new one with `+`. Compare the new one with step 4, and answer `yes` only then. The folder of the backups and the user of PostgreSQL stay as they were. From then on nothing that the old key signed counts there, for no environment.
 
    > Warning: until you have done this, a server with the old key still accepts orders signed with it, and refuses those of SHISO.
 
-   A server on which nobody ever ran this command has no key, and nothing has to be done there.
+   `sudo shiso-agent job list` says in its first line which key a server has. One that says `nobody allowed it` has none, and nothing has to be done there. If you do not trust a server's yes at all, `sudo shiso-agent job remove server` takes it back.
 7. Change every other secret where it is used, then enter the new value in SHISO: the passwords of the mail servers, the signing secrets and headers of the alert channels, and what is under **Settings > Secrets**. Encrypting them again does not help, because the values themselves were readable.
 
 Somebody who can write to the database can put an old text of a secret back under its own name, and SHISO cannot tell. The text is worthless once no key opens it: after you have replaced a secret for this reason, put a new key first in `SHISO_VAULT_KEYS`, run `manage.py rotate_secret_keys` and take the old key out.

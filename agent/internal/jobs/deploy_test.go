@@ -50,6 +50,7 @@ type world struct {
 	containers string
 	calls      []string
 	broken     bool // the helper does not start
+	repairs    bool // the deploy job puts a change back that was cut off
 }
 
 func newWorld(t *testing.T) *world {
@@ -64,6 +65,7 @@ func newWorld(t *testing.T) *world {
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
 	w.rest = `{"create":false,"tables":0,"lines":""}`
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
+	w.write(yesPath, yesFor(signerA).text())
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
 	os.MkdirAll(root+"/run/postgresql", 0o755)
 	if err := unix.Mknod(root+"/run/postgresql/.s.PGSQL.5432", unix.S_IFSOCK|0o777, 0); err != nil {
@@ -197,6 +199,14 @@ func (w *world) systemctl(args []string) (string, error) {
 		if w.broken {
 			return "", fmt.Errorf("systemctl: failed")
 		}
+	case "start":
+		if unit := args[len(args)-1]; w.repairs && unit == filepath.Base(unit41) {
+			w.start()
+		}
+	case "stop":
+		if unit := w.units[args[len(args)-1]]; unit != nil {
+			unit["ActiveState"] = "inactive"
+		}
 	case "enable", "disable":
 		if _, err := os.Lstat(w.s.at("/etc/systemd/system/" + args[len(args)-1])); err != nil {
 			return "", err // systemd knows no such unit
@@ -226,7 +236,7 @@ func (w *world) tree() string {
 }
 
 func argsOf(change ...string) []string {
-	args := []string{"--name", "acme-prod", "--environment", "41", "--kind", "production", "--unit", odoo, "--approval-key", signerA,
+	args := []string{"--name", "acme-prod", "--environment", "41", "--kind", "production", "--unit", odoo,
 		"--repository", "git@git.example.com:acme/odoo.git", "--submodule", "git@git.example.com:OCA/server-tools.git", "--host-key", hostKey}
 	for i := 0; i+1 < len(change); i += 2 {
 		if at := slices.Index(args, change[i]); at >= 0 {
@@ -288,9 +298,7 @@ func TestDeployHostileArguments(t *testing.T) {
 		"systemd's own":        {"--unit", "systemd-logind.service", "--unit"},
 		"SHISO's helper":       {"--unit", "shiso-agent-helper.service", "--unit"},
 		"a job of SHISO's":     {"--unit", "shiso-job-backup-acme.service", "--unit"},
-		"key":                  {"--approval-key", "x", "--approval-key"},
-		"zero key":             {"--approval-key", strings.Repeat("A", 43) + "=", "--approval-key"},
-		"low-order key":        {"--approval-key", "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "--approval-key"},
+		"a key":                {"--approval-key", signerA, "usage"},
 		"local repository":     {"--repository", "/etc", "--repository"},
 		"file repository":      {"--repository", "file:///etc", "--repository"},
 		"command repository":   {"--repository", "ext::sh -c x", "--repository"},
@@ -310,7 +318,7 @@ func TestDeployHostileArguments(t *testing.T) {
 			t.Errorf("%s: %v was started before the refusal", name, w.calls)
 		}
 	}
-	for _, args := range [][]string{{}, append(argsOf(), "x"), append(argsOf(), "--url", "https://shiso"), append(argsOf(), "--approval-key", signerB, "--approval-key", strings.Repeat("eHh4", 10)+"eHg=")} {
+	for _, args := range [][]string{{}, append(argsOf(), "x"), append(argsOf(), "--url", "https://shiso")} {
 		w := newWorld(t)
 		w.refuses("arguments", "", args)
 	}
@@ -371,7 +379,7 @@ func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nothing was changed") || w.tree() != before {
 		t.Fatalf("no: %v", err)
 	}
-	for _, want := range []string{odoo, "production", "/etc/odoo/odoo.conf", "prod", signerA, "git@git.example.com:acme/odoo.git", "git@git.example.com:OCA/server-tools.git", "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU", ourPath} {
+	for _, want := range []string{odoo, "production", "/etc/odoo/odoo.conf", "prod", "git@git.example.com:acme/odoo.git", "git@git.example.com:OCA/server-tools.git", "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU", ourPath} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the first list does not say %s:\n%s", want, out)
 		}
@@ -486,7 +494,7 @@ func TestDeployShared(t *testing.T) {
 // other is another environment's list, as the command wrote it.
 func (w *world) other(name string, environment int64, unit, database string) {
 	b, _ := json.Marshal(List{Version: 1, Name: name, Environment: environment, Kind: "production", Service: "systemd:" + unit, Also: []string{}, Conf: "/etc/odoo/z.conf",
-		Databases: []string{database}, Socket: "/run/postgresql", Port: 5432, User: "other", Role: "other", Keys: []string{signerA}, Repository: "git@git.example.com:z/z.git", Submodules: []string{}, HostKeys: []string{}})
+		Databases: []string{database}, Socket: "/run/postgresql", Port: 5432, User: "other", Role: "other", Repository: "git@git.example.com:z/z.git", Submodules: []string{}, HostKeys: []string{}})
 	w.write("/etc/shiso-agent/jobs/deploy-"+name+".json", string(b)+"\n")
 }
 
@@ -689,7 +697,7 @@ func recordOf(name string) string {
 	return `{"version":1,"name":"` + name + `","commit":"` + strings.Repeat("a", 40) + `","content_number":"` + strings.Repeat("0", 64) + `","python_number":null,"packages":[],"enterprise":null}`
 }
 
-// The number of the last order outlives a run of the command, but not the key.
+// The number of the last order outlives a run of the command. The keys and the lowest number are the server's (yes_test.go).
 func TestDeployTheLastNumber(t *testing.T) {
 	const now = "1800000000000"
 	number := func(w *world) string {
@@ -700,19 +708,12 @@ func TestDeployTheLastNumber(t *testing.T) {
 	put := func(w *world, n string) {
 		os.WriteFile(w.s.at(state41), []byte(`{"change":null,"current":`+recordOf("r2")+`,"last_number":`+n+`,"version":1}`+"\n"), 0o600)
 	}
-	two := append(argsOf(), "--approval-key", signerB)
 	for name, c := range map[string]struct {
 		number string
 		then   []string
 		want   string
 	}{
-		"the same key":             {"5", argsOf(), "5"},
-		"a second key beside it":   {"5", two, "5"},
-		"another key":              {"5", argsOf("--approval-key", signerB), now},
-		"a number out of reach":    {"9007199254740991", argsOf("--approval-key", signerB), now},
-		"a little ahead stays":     {"1800000060000", argsOf("--approval-key", signerB), "1800000060000"},
-		"out of reach, same key":   {"9007199254740991", argsOf(), "9007199254740991"},
-		"no order yet, new key":    {"0", argsOf("--approval-key", signerB), now},
+		"the same command":         {"5", argsOf(), "5"},
 		"the name of the database": {"5", argsOf("--submodule", "git@git.example.com:a/b"), "5"},
 	} {
 		w := newWorld(t)
@@ -727,21 +728,18 @@ func TestDeployTheLastNumber(t *testing.T) {
 		}
 	}
 	w := newWorld(t)
-	w.mustAllow(two)
-	put(w, "5")
-	if w.mustAllow(argsOf("--approval-key", signerB)); number(w) != now {
-		t.Errorf("the old key taken away: %s", number(w))
-	}
-	put(w, "9007199254740991")
-	if _, err := w.remove("yes"); err != nil {
-		t.Fatal(err)
-	}
-	if w.mustAllow(argsOf()); number(w) != now {
-		t.Errorf("after a remove: %s", number(w))
+	for last, want := range map[string]string{"5": now, "0": now, "9007199254740991": now, "1800000060000": "1800000060000"} {
+		w.mustAllow(argsOf())
+		put(w, last)
+		if _, err := w.remove("yes"); err != nil {
+			t.Fatal(err)
+		}
+		if w.mustAllow(argsOf()); number(w) != want {
+			t.Errorf("%s, after a remove: %s, want %s", last, number(w), want)
+		}
 	}
 	for _, bad := range []string{"", "{}", "null", `{"last_number":null}`, `{"last_number":-1}`, `{"last_number":"5"}`, `{"last_number":5.5}`} {
 		os.WriteFile(w.s.at(state41), []byte(bad), 0o600)
-		w.refuses("state "+bad, "state.json", argsOf("--approval-key", signerB))
 		w.refuses("state "+bad, "state.json", argsOf())
 	}
 }
@@ -921,7 +919,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
-	if list(&out); out.String() != "shiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\n" {
+	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\n") {
 		t.Error(out.String())
 	}
 }

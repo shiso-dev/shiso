@@ -38,7 +38,7 @@ const (
 
 func deployArgs(more ...string) []string {
 	return append([]string{"job", "allow", "deploy", "--name", "acme", "--environment", "41", "--unit", "odoo-17.service",
-		"--approval-key", signerA, "--repository", "git@git.example.com:acme/odoo.git"}, more...)
+		"--repository", "git@git.example.com:acme/odoo.git"}, more...)
 }
 
 func rules() []string { return deployArgs("--kind", "staging", "--accept-rules") }
@@ -68,6 +68,12 @@ func overrideOdoo(t *testing.T, text string) {
 func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 	sh(t, "systemctl start odoo-17 postgresql")
 	if out, err := command("yes", allowArgs(nil)...); err != nil { // the backup of the same service: not "shared"
+		t.Fatal(err, out)
+	}
+	if out, err := command("yes", rules()...); err == nil || !strings.Contains(out, "job allow server") {
+		t.Fatalf("without the yes for the server: %v %s", err, out)
+	}
+	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
 		t.Fatal(err, out)
 	}
 	if out, err := command("no", rules()...); err == nil || !strings.Contains(out, "Type yes") || strings.Contains(out, "SHARED") {

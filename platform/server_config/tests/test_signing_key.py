@@ -117,6 +117,7 @@ def test_migrate_upgrades_an_installation_of_the_earlier_release():
     assert planned == [
         "vault.0002_name_inside_ciphertext",
         "server_config.0003_signing_key_name",
+        "server_config.0004_last_number_of_a_server",
     ]
     executor.migrate(now)
     assert services.public_key() == public
@@ -159,7 +160,7 @@ def test_the_command_puts_a_new_key_in_the_place_of_the_old_one():
     assert public != old
     assert stored_key().pk == row.pk
     assert public in printed and old not in printed
-    assert "job allow" in printed
+    assert f"sudo shiso-agent job allow server --approval-key {public}\n" in printed
     signed = services.sign(order())
     verify = Ed25519PublicKey.from_public_bytes(base64.b64decode(public)).verify
     verify(base64.b64decode(signed.signature), services.PREFIX + signed.text.encode())

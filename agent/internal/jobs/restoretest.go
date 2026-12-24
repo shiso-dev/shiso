@@ -64,7 +64,7 @@ func restoreCommand(ctx context.Context, verb string, args []string, in io.Reade
 		return err
 	}
 	if verb == "remove" {
-		err = removeRestoreTest(ctx, u, in, out)
+		err = here.removeRestoreTest(ctx, u, in, out)
 	} else {
 		err = allowRestoreTest(ctx, u, code, conf.AgentUser, in, out)
 	}
@@ -78,6 +78,7 @@ func allowRestoreTest(ctx context.Context, u restoreUnit, code []string, agent s
 	if !environmentID.MatchString(u.Environment) {
 		return fmt.Errorf("--environment %q is not the number of an environment in SHISO", u.Environment)
 	}
+	before := here.see(filepath.Join(unitDir, u.unit()+".service"))
 	old, err := u.beside()
 	if err != nil {
 		return err
@@ -118,9 +119,11 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Environment, u.Service, strings.Join(u.folders(), "\n               "), strings.Join(u.Closed, "\n               "), u.Files(),
 		u.User(), u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	if err := confirmed(in, out); err != nil {
+	lock, err := here.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
+	defer lock.Close()
 	if err := here.idle(ctx, u.unit()); err != nil { // the question may have waited for hours
 		return err
 	}
@@ -184,9 +187,9 @@ var (
 )
 
 // installedRestoreTest reads back what the command wrote into a unit.
-func installedRestoreTest(name string) (u restoreUnit, found bool) {
+func (s server) installedRestoreTest(name string) (u restoreUnit, found bool) {
 	u.Name = name
-	text, err := here.readOwn(unitDir + "/" + u.unit() + ".service")
+	text, err := s.readOwn(unitDir + "/" + u.unit() + ".service")
 	m := environmentLine.FindSubmatch(text)
 	if err != nil || m == nil {
 		return u, false
@@ -213,7 +216,7 @@ func (u restoreUnit) beside() (old restoreUnit, err error) {
 		if !ok {
 			continue
 		}
-		other, _ := installedRestoreTest(name)
+		other, _ := here.installedRestoreTest(name)
 		switch {
 		case name == u.Name && other.Environment != u.Environment:
 			return old, fmt.Errorf("--name %s belongs to environment %s here: take another name, or remove that one first", u.Name, other.Environment)
@@ -395,21 +398,24 @@ func (g ground) overlap(path, other string) (in, holds bool) {
 
 // removeRestoreTest takes everything back but the user, as the removal of a backup leaves its group: a file that was moved
 // out of a folder of code still names it, and the next user of this server could get its number.
-func removeRestoreTest(ctx context.Context, u restoreUnit, in io.Reader, out io.Writer) error {
+func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Reader, out io.Writer) error {
 	unit := u.unit() + ".service"
-	u, found := installedRestoreTest(u.Name)
+	before := s.see(filepath.Join(unitDir, unit))
+	u, found := s.installedRestoreTest(u.Name)
 	if !found {
 		return fmt.Errorf("there is no %s", unit)
 	}
 	fmt.Fprintf(out, "%s: SHISO can no longer test backups of environment %s here. These go: its unit, the folder %s, and the right to read\n  %s\nThe user %s stays, without a login: the next user of this server could get its number, and read a file that was moved out of these folders. No backup is deleted.\n",
 		unit, u.Environment, u.Folder(), strings.Join(u.folders(), "\n  "), u.User())
-	if err := confirmed(in, out); err != nil {
+	lock, err := s.agreed(before, in, out)
+	if err != nil {
 		return err
 	}
-	if err := here.listUnit(ctx, unit, false); err != nil {
+	defer lock.Close()
+	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
-	if err := here.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
+	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
 		return fmt.Errorf("%w, and run this command again. SHISO cannot start it any more", err)
 	}
 	if who, err := user.Lookup(u.User()); err == nil {
@@ -419,14 +425,14 @@ func removeRestoreTest(ctx context.Context, u restoreUnit, in io.Reader, out io.
 			}
 		}
 	}
-	if err := errors.Join(os.RemoveAll(u.Folder()), os.RemoveAll(RequestFolder(unit))); err != nil {
+	if err := errors.Join(os.RemoveAll(s.at(u.Folder())), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	os.Remove(restoreDir)                                           // fails while another environment has its folder there
-	if err := os.Remove(filepath.Join(unitDir, unit)); err != nil { // the last: until here the command can be run again
+	os.Remove(s.at(restoreDir))                                           // fails while another environment has its folder there
+	if err := os.Remove(s.at(filepath.Join(unitDir, unit))); err != nil { // the last: until here the command can be run again
 		return err
 	}
-	_, err := here.systemctl(ctx, "daemon-reload")
+	_, err = s.systemctl(ctx, "daemon-reload")
 	return err
 }
 

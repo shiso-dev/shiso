@@ -16,8 +16,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
-from django.db import connection, connections
+from django.db import IntegrityError, connection, connections, transaction
 
+from base.accounts.models import User
 from base.audit.models import AuditEvent
 from base.tenancy.models import Client, Environment, Project
 from base.tests.authority_helpers import api_as
@@ -26,6 +27,7 @@ from base.vault import services as vault
 from base.vault.models import Secret
 from fleet.agents import protocol
 from fleet.agents.content_number import content_number
+from fleet.agents.models import Host
 from server_config import services
 from server_config.models import LastNumber
 
@@ -37,8 +39,13 @@ VECTORS = json.loads(
     ).read_text("utf-8")
 )
 CASES = {case["id"]: case for case in VECTORS["cases"]}
+# SHISO signs with its own clock, so a number ahead of it comes from no order of its own.
 SIGNED_BY_SHISO = [
-    case for case in CASES.values() if case["error"] is None and "keys" not in case["server"]
+    case
+    for case in CASES.values()
+    if case["error"] is None
+    and "keys" not in case["server"]
+    and case["id"] != "a-number-exactly-70-minutes-ahead"
 ]
 SEED = bytes.fromhex(VECTORS["keys"]["shiso"]["test_only_seed_hex"])
 NOON = datetime.fromisoformat("2026-10-21T12:00:00Z").timestamp()
@@ -73,6 +80,19 @@ def order(case_id: str = "production-with-code", **changes: Any) -> dict[str, An
     return {**{k: v for k, v in whole.items() if k not in SET_BY_SIGN}, **changes}
 
 
+def make_server(name: str = "db-1", machine_id: str | None = None) -> Host:
+    machine_id = machine_id or order()["machine_id"]
+    admin = User.objects.filter(username="server-boss").first() or make_admin("server-boss")
+    return Host.objects.create(name=name, machine_id=machine_id, created_by=admin)
+
+
+def server_order(**changes: Any) -> dict[str, Any]:
+    """An order for a service of the whole server: `sign` is told which server, never a 0."""
+    given = order("setup-of-a-web-proxy", **changes)
+    del given["environment"]
+    return given
+
+
 def number_of(signed: services.Signed) -> int:
     return int(json.loads(signed.text)["number"])
 
@@ -100,7 +120,12 @@ def test_shiso_and_the_server_agree_on_what_a_statement_is(case):
 
 @pytest.mark.parametrize("case", SIGNED_BY_SHISO, ids=lambda case: case["id"])
 def test_sign_gives_the_text_and_signature_the_server_accepts(case, ready):
-    signed = services.sign(order(case["id"]))
+    if json.loads(case["text"])["environment"] == 0:
+        given = order(case["id"])
+        del given["environment"]
+        signed = services.sign(given, server=make_server())
+    else:
+        signed = services.sign(order(case["id"]))
     assert signed.text == case["text"]
     assert signed.signature == case["signature"]
 
@@ -161,7 +186,16 @@ def test_a_field_that_is_not_the_caller_s_is_refused(field, ready):
 
 @pytest.mark.parametrize(
     "case_id",
-    ["production-by-a-person-without-code", "rule-changes-the-add-ons-folders", "rule-goes-back"],
+    [
+        "production-by-a-person-without-code",
+        "rule-changes-the-add-ons-folders",
+        "rule-goes-back",
+        "any-enterprise",
+        "setup-of-a-development-without-code",
+        "setup-by-rule",
+        "a-deploy-inside-a-setup",
+        "setup-of-another-unit-than-its-service",
+    ],
 )
 def test_shiso_does_not_sign_what_every_server_refuses(case_id, ready):
     with pytest.raises(services.StatementRefused):
@@ -207,6 +241,35 @@ def test_environments_do_not_share_numbers(ready):
     make_environment(42)
     first = number_of(services.sign(order()))
     assert number_of(services.sign(order(environment=42))) == first
+
+
+def test_a_service_of_the_server_has_a_number_of_its_own(ready, clock):
+    one, other = make_server(), make_server("db-2", "f" * 32)
+    first = number_of(services.sign(server_order(), server=one))
+    again = number_of(services.sign(server_order(), server=one))
+    second = number_of(services.sign(server_order(machine_id="f" * 32), server=other))
+    assert (again, second) == (first + 1, first)
+    assert number_of(services.sign(order())) == first
+    assert LastNumber.objects.filter(server=one, environment=None, number=again).count() == 1
+
+
+def test_an_order_for_the_server_names_the_server(ready):
+    server, other = make_server(), make_server("db-2", "f" * 32)
+    with pytest.raises(services.StatementRefused):
+        services.sign(order("setup-of-a-web-proxy"))  # a 0 that could mean any server
+    with pytest.raises(services.StatementRefused):
+        services.sign(order("setup-of-a-web-proxy"), server=server)
+    with pytest.raises(services.StatementRefused):
+        services.sign(server_order(), server=other)
+    with pytest.raises(services.StatementRefused):
+        services.sign(order(), server=server)
+    assert not LastNumber.objects.exists()
+
+
+def test_a_last_number_belongs_to_one_environment_or_one_server(ready):
+    for owner in ({}, {"environment": ready, "server": make_server()}):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            LastNumber.objects.create(number=1, **owner)
 
 
 def test_an_order_lasts_sixty_minutes(ready, clock):

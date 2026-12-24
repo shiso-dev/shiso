@@ -1,33 +1,50 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:shiso:statement-v1",
-  "title": "Signed statement (one order for one environment, signed by SHISO, checked on the server)",
+  "title": "Signed statement (one order for one environment or for a service of the server, signed by SHISO, checked on the server)",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "version", "kind", "number", "agent_id", "machine_id", "environment", "environment_kind", "service",
-    "authority", "approved_by", "operation_id", "plan_digest", "expires_at", "deploy"
+    "authority", "approved_by", "operation_id", "plan_digest", "expires_at"
   ],
   "properties": {
     "version": {"type": "integer", "const": 1},
-    "kind": {"type": "string", "enum": ["deploy"]},
+    "kind": {"type": "string", "enum": ["deploy", "setup"]},
     "number": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
     "agent_id": {"$ref": "#/$defs/uuid"},
     "machine_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
-    "environment": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "environment": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
     "environment_kind": {"type": "string", "enum": ["production", "staging", "development"]},
     "service": {
       "type": "string",
-      "pattern": "^(systemd:[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.service|docker:[A-Za-z0-9][A-Za-z0-9_.-]{0,199})$"
+      "pattern": "^(systemd:([A-Za-z0-9][A-Za-z0-9._-]{0,199}|postgresql@[0-9]{2}-[A-Za-z0-9_](\\.?[A-Za-z0-9_]){0,62})\\.service|docker:[A-Za-z0-9][A-Za-z0-9_.-]{0,199})$"
     },
     "authority": {"type": "string", "enum": ["rule", "person", "person_with_code"]},
     "approved_by": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}:[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$"},
     "operation_id": {"$ref": "#/$defs/uuid"},
     "plan_digest": {"$ref": "#/$defs/sha256"},
     "expires_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"},
-    "deploy": {"$ref": "#/$defs/deploy"}
+    "deploy": {"$ref": "#/$defs/deploy"},
+    "setup": {"$ref": "#/$defs/setup"}
   },
   "allOf": [
+    {
+      "if": {"properties": {"kind": {"const": "setup"}}},
+      "then": {"required": ["setup"], "properties": {"deploy": false, "authority": {"const": "person_with_code"}}},
+      "else": {"required": ["deploy"], "properties": {"setup": false}}
+    },
+    {
+      "if": {"properties": {"environment": {"const": 0}}},
+      "then": {
+        "properties": {
+          "kind": {"const": "setup"},
+          "environment_kind": {"const": "production"},
+          "setup": {"properties": {"part": {"const": "service"}, "logs": {"const": false}}}
+        }
+      },
+      "else": {"properties": {"service": {"not": {"pattern": "@"}}}}
+    },
     {
       "if": {"properties": {"environment_kind": {"const": "production"}}},
       "then": {"properties": {"authority": {"const": "person_with_code"}}}
@@ -43,6 +60,93 @@
     "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
     "release_name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"},
     "folders": {"type": "array", "items": {"type": "string", "pattern": "^[^,]+$"}},
+    "database": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},
+    "repository": {
+      "type": "string",
+      "pattern": "^([a-z_][a-z0-9_-]{0,31}@[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?:/?|ssh://([a-z_][a-z0-9_-]{0,31}@)?[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?/|https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?/)[A-Za-z0-9_~][A-Za-z0-9._~-]*(/[A-Za-z0-9_~][A-Za-z0-9._~-]*)*$",
+      "not": {"pattern": "\\.\\."}
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "part", "control", "logs", "unit", "seen"],
+      "properties": {
+        "action": {"type": "string", "enum": ["allow", "remove"]},
+        "part": {"type": "string", "enum": ["deploy", "backup", "restoretest", "service"]},
+        "control": {"type": "boolean"},
+        "logs": {"type": "boolean"},
+        "unit": {"type": "string", "description": "The service of the order, without systemd:"},
+        "seen": {"$ref": "#/$defs/sha256"},
+        "deploy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["also", "repository", "submodules", "host_keys", "accepts_rules"],
+          "properties": {
+            "also": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.service$"}},
+            "repository": {"$ref": "#/$defs/repository"},
+            "submodules": {"type": "array", "items": {"$ref": "#/$defs/repository"}},
+            "host_keys": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?|\\[[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\\]:[0-9]{1,5}) [a-z0-9@.-]{1,64} [A-Za-z0-9+/]{16,1000}={0,2}$"
+              }
+            },
+            "accepts_rules": {"type": "boolean"}
+          }
+        },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["database", "database_number"],
+          "properties": {
+            "database": {"$ref": "#/$defs/database"},
+            "database_number": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+          }
+        },
+        "restoretest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^(/[A-Za-z0-9_.+@=][A-Za-z0-9_.+@=-]*)+$",
+                "not": {"pattern": "/\\.\\.?(/|$)"}
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"part": {"const": "deploy"}, "action": {"const": "allow"}}},
+          "then": {"required": ["deploy"]},
+          "else": {"properties": {"deploy": false}}
+        },
+        {
+          "if": {"properties": {"part": {"const": "backup"}}},
+          "then": {"required": ["backup"]},
+          "else": {"properties": {"backup": false}}
+        },
+        {
+          "if": {"properties": {"part": {"const": "restoretest"}, "action": {"const": "allow"}}},
+          "then": {"required": ["restoretest"]},
+          "else": {"properties": {"restoretest": false}}
+        },
+        {
+          "if": {"properties": {"part": {"const": "service"}, "action": {"const": "remove"}}},
+          "then": {"properties": {"control": {"const": false}, "logs": {"const": false}}}
+        },
+        {
+          "if": {"properties": {"part": {"const": "service"}, "action": {"const": "allow"}}},
+          "then": {"anyOf": [{"properties": {"control": {"const": true}}}, {"properties": {"logs": {"const": true}}}]}
+        }
+      ]
+    },
     "deploy": {
       "type": "object",
       "additionalProperties": false,
@@ -62,21 +166,7 @@
             "replaces": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/release_name"}]}
           }
         },
-        "enterprise": {
-          "anyOf": [
-            {"type": "null"},
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["commit", "content_number", "odoo_version"],
-              "properties": {
-                "commit": {"$ref": "#/$defs/commit"},
-                "content_number": {"$ref": "#/$defs/sha256"},
-                "odoo_version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.~+-]{0,63}$"}
-              }
-            }
-          ]
-        },
+        "enterprise": {"type": "null"},
         "packages": {
           "type": "array",
           "items": {
@@ -95,7 +185,7 @@
         },
         "databases": {
           "type": "array",
-          "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}
+          "items": {"$ref": "#/$defs/database"}
         },
         "addons_path": {
           "anyOf": [

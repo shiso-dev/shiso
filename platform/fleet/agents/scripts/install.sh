@@ -226,7 +226,7 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 # Is anything here that an administrator allowed on this server, as set_aside takes it away?
 allowed_before() {
-    for path in "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" /etc/systemd/system/shiso-job-*.service; do
+    for path in "$CONF_DIR/server.json" "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" /etc/systemd/system/shiso-job-*.service; do
         if [ -e "$path" ]; then return 0; fi
     done
     return 1
@@ -302,6 +302,11 @@ end_processes() {
 set_aside() {
     install -d -m 0700 -o root -g root "$OLD_DIR" "$OLD_DIR/etc"
     cp -a --backup=numbered "$CONF_DIR/." "$OLD_DIR/etc/"
+    # The yes for the whole server goes first: wherever this is cut off, no order of the old platform counts.
+    if [ -e "$CONF_DIR/server.json" ] || [ -L "$CONF_DIR/server.json" ]; then
+        rm -rf "${CONF_DIR:?}/server.json"
+        say "set aside: $CONF_DIR/server.json"
+    fi
     for unit in /etc/systemd/system/shiso-job-*.service; do
         [ -e "$unit" ] || continue
         cp -a --backup=numbered "$unit" "$OLD_DIR/etc/"
