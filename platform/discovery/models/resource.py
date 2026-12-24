@@ -1,6 +1,7 @@
 from django.db import models
 
 from base.tenancy.models import Environment
+from base.tracking import Trackable
 from discovery.database_server import MORE, Address, address_of, word_of
 from discovery.models.place_name import PlaceName
 from discovery.models.scan import Scan
@@ -31,7 +32,7 @@ LOST = MISSING | models.Q(status__unlisted=True)
 UNCONFIRMED = "unconfirmed"
 
 
-class Resource(models.Model):
+class Resource(Trackable, models.Model):
     class Kind(models.TextChoices):
         RUNTIME = "runtime", "Odoo service"
         POSTGRES_SERVER = "postgres_server", "PostgreSQL server"
@@ -73,7 +74,7 @@ class Resource(models.Model):
         },
         "capabilities": {
             "enabled": ("success", "check", "Enabled"),
-            "available": ("info", "clock", "Available"),
+            "available": ("neutral", "clock", "Not yet"),
             "degraded": ("warning", "warning", "Degraded"),
             "unsupported": ("neutral", "cross", "Unsupported"),
             "unknown": ("neutral", "unknown", "Unknown"),

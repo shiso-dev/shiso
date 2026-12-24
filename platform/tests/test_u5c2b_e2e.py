@@ -191,6 +191,7 @@ def test_server_workspace_groups_order_isolation_and_members(page, live_server, 
     pane(page).get_by_role("link", name="odoo-own").click()
     settled(page)
     expect(main).to_contain_text("Own Odoo service")
+    main.get_by_role("tab", name="Capabilities").click()
     expect(main.get_by_role("table", name="Capabilities")).to_be_visible()
     capture(page, "server-workspace-capabilities", width)
 

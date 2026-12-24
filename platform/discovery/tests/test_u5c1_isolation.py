@@ -212,7 +212,7 @@ def test_9_restart_and_deploy_say_why_they_wait_and_which_milestone_delivers_the
             caps["observe"]["milestone"] == "M03" and "separation" not in caps["observe"]["reason"]
         )
     caps = capabilities(Resource.objects.get(pk=shared.pk), now)
-    assert caps["logs"]["reason"] == "not enabled yet"  # unchanged
+    assert caps["logs"]["state"] == "enabled"  # a shared service has its log too
     assert "sleep" not in caps
     own_caps = capabilities(Resource.objects.get(pk=own.pk), now)
     assert own_caps["restart"]["milestone"] == "M06"

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Project page's Operations tab: the latest operations on it or on any of its
+       environments. -->
+  <record id="tenancy_project_view_form_inherit_fleet" model="ir.ui.view">
+    <field name="name">projects.form.operations</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page name="operations" string="Operations">
+          <field name="id" readonly="1" string="Operations" widget="related_records"
+                 route="/operations" target_filter="within_project"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

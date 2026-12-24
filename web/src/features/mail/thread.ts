@@ -86,16 +86,6 @@ export function linked(text: string): { text: string; href?: string }[] {
   return [...pieces, { text: text.slice(end) }].filter((piece) => piece.text);
 }
 
-const UNITS = ["bytes", "KB", "MB", "GB"];
-export function fileSize(bytes: number) {
-  const power = Math.min(
-    UNITS.length - 1,
-    Math.floor(Math.log2(Math.max(1, bytes)) / 10),
-  );
-  const size = bytes / 1024 ** power;
-  return `${power ? size.toFixed(1).replace(/\.0$/, "") : size} ${UNITS[power]}`;
-}
-
 /** The day of an entry, in the words of the person's own calendar. */
 export function dayOf(value: string) {
   const date = new Date(value);

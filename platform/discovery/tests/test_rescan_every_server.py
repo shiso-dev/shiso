@@ -8,6 +8,7 @@ import pytest
 
 from base.configuration import values
 from base.configuration.models import Setting
+from base.tracking import track
 from discovery import rescan
 from discovery.models import Scan
 from discovery.retention import rescans
@@ -33,6 +34,7 @@ def adopted_host(pk: int) -> None:
     found = resource(host, first=scan, last=scan)
     found.state = "adopted"
     found.save()
+    track(found, None)
 
 
 def scans(host_id: int, runs: list[int]) -> list[int]:

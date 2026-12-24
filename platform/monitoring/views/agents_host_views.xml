@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- The Server page's Health tab: the agent connection, the server's values, its clock and
-       small charts. -->
+  <!-- The Server page's Health tab: the agent connection with the log of the agent, the
+       server's values, its clock and charts. The log of a service is on the page of its
+       resource. -->
   <record id="agents_host_view_form_inherit_monitoring" model="ir.ui.view">
     <field name="name">hosts.form.health</field>
     <field name="model">agents.Host</field>
@@ -10,20 +11,6 @@
       <xpath expr="//page[@name='operations']" position="before">
         <page name="health_tab" string="Health">
           <field name="health" readonly="1" string="Health" widget="health_panel" block="1"/>
-        </page>
-      </xpath>
-    </field>
-  </record>
-  <!-- The Logs tab: a related tab shown to whoever holds view_logs over it. The viewer reads
-       through the relay; no log line is stored. -->
-  <record id="agents_host_view_form_inherit_logs" model="ir.ui.view">
-    <field name="name">hosts.form.logs</field>
-    <field name="model">agents.Host</field>
-    <field name="inherit_id" ref="fleet.agents_host_view_form"/>
-    <field name="arch" type="xml">
-      <xpath expr="//page[@name='operations']" position="before">
-        <page name="logs_tab" string="Logs" invisible="[('can_view_logs', '=', False)]">
-          <field name="logs" readonly="1" string="Logs" widget="logs_panel" block="1"/>
         </page>
       </xpath>
     </field>

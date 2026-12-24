@@ -201,10 +201,10 @@ def test_capabilities_only_observe_is_ever_enabled(c: Ctx):
                              "console", "migration"}  # fmt: skip
     c.adopt_f2()
     runtime, db = res("runtime", "odoo19.service"), res("database", "acme_main")
-    for r in (runtime, db):
+    for r, on in ((runtime, {"observe", "logs"}), (db, {"observe"})):
         caps = capabilities(r, now)
         assert caps["observe"]["state"] == "enabled" and caps["observe"]["milestone"] == "M03"
-        assert all(v["state"] != "enabled" for k, v in caps.items() if k != "observe")
+        assert all(v["state"] != "enabled" for k, v in caps.items() if k not in on)
         assert all(v["reason"] and v["milestone"] for v in caps.values())
     caps = capabilities(runtime, now)
     # F2 serves databases of two environments, so restart waits for a separation plan (V1P10)

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from base.tests.outbox_helpers import committed
+from discovery.models import Resource
 from monitoring.logs import transport
 from monitoring.tests.test_logs import serve
 from tests.test_u4a_e2e import authenticate
@@ -134,6 +135,7 @@ def hidden_characters_and_an_unfinished_search_are_said(page: Any) -> None:
 def test_logs_tab_shows_lines_at_once_and_lays_out_cleanly(page, live_server, ui_world):
     env = ui_world["envs"][0]
     agent = serve(env)
+    service = Resource.objects.get(host=agent.host, kind="runtime")
     old = transport.use(Fake())
     authenticate(page, live_server, ui_world["users"]["administrator"])
     try:
@@ -141,7 +143,7 @@ def test_logs_tab_shows_lines_at_once_and_lays_out_cleanly(page, live_server, ui
             page.set_viewport_size({"width": width, "height": 900})
             for name, route in (
                 ("env", f"/environments/{env.pk}"),
-                ("host", f"/hosts/{agent.host.pk}"),
+                ("service", f"/hosts/{agent.host.pk}?view=workspace&child={service.pk}"),
             ):
                 page.goto(f"{live_server.url}{route}")
                 settled(page)

@@ -19,10 +19,14 @@ from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
 from discovery.host_clients import with_client_summary
 from discovery.models import DriftProposal, Resource, Scan
+from discovery.models.relation import HAS_SERVED
 from discovery.read_serializers import ObservationSerializer
 from fleet.agents.models import Host
 from fleet.operations.models import Operation
 from fleet.permission_keys import DISCOVER_HOSTS
+from mail.extensions import with_chatter
+from mail.models import Message, TrackingValue
+from mail.thread import MailThread
 
 SUMMARY = {
     "type": "object",
@@ -72,7 +76,7 @@ SHARING_RESOURCES = {
             "name": {"type": "string"},
             "host": {"type": "integer"},
         },
-        "required": ["type", "id", "name", "host"],
+        "required": ["type", "id", "name"],  # `host`: for whoever may open servers
     },
 }
 
@@ -151,8 +155,9 @@ class EnvironmentDiscovery(Extends):
     def _sharing(cls, records: Sequence[Environment], request: Request, key: str) -> dict[Any, Any]:
         resources = observed.environment_resources([env.pk for env in records])
         visible = visibility.visible_resources(cls._inventory(request))
+        servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
         return {
-            env.pk: workspace.environment_sharing(resources[env.pk], visible)[key]
+            env.pk: workspace.environment_sharing(resources[env.pk], visible, servers)[key]
             for env in records
         }
 
@@ -283,3 +288,55 @@ class HostDiscovery(Extends):
             )
         )
         return {host.pk: host.pk in done for host in records}
+
+
+class ResourceThread(MailThread):
+    """People write about a service or a database. A scan saves every resource again and again: only
+    what a person decides or has to know is tracked."""
+
+    _inherit = "discovery.Resource"
+    tracked_fields = ("state", "environment")
+
+    def track_subtype(self, changed: set[str]) -> str:
+        return "discovery.resource.state" if "state" in changed else super().track_subtype(changed)
+
+    def chatter_open_to(self, ctx: AuthorityContext) -> bool:
+        """Several clients can meet in one service, and a database can go from one to another. Its
+        notes are for whoever reaches every environment it certainly serves and ever served, and
+        for administrators when that is not known or it belongs to the whole server."""
+        if ctx.is_administrator:
+            return True
+        whose = self.__dict__.get("_whose_notes")
+        if whose is None:  # the same for everybody who is asked about
+            whose = self.__dict__["_whose_notes"] = self._whose_notes_are()
+        return bool(whose) and whose <= ctx.environment_ids
+
+    def _whose_notes_are(self) -> set[int | None]:
+        resource = Resource.objects.filter(pk=self.pk).first()  # `self` may be only its key
+        if resource is None or resource.kind not in ("runtime", "database"):
+            return {None}
+        if resource.kind == "database":
+            now = {resource.environment_id}
+        else:
+            links = resource.relations_out.filter(kind__in=HAS_SERVED)  # earlier scans' too
+            now = resource.certain_environments()
+            now |= set(links.values_list("target__environment_id", flat=True))
+        # Its own history only: clearing another record's must not open this one.
+        moves = TrackingValue.objects.filter(
+            field="environment",
+            message__model="discovery.resource",
+            message__record_id=str(resource.pk),
+        ).values_list("old", "new")
+        return now | {pk for move in moves for pk in move if pk is not None}
+
+    def database_moved(self, old: int, new: int | None, actor: Any) -> None:
+        """A database of this service was another environment's until now. The service keeps that
+        in its own history: its notes from then stay closed to the next client."""
+        message = self._write("Changed: environment", None)
+        Message.objects.filter(pk=message.pk).update(author=actor)
+        self._value(message, self._meta.get_field("environment"), old, new).save()
+
+    @computed(schema={"type": "boolean"}, detail_only=True)
+    def has_chatter(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """Whether this person may open the resource's chatter; its form leaves it out if not."""
+        return with_chatter(records, request)

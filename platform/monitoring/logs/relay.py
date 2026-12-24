@@ -15,8 +15,10 @@ from django.core.exceptions import ValidationError
 from django.http import Http404
 
 from base.accounts.authority import AuthorityContext, has_capability, visible_environments
+from base.accounts.permission_keys import VIEW_INVENTORY
 from base.audit import services as audit
 from base.tenancy.models import Environment
+from discovery.visibility import visible_resources
 from fleet.agents import protocol, services
 from fleet.agents.models import Agent
 from fleet.permission_keys import VIEW_LOGS
@@ -24,6 +26,7 @@ from monitoring.logs import sources, transport
 
 PRODUCTION_LEVELS = frozenset({"all"})  # production logs need the higher level
 OTHER_LEVELS = frozenset({"assigned", "all"})
+AUDITED_AS = {"resource": "discovery.resource"}  # the audit log shows its name and a link
 CURSOR_SALT = "monitoring.logs.cursor"
 CURSOR_MAX_AGE = 300  # seconds; a live tail polls every 2 s and gets a new cursor each time
 UNREADABLE = {
@@ -71,10 +74,11 @@ BOUNDS = frozenset(
 
 @dataclass(frozen=True)
 class Subject:
-    kind: str  # environment | host
+    kind: str  # environment | host | resource
     pk: int
     host_id: int
-    environment: Environment | None
+    environment: Environment | None  # whose log it is, when it is one environment's
+    resource: Any = None
 
 
 def _host_of(environment: Environment) -> int | None:
@@ -113,7 +117,22 @@ def authorize(user: Any, kind: str, pk: int) -> Subject:
         return Subject(kind, pk, host, env)
     if kind == "host" and can_view_hosts(user, [pk]):
         return Subject(kind, pk, pk, None)
+    if kind == "resource" and (subject := _resource(user, pk)) and sources_of(user, subject):
+        return subject
     raise Http404
+
+
+def _resource(user: Any, pk: int) -> Subject | None:
+    """An adopted resource whose page this person may open; `sources_of` then says whether they
+    may read its log."""
+    page = AuthorityContext.for_user(user, VIEW_INVENTORY)
+    resource = visible_resources(page).filter(pk=pk, state="adopted").first()
+    if resource is None:
+        return None
+    behind = resource.certain_environments() if resource.kind == "runtime" else {None}
+    one = next(iter(behind)) if len(behind) == 1 else None
+    environment = Environment.objects.filter(pk=one).first() if one else None
+    return Subject("resource", pk, resource.host_id, environment, resource)
 
 
 def can_view_hosts(user: Any, pks: list[int]) -> bool:
@@ -161,10 +180,11 @@ def may_read_all(user: Any, host_id: int) -> Callable[[set[int | None]], bool]:
 def sources_of(user: Any, subject: Subject) -> list[sources.Source]:
     """What this person may read on this subject, fresh on every call: the tab, a read, the
     context and the export all go through it, so withdrawn access closes at the next poll."""
+    may_read = may_read_all(user, subject.host_id)
+    if subject.kind == "resource":
+        return sources.for_resource(subject.resource, may_read)
     return sources.for_subject(
-        subject.host_id,
-        subject.environment.pk if subject.environment else None,
-        may_read_all(user, subject.host_id),
+        subject.host_id, subject.environment.pk if subject.environment else None, may_read
     )
 
 
@@ -310,7 +330,7 @@ def _audit(
     audit.record(
         user,
         action,
-        (subject.kind, str(subject.pk)),
+        (AUDITED_AS.get(subject.kind, subject.kind), str(subject.pk)),
         client=subject.environment.client if subject.environment else None,
         detail=detail,
     )

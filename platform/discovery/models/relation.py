@@ -27,3 +27,7 @@ class Relation(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["kind", "source", "target"], name="relation_uniq")
         ]
+
+
+# a service and every database it has or ever had
+HAS_SERVED = (Relation.Kind.SERVES, Relation.Kind.SERVED)

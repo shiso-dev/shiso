@@ -51,7 +51,10 @@ def _owner(record: Any) -> Any:
 
 def has_chatter(ctx: AuthorityContext, record: Any) -> bool:
     """A person of one environment sees its client and project as the way there: their notes, which
-    may be about other projects, stay closed."""
+    may be about other projects, stay closed. A model whose records people of several clients can
+    open says itself whose notes they are (`chatter_open_to`)."""
+    if hasattr(record, "chatter_open_to"):
+        return bool(record.chatter_open_to(ctx))
     return not isinstance(_owner(record), (Client, Project)) or covered(ctx, record)
 
 
@@ -67,9 +70,13 @@ def readable(api: Any, user: Any, record_id: str) -> Any | None:
 
 def readable_ids(api: Any, user: Any, ids: Iterable[str]) -> set[str]:
     """Of the records `ids`, those whose chatter this person may open: `readable` for many of them
-    in a fixed number of queries."""
+    in a fixed number of queries.
+    shortcut: a record that says itself whose notes it has is asked one by one, a few queries each;
+    ask for many at once if people have hundreds of notifications about such records."""
     ctx = AuthorityContext.for_user(user, api.capability)
     rows = readable_rows(api, user, ctx)
+    if hasattr(rows.model, "chatter_open_to"):
+        return {str(row.pk) for row in rows.filter(pk__in=ids) if has_chatter(ctx, row)}
     reached = {Client: ctx.granted_client_ids, Project: ctx.granted_project_ids}
     if rows.model in reached and not ctx.is_administrator:  # `has_chatter`
         rows = rows.filter(pk__in=reached[rows.model])

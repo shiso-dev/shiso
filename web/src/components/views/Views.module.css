@@ -1711,6 +1711,9 @@
   max-block-size: calc(100dvh - 2rem);
   overflow-y: auto;
 }
+.modal[data-wide] {
+  inline-size: min(100%, var(--sheet-max));
+}
 /* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
 .modal [role="dialog"] {
   outline: none;

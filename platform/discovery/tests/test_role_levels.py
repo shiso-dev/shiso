@@ -13,6 +13,7 @@ from base.tenancy.api import EnvironmentSerializer, ProjectSerializer
 from base.tests.actions_helpers import ROLES, actor
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tracking import track
 from fleet.tests.agents_helpers import make_host
 
 from .discovery_access_helpers import seed_resource
@@ -128,6 +129,7 @@ def test_levels_take_effect_on_next_request_and_change_navigation(world):
     resource = seed_resource(make_host("levels-host"), "levels-db", world.envs["A1-stg"])
     resource.kind, resource.state = "database", "candidate"
     resource.save()
+    track(resource, None)
     api, admin_api = api_as(user), api_as(admin)
     before = api.get("/api/v1/navigation").json()
     url = f"/api/v1/models/discovery.resource/{resource.pk}"

@@ -1,6 +1,15 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
+import { Button } from "../../components/ui/Button";
+import { SeriesChart, type SeriesPoint } from "../../components/ui/SeriesChart";
+import {
+  DialogBody,
+  DialogHeader,
+  DialogShell,
+} from "../../components/views/DialogFrame";
+import { ErrorNotice } from "../../components/views/ErrorNotice";
+import { RecordLink } from "../../components/views/RecordLink";
 import {
   fields,
   object,
@@ -9,28 +18,57 @@ import {
   Time,
   type FieldProps,
 } from "../../components/views/Fields";
-import type { Look } from "../../lib/view-types";
+import { duration, measure, percent, roundUp, sizeOf } from "../../lib/units";
+import type { Look, RecordData } from "../../lib/view-types";
 import styles from "./HealthPanel.module.css";
 
-// The chart loads when a Health tab opens, not with the first screen (decision 0150).
-const SeriesChart = lazy(() => import("../../components/ui/SeriesChart"));
-
 const RANGES = ["6h", "24h", "7d", "90d"] as const;
-function array(value: unknown): Record<string, unknown>[] {
+// Said by a tile above, or about the agent itself: nothing a person needs under "More values".
+const NOT_LISTED = new Set([
+  "host.cpu_permille",
+  "host.mem_total_bytes",
+  "host.mem_used_bytes",
+  "host.disk_total_bytes",
+  "host.disk_used_bytes",
+  "host.uptime_s",
+  "host.agent_queue",
+  "host.agent_rss_bytes",
+]);
+
+type Data = Record<string, unknown>;
+function array(value: unknown): Data[] {
   return Array.isArray(value) ? value.map(object) : [];
 }
+function day(value: unknown): string {
+  return new Date(text(value)).toLocaleDateString("en-GB", {
+    dateStyle: "medium",
+  });
+}
+function secondsSince(value: unknown): number {
+  return Math.max(0, Date.now() - new Date(text(value)).getTime()) / 1000;
+}
 
-function Chart({
-  chart,
-  range,
-}: {
-  chart: Record<string, unknown>;
-  range: string;
-}) {
+/** How long ago in one unit: "12 seconds", "5 minutes", "63 days". */
+function age(value: unknown): string {
+  const seconds = Math.floor(secondsSince(value));
+  const [amount, unit] =
+    seconds < 60
+      ? [seconds, "second"]
+      : seconds < 3600
+        ? [Math.floor(seconds / 60), "minute"]
+        : seconds < 2 * 86400
+          ? [Math.floor(seconds / 3600), "hour"]
+          : [Math.floor(seconds / 86400), "day"];
+  return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+}
+
+function Chart({ chart, range }: { chart: Data; range: string }) {
+  const label = text(chart.label);
+  const unit = text(chart.unit);
   const query = useQuery({
     queryKey: ["series", chart.subject, chart.metric, range],
     queryFn: () =>
-      readJSON<{ points: { at: string; value: number | null }[] }>(
+      readJSON<{ points: SeriesPoint[] }>(
         `/api/v1/monitoring/series/?${new URLSearchParams({
           subject: text(chart.subject),
           metric: text(chart.metric),
@@ -39,94 +77,180 @@ function Chart({
       ),
     retry: false,
   });
-  if (query.isPending) return null;
-  if (!query.data)
-    return <p role="alert">Could not load {text(chart.label)}.</p>;
   return (
-    <SeriesChart
-      points={query.data.points}
-      label={text(chart.label)}
-      unit={text(chart.unit)}
-    />
+    <div className={styles.card} aria-busy={query.isPending}>
+      {query.data ? (
+        <SeriesChart
+          points={query.data.points}
+          label={label}
+          format={(value) => measure(value, unit)}
+          top={(highest) => roundUp(highest, unit)}
+        />
+      ) : (
+        query.error && (
+          <ErrorNotice error={query.error} retry={() => void query.refetch()}>
+            Could not load {label}.
+          </ErrorNotice>
+        )
+      )}
+    </div>
   );
 }
 
-/** The Health tab of an environment or a server: the layers, the agent connection, the server's
- * values and small charts, all from the one `health` field. */
-function HealthPanel({ value }: FieldProps) {
+function Tile({ tile }: { tile: Data }) {
+  const share = tile.percent as number | undefined;
+  const value =
+    share === undefined ? duration(secondsSince(tile.since)) : percent(share);
+  const detail =
+    share === undefined
+      ? day(tile.since)
+      : tile.total === undefined
+        ? ""
+        : sizeOf(tile.used as number, tile.total as number);
+  return (
+    <div className={styles.card} data-tile={text(tile.key)}>
+      <dt className={styles.label}>{text(tile.label)}</dt>
+      <dd className={styles.value}>{value}</dd>
+      <dd className={styles.detail}>{detail}</dd>
+      {share !== undefined && (
+        <dd
+          className={styles.bar}
+          data-tone={text(tile.tone) || undefined}
+          aria-hidden="true"
+        >
+          <span style={{ inlineSize: `${Math.min(100, share)}%` }} />
+        </dd>
+      )}
+      {tile.limit !== undefined && (
+        <dd className={styles.limit} data-tone={text(tile.tone)}>
+          Alert: {text(tile.limit)}
+        </dd>
+      )}
+    </div>
+  );
+}
+
+/** The log of the server's own agent, for who may read it: the Logs panel in the shared dialog. */
+function AgentLog({ record }: { record: RecordData }) {
+  const [open, setOpen] = useState(false);
+  const logs = object(record.logs);
+  const Logs = fields.get("logs_panel");
+  if (!Logs || !record.can_view_logs || !text(logs.subject).startsWith("host:"))
+    return null;
+  return (
+    <span className={styles.end}>
+      <Button kind="link" onPress={() => setOpen(true)}>
+        Agent log
+      </Button>
+      {open && (
+        <DialogShell wide close={() => setOpen(false)}>
+          <DialogHeader title="Agent log" close={() => setOpen(false)} />
+          <DialogBody>
+            <Logs value={logs} node={{} as never} record={record} />
+          </DialogBody>
+        </DialogShell>
+      )}
+    </span>
+  );
+}
+
+function Range({
+  range,
+  choose,
+}: {
+  range: string;
+  choose: (range: string) => void;
+}) {
+  return (
+    <div role="group" aria-label="Time range" className={styles.ranges}>
+      {RANGES.map((span) => (
+        <button
+          key={span}
+          type="button"
+          aria-pressed={span === range}
+          onClick={() => choose(span)}
+        >
+          {span}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The Health tab of an environment or a server, all from the one `health` field: the state and
+ * the agent, the values of the server a person looks at first, and how they went over time. A
+ * server that is not heard from shows what to do instead of old numbers. */
+export default function HealthPanel({ value, record }: FieldProps) {
   const [range, setRange] = useState<string>("24h");
   const health = object(value);
   const agent = object(health.agent);
   const layers = array(health.layers);
-  const values = array(health.values);
+  const tiles = array(health.tiles);
   const charts = array(health.charts);
+  // On an environment the checks and the charts are its own, the values are its server's.
+  const environment = layers.length > 0;
+  const its = object(health.server);
+  const more = array(health.values).filter(
+    (item) => tiles.length > 0 && !NOT_LISTED.has(text(item.key)),
+  );
+  const values = tiles.length > 0 && (
+    <dl className={styles.tiles}>
+      {tiles.map((tile) => (
+        <Tile key={text(tile.key)} tile={tile} />
+      ))}
+    </dl>
+  );
   return (
     <div className={styles.panel}>
-      <p className={styles.headline}>{text(health.status_label)}</p>
-      <dl className={styles.facts}>
-        <dt>Agent</dt>
-        <dd>
-          {agent.connected ? "Connected" : "Not connected"}
-          {agent.last_seen ? (
+      <div className={styles.first}>
+        <Status value={health.status} look={health.look as Look} />
+        <span className={styles.muted}>
+          {agent.connected ? (
             <>
-              {" "}
-              · last heartbeat <Time value={agent.last_seen} />
+              {text(agent.version) && `Agent ${text(agent.version)}, `}last
+              heartbeat {age(agent.last_seen)} ago
             </>
-          ) : null}
-        </dd>
-        {layers.map((layer) => (
-          <div key={text(layer.key)} className={styles.row}>
-            <dt>{text(layer.label)}</dt>
-            <dd>
-              <Status value={layer.state} look={layer.look as Look} />
-            </dd>
-          </div>
-        ))}
-        {health.probe_at ? (
-          <>
-            <dt>Last check</dt>
-            <dd>
-              <Time value={health.probe_at} />
-            </dd>
-          </>
-        ) : null}
-        {health.clock_skewed ? (
-          <>
-            <dt>Clock</dt>
-            <dd role="alert">
-              The server clock is {text(health.clock_skew_seconds)} seconds off.
-              Readings are stored at the platform's time.
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      {values.length > 0 && (
-        <dl className={styles.facts}>
-          {values.map((item) => (
-            <div key={text(item.key)} className={styles.row}>
-              <dt>{text(item.label)}</dt>
-              <dd>
-                {text(item.value)} {text(item.unit)}
-              </dd>
-            </div>
-          ))}
-        </dl>
+          ) : (
+            agent.last_seen != null &&
+            `No heartbeat for ${age(agent.last_seen)} (${day(agent.last_seen)})`
+          )}
+        </span>
+        {agent.last_seen != null && <AgentLog record={record} />}
+      </div>
+      {text(health.advice) && (
+        <p className={styles.advice}>{text(health.advice)}</p>
       )}
+      {agent.connected === true && layers.length > 0 && (
+        <ul className={styles.layers} aria-label="Checks">
+          {layers.map((layer) => (
+            <li key={text(layer.key)}>
+              {text(layer.label)}
+              <Status value={layer.state} look={layer.look as Look} />
+            </li>
+          ))}
+          {health.probe_at != null && (
+            <li className={styles.muted}>
+              Checked <Time value={health.probe_at} />
+            </li>
+          )}
+        </ul>
+      )}
+      {health.clock_skewed === true && agent.connected === true && (
+        <p role="alert" className={styles.advice}>
+          The server clock is {duration(Number(health.clock_skew_seconds))} off.
+          Readings are stored at the platform's time.
+        </p>
+      )}
+      {!environment && values}
       {charts.length > 0 && (
-        <>
-          <div role="group" aria-label="Time range" className={styles.ranges}>
-            {RANGES.map((span) => (
-              <button
-                key={span}
-                type="button"
-                aria-pressed={span === range}
-                onClick={() => setRange(span)}
-              >
-                {span}
-              </button>
-            ))}
+        <section className={styles.time}>
+          <div className={styles.first}>
+            <h3 className={styles.heading}>Over time</h3>
+            <span className={styles.end}>
+              <Range range={range} choose={setRange} />
+            </span>
           </div>
-          <Suspense fallback={null}>
+          <div className={styles.charts}>
             {charts.map((chart) => (
               <Chart
                 key={`${text(chart.subject)}${text(chart.metric)}`}
@@ -134,10 +258,35 @@ function HealthPanel({ value }: FieldProps) {
                 range={range}
               />
             ))}
-          </Suspense>
-        </>
+          </div>
+        </section>
+      )}
+      {environment && tiles.length > 0 && (
+        <section className={styles.time}>
+          <h3 className={styles.heading}>
+            Its server
+            {text(its.name) && (
+              <>
+                , <RecordLink to={text(its.href)} label={text(its.name)} />
+              </>
+            )}
+          </h3>
+          {values}
+        </section>
+      )}
+      {more.length > 0 && (
+        <details className={styles.more}>
+          <summary>More values</summary>
+          <dl>
+            {more.map((item) => (
+              <div key={text(item.key)}>
+                <dt>{text(item.label)}</dt>
+                <dd>{measure(Number(item.value), text(item.unit))}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       )}
     </div>
   );
 }
-fields.add("health_panel", HealthPanel);

@@ -19,6 +19,7 @@
         "agents/views/accounts_role_views.xml",
         "agents/views/agents_host_views.xml",
         "operations/views/tenancy_environment_views.xml",
+        "operations/views/tenancy_project_views.xml",
         "operations/views/operations_operation_views.xml",
         "agents/views/agents_menus.xml",
         "operations/views/operations_menus.xml",

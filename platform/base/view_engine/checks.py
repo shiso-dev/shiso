@@ -196,7 +196,9 @@ def _lookup_errors(node: Field, tree: _Tree) -> list[str]:
         errors.append(f"A field with a route needs a reference or a target filter: {node.key}")
     if node.target_filter:
         related = next((m for m in tree.models.values() if m.route == node.route), None)
-        if related is None or node.target_filter not in getattr(related.view, "filter_params", {}):
+        filters = getattr(related.view, "filter_params", {}) if related else {}
+        records = getattr(related.view, "filter_records", {}) if related else {}
+        if related is None or node.target_filter not in {*filters, *records}:
             errors.append(f"Unknown related filter: {node.key}")
         elif not related.card:
             errors.append(f"A related list needs a card for its rows: {node.key}")

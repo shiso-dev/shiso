@@ -3983,6 +3983,7 @@
                             "type": "string",
                             "enum": [
                                 "accept",
+                                "clear_history",
                                 "edit",
                                 "reject",
                                 "unadopt"
@@ -7026,6 +7027,13 @@
                         }
                     },
                     {
+                        "in": "query",
+                        "name": "resource",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "search",
                         "required": false,
                         "in": "query",
@@ -7073,6 +7081,13 @@
                         "required": false,
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "within_project",
+                        "schema": {
+                            "type": "integer"
                         }
                     }
                 ],
@@ -9377,7 +9392,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "`environment:<id>` or `host:<id>`"
+                        "description": "`environment:<id>`, `resource:<id>` or `host:<id>`"
                     }
                 ],
                 "tags": [
@@ -13425,8 +13440,7 @@
                             "required": [
                                 "type",
                                 "id",
-                                "name",
-                                "host"
+                                "name"
                             ]
                         },
                         "readOnly": true
@@ -13440,8 +13454,12 @@
                         "required": [
                             "status",
                             "status_label",
+                            "look",
                             "agent",
+                            "advice",
                             "layers",
+                            "server",
+                            "tiles",
                             "values",
                             "charts"
                         ],
@@ -13460,6 +13478,94 @@
                             "status_label": {
                                 "type": "string"
                             },
+                            "look": {
+                                "type": "object",
+                                "required": [
+                                    "label",
+                                    "tone",
+                                    "icon"
+                                ],
+                                "properties": {
+                                    "label": {
+                                        "type": "string"
+                                    },
+                                    "tone": {
+                                        "type": "string"
+                                    },
+                                    "icon": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "advice": {
+                                "type": "string",
+                                "description": "What to do when there are no measurements to show; else empty."
+                            },
+                            "server": {
+                                "type": "object",
+                                "nullable": true,
+                                "description": "On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server.",
+                                "required": [
+                                    "name",
+                                    "href"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "href": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "tiles": {
+                                "type": "array",
+                                "description": "The newest values that matter, while the agent is heard from.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string",
+                                            "enum": [
+                                                "cpu",
+                                                "memory",
+                                                "disk",
+                                                "uptime"
+                                            ]
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "percent": {
+                                            "type": "number"
+                                        },
+                                        "used": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "total": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "since": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "nullable": true
+                                        },
+                                        "tone": {
+                                            "type": "string"
+                                        },
+                                        "limit": {
+                                            "type": "string",
+                                            "description": "The limit of the alert rule this value is over."
+                                        }
+                                    }
+                                }
+                            },
                             "agent": {
                                 "type": "object",
                                 "required": [
@@ -13473,6 +13579,9 @@
                                         "type": "string",
                                         "format": "date-time",
                                         "nullable": true
+                                    },
+                                    "version": {
+                                        "type": "string"
                                     }
                                 }
                             },
@@ -14222,8 +14331,12 @@
                         "required": [
                             "status",
                             "status_label",
+                            "look",
                             "agent",
+                            "advice",
                             "layers",
+                            "server",
+                            "tiles",
                             "values",
                             "charts"
                         ],
@@ -14242,6 +14355,94 @@
                             "status_label": {
                                 "type": "string"
                             },
+                            "look": {
+                                "type": "object",
+                                "required": [
+                                    "label",
+                                    "tone",
+                                    "icon"
+                                ],
+                                "properties": {
+                                    "label": {
+                                        "type": "string"
+                                    },
+                                    "tone": {
+                                        "type": "string"
+                                    },
+                                    "icon": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "advice": {
+                                "type": "string",
+                                "description": "What to do when there are no measurements to show; else empty."
+                            },
+                            "server": {
+                                "type": "object",
+                                "nullable": true,
+                                "description": "On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server.",
+                                "required": [
+                                    "name",
+                                    "href"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "href": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "tiles": {
+                                "type": "array",
+                                "description": "The newest values that matter, while the agent is heard from.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string",
+                                            "enum": [
+                                                "cpu",
+                                                "memory",
+                                                "disk",
+                                                "uptime"
+                                            ]
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "percent": {
+                                            "type": "number"
+                                        },
+                                        "used": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "total": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "since": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "nullable": true
+                                        },
+                                        "tone": {
+                                            "type": "string"
+                                        },
+                                        "limit": {
+                                            "type": "string",
+                                            "description": "The limit of the alert rule this value is over."
+                                        }
+                                    }
+                                }
+                            },
                             "agent": {
                                 "type": "object",
                                 "required": [
@@ -14255,6 +14456,9 @@
                                         "type": "string",
                                         "format": "date-time",
                                         "nullable": true
+                                    },
+                                    "version": {
+                                        "type": "string"
                                     }
                                 }
                             },
@@ -14617,8 +14821,12 @@
                         "required": [
                             "status",
                             "status_label",
+                            "look",
                             "agent",
+                            "advice",
                             "layers",
+                            "server",
+                            "tiles",
                             "values",
                             "charts"
                         ],
@@ -14637,6 +14845,94 @@
                             "status_label": {
                                 "type": "string"
                             },
+                            "look": {
+                                "type": "object",
+                                "required": [
+                                    "label",
+                                    "tone",
+                                    "icon"
+                                ],
+                                "properties": {
+                                    "label": {
+                                        "type": "string"
+                                    },
+                                    "tone": {
+                                        "type": "string"
+                                    },
+                                    "icon": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "advice": {
+                                "type": "string",
+                                "description": "What to do when there are no measurements to show; else empty."
+                            },
+                            "server": {
+                                "type": "object",
+                                "nullable": true,
+                                "description": "On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server.",
+                                "required": [
+                                    "name",
+                                    "href"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "href": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "tiles": {
+                                "type": "array",
+                                "description": "The newest values that matter, while the agent is heard from.",
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "key",
+                                        "label"
+                                    ],
+                                    "properties": {
+                                        "key": {
+                                            "type": "string",
+                                            "enum": [
+                                                "cpu",
+                                                "memory",
+                                                "disk",
+                                                "uptime"
+                                            ]
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "percent": {
+                                            "type": "number"
+                                        },
+                                        "used": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "total": {
+                                            "type": "number",
+                                            "description": "Bytes."
+                                        },
+                                        "since": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "nullable": true
+                                        },
+                                        "tone": {
+                                            "type": "string"
+                                        },
+                                        "limit": {
+                                            "type": "string",
+                                            "description": "The limit of the alert rule this value is over."
+                                        }
+                                    }
+                                }
+                            },
                             "agent": {
                                 "type": "object",
                                 "required": [
@@ -14650,6 +14946,9 @@
                                         "type": "string",
                                         "format": "date-time",
                                         "nullable": true
+                                    },
+                                    "version": {
+                                        "type": "string"
                                     }
                                 }
                             },
@@ -15347,8 +15646,8 @@
                     "subject": {
                         "type": "string",
                         "minLength": 1,
-                        "description": "`environment:<id>` or `host:<id>`",
-                        "pattern": "^(environment|host):[0-9]{1,18}$"
+                        "description": "`environment:<id>`, `resource:<id>` or `host:<id>`",
+                        "pattern": "^(environment|resource|host):[0-9]{1,18}$"
                     },
                     "source": {
                         "type": "string",
@@ -15374,8 +15673,8 @@
                     "subject": {
                         "type": "string",
                         "minLength": 1,
-                        "description": "`environment:<id>` or `host:<id>`",
-                        "pattern": "^(environment|host):[0-9]{1,18}$"
+                        "description": "`environment:<id>`, `resource:<id>` or `host:<id>`",
+                        "pattern": "^(environment|resource|host):[0-9]{1,18}$"
                     },
                     "source": {
                         "type": "string",
@@ -20017,7 +20316,7 @@
             },
             "ResourceDetail": {
                 "type": "object",
-                "description": "With the fields a module adds to the page of a resource only (`detail_only`).",
+                "description": "The page of one resource. It is a class of its own so that what only the page shows (its\nlogs, whether its chatter is open, the fields a module adds with `detail_only`) is not worked\nout for every row of a list.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -20253,6 +20552,18 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "has_chatter": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_view_logs": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "logs": {
+                        "type": "object",
+                        "readOnly": true
+                    },
                     "odoo_enterprise": {
                         "type": "object",
                         "nullable": true,
@@ -20312,6 +20623,7 @@
                     "actions",
                     "also_serves_outside_scope",
                     "attributes",
+                    "can_view_logs",
                     "capabilities",
                     "corrections",
                     "derived",
@@ -20320,6 +20632,7 @@
                     "evidence",
                     "first_seen",
                     "flavor",
+                    "has_chatter",
                     "host",
                     "host_name",
                     "id",
@@ -20328,6 +20641,7 @@
                     "kind",
                     "kind_label",
                     "last_seen",
+                    "logs",
                     "looks_like",
                     "members",
                     "name",

@@ -4,14 +4,18 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from django.db.models import OuterRef, QuerySet, Subquery
+from django.db.models import Exists, OuterRef, QuerySet, Subquery
 from django.http import Http404
 from django.utils import timezone
 from rest_framework.request import Request
 
+from base.accounts.authority import AuthorityContext
+from base.accounts.permission_keys import VIEW_INVENTORY
+from base.accounts.scoping import authority_of
 from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
 from fleet.agents.models import Agent, Host
+from fleet.permission_keys import DISCOVER_HOSTS
 from mail.thread import MailThread
 from monitoring import health, ingest, probes
 from monitoring.models import ProbeSlot, Sample
@@ -55,7 +59,8 @@ class EnvironmentMonitoring(Extends):
     @computed(schema=health.SCHEMA, detail_only=True)
     def health(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """Process, endpoint and business layers, the server's values, the agent connection."""
-        return health.for_environments(records)
+        servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
+        return health.for_environments(records, servers=servers)
 
 
 class HostMonitoring(Extends):
@@ -71,6 +76,7 @@ def _panel(subject: str, allowed: bool, sources: list[Any]) -> dict[str, Any]:
     return {"allowed": allowed, "subject": subject, "sources": [s.shown() for s in sources]}
 
 
+WHOLE_PROXY = "This is the log of {proxy}, for all sites of this server."
 AGENT_TOO_OLD = (
     "Update the agent on this server: until then only administrators can read the web proxy's log."
 )
@@ -93,9 +99,11 @@ def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, A
             found = relay.authorize(request.user, "environment", record.pk)
             sources = relay.sources_of(request.user, found)
         except Http404:
-            out[record.pk] = _panel(subject, False, [])
+            out[record.pk] = _panel(subject, False, []) | {"links": []}
         else:
-            out[record.pk] = _panel(subject, True, sources)
+            links = _pages(request, found, sources)
+            own = sources if links is None else [s for s in sources if s.kind != "file"]
+            out[record.pk] = _panel(subject, True, own) | {"links": _by_page(links or {})}
             if log_sources.agent_too_old(found.host_id):
                 out[record.pk]["notice"] = AGENT_TOO_OLD
             elif not any(s.key.startswith("proxy") for s in sources) and (
@@ -106,14 +114,83 @@ def _environment_panels(records: Sequence[Any], request: Request) -> dict[Any, A
     return out
 
 
+def _pages(
+    request: Request, subject: Any, sources: Sequence[Any]
+) -> dict[str, dict[str, str]] | None:
+    """Where the logs of the whole server (PostgreSQL, web proxy) are read instead, by source key:
+    on the pages of their resources; of several sites one that leads to the environment. None for
+    a person who opens no such page: the logs they may read stay in the list."""
+    from discovery.models import Relation
+    from discovery.visibility import visible_resources
+    from discovery.workspace import KIND_GROUPS, resource_route
+    from monitoring.logs import relay
+    from monitoring.logs import sources as log_sources
+
+    page = AuthorityContext.for_user(request.user, VIEW_INVENTORY)
+    found: dict[str, dict[str, str]] = {}
+    if not page.holds(DISCOVER_HOSTS, "all"):  # who opens the page of something on a server
+        return None
+    own_sites = Relation.objects.filter(
+        kind="routes_to",
+        source=OuterRef("pk"),
+        target__relations_out__kind="serves",
+        target__relations_out__target__environment_id=subject.pk,
+    )
+    whole_server = visible_resources(page).filter(
+        host_id=subject.host_id, state="adopted", kind__in=("postgres_server", "route")
+    )
+    may_read = relay.may_read_all(request.user, subject.host_id)
+    seen = set()
+    for resource in whole_server.order_by(Exists(own_sites).desc(), "pk"):
+        if resource.kind == "route" and resource.flavor in seen:  # one log for all its sites
+            continue
+        seen.add(resource.flavor)
+        route = resource_route(resource, servers=True, project=None)
+        link = {"label": KIND_GROUPS[resource.kind], "to": f"{route}#tab=logs_tab"}
+        for source in log_sources.for_resource(resource, may_read):
+            found.setdefault(source.key, {**link, "source": source.key})
+    return {s.key: found[s.key] for s in sources if s.key in found}
+
+
+def _by_page(links: dict[str, dict[str, str]]) -> list[dict[str, str]]:
+    """One link for each page: two logs of one web proxy stand on the same."""
+    return list({link["to"]: link for link in reversed(links.values())}.values())[::-1]
+
+
 def _host_panels(records: Sequence[Any], request: Request) -> dict[Any, Any]:
-    """Servers belong to no client: one administrator check answers for the whole page."""
-    from monitoring.logs import relay, sources
+    """The log of the server's agent. Servers belong to no client: one administrator check answers
+    for the whole page."""
+    from monitoring.logs import relay
+    from monitoring.logs import sources as log_sources
 
     pks = [r.pk for r in records]
     allowed = relay.can_view_hosts(request.user, pks)
-    found = sources.for_hosts(pks) if allowed else {}
-    return {pk: _panel(f"host:{pk}", allowed, found.get(pk, [])) for pk in pks}
+    return {
+        pk: _panel(
+            f"host:{pk}", allowed, log_sources.for_subject(pk, None, bool) if allowed else []
+        )
+        for pk in pks
+    }
+
+
+def _resource_panels(records: Sequence[Any], request: Request) -> dict[Any, Any]:
+    from monitoring.logs import relay
+
+    out: dict[Any, Any] = {}
+    for record in records:
+        subject = f"resource:{record.pk}"
+        try:
+            sources = relay.sources_of(
+                request.user, relay.authorize(request.user, "resource", record.pk)
+            )
+        except Http404:
+            sources = []
+        out[record.pk] = _panel(subject, bool(sources), sources)
+        if sources and record.kind == "route":  # its name is one site's
+            servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
+            on = f" on {record.host.name}" if servers else ""
+            out[record.pk]["notice"] = WHOLE_PROXY.format(proxy=f"{record.flavor}{on}")
+    return out
 
 
 LOGS_SCHEMA = {"type": "object"}
@@ -143,6 +220,19 @@ class HostLogs(Extends):
     @computed(schema=LOGS_SCHEMA)
     def logs(cls, records: Sequence[Host], request: Request) -> dict[Any, Any]:
         return _host_panels(records, request)
+
+
+class ResourceLogs(Extends):
+    _inherit = "discovery.Resource"
+
+    @computed(schema={"type": "boolean"}, detail_only=True)
+    def can_view_logs(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """The Logs tab is there for a kind with a log, for whoever the relay would let read it."""
+        return {pk: p["allowed"] for pk, p in _resource_panels(records, request).items()}
+
+    @computed(schema=LOGS_SCHEMA, detail_only=True)
+    def logs(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        return _resource_panels(records, request)
 
 
 class IncidentThread(MailThread):

@@ -4,6 +4,21 @@ import { createPrefetch, endPrefetching } from "./prefetch";
 import { PREFETCH_INTENT_MS } from "./limits";
 import { startData } from "../test-data";
 
+const related = (route: string) => ({
+  type: "tab",
+  children: [
+    {
+      type: "field",
+      widget: "related_records",
+      target_filter: "within_project",
+      related: { endpoint: `/api/v1/models${route}/` },
+    },
+  ],
+});
+const form = {
+  type: "form",
+  children: [related("/operations"), related("/incidents")],
+};
 const urls: { url: string; background: boolean }[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
@@ -16,7 +31,11 @@ beforeEach(() => {
       background: Boolean(headers?.["X-SHISO-Background"]),
     });
     const body = path.startsWith("/api/v1/views/")
-      ? { hash: "h", resource: { endpoint: "/api/v1/models/tenancy.project/" } }
+      ? {
+          hash: "h",
+          resource: { endpoint: "/api/v1/models/tenancy.project/" },
+          ...(path.endsWith("/tabbed") ? { form } : {}),
+        }
       : { id: 1 };
     return Promise.resolve(Response.json(body));
   });
@@ -55,6 +74,15 @@ it("reads the view metadata and the record of an app route, in the background", 
   expect(urls).toEqual([
     { url: "/api/v1/views/projects", background: true },
     { url: "/api/v1/models/tenancy.project/3", background: true },
+  ]);
+});
+
+it("reads the related rows a record page opens on, and not those of its other tabs", async () => {
+  await setup().load("/tabbed/3", "view=workspace");
+  expect(urls.map((entry) => entry.url)).toEqual([
+    "/api/v1/views/tabbed",
+    "/api/v1/models/tenancy.project/3",
+    "/api/v1/models/operations/",
   ]);
 });
 

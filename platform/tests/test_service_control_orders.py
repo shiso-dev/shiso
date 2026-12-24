@@ -105,6 +105,7 @@ class Server:
         elif event == "database released":
             kept = self.database  # another one of A: A's people see what else is on its server
             kept.pk, kept.name, kept.identity = None, "kept", f"{kept.identity}-kept"
+            kept._state.adding = True
             kept.save()
             assert act(self.people["admin"], self.database, "unadopt") == 200
         elif event == "accepted":

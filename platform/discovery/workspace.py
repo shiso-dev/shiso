@@ -95,10 +95,11 @@ def _worst(resources: list[Resource]) -> Resource | None:
 
 
 def environment_sharing(
-    env_resources: list[Resource], visible: QuerySet[Resource]
+    env_resources: list[Resource], visible: QuerySet[Resource], opens_servers: bool
 ) -> dict[str, Any]:
     """How an environment's Odoo service and PostgreSQL server are shared, from the resources the
-    caller may see: the wording of each, and link targets to those resources."""
+    caller may see: the wording of each, and those resources, as link targets for whoever may open
+    servers."""
     runtimes = [r.pk for r in env_resources if r.kind == K.RUNTIME]
     databases = [r.pk for r in env_resources if r.kind == K.DATABASE]
     servers = Relation.objects.filter(
@@ -112,7 +113,8 @@ def environment_sharing(
         "runtime_sharing": runtime and isolation_label(runtime),
         "server_sharing": server and isolation_label(server),
         "sharing_resources": [
-            {"type": "resource", "id": r.pk, "name": r.name, "host": r.host_id}
+            {"type": "resource", "id": r.pk, "name": r.name}
+            | ({"host": r.host_id} if opens_servers else {})
             for r in sorted(seen, key=lambda r: (r.kind, r.pk))
         ]
         or None,

@@ -12,9 +12,9 @@ import { announce } from "../../components/Toasts";
 import { reportError } from "../../lib/error-routing";
 import type { createIntent } from "../../lib/intent";
 import { useServices } from "../../lib/services";
+import { fileSize } from "../../lib/units";
 import {
   EMPTY_POST,
-  fileSize,
   useSendKey,
   useThreadChanged,
   type Entry,

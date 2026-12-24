@@ -72,7 +72,7 @@ def seed_page(case: str, w: Any) -> Any:
         if case == "relations":
             values["basis"] = f"Zebra-{index:03}"
             resource = Resource.objects.get(pk=template.source_id)
-            resource.pk = None
+            resource.pk, resource._state.adding = None, True
             resource.identity = f"zebra-relation-{index}"
             resource.save()
             values["source_id"] = resource.pk

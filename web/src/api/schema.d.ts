@@ -2633,17 +2633,46 @@ export interface components {
                 type: string;
                 id: number;
                 name: string;
-                host: number;
+                host?: number;
             }[] | null;
             readonly probed: boolean;
             readonly health: {
                 /** @enum {string} */
                 status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
                 status_label: string;
+                look: {
+                    label: string;
+                    tone: string;
+                    icon: string;
+                };
+                /** @description What to do when there are no measurements to show; else empty. */
+                advice: string;
+                /** @description On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server. */
+                server: {
+                    name: string;
+                    href: string;
+                } | null;
+                /** @description The newest values that matter, while the agent is heard from. */
+                tiles: {
+                    /** @enum {string} */
+                    key: "cpu" | "memory" | "disk" | "uptime";
+                    label: string;
+                    percent?: number;
+                    /** @description Bytes. */
+                    used?: number;
+                    /** @description Bytes. */
+                    total?: number;
+                    /** Format: date-time */
+                    since?: string | null;
+                    tone?: string;
+                    /** @description The limit of the alert rule this value is over. */
+                    limit?: string;
+                }[];
                 agent: {
                     connected: boolean;
                     /** Format: date-time */
                     last_seen?: string | null;
+                    version?: string;
                 };
                 layers: {
                     key: string;
@@ -2838,10 +2867,39 @@ export interface components {
                 /** @enum {string} */
                 status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
                 status_label: string;
+                look: {
+                    label: string;
+                    tone: string;
+                    icon: string;
+                };
+                /** @description What to do when there are no measurements to show; else empty. */
+                advice: string;
+                /** @description On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server. */
+                server: {
+                    name: string;
+                    href: string;
+                } | null;
+                /** @description The newest values that matter, while the agent is heard from. */
+                tiles: {
+                    /** @enum {string} */
+                    key: "cpu" | "memory" | "disk" | "uptime";
+                    label: string;
+                    percent?: number;
+                    /** @description Bytes. */
+                    used?: number;
+                    /** @description Bytes. */
+                    total?: number;
+                    /** Format: date-time */
+                    since?: string | null;
+                    tone?: string;
+                    /** @description The limit of the alert rule this value is over. */
+                    limit?: string;
+                }[];
                 agent: {
                     connected: boolean;
                     /** Format: date-time */
                     last_seen?: string | null;
+                    version?: string;
                 };
                 layers: {
                     key: string;
@@ -2934,10 +2992,39 @@ export interface components {
                 /** @enum {string} */
                 status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
                 status_label: string;
+                look: {
+                    label: string;
+                    tone: string;
+                    icon: string;
+                };
+                /** @description What to do when there are no measurements to show; else empty. */
+                advice: string;
+                /** @description On an environment, for whoever may open servers: whose values the tiles are. They count everything on that server. */
+                server: {
+                    name: string;
+                    href: string;
+                } | null;
+                /** @description The newest values that matter, while the agent is heard from. */
+                tiles: {
+                    /** @enum {string} */
+                    key: "cpu" | "memory" | "disk" | "uptime";
+                    label: string;
+                    percent?: number;
+                    /** @description Bytes. */
+                    used?: number;
+                    /** @description Bytes. */
+                    total?: number;
+                    /** Format: date-time */
+                    since?: string | null;
+                    tone?: string;
+                    /** @description The limit of the alert rule this value is over. */
+                    limit?: string;
+                }[];
                 agent: {
                     connected: boolean;
                     /** Format: date-time */
                     last_seen?: string | null;
+                    version?: string;
                 };
                 layers: {
                     key: string;
@@ -3110,7 +3197,7 @@ export interface components {
         };
         /** @description What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here. */
         LogContextRequest: {
-            /** @description `environment:<id>` or `host:<id>` */
+            /** @description `environment:<id>`, `resource:<id>` or `host:<id>` */
             subject: string;
             /** @description A source key from the sources endpoint */
             source: string;
@@ -3119,7 +3206,7 @@ export interface components {
         };
         /** @description What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here. */
         LogSearchRequest: {
-            /** @description `environment:<id>` or `host:<id>` */
+            /** @description `environment:<id>`, `resource:<id>` or `host:<id>` */
             subject: string;
             /** @description A source key from the sources endpoint */
             source: string;
@@ -4536,7 +4623,11 @@ export interface components {
             readonly looks_like: string;
             readonly workspace_route: string | null;
         };
-        /** @description With the fields a module adds to the page of a resource only (`detail_only`). */
+        /**
+         * @description The page of one resource. It is a class of its own so that what only the page shows (its
+         *     logs, whether its chatter is open, the fields a module adds with `detail_only`) is not worked
+         *     out for every row of a list.
+         */
         ResourceDetail: {
             readonly id: number;
             readonly kind: components["schemas"]["ResourceKindEnum"];
@@ -4597,6 +4688,9 @@ export interface components {
             }[] | null;
             readonly looks_like: string;
             readonly workspace_route: string | null;
+            readonly has_chatter: boolean;
+            readonly can_view_logs: boolean;
+            readonly logs: Record<string, never>;
             /** @description Until when Odoo Enterprise is valid. null: not a database, or Community. */
             readonly odoo_enterprise: {
                 /** @enum {string} */
@@ -6978,7 +7072,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "accept" | "edit" | "reject" | "unadopt";
+                action: "accept" | "clear_history" | "edit" | "reject" | "unadopt";
                 id: number;
             };
             cookie?: never;
@@ -8497,6 +8591,7 @@ export interface operations {
                 /** @description Number of results to return per page. */
                 page_size?: number;
                 project?: number;
+                resource?: number;
                 /** @description A search term. */
                 search?: string;
                 /** @description Restrict search to one declared search field. */
@@ -8506,6 +8601,7 @@ export interface operations {
                 /** @description IANA zone for date groups; defaults to the server time zone. */
                 timezone?: string;
                 updated_at?: string;
+                within_project?: number;
             };
             header?: never;
             path?: never;
@@ -9739,7 +9835,7 @@ export interface operations {
     monitoring_logs_sources_retrieve: {
         parameters: {
             query?: {
-                /** @description `environment:<id>` or `host:<id>` */
+                /** @description `environment:<id>`, `resource:<id>` or `host:<id>` */
                 subject?: string;
             };
             header?: never;

@@ -637,9 +637,11 @@
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
+      "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
       "charts": [],
       "clock_skew_seconds": null,
@@ -676,22 +678,28 @@
         "state": "off"
        }
       ],
+      "look": {
+       "icon": "cross",
+       "label": "Server offline",
+       "tone": "danger"
+      },
       "probe_at": "<time>",
       "sampled_at": "<time>",
+      "server": {
+       "href": "/hosts/1",
+       "name": "alpha-TAG-host"
+      },
       "status": "agent_gone",
-      "status_label": "Agent gone: no heartbeat",
+      "status_label": "Server offline",
+      "tiles": [],
       "values": []
      },
      "id": 1,
      "kind": "staging",
      "logs": {
       "allowed": true,
-      "sources": [
-       {
-        "key": "postgres",
-        "label": "PostgreSQL"
-       }
-      ],
+      "links": [],
+      "sources": [],
       "subject": "environment:2"
      },
      "name": "alpha-TAG-staging",
@@ -830,9 +838,11 @@
      "client": 2,
      "client_name": "zzbravo-TAG",
      "health": {
+      "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
       "charts": [],
       "clock_skew_seconds": null,
@@ -869,22 +879,28 @@
         "state": "off"
        }
       ],
+      "look": {
+       "icon": "cross",
+       "label": "Server offline",
+       "tone": "danger"
+      },
       "probe_at": "<time>",
       "sampled_at": "<time>",
+      "server": {
+       "href": "/hosts/2",
+       "name": "zzbravo-TAG-host"
+      },
       "status": "agent_gone",
-      "status_label": "Agent gone: no heartbeat",
+      "status_label": "Server offline",
+      "tiles": [],
       "values": []
      },
      "id": 1,
      "kind": "staging",
      "logs": {
       "allowed": true,
-      "sources": [
-       {
-        "key": "postgres",
-        "label": "PostgreSQL"
-       }
-      ],
+      "links": [],
+      "sources": [],
       "subject": "environment:4"
      },
      "name": "zzbravo-TAG-staging",
@@ -1147,30 +1163,26 @@
      "created_by": 2,
      "enrolled_at": "<time>",
      "health": {
+      "advice": "This server has never connected. Run the install command on it as root; if its token has expired, revoke this server and add it again.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
-      "charts": [
-       {
-        "label": "CPU load",
-        "metric": "host.cpu_permille",
-        "subject": "host:1",
-        "unit": "\u2030"
-       },
-       {
-        "label": "Memory, used",
-        "metric": "host.mem_used_bytes",
-        "subject": "host:1",
-        "unit": "bytes"
-       }
-      ],
+      "charts": [],
       "clock_skew_seconds": null,
       "clock_skewed": false,
       "layers": [],
+      "look": {
+       "icon": "clock",
+       "label": "Waiting to enrol",
+       "tone": "neutral"
+      },
       "sampled_at": "<time>",
+      "server": null,
       "status": "agent_gone",
       "status_label": "Waiting to enrol",
+      "tiles": [],
       "values": []
      },
      "id": 1,
@@ -1179,10 +1191,6 @@
      "logs": {
       "allowed": true,
       "sources": [
-       {
-        "key": "postgres",
-        "label": "PostgreSQL"
-       },
        {
         "key": "agent",
         "label": "SHISO agent"
@@ -1238,30 +1246,26 @@
      "created_by": 2,
      "enrolled_at": "<time>",
      "health": {
+      "advice": "This server has never connected. Run the install command on it as root; if its token has expired, revoke this server and add it again.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
-      "charts": [
-       {
-        "label": "CPU load",
-        "metric": "host.cpu_permille",
-        "subject": "host:2",
-        "unit": "\u2030"
-       },
-       {
-        "label": "Memory, used",
-        "metric": "host.mem_used_bytes",
-        "subject": "host:2",
-        "unit": "bytes"
-       }
-      ],
+      "charts": [],
       "clock_skew_seconds": null,
       "clock_skewed": false,
       "layers": [],
+      "look": {
+       "icon": "clock",
+       "label": "Waiting to enrol",
+       "tone": "neutral"
+      },
       "sampled_at": "<time>",
+      "server": null,
       "status": "agent_gone",
       "status_label": "Waiting to enrol",
+      "tiles": [],
       "values": []
      },
      "id": 1,
@@ -1270,10 +1274,6 @@
      "logs": {
       "allowed": true,
       "sources": [
-       {
-        "key": "postgres",
-        "label": "PostgreSQL"
-       },
        {
         "key": "agent",
         "label": "SHISO agent"
@@ -1346,30 +1346,26 @@
        "created_by": 2,
        "enrolled_at": "<time>",
        "health": {
+        "advice": "This server has never connected. Run the install command on it as root; if its token has expired, revoke this server and add it again.",
         "agent": {
          "connected": false,
-         "last_seen": "<time>"
+         "last_seen": "<time>",
+         "version": ""
         },
-        "charts": [
-         {
-          "label": "CPU load",
-          "metric": "host.cpu_permille",
-          "subject": "host:1",
-          "unit": "\u2030"
-         },
-         {
-          "label": "Memory, used",
-          "metric": "host.mem_used_bytes",
-          "subject": "host:1",
-          "unit": "bytes"
-         }
-        ],
+        "charts": [],
         "clock_skew_seconds": null,
         "clock_skewed": false,
         "layers": [],
+        "look": {
+         "icon": "clock",
+         "label": "Waiting to enrol",
+         "tone": "neutral"
+        },
         "sampled_at": "<time>",
+        "server": null,
         "status": "agent_gone",
         "status_label": "Waiting to enrol",
+        "tiles": [],
         "values": []
        },
        "id": 1,
@@ -1378,10 +1374,6 @@
        "logs": {
         "allowed": true,
         "sources": [
-         {
-          "key": "postgres",
-          "label": "PostgreSQL"
-         },
          {
           "key": "agent",
           "label": "SHISO agent"
@@ -1431,30 +1423,26 @@
        "created_by": 2,
        "enrolled_at": "<time>",
        "health": {
+        "advice": "This server has never connected. Run the install command on it as root; if its token has expired, revoke this server and add it again.",
         "agent": {
          "connected": false,
-         "last_seen": "<time>"
+         "last_seen": "<time>",
+         "version": ""
         },
-        "charts": [
-         {
-          "label": "CPU load",
-          "metric": "host.cpu_permille",
-          "subject": "host:2",
-          "unit": "\u2030"
-         },
-         {
-          "label": "Memory, used",
-          "metric": "host.mem_used_bytes",
-          "subject": "host:2",
-          "unit": "bytes"
-         }
-        ],
+        "charts": [],
         "clock_skew_seconds": null,
         "clock_skewed": false,
         "layers": [],
+        "look": {
+         "icon": "clock",
+         "label": "Waiting to enrol",
+         "tone": "neutral"
+        },
         "sampled_at": "<time>",
+        "server": null,
         "status": "agent_gone",
         "status_label": "Waiting to enrol",
+        "tiles": [],
         "values": []
        },
        "id": 2,
@@ -1463,10 +1451,6 @@
        "logs": {
         "allowed": true,
         "sources": [
-         {
-          "key": "postgres",
-          "label": "PostgreSQL"
-         },
          {
           "key": "agent",
           "label": "SHISO agent"
@@ -1589,9 +1573,11 @@
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
+      "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
       "charts": [],
       "clock_skew_seconds": null,
@@ -1628,16 +1614,24 @@
         "state": "off"
        }
       ],
+      "look": {
+       "icon": "cross",
+       "label": "Server offline",
+       "tone": "danger"
+      },
       "probe_at": "<time>",
       "sampled_at": "<time>",
+      "server": null,
       "status": "agent_gone",
-      "status_label": "Agent gone: no heartbeat",
+      "status_label": "Server offline",
+      "tiles": [],
       "values": []
      },
      "id": 1,
      "kind": "staging",
      "logs": {
       "allowed": true,
+      "links": [],
       "sources": [],
       "subject": "environment:2"
      },
@@ -1654,7 +1648,6 @@
      "server_sharing": null,
      "sharing_resources": [
       {
-       "host": 1,
        "id": 1,
        "name": "alpha-TAG-runtime",
        "type": "resource"
@@ -1918,9 +1911,11 @@
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
+      "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
       "charts": [],
       "clock_skew_seconds": null,
@@ -1957,16 +1952,24 @@
         "state": "off"
        }
       ],
+      "look": {
+       "icon": "cross",
+       "label": "Server offline",
+       "tone": "danger"
+      },
       "probe_at": "<time>",
       "sampled_at": "<time>",
+      "server": null,
       "status": "agent_gone",
-      "status_label": "Agent gone: no heartbeat",
+      "status_label": "Server offline",
+      "tiles": [],
       "values": []
      },
      "id": 1,
      "kind": "staging",
      "logs": {
       "allowed": false,
+      "links": [],
       "sources": [],
       "subject": "environment:2"
      },
@@ -1983,7 +1986,6 @@
      "server_sharing": null,
      "sharing_resources": [
       {
-       "host": 1,
        "id": 1,
        "name": "alpha-TAG-runtime",
        "type": "resource"
@@ -2303,9 +2305,11 @@
      "client": 1,
      "client_name": "alpha-TAG",
      "health": {
+      "advice": "Check that the server is running and can reach SHISO, then restart the agent on it: sudo systemctl restart shiso-agent.",
       "agent": {
        "connected": false,
-       "last_seen": "<time>"
+       "last_seen": "<time>",
+       "version": ""
       },
       "charts": [],
       "clock_skew_seconds": null,
@@ -2342,16 +2346,24 @@
         "state": "off"
        }
       ],
+      "look": {
+       "icon": "cross",
+       "label": "Server offline",
+       "tone": "danger"
+      },
       "probe_at": "<time>",
       "sampled_at": "<time>",
+      "server": null,
       "status": "agent_gone",
-      "status_label": "Agent gone: no heartbeat",
+      "status_label": "Server offline",
+      "tiles": [],
       "values": []
      },
      "id": 1,
      "kind": "staging",
      "logs": {
       "allowed": true,
+      "links": [],
       "sources": [],
       "subject": "environment:2"
      },
@@ -2368,7 +2380,6 @@
      "server_sharing": null,
      "sharing_resources": [
       {
-       "host": 1,
        "id": 1,
        "name": "alpha-TAG-runtime",
        "type": "resource"

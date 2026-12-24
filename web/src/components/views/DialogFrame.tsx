@@ -19,6 +19,7 @@ export function DialogShell({
   dismissable = true,
   swipeable = true,
   errorDialog = false,
+  wide = false,
   description,
   restoreFocus,
   children,
@@ -30,6 +31,8 @@ export function DialogShell({
   swipeable?: boolean;
   /** The error dialog (components/ErrorDialog.tsx): it opens over a panel without closing it. */
   errorDialog?: boolean;
+  /** As wide as a page, for something to read in lines, such as a log. */
+  wide?: boolean;
   /** Read out with the dialog, for example how required fields are marked. */
   description?: string;
   /** Where the focus goes when the dialog has closed, if not back to what opened it. Said here and
@@ -57,6 +60,7 @@ export function DialogShell({
     >
       <Modal
         className={styles.modal}
+        data-wide={wide || undefined}
         ref={swipe.ref}
         onPointerDown={swipe.onPointerDown}
       >

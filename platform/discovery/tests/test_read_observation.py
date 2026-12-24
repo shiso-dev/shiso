@@ -8,6 +8,7 @@ from django.utils import timezone
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.permission_surface_helpers import principal
+from base.tracking import track
 from discovery.models import Relation
 from discovery.observation import freshness, observation, rescan_stale_after
 from fleet.agents.models import Agent
@@ -70,6 +71,7 @@ def test_environment_uses_oldest_worst_and_scan_completeness(world):
     runtime.last_scan.probes = {"private.probe": {"status": "refused"}}
     runtime.last_scan.save()
     runtime.save()
+    track(runtime, None)
     database.last_scan.state = "succeeded"
     database.last_scan.save()
     Relation.objects.create(

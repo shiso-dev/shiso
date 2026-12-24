@@ -16,12 +16,12 @@ class Host(Trackable, Configurable, models.Model):
 
     LOOK = {
         "pending": ("neutral", "clock", "Waiting to enrol"),
-        "enrolled": ("success", "check", "Enrolled"),
+        "enrolled": ("success", "check", "Online"),
         "offline": ("danger", "cross", "Offline"),
         "revoked": ("danger", "cross", "Revoked"),
     }
     status_look = {
-        "state": LOOK,
+        "state": {**LOOK, "enrolled": ("success", "check", "Enrolled")},  # heard from now or not
         "card_status": LOOK,
         "state_label": {word: (tone, icon) for tone, icon, word in LOOK.values()},
     }

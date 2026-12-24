@@ -377,11 +377,16 @@ class FollowersView(RecordView):
     def get(self, request: Request, model: str, record_id: str) -> Response:
         self.open(model, record_id)
         found = list(self.following())
+        can_manage = self.can_manage()
+        if not can_manage:  # who followed for a former client is not this one's to know
+            among = [f.person_id for f in found]
+            now = {p.pk for p in access.readers(self.api, self.key, among)}
+            found = [f for f in found if f.person_id in now]
         data = {
             "results": found,
             "subtypes": followers.subtypes_of(self.label),
             "following": any(f.person_id == request.user.pk for f in found),
-            "can_manage": self.can_manage(),
+            "can_manage": can_manage,
         }
         return Response(FollowersSerializer(data).data)
 

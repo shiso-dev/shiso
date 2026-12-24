@@ -101,6 +101,8 @@ def test_the_declarations_equal_the_snapshot_after_the_rename_map():
     expected["tenancy.Environment"]["actions"] = []
     # A record's own page also carries its own values of settings.
     expected["agents.Host"]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
+    # A resource's own page also has its logs and its chatter.
+    expected["discovery.Resource"]["detail_serializer"] = "discovery.api.ResourceDetailSerializer"
     expected["tenancy.Project"]["detail_serializer"] = "base.tenancy.api.ProjectDetailSerializer"
     state_as_status(expected)
     assert dump(taken) == dump(expected)

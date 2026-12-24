@@ -15,7 +15,7 @@ from dataclasses import field as data_field
 from typing import Any, NamedTuple, NoReturn, cast
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.http import Http404
 from django.urls import URLPattern, path
 from drf_spectacular.types import OpenApiTypes
@@ -195,6 +195,10 @@ class ModelAPI:
     pk_type: str = "int"
     filter_params: Mapping[str, str] = data_field(default_factory=dict)
     filter_text: Mapping[str, str] = data_field(default_factory=dict)
+    # Filters by the id of another record that one lookup cannot say, for the related tab on that
+    # record's page: `(person, id) -> Q`. They only narrow the scoped rows; the function answers for
+    # a record the person may not open as for one that does not exist.
+    filter_records: Mapping[str, Callable[[Any, int], Q]] = data_field(default_factory=dict)
     ordering: tuple[str, ...] = ("id",)
     ordering_fields: tuple[str, ...] = ("id",)
     search_fields: tuple[str, ...] = ()
@@ -540,6 +544,7 @@ def model_viewset(
             ),
             "filter_params": dict(api.filter_params),
             "filter_text": dict(api.filter_text),
+            "filter_records": dict(api.filter_records),
             "ordering": api.ordering,
             "ordering_fields": api.ordering_fields,
             "search_fields": api.search_fields,
@@ -551,7 +556,10 @@ def model_viewset(
     if api.grouped:
         view = extend_schema_view(
             list=extend_schema(
-                parameters=[OpenApiParameter(name, int) for name in api.filter_params],
+                parameters=[
+                    OpenApiParameter(name, int)
+                    for name in (*api.filter_params, *api.filter_records)
+                ],
                 responses=grouped_response(api.list_serializer, api.label),
             )
         )(view)

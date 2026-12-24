@@ -1,4 +1,4 @@
-"""The Logs tab's endpoints and the agent's reply route (its long poll is `logs.live`). Every
+"""The endpoints of the Logs tabs and the agent's reply route (its long poll is `logs.live`). Every
 browser route goes through `logs.relay`, which checks the scope first; no line is kept here."""
 
 from typing import Any
@@ -18,15 +18,17 @@ from fleet.controllers.agent_views import AgentView
 from monitoring.logs import relay, transport
 
 SUBJECT_PARAMETER = OpenApiParameter(
-    "subject", str, description="`environment:<id>` or `host:<id>`"
+    "subject", str, description="`environment:<id>`, `resource:<id>` or `host:<id>`"
 )
-SUBJECT = r"^(environment|host):[0-9]{1,18}\Z"
+SUBJECT = r"^(environment|resource|host):[0-9]{1,18}\Z"
 
 
 class LogReadSerializer(serializers.Serializer[Any]):
     """What to read. The bounds are `logs-request.json`'s (`relay`): only the types are here."""
 
-    subject = serializers.RegexField(SUBJECT, help_text="`environment:<id>` or `host:<id>`")
+    subject = serializers.RegexField(
+        SUBJECT, help_text="`environment:<id>`, `resource:<id>` or `host:<id>`"
+    )
     source = serializers.CharField(help_text="A source key from the sources endpoint")  # type: ignore[assignment]
 
 

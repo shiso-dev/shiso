@@ -18,6 +18,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from base.tracking import track
 from discovery import visitors
 from discovery.derive import K, derive
 from discovery.models import DriftProposal, PlaceName, Relation, Resource, Scan
@@ -142,17 +143,26 @@ def _keep_known_since(scan: Scan, probes: dict[str, Any], changed: set[str], now
         probes[name] = {**probe, "known_since": since}
 
 
+def _set_state(resource: Resource, state: Any) -> None:
+    """Of one nobody adopted, that comes and goes: its history does not tell, or a container that
+    runs for a minute every quarter of an hour would fill it for ever."""
+    resource.state = state
+    Resource.objects.filter(pk=resource.pk).update(state=state)
+
+
 def _upsert(
     scan: Scan, obs: Obs, existing: Resource | None, now: Any, controlled: set[str]
 ) -> Resource:
     stamp = now.isoformat()
     if existing is None:
-        return Resource.objects.create(
+        found = Resource.objects.create(
             kind=obs.kind, flavor=obs.flavor, identity=obs.identity, name=obs.name,
             host=scan.host, attributes=obs.attributes, status=obs.status,
             evidence=_evidence({}, obs, scan, stamp), first_seen=now, last_seen=now,
             first_scan=scan, last_scan=scan,
         )  # fmt: skip
+        track(found, None)
+        return found
     moved: dict[str, Any] = {}
     if _may_be_another(obs, existing):
         existing.doubt_databases()
@@ -166,7 +176,8 @@ def _upsert(
         _propose(existing, scan, changes)
     else:
         existing.attributes, existing.name = obs.attributes, obs.name
-        existing.state = R.CANDIDATE if existing.state == R.GONE else existing.state
+        if existing.state == R.GONE:
+            _set_state(existing, R.CANDIDATE)
     kept: dict[str, Any] = {}
     if existing.host_id != scan.host_id:  # only its own server says whether it is used there
         kept = {k: v for k, v in existing.status.items() if k in ("unused", "visitors")}
@@ -175,6 +186,7 @@ def _upsert(
     existing.evidence = _evidence(existing.evidence, obs, scan, stamp)
     existing.last_seen, existing.last_scan = now, scan
     existing.save()
+    track(existing, None)
     return existing
 
 
@@ -235,8 +247,7 @@ def _vanished(scan: Scan, seen: set[Key], probes: dict[str, Any]) -> int:
             r.save(update_fields=["status"])
             _propose(r, scan, {"present": {"from": True, "to": False}})
         else:
-            r.state = R.GONE
-            r.save(update_fields=["state"])
+            _set_state(r, R.GONE)
         count += 1
     return count
 

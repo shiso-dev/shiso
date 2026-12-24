@@ -20,6 +20,7 @@ import { ListToolbar } from "../../components/views/ListToolbar";
 import { Button } from "../../components/ui/Button";
 import views from "../../components/views/Views.module.css";
 import { routeError } from "../../lib/error-routing";
+import { RecordLink } from "../../components/views/RecordLink";
 import { formErrors } from "../../lib/form-errors";
 import { useServices } from "../../lib/services";
 import type { RecordData, ViewNode } from "../../lib/view-types";
@@ -122,7 +123,24 @@ const filterField = (
   suggestions: [],
 });
 
-/** The Logs tab of an environment or a server: the shared search bar (source, severity and time
+/** The logs of the same server that have a page of their own which this person may open. */
+function OtherLogs({ links }: { links: Record<string, unknown>[] }) {
+  if (links.length === 0) return null;
+  return (
+    <p className={styles.others}>
+      Also on this server:
+      {links.map((link) => (
+        <RecordLink
+          key={text(link.to)}
+          to={text(link.to)}
+          label={text(link.label)}
+        />
+      ))}
+    </p>
+  );
+}
+
+/** The Logs tab of an environment or a resource, and the log of a server's agent: the shared search bar (source, severity and time
  * as filters, text and regular expression as search), a live tail that polls with the cursor,
  * and export. Lines are read on demand and kept only in this page. */
 function LogsPanel({ value }: FieldProps) {
@@ -255,12 +273,20 @@ function LogsPanel({ value }: FieldProps) {
     return () => clearInterval(timer); // closes with the tab
   }, [tail, load]);
 
+  const others = (
+    <OtherLogs
+      links={Array.isArray(panel.links) ? panel.links.map(object) : []}
+    />
+  );
   if (sources.length === 0)
     return (
-      <EmptyState>
-        No logs to show here. Until SHISO knows for certain which environments a
-        log belongs to, only administrators can read it.
-      </EmptyState>
+      <>
+        {others}
+        <EmptyState>
+          No logs to show here. Until SHISO knows for certain which environments
+          a log belongs to, only administrators can read it.
+        </EmptyState>
+      </>
     );
   const change = (values: Record<string, string | undefined>) =>
     setParams((old) => {
@@ -325,6 +351,7 @@ function LogsPanel({ value }: FieldProps) {
           }
         />
       </div>
+      {others}
       {text(panel.notice) && (
         <p className={styles.note}>{text(panel.notice)}</p>
       )}

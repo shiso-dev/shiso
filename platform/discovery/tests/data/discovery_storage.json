@@ -69,8 +69,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -233,8 +232,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -397,8 +395,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -554,11 +551,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -711,8 +707,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -868,8 +863,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -1077,8 +1071,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -1241,8 +1234,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -1406,8 +1398,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -1570,8 +1561,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -1734,8 +1724,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -1891,11 +1880,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -2048,8 +2036,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -2205,8 +2192,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -2370,8 +2356,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -2545,8 +2530,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -2722,8 +2706,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -2886,11 +2869,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -3046,8 +3028,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -3211,8 +3192,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -3434,8 +3414,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -3612,8 +3591,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -3791,8 +3769,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -3968,8 +3945,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -4132,11 +4108,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -4292,8 +4267,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -4457,8 +4431,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -4628,8 +4601,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -4803,8 +4775,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -4980,8 +4951,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -5144,11 +5114,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -5304,8 +5273,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -5469,8 +5437,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -5692,8 +5659,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -5870,8 +5836,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -6049,8 +6014,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -6226,8 +6190,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -6390,11 +6353,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -6550,8 +6512,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -6715,8 +6676,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -6886,8 +6846,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -7081,8 +7040,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -7258,8 +7216,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -7422,11 +7379,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -7589,8 +7545,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -7754,8 +7709,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -7977,8 +7931,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -8155,8 +8108,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -8334,8 +8286,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -8511,8 +8462,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a filestore",
        "state": "unsupported"
@@ -8675,11 +8625,10 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
-       "reason": "does not apply to a postgres server",
-       "state": "unsupported"
+       "reason": "not adopted: accept the resource first",
+       "state": "unknown"
       },
       "migration": {
        "limitations": [
@@ -8842,8 +8791,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"
@@ -9007,8 +8955,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "not adopted: accept the resource first",
        "state": "unknown"
@@ -9185,8 +9132,7 @@
        "milestone": "M06",
        "prerequisites": [
         "adopted",
-        "a systemd unit or Compose service",
-        "agent log task"
+        "a log the server's own files or journal hold"
        ],
        "reason": "does not apply to a database",
        "state": "unsupported"

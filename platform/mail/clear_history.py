@@ -19,7 +19,7 @@ from base.audit import services as audit
 from base.view_engine import access
 from base.view_engine.model_api import ModelAction
 from mail import permission_keys, routing
-from mail.access import covered
+from mail.access import covered, has_chatter
 from mail.models import Attachment, Message
 
 REFUSED = reasons.NotAllowed("Your role does not allow clearing the history of this record.")
@@ -48,7 +48,8 @@ def check(ctx: AuthorityContext, record: Any) -> str | None:
         return REFUSED
     if not held.holds(permission_keys.MAIL_CLEAR_HISTORY, "all"):
         held = replace(held, ranks={})  # no other permission (to see servers) widens this one
-    return None if covered(held, record) else REFUSED
+    # who may not read all of its notes deletes none of them, and is not told how many there are
+    return None if covered(held, record) and has_chatter(held, record) else REFUSED
 
 
 def delete_messages(ids: Iterable[int]) -> None:

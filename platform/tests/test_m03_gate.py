@@ -297,10 +297,10 @@ def test_adoption_is_explicit_scoped_and_f2_records_both_clients_in_its_affected
     ]  # fmt: skip
     assert "beta" not in json.dumps(mine["odoo19.service"]["attributes"])
 
-    # capabilities: observe is enabled by adoption, nothing else is; each has a reason, a milestone
+    # capabilities: adoption enables observe and logs, nothing else; each has a reason, a milestone
     caps = runtime["capabilities"]
     assert caps["observe"]["state"] == "enabled"
-    assert {n for n, c in caps.items() if c["state"] == "enabled"} == {"observe"}
+    assert {n for n, c in caps.items() if c["state"] == "enabled"} == {"observe", "logs"}
     assert all(c["reason"] and c["milestone"] for n, c in caps.items() if n != "observe")
     assert Resource.objects.filter(host=deb.host, state="adopted").count() == 4
     assert Resource.objects.filter(host=deb.host, kind="runtime", name="odoo18.service",

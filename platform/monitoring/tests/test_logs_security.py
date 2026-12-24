@@ -33,6 +33,7 @@ from base.tests.authority_helpers import grant
 from base.tests.authority_helpers import make_user as authority_user
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as
+from base.tracking import track
 from discovery.models import Relation, Resource, Scan
 from fleet.tests.agents_helpers import make_agent, make_operation
 from monitoring.logs import live, transport
@@ -201,9 +202,11 @@ def test_a_database_nobody_adopted_yet_hides_whole_server_logs_too(world, people
     assert "proxy_error" in KEYS(api_as(people["admin"]).get(sources_url(stg)))
     found.state = "rejected"  # looked at and left out: it is still on the server
     found.save()
+    track(found, None)
     assert "proxy_error" not in KEYS(api.get(sources_url(stg)))
     found.state = "gone"
     found.save()
+    track(found, None)
     assert "proxy_error" in KEYS(api.get(sources_url(stg)))
 
 
@@ -230,6 +233,7 @@ def test_a_proxy_that_serves_anything_unknown_hides_its_logs(world, people):  # 
         assert "proxy_access" in KEYS(api_as(people["admin"]).get(sources_url(stg)))
         site.state = "gone"
         site.save()
+        track(site, None)
         # its visitors' lines are older than the time the next scan sets (test_proxy_log_since)
         assert "proxy_access" in KEYS(api.get(sources_url(stg)))
     old = server.route(odoo)  # it led to this Odoo in an earlier scan, and does not now
@@ -329,10 +333,15 @@ def test_characters_nobody_sees_are_written_out_everywhere(world, people, route)
 
 
 # ------------------------------------------------------------- containers, by name
+def on_its_page(person: Any, runtime: Resource) -> set[str]:
+    page = api_as(person).get(f"/api/v1/models/discovery.resource/{runtime.pk}").json()
+    return {s["key"] for s in page["logs"]["sources"]}
+
+
 def test_a_container_runtime_is_a_source_by_its_name(world, people, fake):  # noqa: F811
     stg = world.envs["A1-stg"]
     server = Server()
-    server.container("acme-odoo-1", server.database(stg))
+    runtime = server.container("acme-odoo-1", server.database(stg))
     api = api_as(people["a"])
     r = api.get(sources_url(stg))
     assert {"key": "container:acme-odoo-1", "label": "Odoo (acme-odoo-1)"} in r.json()["sources"]
@@ -345,9 +354,8 @@ def test_a_container_runtime_is_a_source_by_its_name(world, people, fake):  # no
     asked = fake.asked[-1][1]
     assert (asked["kind"], asked["ref"]) == ("container", "acme-odoo-1")  # a name, never an ID
     host = f"/api/v1/monitoring/logs/sources/?subject=host:{server.agent.host_id}"
-    assert "container:acme-odoo-1" in KEYS(api_as(people["admin"]).get(host))
-    tab = api_as(people["admin"]).get(f"/api/v1/models/agents.host/{server.agent.host_id}")
-    assert "container:acme-odoo-1" in {s["key"] for s in tab.json()["logs"]["sources"]}
+    assert KEYS(api_as(people["admin"]).get(host)) == {"agent"}
+    assert on_its_page(people["admin"], runtime) == {"container:acme-odoo-1"}
 
 
 def test_two_clients_on_one_docker_host_see_only_their_own_container(world, people, fake):  # noqa: F811
@@ -403,9 +411,8 @@ def test_a_service_with_several_containers_is_no_source(world, people, fake):  #
     host = f"/api/v1/monitoring/logs/sources/?subject=host:{server.agent.host_id}"
     admin = api_as(people["admin"])
     assert "container:odoo" not in KEYS(api_as(people["a"]).get(sources_url(a)))
-    assert "container:odoo" not in KEYS(admin.get(host))
-    tab = admin.get(f"/api/v1/models/agents.host/{server.agent.host_id}")
-    assert "container:odoo" not in {s["key"] for s in tab.json()["logs"]["sources"]}
+    assert KEYS(admin.get(host)) == {"agent"}
+    assert on_its_page(people["admin"], scaled) == set()
     server.container("odoo", server.database(b))
     assert "container:odoo" not in KEYS(api_as(people["b"]).get(sources_url(b)))
     assert not fake.asked

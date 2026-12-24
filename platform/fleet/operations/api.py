@@ -27,7 +27,7 @@ from base.accounts.models import User
 from base.accounts.scoping import Conflict
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from fleet.agents import operation_recovery as recovery
-from fleet.operations import approvals, decisions, services
+from fleet.operations import approvals, decisions, record_filters, services
 from fleet.operations.models import Operation
 from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
 from fleet.operations.read_api import OperationSerializer as OperationSerializer
@@ -166,6 +166,10 @@ OPERATION_API = ModelAPI(
         "project": "target_rows__target_project_id",
         "client": "target_rows__target_client_id",
         "host": "target_rows__target_host_id",
+    },
+    filter_records={
+        "within_project": record_filters.within_project,
+        "resource": record_filters.on_resource,
     },
     filter_text={
         "state": "state",

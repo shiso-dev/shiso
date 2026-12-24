@@ -146,6 +146,7 @@ def test_resource_action_parity(world, role):
         for state in Resource.State.values:
             resource.state = state
             resource.save(update_fields=["kind", "state"])
+            track(resource, None)
             data = shown(ResourceSerializer, resource, user)
             for verb, starts in (
                 ("adopt", {"candidate", "rejected"}),
@@ -213,6 +214,7 @@ def test_proposal_action_parity(world, role):
                 )
     resource.state = "candidate"
     resource.save()
+    track(resource, None)
     proposal.state = "open"
     proposal.save()
     proposal.resource = resource

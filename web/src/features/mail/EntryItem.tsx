@@ -9,9 +9,9 @@ import { announce } from "../../components/Toasts";
 import { actionWords } from "../../lib/action-words";
 import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
+import { fileSize } from "../../lib/units";
 import {
   EMPTY_POST,
-  fileSize,
   linked,
   useDraft,
   useSendKey,

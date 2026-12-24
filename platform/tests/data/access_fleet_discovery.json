@@ -267,6 +267,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -291,6 +292,10 @@
       "You do not have permission to perform this action."
      ],
      "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -744,6 +749,7 @@
      "adopt-many": null,
      "adoption-preview": null,
      "adoption-related": null,
+     "clear_history": null,
      "edit": null,
      "reject": "This action is not available with the resource's current status.",
      "unadopt": null
@@ -772,6 +778,12 @@
       ]
      ],
      "action:adoption-related": 200,
+     "action:clear_history": [
+      400,
+      [
+       "count"
+      ]
+     ],
      "action:edit": 200,
      "action:reject": [
       409,
@@ -1139,6 +1151,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -1163,6 +1176,10 @@
       "You do not have permission to perform this action."
      ],
      "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -1573,6 +1590,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -1597,6 +1615,10 @@
       "You do not have permission to perform this action."
      ],
      "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -1971,6 +1993,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -1995,6 +2018,10 @@
       "You do not have permission to perform this action."
      ],
      "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],
@@ -2375,6 +2402,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -2401,6 +2429,10 @@
      "action:adoption-related": [
       403,
       "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
+      404,
+      "No Resource matches the given query."
      ],
      "action:edit": [
       404,
@@ -2785,6 +2817,7 @@
      "adopt-many": "Your role does not allow adopting databases.",
      "adoption-preview": "Your role does not allow adopting databases.",
      "adoption-related": "Your role does not allow adopting databases.",
+     "clear_history": "Your role does not allow clearing the history of this record.",
      "edit": "Your role does not allow adopting databases.",
      "reject": "Your role does not allow adopting databases.",
      "unadopt": "Your role does not allow adopting databases."
@@ -2809,6 +2842,10 @@
       "You do not have permission to perform this action."
      ],
      "action:adoption-related": [
+      403,
+      "You do not have permission to perform this action."
+     ],
+     "action:clear_history": [
       403,
       "You do not have permission to perform this action."
      ],

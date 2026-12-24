@@ -135,6 +135,7 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
     set_state(Operation.objects.filter(pk=rejected), "rejected")  # the admin is its requester
     candidate = Resource.objects.get(pk=world.a.resource_id)
     candidate.pk, candidate.environment, candidate.state = None, None, "candidate"
+    candidate._state.adding = True
     candidate.kind, candidate.identity = "database", "unassigned-attention-database"
     candidate.save()
     staging = Environment.objects.get(pk=world.a.envs["staging"]["id"])
@@ -144,6 +145,7 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
     ):  # an Odoo service and a PostgreSQL server that environments share
         shared = Resource.objects.get(pk=world.a.resource_id)
         shared.pk, shared.environment, shared.state = None, None, "adopted"
+        shared._state.adding = True
         shared.kind, shared.identity = kind, f"shared-{kind}"
         member = {
             "environment": staging.pk,

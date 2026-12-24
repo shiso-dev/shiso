@@ -75,7 +75,7 @@ const TABLE_ROWS = 100;
 const LATEST = 5;
 /** What a related tab shows of a record. The tab and the route loader share it, so the loader can
  * hold the screen for the tab that is open first. */
-export function relatedQuery(node: ViewNode, id: unknown) {
+export function relatedQuery(node: ViewNode, id: unknown, prefetch = false) {
   const { endpoint } = node.related!;
   const query = new URLSearchParams({
     [node.target_filter!]: String(id),
@@ -84,7 +84,7 @@ export function relatedQuery(node: ViewNode, id: unknown) {
   }).toString();
   return queryOptions({
     queryKey: ["related-records", endpoint, query],
-    queryFn: () => readJSON<ListPage>(`${endpoint}?${query}`),
+    queryFn: () => readJSON<ListPage>(`${endpoint}?${query}`, prefetch),
     retry: false,
   });
 }

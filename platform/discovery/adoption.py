@@ -26,9 +26,11 @@ from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext, visible
 from base.audit import services as audit
 from base.audit.redaction import scrub_secrets
 from base.tenancy.models import Client, Environment
+from base.tracking import track
 from discovery import permission_keys, visibility
 from discovery.derive import dependents, rederive_servers
 from discovery.models import DriftProposal, Relation, Resource
+from discovery.models.relation import HAS_SERVED
 from discovery.models.resource import LOST, UNCONFIRMED
 
 S = Resource.State
@@ -289,6 +291,7 @@ def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
     before = _snapshot(resource)
     _assign(ctx, resource, action, new_state, data)
     resource.save(update_fields=["state", "environment", "corrections"])
+    track(resource, actor)
     if action == "accept" and resource.status.get("away"):
         resource.doubt_databases()  # once it is adopted, the next scan no longer does
     if action == "unadopt":
@@ -298,6 +301,13 @@ def change_resource(actor: Any, pk: int, action: str, data: Any) -> Resource:
             resource.status = {**resource.status, "released": True}  # until the next scan
             resource.save(update_fields=["status"])
     if resource.kind == Resource.Kind.DATABASE:
+        if before["environment"] not in (None, resource.environment_id):
+            services = Resource.objects.filter(
+                relations_out__kind__in=HAS_SERVED, relations_out__target=resource
+            )
+            service: Any  # its thread in `extensions` adds the method
+            for service in services.distinct():
+                service.database_moved(before["environment"], resource.environment_id, actor)
         if data.get("environment") is not None:
             _confirm_services(ctx, resource, before["environment"])
         rederive_servers(resource)
@@ -347,6 +357,7 @@ def resolve_proposal(actor: Any, pk: int, accept: bool) -> DriftProposal:
     if accept:
         _apply(resource, proposal.changes)
         resource.save(update_fields=["attributes", "state"])
+        track(resource, actor)
     proposal.state = DriftProposal.State.ACCEPTED if accept else DriftProposal.State.REJECTED
     proposal.resolved_at = timezone.now()
     proposal.save(update_fields=["state", "resolved_at"])

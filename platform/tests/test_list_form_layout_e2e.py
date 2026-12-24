@@ -232,7 +232,13 @@ def test_titles_notice_and_captions(page, live_server, screens):
         b = page.locator("main [class*=_sheet_]").first.bounding_box()
         if abs(a["x"] - b["x"]) > 1 or abs(a["width"] - b["width"]) > 1:
             faults.append(f"{width} notice {a['x']}+{a['width']} card {b['x']}+{b['width']}")
-    go(page, live_server, screens, f"/resources/{screens['resource'].pk}", 1440)
+    go(
+        page,
+        live_server,
+        screens,
+        f"/resources/{screens['resource'].pk}#tab=capabilities_tab",
+        1440,
+    )
     caption = page.locator("main caption").first
     align = caption.evaluate("e => getComputedStyle(e).textAlign")
     if align not in ("start", "left"):

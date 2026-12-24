@@ -6,7 +6,7 @@
     <field name="model">tenancy.Project</field>
     <field name="inherit_id" ref="base.tenancy_project_view_form"/>
     <field name="arch" type="xml">
-      <xpath expr="//notebook" position="inside">
+      <xpath expr="//page[@name='operations']" position="before">
         <page name="repositories" string="Repositories">
           <field name="id" readonly="1" string="Repositories" widget="related_records"
                  route="/repositories" target_filter="project" ordering="use,address"

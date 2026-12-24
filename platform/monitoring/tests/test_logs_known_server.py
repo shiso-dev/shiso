@@ -13,6 +13,7 @@ from discovery.ingest import ingest
 from discovery.models import Relation, Resource, Scan
 from fleet.tests.agents_helpers import make_agent, make_operation
 from monitoring.logs import transport
+from monitoring.logs.sources import PROXY_FILES
 from monitoring.models import LogRequest
 from monitoring.tests.test_logs import MARKER, fake, log_read, people  # noqa: F401
 from monitoring.tests.test_logs_security import KEYS, sources_url
@@ -98,12 +99,15 @@ class Scanned:
 
 
 def offered(person: Any, env: Any) -> set[str]:
-    """What the list of sources offers; the environment's page must say the same."""
+    """What the list of sources offers; the environment's page must say the same, without the logs
+    of the whole server for who reads them on the pages of their own."""
     api = api_as(person)
     listed = api.get(sources_url(env))
     keys = KEYS(listed) if listed.status_code == 200 else set()
     page = api.get(f"/api/v1/models/tenancy.environment/{env.pk}").json()
-    assert {s["key"] for s in page["logs"]["sources"]} == keys
+    listed_there = {s["key"] for s in page["logs"]["sources"]}
+    elsewhere = keys & {"postgres", *(key for files in PROXY_FILES.values() for key, *_ in files)}
+    assert listed_there == keys - (elsewhere if person.username == "logadmin" else set())
     return keys
 
 
@@ -167,7 +171,7 @@ def test_a_container_whose_database_server_is_not_known_is_for_administrators(
         assert other not in offered(people["admin"], env)
     assert codes(people["admin"], a, "container:a-odoo-1") == [200, 200, 200]
     on_server = f"/api/v1/monitoring/logs/sources/?subject=host:{server.agent.host_id}"
-    assert set(names) <= KEYS(server.admin.get(on_server))
+    assert KEYS(server.admin.get(on_server)) == {"agent"}
 
 
 def test_plain_containers_that_name_a_database_server_are_for_administrators(world, people, fake):

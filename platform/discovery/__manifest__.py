@@ -15,6 +15,7 @@
         "data/configuration_setting_data.xml",
         "data/audit_auditeventtype_data.xml",
         "data/accounts_rolecapability_data.xml",
+        "data/mail_subtype_data.xml",
         "views/accounts_role_views.xml",
         "views/discovery_resource_views.xml",
         "views/discovery_candidate_views.xml",

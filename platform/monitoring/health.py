@@ -18,13 +18,14 @@ from django.utils import timezone
 
 from base.configuration.values import settings_value
 from base.tenancy.models import Environment
+from base.view_engine.looks import look
 from discovery.models import Resource
 from discovery.observation import sample_stale_after
 from fleet.agents.models import Agent, Host
-from fleet.agents.services import host_word, is_live
+from fleet.agents.services import host_status, is_live
 from monitoring import catalogue
 from monitoring.ingest import environment_uuid
-from monitoring.models import Metric, ProbeSlot
+from monitoring.models import AlertRule, Metric, ProbeSlot
 from monitoring.models.metric import SubjectKind
 
 LOOKBACK = timedelta(days=1)  # how far back "the newest sample" is looked for
@@ -36,7 +37,18 @@ LOOK_SCHEMA = {
 }
 SCHEMA = {
     "type": "object",
-    "required": ["status", "status_label", "agent", "layers", "values", "charts"],
+    "required": [
+        "status",
+        "status_label",
+        "look",
+        "agent",
+        "advice",
+        "layers",
+        "server",
+        "tiles",
+        "values",
+        "charts",
+    ],
     "properties": {
         "status": {
             "type": "string",
@@ -50,10 +62,48 @@ SCHEMA = {
             ],
         },
         "status_label": {"type": "string"},
+        "look": LOOK_SCHEMA,
+        "advice": {
+            "type": "string",
+            "description": "What to do when there are no measurements to show; else empty.",
+        },
+        "server": {
+            "type": "object",
+            "nullable": True,
+            "description": "On an environment, for whoever may open servers: whose values the "
+            "tiles are. They count everything on that server.",
+            "required": ["name", "href"],
+            "properties": {"name": {"type": "string"}, "href": {"type": "string"}},
+        },
+        "tiles": {
+            "type": "array",
+            "description": "The newest values that matter, while the agent is heard from.",
+            "items": {
+                "type": "object",
+                "required": ["key", "label"],
+                "properties": {
+                    "key": {"type": "string", "enum": ["cpu", "memory", "disk", "uptime"]},
+                    "label": {"type": "string"},
+                    "percent": {"type": "number"},
+                    "used": {"type": "number", "description": "Bytes."},
+                    "total": {"type": "number", "description": "Bytes."},
+                    "since": NULLABLE_TIME,
+                    "tone": {"type": "string"},
+                    "limit": {
+                        "type": "string",
+                        "description": "The limit of the alert rule this value is over.",
+                    },
+                },
+            },
+        },
         "agent": {
             "type": "object",
             "required": ["connected"],
-            "properties": {"connected": {"type": "boolean"}, "last_seen": NULLABLE_TIME},
+            "properties": {
+                "connected": {"type": "boolean"},
+                "last_seen": NULLABLE_TIME,
+                "version": {"type": "string"},
+            },
         },
         "layers": {
             "type": "array",
@@ -100,15 +150,16 @@ SCHEMA = {
         },
     },
 }
-STATUS_WORDS = {
-    "healthy": "Healthy",
-    "service_stopped": "Service stopped",
-    "odoo_hung": "Odoo hung: running, but not answering",
-    "business_failed": "Business check failed",
-    "agent_gone": "Agent gone: no heartbeat",
-    "unknown": "Not known yet",
+# (tone, icon, word) of each status and layer state, as `base.view_engine.looks` draws them.
+STATUS_LOOKS = {
+    "healthy": ("success", "check", "Healthy"),
+    "service_stopped": ("danger", "cross", "Service stopped"),
+    "odoo_hung": ("danger", "warning", "Odoo hung: running, but not answering"),
+    "business_failed": ("danger", "cross", "Business check failed"),
+    "agent_gone": ("danger", "cross", "Server offline"),
+    "unknown": ("neutral", "unknown", "Not known yet"),
 }
-# (tone, icon, word) of each layer state, as `base.view_engine.looks` draws them.
+STATUS_WORDS = {status: word for status, (_, _, word) in STATUS_LOOKS.items()}
 LAYER_LOOKS = {
     "ok": ("success", "check", "OK"),
     "failed": ("danger", "cross", "Failing"),
@@ -116,6 +167,19 @@ LAYER_LOOKS = {
     "off": ("neutral", "cross", "Off"),
 }
 LAYERS = (("process", "Process"), ("endpoint", "Endpoint"), ("business", "Business check"))
+OFFLINE = (
+    "Check that the server is running and can reach SHISO, then restart the agent on it: "
+    "sudo systemctl restart shiso-agent."
+)
+# What to do about a server without measurements, by the state a person is told of it.
+ADVICE = {
+    "pending": "This server has never connected. Run the install command on it as root; if its "
+    "token has expired, revoke this server and add it again.",
+    "offline": OFFLINE,
+    "revoked": "Its agent may not connect any more. To use the server again, add it again.",
+    "never_seen": "The agent has been installed and has not called yet. " + OFFLINE,
+}
+NO_READINGS = "No new readings: they arrive about once a minute while the agent runs."
 HOST_CHARTS = ("host.cpu_permille", "host.mem_used_bytes")
 HTTP_ANSWERED = 200  # below it nothing usable came back: 0 is a time-out or a TLS error
 
@@ -178,8 +242,8 @@ def status_of(connected: bool, layers: dict[str, str]) -> str:
     return "healthy" if "ok" in (layers["process"], layers["endpoint"]) else "unknown"
 
 
-def _layer_look(state: str) -> dict[str, str]:
-    tone, icon, label = LAYER_LOOKS[state]
+def _look(found: tuple[str, str, str]) -> dict[str, str]:
+    tone, icon, label = found
     return {"label": label, "tone": tone, "icon": icon}
 
 
@@ -193,8 +257,53 @@ def _connected(agents: Iterable[Agent], now: datetime) -> tuple[bool, datetime |
     return any(is_live(a.last_seen, now) for a in live), max(seen, default=None)
 
 
+def _version(agents: Sequence[Agent]) -> str:
+    """Of the agent that was heard from last."""
+    live = [(a.last_seen, a.agent_version) for a in agents if a.last_seen and not a.revoked_at]
+    return max(live)[1] if live else ""
+
+
 def _iso(moment: datetime | None) -> str | None:
     return moment.isoformat() if moment else None
+
+
+def _tiles(
+    row: Newest, cells: dict[str, float | None], rules: Sequence[AlertRule]
+) -> list[dict[str, Any]]:
+    """What a person looks at first. A bar takes the colour of an alert rule whose limit its value
+    is over, as the rule stands now; without such a rule it stays plain."""
+    from monitoring import readings  # it reads this module
+
+    failed = [
+        r
+        for r in rules
+        if readings.verdict(r, readings.value_of(r.metric, cells)) == readings.FAILED
+    ]
+    order = list(AlertRule.SEVERITY_LOOK)
+
+    def over(prefix: str) -> dict[str, str]:
+        found = [r for r in failed if r.metric.startswith(prefix)]
+        if not found:
+            return {}
+        worst = max(found, key=lambda r: order.index(r.severity))
+        return {"tone": AlertRule.SEVERITY_LOOK[worst.severity][0], "limit": worst.opens_when}
+
+    tiles: list[dict[str, Any]] = []
+    cpu = cells.get("host.cpu_permille")
+    if cpu is not None:
+        tiles.append({"key": "cpu", "label": "CPU load", "percent": cpu / 10, **over("host.cpu_")})
+    for key, label, name in (("memory", "Memory", "mem"), ("disk", "Disk", "disk")):
+        used, total = f"host.{name}_used_bytes", f"host.{name}_total_bytes"
+        percent = readings.percent(used, total)(cells)
+        if percent is not None:
+            sizes = {"used": cells[used], "total": cells[total]}
+            tile = {"key": key, "label": label, "percent": percent, **sizes}
+            tiles.append(tile | over(f"host.{name}_"))
+    uptime = cells.get("host.uptime_s")
+    if uptime is not None:
+        since = row.received_at - timedelta(seconds=uptime)
+        tiles.append({"key": "uptime", "label": "Running since", "since": _iso(since)})
+    return tiles
 
 
 def _host_parts[K](groups: dict[K, set[int]], now: datetime) -> dict[K, dict[str, Any]]:
@@ -205,6 +314,7 @@ def _host_parts[K](groups: dict[K, set[int]], now: datetime) -> dict[K, dict[str
     for agent in Agent.objects.filter(host_id__in=wanted):
         by_host.setdefault(agent.host_id, []).append(agent)
     rows = newest_rows(SubjectKind.HOST, [a.pk for agents in by_host.values() for a in agents], now)
+    rules = list(AlertRule.objects.filter(metric__startswith="host.")) if rows else []
     labels: dict[int, list[Metric]] = {}
     parts: dict[K, dict[str, Any]] = {}
     for key, host_ids in groups.items():
@@ -212,7 +322,13 @@ def _host_parts[K](groups: dict[K, set[int]], now: datetime) -> dict[K, dict[str
         connected, last_seen = _connected(agents, now)
         newest = max((rows[a.pk] for a in agents if a.pk in rows), key=_received, default=None)
         part: dict[str, Any] = {
-            "agent": {"connected": connected, "last_seen": _iso(last_seen)},
+            "agent": {
+                "connected": connected,
+                "last_seen": _iso(last_seen),
+                "version": _version(agents),
+            },
+            "advice": NO_READINGS if connected else OFFLINE,
+            "tiles": [],
             "values": [],
             "sampled_at": None,
             "clock_skew_seconds": None,
@@ -225,6 +341,9 @@ def _host_parts[K](groups: dict[K, set[int]], now: datetime) -> dict[K, dict[str
                         subject_kind=SubjectKind.HOST, layout=newest.layout
                     ).order_by("position")
                 )
+            if connected and _fresh(newest.received_at, now):
+                cells = {m.key: catalogue.at(newest.v, m.position) for m in labels[newest.layout]}
+                part.update(advice="", tiles=_tiles(newest, cells, rules))
             skew = int(abs((newest.agent_at - newest.received_at).total_seconds()))
             part.update(
                 sampled_at=_iso(newest.received_at),
@@ -258,17 +377,28 @@ def for_hosts(hosts: Sequence[Host]) -> dict[int, dict[str, Any]]:
     parts = _host_parts({host.pk: {host.pk} for host in hosts}, now)
     for host in hosts:
         part = parts[host.pk]
+        state = host_status(host)
+        word = look("agents.Host", "card_status", state)
+        if state != "enrolled":
+            seen = part["agent"]["last_seen"] or state != "offline"
+            part = {**part, "advice": ADVICE[state if seen else "never_seen"], "tiles": []}
+        charts = [_chart(f"host:{host.pk}", key, labels) for key in HOST_CHARTS]
         result[host.pk] = {
             **part,
             "status": "healthy" if part["agent"]["connected"] else "agent_gone",
-            "status_label": host_word(host),  # a server reads the same word on every screen
+            "status_label": word["label"],  # a server reads the same word on every screen
+            "look": word,
+            "server": None,
             "layers": [],
-            "charts": [_chart(f"host:{host.pk}", key, labels) for key in HOST_CHARTS],
+            "charts": charts if state == "enrolled" and part["sampled_at"] else [],
         }
     return result
 
 
-def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str, Any]]:
+def for_environments(
+    environments: Sequence[Environment], *, servers: bool = False
+) -> dict[int, dict[str, Any]]:
+    """`servers`: whether the person may open servers, and so reads the name of theirs."""
     now = timezone.now()
     ids = [env.pk for env in environments]
     hosts: dict[int, set[int]] = {pk: set() for pk in ids}
@@ -288,10 +418,19 @@ def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str,
     shown = {
         pk: {runtime[pk]} if pk in runtime else set(sorted(hosts[pk])[:1]) for pk in ids
     }  # the values of one server: the runtime's, else the first
+    names: dict[int, str] = {}
+    if servers:
+        wanted = {pk for ids_of in shown.values() for pk in ids_of}
+        names = dict(Host.objects.filter(pk__in=wanted).values_list("pk", "name"))
     connection_of = _host_parts(hosts, now)
     values_of = _host_parts(shown, now)
     for env in environments:
-        part = {**connection_of[env.pk], "values": values_of[env.pk]["values"]}
+        part = {
+            **connection_of[env.pk],
+            **{key: values_of[env.pk][key] for key in ("values", "tiles", "advice")},
+        }
+        if not hosts[env.pk]:
+            part["advice"] = ""  # nothing says on which server it runs
         row = rows.get(environment_uuid(env.pk))
         states = layer_states(
             _probe_values(row, slots[env.pk]) if row else [],
@@ -302,12 +441,17 @@ def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str,
             **part,
             "status": status,
             "status_label": STATUS_WORDS[status],
+            "look": _look(STATUS_LOOKS[status]),
+            "server": next(
+                ({"name": names[pk], "href": f"/hosts/{pk}"} for pk in shown[env.pk] & set(names)),
+                None,
+            ),
             "layers": [
                 {
                     "key": k,
                     "label": label,
                     "state": states[k],
-                    "look": _layer_look(states[k]),
+                    "look": _look(LAYER_LOOKS[states[k]]),
                 }
                 for k, label in LAYERS
             ],
@@ -315,6 +459,7 @@ def for_environments(environments: Sequence[Environment]) -> dict[int, dict[str,
             "charts": [
                 _chart(f"environment:{env.pk}", "probe.http_ms", labels, f"{slot.probe_id}.http_ms")
                 for slot in slots[env.pk]
+                if part["agent"]["connected"]
             ],
         }
     return result

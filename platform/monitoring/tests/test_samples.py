@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from base.tests.agents_helpers import MACHINE_ID
 from base.tests.authority_helpers import world as world
+from base.tracking import track
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.agents.models import Agent
 from fleet.tests.agents_helpers import make_agent
@@ -171,6 +172,7 @@ def test_an_environment_the_agent_does_not_hold_refuses_its_samples(world, how):
         elif how == "gone":
             resource.state = "gone"
         resource.save()
+        track(resource, None)
     run_partitions(T)
     agent.on_samples([agent_sample(T, **{"web1.state": 1, "web1.http_ms": 30})], T)
     assert stored_for(env) == []

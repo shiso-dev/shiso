@@ -2,9 +2,10 @@
 
 Computed from the resource on every read, never stored, so it cannot go stale. Each of the eight
 capabilities has a state (unsupported | unknown | available | enabled | degraded), the reason for
-it, what it needs, its limits and the milestone that delivers it. In M03 only `observe` is ever
-`enabled` (when the resource is adopted); everything else the platform will do later is
-`available` (could be done once its milestone delivers it) or `unsupported`/`unknown`.
+it, what it needs, its limits and the milestone that delivers it. `observe`, `logs` and `restart`
+can be `enabled` (when the resource is adopted); everything else the platform will do later is
+`available` (could be done once its milestone delivers it, which no text on a screen names) or
+`unsupported`/`unknown`.
 """
 
 from datetime import datetime
@@ -27,8 +28,8 @@ TABLE: dict[str, tuple[str, frozenset[str], list[str], list[str]]] = {
     ),
     "logs": (
         "M06",
-        frozenset({K.RUNTIME}),
-        ["adopted", "a systemd unit or Compose service", "agent log task"],
+        frozenset({K.RUNTIME, K.POSTGRES_SERVER, K.ROUTE}),
+        ["adopted", "a log the server's own files or journal hold"],
         ["technical logs only, scrubbed"],
     ),
     "restart": (
@@ -77,6 +78,26 @@ def effective_value(resource: Resource, field: str) -> str:
     return str((resource.attributes.get(field) or {}).get("value", "unknown"))
 
 
+def own_postgresql(resource: Resource) -> bool:
+    """Whether a PostgreSQL server is the server's own, not one in a container or elsewhere."""
+    return resource.identity.startswith(f"pg@h{resource.host_id}:")
+
+
+def _logs(resource: Resource) -> tuple[str, str]:
+    if resource.kind == K.POSTGRES_SERVER and not own_postgresql(resource):
+        return "unsupported", "only the log of the server's own PostgreSQL can be read"
+    return "enabled", "on the Logs tab, for whoever may read it"
+
+
+def _restart(resource: Resource, in_a_list: bool) -> tuple[str, str]:
+    # shortcut: a list says "enabled" without asking, because `trouble` costs queries for each
+    # row; the page and the refusal say it. Ask for the whole page at once if a list shows it.
+    controllable, why = (True, "") if in_a_list else trouble(resource)
+    if why:  # unknown whose service it is: an administrator still can, through the server
+        return "unknown" if controllable else "unsupported", why
+    return "enabled", "the server's helper.toml must allow it; production waits for approval"
+
+
 def _observe(resource: Resource, now: datetime) -> tuple[str, str]:
     state = resource.state
     if state == Resource.State.ADOPTED:
@@ -111,13 +132,10 @@ def _other(name: str, resource: Resource, in_a_list: bool) -> tuple[str, str]:
         if resource.environment_id is None:
             return "unsupported", "not assigned to an environment"
     if name == "restart":
-        # shortcut: a list says "enabled" without asking, because `trouble` costs queries for each
-        # row; the page and the refusal say it. Ask for the whole page at once if a list shows it.
-        controllable, why = (True, "") if in_a_list else trouble(resource)
-        if why:  # unknown whose service it is: an administrator still can, through the server
-            return "unknown" if controllable else "unsupported", why
-        return "enabled", "the server's helper.toml must allow it; production waits for approval"
-    return "available", "not enabled yet"
+        return _restart(resource, in_a_list)
+    if name == "logs":
+        return _logs(resource)
+    return "available", "not offered on this page yet"
 
 
 # isolation (decision 0113) -> (milestone that delivers the fix, why restart and deploy wait)

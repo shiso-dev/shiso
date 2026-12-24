@@ -47,22 +47,30 @@ def _is_boolean(queryset: QuerySet[Any], lookup: str) -> bool:
     return isinstance(meta.get_field(last), BooleanField)
 
 
+def _integer(request: Request, parameter: str, *, boolean: bool = False) -> int:
+    raw = request.query_params[parameter]
+    if boolean:
+        raw = {"true": "1", "false": "0"}.get(raw.lower(), raw)
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValidationError({parameter: "Must be an integer."}) from None
+
+
 class ListSearchFilter(SearchFilter):
-    """Integer equality filters and DRF search, always narrowing the supplied queryset."""
+    """Integer equality filters, those by another record and DRF search, always narrowing the
+    supplied queryset."""
 
     def filter_queryset(
         self, request: Request, queryset: QuerySet[Any], view: Any
     ) -> QuerySet[Any]:
         for parameter, lookup in getattr(view, "filter_params", {}).items():
             if parameter in request.query_params:
-                try:
-                    raw = request.query_params[parameter]
-                    if _is_boolean(queryset, lookup):
-                        raw = {"true": "1", "false": "0"}.get(raw.lower(), raw)
-                    value = int(raw)
-                except ValueError:
-                    raise ValidationError({parameter: "Must be an integer."}) from None
+                value = _integer(request, parameter, boolean=_is_boolean(queryset, lookup))
                 queryset = queryset.filter(**{lookup: value})
+        for parameter, belongs in getattr(view, "filter_records", {}).items():
+            if parameter in request.query_params:
+                queryset = queryset.filter(belongs(request.user, _integer(request, parameter)))
         for parameter, lookup in getattr(view, "filter_text", {}).items():
             if parameter in request.query_params:
                 text_value = request.query_params[parameter]
@@ -74,7 +82,8 @@ class ListSearchFilter(SearchFilter):
 
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
         parameters = super().get_schema_operation_parameters(view)
-        for attribute, kind in (("filter_params", "integer"), ("filter_text", "string")):
+        kinds = {"filter_params": "integer", "filter_records": "integer", "filter_text": "string"}
+        for attribute, kind in kinds.items():
             parameters.extend(
                 {"name": name, "in": "query", "required": False, "schema": {"type": kind}}
                 for name in getattr(view, attribute, {})

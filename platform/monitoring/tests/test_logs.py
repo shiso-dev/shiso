@@ -513,7 +513,7 @@ def claimed(agent: Any, rid: str) -> None:
     assert found and found["id"] == rid
 
 
-@pytest.mark.parametrize("model", ["tenancy.Environment", "agents.Host"])
+@pytest.mark.parametrize("model", ["tenancy.Environment", "discovery.Resource"])
 def test_the_logs_tab_is_in_both_forms(model, people):
     body = api_as(people["admin"]).get(f"/api/v1/views/{model}").content
     assert b"logs_tab" in body and b"logs_panel" in body

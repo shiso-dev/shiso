@@ -7,6 +7,7 @@ import pytest
 from django.core.management import call_command
 
 from base.tests.authority_helpers import world as world
+from base.tracking import track
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.agents.models import Host
 from fleet.tests.agents_helpers import make_host
@@ -41,6 +42,7 @@ def test_adopting_resources_of_one_then_two_clients_updates_the_server(world):
     assert stored(host) == (None, 2)  # no sole client when several are behind it
     other.environment = None
     other.save()
+    track(other, None)
     assert stored(host) == (a.client_id, 1)  # un-adopting brings the sole client back
     first.delete()
     seed = Host.objects.get(pk=host.pk)

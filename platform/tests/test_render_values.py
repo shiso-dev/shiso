@@ -209,7 +209,7 @@ def test_one_server_state_reads_one_word_everywhere(users):  # noqa: F811
     admin = users["admin"]
     wanted = {
         "Waiting to enrol": a_server(admin, "waiting", "pending", None),
-        "Enrolled": a_server(admin, "live", "enrolled", 0),
+        "Online": a_server(admin, "live", "enrolled", 0),
         "Offline": a_server(admin, "silent", "enrolled", 600),
         "Revoked": a_server(admin, "gone", "revoked", 600),
     }
@@ -225,7 +225,7 @@ def test_one_server_state_reads_one_word_everywhere(users):  # noqa: F811
         assert row["state_label"] == word  # list and form
         assert looks[row["card_status"][0]]["label"] == word  # card
         assert measured[host.pk]["status_label"] == word  # health
-        assert said.get(host.name) == (None if word == "Enrolled" else word)  # attention
+        assert said.get(host.name) == (None if word == "Online" else word)  # attention
     found = client.get("/api/v1/attention", {"search": "waiting to enrol"}).json()["results"]
     assert [row["label"] for row in found] == ["waiting"]
 

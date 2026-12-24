@@ -1,7 +1,7 @@
 """Which logs a subject has, from what discovery adopted. A source is a key the screen shows and the
 {kind, ref} the agent reads; nothing here comes from the browser except the key."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -11,6 +11,7 @@ from django.apps import apps
 from django.utils import timezone
 
 from discovery import visitors
+from discovery.capabilities import own_postgresql
 from discovery.observation import clock_ahead, last_good_scan
 
 AGENT_UNIT = "shiso-agent.service"  # amendment 0177: the agent's own log is a source of a server
@@ -90,30 +91,16 @@ def _several(status: dict[str, Any]) -> bool:
     return bool(status.get("containers", 1) != 1)
 
 
-def _assemble(
-    odoo: list[Source],
-    flavors: set[str],
-    *,
-    with_agent: bool,
-    with_postgres: bool = True,
-    since: dict[str, int] | None = None,
-    until: int = 0,
-) -> list[Source]:
-    """`since` of each proxy, and `until`: for a person who does not read every line."""
-    out = list(odoo)
-    if with_postgres:
-        pg = f"Add {POSTGRES} to allow_log_paths in /etc/shiso-agent/helper.toml."
-        out.append(Source("postgres", "PostgreSQL", "file", POSTGRES, pg))
-    for flavor in sorted(flavors & set(PROXY_FILES)):
-        for key, label, ref in PROXY_FILES[flavor]:
-            setup = f"Add {ref} to allow_log_paths in /etc/shiso-agent/helper.toml."
-            later = NO_ZONE_MS.get(key, 0)
-            limits = (since[flavor] + later, until + later) if since else (0, 0)
-            out.append(Source(key, label, "file", ref, setup, *limits))
-    if with_agent:
-        setup = _setup(AGENT_UNIT, "allow_log_units")
-        out.append(Source("agent", "SHISO agent", "journal", AGENT_UNIT, setup))
-    return out
+def _agent() -> Source:
+    """The log of SHISO's own agent: the one log that belongs to a server and to no resource."""
+    return Source(
+        "agent", "SHISO agent", "journal", AGENT_UNIT, _setup(AGENT_UNIT, "allow_log_units")
+    )
+
+
+def _postgres() -> Source:
+    setup = f"Add {POSTGRES} to allow_log_paths in /etc/shiso-agent/helper.toml."
+    return Source("postgres", "PostgreSQL", "file", POSTGRES, setup)
 
 
 def _present(host_id: int, kind: str) -> Any:
@@ -224,16 +211,20 @@ def _behind(host_id: int, source: Source) -> tuple[set[int | None], datetime | N
 
 
 def _own_odoo(
-    host_id: int, environment_id: int, sources: list[Source], may_read: MayRead
+    host_id: int, environment_id: int | None, runtimes: Iterable[Any], may_read: MayRead
 ) -> list[Source]:
-    """The Odoo logs of an environment that this person may read. Lines from before a service was
-    its own are left out for whoever does not read everybody's."""
+    """The logs of these Odoo services that this person, who may read the environment if one is
+    named, may read. Lines from before a service was its environment's own are left out for whoever
+    does not read everybody's."""
     out, everything = [], may_read({None})
     ahead = clock_ahead(host_id)
     present = _ms(timezone.now() + ahead) + CLOCK_SLACK * 1000
-    for source in sources:
+    for runtime in runtimes:
+        source = _odoo(runtime.attributes, runtime.status)
+        if source is None or _several(runtime.status):
+            continue
         behind, since = _behind(host_id, source)
-        if behind != {environment_id} and not may_read(behind):
+        if (environment_id is None or behind != {environment_id}) and not may_read(behind):
             continue
         if since and not everything:
             source = replace(source, since=_ms(since + ahead), until=present)
@@ -241,50 +232,60 @@ def _own_odoo(
     return out
 
 
-def for_subject(host_id: int, environment_id: int | None, may_read: MayRead) -> list[Source]:
-    """The sources of a server (no environment) or of one environment. What belongs to the whole
-    server, or to a runtime that serves other environments too, is offered only when `may_read`
-    says the person may read every environment in it (decision 0170 point 4)."""
-    runtimes = _resources(host_id, "runtime", None)
-    if environment_id:
-        runtimes = runtimes.filter(
-            relations_out__kind="serves", relations_out__target__environment_id=environment_id
-        ).distinct()
-    odoo = [
-        source
-        for r in runtimes
-        if (source := _odoo(r.attributes, r.status)) and not _several(r.status)
-    ]
-    if environment_id:
-        odoo = _own_odoo(host_id, environment_id, odoo, may_read)
-    postgres = not environment_id or may_read(postgresql_users(host_id))
-    flavors = {r.flavor for r in _resources(host_id, "route", None)}
+def _proxies(host_id: int, flavors: set[str], may_read: MayRead) -> list[Source]:
+    """The logs of these web proxies of the server, with the time this person reads them from."""
     since, present = None, 0
     if not may_read({None}):  # administrators read every line
         since, now, ahead = proxy_since(host_id), timezone.now(), clock_ahead(host_id)
         others = others_until(host_id, may_read)
-        flavors &= since.keys() if others is None or others <= now else set()
+        flavors = flavors & since.keys() if others is None or others <= now else set()
         if flavors and others:
             since = {flavor: max(known, _ms(others + ahead)) for flavor, known in since.items()}
         present = _ms(now + ahead) + CLOCK_SLACK * 1000
-    return _assemble(
-        odoo, flavors, with_agent=not environment_id, with_postgres=postgres, since=since,
-        until=present,
-    )  # fmt: skip
+    out = []
+    for flavor in sorted(flavors & set(PROXY_FILES)):
+        for key, label, ref in PROXY_FILES[flavor]:
+            setup = f"Add {ref} to allow_log_paths in /etc/shiso-agent/helper.toml."
+            later = NO_ZONE_MS.get(key, 0)
+            limits = (since[flavor] + later, present + later) if since else (0, 0)
+            out.append(Source(key, label, "file", ref, setup, *limits))
+    return out
 
 
-def for_hosts(host_ids: list[int]) -> dict[int, list[Source]]:
-    """The sources of a page of servers, from one query."""
-    rows = apps.get_model("discovery", "Resource").objects.filter(
-        host_id__in=host_ids, state="adopted", kind__in=("runtime", "route")
+def for_subject(host_id: int, environment_id: int | None, may_read: MayRead) -> list[Source]:
+    """The sources of a server (no environment) or of one environment. What belongs to the whole
+    server, or to a runtime that serves other environments too, is offered only when `may_read`
+    says the person may read every environment in it (decision 0170 point 4). A server itself has
+    its agent's log only: every other one is read on the page of its resource."""
+    if not environment_id:
+        return [_agent()]
+    runtimes = _resources(host_id, "runtime", None).filter(
+        relations_out__kind="serves", relations_out__target__environment_id=environment_id
     )
-    odoo: dict[int, list[Source]] = {h: [] for h in host_ids}
-    flavors: dict[int, set[str]] = {h: set() for h in host_ids}
-    for host, kind, attributes, status, flavor in rows.values_list(
-        "host_id", "kind", "attributes", "status", "flavor"
+    odoo = _own_odoo(host_id, environment_id, runtimes.distinct(), may_read)
+    postgres = [_postgres()] if may_read(postgresql_users(host_id)) else []
+    flavors = {r.flavor for r in _resources(host_id, "route", None)}
+    return [*odoo, *postgres, *_proxies(host_id, flavors, may_read)]
+
+
+def for_resource(resource: Any, may_read: MayRead) -> list[Source]:
+    """The log of one adopted resource, by the rules an environment's logs follow; none for a kind
+    without a log. The PostgreSQL log is that of the server's own PostgreSQL: one in a container or
+    on another machine writes elsewhere.
+    shortcut: the newest file counts, whichever of several clusters of the server wrote it. Say
+    which one it is once a scan finds the clusters."""
+    host_id = resource.host_id
+    if resource.kind == "runtime":
+        return _own_odoo(host_id, None, [resource], may_read)
+    elif resource.kind == "postgres_server":
+        return (
+            [_postgres()]
+            if own_postgresql(resource) and may_read(postgresql_users(host_id))
+            else []
+        )
+    elif resource.kind == "route" and (
+        # without a visitor to ask about, the right to read logs would not be asked for at all
+        may_read({None}) or any(may_read({who}) for who in proxy_users(host_id))
     ):
-        if kind == "route":
-            flavors[host].add(flavor)
-        elif (source := _odoo(attributes, status)) and not _several(status):
-            odoo[host].append(source)
-    return {h: _assemble(odoo[h], flavors[h], with_agent=True) for h in host_ids}
+        return _proxies(host_id, {resource.flavor}, may_read)
+    return []

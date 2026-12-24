@@ -1,26 +1,86 @@
 .chart {
+  position: relative; /* holds the hidden table */
   margin: 0;
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
   min-inline-size: 0;
 }
 
-.latest {
+.chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.label {
   color: var(--text-muted);
   font-size: var(--text-13);
 }
 
+.shown {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.shown .label {
+  font-weight: normal;
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+}
+
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* each word stands at the middle of its line */
+  margin-block: -0.5lh;
+  text-align: end;
+}
+
+.scale,
+.axis {
+  color: var(--text-muted);
+  font-size: var(--text-11);
+  font-variant-numeric: tabular-nums;
+}
+
 .plot {
   inline-size: 100%;
-  block-size: calc(var(--control-height) * 2);
+  block-size: calc(var(--space-12) * 3);
   overflow: visible;
 }
 
-.line {
-  fill: none;
-  stroke: var(--accent);
+.grid {
+  stroke: var(--border);
   stroke-width: var(--line-width);
   vector-effect: non-scaling-stroke;
+}
+
+.line,
+.pointer {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pointer {
+  stroke: var(--text-faint);
+  stroke-width: var(--line-width);
+}
+
+.area {
+  fill: var(--accent);
+  opacity: 0.08;
 }
 
 .dot {
@@ -28,18 +88,20 @@
 }
 
 .axis {
+  grid-column: 2;
   display: flex;
   justify-content: space-between;
-  color: var(--text-faint);
-  font-size: var(--text-11);
 }
 
 .empty {
+  display: grid;
+  gap: var(--space-1);
   margin: 0;
   color: var(--text-muted);
 }
 
-/* Read by assistive technology, not drawn. */
+/* Read by assistive technology, not drawn. A box around the table: a table itself is as high as
+ * its rows whatever its size says, and the page would scroll through them. */
 .hidden {
   position: absolute;
   inline-size: var(--line-width);

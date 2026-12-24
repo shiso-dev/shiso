@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The Logs tab of a resource: the log of this one Odoo service, PostgreSQL server or web proxy.
+       It is there for a kind with a log, for whoever may read it; no log line is stored. -->
+  <record id="discovery_resource_view_form_inherit_monitoring" model="ir.ui.view">
+    <field name="name">resources.form.logs</field>
+    <field name="model">discovery.Resource</field>
+    <field name="inherit_id" ref="discovery.discovery_resource_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='operations']" position="before">
+        <page name="logs_tab" string="Logs" invisible="[('can_view_logs', '=', False)]">
+          <field name="logs" readonly="1" string="Logs" widget="logs_panel" block="1"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

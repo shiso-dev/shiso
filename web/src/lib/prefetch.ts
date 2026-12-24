@@ -90,20 +90,19 @@ export function createPrefetch(
             ),
           );
       }
+      // The rows of the related tab a page opens on are drawn with it, so they are too, also in a
+      // workspace that shows the record itself: later they would push down what stands below.
+      const tab = meta?.form?.children?.find((node) => node.type === "tab");
+      const child = new URLSearchParams(search).get("child");
+      for (const field of (!child && tab?.children) || [])
+        if (field.related)
+          reads.push(client.prefetchQuery(relatedQuery(field, id, background)));
       // A plain record page draws its smart buttons' counts, so they are read in the same step.
       if (
         meta &&
         !(spec && new URLSearchParams(search).get("view") === "workspace")
       )
         reads.push(smartCounts(client, meta, page.endpoint, id, background));
-      // So is the related list of the tab that opens first, also in a workspace that shows the
-      // record itself: rows that came later would push down what stands below.
-      if (!new URLSearchParams(search).has("child")) {
-        const tab = meta?.form?.children?.find((node) => node.type === "tab");
-        for (const node of tab?.children ?? [])
-          if (node.related)
-            reads.push(client.prefetchQuery(relatedQuery(node, id)));
-      }
       return Promise.all(reads);
     }
     if (search === undefined) return;

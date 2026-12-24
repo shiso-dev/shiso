@@ -132,7 +132,9 @@ class ResourceSerializer(ResourceWorkspaceFields, ActionSerializer[Resource]):
 
 
 class ResourceDetailSerializer(ResourceSerializer):
-    """With the fields a module adds to the page of a resource only (`detail_only`)."""
+    """The page of one resource. It is a class of its own so that what only the page shows (its
+    logs, whether its chatter is open, the fields a module adds with `detail_only`) is not worked
+    out for every row of a list."""
 
 
 class RelationSerializer(ActionSerializer[Relation]):

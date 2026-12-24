@@ -8,6 +8,12 @@ import { fields } from "../../components/views/Fields";
 import "./LogsPanel";
 import { logQuery } from "./log-query";
 
+vi.mock("../../components/views/RecordLink", () => ({
+  RecordLink: ({ to, label }: { to: string; label: string }) => (
+    <a href={to}>{label}</a>
+  ),
+}));
+
 const answer = {
   state: "ok",
   lines: [
@@ -89,6 +95,14 @@ it("says who reads a log when there is none to offer, and asks the server for no
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("leads to the logs of the server that have a page of their own, also without a log here", () => {
+  const to = "/hosts/1?view=workspace&child=4#tab=logs_tab";
+  show({ ...value, sources: [], links: [{ label: "PostgreSQL", to }] });
+  expect(
+    screen.getByRole("link", { name: "PostgreSQL" }).getAttribute("href"),
+  ).toBe(to);
 });
 
 it("filters with the shared search bar, not native controls", async () => {

@@ -90,6 +90,7 @@ class CsvExportView(APIView):
                     "search_field",
                     *view.filter_params,
                     *getattr(view, "filter_text", {}),
+                    *getattr(view, "filter_records", {}),
                 )
                 if name in request.query_params
             },

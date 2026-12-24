@@ -31,6 +31,10 @@
     <field name="model">discovery.Resource</field>
     <field name="arch" type="xml">
       <form name="resources.form" string="Resource" title="name">
+        <header>
+          <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
+                  confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
+        </header>
         <group name="details" string="Resource">
           <field name="kind_label" readonly="1" string="Kind"/>
           <field name="flavor" readonly="1" string="Flavour"/>
@@ -45,11 +49,16 @@
           <field name="members" readonly="1" string="Affected environments" widget="reference"/>
         </group>
         <notebook>
+          <page name="operations" string="Operations">
+            <field name="id" readonly="1" string="Operations" widget="related_records"
+                   route="/operations" target_filter="resource"/>
+          </page>
           <page name="capabilities_tab" string="Capabilities">
             <field name="capabilities" readonly="1" string="Capabilities"
                    widget="capabilities" block="1"/>
           </page>
         </notebook>
+        <chatter invisible="[('has_chatter', '=', False)]"/>
       </form>
     </field>
   </record>
