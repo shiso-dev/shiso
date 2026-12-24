@@ -27,7 +27,7 @@ RELEASE_TEXT = _text(BUILD) + _text(PUBLISH)
 
 
 def test_ci_runs_on_development_main_ci_branches_pull_requests_and_tags_only():
-    assert TRIGGERS["push"]["branches"] == ["development", "main", "ci/**"]
+    assert TRIGGERS["push"]["branches"] == ["development", "main", "ci/**", "!ci/quick/**"]
     assert TRIGGERS["push"]["tags"]
     assert "pull_request" in TRIGGERS
 

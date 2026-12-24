@@ -3,18 +3,25 @@ name: CI
 # CI runs on pushes to development, main and ci/<packet> branches, and on pull requests. A newer push to a
 # ci/ branch cancels the run before it. No path filter: tests read files under docs/.
 # A version tag (decision 0157: no `v` prefix) runs the same checks, then the release jobs.
+# A short run (started by hand with `files`, pushed to ci/quick/<branch>) runs only `plan` and `test` on
+# those files. It gives no `ci-passed` check: nothing lands on it.
 on:
   push:
-    branches: [development, main, "ci/**"]
+    branches: [development, main, "ci/**", "!ci/quick/**"]
     tags: ["[0-9]*.[0-9]*.[0-9]*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Short run: test files (platform/.../test_*.py) with spaces between them"
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/ci/') }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'quick-' || '' }}${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/') }}
 
 env:
   PYTHON_VERSION: "3.12"
@@ -22,7 +29,25 @@ env:
   COVERAGE_VERSION: "7.18.0" # the shards write the data, the coverage job reads it
 
 jobs:
+  # The shards of the test job: all of them, or in a short run the machines its files need.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+      files: ${{ steps.plan.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          SHISO_QUICK_INPUT: ${{ inputs.files }}
+        run: python3 scripts/ci-plan.py >> "$GITHUB_OUTPUT"
+
   lint:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -49,14 +74,16 @@ jobs:
   # The whole pytest suite, M02/M03/M04 gate suites and workflow replays included, split into shards by
   # recorded file run time (platform/tests/shard.py, shard_weights.json; audit AR66, decision 0152).
   test:
+    needs: [plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 35 # one of 14 shards (about 13 min of tests on 2 workers) plus service and browser setup
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      SHISO_SHARD: ${{ matrix.shard }}/14
+      SHISO_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.total }}
+      SHISO_QUICK_FILES: ${{ needs.plan.outputs.files }} # empty in a full run: the whole suite
       SHISO_TRACE_DIR: ${{ github.workspace }}/traces # a failing browser test writes here (tests/tracing.py)
       TEMPORAL_CLI_VERSION: "1.9.1" # bundles Temporal server 1.32.0; compose runs 1.32.1
       TEMPORAL_CLI_SHA256: 09a0326a51db84d02735e53542b9ebd8c4758daf47482a9ab0abce15844e60d5
@@ -141,7 +168,7 @@ jobs:
       # Django's deployment checks against production-shaped settings (audit F12): an https base URL, one
       # trusted proxy and real (random, not placeholder) secrets. Any other warning fails the job.
       - name: manage.py check --deploy
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && github.event_name != 'workflow_dispatch'
         env:
           SHISO_BASE_URL: https://shiso.example
           SHISO_ALLOWED_HOSTS: shiso.example
@@ -162,7 +189,9 @@ jobs:
       - run: uv run playwright install --with-deps chromium
       # Not `uv run --with`: that is another environment, without the project's own commands beside its Python.
       - run: uv pip install --python .venv pytest-cov==7.0.0 "coverage==$COVERAGE_VERSION"
-      - run: uv run pytest -n 2 --dist loadfile --cov --cov-report= --junitxml=junit/shard-${{ matrix.shard }}.xml
+      - run: |
+          read -ra files <<<"$SHISO_QUICK_FILES"
+          uv run pytest -n 2 --dist loadfile --cov --cov-report= --junitxml=junit/shard-${{ matrix.shard }}.xml "${files[@]}"
         env:
           COVERAGE_FILE: .coverage.${{ matrix.shard }}
       - name: Upload coverage data
@@ -173,18 +202,18 @@ jobs:
           include-hidden-files: true
           retention-days: 3
       # The sign-in add-on test loads tests/addons through SHISO_ADDONS_PATH (tests/signin_settings.py).
-      - if: matrix.shard == 1
+      - if: matrix.shard == 1 && github.event_name != 'workflow_dispatch'
         env:
           SHISO_SHARD: "" # all of its files, not this shard's part
         run: uv run pytest --junitxml=junit/extra-signin.xml --ds=tests.signin_settings platform/base/tests/test_signin_addon.py platform/base/tests/test_mfa.py platform/fleet/tests/test_mfa_trust.py platform/base/tests/test_trusted_browsers.py
       # The add-on template test copies docs/modules/template to a folder named my_addon (tests/template_addon_settings.py).
-      - if: matrix.shard == 1
+      - if: matrix.shard == 1 && github.event_name != 'workflow_dispatch'
         env:
           SHISO_SHARD: "" # all of its files, not this shard's part
         run: uv run pytest --junitxml=junit/extra-template.xml --ds=tests.template_addon_settings platform/base/tests/test_template_addon.py
       # SHISO with only `base` loaded (tests/base_only_settings.py): test_base_alone.py and the files of
       # base/tests that need no other module. SHISO_SHARD is emptied: it would keep only a part of them.
-      - if: matrix.shard == 1
+      - if: matrix.shard == 1 && github.event_name != 'workflow_dispatch'
         env:
           SHISO_SHARD: ""
         run: >-
@@ -251,6 +280,7 @@ jobs:
   # How much of the platform's code the shards ran, in the run's summary. A report with no threshold:
   # `ci-passed` does not wait for it.
   coverage:
+    if: github.event_name != 'workflow_dispatch'
     needs: [test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -270,6 +300,7 @@ jobs:
           uvx "coverage@$COVERAGE_VERSION" report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   web:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -294,6 +325,7 @@ jobs:
         run: npm audit --audit-level=high
 
   secrets:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -314,6 +346,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts=HEAD --redact --verbose --exit-code 1 .
 
   licenses:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -332,6 +365,7 @@ jobs:
 
   # Go agent (A2): no database and no Temporal, only the toolchain.
   agent:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -375,6 +409,7 @@ jobs:
   # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
   # the API, the worker, the agent and the helper. The images are pinned by digest in the script.
   service-control:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -404,6 +439,7 @@ jobs:
   # the backup job, the helper or install.sh changed, and for every release. `ci-passed` takes no skipped job:
   # without such a change `backup` runs once and does nothing.
   backup-needed:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -438,6 +474,7 @@ jobs:
           echo "runs=$(tr -d '\n' <<<"$runs")" >> "$GITHUB_OUTPUT"
 
   backup:
+    if: github.event_name != 'workflow_dispatch'
     needs: [backup-needed]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -604,6 +641,7 @@ jobs:
   # Developer Certificate of Origin (audit F08, CONTRIBUTING.md): a pull request fails when any of its
   # commits lacks `Signed-off-by: Name <email>`. On pushes the job runs and passes, so `ci-passed` can need it.
   dco:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -627,10 +665,19 @@ jobs:
 
   # The one check `development` and `main` require (audit AR66): green only when every job above passed.
   # The release jobs are left out: they run after this one, on version tags only.
+  # A short run has its own name here: branch protection counts a skipped job as passed, so this job
+  # always runs, and a short run never leaves a check called `ci-passed`.
   ci-passed:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [lint, test, web, secrets, licenses, agent, service-control, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, service-control, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: "! echo '${{ toJSON(needs.*.result) }}' | grep -qE 'failure|cancelled|skipped'"
+      - if: github.event_name != 'workflow_dispatch'
+        run: "! echo '${{ toJSON(needs.*.result) }}' | grep -qE 'failure|cancelled|skipped'"
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          PLAN: ${{ needs.plan.result }}
+          TEST: ${{ needs.test.result }}
+        run: test "$PLAN $TEST" = "success success"
