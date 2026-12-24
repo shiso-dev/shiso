@@ -38,6 +38,7 @@ const (
 // enrolment, heartbeat and key rotation.
 type stub struct {
 	mu           sync.Mutex
+	now          func() time.Time // the agent's clock, see newBox
 	st           *signingtest.State
 	url          string
 	tokenUsed    bool
@@ -59,7 +60,7 @@ type stub struct {
 
 func newStub(t *testing.T) *stub {
 	t.Helper()
-	s := &stub{st: &signingtest.State{
+	s := &stub{now: time.Now, st: &signingtest.State{
 		Keys: map[string]string{}, SeenNonces: map[string]bool{}, Revoked: map[string]bool{},
 		Min: 1, Max: 1, RecordNonces: true,
 	}}
@@ -75,9 +76,8 @@ func reply(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func apiError(w http.ResponseWriter, status int, code string) {
-	// With the server's time, as the platform sends it, a client whose clock ran ahead corrects itself.
-	reply(w, status, map[string]any{"error": map[string]any{"code": code, "message": "test", "server_time_ms": time.Now().UnixMilli()}})
+func (s *stub) apiError(w http.ResponseWriter, status int, code string) {
+	reply(w, status, map[string]any{"error": map[string]any{"code": code, "message": "test", "server_time_ms": s.now().UnixMilli()}})
 }
 
 func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
@@ -93,22 +93,22 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.st.Now = time.Now().Unix()
+	s.st.Now = s.now().Unix()
 	s.st.KeyFromBody = r.URL.Path == "/agent/v1/enroll"
 	verdict := signingtest.Verify(signingtest.Request{Method: r.Method, Target: r.URL.RequestURI(), Header: r.Header, Body: body}, s.st)
 	s.paths, s.verdicts = append(s.paths, r.URL.Path), append(s.verdicts, verdict)
 	s.bodies = append(s.bodies, body)
 	if verdict != "" {
-		apiError(w, 401, verdict)
+		s.apiError(w, 401, verdict)
 		return
 	}
-	now := map[string]any{"server_time_ms": time.Now().UnixMilli(), "protocol": client.Range{Min: 1, Max: 1}}
+	now := map[string]any{"server_time_ms": s.now().UnixMilli(), "protocol": client.Range{Min: 1, Max: 1}}
 	var doc map[string]string
 	_ = json.Unmarshal(body, &doc)
 	switch r.URL.Path {
 	case "/agent/v1/enroll":
 		if doc["token"] != token || s.tokenUsed {
-			apiError(w, 401, "invalid_enrollment_token")
+			s.apiError(w, 401, "invalid_enrollment_token")
 			return
 		}
 		s.tokenUsed = true
@@ -118,7 +118,7 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 	case "/agent/v1/heartbeat":
 		if s.heartbeat != nil {
 			if status, code := s.heartbeat(); status != 200 {
-				apiError(w, status, code)
+				s.apiError(w, status, code)
 				return
 			}
 		}
@@ -130,11 +130,11 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.noProof {
 			if len(doc) != 1 {
-				apiError(w, 400, "schema_invalid")
+				s.apiError(w, 400, "schema_invalid")
 				return
 			}
 		} else if !provesTheNewKey(doc, s.st.Keys[agentID]) {
-			apiError(w, 400, "bad_request")
+			s.apiError(w, 400, "bad_request")
 			return
 		}
 		if s.rotateStatus == 0 || s.rotateApply {
@@ -145,7 +145,7 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if s.rotateStatus != 0 {
-			apiError(w, s.rotateStatus, cmp.Or(s.rotateCode, "internal_error"))
+			s.apiError(w, s.rotateStatus, cmp.Or(s.rotateCode, "internal_error"))
 			return
 		}
 		now["agent_id"] = agentID
@@ -169,7 +169,7 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 			reply(w, 200, map[string]string{"status": "recorded", "fence": "current"})
 			return
 		}
-		apiError(w, 404, "bad_request")
+		s.apiError(w, 404, "bad_request")
 	}
 }
 
@@ -223,6 +223,12 @@ func newBox(t *testing.T) *box {
 	b.env = Env{
 		Version: "0.1.0", Protocol: client.Range{Min: 1, Max: 1}, MachineIDPath: b.machine,
 		Log: slog.New(slog.NewTextHandler(b.logs, nil)),
+	}
+	b.stub.now = func() time.Time { // one clock for both: with two, fastClock leaves the signature's time window
+		if b.env.Clock != nil {
+			return b.env.Clock.Now()
+		}
+		return time.Now()
 	}
 	b.cfg = config.Config{PlatformURL: b.stub.url, StateDir: filepath.Join(dir, "state"), KeyPath: filepath.Join(dir, "state", "agent.key")}
 	return b
