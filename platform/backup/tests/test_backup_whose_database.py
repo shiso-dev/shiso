@@ -34,7 +34,7 @@ from .backup_helpers import (
 pytestmark = pytest.mark.django_db
 BACKUPS = "/api/v1/models/backup.backup/"
 OPERATIONS = "/api/v1/models/operations.operation/"
-OF_B = ("client-b", "18.0", "secret_b")
+OF_B = ("client-b", "18.0-of-b", "secret_b")  # no time of day contains one of these
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def service_of_b(db: Resource) -> None:
         kind="runtime", flavor="systemd", identity="b", name="client-b.service", host=old.host,
         state="adopted", first_seen=now, last_seen=now, first_scan=scan, last_scan=scan,
         attributes={"unit": "client-b.service", "addons_path": "/opt/client-b/addons",
-                    "version": {"value": "18.0"}},
+                    "version": {"value": "18.0-of-b"}},
         derived={"isolation": "own", "members": []},
     )  # fmt: skip
     Relation.objects.create(kind="serves", source=new, target=db, basis=UNCONFIRMED, last_scan=scan)
