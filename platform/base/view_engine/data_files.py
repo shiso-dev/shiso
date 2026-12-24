@@ -3,6 +3,7 @@
 `<record id model>` with `<field>` children (text, `ref` or a plain-literal `eval`) creates or
 updates one row and keeps its external ID (`module.id`) in `ExternalId`. On a database that has
 the row already, the first load attaches the external ID by the model's `natural_key_fields`
+(or a row its `also_same` names)
 and creates nothing twice. A record in `<data noupdate="1">` is created once and then left
 alone; any other is brought up to the file at every load, but only in the fields the file names.
 A `ref` to an id that does not exist stops the load, naming `module/path.xml:line`.
@@ -20,6 +21,7 @@ from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from lxml import etree
 
 from base.accounts import permission_files
@@ -92,6 +94,17 @@ def _plain_value(child: etree._Element, field: Any) -> Any:
         raise xml_views.fail(child, f"{field.name}: {'; '.join(exc.messages)}") from None
 
 
+def same_row(model: Any, values: dict[str, Any], manager: Any) -> Any:
+    """The row there already: by the model's natural keys, or one its `also_same` names."""
+    names = [model._meta.get_field(k).attname for k in getattr(model, "natural_key_fields", ())]
+    if not names or not all(name in values for name in names):
+        return None
+    same = Q(**{name: values[name] for name in names})
+    if also := getattr(model, "also_same", None):
+        same |= also(values)
+    return manager.filter(same).first()
+
+
 class Loader:
     def __init__(self, using: str):
         from base.accounts.models import ExternalId
@@ -130,14 +143,8 @@ class Loader:
             raise xml_views.fail(el, f"id {rid!r} already names a {ext.model}")
         found = manager.filter(pk=ext.res_id).first() if ext else None
         attached = False
-        keys = getattr(model, "natural_key_fields", ())
-        if found is None and keys and all(model._meta.get_field(k).attname in values for k in keys):
-            found = manager.filter(
-                **{
-                    model._meta.get_field(k).attname: values[model._meta.get_field(k).attname]
-                    for k in keys
-                }
-            ).first()
+        if found is None:
+            found = same_row(model, values, manager)
             attached = found is not None
         if found is None:
             found = model(**values)

@@ -16,9 +16,9 @@ def _words(key: str) -> str:
 
 def subject_of(message: Message) -> str:
     verb = "recovered" if message.kind == "recovered" else message.severity
-    where = " ".join(
-        (message.environment or "the platform").split()
-    )  # a name may hold a line break
+    where = " ".join(  # a name may hold a line break
+        (message.environment or message.server or "the platform").split()
+    )
     return f"SHISO {verb}: {_words(message.event_type)} on {where}"
 
 
@@ -26,7 +26,8 @@ def body_of(message: Message) -> str:
     return (
         f"{_words(message.event_type).capitalize()} ({message.severity}), {message.kind}.\n"
         f"Environment: {message.environment or '-'}\n"
-        f"Project: {message.project or '-'}\n\n"
+        f"Project: {message.project or '-'}\n"
+        f"Server: {message.server or '-'}\n\n"
         f"{message.link}\n"
     )
 
@@ -43,8 +44,11 @@ class EmailKind(ChannelKind):
     takes_address = True
 
     def send(self, message: Message, channel: "Channel", recipient: Any) -> SendResult:
+        if services.first_active() is None:
+            return SendResult(ok=False, error=services.NO_SERVER, skipped=True)
         address = address_of(recipient)
         if not address:
-            return SendResult(ok=False, error="This person has no email address.")
+            reason = "This person has no email address."
+            return SendResult(ok=False, error=reason, skipped=True)
         sent = services.send(address, subject_of(message), body_of(message))
         return SendResult(ok=sent.ok, error=sent.error)

@@ -300,7 +300,8 @@ def test_listing_channels_reads_no_header_value(api, monkeypatch):
     monkeypatch.setattr("base.vault.services.get", refuse)
     listed = api.get(CHANNELS)
     assert listed.status_code == 200, listed.content
-    assert "x-team" in listed.json()["results"][0]["secrets_set"]
+    hook = next(row for row in listed.json()["results"] if row["name"] == "Hook")
+    assert "x-team" in hook["secrets_set"]
 
 
 # N6 ----------------------------------------------------------------------------------------

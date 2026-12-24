@@ -57,17 +57,25 @@ def backoff(attempts: int) -> timedelta:
     return timedelta(minutes=steps[min(attempts, len(steps)) - 1])
 
 
+def plain(name: str) -> str:
+    """A name as one line, without characters a reader does not see."""
+    return " ".join("".join(c for c in name if c.isprintable() or c.isspace()).split())
+
+
 def message_for(row: Delivery) -> Message:
     incident = row.incident
     environment = incident.environment
+    # an environment's incident goes to its client's people, who are not told of servers
+    host = None if environment else incident.host
     return Message(
         incident_id=str(incident.pk),
         kind=row.message_kind,
         severity=incident.severity,
         event_type=incident.rule.event_type,
-        environment=environment.name if environment else "",
-        project=environment.project.name if environment else "",
+        environment=plain(environment.name) if environment else "",
+        project=plain(environment.project.name) if environment else "",
         link=f"{settings.SHISO_BASE_URL}/incidents/{incident.pk}",
+        server=plain(host.name) if host else "",
     )
 
 
@@ -78,6 +86,7 @@ def claim(now: datetime) -> Delivery | None:
             .filter(state__in=(Delivery.State.QUEUED, Delivery.State.FAILED), channel__active=True)
             .filter(Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now))
             .select_related("channel", "incident__rule", "incident__environment__project")
+            .select_related("incident__host")
             .select_related("recipient_user", "recipient")
             .order_by("attempts", "id")
             .first()
@@ -103,7 +112,16 @@ def attempt(row: Delivery) -> SendResult:
         contract.current_delivery_id.reset(token)
 
 
+def skip(row: Delivery, reason: str) -> None:
+    row.state, row.next_attempt_at = Delivery.State.SKIPPED, None
+    row.last_error = scrub_error_text(reason)[:MAX_ERROR]
+    row.save(update_fields=["state", "last_error", "next_attempt_at"])
+
+
 def settle(row: Delivery, result: SendResult, now: datetime) -> None:
+    if result.skipped:
+        skip(row, result.error)
+        return
     if result.ok:
         row.state, row.sent_at, row.last_error, row.next_attempt_at = "sent", now, "", None
     else:
@@ -112,11 +130,6 @@ def settle(row: Delivery, result: SendResult, now: datetime) -> None:
         row.last_error = scrub_error_text(result.error)[:MAX_ERROR]
         row.next_attempt_at = None if gave_up else row.next_attempt_at
     row.save(update_fields=["state", "sent_at", "last_error", "next_attempt_at"])
-
-
-def skip(row: Delivery, reason: str) -> None:
-    row.state, row.last_error, row.next_attempt_at = Delivery.State.SKIPPED, reason, None
-    row.save(update_fields=["state", "last_error", "next_attempt_at"])
 
 
 def send_due(now: datetime | None = None) -> int:

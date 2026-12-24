@@ -2488,7 +2488,7 @@ export interface components {
             headers?: components["schemas"]["HeaderLine"][];
             readonly secrets_set: string[];
             readonly has_next_secret: boolean;
-            /** @description The last three deliveries on this channel all failed. */
+            /** @description The last three deliveries on this channel that were tried all failed. */
             readonly needs_attention: boolean;
             readonly actions: {
                 [key: string]: {

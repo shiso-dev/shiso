@@ -96,11 +96,9 @@ REPOSITORY_ADDRESS = "git@git.example.com:acme/addons.git"
 
 def seed_alerting(env: Environment, incident: Any) -> None:
     """A row for each alerting list (channels, recipients, windows, deliveries)."""
-    from monitoring.models import AlertRecipient, Channel, MaintenanceWindow
-    from monitoring.tests.channel_helpers import email_channel, mod
+    from monitoring.models import AlertRecipient, MaintenanceWindow
+    from monitoring.tests.channel_helpers import mod
 
-    if not Channel.objects.filter(kind="email").exists():  # environments share the one channel
-        email_channel(1, name="Email")
     AlertRecipient.objects.get_or_create(address="ops@example.com", environment=env)
     MaintenanceWindow.objects.get_or_create(
         environment=env,
@@ -122,7 +120,8 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
     assert env
     incident = make_incident(environment=env)
     MailServer.objects.get_or_create(
-        name="Outgoing", defaults={"host": "smtp.example.com", "from_address": "ops@example.com"}
+        name="Company SMTP",
+        defaults={"host": "smtp.example.com", "from_address": "ops@example.com"},
     )
     seed_alerting(env, incident)
     # The inbox needs a notification: a colleague mentions the administrators, one of whom looks.

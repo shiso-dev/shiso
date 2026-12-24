@@ -132,3 +132,14 @@ def test_api_denial_for_a_non_admin_is_audited():
     event = AuditEvent.objects.get()
     assert (event.actor, event.action, event.outcome) == (dev, "api.denied", "denied")
     assert (event.target_type, event.target_id) == ("endpoint", "/api/v1/models/accounts.grant/")
+
+
+@pytest.mark.django_db
+def test_a_type_that_a_module_adds_later_keeps_its_details():
+    """Something audited while modules load reads the list before the last module adds to it."""
+    from base.audit.models import AuditEventType
+    from base.audit.services import _redact
+
+    assert _redact("later.added", {"name": "x"}) == {}
+    AuditEventType.objects.create(action="later.added", detail_keys=["name"])
+    assert _redact("later.added", {"name": "x"}) == {"name": "x"}

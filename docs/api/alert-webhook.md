@@ -16,11 +16,13 @@ a redirect is never followed. Any `2xx` answer is success; anything else is retr
 ## Body
 
 ```json
-{"incident_id":"42","state":"triggered","severity":"critical","kind":"opened","event_type":"health_down","environment":"Acme ERP / Production","project":"Acme ERP","link":"https://shiso.example/incidents/42"}
+{"incident_id":"42","state":"triggered","severity":"critical","kind":"opened","event_type":"health_down","environment":"Acme ERP / Production","project":"Acme ERP","server":"","link":"https://shiso.example/incidents/42"}
 ```
 
 `incident_id` is stable for the life of the incident. `state` is `triggered` (a new alert or a
 reminder) or `resolved` (the incident recovered). `severity` is `info`, `warning` or `critical`.
+`server` is the server's name, on one line, when the alert is about a server; `environment` and
+`project` are then empty. All three are empty for an alert about SHISO itself.
 There are no log lines and no secrets in a body. The heartbeat is a body with `"type":"heartbeat"`.
 
 ## Verify

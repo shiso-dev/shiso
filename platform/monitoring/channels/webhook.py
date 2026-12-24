@@ -210,6 +210,7 @@ class WebhookKind(ChannelKind):
                 "event_type": message.event_type,
                 "environment": message.environment,
                 "project": message.project,
+                "server": message.server,
                 "link": message.link,
             },
         )

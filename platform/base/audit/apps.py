@@ -22,13 +22,13 @@ class AuditConfig(AppConfig):
         from base.audit.services import forget_detail_keys
         from base.configuration import services as configuration
 
-        def forget(**kwargs: Any) -> None:
-            forget_detail_keys()
-
+        # The function itself: Django keeps a function made in here only until `ready` ends.
         for signal in (post_save, post_delete):
-            signal.connect(forget, sender=AuditEventType, dispatch_uid=f"forget_{signal}")
+            signal.connect(
+                forget_detail_keys, sender=AuditEventType, dispatch_uid=f"forget_{signal}"
+            )
         configuration.register_overruled(
             "base.system_audit_retention_days", "base.audit_retention_days"
         )
-        post_migrate.connect(forget, dispatch_uid="forget_detail_keys")
+        post_migrate.connect(forget_detail_keys, dispatch_uid="forget_detail_keys")
         post_migrate.connect(grant_prune_role, sender=self, dispatch_uid="grant_prune_role")

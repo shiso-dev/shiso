@@ -34,12 +34,14 @@ class Message:
     environment: str
     project: str
     link: str
+    server: str = ""  # a server's incident only; one line
 
 
 @dataclass(frozen=True)
 class SendResult:
     ok: bool
     error: str = ""  # short; the caller scrubs it before it is stored
+    skipped: bool = False  # nothing to send with: not tried, not retried, not a failure
 
 
 class ChannelKind:

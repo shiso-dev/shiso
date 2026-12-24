@@ -141,10 +141,9 @@ class ChannelSerializer(ActionSerializer[Channel]):
         return obj.has_secret("signing_secret_next")
 
     def get_needs_attention(self, obj: Channel) -> bool:
-        """The last three deliveries on this channel all failed."""
-        last = (
-            Delivery.objects.filter(channel=obj).order_by("-id").values_list("state", flat=True)[:3]
-        )
+        """The last three deliveries on this channel that were tried all failed."""
+        tried = Delivery.objects.filter(channel=obj).exclude(state=Delivery.State.SKIPPED)
+        last = tried.order_by("-id").values_list("state", flat=True)[:3]
         return len(last) == 3 and all(s in ("failed", "gave_up") for s in last)
 
     def validate_headers(self, lines: list[dict[str, str]]) -> list[dict[str, str]]:

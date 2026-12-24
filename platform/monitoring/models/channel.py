@@ -25,6 +25,11 @@ class Channel(models.Model):
     url = models.URLField(max_length=500, blank=True)
     allow_private = models.BooleanField(default=False)
 
+    @classmethod
+    def also_same(cls, values: dict[str, Any]) -> models.Q:
+        """A data file adds no second email channel: two send every email twice."""
+        return models.Q(kind="email") if values.get("kind") == "email" else models.Q()
+
     def __str__(self) -> str:
         return self.name
 
@@ -79,8 +84,8 @@ class Channel(models.Model):
         created = self._state.adding
         with transaction.atomic():
             super().save(*args, **kwargs)
-            # the built-in in-app channel comes from a data file, not from a person
-            if created and self.kind != "in_app":
+            # the built-in channels, in app and email, come from a data file, not from a person
+            if created and (self.audit_actor or self.kind not in ("in_app", "email")):
                 audit.record(
                     self.audit_actor,
                     "monitoring.channel_created",

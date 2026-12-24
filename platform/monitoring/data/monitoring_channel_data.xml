@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- The in-app channel needs no settings; it stays registered so recipients treat it like any other. -->
+  <!-- Neither needs a setting: email goes through the outgoing mail server, when there is one. -->
   <data noupdate="1">
     <record id="monitoring_channel_in_app" model="monitoring.Channel">
       <field name="name">In app</field>
       <field name="kind">in_app</field>
+      <field name="active" eval="True"/>
+    </record>
+    <record id="monitoring_channel_email" model="monitoring.Channel">
+      <field name="name">Email</field>
+      <field name="kind">email</field>
       <field name="active" eval="True"/>
     </record>
   </data>

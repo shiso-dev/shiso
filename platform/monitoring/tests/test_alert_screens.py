@@ -111,7 +111,7 @@ def test_the_email_channel_sends_through_the_first_active_server_by_sequence(adm
         server("high", high, 20)
         server("off", off, 1, active=False)
         server("low", low, 10)
-        channel = make_channel("email", "Email")
+        channel = mod("models").Channel.objects.get(kind="email")
         recipient = type("R", (), {"address": "ops@example.com"})()
         result = (
             mod("channels.contract")
@@ -132,7 +132,7 @@ def test_with_no_active_server_the_email_channel_says_so_without_raising():
         .kinds()["email"]()
         .send(
             import_module("monitoring.tests.channel_helpers").make_message(),
-            make_channel("email", "Email"),
+            mod("models").Channel.objects.get(kind="email"),
             type("R", (), {"address": "ops@example.com"})(),
         )
     )

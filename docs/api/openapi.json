@@ -13309,7 +13309,7 @@
                     },
                     "needs_attention": {
                         "type": "boolean",
-                        "description": "The last three deliveries on this channel all failed.",
+                        "description": "The last three deliveries on this channel that were tried all failed.",
                         "readOnly": true
                     },
                     "actions": {

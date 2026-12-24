@@ -15,7 +15,6 @@ from base.view_engine.registry import declarations
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident, mod
-from monitoring.tests.channel_helpers import make_channel
 
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
@@ -139,7 +138,6 @@ def screens(ui_world):
         name="Outgoing",
         defaults={"host": "smtp.example.com", "from_address": "ops@example.com", "port": 1},
     )
-    make_channel("email", "Email")
     incident = make_incident(environment=prod, subject=f"{LONG}: the service is down again")
     mod("dispatch").dispatch(incident, "opened")
     return ui_world | {"client": client, "host": host, "resource": resource}
