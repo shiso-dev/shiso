@@ -205,7 +205,8 @@ def test_a_source_that_fails_never_stops_the_client_list_or_a_new_client(
     monkeypatch.setattr(shell_parts, "load", lambda: shell_parts.Parts(sources, (), (), None))
     boss = people["administrator"]
     assert numbers(boss) == {world.a.pk: 0, world.b.pk: 1}
-    assert ServerError.objects.count() == 1
+    # by its text: errors are stored on a connection of their own, so other tests' ones stay
+    assert ServerError.objects.filter(message="the module is broken").count() == 1
     made = api_as(boss).post(
         "/api/v1/models/tenancy.client/",
         {"name": "New", "slug": "new"},
