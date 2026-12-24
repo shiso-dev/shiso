@@ -30,8 +30,9 @@ func started(run string) string {
 type unitHost struct {
 	owner, state, result string
 	entries              []map[string]any
-	page                 int // entries per reply, 0: all
-	late                 int // so many reads do not show the last entry yet
+	page                 int    // entries per reply, 0: all
+	late                 int    // so many reads do not show the last entry yet
+	ends                 string // the result it ends with after the next look at it
 	onStart              func(*unitHost)
 	verbs                []string
 }
@@ -52,6 +53,11 @@ func (h *unitHost) ServiceAction(_ context.Context, verb, unit string) error {
 }
 
 func (h *unitHost) SystemdShow(context.Context, string, ...string) (string, error) {
+	defer func() {
+		if h.ends != "" {
+			h.state, h.result = "failed", h.ends
+		}
+	}()
 	return fmt.Sprintf("Description=SHISO backup of %s: database prod\nActiveState=%s\nResult=%s\nExecMainStatus=0\n", h.owner, h.state, h.result), nil
 }
 
@@ -132,6 +138,24 @@ func TestASecondStartChangesNothing(t *testing.T) {
 	}
 }
 
+// The job can write its last line before systemd has said why the unit ends.
+func TestTheReasonOfAUnitThatIsStillEnding(t *testing.T) {
+	for word, want := range map[string]string{"oom-kill": "memory_limit", "exit-code": "fence_lost"} {
+		h := newUnit()
+		h.say(job, runA, started(runA), `{"v":1,"event":"failed","error":"fence_lost"}`)
+		h.state, h.ends = "deactivating", word
+		if s := status(h, runA, "1"); s["state"] != "failed" || s["error"] != want {
+			t.Errorf("%s: %v", word, s)
+		}
+	}
+	h := newUnit() // one that never ends does not hold up the answer
+	h.say(job, runA, started(runA), `{"v":1,"event":"failed","error":"fence_lost"}`)
+	h.state = "deactivating"
+	if s := status(h, runA, "1"); s["state"] != "failed" || s["error"] != "fence_lost" {
+		t.Errorf("%v", s)
+	}
+}
+
 func TestAStartThatDoesNotWork(t *testing.T) {
 	h := newUnit()
 	h.onStart = func(h *unitHost) { h.say(job, runA, `{"v":1,"event":"failed","error":"template_outdated"}`) }
@@ -160,26 +184,28 @@ func TestWhatIsNotAResult(t *testing.T) {
 		result      string
 		want, error string
 	}{
-		"done":                   {lines: []string{doneAs}, want: "done"},
-		"not complete":           {lines: []string{notComplete}, want: "not_complete"},
-		"failed":                 {lines: []string{`{"v":1,"event":"failed","error":"storage_full"}`}, want: "failed", error: "storage_full"},
-		"forgotten unit":         {want: "failed", error: "ended_without_result"},
-		"of an older run":        {lines: []string{doneAs}, run: runB, want: "failed", error: "ended_without_result"},
-		"of another unit":        {lines: []string{doneAs}, unit: "odoo.service", want: "failed", error: "ended_without_result"},
-		"done, no complete":      {lines: []string{strings.Replace(doneAs, `"complete":true,`, "", 1)}, want: "failed", error: "ended_without_result"},
-		"done, not whole":        {lines: []string{strings.Replace(doneAs, "true", "false", 1)}, want: "failed", error: "ended_without_result"},
-		"done, without a table":  {lines: []string{strings.Replace(doneAs, `"files":3`, `"files":3,"left_out":1`, 1)}, want: "failed", error: "ended_without_result"},
-		"done, unknown field":    {lines: []string{strings.Replace(doneAs, `"v":1`, `"v":1,"x":1`, 1)}, want: "failed", error: "ended_without_result"},
-		"done, bad name":         {lines: []string{strings.Replace(doneAs, "cgkwdxpx", "../../etc", 1)}, want: "failed", error: "ended_without_result"},
-		"too long":               {lines: []string{doneAs + strings.Repeat(" ", 3000)}, want: "failed", error: "ended_without_result"},
-		"text as error":          {lines: []string{`{"v":1,"event":"failed","error":"password=x"}`}, want: "failed", error: "ended_without_result"},
-		"time limit, no line":    {state: "failed", result: "timeout", want: "failed", error: "time_limit"},
-		"time limit, one line":   {lines: []string{`{"v":1,"event":"failed","error":"stopped"}`}, state: "failed", result: "timeout", want: "failed", error: "time_limit"},
-		"memory limit, no line":  {state: "failed", result: "oom-kill", want: "failed", error: "memory_limit"},
-		"memory limit, the dump": {lines: []string{`{"v":1,"event":"failed","error":"dump_failed"}`}, state: "failed", result: "oom-kill", want: "failed", error: "memory_limit"},
-		"another failure":        {lines: []string{`{"v":1,"event":"failed","error":"dump_failed"}`}, state: "failed", result: "exit-code", want: "failed", error: "dump_failed"},
-		"still running":          {state: "active", want: "running"},
-		"a later run is on":      {lines: []string{started(runB)}, run: runB, state: "active", want: "failed", error: "ended_without_result"},
+		"done":                    {lines: []string{doneAs}, want: "done"},
+		"not complete":            {lines: []string{notComplete}, want: "not_complete"},
+		"failed":                  {lines: []string{`{"v":1,"event":"failed","error":"storage_full"}`}, want: "failed", error: "storage_full"},
+		"forgotten unit":          {want: "failed", error: "ended_without_result"},
+		"of an older run":         {lines: []string{doneAs}, run: runB, want: "failed", error: "ended_without_result"},
+		"of another unit":         {lines: []string{doneAs}, unit: "odoo.service", want: "failed", error: "ended_without_result"},
+		"done, no complete":       {lines: []string{strings.Replace(doneAs, `"complete":true,`, "", 1)}, want: "failed", error: "ended_without_result"},
+		"done, not whole":         {lines: []string{strings.Replace(doneAs, "true", "false", 1)}, want: "failed", error: "ended_without_result"},
+		"done, without a table":   {lines: []string{strings.Replace(doneAs, `"files":3`, `"files":3,"left_out":1`, 1)}, want: "failed", error: "ended_without_result"},
+		"done, unknown field":     {lines: []string{strings.Replace(doneAs, `"v":1`, `"v":1,"x":1`, 1)}, want: "failed", error: "ended_without_result"},
+		"done, bad name":          {lines: []string{strings.Replace(doneAs, "cgkwdxpx", "../../etc", 1)}, want: "failed", error: "ended_without_result"},
+		"too long":                {lines: []string{doneAs + strings.Repeat(" ", 3000)}, want: "failed", error: "ended_without_result"},
+		"text as error":           {lines: []string{`{"v":1,"event":"failed","error":"password=x"}`}, want: "failed", error: "ended_without_result"},
+		"time limit, no line":     {state: "failed", result: "timeout", want: "failed", error: "time_limit"},
+		"time limit, one line":    {lines: []string{`{"v":1,"event":"failed","error":"stopped"}`}, state: "failed", result: "timeout", want: "failed", error: "time_limit"},
+		"memory limit, no line":   {state: "failed", result: "oom-kill", want: "failed", error: "memory_limit"},
+		"memory limit, the dump":  {lines: []string{`{"v":1,"event":"failed","error":"dump_failed"}`}, state: "failed", result: "oom-kill", want: "failed", error: "memory_limit"},
+		"memory limit, the lock":  {lines: []string{`{"v":1,"event":"failed","error":"fence_lost"}`}, state: "failed", result: "oom-kill", want: "failed", error: "memory_limit"},
+		"time limit, a full disk": {lines: []string{`{"v":1,"event":"failed","error":"storage_full"}`}, state: "failed", result: "timeout", want: "failed", error: "storage_full"},
+		"another failure":         {lines: []string{`{"v":1,"event":"failed","error":"dump_failed"}`}, state: "failed", result: "exit-code", want: "failed", error: "dump_failed"},
+		"still running":           {state: "active", want: "running"},
+		"a later run is on":       {lines: []string{started(runB)}, run: runB, state: "active", want: "failed", error: "ended_without_result"},
 	} {
 		h := newUnit()
 		h.say(job, runA, started(runA))

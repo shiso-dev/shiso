@@ -187,7 +187,19 @@ func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll
 		switch {
 		case end:
 			out["state"] = last.Event
-			if limit := limits[p["Result"]]; limit != "" && (last.Error == "stopped" || last.Error == "dump_failed") {
+			for n := 0; last.Event == "failed" && running(p) && n < polls; n++ { // systemd says why when the unit has ended
+				select {
+				case <-time.After(poll):
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+				if p, err = properties(ctx, h, unit); err != nil {
+					return nil, err
+				}
+			}
+			// At the memory limit the kernel ends any of the job's processes, so any error can come of it.
+			if limit := limits[p["Result"]]; limit != "" && last.Event == "failed" &&
+				(limit == "memory_limit" || last.Error == "stopped" || last.Error == "dump_failed") {
 				last.Error = limit
 			}
 		case later || ended >= polls:
