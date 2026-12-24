@@ -191,11 +191,20 @@ def _reference_errors(node: Field, tree: _Tree) -> list[str]:
 
 def _lookup_errors(node: Field, tree: _Tree) -> list[str]:
     errors: list[str] = []
+    view, ordering = tree.view, [node.ordering] if node.ordering else []
+    if node.route and not (node.reference_id or node.target_filter):
+        errors.append(f"A field with a route needs a reference or a target filter: {node.key}")
     if node.target_filter:
         related = next((m for m in tree.models.values() if m.route == node.route), None)
         if related is None or node.target_filter not in getattr(related.view, "filter_params", {}):
             errors.append(f"Unknown related filter: {node.key}")
-    if node.ordering and node.ordering not in tree.view.ordering_fields:
+        elif not related.card:
+            errors.append(f"A related list needs a card for its rows: {node.key}")
+        if related is not None:  # a related list is ordered by the list it shows
+            view = related.view
+            names = node.ordering.split(",") if node.ordering else []
+            ordering = [name.removeprefix("-") for name in names]
+    if any(name not in view.ordering_fields for name in ordering):
         errors.append(f"Unsupported ordering: {node.ordering}")
     return errors
 

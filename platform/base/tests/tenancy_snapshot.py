@@ -41,7 +41,7 @@ def plain(value: Any) -> Any:
     return value
 
 
-ADDED_TABS = ("health_tab", "logs_tab")  # the tabs `monitoring` adds
+ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab")  # the tabs `monitoring` adds
 SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
 

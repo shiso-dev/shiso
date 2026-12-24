@@ -387,18 +387,34 @@
         "display_field": "",
         "field": "id",
         "help": "",
-        "key": "id",
+        "key": "id.operations",
         "label": "Operations",
         "optional": false,
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "host",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -2032,12 +2048,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -2990,18 +3022,34 @@
         "display_field": "",
         "field": "id",
         "help": "",
-        "key": "id",
+        "key": "id.operations",
         "label": "Operations",
         "optional": false,
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "host",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -4636,12 +4684,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -5595,18 +5659,34 @@
         "display_field": "",
         "field": "id",
         "help": "",
-        "key": "id",
+        "key": "id.operations",
         "label": "Operations",
         "optional": false,
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "host",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -7241,12 +7321,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -8697,12 +8793,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -9637,18 +9749,34 @@
         "display_field": "",
         "field": "id",
         "help": "",
-        "key": "id",
+        "key": "id.operations",
         "label": "Operations",
         "optional": false,
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "host",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -11279,12 +11407,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -12716,12 +12860,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -14153,12 +14313,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",
@@ -15590,12 +15766,28 @@
         "ordering": "",
         "phone_priority": 1,
         "reference_id": "",
+        "related": {
+         "card": {
+          "count": "",
+          "count_label": "Items",
+          "count_label_singular": "Item",
+          "icon": "list-checks",
+          "secondary": "",
+          "status_label": "Status",
+          "statuses": "status",
+          "time": "created_at",
+          "time_label": "Requested",
+          "title": "summary"
+         },
+         "endpoint": "/api/v1/models/operations.operation/",
+         "label": "Operations"
+        },
         "route": "/operations",
         "singular": "",
         "start": "",
         "target_filter": "environment",
         "type": "field",
-        "widget": "recent_operations"
+        "widget": "related_records"
        }
       ],
       "key": "operations",

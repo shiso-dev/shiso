@@ -133,7 +133,7 @@ def test_the_tab_is_declared_on_the_environment_and_server_forms_and_the_smart_b
         assert len(operations) == 1
         (field,) = operations[0]["children"]
         assert (field["widget"], field["target_filter"], field["route"]) == (
-            "recent_operations", target, "/operations",
+            "related_records", target, "/operations",
         )  # fmt: skip
     assert "smartbutton" not in types("tenancy.Environment")
 

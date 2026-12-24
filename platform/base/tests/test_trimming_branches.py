@@ -53,6 +53,14 @@ def test_a_related_list_the_person_cannot_open_removes_its_field(world):
         assert related.key not in keys(trimmed(model, request)["form"])
 
 
+def test_a_related_list_without_a_readable_card_removes_its_field(world):
+    request = request_for(principal(world, "developer"))
+    env = declarations()["tenancy.Environment"]
+    related = next(n for n in nodes(env.form) if getattr(n, "target_filter", ""))
+    with patch("base.view_engine.trimming._Trimmer.card", return_value=None):
+        assert related.key not in keys(trimmed(env, request)["form"])
+
+
 def test_a_bulk_action_is_offered_only_when_its_permission_allows_it(world):
     request = request_for(principal(world, "developer"))
     model = next(m for m in declarations().values() if m.list.bulk and m.list.bulk.groups)

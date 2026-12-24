@@ -1,30 +1,46 @@
+import type { Look } from "../../lib/view-types";
 import { text } from "./Fields";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
+
+/** The step of each word of an operation's status. */
+const OPERATION_STEP: Record<string, number> = {
+  Queued: 0,
+  "Waiting for approval": 1,
+  Rejected: 1,
+  Running: 2,
+  Cancelling: 2,
+  Failed: 2,
+  Cancelled: 2,
+  "Needs attention": 2,
+  Succeeded: 3,
+};
 
 export function ProgressTracker({
   value,
   stages,
   compact = false,
   step,
+  looks,
 }: {
   value: unknown;
   stages?: string[];
   compact?: boolean;
   /** The current stage by position, for a guided flow whose steps are not operation states. */
   step?: number;
+  /** How the model says each value of its own stages looks. */
+  looks?: Record<string, Look>;
 }) {
   const status = text(value);
-  const current =
-    step !== undefined
-      ? step
-      : status === "Queued"
-        ? 0
-        : status === "Waiting for approval" || status === "Rejected"
-          ? 1
-          : status === "Succeeded"
-            ? 3
-            : 2;
+  // A value that is neither an operation's word nor a declared stage marks no step.
+  const own = OPERATION_STEP[status];
+  const declared = own === undefined ? (stages?.indexOf(status) ?? -1) : -1;
+  const current = step ?? own ?? declared;
+  const finished =
+    step === undefined &&
+    (status === "Succeeded" ||
+      (declared >= 0 && declared === stages!.length - 1));
+  const look = declared >= 0 ? looks?.[status] : undefined;
   const interrupted = [
     "Failed",
     "Cancelled",
@@ -42,27 +58,29 @@ export function ProgressTracker({
         ? stages
         : ["Requested", "Approval", "Running", "Finished"]
       ).map((label, index) => {
-        const done =
-          index < current || (step === undefined && status === "Succeeded");
+        const done = index < current || finished;
         const active = index === current && !done;
         const state = done ? "done" : active ? "current" : "not started";
         const tone = done
           ? "success"
           : active
-            ? interrupted
-              ? status === "Needs attention"
-                ? "warning"
-                : "danger"
-              : index === 2
-                ? "info"
-                : "warning"
+            ? look
+              ? look.tone
+              : interrupted
+                ? status === "Needs attention"
+                  ? "warning"
+                  : "danger"
+                : index === 2
+                  ? "info"
+                  : "warning"
             : "neutral";
         return (
           <li
             key={label}
             data-state={state}
             data-tone={tone}
-            aria-current={active ? "step" : undefined}
+            // a model's last stage is done and still the current one, so a phone keeps its word
+            aria-current={active || index === declared ? "step" : undefined}
           >
             <span className={styles.trackerDot} aria-hidden="true">
               {step !== undefined && !done && index + 1}
@@ -71,17 +89,19 @@ export function ProgressTracker({
                   name={
                     done
                       ? "check"
-                      : interrupted
-                        ? status === "Needs attention"
-                          ? "warning"
-                          : "cross"
-                        : step !== undefined
-                          ? "next"
-                          : index === 1
-                            ? "approval"
-                            : index === 2
-                              ? "next"
-                              : "clock"
+                      : look
+                        ? look.icon
+                        : interrupted
+                          ? status === "Needs attention"
+                            ? "warning"
+                            : "cross"
+                          : step !== undefined
+                            ? "next"
+                            : index === 1
+                              ? "approval"
+                              : index === 2
+                                ? "next"
+                                : "clock"
                   }
                 />
               )}
@@ -89,7 +109,7 @@ export function ProgressTracker({
             <span className={styles.trackerLabel}>
               {active && (interrupted || status === "Cancelling")
                 ? status
-                : label}
+                : (looks?.[label]?.label ?? label)}
             </span>
             <span className={styles.sr}>{state}</span>
           </li>

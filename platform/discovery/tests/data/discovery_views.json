@@ -422,7 +422,7 @@
        "display_field": "",
        "field": "id",
        "help": "",
-       "key": "id",
+       "key": "id.operations",
        "label": "Operations",
        "optional": false,
        "ordering": "",
@@ -435,7 +435,7 @@
        "target_filter": "host",
        "visible": null,
        "weight": null,
-       "widget": "recent_operations"
+       "widget": "related_records"
       }
      ],
      "key": "operations",
@@ -1929,7 +1929,7 @@
        "target_filter": "environment",
        "visible": null,
        "weight": null,
-       "widget": "recent_operations"
+       "widget": "related_records"
       }
      ],
      "key": "operations",

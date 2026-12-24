@@ -425,7 +425,7 @@
        "target_filter": "host",
        "visible": null,
        "weight": null,
-       "widget": "recent_operations"
+       "widget": "related_records"
       }
      ],
      "key": "operations",

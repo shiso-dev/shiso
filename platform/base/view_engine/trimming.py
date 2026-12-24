@@ -75,7 +75,11 @@ class _Trimmer:
             return True
         if isinstance(node, Field) and node.target_filter:
             related = next(m for m in self.models.values() if m.route == node.route)
-            if not may_read(self.request, related.view):
+            # nor a list whose rows it could not draw: their card's title is not theirs to see
+            if (
+                not may_read(self.request, related.view)
+                or not _Trimmer(related, self.request).card()
+            ):
                 return True
         if isinstance(node, Filter) and any(
             name not in allowed for name, _, _ in leaves(node.domain)
@@ -124,6 +128,7 @@ class _Trimmer:
             raise ValueError("A form title must always be visible.")
         data["type"] = type(node).__name__.lower()
         self.blank_contexts(node, allowed, data)
+        self.add_related_list(node, data)
         if isinstance(node, List):
             self.add_list_options(node, allowed, data)
         if opened is not None and isinstance(node, Button):
@@ -165,6 +170,17 @@ class _Trimmer:
         bulk = node.bulk
         if bulk and (not bulk.groups or self.allowed(bulk.groups)):
             data["bulk"] = {"key": bulk.key, "label": bulk.label}
+
+    def add_related_list(self, node: Node, data: dict[str, Any]) -> None:
+        """Where a related list is read, and its card: how one row looks."""
+        if not (isinstance(node, Field) and node.target_filter):
+            return
+        related = next(m for m in self.models.values() if m.route == node.route)
+        data["related"] = {
+            "endpoint": related.endpoint,
+            "label": related.label,
+            "card": _Trimmer(related, self.request).card(),
+        }
 
     def add_read_only_table(self, node: Node, data: dict[str, Any]) -> None:
         """A read-only list of objects uses the same table; the serializer gives its columns."""

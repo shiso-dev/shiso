@@ -578,8 +578,10 @@ def field_node(el: etree._Element, ctx: Context, widgets: frozenset[str]) -> Fie
     name = attrs["field"]
     if "widget" not in attrs and isinstance(model_field(ctx.model, name), models.DateTimeField):
         attrs["widget"] = "time"
+    # Two related lists of one record both read its id: the list they show tells them apart.
+    key = f"{name}.{el.get('route', '').strip('/')}" if el.get("target_filter") else name
     return cls(
-        key=claim(el, ctx, name),
+        key=claim(el, ctx, key),
         optional=optional == "hide",
         labels=choice_labels(ctx.model, name),
         looks=looks_of(ctx.model, name),

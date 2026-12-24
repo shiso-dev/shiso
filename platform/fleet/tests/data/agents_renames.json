@@ -9,7 +9,7 @@
   "hosts.form": {
    "state": "state_label",
    "client": "client_name",
-   "operations.recent": "id"
+   "operations.recent": "id.operations"
   }
  },
  "menu": {

@@ -169,9 +169,9 @@ def test_environment_frame_create_and_prototype(page, live_server, ui_world):
     title = page.get_by_role("heading", level=1)
     # The project is in the trail, not the title (decision 0120).
     expect(title).to_have_text(ui_world["envs"][0].name.split(" / ")[-1])
-    # Summary and Operations are tabs of the page (decision 0128).
+    # The related lists are tabs of the page (decision 0128).
     expect(page.get_by_role("tablist")).to_have_count(1)
-    expect(page.get_by_role("tab")).to_have_text(["Summary", "Operations"])
+    expect(page.get_by_role("tab")).to_have_text(["Summary", "Incidents", "Operations"])
     # The type is a record field, not a badge by the title (decision 0130: "Environment type on
     # an environment" is a labelled field; mock-b/form.html has it as the Stage field).
     type_term = page.locator("dt", has_text="Environment type")

@@ -8,7 +8,7 @@
     <field name="arch" type="xml">
       <xpath expr="//notebook" position="inside">
         <page name="operations" string="Operations">
-          <field name="id" readonly="1" string="Operations" widget="recent_operations"
+          <field name="id" readonly="1" string="Operations" widget="related_records"
                  route="/operations" target_filter="environment"/>
         </page>
       </xpath>

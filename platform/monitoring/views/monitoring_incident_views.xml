@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Incidents: what went wrong, once; read only, with Acknowledge (decision 0170, Q17). -->
 <odoo>
+  <!-- How one incident reads in a record's Incidents tab. -->
+  <record id="monitoring_incident_view_card" model="ir.ui.view">
+    <field name="name">monitoring.incident.card</field>
+    <field name="model">monitoring.Incident</field>
+    <field name="arch" type="xml">
+      <card title="subject" statuses="state" status_label="State" time="last_seen_at"
+            time_label="Last seen" icon="bell"/>
+    </field>
+  </record>
+
   <record id="monitoring_incident_view_list" model="ir.ui.view">
     <field name="name">monitoring.incident.list</field>
     <field name="model">monitoring.Incident</field>
@@ -25,26 +35,29 @@
           <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
+          <field name="state" readonly="1" string="State" widget="statusbar"
+                 statusbar_visible="open acknowledged recovered"/>
         </header>
-        <group name="details" string="Incident">
-          <field name="state" readonly="1" string="State" widget="status"/>
+        <group name="details" string="What happened">
           <field name="severity" readonly="1" string="Severity" widget="status"/>
           <field name="event_label" readonly="1" string="Kind"/>
           <field name="count" readonly="1" string="Times seen"/>
+          <field name="client_name" readonly="1" string="Client"
+                 invisible="[('client_name', '=', None)]"/>
+          <field name="project" readonly="1" string="Project" widget="reference" route="/projects"
+                 reference_id="project" display_field="project_name"/>
+          <field name="environment" readonly="1" string="Environment" widget="reference"
+                 route="/environments" reference_id="environment" display_field="environment_name"/>
+          <field name="host" readonly="1" string="Server" widget="reference" route="/hosts"
+                 reference_id="host" display_field="host_name"/>
+          <field name="during_maintenance" readonly="1" string="During maintenance"
+                 invisible="[('during_maintenance', '=', False)]"/>
+        </group>
+        <group name="times" string="Times and people">
           <field name="opened_at" readonly="1" string="Opened" widget="time"/>
           <field name="last_seen_at" readonly="1" string="Last seen" widget="time"/>
           <field name="recovered_at" readonly="1" string="Recovered" widget="time"
                  invisible="[('recovered_at', '=', None)]"/>
-          <field name="during_maintenance" readonly="1" string="During maintenance"
-                 invisible="[('during_maintenance', '=', False)]"/>
-          <field name="client_name" readonly="1" string="Client"
-                 invisible="[('client_name', '=', None)]"/>
-          <field name="project_name" readonly="1" string="Project"
-                 invisible="[('project_name', '=', None)]"/>
-          <field name="environment_name" readonly="1" string="Environment"
-                 invisible="[('environment_name', '=', None)]"/>
-          <field name="host_name" readonly="1" string="Server"
-                 invisible="[('host_name', '=', None)]"/>
           <field name="acknowledged_by_name" readonly="1" string="Acknowledged by"
                  invisible="[('acknowledged_by_name', '=', None)]"/>
           <field name="acknowledged_note" readonly="1" string="Note"
@@ -84,6 +97,6 @@
     <field name="name">Incidents</field>
     <field name="res_model">monitoring.Incident</field>
     <field name="path">/incidents</field>
-    <field name="view_mode">list,form</field>
+    <field name="view_mode">list,card,form</field>
   </record>
 </odoo>

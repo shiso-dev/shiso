@@ -29,4 +29,18 @@
       </xpath>
     </field>
   </record>
+  <!-- The Incidents tab: the latest incidents of this record, the active ones first. -->
+  <record id="tenancy_environment_view_form_inherit_incidents" model="ir.ui.view">
+    <field name="name">environments.form.incidents</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='operations']" position="before">
+        <page name="incidents_tab" string="Incidents">
+          <field name="id" readonly="1" string="Incidents" widget="related_records"
+                 route="/incidents" target_filter="environment" ordering="state,-last_seen_at"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
 </odoo>

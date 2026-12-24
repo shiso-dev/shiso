@@ -36,6 +36,17 @@ export interface ViewNode {
   route?: string;
   reference_id?: string;
   target_filter?: string;
+  /** A related list's own endpoint, name and card, as this person may see them. */
+  related?: {
+    endpoint: string;
+    label: string;
+    card: {
+      title: string;
+      statuses: string;
+      time: string;
+      looks: Record<string, Look>;
+    };
+  };
   display_field?: string;
   open_action?: boolean;
   block?: boolean;

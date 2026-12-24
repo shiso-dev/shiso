@@ -9,7 +9,7 @@
    "client": "client_name",
    "summary.value": "summary",
    "summary": "summary_tab",
-   "operations.recent": "id"
+   "operations.recent": "id.operations"
   }
  },
  "menu": {

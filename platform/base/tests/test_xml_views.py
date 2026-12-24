@@ -28,7 +28,7 @@ from base.tests.tenancy_snapshot import (
     renamed_menu,
     views_snapshot,
 )
-from base.view_engine.declarations import Chatter, walk
+from base.view_engine.declarations import Chatter, Field, walk
 from base.view_engine.registry import declarations
 
 PLATFORM = Path(__file__).resolve().parents[2]
@@ -99,7 +99,11 @@ def test_node_keys_are_names_and_menu_keys_are_the_full_ids():
     for model in xml_views.load().models.values():
         for node in (*walk(model.list), *walk(model.form)):
             if hasattr(node, "field"):
-                assert node.key == node.field
+                # two related lists of one record read its id: each is named after its list too
+                name = node.field
+                if isinstance(node, Field) and node.target_filter:
+                    name = f"{node.field}.{node.route[1:]}"
+                assert node.key == name
             if hasattr(node, "action"):
                 # a second button of one action (a look per record state) is `action:kind`
                 assert node.key.split(":")[0] == node.action

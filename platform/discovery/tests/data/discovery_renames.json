@@ -23,7 +23,7 @@
    "kind": "kind_label"
   },
   "environments.form": {
-   "operations.recent": "id"
+   "operations.recent": "id.operations"
   }
  },
  "menu": {}

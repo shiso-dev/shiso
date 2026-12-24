@@ -152,6 +152,39 @@ CASES: dict[str, tuple[Any, str]] = {
         ),
         "Unknown related filter: b",
     ),
+    "related list ordering its list does not allow": (
+        lambda m: with_form(
+            m["tenancy.Environment"],
+            Field(
+                key="b",
+                field="name",
+                route="/operations",
+                target_filter="environment",
+                ordering="-nope",
+            ),
+        ),
+        "Unsupported ordering: -nope",
+    ),
+    "related list with an empty name in its ordering": (
+        lambda m: with_form(
+            m["tenancy.Environment"],
+            Field(
+                key="b",
+                field="name",
+                route="/operations",
+                target_filter="environment",
+                ordering="state,",
+            ),
+        ),
+        "Unsupported ordering: state,",
+    ),
+    "related list without a target filter": (
+        lambda m: with_form(
+            m["tenancy.Environment"],
+            Field(key="b", field="name", route="/operations", widget="related_records"),
+        ),
+        "A field with a route needs a reference or a target filter: b",
+    ),
     "input in a list": (
         lambda m: with_list(m["tenancy.Environment"], Input(key="b", field="name")),
         "Inputs belong to a form, not an editable list.",
@@ -220,6 +253,17 @@ def test_a_field_input_that_cannot_describe_itself_gives_its_own_message():
     broken = with_form(models["tenancy.Environment"], Input(key="b", field="name"))
     with patch("base.view_engine.checks.input_schema", side_effect=ValueError("no schema")):
         assert "no schema" in validate(broken, models)
+
+
+def test_a_related_list_of_a_model_without_a_card_is_refused():
+    models = declarations()
+    bare = replace(models["tenancy.Project"], card=None)
+    broken = with_form(
+        models["tenancy.Client"],
+        Field(key="b", field="name", route="/projects", target_filter="client"),
+    )
+    errors = validate(broken, {**models, bare.model: bare})
+    assert any("A related list needs a card for its rows: b" in e for e in errors)
 
 
 def test_the_shipped_declarations_have_no_errors():

@@ -23,7 +23,7 @@ import { RecordActions } from "./RecordActions";
 import { useRecordFrameHost } from "../PageFrame";
 import { recordName } from "../../lib/record-name";
 import "./EnvironmentSummary";
-import "./RecentOperations";
+import "./RelatedRecords";
 import "./CapabilityTable";
 import "./ModuleDescription";
 import "./ModuleForm";
@@ -187,11 +187,11 @@ export function FormView({
     (child) =>
       present(child, record, form, creating) &&
       !(creating && child.type === "smartbutton") &&
-      // the latest operations of a record that is not saved yet do not exist
+      // the related lists of a record that is not saved yet do not exist
       !(
         creating &&
         child.type === "tab" &&
-        child.children?.every((field) => field.widget === "recent_operations")
+        child.children?.every((field) => field.widget === "related_records")
       ),
   );
   const chatter = children.find((child) => child.type === "chatter");
@@ -306,6 +306,7 @@ export function FormView({
               compact
               value={record[child.field ?? ""]}
               stages={child.stages}
+              looks={child.looks}
             />,
             trackerHost,
             child.key,
@@ -322,6 +323,7 @@ export function FormView({
                     <ProgressTracker
                       value={record[child.field ?? ""]}
                       stages={child.stages}
+                      looks={child.looks}
                     />
                   ) : (
                     <FieldValue node={child} record={record} />

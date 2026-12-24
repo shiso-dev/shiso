@@ -46,7 +46,7 @@ def settle(
             severity=rule.severity,
             subject=subject_text(rule, subject),
             count=rule.failed_samples,
-            opened_at=now,
+            opened_at=minutes[-rule.failed_samples],
             last_seen_at=failed[-1],
         )
         incident.during_maintenance = holds(windows, rule, incident)

@@ -47,7 +47,7 @@ def test_the_same_view_fails_naming_file_and_line_when_it_is_not(tmp_path, setti
 
 def test_a_missing_build_reads_the_committed_core_list(tmp_path, settings):
     settings.SHISO_WIDGETS_FILE = tmp_path / "no-such-build" / "widgets.json"
-    assert {"text", "status", "recent_operations"} <= widgets.field_widgets()
+    assert {"text", "status", "related_records"} <= widgets.field_widgets()
 
 
 def test_the_checks_refuse_a_widget_the_build_did_not_find(tmp_path, settings):
@@ -64,4 +64,4 @@ def test_there_is_no_hand_written_second_list():
         if "tests" in file.parts or ".venv" in file.parts or file.name == "widgets.py":
             continue
         text = file.read_text(encoding="utf-8")
-        assert '"recent_operations"' not in text, f"{file} lists widget names itself"
+        assert '"related_records"' not in text, f"{file} lists widget names itself"
