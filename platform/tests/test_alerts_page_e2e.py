@@ -60,7 +60,6 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
         field(form, "Port").fill(str(smtp.port))
         field(form, "Timeout").fill("5")
         field(form, "Order").fill("10")
-        form.get_by_role("checkbox", name="Active").check()
         choose(form, "Security", "None")
         field(form, "User").fill("mailer")
         field(form, "Password").fill(PASSWORD)
@@ -86,7 +85,6 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
     field(form, "URL").fill("http://10.0.0.5/hook")  # refused: not https, private
     field(form, "Signing secret").fill("whsec_" + "QUJD" * 8)
     field(form, "Timeout").fill("10")
-    form.get_by_role("checkbox", name="Active").check()
     form.get_by_role("button", name="Save").click()
     expect(page.get_by_role("alert").first).to_be_visible()
     field(form, "URL").fill("https://93.184.216.34/hook")
