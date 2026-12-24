@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ApiError } from "../../api/client";
 import { threadPath } from "../../api/model-path";
 import { Button } from "../../components/ui/Button";
@@ -8,6 +8,7 @@ import type { RecordData, ViewNode } from "../../lib/view-types";
 import { createIntent } from "../../lib/intent";
 import { Composer, type Draft } from "./Composer";
 import { EntryItem } from "./EntryItem";
+import { useMarkRead } from "./inbox";
 import {
   dayOf,
   useDraft,
@@ -38,14 +39,30 @@ export default function Chatter({
   const gone = thread.error instanceof ApiError && thread.error.status === 404;
   const data = gone ? undefined : thread.data;
   const pages = data?.pages ?? [];
+  // Whoever has the record open has seen what they were told about it, as in Odoo.
+  const markRead = useRef(useMarkRead());
+  const unread = pages[0]?.unread_up_to;
+  useEffect(() => {
+    if (unread)
+      markRead
+        .current(
+          {
+            up_to: unread,
+            model: model.toLowerCase(),
+            record_id: String(record.id),
+          },
+          true,
+        )
+        .catch(() => {}); // it stays unread, which the bell shows
+  }, [unread, model, record.id]);
   const days: { day: string; entries: Entry[] }[] = [];
   for (const entry of pages.flatMap((page) => page.results)) {
     const day = dayOf(entry.created_at);
     if (days.at(-1)?.day !== day) days.push({ day, entries: [] });
     days.at(-1)!.entries.push(entry);
   }
-  const started = (): Draft =>
-    draft ?? {
+  const started = (now: Draft | null): Draft =>
+    now ?? {
       kind: "message",
       open: false,
       body: "",
@@ -53,16 +70,14 @@ export default function Chatter({
       people: [],
       intent: createIntent(),
     };
-  // What had the focus is gone: it goes to the button that opens the box.
-  const refocus = (index: number) =>
-    requestAnimationFrame(() =>
-      top.current?.querySelectorAll("button")[index].focus(),
-    );
+  // Where the focus goes when what had it is gone: the button that opens the box.
+  const opener = (kind: PostKind) =>
+    top.current?.querySelectorAll("button")[kind === "note" ? 1 : 0];
   const write = (kind: PostKind) => {
     setFocus(true);
     // its own button closes the box again; what was written stays for the next time
     const open = !(draft?.open && draft.kind === kind);
-    setDraft({ ...started(), kind, open });
+    setDraft({ ...started(draft), kind, open });
   };
   const drop = (event: DragEvent) => {
     if (!event.dataTransfer.types.includes("Files")) return;
@@ -71,14 +86,14 @@ export default function Chatter({
     attach([...event.dataTransfer.files]);
   };
   const attach = (added: File[]) =>
-    setDraft({
-      ...started(),
+    setDraft((now) => ({
+      ...started(now),
       open: true,
       files: [
-        ...(draft?.files ?? []),
+        ...(now?.files ?? []),
         ...added.map((file) => ({ id: ++files, file })),
       ],
-    });
+    }));
   return (
     <section
       className={`${views.card} ${styles.chatter}`}
@@ -109,7 +124,7 @@ export default function Chatter({
           setDraft={setDraft}
           attach={attach}
           autoFocus={focus}
-          sent={() => refocus(draft.kind === "note" ? 1 : 0)}
+          sent={() => opener(draft.kind)?.focus()}
         />
       )}
       {thread.error && !data && (
@@ -128,7 +143,7 @@ export default function Chatter({
               key={entry.id}
               entry={entry}
               path={path}
-              deleted={() => refocus(0)}
+              afterDelete={() => opener("message")}
             />
           ))}
         </div>

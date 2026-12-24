@@ -1,1 +1,2 @@
 id,name,model_id:id,permission,level,perm_read,perm_write,perm_create,perm_unlink
+access_notification_everyone,Notifications: everyone signed in reads their own and marks them read,mail.model_mail_notification,,,1,1,0,0

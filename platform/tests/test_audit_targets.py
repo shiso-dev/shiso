@@ -43,7 +43,10 @@ def test_a_person_with_a_grant_on_one_client_learns_nothing_about_another(consul
         consultant, world.a, world.b, world.envs["A1-stg"], world.envs["B1-stg"]
     )
     assert own == {"name": "A", "href": f"/clients/{world.a.pk}"}
-    assert own_env == {"name": "A1-stg", "href": f"/environments/{world.envs['A1-stg'].pk}"}
+    env = world.envs["A1-stg"]
+    assert own_env == {
+        "name": "A1-stg", "context": env.project.name, "href": f"/environments/{env.pk}",
+    }  # fmt: skip
     assert other is None and other_env is None
 
 

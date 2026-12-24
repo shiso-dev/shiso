@@ -38,6 +38,7 @@ MODELS = {
     "alert-recipients": "monitoring.alertrecipient",
     "maintenance-windows": "monitoring.maintenancewindow",
     "mail-servers": "mail_server.mailserver",
+    "inbox": "mail.notification",
 }
 
 

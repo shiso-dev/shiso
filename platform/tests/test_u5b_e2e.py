@@ -16,9 +16,10 @@ import pytest
 from django.utils import timezone
 from playwright.sync_api import Page, expect
 
-from base.accounts.models import NavigationEntry
+from base.accounts.models import NavigationEntry, User
 from base.mail_server.models import MailServer
 from base.tenancy.models import Environment
+from base.tests.invitations_grants_helpers import make_admin
 from base.tests.outbox_helpers import committed
 from base.vault import services as vault
 from base.view_engine.menu import declared_groups
@@ -27,6 +28,7 @@ from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.tests.agents_helpers import make_host
 from monitoring.tests.alerts_helpers import make_incident
 
+from .chatter_world import post
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_web_e2e import axe
@@ -119,6 +121,10 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
         name="Outgoing", defaults={"host": "smtp.example.com", "from_address": "ops@example.com"}
     )
     seed_alerting(env, incident)
+    # The inbox needs a notification: a colleague mentions the administrators, one of whom looks.
+    admins = [u.pk for u in User.objects.filter(grants__role__key="administrator")]
+    answer = post(make_admin("colleague"), env, "look", "note", mentions=admins)
+    assert answer.status_code == 201, answer.content
     routes = []
     for declaration in declarations().values():
         response = page.request.get(live_server.url + declaration.endpoint).json()
@@ -129,12 +135,9 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
         pk = next(
             (r for r in rows if r.get("actions", {}).get("edit", {}).get("allowed", True)), rows[0]
         )["id"]
-        routes.extend(
-            [
-                (declaration.model + ":list", declaration.route + "?view=list"),
-                (declaration.model + ":form", f"{declaration.route}/{pk}?view=form"),
-            ]
-        )
+        routes.append((declaration.model + ":list", declaration.route + "?view=list"))
+        if not declaration.list.route_field:  # else a row opens the record it is about
+            routes.append((declaration.model + ":form", f"{declaration.route}/{pk}?view=form"))
         if declaration.card:
             routes.append((declaration.model + ":card", declaration.route + "?view=card"))
         if declaration.workspace:

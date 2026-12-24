@@ -16,7 +16,7 @@ def test_the_menu_api_sends_the_icon_each_menu_record_declares(world):
     tree = api_as(make_admin("icons")).get("/api/v1/navigation?version=2").json()
     icons = {app["key"]: app.get("icon") for app in tree["apps"]}
     icons |= {item["key"]: item.get("icon") for app in tree["apps"] for item in app["items"]}
-    assert icons["attention"] == "bell"
+    assert icons["attention"] == "triangle-alert"
     assert icons["base.menu_fleet"] == "server"
     assert icons["monitoring.menu_monitoring"] == "heart-pulse"
     assert icons["base.menu_settings"] == "settings"

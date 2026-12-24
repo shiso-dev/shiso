@@ -211,6 +211,7 @@ def test_the_a01_sweep_reaches_declared_and_undeclared_action_routes(users, worl
                     "alert_recipient",
                     "delivery",
                     "mail_server",
+                    "notification",
                     "user",
                     "grant",
                     "role",
@@ -223,4 +224,8 @@ def test_the_a01_sweep_reaches_declared_and_undeclared_action_routes(users, worl
             )
             | {"service_account": world.b1.pk, "environment": world.envs["B1-prod"].pk}
         )
-        assert api.post(url, {"name": "x"}).status_code in (403, 404, 405), url  # 405: a read
+        # 405: a read; 400: the inbox, where one can only name notifications of one's own
+        refused = (
+            (400, 404) if url.startswith("/api/v1/models/mail.notification/") else (403, 404, 405)
+        )
+        assert api.post(url, {"name": "x"}).status_code in refused, url

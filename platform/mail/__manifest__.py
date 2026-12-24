@@ -8,6 +8,7 @@
     "data": [
         "security/ir.model.access.csv",
         "security/mail_permissions.xml",
+        "security/mail_notification_security.xml",
         "data/accounts_rolecapability_data.xml",
         "data/audit_auditeventtype_data.xml",
         "data/configuration_setting_data.xml",
@@ -17,6 +18,8 @@
         "views/tenancy_client_views.xml",
         "views/tenancy_project_views.xml",
         "views/tenancy_environment_views.xml",
+        "views/mail_notification_views.xml",
+        "views/mail_menus.xml",
     ],
     "contract": 1,
 }

@@ -18,7 +18,7 @@ from base.accounts.authority import AuthorityContext
 from base.audit import services as audit
 from base.view_engine import access
 from base.view_engine.model_api import ModelAction
-from mail import permission_keys
+from mail import permission_keys, routing
 from mail.access import covered
 from mail.models import Attachment, Message
 
@@ -55,6 +55,7 @@ def delete_messages(ids: Iterable[int]) -> None:
     """Delete these messages a batch at a time, so that the rows of a long history are not all
     collected at once. No commit in between: the caller holds the transaction."""
     for batch in batched(ids, retention.BATCH_SIZE):
+        routing.withdraw(batch)
         Message.objects.filter(pk__in=batch).delete()
 
 

@@ -93,6 +93,7 @@ class Side:
     server_error_id: str = ""
     chatter_message_id: int = 0  # a message with a file on the client's project
     chatter_file_id: int = 0
+    notification_id: int = 0  # what the developer was told about that project
     log_subject: str = ""
     log_source: str = ""
     grant_ids: list[int] = field(default_factory=list)  # the developer's and the service account's

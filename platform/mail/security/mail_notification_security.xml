@@ -1,0 +1,10 @@
+<odoo>
+  <!-- A person's own, and only those for the bell. Which records they can still open is asked in
+       `mail/inbox_api.py`: a rule cannot follow the many models a chatter can be on. -->
+  <record id="mail_notification_rule_user" model="ir.rule">
+    <field name="name">Notifications: a person's own</field>
+    <field name="model_id" ref="mail.model_mail_notification"/>
+    <field name="domain_force">[('person_id', '=', user_id), ('channel', '=', 'bell')]</field>
+    <field name="groups">user</field>
+  </record>
+</odoo>

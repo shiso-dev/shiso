@@ -70,6 +70,7 @@
 }
 .lines {
   display: grid;
+  max-inline-size: var(--search-popup-width);
 }
 .description {
   color: var(--text-muted);

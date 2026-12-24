@@ -124,9 +124,9 @@ NAVIGATION = (
     Group(
         "attention",
         "Attention",
-        (Item("attention", "Attention", "/attention", tag="attention", icon="bell"),),
+        (Item("attention", "Attention", "/attention", tag="attention", icon="triangle-alert"),),
         0,
-        "bell",
+        "triangle-alert",
     ),
     Group(
         "account",

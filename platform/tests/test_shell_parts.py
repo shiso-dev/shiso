@@ -99,8 +99,9 @@ def test_the_api_names_the_kinds_the_modules_pin(monkeypatch):
     assert not NavigationEntry._meta.get_field("kind").choices
 
 
-def test_the_live_process_serves_the_agents_log_requests_and_nothing_else():
+def test_the_live_process_serves_the_held_requests_and_nothing_else():
     assert [(str(p.pattern), p.name) for p in live_urls.urlpatterns] == [
+        ("api/v1/bus", "api-bus"),
         ("agent/v1/logs/next", "agent-logs-next"),
         ("agent/v1/logs/<str:request_id>/reply", "agent-logs-reply"),
     ]

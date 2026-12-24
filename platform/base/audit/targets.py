@@ -38,7 +38,8 @@ def type_label(target_type: str) -> str:
 def describe(
     events: Iterable[AuditEvent], request: Request
 ) -> dict[tuple[str, str], dict[str, str]]:
-    """`(target_type, target_id)` to the name and link of every target this person may open. One
+    """`(target_type, target_id)` to the name and link of every target this person may open, with
+    the `context` its page shows beside the title (the project of an environment). One
     lookup for each type, whatever the number of rows. Anything else is left out."""
     wanted: defaultdict[str, set[str]] = defaultdict(set)
     for event in events:
@@ -76,15 +77,18 @@ def _of_type(target_type: str, ids: set[str], request: Request) -> dict[str, dic
     keys = _keys(model, ids)
     rows = list(view.scoped_queryset(view.authority).filter(pk__in=keys))
     found = {}
-    for pk, name in _names(view, rows, declaration.form.title):
+    form = declaration.form
+    contexts = dict(_names(view, rows, form.title_context)) if form.title_context else {}
+    for pk, name in _names(view, rows, form.title):
         link = {} if api.list_only else {"href": f"{declaration.route}/{pk}"}
-        found[keys[pk]] = {"name": name, **link}
+        context = {"context": contexts[pk]} if pk in contexts else {}
+        found[keys[pk]] = {"name": name, **context, **link}
     return found
 
 
 def _names(view: Any, rows: list[Any], title: str) -> Iterable[tuple[Any, str]]:
-    """Only the title of each row, as the list would show it: serializing whole rows would ask
-    for everything else they show, row by row."""
+    """Only the title (or its context) of each row, as the list would show it: serializing whole
+    rows would ask for everything else they show, row by row."""
     listing = view.api.list_serializer(rows, many=True, context=view.get_serializer_context())
     # The child knows its list, so a name that needs a lookup (an operation's) makes one.
     field = listing.child.fields.get(title)

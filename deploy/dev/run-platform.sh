@@ -18,7 +18,8 @@ keep() {
     sleep 5
   done
 }
-keep python platform/manage.py runserver 0.0.0.0:8000 &
+# No proxy here, so the page's own long poll (/api/v1/bus) is answered by the web process.
+SHISO_LIVE_IN_WEB=1 keep python platform/manage.py runserver 0.0.0.0:8000 &
 # The async process: the agents' held log polls (/agent/v1/logs/), so they never take a web worker.
 SHISO_URLCONF=shiso.live_urls keep uvicorn shiso.asgi:application --app-dir platform --host 0.0.0.0 --port 8001 &
 keep python platform/manage.py run_worker &

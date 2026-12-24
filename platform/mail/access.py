@@ -58,6 +58,17 @@ def readable(api: Any, user: Any, record_id: str) -> Any | None:
     return record if record is not None and has_chatter(ctx, record) else None
 
 
+def readable_ids(api: Any, user: Any, ids: Iterable[str]) -> set[str]:
+    """Of the records `ids`, those whose chatter this person may open: `readable` for many of them
+    in a fixed number of queries."""
+    ctx = AuthorityContext.for_user(user, api.capability)
+    rows = readable_rows(api, user, ctx)
+    reached = {Client: ctx.granted_client_ids, Project: ctx.granted_project_ids}
+    if rows.model in reached and not ctx.is_administrator:  # `has_chatter`
+        rows = rows.filter(pk__in=reached[rows.model])
+    return {str(pk) for pk in rows.filter(pk__in=ids).values_list("pk", flat=True)}
+
+
 def people() -> QuerySet[User]:
     """Who can be told: people who can sign in, never a service account or the system actor (an
     archived one)."""

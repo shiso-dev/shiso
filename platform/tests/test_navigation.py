@@ -82,6 +82,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "monitoring.monitoring_alertrecipient_menu": "alert-recipients",
                 "monitoring.monitoring_maintenancewindow_menu": "maintenance-windows",
                 "base.mail_server_mailserver_menu": "mail-servers",
+                "mail.mail_notification_menu": "inbox",
             }.get(item.key, item.key)
             has_list = bool(item.model) or item.key in MODEL_LESS_BEHIND_A_LIST
             status = api.get(model_url(endpoint)).status_code if has_list else 200
@@ -94,6 +95,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                     assert action.json() == items[item.key]["action"]
     expected = {
         "attention",
+        "mail.mail_notification_menu",
         "base.tenancy_project_menu",
         "base.tenancy_client_menu",
         "fleet.operations_operation_menu",
@@ -122,6 +124,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
     assert set(items) == expected
     assert [group["key"] for group in tree["apps"]] == [
         "attention",
+        "mail.menu_inbox",
         "base.menu_fleet",
         "monitoring.menu_monitoring",
         *(["base.menu_settings"] if role == "administrator" else []),

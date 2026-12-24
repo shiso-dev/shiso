@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { Button } from "../ui/Button";
 import { reportError } from "../../lib/error-routing";
 import type { ActionWords } from "../../lib/action-words";
@@ -18,12 +18,14 @@ export default function ConfirmDialog({
   sentence,
   confirm,
   close,
+  restoreFocus,
 }: {
   words: ActionWords;
   label: string;
   sentence: string;
   confirm: () => Promise<void>;
   close: () => void;
+  restoreFocus?: ComponentProps<typeof DialogShell>["restoreFocus"];
 }) {
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -45,6 +47,7 @@ export default function ConfirmDialog({
     <DialogShell
       swipeable={false}
       dismissable={!pending}
+      restoreFocus={restoreFocus}
       close={() => {
         if (!busy.current) close();
       }}

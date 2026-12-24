@@ -1,6 +1,7 @@
 from dataclasses import asdict
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
 from django.middleware.csrf import get_token
@@ -74,6 +75,7 @@ def _render_shell(
         "page_size": settings_value("base.list_page_size"),
         "export_row_limit": settings_value("base.export_row_limit"),
         "theme": theme,
+        "live": settings.SHISO_LIVE,
     }
     response = HttpResponse(
         template.render({"start_data": start_data, "theme": theme}, request),

@@ -25,6 +25,7 @@ from playwright.sync_api import Page, expect
 
 from base.accounts import services as account_services
 from base.tenancy.models import Environment
+from base.tests.invitations_grants_helpers import make_admin
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 from base.view_engine.menu import declared_groups
@@ -33,9 +34,11 @@ from discovery.models import Resource
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.tests.agents_helpers import make_agent, make_host
+from mail.models import Notification
 from monitoring.models import AlertRecipient, AlertRule, Channel, Delivery, MaintenanceWindow
 from monitoring.tests.alerts_helpers import make_incident
 
+from .chatter_world import post
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5b_e2e import seed_alerting, settled, viewport_bounds
@@ -115,6 +118,9 @@ def gate_world(ui_world):
     )[0]
     incident = make_incident(environment=beta)
     seed_alerting(beta, incident)
+    administrator = ui_world["users"]["administrator"]
+    told = post(make_admin("beta-colleague"), beta, "Beta only", mentions=[administrator.pk])
+    assert told.status_code == 201, told.content
     hidden = {
         "tenancy.Client": beta.client_id,
         "tenancy.Project": beta.project_id,
@@ -129,6 +135,7 @@ def gate_world(ui_world):
         "monitoring.AlertRecipient": AlertRecipient.objects.get(environment=beta).pk,
         "monitoring.MaintenanceWindow": MaintenanceWindow.objects.get(environment=beta).pk,
         "monitoring.Delivery": Delivery.objects.filter(incident=incident).earliest("pk").pk,
+        "mail.Notification": Notification.objects.get(message=told.json()["id"]).pk,
     }
     return {**ui_world, "hidden": hidden}
 
@@ -450,7 +457,11 @@ def test_every_menu_item_opens_and_no_page_the_role_may_open_is_missing_from_the
     data = page.request.get(f"{live_server.url}/api/v1/navigation?version=2").json()
     look(page, live_server, "/home")
     expect(page.get_by_role("navigation", name="Apps").get_by_role("link")).to_have_text(
-        [a["label"] for a in data["apps"] if a["key"] not in {"attention", "account"}]
+        [
+            a["label"]
+            for a in data["apps"]
+            if a["key"] not in {"attention", "account", "mail.menu_inbox"}
+        ]
     )
     # every item in the menu opens a page that does not refuse the role
     for route in shown.values():

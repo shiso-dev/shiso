@@ -1,5 +1,11 @@
 import { useId, type ReactNode } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import {
+  Dialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+  type ModalOverlayProps,
+} from "react-aria-components";
 import { Button } from "../ui/Button";
 import { useBackLayer } from "../ui/Popover";
 import { useSwipeDismiss } from "../../lib/swipe";
@@ -14,6 +20,7 @@ export function DialogShell({
   swipeable = true,
   errorDialog = false,
   description,
+  restoreFocus,
   children,
 }: {
   close: () => void;
@@ -25,6 +32,9 @@ export function DialogShell({
   errorDialog?: boolean;
   /** Read out with the dialog, for example how required fields are marked. */
   description?: string;
+  /** Where the focus goes when the dialog has closed, if not back to what opened it. Said here and
+   * not set by the caller: an open dialog takes the focus back. */
+  restoreFocus?: ModalOverlayProps["restoreFocus"];
   children: ReactNode;
 }) {
   useBackLayer(dismissable ? close : () => {});
@@ -40,6 +50,7 @@ export function DialogShell({
       isOpen
       isDismissable={dismissable}
       className={styles.overlay}
+      restoreFocus={restoreFocus}
       onOpenChange={(open) => {
         if (!open) close();
       }}

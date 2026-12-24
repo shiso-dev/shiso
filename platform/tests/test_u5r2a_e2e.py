@@ -370,7 +370,8 @@ def test_the_inventory_covers_every_declaration_menu_item_and_client_action(
         for mode in ("create", "edit"):
             assert f"{declaration.model}:{mode}|{mode}" in keys, declaration.model
         assert f"{declaration.model}:list|view" in keys
-        assert f"{declaration.model}:form|view" in keys
+        if not declaration.list.route_field:  # else a row opens the record it is about
+            assert f"{declaration.model}:form|view" in keys
         assert (f"{declaration.model}:card|view" in keys) == bool(declaration.card)
         assert (f"{declaration.model}:workspace|view" in keys) == bool(declaration.workspace)
     routes = {s.route.split("?")[0] for s in surfaces}

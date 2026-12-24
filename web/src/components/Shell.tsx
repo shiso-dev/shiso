@@ -32,6 +32,7 @@ import { AppMenus, type MenuEntry } from "./AppMenus";
 import { useShortcut } from "../lib/shortcuts";
 import { SettingsSection } from "./SettingsSection";
 import { ImageSlot } from "./ui/ImageSlot";
+import { Systray } from "./Systray";
 import { ThemeMenu, useThemeItems } from "./ThemeMenu";
 import { SessionTimeout } from "./SessionTimeout";
 import { Icon } from "./views/Icon";
@@ -354,6 +355,7 @@ function ShellFrame() {
           />
         )}
         {bell?.items.map(link)}
+        <Systray groups={navigation.apps} />
         <GlobalSearch />
         <ShortcutSheet />
         {!phone && <ThemeMenu />}

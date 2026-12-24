@@ -55,7 +55,7 @@ async def next_request(agent_key: str) -> dict[str, object] | None:
     deadline = time.monotonic() + transport.POLL_TIMEOUT
     payload = agent_key.replace("-", "")
     mine = _current[agent_key] = object()
-    hub = bus.hub([transport.WAKE_CHANNEL])
+    hub = bus.hub()
     hub.wake(transport.WAKE_CHANNEL, payload)  # the older poll looks and finds it is not current
     try:
         async with hub.watch(transport.WAKE_CHANNEL, payload) as wait:

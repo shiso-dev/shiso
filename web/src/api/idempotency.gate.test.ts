@@ -11,6 +11,7 @@ const ALLOWED: Record<string, string> = {
     "the one place: writeJSON and the typed client's onRequest set the key",
   "api/connection.ts": "GET /healthz, the reachability probe",
   "components/views/export-csv.ts": "GET of a CSV export",
+  "features/mail/live.ts": "GET that waits for news of the inbox",
 };
 const root = join(process.cwd(), "src");
 function sources(dir: string): string[] {

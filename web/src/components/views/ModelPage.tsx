@@ -208,6 +208,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         ) ?? 0,
       crumbs,
       titleField: metadata.data?.form.title ?? "name",
+      routeField: metadata.data?.list.route_field,
       parent:
         parent && record[parent.parent_filter] != null
           ? { route: parent.route, field: parent.parent_filter }
@@ -246,7 +247,9 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const prefetchTarget = usePrefetch();
   const prefetch = (record: RecordData) => {
     if (metadata.data?.workspace_parent) return; // its rows open in their parent's workspace
-    prefetchTarget.record(config.endpoint, record.id);
+    const address = metadata.data?.list.route_field;
+    if (address) prefetchTarget.path(text(record[address]));
+    else prefetchTarget.record(config.endpoint, record.id);
   };
   if (!matchesRoute) return null;
   if (!metadata.data && refused(metadata.error)) return <NotFound />;

@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.db.models import Max
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -28,7 +29,15 @@ from base.accounts.scoping import Conflict, authority_of
 from base.audit import services as audit
 from base.view_engine.model_api import refuse
 from mail import access, attachments, followers, mention, routing
-from mail.models import Attachment, Follower, Message, Subtype, TrackingValue
+from mail.models import (
+    Attachment,
+    Channel,
+    Follower,
+    Message,
+    Notification,
+    Subtype,
+    TrackingValue,
+)
 from mail.rendering import Renderer
 
 FIXED = "A tracked change cannot be edited or deleted. Clear history removes them all."
@@ -112,6 +121,9 @@ class PageSerializer(serializers.Serializer[Any]):
     count = serializers.IntegerField(help_text="Every entry: the number Clear history confirms")
     next = serializers.CharField(allow_null=True)
     previous = serializers.CharField(allow_null=True)
+    unread_up_to = serializers.IntegerField(
+        allow_null=True, help_text="Your newest unread notification about this record"
+    )
     results = MessageSerializer(many=True)
 
 
@@ -242,7 +254,15 @@ class MessagesView(RecordView):
             found.prefetch_related("attachments", "trackingvalue_set"), request, self
         )
         response = paginator.get_paginated_response(self.shown(page, many=True))
-        response.data = {"count": found.count(), **response.data}
+        unread = Notification.objects.filter(
+            person=cast(User, request.user), channel=Channel.BELL, read_at=None,
+            message__model=self.label, message__record_id=self.key,
+        ).aggregate(newest=Max("pk"))  # fmt: skip
+        response.data = {
+            "count": found.count(),
+            "unread_up_to": unread["newest"],
+            **response.data,
+        }
         return response
 
     def posted(self, pk: int) -> Any:
@@ -327,7 +347,9 @@ class MessageView(RecordView):
     @extend_schema(responses={204: None})
     def delete(self, request: Request, pk: int) -> Response:
         with Denials(), transaction.atomic():
-            self.change(pk, may_delete, DELETED).delete()
+            message = self.change(pk, may_delete, DELETED)
+            routing.withdraw([message.pk])
+            message.delete()
         return Response(status=204)
 
 

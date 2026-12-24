@@ -54,6 +54,7 @@ SEGMENT_KIND = {
     "configuration.setting": "setting",
     "vault.secret": "secret",
     "audit.auditevent": "audit_event",
+    "mail.notification": "notification",
     "messages": "chatter_message",
     "attachments": "chatter_file",
     "followers": "user",

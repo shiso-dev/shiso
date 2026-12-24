@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from mail import access, followers
+from mail import access, followers, live
 from mail.models import Channel, Message, Notification, PersonSettings
 
 
@@ -24,3 +24,10 @@ def notify(message: Message, mentions: Iterable[int] = ()) -> None:
         Notification(message=message, person=p, channel=chosen.get(p.pk, Channel.BELL))
         for p in people
     )
+    live.wake(p.pk for p in people if chosen.get(p.pk, Channel.BELL) == Channel.BELL)
+
+
+def withdraw(messages: Iterable[int]) -> None:
+    """These messages are about to be deleted, and their notifications with them."""
+    unread = Notification.objects.filter(message__in=messages, read_at=None)
+    live.wake(unread.values_list("person_id", flat=True).distinct())

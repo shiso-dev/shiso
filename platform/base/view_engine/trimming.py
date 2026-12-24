@@ -115,7 +115,10 @@ class _Trimmer:
             for f in fields(node)
             if f.name not in {"groups", "children", "group_by", "bulk", "source"}
             and getattr(node, f.name) is not None
-            and not (f.name in ("labels", "looks", "items", "hide") and not getattr(node, f.name))
+            and not (
+                f.name in ("labels", "looks", "items", "hide", "route_field")
+                and not getattr(node, f.name)
+            )
         }
         if isinstance(node, Group):
             children = [

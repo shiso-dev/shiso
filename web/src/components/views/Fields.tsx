@@ -38,9 +38,8 @@ export function text(value: unknown): string {
     ? String(value)
     : "";
 }
-export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
-  const date = new Date(text(value));
-  if (!Number.isFinite(date.getTime())) return <span>Not checked yet</span>;
+/** How long ago a moment was, or how long until it. */
+export function age(date: Date) {
   const past = Date.now() - date.getTime();
   // Round away the seconds since the value was made: "in 2 h", not "in 119 min".
   const minutes =
@@ -53,15 +52,18 @@ export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
       : minutes < MINUTES_PER_DAY
         ? `${Math.floor(minutes / MINUTES_PER_HOUR)} h`
         : `${Math.floor(minutes / MINUTES_PER_DAY)} ${minutes < 2 * MINUTES_PER_DAY ? "day" : "days"}`;
-  const age =
-    minutes < 1 ? "Just now" : past < 0 ? `in ${span}` : `${span} ago`;
+  return minutes < 1 ? "Just now" : past < 0 ? `in ${span}` : `${span} ago`;
+}
+export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
+  const date = new Date(text(value));
+  if (!Number.isFinite(date.getTime())) return <span>Not checked yet</span>;
   const exact = date.toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   });
   return (
     <time dateTime={date.toISOString()} title={exact} tabIndex={0}>
-      {age}
+      {age(date)}
       {detail && <span className={styles.muted}> ({exact})</span>}
     </time>
   );

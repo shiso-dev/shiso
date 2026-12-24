@@ -133,6 +133,17 @@ if SESSION_COOKIE_SECURE:  # https means a real deployment behind a TLS-terminat
     if ALLAUTH_TRUSTED_PROXY_COUNT > 0:  # trust the scheme header only when a proxy is declared
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Development and browser tests only: the web process answers the bell's long poll itself, since no
+# proxy sends it to the async process. Each held poll then takes a thread.
+SHISO_LIVE_IN_WEB = _env_bool("SHISO_LIVE_IN_WEB", False)
+if SHISO_LIVE_IN_WEB and SESSION_COOKIE_SECURE:
+    raise ImproperlyConfigured(
+        "SHISO_LIVE_IN_WEB is for development: with an https SHISO_BASE_URL the proxy sends "
+        "/api/v1/bus to the async process"
+    )
+# Whether a page asks for live updates; without them it reads again with each page and on focus.
+SHISO_LIVE = SESSION_COOKIE_SECURE or SHISO_LIVE_IN_WEB
+
 # Core modules come from platform/, add-ons from the folders in SHISO_ADDONS_PATH (os.pathsep
 # separated; empty by default). An add-on loads only when its `Module` row in the database says
 # installed (`shiso.modules.wanted_add_ons`); core modules always load, except with

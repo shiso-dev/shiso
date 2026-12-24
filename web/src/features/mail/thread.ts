@@ -1,7 +1,8 @@
-import { useState, type RefObject } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
 import type { components } from "../../api/schema";
+import { refetching } from "../../lib/background";
 import { useServices } from "../../lib/services";
 import { useShortcut } from "../../lib/shortcuts";
 
@@ -18,7 +19,8 @@ export const EMPTY_POST = "Write something or attach a file.";
 export function useThread(path: string) {
   return useInfiniteQuery({
     queryKey: ["chatter", path],
-    queryFn: ({ pageParam }) => readJSON<Schemas["Page"]>(pageParam),
+    queryFn: (context) =>
+      readJSON<Schemas["Page"]>(context.pageParam, refetching(context)),
     initialPageParam: `${path}messages/`,
     getNextPageParam: (page) => page.next,
     retry: false,
@@ -44,18 +46,26 @@ export function useSendKey(
 }
 
 const drafts = new Map<string, unknown>();
+const readers = new Set<() => void>();
+const listen = (reader: () => void) => {
+  readers.add(reader);
+  return () => readers.delete(reader);
+};
 /** State that outlives its component: Edit of the record draws the form again, and what a person
- * was writing in the chatter must still be there. `null` ends the draft. */
+ * was writing in the chatter must still be there. What the drawing before it still does (a post
+ * under way, an open file window) reaches the new one. `null` ends the draft. */
 export function useDraft<T>(key: string) {
-  const [value, setValue] = useState<T | null>(
-    () => (drafts.get(key) as T | undefined) ?? null,
-  );
+  const read = () => (drafts.get(key) as T | undefined) ?? null;
   return [
-    value,
-    (next: T | null) => {
-      if (next === null) drafts.delete(key);
-      else drafts.set(key, next);
-      setValue(next);
+    useSyncExternalStore(listen, read),
+    (next: T | null | ((now: T | null) => T)) => {
+      const value =
+        typeof next === "function"
+          ? (next as (now: T | null) => T)(read())
+          : next;
+      if (value === null) drafts.delete(key);
+      else drafts.set(key, value);
+      readers.forEach((reader) => reader());
     },
   ] as const;
 }

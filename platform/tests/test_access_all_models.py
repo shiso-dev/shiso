@@ -91,10 +91,12 @@ def test_fleet_and_discovery_answer_as_before_for_the_seven_people(world):  # no
         # Incidents (M06-3): open to the six people who see projects or receive alerts, not nobody.
         incidents = answers["may_open"].pop("monitoring.Incident", None)
         assert incidents == (404 if person == "nobody" else 200), person
+        # The inbox: everybody has one, and it shows one's own notifications only.
+        assert answers["may_open"].pop("mail.Notification", None) == 200, person
         skip = (
             "/modules", "/configuration", "/incidents", "/secrets", "/audit-log", "/alert-rules",
             "/delivery-log", "/channels", "/alert-recipients", "/maintenance-windows",
-            "/mail-servers", "/clients",
+            "/mail-servers", "/clients", "/inbox",
         )  # fmt: skip
         answers["menu"] = _offered(answers["menu"], skip=skip)
         old[person]["menu"] = _offered(old[person]["menu"])

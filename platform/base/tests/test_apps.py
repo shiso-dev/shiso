@@ -25,7 +25,8 @@ def apps_of(user: Any) -> list[tuple[str, list[str]]]:
     return [
         (app["label"], [item["label"] for item in app["items"]])
         for app in tree["apps"]
-        if app["key"] not in ("attention", "account")
+        if app["key"]
+        not in ("attention", "mail.menu_inbox", "account")  # not apps: the header has them
     ]
 
 

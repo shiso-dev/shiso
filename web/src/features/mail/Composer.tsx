@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { FileTrigger } from "react-aria-components";
 import { useQuery } from "@tanstack/react-query";
@@ -34,18 +34,16 @@ export interface Draft {
    * answer was lost is sent again with its key, also after the box was closed. */
   intent: ReturnType<typeof createIntent>;
 }
-/** Nobody is told yet: the bell and the emails come with a later version, and the hint with them. */
-const HINT = "Everybody who can open this record can read it.";
 const WORDS = {
   message: {
     label: "Message",
-    hint: HINT,
+    hint: "Everybody who can open this record can read it. Its followers and the people you mention are told.",
     send: "Send",
     done: "Message sent.",
   },
   note: {
     label: "Note",
-    hint: HINT,
+    hint: "Everybody who can open this record can read it. Only the people you mention are told.",
     send: "Log",
     done: "Note logged.",
   },
@@ -88,6 +86,7 @@ export function Composer({
   const changed = useThreadChanged(path);
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -113,6 +112,15 @@ export function Composer({
       ? `${name} (${username})`
       : name;
   useSendKey(box, () => void send());
+  // Not `onSelect`: when Save draws the page again while the file window is open, React no longer
+  // hears the input that opened it, and the file would be lost. So this is not taken back either.
+  useEffect(() => {
+    const input = picker.current!;
+    input.onchange = () => {
+      setRefused(false);
+      attach([...(input.files ?? [])]);
+    };
+  });
 
   function follow() {
     const { value, selectionStart } = box.current!;
@@ -300,13 +308,7 @@ export function Composer({
           {words.send}
         </Button>
         <SendHint />
-        <FileTrigger
-          allowsMultiple
-          onSelect={(chosen) => {
-            setRefused(false);
-            attach([...(chosen ?? [])]);
-          }}
-        >
+        <FileTrigger allowsMultiple ref={picker}>
           <Button kind="ghost" icon="paperclip" isDisabled={pending}>
             Attach files
           </Button>

@@ -133,13 +133,14 @@ def test_the_engine_audits_every_model_that_offers_a_write_or_it_is_listed_here(
         "monitoring.Channel", "monitoring.AlertRecipient",
         "vault.Secret",
     }  # fmt: skip
+    personal = {"mail.Notification"}  # one's own "read" mark: nothing others could ask about
     engine = {"tenancy.Client", "tenancy.Project", "tenancy.Environment", "mail_server.MailServer"}
     writable = {
         model
         for model, view in VIEWSETS.items()
         if not view.api.read_only and not view.api.list_only or view.api.actions
     }
-    assert writable - serviced - engine == set()
+    assert writable - serviced - engine - personal == set()
     for label in engine:
         name = label.split(".")[1].lower()
         for verb in ("created", "updated", "deleted"):

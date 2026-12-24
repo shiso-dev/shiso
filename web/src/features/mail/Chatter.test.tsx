@@ -282,16 +282,18 @@ it("previews images and downloads everything else, an SVG too", async () => {
   expect(link.getAttribute("href")).toBe("/api/v1/mail/attachments/8/download");
 });
 
-it("opens one box for a message and for a note, and says who can read it", async () => {
+it("opens one box for a message and for a note, and says who can read it and who is told", async () => {
   open();
   await userEvent.click(
     await screen.findByRole("button", { name: "Send message" }),
   );
   const hint = "Everybody who can open this record can read it.";
-  expect(screen.getByText(hint)).toBeTruthy();
+  const followers = `${hint} Its followers and the people you mention are told.`;
+  expect(screen.getByText(followers)).toBeTruthy();
   await userEvent.type(textbox(), "kept");
   await userEvent.click(screen.getByRole("button", { name: "Log note" }));
-  expect(screen.getByText(hint)).toBeTruthy();
+  const mentioned = `${hint} Only the people you mention are told.`;
+  expect(screen.getByText(mentioned)).toBeTruthy();
   expect((textbox() as HTMLTextAreaElement).value).toBe("kept");
   await userEvent.click(screen.getByRole("button", { name: "Log" }));
   await waitFor(() => expect(sent).toHaveLength(1));
@@ -614,6 +616,85 @@ it("edits in place and asks before it deletes", async () => {
       screen.getByRole("button", { name: "Send message" }),
     ),
   );
+});
+
+/** On a busy PC the next frame can come while the dialog, or the box, is still open. */
+const framesComeEarly = () =>
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
+    queueMicrotask(() => frame(0));
+    return 0;
+  });
+const focused = () => document.activeElement?.textContent;
+
+it("gives the focus to Edit when a frame comes before the box has closed", async () => {
+  framesComeEarly();
+  open([entry({ body: "first", can_edit: true, can_delete: true })]);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Edit message" }),
+  );
+  await userEvent.type(textbox(), " and more");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("first and more");
+  await waitFor(() => expect(focused()).toBe("Edit message"));
+});
+
+it("gives the focus on when a frame comes before the dialog has closed", async () => {
+  framesComeEarly();
+  open([entry({ body: "first", can_delete: true })]);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Delete message" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await screen.findByText("Nobody has posted here yet.");
+  await waitFor(() => expect(focused()).toBe("Send message"));
+});
+
+/** Save and Edit of the record draw the chatter again: another component, the same draft. */
+const drawAgain = (first: ReturnType<typeof open>) => {
+  first.unmount();
+  return open(stored);
+};
+
+it("keeps a file that was chosen while the page was drawn again", async () => {
+  const first = open();
+  await userEvent.click(screen.getByRole("button", { name: "Log note" }));
+  await userEvent.type(textbox(), "half written");
+  const input = first.container.querySelector("input[type=file]")!;
+  drawAgain(first);
+  Object.defineProperty(input, "files", {
+    value: [new File(["x"], "shot.png", { type: "image/png" })],
+  });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(await screen.findByText("shot.png")).toBeTruthy();
+  expect((textbox() as HTMLTextAreaElement).value).toBe("half written");
+});
+
+it("closes the box when the page was drawn again while the post was under way", async () => {
+  const first = open();
+  await userEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await userEvent.type(textbox(), "on its way");
+  let answer = () => {};
+  const plain = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+    if (init.method === "POST")
+      await new Promise<void>((resolve) => (answer = resolve));
+    return plain(input, init);
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  drawAgain(first);
+  expect((textbox() as HTMLTextAreaElement).value).toBe("on its way");
+  answer();
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+});
+
+it("gives the focus back to Delete when nothing was deleted", async () => {
+  open([entry({ body: "stays", can_delete: true })]);
+  const button = await screen.findByRole("button", { name: "Delete message" });
+  await userEvent.click(button);
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
 it("never shows one record's draft on another record with the same number", async () => {

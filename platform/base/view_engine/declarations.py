@@ -127,6 +127,8 @@ class List(Group):
     bulk: Bulk | None = None
     # The plural noun of its empty sentence, where `string` does not make one ("messages").
     items: str = ""
+    # The output field that holds the address a row opens, where that is not a page of this list.
+    route_field: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

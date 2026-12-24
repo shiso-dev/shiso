@@ -10,6 +10,14 @@ A record's form shows the chatter when it has `<chatter/>` as the last node and 
 
 The browser part is `web/src/features/mail`, registered as the view widget `chatter`; it loads with the first record that has one. The gear menu's Clear history opens `HistoryDialog` (`dialog="history"`), which sends the number of entries it shows.
 
+## The bell and the inbox
+
+`routing.notify` writes one notification for each follower of the message's subtype and each person mentioned, never for the author or for somebody who cannot read the record. The inbox (`/inbox`) is a normal list of the engine over the person's own notifications; the bell reads the same list. Both show only what the person can open now, so a right that was withdrawn hides its notifications, and one that returns brings them back. Opening a record marks what was told about it as read (`web/src/features/mail/Chatter.tsx`).
+
+An open page waits on `/api/v1/bus`, which the async process answers (`mail/live.py`). PostgreSQL's `NOTIFY` carries the person's ID and nothing else. When nobody answers there, the number is read with each page and when the window gets the focus.
+
+Every notification stands in the bell until SHISO can send them by email.
+
 ## Files
 
 Files are kept by checksum in the folder `SHISO_FILESTORE_DIR` names (default: `filestore` beside `platform`). Every process that deletes records needs the same folder. A backup of SHISO needs this folder as well as the database.

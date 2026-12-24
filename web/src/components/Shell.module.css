@@ -174,7 +174,7 @@ a.appName {
 /* A width that depends on the window alone, so nothing here moves between apps. */
 .search {
   position: relative;
-  flex: 0 0 clamp(12rem, 21vw, var(--search-width));
+  flex: 0 0 max(12rem, min(21vw, 45vw - 22.5rem, var(--search-width)));
   min-inline-size: 0;
 }
 .search input {
@@ -624,8 +624,13 @@ body:has([data-not-found]) .recordCreate:empty {
     margin-inline-start: 0;
   }
 }
-/* The narrowest phones keep the header to one row: Attention is its icon and count. */
 @media (max-width: 22rem) {
+  .topbar {
+    gap: var(--space-1);
+  }
+}
+/* Phones keep the header to one row: Attention is its icon and count. */
+@media (max-width: 45rem) {
   .attentionLabel {
     position: absolute;
     inline-size: var(--line-width);

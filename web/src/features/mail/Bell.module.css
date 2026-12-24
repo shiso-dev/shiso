@@ -1,0 +1,25 @@
+/* The badge lies over the corner of the icon, so the header does not move when it comes. */
+.bell {
+  position: relative;
+  display: inline-grid;
+}
+/* On the inbox itself, as the account button on its own page. */
+.trigger[aria-current="page"] {
+  color: var(--accent);
+  background: var(--surface-selected);
+}
+.badge {
+  position: absolute;
+  inset-block-end: 50%;
+  inset-inline-start: 50%;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-11);
+  font-weight: var(--weight-semibold);
+  line-height: var(--space-4);
+  min-inline-size: var(--space-4);
+  text-align: center;
+  white-space: nowrap;
+}

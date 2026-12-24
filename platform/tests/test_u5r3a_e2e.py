@@ -44,7 +44,8 @@ def test_hovering_a_list_row_reads_the_record_once_and_opening_it_is_instant(
     assert seen == ["1"], "one read, marked as background"
     link.click()
     expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-    assert page.locator("[aria-busy=true]").count() == 0
+    # the record stands at once; only its chatter, which nothing prefetches, may still be read
+    expect(page.locator("[aria-busy=true]")).to_have_count(0)
     assert seen == ["1"], "opening used the prefetched data"
 
 

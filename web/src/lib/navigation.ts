@@ -1,3 +1,4 @@
+import { registry } from "./registry";
 export interface Crumb {
   label: string;
   href: string;
@@ -143,9 +144,15 @@ export function arrivedByReturn(kind: NavigationKind | undefined) {
 /** The menu groups that are not apps (menu.py): they are drawn on the right of the header. */
 export const ATTENTION_GROUP = "attention";
 export const ACCOUNT_GROUP = "account";
+/** The groups drawn as apps: not those the header shows as an item of its own (`systray`). */
 export const appsOf = <T extends { key: string }>(groups: T[]): T[] =>
   groups.filter(
-    (group) => ![ATTENTION_GROUP, ACCOUNT_GROUP].includes(group.key),
+    (group) =>
+      ![
+        ATTENTION_GROUP,
+        ACCOUNT_GROUP,
+        ...registry.category("systray").names(),
+      ].includes(group.key),
   );
 
 interface AppPages {

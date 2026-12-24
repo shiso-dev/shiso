@@ -35,11 +35,12 @@ services:
       - filestore:/workspaces/shiso/filestore # the default of SHISO_FILESTORE_DIR: files attached to messages; back it up with the database
     restart: unless-stopped
 
-  # The async process: it holds the agents' long polls so
+  # The async process: it holds the long polls of the agents and of the open pages (the bell) so
   # they never occupy a web worker. Same image and settings, its own port, only the held routes
   # (shiso.live_urls, set in the command: an environment block would beat the operator's .env). The proxy
-  # on this host must send /agent/v1/logs/ to 127.0.0.1:8001 and
-  # everything else to 8000. Size --limit-concurrency to the number of servers (one poll each).
+  # on this host must send /agent/v1/logs/ and /api/v1/bus to 127.0.0.1:8001 and
+  # everything else to 8000. It must wait at least 30 seconds for an answer. Size
+  # --limit-concurrency to the number of servers and of open pages (one poll each).
   live:
     image: ${SHISO_IMAGE:?set SHISO_IMAGE}
     env_file: ../../.env

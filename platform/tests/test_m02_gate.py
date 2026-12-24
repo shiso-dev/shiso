@@ -69,6 +69,7 @@ from discovery.tests.m02_world import world as world
 from fleet.operations import approvals, leases
 from fleet.operations.models import Approval, Operation, OutboxEvent
 from fleet.tests.m02_world import reap as reap
+from mail.models import Notification
 from monitoring.models import AlertRule
 from monitoring.tests.alerts_helpers import make_incident
 
@@ -149,6 +150,7 @@ def ids_of(w: World, side: Any) -> dict[str, Any]:
         "server_error": side.server_error_id,
         "chatter_message": side.chatter_message_id,
         "chatter_file": side.chatter_file_id,
+        "notification": side.notification_id,
         "setting": Setting.objects.values_list("pk", flat=True).earliest("pk"),
         "alert_rule": AlertRule.objects.values_list("pk", flat=True).earliest("pk"),
         "maintenance_window": 999_001,  # windows and mutes belong to no client: nothing to leak
@@ -346,6 +348,9 @@ def test_a01_no_cross_client_access_through_any_api_route(world: World, capsys, 
         )
         side.chatter_message_id = posted["id"]
         side.chatter_file_id = posted["attachments"][0]["id"]
+        side.notification_id = Notification.objects.create(
+            message_id=posted["id"], person=side.dev, channel="bell"
+        ).pk
         side.server_error_id = ServerError.objects.create(
             error_id=uuid.uuid4().hex, user=side.dev, method="GET", path="/api/v1/x", version="1",
             exception_type="builtins.X", message="m", traceback="tb",

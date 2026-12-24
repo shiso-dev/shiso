@@ -93,6 +93,7 @@ export function MenuDropdown({
   header,
   placement = "bottom start",
   current = false,
+  onIntent,
 }: {
   label: string;
   trigger: ReactNode;
@@ -102,6 +103,8 @@ export function MenuDropdown({
   current?: boolean;
   header?: ReactNode;
   placement?: "bottom start" | "bottom end";
+  /** The pointer or the focus is on the trigger: time to read what the menu will show. */
+  onIntent?: () => void;
 }) {
   const keyboard = useRef(false);
   return (
@@ -110,6 +113,8 @@ export function MenuDropdown({
         className={triggerClass}
         aria-label={typeof trigger === "string" ? trigger : label}
         aria-current={current ? "page" : undefined}
+        onHoverStart={onIntent}
+        onFocus={onIntent}
         onPointerDownCapture={() => {
           keyboard.current = false;
         }}

@@ -15,6 +15,8 @@ export interface Look {
 export interface ViewNode {
   /** A list's plural noun, where its label does not make "No <label> yet." */
   items?: string;
+  /** The field that holds the address a list row opens, where it is not a page of the list. */
+  route_field?: string;
   /** The keys a `detail_rows` value leaves out, separated by commas. */
   hide?: string;
   /** The labels of the field's choices and the looks of its values, both from the model. */

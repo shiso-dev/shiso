@@ -27,7 +27,7 @@ def plain(value: Any) -> Any:
                 # nor are the labels and looks the model gives, or an attribute left unset
                 if f.name != "source"
                 and (f.name not in ("labels", "looks") or type(value).__name__ == "GroupBy")
-                and (f.name not in ("items", "hide") or getattr(value, f.name))
+                and (f.name not in ("items", "hide", "route_field") or getattr(value, f.name))
             },
         }
     if isinstance(value, type):
@@ -87,6 +87,7 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "monitoring.monitoring_alertrecipient_menu",
     "monitoring.monitoring_maintenancewindow_menu",
     "base.mail_server_mailserver_menu",
+    "mail.mail_notification_menu",
     "base.tenancy_client_menu",  # Clients had no entry of its own before the app switcher
 }
 

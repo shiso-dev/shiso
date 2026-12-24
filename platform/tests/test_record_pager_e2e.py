@@ -33,6 +33,8 @@ def test_every_model_opened_from_its_list_or_cards_shows_the_pager_and_keeps_its
     for declaration in declarations().values():
         if opens_in_a_parent_workspace(declaration.model):
             continue
+        if declaration.list.route_field:  # a row opens another record, which is not in this list
+            continue
         sources = {"list": "main tbody tr a"}
         if declaration.card:
             sources["card"] = "main ul[data-grid=cards] li a"

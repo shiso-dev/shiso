@@ -14,6 +14,8 @@ export interface StartData {
   export_row_limit: number;
   navigation: components["schemas"]["Navigation"];
   csrf_token: string;
+  /** Somebody answers `/api/v1/bus`, so a page can wait for changes. */
+  live?: boolean;
   server_time: string;
   /** Unix seconds on the server's clock, except the two limits (decision 0123). */
   session: {

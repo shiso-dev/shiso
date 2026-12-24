@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { writeJSON } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import ConfirmDialog from "../../components/views/ConfirmDialog";
@@ -154,11 +154,12 @@ function EditBox({
 export function EntryItem({
   entry,
   path,
-  deleted,
+  afterDelete,
 }: {
   entry: Entry;
   path: string;
-  deleted: () => void;
+  /** What gets the focus when this entry, and its buttons with it, is gone. */
+  afterDelete: () => HTMLElement | null | undefined;
 }) {
   const { startData } = useServices();
   const changed = useThreadChanged(path);
@@ -166,14 +167,18 @@ export function EntryItem({
   const [deleting, setDeleting] = useState(false);
   const { kind } = entry;
   const item = useRef<HTMLElement>(null);
+  const gone = useRef(false);
+  const edited = useRef(false);
   const edit = (next: string | null) => {
     setText(next);
-    // The box closes: the focus goes back to the button that opened it.
-    if (next === null)
-      requestAnimationFrame(() =>
-        item.current?.querySelector("button")?.focus(),
-      );
+    edited.current = next === null;
   };
+  // The box has closed: the focus goes back to the button that opened it, which is drawn again.
+  useEffect(() => {
+    if (text !== null || !edited.current) return;
+    edited.current = false;
+    item.current?.querySelector("button")?.focus();
+  }, [text]);
   return (
     <article
       ref={item}
@@ -251,10 +256,13 @@ export function EntryItem({
               "DELETE",
               startData.csrf_token,
             );
+            gone.current = true;
             await changed();
             announce(`The ${kind} was deleted.`);
-            deleted();
           }}
+          restoreFocus={({ defaultTarget }) =>
+            (gone.current && afterDelete()) || defaultTarget
+          }
           close={() => setDeleting(false)}
         />
       )}

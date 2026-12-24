@@ -5,6 +5,7 @@ from django.urls import include, path, re_path
 import base.accounts.people_api  # noqa: F401  (each registers its generic routes on import)
 import base.view_engine.saved_filters  # noqa: F401
 from base.accounts.live_settings import registering_urls
+from base.shell_parts import live_url_patterns
 from base.view_engine import shell as views
 from base.view_engine.api import ViewsView
 from base.view_engine.csv_export import CsvExportView
@@ -77,3 +78,6 @@ urlpatterns = [
 ]
 
 handler500 = "shiso.server_errors.server_error"  # records every 500 (decision 0132)
+
+if settings.SHISO_LIVE_IN_WEB:
+    urlpatterns = [*live_url_patterns(settings.SHISO_MODULES, settings.BASE_DIR), *urlpatterns]

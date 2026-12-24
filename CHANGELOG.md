@@ -12,8 +12,11 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 - Look at the manifest of every add-on in your add-on folders, installed or not: a data file outside the add-on's own folder now stops the start, with a message that names the add-on and the file. Move such a file into the add-on's folder and write its new path in the manifest, under `data`.
 - On a server where a site was removed from the web proxy before this release, only administrators can read the web proxy's log for 30 days from the first complete scan: SHISO did not keep whose site it was. After that other people read the lines written from then on; the older ones stay with administrators.
 
+- The proxy in front of SHISO must send `/api/v1/bus` to the async process (port 8001), as it does with `/agent/v1/logs/`, and wait at least 30 seconds for an answer. Without it the bell still works, but a page shows new notifications only when you open another page or come back to the window.
+
 ### Added
 
+- A bell in the header: who mentioned you, and what happened on the records you follow. "View all" opens your inbox. Opening a record marks what you were told about it as read.
 - `install.sh --replace`: a server whose agent is broken or removed, or whose key may have leaked, is connected again as the same server, with its history. The old agent is refused from then on. Without `--replace` the installer now stops on a server that is already connected, and names the SHISO it belongs to.
 - `shiso-agent job allow backup`: the administrator of a server says which Odoo database SHISO may back up, and into which folder. A backup is asked for through the API: there is no page for it yet. It stays on the server where it was made. See [let SHISO back up an Odoo](docs/admin/allow-backups.md).
 - `shiso-agent job allow server` and `job remove server`: one yes for a whole server, with the key whose orders count there, and one command that takes it back with every job of SHISO's. After a change of the key one command for each server is enough.

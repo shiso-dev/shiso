@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The inbox: a row opens the record it is about (`route_field`), where the chatter marks it
+       read. It has no page of its own. -->
+  <record id="mail_notification_view_list" model="ir.ui.view">
+    <field name="name">inbox.list</field>
+    <field name="model">mail.Notification</field>
+    <field name="arch" type="xml">
+      <list name="inbox.list" string="Inbox" items="notifications" route_field="href">
+        <header>
+          <button name="read" string="Mark as read"/>
+        </header>
+        <field name="record" string="Record" context="record_context" weight="3"/>
+        <field name="record_type" string="Type" optional="hide"/>
+        <field name="author" string="From"/>
+        <field name="created_at" string="When" widget="time" ordering="id"/>
+        <field name="state" string="State" widget="status"/>
+        <field name="text" string="Text" weight="2"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="mail_notification_view_form" model="ir.ui.view">
+    <field name="name">inbox.form</field>
+    <field name="model">mail.Notification</field>
+    <field name="arch" type="xml">
+      <form name="inbox.form" string="Notification" title="record">
+        <field name="text" readonly="1" string="Text"/>
+      </form>
+    </field>
+  </record>
+
+  <record id="mail_notification_view_search" model="ir.ui.view">
+    <field name="name">inbox.filters</field>
+    <field name="model">mail.Notification</field>
+    <field name="arch" type="xml">
+      <search name="inbox.filters">
+        <field name="record"/>
+        <field name="author"/>
+        <field name="text"/>
+        <filter name="unread" string="Unread" domain="[('state', '=', 'unread')]"/>
+        <filter name="read" string="Read" domain="[('state', '=', 'read')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="mail_notification_action" model="ir.actions.act_window">
+    <field name="name">Inbox</field>
+    <field name="res_model">mail.Notification</field>
+    <field name="path">/inbox</field>
+    <field name="view_mode">list</field>
+  </record>
+</odoo>

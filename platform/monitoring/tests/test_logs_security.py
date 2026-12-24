@@ -917,7 +917,7 @@ def test_a_wake_up_with_no_row_does_not_make_the_poll_spin():
     async def main() -> None:
         task = asyncio.create_task(live.next_request(str(agent.pk)))
         await asyncio.sleep(0.4)
-        for events in list(bus.hub([transport.WAKE_CHANNEL]).waiting.values()):
+        for events in list(bus.hub().waiting.values()):
             for event in events:
                 event.set()  # one wake-up, and no row behind it
         await task

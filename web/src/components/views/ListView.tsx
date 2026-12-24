@@ -56,7 +56,7 @@ export function ListView({
   filtered = false,
   recordField,
   columnControl,
-  routeField,
+  routeField = node.route_field,
   describedBy,
   selection,
 }: {

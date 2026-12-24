@@ -4,7 +4,7 @@ It writes no table: `publish` is `pg_notify`, `subscribe` holds a dedicated conn
 issued `LISTEN`. A message that nobody is listening for is gone, so a sender subscribes to its reply
 channel before it publishes the request. Both ends use their own autocommit connection, so a
 message leaves at once and not when a surrounding transaction commits. It knows nothing of what
-the messages mean: logs use it first, the chatter bell later.
+the messages mean: logs and the chatter's bell use it.
 """
 
 import asyncio
@@ -35,6 +35,17 @@ def _connect() -> psycopg.Connection:
 def _check(channel: str) -> None:
     if not channel or len(channel.encode()) > CHANNEL_LIMIT:
         raise ValueError("A bus channel is 1 to 63 bytes.")
+
+
+_registered: set[str] = set()
+
+
+def register(channel: str) -> str:
+    """Name a channel that waits in the async process. Every module does it when it is imported, so
+    the one shared connection listens to all of them from the start."""
+    _check(channel)
+    _registered.add(channel)
+    return channel
 
 
 def publish(channel: str, payload: str) -> None:
@@ -90,10 +101,10 @@ def publish_all(channel: str, payloads: list[str]) -> None:
 
 class Hub:
     """The async process's one `LISTEN` connection, shared by every held request (Odoo's bus keeps
-    one per process too, so 500 waiting agents are not 500 connections). It listens on fixed
-    channels and wakes whoever waits for a `(channel, payload)`. A wake-up that is missed (the
-    connection was down) only delays the waiter to its timeout: what to do is always read again
-    from the database, never from the message."""
+    one per process too, so 500 waiting agents are not 500 connections). It listens on the
+    registered channels and wakes whoever waits for a `(channel, payload)`. A wake-up that is
+    missed (the connection was down) only delays the waiter to its timeout: what to do is always
+    read again from the database, never from the message."""
 
     def __init__(self, channels: list[str]) -> None:
         for c in channels:
@@ -160,9 +171,9 @@ class Hub:
 _hubs: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Hub] = weakref.WeakKeyDictionary()
 
 
-def hub(channels: list[str]) -> Hub:
+def hub() -> Hub:
     """The hub of the running event loop (one per process; a test's own loop gets its own)."""
     loop = asyncio.get_running_loop()
     if loop not in _hubs:
-        _hubs[loop] = Hub(channels)
+        _hubs[loop] = Hub(sorted(_registered))
     return _hubs[loop]

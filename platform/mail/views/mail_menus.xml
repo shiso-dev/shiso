@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Drawn as the bell, not as an app: the browser part registers a header item (`systray`) under
+       this menu's key. -->
+  <menuitem id="menu_inbox" name="Inbox" sequence="1" web_icon="bell"/>
+  <menuitem id="mail_notification_menu" name="Inbox" parent="menu_inbox"
+            action="mail_notification_action" sequence="10"/>
+</odoo>
