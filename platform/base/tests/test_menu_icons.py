@@ -17,10 +17,14 @@ def test_the_menu_api_sends_the_icon_each_menu_record_declares(world):
     icons = {app["key"]: app.get("icon") for app in tree["apps"]}
     icons |= {item["key"]: item.get("icon") for app in tree["apps"] for item in app["items"]}
     assert icons["attention"] == "bell"
-    assert icons["base.menu_projects"] == icons["base.tenancy_project_menu"] == "folder-kanban"
-    assert icons["fleet.menu_servers"] == "server"
-    assert icons["fleet.menu_operations"] == "activity"
-    assert icons["base.menu_settings"] is None  # a menu without a web_icon sends none
+    assert icons["base.menu_fleet"] == "server"
+    assert icons["monitoring.menu_monitoring"] == "heart-pulse"
+    assert icons["base.menu_settings"] == "settings"
+    # only an app has an icon; an entry has none
+    assert [icons[k] for k in ("base.tenancy_project_menu", "base.tenancy_client_menu")] == [
+        None,
+        None,
+    ]
 
 
 def test_no_key_to_icon_table_in_the_web_code():

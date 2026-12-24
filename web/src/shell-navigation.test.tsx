@@ -150,21 +150,25 @@ function windowItem(key: string, label: string, model: string) {
     },
   };
 }
-it("shows an app with several entries as a dropdown lit on each of its pages", async () => {
-  const servers = [
-    windowItem("hosts", "Servers", "agents.Host"),
-    windowItem("discovery", "Discovery", "discovery.Candidate"),
-  ];
-  const tree = (items: typeof servers) => ({
+const servers = { section: { key: "fleet.servers", label: "Servers" } };
+const under = [
+  { ...windowItem("hosts", "Servers", "agents.Host"), ...servers },
+  {
+    ...windowItem("discovery", "Discovery", "discovery.Candidate"),
+    ...servers,
+  },
+];
+it("shows a heading as a dropdown lit on each of its pages", async () => {
+  const tree = (items: typeof under) => ({
     ...startData,
     navigation: {
-      hash: "fleet.menu_servers",
+      hash: "fleet",
       version: 2,
-      apps: [{ key: "fleet.menu_servers", label: "Servers", items }],
+      apps: [{ key: "fleet", label: "Fleet", items }],
     },
   });
   const user = userEvent.setup();
-  mount(createMemoryHistory({ initialEntries: ["/discovery"] }), tree(servers));
+  mount(createMemoryHistory({ initialEntries: ["/discovery"] }), tree(under));
   await screen.findByRole("heading", { name: "Discovery" });
   const trigger = screen.getByRole("button", { name: "Servers" });
   expect(trigger.getAttribute("aria-current")).toBe("page");
@@ -179,49 +183,9 @@ it("shows an app with several entries as a dropdown lit on each of its pages", a
   // A person who cannot see Discovery has the one entry, as a plain link.
   mount(
     createMemoryHistory({ initialEntries: ["/hosts"] }),
-    tree(servers.slice(0, 1)),
+    tree(under.slice(0, 1)),
   );
   const link = await screen.findByRole("link", { name: "Servers" });
   expect(screen.queryByRole("button", { name: "Servers" })).toBeNull();
   expect(link.getAttribute("aria-current")).toBe("page");
-});
-
-it("draws the icon the menu sends, and none for a menu without one", async () => {
-  const tree = {
-    ...startData,
-    navigation: {
-      hash: "icons",
-      version: 2,
-      apps: [
-        {
-          key: "a",
-          label: "Alpha",
-          icon: "server",
-          items: [
-            windowItem("hosts", "One", "agents.Host"),
-            windowItem("discovery", "Two", "discovery.Candidate"),
-          ],
-        },
-        {
-          key: "b",
-          label: "Beta",
-          items: [{ ...windowItem("beta", "Beta", "m.B"), icon: "bell" }],
-        },
-        {
-          key: "c",
-          label: "Gamma",
-          items: [windowItem("gamma", "Gamma", "m.C")],
-        },
-      ],
-    },
-  };
-  mount(createMemoryHistory({ initialEntries: ["/discovery"] }), tree);
-  await screen.findByRole("heading", { name: "Two" });
-  const glyph = (name: string) =>
-    screen
-      .getByRole(name === "Alpha" ? "button" : "link", { name })
-      .querySelector("svg.lucide");
-  expect(glyph("Alpha")?.classList.contains("lucide-server")).toBe(true);
-  expect(glyph("Beta")?.classList.contains("lucide-bell")).toBe(true);
-  expect(glyph("Gamma")).toBeNull();
 });

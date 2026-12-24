@@ -58,6 +58,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
                 "base.accounts_role_menu": "role-settings",
                 "base.accounts_menu_service_accounts": "service-accounts",
                 "base.tenancy_project_menu": "projects",
+                "base.tenancy_client_menu": "clients",
                 "fleet.operations_operation_menu": "operations",
                 "base.modules_module_menu": "modules",
                 "base.vault_secret_menu": "secrets",
@@ -85,6 +86,7 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
     expected = {
         "attention",
         "base.tenancy_project_menu",
+        "base.tenancy_client_menu",
         "fleet.operations_operation_menu",
         "preferences",
         "monitoring.monitoring_incident_menu",
@@ -109,31 +111,17 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
             "base.configuration_setting_menu",
         }
     assert set(items) == expected
-    assert [group["key"] for group in tree["apps"]] == (
-        [
-            "attention",
-            "base.menu_projects",
-            "fleet.menu_servers",
-            "fleet.menu_operations",
-            "monitoring.menu_monitoring",
-            "base.menu_settings",
-            "account",
-        ]
-        if role == "administrator"
-        else [
-            "attention",
-            "base.menu_projects",
-            "fleet.menu_operations",
-            "monitoring.menu_monitoring",
-            "account",
-        ]
-    )
+    assert [group["key"] for group in tree["apps"]] == [
+        "attention",
+        "base.menu_fleet",
+        "monitoring.menu_monitoring",
+        *(["base.menu_settings"] if role == "administrator" else []),
+        "account",
+    ]
     if role == "administrator":  # Discovery is a second entry under Servers (decision 0127)
-        servers = next(group for group in tree["apps"] if group["key"] == "fleet.menu_servers")
-        assert [item["key"] for item in servers["items"]] == [
-            "fleet.agents_host_menu",
-            "discovery.discovery_candidate_menu",
-        ]
+        fleet = next(group for group in tree["apps"] if group["key"] == "base.menu_fleet")
+        under = [i["key"] for i in fleet["items"] if i.get("section", {}).get("label") == "Servers"]
+        assert under == ["fleet.agents_host_menu", "discovery.discovery_candidate_menu"]
     assert items["base.tenancy_project_menu"]["label"] == "Projects"
     assert items["attention"]["action"] == {"type": "client", "tag": "attention", "parameters": {}}
     assert items["base.tenancy_project_menu"]["action"]["type"] == "window"

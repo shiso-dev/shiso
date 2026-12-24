@@ -11,6 +11,8 @@ declare module "@tanstack/history" {
     breadcrumbs?: Crumb[];
     navigationKind?: NavigationKind;
     pointer?: boolean;
+    /** The home menu was reached from a page, so "Previous view" goes back to it. */
+    previous?: boolean;
     recordTrail?: RecordTrail;
     /** Display names for fields preset in the address of a new record. */
     prefill?: Record<string, unknown>;
@@ -70,4 +72,64 @@ export function arrivedByReturn(kind: NavigationKind | undefined) {
   return (
     kind === "breadcrumb" || ["POP", "BACK", "FORWARD"].includes(lastAction)
   );
+}
+
+/** The menu groups that are not apps (menu.py): they are drawn on the right of the header. */
+export const ATTENTION_GROUP = "attention";
+export const ACCOUNT_GROUP = "account";
+export const appsOf = <T extends { key: string }>(groups: T[]): T[] =>
+  groups.filter(
+    (group) => ![ATTENTION_GROUP, ACCOUNT_GROUP].includes(group.key),
+  );
+
+interface AppPages {
+  key: string;
+  items: { route: string; action: { child_routes?: string[] } }[];
+}
+
+/** Which app a page is in, as Odoo decides it: the first step of the trail that is in an app says
+ * so; a page in several apps keeps the last one used; a page in none keeps the last one too. */
+export function appOf<T extends AppPages>(
+  trail: Crumb[],
+  apps: T[],
+  last: string | null,
+): T | undefined {
+  const lastUsed = apps.find((app) => app.key === last);
+  for (const { href } of trail) {
+    const path = href.split(/[?#]/)[0];
+    const owners = apps.filter((app) =>
+      app.items.some((item) =>
+        [item.route, ...(item.action.child_routes ?? [])].some(
+          (route) => path === route || path.startsWith(route + "/"),
+        ),
+      ),
+    );
+    if (owners.length)
+      return lastUsed && owners.includes(lastUsed) ? lastUsed : owners[0];
+  }
+  return lastUsed;
+}
+
+// The last app is a hint, kept for the tab; blocked storage is ignored.
+const LAST_APP = "shiso.app";
+export function lastApp(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_APP);
+  } catch {
+    return null;
+  }
+}
+export function rememberApp(key: string) {
+  try {
+    sessionStorage.setItem(LAST_APP, key);
+  } catch {
+    /* blocked storage: the address still says which app */
+  }
+}
+export function forgetApp() {
+  try {
+    sessionStorage.removeItem(LAST_APP);
+  } catch {
+    /* nothing was kept */
+  }
 }

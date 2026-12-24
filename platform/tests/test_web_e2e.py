@@ -175,6 +175,9 @@ def test_invited_developer_sets_password_enrols_and_signs_in_with_fresh_totp(
     no_overflow(page, 1280)
     assert page.get_by_role("link", name="Hosts", exact=True).count() == 0
     assert page.get_by_role("link", name="People and access", exact=True).count() == 0
+    # Attention is in no app: its menus are reached through the home menu
+    page.get_by_role("link", name="All apps", exact=True).click()
+    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Fleet").click()
     expect(page.get_by_role("link", name="Projects", exact=True)).to_be_visible()
     page.evaluate("window.shellIdentity = 'same-document'")
     page.get_by_role("link", name="Projects", exact=True).click()
@@ -187,17 +190,13 @@ def test_invited_developer_sets_password_enrols_and_signs_in_with_fresh_totp(
     for width in (1024, 640):
         no_overflow(page, width)
     page.keyboard.press("Escape")
-    page.get_by_role("button", name="More", exact=True).click()
-    expect(page.get_by_role("navigation", name="Main menu")).to_be_visible()
-    expect(page.get_by_role("menu", name="More areas", exact=True)).to_be_visible()
-    expect(
-        page.get_by_role("menu", name="More areas", exact=True).get_by_role(
-            "menuitem", name="Projects", exact=True
-        )
-    ).to_be_visible()
+    switcher = page.get_by_role("button", name="Fleet menu", exact=True)
+    switcher.click()
+    menu = page.get_by_role("menu", name="Fleet menu", exact=True)
+    expect(menu.get_by_role("menuitem", name="Projects", exact=True)).to_be_visible()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("menu", name="More areas", exact=True)).to_have_count(0)
-    expect(page.get_by_role("button", name="More", exact=True)).to_be_focused()
+    expect(menu).to_have_count(0)
+    expect(switcher).to_be_focused()
     assert not errors, json.dumps(errors)
     user.refresh_from_db()
     assert user.is_active

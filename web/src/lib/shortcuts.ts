@@ -13,6 +13,9 @@ export interface ShortcutDef {
   scope: Scope;
   /** Still fires while typing in a field (Ctrl S and Escape, as before; Ctrl K opens from a field). */
   allowInField?: boolean;
+  /** Heard on the way down: react-aria's buttons stop Escape before it reaches the window. An
+   * open menu or dialog holds the focus, so a key pressed inside one is left to it. */
+  capture?: boolean;
   /** A visible button carries it: that button gets `aria-keyshortcuts` and a hint. */
   button?: boolean;
 }
@@ -37,6 +40,12 @@ export const SHORTCUTS = {
     label: "Stop editing",
     scope: "record",
     allowInField: true,
+  },
+  previous: {
+    keys: ["Escape"],
+    label: "Previous view",
+    scope: "global",
+    capture: true,
   },
   send: {
     keys: ["mod+Enter"],
@@ -113,21 +122,32 @@ export function inField(target: EventTarget | null): boolean {
   );
 }
 
-export function dispatch(event: KeyboardEvent) {
+export function dispatch(event: KeyboardEvent, down = false) {
   const typing = inField(event.target);
+  const target = event.target as Element | null;
+  if (down && target?.closest?.('[role="menu"], [role="dialog"]')) return;
   for (const entry of entries) {
     const def: ShortcutDef = SHORTCUTS[entry.id];
+    if (Boolean(def.capture) !== down) continue;
     if (typing && !def.allowInField) continue;
     if (def.keys.some((spec) => matches(event, spec)))
       entry.handler.current(event);
   }
 }
 
+const bubbled = (event: KeyboardEvent) => dispatch(event);
+const captured = (event: KeyboardEvent) => dispatch(event, true);
+
 function changed() {
   const ids = [...new Set(entries.map((entry) => entry.id))];
   if (ids.join() !== active.join()) active = ids;
-  if (entries.length) window.addEventListener("keydown", dispatch);
-  else window.removeEventListener("keydown", dispatch);
+  if (entries.length) {
+    window.addEventListener("keydown", bubbled);
+    window.addEventListener("keydown", captured, true);
+  } else {
+    window.removeEventListener("keydown", bubbled);
+    window.removeEventListener("keydown", captured, true);
+  }
   listeners.forEach((listener) => listener());
 }
 
@@ -145,6 +165,33 @@ export function useShortcut(id: ShortcutId, handler: Handler, enabled = true) {
       changed();
     };
   }, [id, enabled]);
+}
+
+/** Calls `handler` when the person just starts typing: a character outside any field, menu or
+ * dialog that is no shortcut (the home menu hands it to the search box). */
+export function useTyping(handler: () => void) {
+  useEffect(() => {
+    const typed = (event: KeyboardEvent) => {
+      const target = event.target as Element | null;
+      if (
+        event.defaultPrevented ||
+        event.key.length !== 1 ||
+        event.key === " " ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        inField(target) ||
+        target?.closest?.('[role="menu"], [role="dialog"]') ||
+        Object.values(SHORTCUTS).some((def) =>
+          def.keys.some((spec) => matches(event, spec)),
+        )
+      )
+        return;
+      handler();
+    };
+    window.addEventListener("keydown", typed);
+    return () => window.removeEventListener("keydown", typed);
+  }, [handler]);
 }
 
 /** The shortcuts that work on the current page. */

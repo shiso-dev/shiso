@@ -145,6 +145,7 @@ def declared_routes(page: Page, live_server: Any) -> list[tuple[str, str]]:
         (item.tag, item.route) for group in declared_groups() for item in group.items if item.tag
     ]
     routes.append(("settings", "/access"))
+    routes.append(("home", "/home"))
     # Every menu item has a page, whether or not the engine declares it.
     known = {route.split("?")[0] for _, route in routes}
     routes += [
@@ -306,9 +307,9 @@ def test_search_pins_preferences_and_workspace_keyboard(page, live_server, ui_wo
     page.set_viewport_size({"width": 375, "height": 900})
     content = page.locator("article").first.bounding_box()
     assert content["y"] < pane.bounding_box()["y"]
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("button", name="Fleet menu", exact=True).click()
     expect(
-        page.get_by_role("menu", name="More areas").get_by_role(
+        page.get_by_role("menu", name="Fleet menu").get_by_role(
             "menuitem", name="Projects", exact=True
         )
     ).to_be_visible()

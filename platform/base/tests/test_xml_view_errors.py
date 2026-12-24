@@ -26,9 +26,7 @@ WINDOW = """<odoo><record id="w2" model="ir.actions.act_window">
   <field name="name">X</field><field name="res_model">tenancy.Client</field>
   <field name="path">/c2</field></record></odoo>"""
 ARCH = '<field name="arch" type="xml">{}</field>'
-ITEM = (
-    '<menuitem id="i" name="I" parent="base.menu_projects" action="base.tenancy_project_action"/>'
-)
+ITEM = '<menuitem id="i" name="I" parent="base.menu_fleet" action="base.tenancy_project_action"/>'
 
 # case -> (file text, what the message says)
 CASES = {
@@ -55,7 +53,7 @@ CASES = {
         "a top-level menuitem is a group and has no action",
     ),
     "submenu of a group without an action": (
-        MENU.format(attrs='parent="base.menu_projects"'),
+        MENU.format(attrs='parent="base.menu_fleet"'),
         "a submenu of a group needs an action",
     ),
     "submenu of an item that is active": (

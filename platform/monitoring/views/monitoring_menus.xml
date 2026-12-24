@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <menuitem id="menu_monitoring" name="Incidents" sequence="40"/>
+  <menuitem id="menu_monitoring" name="Monitoring" sequence="40" web_icon="heart-pulse"/>
   <menuitem id="monitoring_incident_menu" name="Incidents" parent="menu_monitoring"
             action="monitoring_incident_action" sequence="10"/>
   <menuitem id="monitoring_delivery_menu" name="Delivery log" parent="menu_monitoring"

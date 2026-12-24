@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <menuitem id="menu_servers" name="Servers" sequence="20" web_icon="server"/>
+  <menuitem id="menu_servers" name="Servers" parent="base.menu_fleet" sequence="30"/>
   <menuitem id="agents_host_menu" name="Servers" parent="menu_servers"
             action="agents_host_action" sequence="10"/>
 </odoo>

@@ -176,7 +176,19 @@ Real examples: `platform/discovery/views/accounts_role_views.xml` (adds columns 
 
 ### Menus
 
-`<menuitem id="menu_projects" name="Projects" sequence="10"/>` with no `parent` is a group. An item has a `parent` group and an `action`. The key is the full id with the module (`base.menu_projects`), so an add-on cannot clash with a core one. Hide a core menu from an add-on with `<menuitem id="base.tenancy_project_menu" active="False"/>`.
+`<menuitem id="menu_backup" name="Backups" sequence="50" web_icon="database"/>` with no `parent` is an app: it has a tile on the home menu (`/home`), and the header shows its menus while one of its pages is open. An item has a `parent` app and an `action`. `web_icon` is a Lucide name and belongs on the app (without one, the tile shows a box). The key is the full id with the module (`base.menu_fleet`), so an add-on cannot clash with a core one. Put an item in another module's app with `parent="base.menu_fleet"`; hide a core menu from an add-on with `<menuitem id="base.tenancy_project_menu" active="False"/>`.
+
+```xml
+<menuitem id="menu_backup" name="Backups" sequence="50" web_icon="database"/>
+<menuitem id="backup_backup_menu" name="Backups" parent="menu_backup" action="backup_backup_action"/>
+```
+
+A menu with a `parent` app and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the app's header. It sits directly under an app, has at least one submenu, and is not sent to a person who sees nothing under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
+
+```xml
+<menuitem id="menu_configuration" name="Configuration" parent="menu_backup" sequence="90"/>
+<menuitem id="backup_destination_menu" name="Destinations" parent="menu_configuration" action="backup_destination_action"/>
+```
 
 A menu with a `parent` group and no `action` is a heading (Odoo's App > Configuration): the items whose `parent` it is are drawn under its title in the group's menu. It sits directly under a group, has at least one submenu, and is not sent to a person who sees nothing under it. Put an item under another module's heading with its full id, `parent="monitoring.menu_alerts"`; `active="False"` on a heading hides its items too.
 

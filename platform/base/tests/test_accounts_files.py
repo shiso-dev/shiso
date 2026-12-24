@@ -25,11 +25,11 @@ from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as
 from base.tests.tenancy_snapshot import (
     SERVERS_RENAMES,
+    by_entry,
     dump,
     entries,
     renamed,
     renamed_menu,
-    without_added_items,
 )
 from base.view_engine import access
 from base.view_engine.registry import declarations
@@ -115,7 +115,7 @@ def test_the_menu_equals_the_snapshot_after_the_rename_map_for_every_person(worl
         name: api_as(user).get("/api/v1/navigation?version=2").json()
         for name, user in people(world).items()
     }
-    assert dump(without_added_items(trees)) == dump(without_added_items(expected))
+    assert dump(by_entry(trees)) == dump(by_entry(expected))
     assert used == entries(RENAMES)[1]
 
 

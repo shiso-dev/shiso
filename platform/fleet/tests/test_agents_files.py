@@ -19,7 +19,7 @@ from base.accounts.models import ColumnPreference
 from base.tests.access_snapshot import people
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import make_user
-from base.tests.tenancy_snapshot import dump, entries, renamed
+from base.tests.tenancy_snapshot import by_entry, dump, entries, renamed
 from base.view_engine.registry import declarations
 
 from .agents_snapshot import (
@@ -68,7 +68,7 @@ def test_the_menu_equals_the_snapshot_after_the_rename_map_for_every_person(worl
         return
     renames = load(RENAMES_FILE)
     expected, used = renamed_menu(load(MENU_FILE), renames)
-    assert dump(taken) == dump(expected)
+    assert dump(by_entry(taken)) == dump(by_entry(expected))
     assert used == entries(renames)[1]
 
 

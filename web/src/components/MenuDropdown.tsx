@@ -123,13 +123,15 @@ export function MenuDropdown({
 }
 
 /** The entries in order, those of one heading together. */
-function headed(items: DropdownItem[]) {
+export function headed(items: DropdownItem[]) {
   const groups: {
     section: DropdownItem["section"];
     entries: DropdownItem[];
   }[] = [];
-  for (const item of items) {
+  for (let item of items) {
     const last = groups[groups.length - 1];
+    // An entry after a heading's group would read as part of it: a line says it is not.
+    if (last?.section && !item.section) item = { ...item, separator: true };
     if (last && last.section?.key === item.section?.key)
       last.entries.push(item);
     else groups.push({ section: item.section, entries: [item] });

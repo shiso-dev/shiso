@@ -82,8 +82,8 @@ def gates(page: Page, name: str, route: str, width: int) -> None:
 def open_discovery(page: Page, live_server: Any) -> None:
     page.goto(f"{live_server.url}/projects")
     settled(page)
-    # A phone has every area under More; the desktop has the Servers dropdown (decision 0127).
-    trigger = "More" if (page.viewport_size or {"width": 1280})["width"] < 720 else "Servers"
+    # A phone's switcher lists the app's entries; the desktop has the Servers heading.
+    trigger = "Fleet menu" if (page.viewport_size or {"width": 1280})["width"] < 720 else "Servers"
     page.get_by_role("button", name=trigger, exact=True).click()
     page.get_by_role("menuitem", name="Discovery", exact=True).click()
     page.wait_for_url("**/discovery**")

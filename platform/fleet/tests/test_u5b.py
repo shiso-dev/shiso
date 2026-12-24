@@ -254,7 +254,11 @@ def test_settings_and_account_entries_are_separate_and_permission_trimmed(world,
     ]
     assert groups["base.menu_settings"]["items"][0]["route"] == "/access"
     assert "more" not in groups  # Resources are gone and Discovery is under Servers (0127)
-    assert [item["key"] for item in groups["fleet.menu_servers"]["items"]] == [
+    assert [
+        item["key"]
+        for item in groups["base.menu_fleet"]["items"]
+        if item.get("section", {}).get("key") == "fleet.menu_servers"
+    ] == [
         "fleet.agents_host_menu",
         "discovery.discovery_candidate_menu",
     ]

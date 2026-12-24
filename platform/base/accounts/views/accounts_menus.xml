@@ -11,7 +11,7 @@
     <field name="path">/security</field>
   </record>
 
-  <menuitem id="menu_settings" name="Settings" sequence="105"/>
+  <menuitem id="menu_settings" name="Settings" sequence="105" web_icon="settings"/>
   <menuitem id="accounts_user_menu" name="People and access" parent="menu_settings"
             action="accounts_user_action" sequence="10"/>
   <menuitem id="accounts_role_menu" name="Roles" parent="menu_settings"

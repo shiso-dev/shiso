@@ -79,6 +79,7 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "monitoring.monitoring_alertrecipient_menu",
     "monitoring.monitoring_maintenancewindow_menu",
     "base.mail_server_mailserver_menu",
+    "base.tenancy_client_menu",  # Clients had no entry of its own before the app switcher
 }
 
 
@@ -105,19 +106,24 @@ def without_icons(apps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def without_added_items(trees: dict[str, Any]) -> dict[str, Any]:
-    """The menus as the snapshot knew them: items added by later parts are left out."""
+def by_entry(trees: dict[str, Any]) -> dict[str, Any]:
+    """What each person is offered, whatever app and heading holds it: since the snapshots, menus
+    moved into apps, and only keys of apps, labels and grouping may differ."""
+
+    def settled(item: dict[str, Any]) -> dict[str, Any]:
+        action = dict(item["action"])
+        if "child_routes" in action:  # the Clients list is its own entry now
+            action["child_routes"] = [r for r in action["child_routes"] if r != "/clients"]
+        return {**{k: v for k, v in item.items() if k != "section"}, "action": action}
+
     return {
-        name: {
-            **{k: v for k, v in tree.items() if k != "hash"},  # the hash covers the added items
-            "apps": [  # an app whose only items were added later is left out too
-                {**app, "items": kept}
-                for app in without_icons(tree["apps"])
-                if (kept := [i for i in app["items"] if i["key"] not in ADDED_MENU_ITEMS])
-                or not app["items"]
-            ],
+        person: {
+            item["key"]: settled(item)
+            for app in without_icons(tree["apps"] if isinstance(tree, dict) else tree)
+            for item in app["items"]
+            if item["key"] not in ADDED_MENU_ITEMS
         }
-        for name, tree in trees.items()
+        for person, tree in trees.items()
     }
 
 

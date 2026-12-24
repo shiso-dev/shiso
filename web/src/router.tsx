@@ -122,6 +122,11 @@ export function makeRouter(history?: RouterHistory) {
       path: "/design/components",
       component: lazyRouteComponent(() => import("./features/design/page")),
     }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/home",
+      component: lazyRouteComponent(() => import("./components/HomePage")),
+    }),
     page("/clients", () => import("./features/clients/page")),
     page("/projects", () => import("./features/projects/page")),
     page("/environments", () => import("./features/environments/page")),

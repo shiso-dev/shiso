@@ -28,7 +28,7 @@ MODELS = (
     "tenancy.Project",
     "tenancy.Environment",
 )
-GROUPS = ("servers", "fleet.menu_servers")  # the key before and after the rename
+ITEMS = ("fleet.agents_host_menu", "discovery.discovery_candidate_menu")  # were the servers group
 
 
 def people(world: Any) -> dict[str, User]:
@@ -73,11 +73,12 @@ def wire_snapshot(everyone: dict[str, User]) -> dict[str, Any]:
 
 
 def menu_snapshot(everyone: dict[str, User]) -> dict[str, Any]:
-    """The Servers group of the navigation answer, for each person."""
+    """The servers entries of the navigation answer, for each person, whatever app holds them."""
     result: dict[str, Any] = {}
     for name, user in everyone.items():
         tree = api_as(user).get("/api/v1/navigation?version=2").json()
-        result[name] = [app for app in without_icons(tree["apps"]) if app["key"] in GROUPS]
+        items = [i for app in without_icons(tree["apps"]) for i in app["items"]]
+        result[name] = [{"key": "", "items": [i for i in items if i["key"] in ITEMS]}]
     return result
 
 

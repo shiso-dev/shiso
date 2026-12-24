@@ -76,8 +76,8 @@ def test_every_declared_list_tools_and_panel_geometry(page, live_server, ui_worl
         page.set_viewport_size({"width": 1280, "height": 900})
         page.goto(live_server.url + declaration.route + "?view=list")
         expect(page.locator("tbody tr").first).to_be_visible()
-        menu = page.get_by_role("navigation", name="Main menu", exact=True)
-        expect(menu).to_be_visible()
+        # every list has the header's way home; which menus it has is its app's
+        expect(page.get_by_role("link", name="All apps", exact=True)).to_be_visible()
         no_overflow(page, 1280)
         sizes[declaration.model] = sum(
             len(gzip.compress(page.request.get(url).body(), compresslevel=6, mtime=0))

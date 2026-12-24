@@ -16,7 +16,7 @@ VIEWS_FILE = DATA / "operations_views.json"
 MENU_FILE = DATA / "operations_menu.json"
 RENAMES_FILE = DATA / "operations_renames.json"
 MODEL = "operations.Operation"
-GROUPS = ("operations", "fleet.menu_operations")  # the key before and after the rename
+ITEMS = ("fleet.operations_operation_menu",)  # the entries that were the operations group
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
@@ -24,11 +24,12 @@ def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:
 
 
 def menu_snapshot(people: dict[str, Any]) -> dict[str, Any]:
-    """The Servers group of the navigation answer, for each person."""
+    """The operations entries of the navigation answer, for each person, whatever app holds them."""
     result: dict[str, Any] = {}
     for name, user in people.items():
         tree = api_as(user).get("/api/v1/navigation?version=2").json()
-        result[name] = [app for app in without_icons(tree["apps"]) if app["key"] in GROUPS]
+        items = [i for app in without_icons(tree["apps"]) for i in app["items"]]
+        result[name] = [{"key": "", "items": [i for i in items if i["key"] in ITEMS]}]
     return result
 
 

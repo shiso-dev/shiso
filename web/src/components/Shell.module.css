@@ -85,11 +85,51 @@
   block-size: var(--space-6);
   inline-size: auto;
 }
-.topMenu {
+/* The current app's menus take what is free; the right side keeps its place in every app. */
+.topMenu,
+.gap {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.topMenu > * {
   flex: none;
+}
+.switcher {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+.switcher:hover {
+  background: var(--surface-hover);
+}
+a.switcher {
+  color: var(--text-muted);
+}
+span.switcher,
+span.switcher:hover {
+  background: transparent;
+  cursor: auto;
+}
+.switcher svg {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+}
+a.appName {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
 }
 .navLink svg {
   flex: none;
@@ -131,12 +171,11 @@
 .count[data-pending] {
   visibility: hidden;
 }
+/* A width that depends on the window alone, so nothing here moves between apps. */
 .search {
   position: relative;
-  flex: 1;
+  flex: 0 0 clamp(12rem, 21vw, var(--search-width));
   min-inline-size: 0;
-  max-inline-size: var(--search-width);
-  margin-inline-start: auto;
 }
 .search input {
   inline-size: 100%;
@@ -144,7 +183,9 @@
   min-block-size: var(--control-height);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  padding: var(--space-1) var(--space-12) var(--space-1) var(--space-3);
+  padding: var(--space-1) calc(var(--space-12) + var(--space-3)) var(--space-1)
+    var(--space-3);
+  text-overflow: ellipsis;
   font-size: var(--text-input);
   color: var(--text);
   background: var(--surface-sunken);
@@ -481,6 +522,16 @@
   display: contents;
 }
 @media (max-width: 60rem) {
+  /* Keeps room for "More" down to the phone layout. */
+  .topbar {
+    gap: var(--space-2);
+  }
+  .search {
+    flex-basis: 8rem;
+  }
+  .search input {
+    padding-inline-end: var(--space-3);
+  }
   .userName,
   .searchHint {
     display: none;
@@ -497,24 +548,23 @@
       var(--space-2) max(var(--space-3), var(--safe-left));
     padding-block-start: max(var(--space-2), var(--safe-top));
   }
-  .topMenu {
-    margin-inline-start: auto;
-    font-size: var(--text-13);
+  .switcher {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+  .navLink,
+  .userButton {
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
   }
   .navLink {
     padding-inline: var(--space-2);
   }
-  .desktopOnly {
-    display: none;
-  }
   .search {
     order: 3;
     flex-basis: 100%;
-    max-inline-size: none;
     margin: 0;
-  }
-  .search input {
-    padding-inline-end: var(--space-3);
   }
   .content {
     padding-block: var(--space-4);
@@ -535,27 +585,15 @@
     margin-inline-start: 0;
   }
 }
+/* The narrowest phones keep the header to one row: Attention is its icon and count. */
 @media (max-width: 22rem) {
-  .topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .brand {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .userButton {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .topMenu {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-inline-start: 0;
-  }
-  .search {
-    grid-column: 1 / -1;
-    grid-row: 3;
+  .attentionLabel {
+    position: absolute;
+    inline-size: var(--line-width);
+    block-size: var(--line-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* The wordmark has a white twin for the dark theme (the mock's shiso-wordmark-white.svg). */
@@ -610,13 +648,6 @@
 .themeButton svg {
   inline-size: var(--icon-size);
   block-size: var(--icon-size);
-}
-@media (max-width: 22rem) {
-  .themeButton {
-    grid-column: 1;
-    grid-row: 1;
-    justify-self: end;
-  }
 }
 /* A record's control panel ends where its sheet ends (`--sheet-max`), so the pager and the step
    tracker line up with the sheet's right edge; a list's panel keeps the full width. */

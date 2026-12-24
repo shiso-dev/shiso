@@ -21,12 +21,12 @@ from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.tenancy_snapshot import (
     DATA,
     SERVERS_RENAMES,
+    by_entry,
     dump,
     entries,
     renamed,
     renamed_menu,
     views_snapshot,
-    without_added_items,
 )
 from base.view_engine.declarations import Chatter, walk
 from base.view_engine.registry import declarations
@@ -89,7 +89,7 @@ def test_tenancy_menu_equals_the_part_1a_snapshot_after_the_rename_map_for_every
         response = api_as(person(world, role)).get("/api/v1/navigation?version=2")
         assert response.status_code == 200
         trees[role] = response.json()
-    assert dump(without_added_items(trees)) == dump(without_added_items(expected))
+    assert dump(by_entry(trees)) == dump(by_entry(expected))
     assert used == entries(RENAMES)[1]
 
 
@@ -105,10 +105,11 @@ def test_node_keys_are_names_and_menu_keys_are_the_full_ids():
                 assert node.key.split(":")[0] == node.action
     tenancy = PLATFORM / "base" / "tenancy" / "views"
     assert " key=" not in "".join(p.read_text(encoding="utf-8") for p in tenancy.glob("*.xml"))
-    ids = [m.get("id") for m in etree.parse(str(tenancy / "tenancy_menus.xml")).getroot()]
-    group = xml_views.load().groups[0]
-    keys = [group.key, *(item.key for item in group.items)]
-    assert keys == [f"base.{i}" for i in ids[:2]]
+    menus = etree.parse(str(tenancy / "tenancy_menus.xml")).getroot()
+    ids = [m.get("id") for m in menus.iter("menuitem")]
+    group = next(g for g in xml_views.load().groups if g.key == "base.menu_fleet")
+    keys = [group.key, *(item.key for item in group.items if item.key.startswith("base."))]
+    assert keys == [f"base.{i}" for i in ids]
 
 
 def test_hooks_of_other_apps_apply_on_top_of_the_xml_screens():
@@ -324,7 +325,7 @@ ERRORS = {
     "duplicate id": (DUP, None),
     "missing inherit_id": (inherit("<data/>", view="base.nothing"), 'ref="base.nothing"'),
     "menu action missing": (
-        MENU.format(attrs='parent="base.menu_projects" action="nothing"'),
+        MENU.format(attrs='parent="base.menu_fleet" action="nothing"'),
         "<menuitem",
     ),
     "menu parent missing": (

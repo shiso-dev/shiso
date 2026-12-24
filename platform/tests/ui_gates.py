@@ -83,7 +83,10 @@ UI_GATES_JS = r"""() => {
   // A menu that holds the page (More, the account menu) is lit on its trigger.
   const lit = [...document.querySelectorAll('header [aria-current]')].some(shown);
   // An open dialog hides the page behind it from assistive technology, so only the page is judged.
-  if (!document.querySelector('[role=dialog]') && !(crumbs && shown(crumbs)) && !lit)
+  // The home menu (/home) has no trail and no menus: its tiles are the way on.
+  const home = location.pathname === '/home' &&
+    document.querySelector('main nav[aria-label=Apps]');
+  if (!document.querySelector('[role=dialog]') && !(crumbs && shown(crumbs)) && !lit && !home)
     fails.push('dead end: no breadcrumb and no top-menu item marked aria-current');
   // One title per page (owner rule): outside a record sheet (article) a heading is never the
   // text of the current crumb, which would name the page twice.

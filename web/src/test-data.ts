@@ -26,11 +26,11 @@ export const startData: StartData = {
           },
         ],
       },
-      ...(["clients", "projects", "environments"] as const).map((key) => ({
-        key,
-        label: key[0].toUpperCase() + key.slice(1),
-        items: [
-          {
+      {
+        key: "fleet",
+        label: "Fleet",
+        items: (["clients", "projects", "environments"] as const).map(
+          (key) => ({
             key,
             label: key[0].toUpperCase() + key.slice(1),
             route: `/${key}`,
@@ -40,9 +40,9 @@ export const startData: StartData = {
               views: ["list", "form"],
               parameters: {},
             },
-          },
-        ],
-      })),
+          }),
+        ),
+      },
     ],
   },
   csrf_token: "server-csrf-token",

@@ -1,10 +1,17 @@
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useServices, pollInterval } from "../lib/services";
 import {
+  ACCOUNT_GROUP,
+  appOf,
+  appsOf,
+  ATTENTION_GROUP,
+  forgetApp,
+  lastApp,
   OUTSIDE_THE_MENUS,
+  rememberApp,
   SETTINGS_GROUP,
   showsList,
   type Crumb,
@@ -20,7 +27,9 @@ import { Toasts } from "./Toasts";
 import { GlobalSearch } from "./GlobalSearch";
 import { ShortcutSheet, openShortcutSheet } from "./ShortcutSheet";
 import { PageFrame } from "./PageFrame";
-import { MenuDropdown } from "./MenuDropdown";
+import { headed, MenuDropdown } from "./MenuDropdown";
+import { AppMenus, type MenuEntry } from "./AppMenus";
+import { useShortcut } from "../lib/shortcuts";
 import { SettingsSection } from "./SettingsSection";
 import { ImageSlot } from "./ui/ImageSlot";
 import { ThemeMenu, useThemeItems } from "./ThemeMenu";
@@ -67,16 +76,10 @@ function ShellFrame() {
     refetchInterval: () => pollInterval("overview"),
   });
   const items = navigation.apps.flatMap((app) => app.items);
-  const primaryApps = navigation.apps.filter(
-    (app) => !["more", "account", SETTINGS_GROUP].includes(app.key),
-  );
-  const primary = primaryApps.flatMap((app) => app.items);
-  const more = navigation.apps
-    .filter((app) => app.key === "more")
-    .flatMap((app) => app.items);
   const account = navigation.apps
-    .filter((app) => app.key === "account")
+    .filter((app) => app.key === ACCOUNT_GROUP)
     .flatMap((app) => app.items);
+  const bell = navigation.apps.find((app) => app.key === ATTENTION_GROUP);
   const tabs = navigation.apps
     .filter((app) => app.key === SETTINGS_GROUP)
     .flatMap((app) => app.items);
@@ -148,6 +151,20 @@ function ShellFrame() {
     current && tabs.some((tab) => tab.key === current.key) && !child,
   );
   const heading = listing?.title ?? null;
+  // Which app's menus the header shows. The home page is in none.
+  const home = location.pathname === "/home";
+  const apps = appsOf(navigation.apps);
+  const app = home ? undefined : appOf(trail, apps, lastApp());
+  const appKey = app?.key;
+  useEffect(() => {
+    if (appKey) rememberApp(appKey);
+  }, [appKey]);
+  const router = useRouter();
+  const navigate = useNavigate();
+  const previous = home && Boolean(location.state.previous);
+  const goBack = () => router.history.back();
+  useShortcut("previous", goBack, previous);
+  const toHome = { navigationKind: "menu", previous: true } as const;
   const menuItems = (entries: typeof items) =>
     entries.map((item) => ({
       key: item.key,
@@ -160,12 +177,6 @@ function ShellFrame() {
       current: current?.key === item.key,
       section: item.section,
     }));
-  const moreItems = menuItems([
-    ...(phone
-      ? primary.filter((item) => item.action?.tag !== "attention")
-      : []),
-    ...more,
-  ]);
   const link = (item: (typeof items)[number]) => (
     <Link
       key={item.key}
@@ -180,13 +191,18 @@ function ShellFrame() {
         breadcrumbs: [{ label: item.label, href: item.route }],
       }}
     >
-      {item.icon && <Icon name={item.icon} />}
-      {item.label}
+      {item.action?.tag === "attention" && item.icon && (
+        <Icon name={item.icon} />
+      )}
+      {item.action?.tag === "attention" ? (
+        <span className={styles.attentionLabel}>{item.label}</span>
+      ) : (
+        item.label
+      )}
       {item.action?.tag === "attention" &&
-        (attention.data ? (
-          attention.data.count > 0 && (
-            <span className={styles.count}>{attention.data.count}</span>
-          )
+        // The count keeps its place when there is none, so nothing on the right moves.
+        (attention.data && attention.data.count > 0 ? (
+          <span className={styles.count}>{attention.data.count}</span>
         ) : (
           <span className={styles.count} data-pending="" aria-hidden="true">
             00
@@ -194,12 +210,97 @@ function ShellFrame() {
         ))}
     </Link>
   );
+  // Settings' pages are its tabs (SettingsSection), so its header has the app name alone.
+  const entries: MenuEntry[] =
+    !app || app.key === SETTINGS_GROUP
+      ? []
+      : headed(menuItems(app.items)).flatMap(({ section, entries: group }) => {
+          // A heading with one visible entry is drawn as that entry.
+          if (section && group.length > 1)
+            return [
+              {
+                key: section.key,
+                items: group,
+                node: (
+                  <MenuDropdown
+                    key={location.href}
+                    label={section.label}
+                    trigger={
+                      <>
+                        {section.label}
+                        <Icon name="caret" />
+                      </>
+                    }
+                    triggerClass={styles.navLink}
+                    items={group.map((item) => ({
+                      ...item,
+                      section: undefined,
+                    }))}
+                    current={group.some((item) => item.current)}
+                  />
+                ),
+              },
+            ];
+          return group.map((item) => ({
+            key: item.key,
+            items: [{ ...item, section: undefined }],
+            node: link(app.items.find((each) => each.key === item.key)!),
+          }));
+        });
+  const switcher = () => {
+    if (home)
+      return previous ? (
+        <button
+          type="button"
+          className={styles.switcher}
+          aria-label="Previous view"
+          title="Previous view"
+          onClick={goBack}
+        >
+          <Icon name="cards" />
+        </button>
+      ) : (
+        <span className={styles.switcher} />
+      );
+    if (phone && app)
+      return (
+        <MenuDropdown
+          key={location.href}
+          label={`${app.label} menu`}
+          trigger={<Icon name="cards" />}
+          triggerClass={styles.switcher}
+          current={app.items.some((item) => item.key === current?.key)}
+          items={[
+            ...menuItems(app.items),
+            {
+              key: "all-apps",
+              label: "All apps",
+              separator: true,
+              onAction: () => void navigate({ to: "/home", state: toHome }),
+            },
+          ]}
+        />
+      );
+    return (
+      <Link
+        to="/home"
+        className={styles.switcher}
+        aria-label="All apps"
+        title="All apps"
+        state={toHome}
+      >
+        <Icon name="cards" />
+      </Link>
+    );
+  };
+  const appHome = app?.items[0];
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
       <header className={styles.topbar}>
+        {switcher()}
         <Link
           to="/"
           className={styles.brand}
@@ -220,47 +321,31 @@ function ShellFrame() {
             height={24}
           />
         </Link>
-        <nav aria-label="Main menu" className={styles.topMenu}>
-          {primaryApps.map((app) => (
-            <div
-              key={app.key}
-              className={
-                app.items[0].action?.tag === "attention"
-                  ? undefined
-                  : styles.desktopOnly
-              }
-            >
-              {app.items.length > 1 ? (
-                <MenuDropdown
-                  key={location.href}
-                  label={app.label}
-                  trigger={
-                    <>
-                      {app.icon && <Icon name={app.icon} />}
-                      {app.label}
-                      <Icon name="caret" />
-                    </>
-                  }
-                  triggerClass={styles.navLink}
-                  items={menuItems(app.items)}
-                  current={app.items.some((item) => item.key === current?.key)}
-                />
-              ) : (
-                link(app.items[0])
-              )}
-            </div>
-          ))}
-          {(more.length > 0 || phone) && (
-            <MenuDropdown
-              key={location.href}
-              label="More areas"
-              trigger="More"
-              triggerClass={styles.navLink}
-              items={moreItems}
-              current={moreItems.some((item) => item.current)}
-            />
-          )}
-        </nav>
+        {app && appHome && !phone && (
+          <Link
+            to={appHome.route}
+            search={() => appHome.action.parameters}
+            className={styles.appName}
+            aria-current={app.key === SETTINGS_GROUP ? "page" : undefined}
+            state={{
+              navigationKind: "menu",
+              pointer: false,
+              breadcrumbs: [{ label: appHome.label, href: appHome.route }],
+            }}
+          >
+            {app.label}
+          </Link>
+        )}
+        {phone ? (
+          <span className={styles.gap} />
+        ) : (
+          <AppMenus
+            key={app?.key ?? ""}
+            entries={entries}
+            moreKey={location.href}
+          />
+        )}
+        {bell?.items.map(link)}
         <GlobalSearch />
         <ShortcutSheet />
         {!phone && <ThemeMenu />}
@@ -268,9 +353,7 @@ function ShellFrame() {
           key={`account:${location.href}`}
           label="Account menu"
           triggerClass={styles.userButton}
-          current={[...account, ...tabs].some(
-            (item) => item.key === current?.key,
-          )}
+          current={account.some((item) => item.key === current?.key)}
           placement="bottom end"
           header={
             <>
@@ -280,16 +363,6 @@ function ShellFrame() {
           }
           items={[
             ...menuItems(account),
-            ...(tabs.length
-              ? [
-                  {
-                    key: "settings",
-                    label: "Settings",
-                    href: "/settings",
-                    current: tabs.some((tab) => tab.key === current?.key),
-                  },
-                ]
-              : []),
             ...(phone ? themeItems : []),
             {
               key: "shortcuts",
@@ -320,7 +393,10 @@ function ShellFrame() {
           ref={logout}
           method="post"
           action="/accounts/logout/"
-          onSubmit={() => endPrefetching(queryClient)}
+          onSubmit={() => {
+            forgetApp();
+            endPrefetching(queryClient);
+          }}
         >
           <input
             type="hidden"

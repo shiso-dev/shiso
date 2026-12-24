@@ -23,7 +23,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import ColumnPreference
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import make_user
-from base.tests.tenancy_snapshot import dump, entries, renamed
+from base.tests.tenancy_snapshot import by_entry, dump, entries, renamed
 from base.view_engine.registry import declarations
 from discovery.adoption import may_adopt
 from discovery.workspace import KIND_LABELS
@@ -170,7 +170,7 @@ def test_the_menu_equals_the_snapshot_after_the_rename_map_for_every_person(worl
         MENU_FILE.write_text(dump(taken), encoding="utf-8")
         return
     expected, _ = renamed_menu(load(MENU_FILE), load(AGENTS_RENAMES))
-    assert dump(taken) == dump(expected)
+    assert dump(by_entry(taken)) == dump(by_entry(expected))
 
 
 def test_a_resource_kind_is_worded_once_by_the_model_and_the_screens_follow_it():

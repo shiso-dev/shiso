@@ -105,8 +105,9 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(f"{live_server.url}/discovery")
     settled(page)
-    # Desktop lights the Servers dropdown (Discovery is under it); a phone has everything in More.
-    trigger, name = ("Servers", "Servers") if width == 1280 else ("More", "More areas")
+    # Desktop lights the Servers heading (Discovery is under it); a phone's switcher lists the
+    # app's entries.
+    trigger, name = ("Servers", "Servers") if width == 1280 else ("Fleet menu", "Fleet menu")
     page.get_by_role("button", name=trigger, exact=True).click()
     more = page.get_by_role("menu", name=name, exact=True)
     expect(more).to_be_visible()
@@ -145,13 +146,13 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     themes = ["Light theme", "Dark theme", "System theme"] if width == 375 else []
     assert account.get_by_role("menuitem").all_text_contents() == [
         "Preferences",
-        "Settings",
         *themes,
         "Keyboard shortcuts?",
         "Sign out",
     ]
     expect(account.get_by_role("separator")).to_have_count(1)
-    account.get_by_role("menuitem", name="Settings", exact=True).click()
+    page.keyboard.press("Escape")
+    page.goto(f"{live_server.url}/settings")
     expect(page).to_have_url(re.compile(r"/access$"))
     settled(page)
     expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
@@ -163,9 +164,8 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     capture(page, "settings", width)
     page.get_by_role("button", name="Account menu", exact=True).click()
     account = page.get_by_role("menu", name="Account menu", exact=True)
-    expect(account.get_by_role("menuitem", name="Settings", exact=True)).to_have_attribute(
-        "aria-current", "page"
-    )
+    # Settings is an app, not an entry of this menu
+    expect(account.get_by_role("menuitem", name="Settings", exact=True)).to_have_count(0)
     assert len(filled_items(account)) <= 1
     capture(page, "account-menu", width)
     form = page.locator('form[action="/accounts/logout/"]')

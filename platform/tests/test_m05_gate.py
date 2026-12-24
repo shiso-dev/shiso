@@ -344,8 +344,11 @@ def test_sign_in_open_a_list_open_a_record_and_go_back_with_no_mouse(page, live_
     expect(page.get_by_role("heading", name="Attention", exact=True)).to_be_visible()
     settled(page)
     axe(page)
-    # the list: the menu link is reached by Tab and opened with Enter
-    tab_to(page, "nav[aria-label='Main menu'] a[href='/projects']")
+    # the list: the switcher and the app's tile are reached by Tab and opened with Enter
+    tab_to(page, "header a[href='/home']")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("navigation", name="Apps")).to_be_visible()
+    tab_to(page, "nav[aria-label='Apps'] a[href='/projects']")
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
     settled(page)
@@ -440,19 +443,12 @@ def test_every_menu_item_opens_and_no_page_the_role_may_open_is_missing_from_the
     authenticate(page, live_server, gate_world["users"][role])
     look(page, live_server, "/attention")
     shown = menu_items(page, live_server)
-    # the menu on screen offers each group (a group of several items is one button)
+    # the home menu offers each app the answer names
     data = page.request.get(f"{live_server.url}/api/v1/navigation?version=2").json()
-    bar = page.get_by_role("navigation", name="Main menu")
-    for app in (
-        a for a in data["apps"] if a["key"] not in {"settings", "base.menu_settings", "account"}
-    ):
-        name = app["label"] if len(app["items"]) > 1 else app["items"][0]["label"]
-        expect(
-            bar.get_by_role("link")
-            .or_(bar.get_by_role("button"))
-            .filter(has_text=re.compile(f"^{name}"))
-            .first
-        ).to_be_visible()
+    look(page, live_server, "/home")
+    expect(page.get_by_role("navigation", name="Apps").get_by_role("link")).to_have_text(
+        [a["label"] for a in data["apps"] if a["key"] not in {"attention", "account"}]
+    )
     # every item in the menu opens a page that does not refuse the role
     for route in shown.values():
         look(page, live_server, route)
@@ -560,13 +556,13 @@ def test_first_screen_javascript_load_times_and_cache_headers_are_measured(
         )
     assert max(sizes.values()) < FIRST_SCREEN_JS_MAX, max(sizes.items(), key=lambda kv: kv[1])
     # shell load: a new browser context starts with an empty cache (cold); the second load in the
-    # same context finds the hashed assets cached (warm). "Shell visible" is the main menu drawn.
+    # same context finds the hashed assets cached (warm). "Shell visible" is the switcher drawn.
     shell: dict[str, int] = {}
     context = page.context.browser.new_context(storage_state=page.context.storage_state())
     shell_page = context.new_page()
     for label in ("cold", "warm"):
         shell_page.goto(live_server.url + "/attention", wait_until="commit")
-        shell_page.wait_for_selector("nav[aria-label='Main menu']")
+        shell_page.wait_for_selector("a[aria-label='All apps']")
         shell[label] = shell_page.evaluate("() => Math.round(performance.now())")
     context.close()
     # list to detail: the first open fetches the record; going back and opening it again finds
