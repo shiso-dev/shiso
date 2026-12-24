@@ -45,19 +45,44 @@ The installer works on real folders only. Root creates and changes files in fold
 rm -rf /var/lib/shiso-agent/update
 ```
 
-The folder holds only staged releases and the record of the latest update. The installer looks twice. The first time nothing has been replaced and the token is not spent: run it again with the same token. The second time is after the enrolment. The new agent is then installed and running, but its updater and helper are not. The token is spent: run it again with a new one. The message says which of the two it is. `scripts/acceptance/install_folders.sh` checks this on Debian 12 and Ubuntu 24.04.
+The folder holds only staged releases and the record of the latest update. The installer makes it after the enrolment. If something else stands in its place, the new agent is installed and running, but its updater and helper are not. The message names one command that removes what is there. Then run the same install command again, with the same token and with `--replace`. `scripts/acceptance/install_folders.sh` checks this on Debian 12 and Ubuntu 24.04.
 
 What runs as the `shiso-agent` user during the installation (the enrolment, `helper-status`) gets no terminal and none of root's environment. So a proxy or certificate setting in root's shell (`HTTPS_PROXY`, `SSL_CERT_FILE`) does not apply to the enrolment. The service does not take it from root's shell either. For the service it can be set in a systemd drop-in (`systemctl edit shiso-agent.service`), which the enrolment does not read. A host that reaches the platform only with such a setting cannot be enrolled with the installer. What these programs print is shown with `agent:` in front of every line, because part of it comes from the platform. Only lines that begin with `shiso-install:` are the installer's own.
 
-### Running it again on a host that has an agent
+### On a host that has an agent: `--replace`
 
-Use this to install another version, to enrol the host again or to repair an installation.
+On a host that is enrolled the installer stops before it asks for the token, and names the SHISO the host belongs to. So a command that was pasted on the wrong server changes nothing. Add `--replace` at the end of the command to go on:
 
-- **The old agent is stopped, and comes back if the installer stops early.** It does not run during the enrolment. Its program and configuration are replaced only when the platform has accepted the token. The installer can stop before that: a refused token, no room on the disk, Ctrl-C or Ctrl-\. Then it starts the old agent again as it was. An agent that was not running is not started: the installer says so and names the command that starts it. An installer that was killed (`kill -9`) starts nothing; run it again, or start the agent with that command.
-- **Which token, when the installer stopped before the host was enrolled.** If the platform refused the token, ask for a new one. In every other case run the installer again with the same token, as long as it is valid. That includes an answer of the platform that was lost on the way. The platform may already have replaced the old agent; it then gives the same answer again. After the enrolment the token is spent, and another run needs a new one.
+    curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <key> --replace
+
+Use it when the agent is broken or was removed, when the server was rebuilt, when its key was lost or may have leaked, and to move a server to another SHISO. It works on a host without an agent too. A new version needs none of this: the agent [updates itself](#updating-and-rolling-back).
+
+The server stays the same server in SHISO, with its environments and its history. The agent gets a new ID, a new key and an empty folder. Nothing of the old agent's folder is read, and the old agent is refused from the moment the new one is enrolled.
+
+**What happens on the server**
+
+- **The old agent is stopped, and comes back if the installer stops early.** Its folder, program and configuration are replaced only when the platform has accepted the token. The installer can stop before that: a refused token, no room on the disk, Ctrl-C or Ctrl-\. Then it starts the old agent again as it was. An agent that was not running is not started: the installer says so and names the command that starts it. An installer that was killed (`kill -9`) starts nothing; run it again, or start the agent with that command.
+- **Everything else that runs as the user `shiso-agent` is ended**, and its crontab is removed, before the new key is made. Processes in containers are not touched, also when they use the same user number.
+- **One installation at a time.** A second one, for example after the connection to the server dropped, stops before it changes anything and before it uses its token, and names the process of the first. Wait until the first has ended: it finishes also without its terminal when the platform has accepted it.
+- **A job that runs is not disturbed.** While a `shiso-job-*` service runs, the installer stops and names it.
+- **The same command can always be repeated.** If the platform refused the token, ask for a new one. In every other case run the installer again with the same token, as long as it is valid. That includes an answer of the platform that was lost on the way, and a power cut: the platform gives the same answer again, and the installer goes on where it stopped. Until then the new key waits in `/var/lib/shiso-agent-new`, which only root can open.
+- **The old folder is kept** in `/var/lib/shiso-agent-old`, without its keys and readable by root only. The next `--replace` deletes it, with everything that a move to another SHISO set aside there. Only when the move was not finished does the next run keep what was set aside, also with a new token. So copy what you still need before you replace the agent again.
+- **A folder that is a mount stops the installer** before the token is used, because it has to move these folders: `/var/lib/shiso-agent`, `/var/lib/shiso-agent-new`, `/var/lib/shiso-agent-old`, and on a move `/var/lib/shiso-deploy`. Stop the agent, unmount the folder, take it out of `/etc/fstab` and run the installer again.
+- **`/etc/shiso-agent/enrolled.json`** names the agent and the machine ID of this server. Only root can write it.
+
+**What was allowed on the server**
+
+- **The same SHISO:** `helper.toml`, `probe-targets`, the jobs, and the lines `auto_update`, `shutdown_grace_seconds` and `probe_targets_path` of `agent.toml` stay as they are.
+- **Another SHISO:** nothing is taken over, because the lists name environments and keys of the old one. The installer moves them to `/var/lib/shiso-agent-old`, removes the jobs, and prints what it set aside and what `job remove` says about each job. Allow again what the new SHISO may do, and revoke the server in the old one: the installer names its address at the end, also when it was cut off and run again. Backups and the code that Odoo runs from stay where they are. Backups keep their group, `shiso-transfer-<environment>`: `job allow backup` does not give it to an environment of the new SHISO that has the same number, and says how to rename it. The same happens within one SHISO when you removed the backup job and allow it again with a new folder: name the old folder, or rename the group. The audit log of the new SHISO names the old address.
+  The installer knows another SHISO by its address. Two cases look like the same one: somebody wrote the new address into `agent.toml` by hand, or a SHISO was set up anew at the old address. There, remove the jobs with `job remove` and empty the lists in `helper.toml` first: the new SHISO counts its environments from the beginning.
+- **The agent was removed by hand:** if a list, a job or `/var/lib/shiso-deploy` is still there and `agent.toml` is not, nobody can tell which SHISO it was for. The installer then treats it like another SHISO, also in a command without `--replace`.
+
+If somebody else had root on the server, `--replace` is not enough: rebuild the server first.
+
+**Versions and updates**
+
 - **A running update is waited for**, up to 10 minutes. If an earlier update did not finish, the installer stops and names the command that settles it, `systemctl start shiso-agent-update.service`. If the updater cannot settle it (its log says why), remove `/var/lib/shiso-agent-update/pending.json` and run the installer again.
-- **What an earlier update left is cleared**: a release that is still staged, and the marks of its trial (`probation.json`, `health.json`). With those marks the new agent would take no work. If the agent's own user cannot remove them, the installer stops, nothing is replaced, and it names the same `rm -rf` command as above. `last-update.json` stays.
-- **An older version is refused.** When the platform offers an older version than the installed one, the installer names both and stops. Nothing is changed and the token is not spent. `--allow-older` installs it all the same. A newer agent may have converted the journal (`/var/lib/shiso-agent/journal.db`) to a newer format. An agent from before that change does not open it: it is installed and enrolled, but does not start. The same version can be installed again. An installed program that cannot tell its version does not stop the installer, which says so and replaces it.
+- **An older version is refused.** When the platform offers an older version than the installed one, the installer names both and stops. Nothing is changed and the token is not spent. `--allow-older` installs it all the same. `--replace` does not include it. The same version can be installed again. An installed program that cannot tell its version does not stop the installer, which says so and replaces it.
 - **At the end it compares** the version of the installed program with the one it installed, and says `done` only if they are the same.
 
 `scripts/acceptance/install_again.sh` checks this on Debian 12 and Ubuntu 24.04, at every place where the installer can stop.
@@ -93,10 +118,10 @@ The helper runs as root. It reads a fixed list of facts, and it can restart, sta
 `install.sh` also installs `shiso-agent-helper` unless you pass `--without-helper` (the default may change; see [helper.md](helper.md)). It installs:
 
 - the binary `/usr/local/bin/shiso-agent-helper` (root-owned, 0755)
-- `/etc/shiso-agent/helper.toml` (the allow-list; an existing file is kept)
+- `/etc/shiso-agent/helper.toml` (the allow-list; an existing file is kept, but not when the server comes from another SHISO or has no `agent.toml`)
 - the hardened unit `shiso-agent-helper.service`
 
-The unit listens on `/run/shiso-agent-helper/helper.sock` and serves only the `shiso-agent` user. The installer finishes by running `shiso-agent helper-status` as that user. Running the installer again (for example with a new token) replaces the binary and restarts the helper.
+The unit listens on `/run/shiso-agent-helper/helper.sock` and serves only the `shiso-agent` user. The installer finishes by running `shiso-agent helper-status` as that user. Running the installer with `--replace` installs the helper again and restarts it.
 
 ## Revoke
 
@@ -112,9 +137,15 @@ What the agent does on revocation is the declared safe stop. It is tested in `te
 
 Details: [protocol/agent-v1.md](protocol/agent-v1.md) section 9.2.
 
-## Re-enrol a lost key or a replaced agent
+## Connect a server again
 
-A new token for a host that already has an agent replaces that agent. The old one is revoked and the host gets a new agent ID. This is the recovery when the key is lost or the state directory is gone. It can change the machine ID the platform has on record. Only an administrator can issue the token. So the platform audits it as its own action, `agent.reenrolled`, with the token's creator as actor. The entry has the old and new agent ID and machine ID.
+This is the recovery when the key is lost, the state directory is gone or the server was rebuilt. An administrator creates a new token for the same server, and the install command is run there with `--replace` ([above](#on-a-host-that-has-an-agent---replace)). The old agent is revoked and the server gets a new agent ID. The machine ID on record can change with it.
+
+- Only an administrator's token can take over a server that has or had an agent.
+- A key that an agent of this SHISO already used is refused. The installer always makes a new one.
+- The audit log has its own action for it, `agent.reenrolled`, with the token's creator as actor. The entry has the old and new agent ID and machine ID, and the address of the previous SHISO when the server came from another one. The server itself names that address, so treat it as a hint.
+
+**A copy of a server** (a clone, or a second server made from a snapshot) is a server of its own. Add it in SHISO and run that new command on the copy, with `--replace`. Do not run a command made for the original there: it would take the original's place.
 
 ## Rotate the key
 
@@ -143,17 +174,13 @@ If you do not know which, treat it as a leak. Renewals that nobody started and t
 
 ### If the key may have leaked
 
-Do not use `rotate-key`: whoever has the key can renew it first. Enrol the server again with a new key:
-
-1. Stop the service: `sudo systemctl stop shiso-agent`.
-2. Delete all three key files: `sudo rm -f /var/lib/shiso-agent/agent.key /var/lib/shiso-agent/agent.key.pending /var/lib/shiso-agent/agent.key.previous`. Enrolling keeps an `agent.key` that is there, so without this step the leaked key stays in use.
-3. Have an administrator create a new install command for the server, and run it.
+Do not use `rotate-key`: whoever has the key can renew it first. Have an administrator create a new install command for the server, and run it there with `--replace`. The new agent makes a new key.
 
 The old identity is revoked, and every key it had is refused.
 
 ## Wrong host
 
-The agent stores the machine ID it enrolled with (`/etc/machine-id`, or a random ID kept in its state directory when the host has none). At start-up it compares it with the host's current one. A difference (a cloned VM, a state directory copied to another host) is logged as `wrong_host`. The agent then exits 4 without contacting the platform. The platform also answers `403 wrong_host` when a heartbeat carries another machine ID, with the same exit. Fix it by enrolling the host again.
+The agent stores the machine ID it enrolled with (`/etc/machine-id`, or a random ID kept in its state directory when the host has none). At start-up it compares it with the host's current one. A difference (a cloned VM, a state directory copied to another host) is logged as `wrong_host`. The agent then exits 4 without contacting the platform. The platform also answers `403 wrong_host` when a heartbeat carries another machine ID, with the same exit. Fix it with `--replace`: for a copy of a server with the command of a new server, for the same server with a new machine ID with a new command of its own.
 
 ## When a server goes to another client
 

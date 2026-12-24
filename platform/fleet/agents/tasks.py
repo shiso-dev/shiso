@@ -126,8 +126,12 @@ def offer_next(agent: Agent) -> AgentTask | None:
     offered in the last 30 seconds (so an immediate re-poll yields the next one). Marks it offered.
     """
     now = timezone.now()
-    queue = AgentTask.objects.select_for_update(skip_locked=True).filter(
-        agent=agent, state=AgentTask.State.PENDING, expires_at__gt=now
+    # Not a revoked agent, whose request may have passed the signature check just before.
+    queue = AgentTask.objects.select_for_update(skip_locked=True, of=("self",)).filter(
+        agent=agent,
+        agent__revoked_at=None,
+        state=AgentTask.State.PENDING,
+        expires_at__gt=now,
     )
     if not protocol.can_mutate(agent.protocol_min, agent.protocol_max):
         queue = queue.filter(type__in=OBSERVATION_TYPES)  # observations only (section 3)

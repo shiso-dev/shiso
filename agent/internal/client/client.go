@@ -68,7 +68,8 @@ type Options struct {
 	Key          ed25519.PrivateKey
 	MachineID    string
 	AgentVersion string
-	Protocol     Range // the range this agent speaks
+	Protocol     Range  // the range this agent speaks
+	PreviousURL  string // enrol only: the platform this server belonged to before, or ""
 	HTTP         *http.Client
 	Clock        Clock
 	Log          *slog.Logger

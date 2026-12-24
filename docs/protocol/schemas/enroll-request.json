@@ -18,6 +18,7 @@
         "min": {"type": "integer", "minimum": 1, "maximum": 65535},
         "max": {"type": "integer", "minimum": 1, "maximum": 65535}
       }
-    }
+    },
+    "previous_platform_url": {"type": "string", "maxLength": 255, "pattern": "^(https://[A-Za-z0-9.-]+|http://(localhost|127\\.0\\.0\\.1))(:[0-9]{1,5})?(?![\\s\\S])"}
   }
 }

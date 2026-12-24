@@ -150,6 +150,23 @@ def test_after_a_renewal_only_the_new_key_works_on_every_endpoint():
     assert new.post("/agent/v1/heartbeat", beat).status_code == 200
 
 
+@pytest.mark.parametrize("whose", ["its own", "another agent's"])
+@pytest.mark.parametrize("state", ["replaced agent", "renewed away"])
+def test_a_renewal_to_a_key_that_was_in_use_is_refused(whose, state):
+    agent, client = make_agent()
+    retired = NEW()
+    if state == "replaced agent":
+        host = agent.host if whose == "its own" else make_host()
+        make_agent(retired, host=host, revoked_at=timezone.now())
+    elif whose == "its own":
+        Agent.objects.filter(pk=agent.pk).update(previous_public_key=public_b64(retired))
+    else:
+        make_agent(previous_public_key=public_b64(retired))
+    error_of(client.post(ROTATE, rotation(client, retired)), 400, "bad_request")
+    unchanged(agent, client)
+    assert client.post(ROTATE, rotation(client, NEW())).status_code == 200
+
+
 def test_a_key_of_another_agent_is_refused_and_that_agent_is_unaffected():
     agent, client = make_agent()
     other, neighbour = make_agent()

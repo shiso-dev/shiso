@@ -9,7 +9,7 @@ Pages on `development` describe the next version. Yours is at the tag of your re
 - [An upgrade says that no key opens a secret](admin/after-a-takeover.md#when-an-upgrade-says-that-no-key-opens-a-secret).
 - [Automatic scans do not run](admin/processes.md#when-automatic-scans-do-not-run), or the alert "Job not run in time" names `shiso-discovery-rescan`.
 - [An agent stops with `wrong_host`](agent-install.md#wrong-host): its server was cloned, or its files were copied to another server.
-- [An agent has lost its key](agent-install.md#re-enrol-a-lost-key-or-a-replaced-agent), or its folder is gone.
+- [An agent has lost its key](agent-install.md#connect-a-server-again), or its folder is gone.
 - [An update of an agent went wrong](agent-install.md#updating-and-rolling-back).
 - [You found a security problem in SHISO](../SECURITY.md): report it in private, not in a public issue.
 

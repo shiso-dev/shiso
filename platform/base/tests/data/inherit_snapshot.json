@@ -3,11 +3,14 @@
   "agent.enrolled": [
    "agent_id",
    "agent_version",
-   "host_id"
+   "host_id",
+   "previous_platform_url"
   ],
   "agent.enrollment_refused": [
+   "agent_id",
    "host_id",
    "machine_id",
+   "reason",
    "token_id"
   ],
   "agent.key_rotated": [
@@ -21,7 +24,8 @@
    "machine_id_changed",
    "new_machine_id",
    "old_agent_id",
-   "old_machine_id"
+   "old_machine_id",
+   "previous_platform_url"
   ],
   "agent.replaced_key_used": [
    "agent_id",

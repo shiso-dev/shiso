@@ -18,9 +18,10 @@ if [ "${1:-}" != inside ]; then
   trap '[ -z "$box" ] || docker rm -f "$box" >/dev/null 2>&1' EXIT
   failed=0
   for os in ${*:-debian ubuntu}; do
-    box=shiso-w-inst-$os
-    docker run -d --name "$box" --privileged --network none --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+    name=${BOX:-shiso-test}-folders-$os-$$
+    docker run -d --name "$name" --privileged --network none --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
       --stop-signal SIGRTMIN+3 "shiso-host-$os:local" >/dev/null || exit 1
+    box=$name
     docker exec -i "$box" sh -c 'cat >/root/install.sh' <platform/fleet/agents/scripts/install.sh
     docker exec -i "$box" sh -c 'cat >/root/inside.sh' <scripts/acceptance/install_folders.sh
     docker exec -w /root "$box" bash /root/inside.sh inside "$os" || failed=1
@@ -62,7 +63,12 @@ plant() { # plant <what>: put it where the update folder belongs
 }
 case $1 in
     version) echo "shiso-agent 1.0.0 (stub)" ;;
-    enroll) cat >/dev/null; if [ -e /run/plant ]; then plant "$(cat /run/plant)"; fi ;;
+    enroll) # in the folder it is started in, which becomes the agent's
+        cat >/dev/null
+        update=update
+        if [ -e /run/plant ]; then plant "$(cat /run/plant)"; fi
+        echo '{"agent_id":"00000000-0000-4000-8000-00000000000a","machine_id":"0123456789abcdef0123456789abcdef"}' >enrolment.json
+        ;;
     plant) plant "$2" ;;
     run) exec sleep infinity ;;
 esac
@@ -86,8 +92,8 @@ chmod 755 /usr/local/sbin/curl
 cd /root || exit 1 # the agent's user cannot enter the folder the installer is run from
 
 run() { # run: the installer, with a fresh token file; sets rc, out
-  (umask 077; printf 'B%.0s' $(seq 43) >/root/token)
-  out=$(sh /root/install.sh --url http://127.0.0.1:8000 --release-key "$key" --token-file /root/token 2>&1 </dev/null)
+  (umask 077; head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' >/root/token)
+  out=$(sh /root/install.sh --url http://127.0.0.1:8000 --release-key "$key" --token-file /root/token --replace 2>&1 </dev/null)
   rc=$?
 }
 as_agent() { runuser -u shiso-agent -- "$@"; }
@@ -115,44 +121,29 @@ as_agent sh -c "mkdir $update/staged && echo x >$update/staged/file && echo kept
 run
 expect "second install: exit code" "$rc" 0
 expect "second install: the update folder" "$(folder)" "$good"
-expect "second install: the record of the latest update is kept, a staged release is not" "$(cat "$update"/*) $(ls "$update")" "kept last-update.json"
+expect "second install: nothing of the old agent is in it" "$(ls "$update")" ""
 
 scene
 before=$(untouched)
 for what in link-to-root-folder link-to-nothing link-to-own-folder file; do
   scene
   as_agent "$bin" plant "$what"
-  installed=$(stat -c %i "$bin")
   run
-  refused "$what before the run"
-  expect "$what before the run: the agent was not replaced and the token not spent" "$(stat -c %i "$bin") $(ls /root/token 2>/dev/null)" "$installed /root/token"
-  expect "$what before the run: the same token is good" "$(grep -c "same token" <<<"$out")" 1
-  as_agent rm -rf "$update"
+  expect "$what before the run: installed, with a real folder" "$rc $(folder)" "0 $good"
+  expect "$what before the run: owner, mode and content of the other folders are unchanged" "$(untouched)" "$before"
 
   scene
   echo "$what" >/run/plant
   run
   refused "$what during the run"
-  expect "$what during the run: a new token is asked for" "$(grep -c "new enrolment token" <<<"$out")" 1
+  expect "$what during the run: the same command finishes it" "$(grep -c "same command again" <<<"$out")" 1
   rm /run/plant
-  as_agent rm -rf "$update"
-done
-
-# The message names one command. It must be safe to run as root whatever else the agent's user has put
-# there, and the next run must succeed.
-for what in link-to-root-folder file; do
-  scene
-  as_agent "$bin" plant "$what"
-  [ "$what" != file ] || as_agent chmod 755 "$update"
   for name in old bak orig; do as_agent ln -s "$target" "$update.$name"; done
-  run
-  refused "$what beside planted links"
   command=$(sed -n 's/.*: \(rm -rf [^ ]*\)$/\1/p' <<<"$out")
   sh -c "${command:-false}"
-  expect "$what beside planted links: the named command removes it and nothing else" "$(ls -d "$update" 2>/dev/null) $(untouched)" " $before"
+  expect "$what during the run: the named command removes it and nothing else" "$(ls -d "$update" 2>/dev/null) $(untouched)" " $before"
   run
-  expect "$what beside planted links: the next run installs" "$rc $(folder)" "0 $good"
-  for name in old bak orig; do as_agent rm "$update.$name"; done
+  expect "$what during the run: the next run installs" "$rc $(folder)" "0 $good"
 done
 
 # No moment is a good one: the folder is swapped for the link, and back, all the time.

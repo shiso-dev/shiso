@@ -221,3 +221,25 @@ func TestBackupFolderBesideAChangedUnit(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A group that is there already is taken only when this job's folder has it, or that of another job allowed here.
+func TestBackupGroupThatIsThereAlready(t *testing.T) {
+	was := here
+	defer func() { here = was }()
+	w := newWorld(t)
+	here = w.s
+	mine := fmt.Sprint(os.Getgid())
+	u := good()
+	u.Folder = t.TempDir()
+	if !u.groupInUse(mine) || u.groupInUse(mine+"1") {
+		t.Error("the folder of this job does not count, or a group that it does not have does")
+	}
+	u.Folder += "/new"
+	if u.groupInUse(mine) {
+		t.Error("nothing here has that group")
+	}
+	w.write("/etc/systemd/system/shiso-job-backup-other.service", "[Service]\nBindPaths="+t.TempDir()+":/run/shiso-job/folder\n")
+	if !u.groupInUse(mine) {
+		t.Error("the folder of another job does not count")
+	}
+}

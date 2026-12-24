@@ -52,9 +52,9 @@ build_agent() {
   dev "k=/tmp/accept-release.key; [ -f \$k ] || $PY scripts/sign_release.py keygen --private-out \$k --public-out \$k.pub >/dev/null; $PY platform/manage.py build_agent_dist --release-key-file \$k.pub --sign-key-file \$k"
 }
 release_key() { dev 'cat /tmp/accept-release.key.pub' | tr -d '\r'; }
-install_line() { # install_line OS TOKEN: the documented one-liner, as root in the fixture
+install_line() { # install_line OS TOKEN: the documented one-liner, as root in the fixture, which an earlier run may have enrolled
   printf '%s\n' "$2" | host "$1" 'umask 077; cat > /root/enrol.token'
-  (set -o pipefail; host "$1" "curl -fsSL $PLATFORM/agent/v1/install.sh | sh -s -- --token-file /root/enrol.token --url $PLATFORM --release-key $(release_key)" 2>&1 | redact)
+  (set -o pipefail; host "$1" "curl -fsSL $PLATFORM/agent/v1/install.sh | sh -s -- --token-file /root/enrol.token --url $PLATFORM --release-key $(release_key) --replace" 2>&1 | redact)
 }
 # page_steps FILE HEADING [EXAMPLE=VALUE ...]: the commands of the ```sh step blocks under one heading
 # of a page, those under its subheadings included, in order and with the example values replaced.

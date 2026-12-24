@@ -9,8 +9,9 @@ INSTALL_SH = Path(__file__).resolve().parents[2] / "fleet" / "agents" / "scripts
 
 
 def test_as_agent_runs_in_the_root_folder_from_a_folder_that_is_gone(tmp_path):
-    found = re.search(r"^as_agent\(\) \{.*?^\}$", INSTALL_SH.read_text(), re.M | re.S)
-    assert found
+    both = r"^(?:marked|as_agent)\(\) \{.*?^\}$"
+    functions = re.findall(both, INSTALL_SH.read_text(), re.M | re.S)
+    assert len(functions) == 2
     tools, gone = tmp_path / "tools", tmp_path / "gone"
     tools.mkdir()
     gone.mkdir()
@@ -18,7 +19,7 @@ def test_as_agent_runs_in_the_root_folder_from_a_folder_that_is_gone(tmp_path):
     (tools / "runuser").write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
     (tools / "runuser").chmod(0o755)
     script = (
-        f"{found[0]}\n"
+        f"{functions[0]}\n{functions[1]}\n"
         f"AGENT_USER=x TMP={tmp_path} PATH={tools}:$PATH\n"
         f"cd {gone} && rmdir {gone}\n"
         "rc=0\n"

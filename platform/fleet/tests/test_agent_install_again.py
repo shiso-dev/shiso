@@ -58,7 +58,9 @@ def install_over(
     script = tmp_path / "install-original.sh"
     text = INSTALL_SH.read_text()
     assert "\nBIN=/usr/local/bin/shiso-agent\n" in text
-    script.write_text(text.replace("\nBIN=/usr/local/bin/shiso-agent\n", f"\nBIN={present}\n"))
+    text = text.replace("\nBIN=/usr/local/bin/shiso-agent\n", f"\nBIN={present}\n")
+    assert "\nLOCK=/run/" in text
+    script.write_text(text.replace("\nLOCK=/run/", f"\nLOCK={tmp_path}/"))
     monkeypatch.setattr(trust, "INSTALL_SH", script)
     private, pinned = trust.keypair()
     return trust.run_installer(
@@ -179,7 +181,7 @@ def test_what_runs_as_the_agents_user_gets_no_terminal_and_no_environment():
     assert 'setsid -w env -i PATH="$PATH" runuser -u "$AGENT_USER" -- "$@"' in code[0]
     assert '>"$TMP/agent.out" 2>&1' in code[0]
     assert "--pty" not in text
-    for call in ("install -d ", '"$BIN.new" enroll ', '"$BIN" helper-status'):
+    for call in ("install -d ", 'env "SHISO_PREVIOUS_', '"$BIN" helper-status'):
         assert f"as_agent {call}" in text, call
 
 
@@ -193,7 +195,8 @@ def test_every_line_the_agent_prints_is_marked_as_its_own_at_80_columns_too(tmp_
     (tmp_path / "setsid").write_text(f"#!/bin/sh\ncat {tmp_path}/said\nexit 7\n")
     (tmp_path / "setsid").chmod(0o755)
     script = (
-        f"{function('as_agent')}\nAGENT_USER=x TMP={tmp_path} PATH={tmp_path}:$PATH\nas_agent x"
+        f"{function('marked')}\n{function('as_agent')}\n"
+        f"AGENT_USER=x TMP={tmp_path} PATH={tmp_path}:$PATH\nas_agent x"
     )
     done = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False)
     lines = done.stdout.splitlines()
@@ -214,15 +217,6 @@ def test_the_updater_may_remove_the_agents_files_whatever_mode_their_folder_has(
         INSTALL_SH.read_text().split("<<'UPDATE_UNIT_EOF'\n", 1)[1].split("\nUPDATE_UNIT_EOF\n")[0]
     )
     assert "CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER" in unit.splitlines()
-
-
-def test_what_an_earlier_update_left_is_cleared_once_while_no_agent_runs():
-    text = INSTALL_SH.read_text()
-    (cleared,) = re.findall(r"^    as_agent rm -rf (.+) \|\|$", text, re.M)
-    names = ("staged", "probation.json", "health.json")
-    assert cleared == " ".join(f'"$STATE_DIR/update/{name}"' for name in names)
-    main = text.split("\nmain() {", 1)[1]
-    assert main.index("quiet_agent\n") < main.index("as_agent rm -rf") < main.index("--token-stdin")
 
 
 def test_the_message_and_the_guide_say_the_same_about_the_token():

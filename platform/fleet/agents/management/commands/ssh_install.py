@@ -34,7 +34,7 @@ TOKEN_ENV = "SHISO_ENROLL_TOKEN"
 KEY_TYPE_RE = re.compile(r"(?:ssh-|ecdsa-|sk-)[a-z0-9@.-]+")
 
 
-def remote_command(url: str, *, sudo: bool, release_key: str) -> str:
+def remote_command(url: str, *, sudo: bool, release_key: str, replace: bool = False) -> str:
     """`[sudo -n] sh -c '<script>'` for the remote login shell. The script, which runs as root,
     saves the token from its stdin to a private file, saves the installer and runs it with
     --token-file (the installer checks the file and deletes it). The installer is saved and then
@@ -47,6 +47,7 @@ def remote_command(url: str, *, sudo: bool, release_key: str) -> str:
         f'curl -fsSL {shlex.quote(url + "/agent/v1/install.sh")} -o "$f"; '
         f'sh "$f" --token-file "$t" --url {shlex.quote(url)} '
         f"--release-key {shlex.quote(release_key)}"
+        f"{' --replace' if replace else ''}"
     )
     return f"{'sudo -n ' if sudo else ''}sh -c {shlex.quote(script)}"
 
@@ -115,7 +116,7 @@ def check_inputs(host: str, user: str, port: int, url: str, token: str) -> None:
 
 
 def run_install(
-    host: str, user: str, port: int, identity: Path, line: str, url: str, token: str, key: str
+    host: str, user: str, port: int, identity: Path, line: str, token: str, remote: str
 ) -> int:
     """Run the install over ssh with a private known_hosts file; returns ssh's exit status."""
     with tempfile.TemporaryDirectory(prefix="shiso-ssh-") as tmp:  # 0700, removed on exit
@@ -128,7 +129,7 @@ def run_install(
             port=port,
             identity=str(identity),
             known_hosts=str(known_hosts),
-            remote=remote_command(url, sudo=user != "root", release_key=key),
+            remote=remote,
         )
         return subprocess.run(argv, input=token + "\n", text=True, check=False).returncode
 
@@ -153,6 +154,11 @@ class Command(BaseCommand):
             help=f"read the token from the first line of stdin (default: ${TOKEN_ENV})",
         )
         parser.add_argument("--url", required=True, help="platform URL, scheme://host[:port]")
+        parser.add_argument(
+            "--replace",
+            action="store_true",
+            help="connect a host again that has an agent: its agent gets a new identity",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         host, user, url = (options[k] for k in ("host", "user", "url"))
@@ -167,7 +173,10 @@ class Command(BaseCommand):
             raise CommandError("there is no release public key to pin (has the agent been built?).")
         if shutil.which("ssh") is None:
             raise CommandError("the ssh client is not installed (openssh-client).")
-        status = run_install(host, user, options["port"], identity, line, url, token, key)
+        remote = remote_command(
+            url, sudo=user != "root", release_key=key, replace=options["replace"]
+        )
+        status = run_install(host, user, options["port"], identity, line, token, remote)
         if status == 255:
             raise CommandError(
                 "ssh could not connect or the host key did not match --known-host; "

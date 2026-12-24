@@ -14,6 +14,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
@@ -202,6 +203,16 @@ def _invalid_token() -> ProtocolError:
     return unauthorized("invalid_enrollment_token", "The enrolment token is not valid.")
 
 
+def _agents_with_key(key: str) -> QuerySet[Agent]:
+    """The agents that have the key, had it when they were replaced, or had it before their latest
+    renewal. The constraint covers active agents only; a key that was given up may have leaked."""
+    return Agent.objects.filter(Q(public_key=key) | Q(previous_public_key=key))
+
+
+def _key_in_use() -> ProtocolError:
+    return ProtocolError("bad_request", "This public key is already in use.")
+
+
 class _ReplacementRefused(Exception):
     """Raised inside the enrol transaction; `enroll` audits it after the rollback."""
 
@@ -210,31 +221,53 @@ class _ReplacementRefused(Exception):
         self.token, self.host = token, host
 
 
+class _UsedKeyRefused(_ReplacementRefused):
+    """A token that works, with a key that an agent has or had."""
+
+
+def _audit_refusal(refused: _ReplacementRefused, body: dict[str, Any], **more: str) -> None:
+    audit.record(
+        refused.token.created_by,
+        "agent.enrollment_refused",
+        refused.host,
+        outcome=AuditEvent.Outcome.DENIED,
+        detail={
+            "host_id": refused.host.pk,
+            "token_id": refused.token.pk,
+            "machine_id": body["machine_id"],
+            **more,
+        },
+    )
+
+
 def enroll(body: dict[str, Any]) -> Agent:
     """Spend the token and register the key (section 6.1). `body` passed the enroll schema.
 
     Idempotent for the same (token, public_key, machine_id) while the token's life
     (fleet.enrollment_link_minutes) lasts.
-    When the token's issuer is an administrator, a host that already has an active agent gets a
-    new one and the old one is revoked (the lost-key recovery of section 6.5): one active agent
-    per host. That path skips the wrong-host check by design, so it is audited as its own
-    action, `agent.reenrolled`. Any other issuer cannot replace a working agent: the attempt is
-    refused and audited as `agent.enrollment_refused`.
+    When the token's issuer is an administrator, a host that has or had an agent gets a new one and
+    a working old one is revoked (the lost-key recovery of section 6.5): one active agent per
+    host. That path skips the wrong-host check by design, so it is audited as its own action,
+    `agent.reenrolled`. Any other issuer cannot take over a server that had an agent: the attempt
+    is refused and audited as `agent.enrollment_refused`. So is a key that an agent has or had.
     """
     try:
         return _spend_token(body)
-    except _ReplacementRefused as refused:  # the transaction is rolled back: audit outside it
-        audit.record(
-            refused.token.created_by,
-            "agent.enrollment_refused",
-            refused.host,
-            outcome=AuditEvent.Outcome.DENIED,
-            detail={
-                "host_id": refused.host.pk,
-                "token_id": refused.token.pk,
-                "machine_id": body["machine_id"],
-            },
+    except _UsedKeyRefused as refused:
+        # The token stays good for a new key, so the row is looked for: one token writes one.
+        written = AuditEvent.objects.filter(
+            action="agent.enrollment_refused",
+            occurred_at__gte=refused.token.created_at,
+            detail__token_id=refused.token.pk,
         )
+        if not written.exists():
+            holder = _agents_with_key(body["public_key"]).order_by("-created_at").first()
+            _audit_refusal(
+                refused, body, reason="key_used", agent_id=str(holder.pk) if holder else ""
+            )
+        raise _key_in_use() from None
+    except _ReplacementRefused as refused:  # the transaction is rolled back: audit outside it
+        _audit_refusal(refused, body)
         # Spent: a repeat is plain `invalid_enrollment_token`, so one token writes one row.
         EnrollmentToken.objects.filter(pk=refused.token.pk).update(expires_at=timezone.now())
         raise _invalid_token() from None
@@ -259,27 +292,29 @@ def _spend_token(body: dict[str, Any]) -> Agent:
         host = Host.objects.select_for_update().get(pk=token.host_id)
         if host.state == Host.State.REVOKED:
             raise _invalid_token()
-        previous = Agent.objects.filter(host=host, revoked_at__isnull=True).first()
+        previous = Agent.objects.filter(host=host).order_by("-created_at").first()
         # A token issued while the host was pending cannot replace the agent that enrolled since,
         # unless its issuer is an administrator (the rule the issue route applies).
         issuer = AuthorityContext.for_user(token.created_by)
         if action_checks.check_replace_agent(issuer.is_administrator, previous is not None):
             raise _ReplacementRefused(token, host)
+        key = body["public_key"]
+        if _agents_with_key(key).exists():
+            raise _UsedKeyRefused(token, host)
         previous_machine_id = host.machine_id
-        if previous is not None:
-            Agent.objects.filter(pk=previous.pk).update(revoked_at=now)
+        Agent.objects.filter(host=host, revoked_at__isnull=True).update(revoked_at=now)
         try:
             with transaction.atomic():
                 agent = Agent.objects.create(
                     host=host,
-                    public_key=body["public_key"],
+                    public_key=key,
                     agent_version=body["agent_version"],
                     protocol_min=body["protocol"]["min"],
                     protocol_max=body["protocol"]["max"],
                     last_seen=now,
                 )
-        except IntegrityError:  # the key is active for another agent
-            raise ProtocolError("bad_request", "This public key is already in use.") from None
+        except IntegrityError:  # another server enrolled the same key at this moment
+            raise _UsedKeyRefused(token, host) from None
         token.used_at, token.agent = now, agent
         token.public_key, token.machine_id = body["public_key"], body["machine_id"]
         token.save(update_fields=["used_at", "agent", "public_key", "machine_id"])
@@ -292,11 +327,13 @@ def _spend_token(body: dict[str, Any]) -> Agent:
             "agent_id": str(agent.pk),
             "agent_version": agent.agent_version,
         }
+        if came_from := body.get("previous_platform_url"):  # the server says so: shown, not trusted
+            detail["previous_platform_url"] = came_from
         if previous is None:
             audit.record(None, "agent.enrolled", agent, detail=detail)
         else:
-            # The lost-key path: a new token replaced a working agent, possibly on another machine
-            # ID. Only an administrator may replace a working agent: the token's creator is one.
+            # The lost-key path: a new token replaced the server's agent, possibly on another
+            # machine ID. Only an administrator may do that: the token's creator is one.
             audit.record(
                 token.created_by,
                 "agent.reenrolled",
@@ -330,6 +367,8 @@ def rotate_key(agent: Agent, signed_by: str, body: dict[str, Any]) -> None:
         message = key_rotation_message(str(agent.pk), current.public_key, new_key)
         if not verifies(new_key, body["proof"], message):
             raise ProtocolError("bad_request", "The proof does not verify with the new key.")
+        if _agents_with_key(new_key).exists():
+            raise _key_in_use()
         try:
             with transaction.atomic():
                 Agent.objects.filter(pk=agent.pk).update(
@@ -339,7 +378,7 @@ def rotate_key(agent: Agent, signed_by: str, body: dict[str, Any]) -> None:
                     replaced_key_used_at=None,
                 )
         except IntegrityError:
-            raise ProtocolError("bad_request", "This public key is already in use.") from None
+            raise _key_in_use() from None
         audit.record(
             None,
             "agent.key_rotated",

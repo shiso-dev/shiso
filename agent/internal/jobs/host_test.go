@@ -669,3 +669,39 @@ func TestHost9Remove(t *testing.T) {
 	}
 	sh(t, "systemctl restart shiso-agent-helper && systemctl is-active shiso-agent-helper")
 }
+
+// The backups of an earlier environment 41, perhaps of another SHISO, are not opened to the next one.
+func TestHost9TheGroupOfAnEarlierEnvironment(t *testing.T) {
+	const transfer = "shiso-transfer-41"
+	old := "shiso-old-" + sh(t, "id -g "+transfer)
+	fresh := allowArgs(map[string]string{"folder": folder + "-new"})
+	before := snapshotOf(t)
+	out, err := command("yes", fresh...)
+	if way := "usermod -l " + old + " " + transfer + "; groupmod -n " + old + " " + transfer; err == nil || !strings.Contains(out, way) || snapshotOf(t) != before {
+		t.Fatalf("%v %s", err, out)
+	}
+	sh(t, "usermod -l "+old+" "+transfer+" && groupmod -n "+old+" "+transfer) // as it says
+	t.Cleanup(func() {
+		sh(t, "userdel "+transfer+"; rm -rf "+folder+"-new "+folder+"-second; usermod -l "+transfer+" "+old+" && groupmod -n "+transfer+" "+old)
+	})
+	if out, err := command("yes", fresh...); err != nil {
+		t.Fatal(err, out)
+	}
+	if can(transfer, "ls "+folder) || !can(old, "ls "+folder) || !can(transfer, "ls "+folder+"-new") {
+		t.Error("who can read which backups is not as it should be")
+	}
+	// systemd starts nothing more after five starts in ten seconds. A server with many jobs gets there.
+	sh(t, "for i in 1 2 3 4 5 6 7; do systemctl restart shiso-agent-helper; done || true")
+	// Once more, and a second job of the same environment in a folder of its own.
+	second := allowArgs(map[string]string{"name": "second", "folder": folder + "-second"})
+	for _, args := range [][]string{fresh, second} {
+		if out, err := command("yes", args...); err != nil {
+			t.Error(err, out)
+		}
+	}
+	for _, name := range []string{"acme", "second"} {
+		if out, err := command("yes", "job", "remove", "backup", "--name", name); err != nil {
+			t.Error(err, out)
+		}
+	}
+}

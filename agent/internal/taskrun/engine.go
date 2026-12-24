@@ -317,7 +317,9 @@ func (e *Engine) Recover() error {
 		case journal.Accepted:
 			env, perr := ParseEnvelope(entry.Envelope)
 			code := "schema_invalid"
-			if perr == nil {
+			if _, agentID := peekIDs(entry.Envelope); agentID != "" && agentID != e.AgentID {
+				code = "wrong_agent" // accepted by the agent this one replaced
+			} else if perr == nil {
 				code = e.vet(env)
 			}
 			if code != "" {

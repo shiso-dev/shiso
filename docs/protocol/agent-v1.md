@@ -190,6 +190,7 @@ Request body ([enroll-request.json](schemas/enroll-request.json)):
 | `machine_id` | Machine ID (section 8) | `0123456789abcdef0123456789abcdef` |
 | `agent_version` | `major.minor.patch` with optional `-prerelease`, at most 64 characters | `0.1.0-rc.1` |
 | `protocol` | `{"min": int, "max": int}`, each 1 to 65535, `min <= max` | `{"min": 1, "max": 1}` |
+| `previous_platform_url` | Optional. The platform the server belonged to before, `scheme://host[:port]`, at most 255 characters. Sent only when it differs from the one it enrols with. The server claims it: the platform writes it to the audit log and trusts it for nothing | `https://old.example.com` |
 
 Response `200`:
 
@@ -201,8 +202,10 @@ The response may also carry (additive inside v1, [heartbeat-response.json](schem
 
 Rules:
 
-- The token is single use, valid 30 minutes, bound to one Host. Wrong, expired, used or revoked token: `401 invalid_enrollment_token` (one code for all, no detail).
-- Enrolment is **idempotent for the same `(token, public_key, machine_id)`** until the token's 30 minutes end: a repeat (for instance after a lost response) returns the same `200` and `agent_id`. Any other repeat is `401 invalid_enrollment_token`. The agent MUST generate and persist its key pair before the first attempt.
+- The token is single use, valid for a limited time (`fleet.enrollment_link_minutes`), bound to one Host. Wrong, expired, used or revoked token: `401 invalid_enrollment_token` (one code for all, no detail).
+- Enrolment is **idempotent for the same `(token, public_key, machine_id)`** for as long as the token is valid: a repeat (for instance after a lost response) returns the same `200` and `agent_id`. Any other repeat is `401 invalid_enrollment_token`. The agent MUST generate and persist its key pair before the first attempt.
+- A key that an agent of the platform has, had, or replaced at its latest renewal is refused with `400 bad_request`, except in that repeat. The token is not spent by it. The platform audits the refusal, once for each token.
+- A host that has or had an agent takes a new one only with a token made by an administrator. The old agent is refused (`401 agent_revoked`) from the moment the new one is enrolled, also in a request it had already open.
 - The platform records the machine ID, public key, agent version and protocol range, marks the Host enrolled and audits the event.
 - The agent stores `agent_id` and the machine ID it enrolled with (section 8).
 
@@ -284,7 +287,7 @@ shiso-agent-key-rotation-v1
 
 The request signature proves the current key, and `proof` proves the new one. It names the agent and both keys, so it fits no other rotation. It needs no nonce of its own: it is useless without a fresh request signed by the current key.
 
-After section 4.4 the platform checks, in this order: the right host (`403 wrong_host`), the schema and both spellings (`400 schema_invalid`); then, with the agent locked: not revoked (`401 agent_revoked`), the key that signed this request is still the current one (`401 invalid_signature`), the new key differs from it, `proof` verifies, and no other active agent uses the new key (`400 bad_request` for each). A bad proof is never `invalid_signature`, because that code makes the agent try another key.
+After section 4.4 the platform checks, in this order: the right host (`403 wrong_host`), the schema and both spellings (`400 schema_invalid`); then, with the agent locked: not revoked (`401 agent_revoked`), the key that signed this request is still the current one (`401 invalid_signature`), the new key differs from it, `proof` verifies, and no agent has, had, or replaced the new key at its latest renewal (`400 bad_request` for each). A bad proof is never `invalid_signature`, because that code makes the agent try another key.
 
 - The new key becomes the only active key at once; the old key is refused afterwards (`invalid_signature`). The platform audits the rotation.
 - **When.** The agent rotates its key when the key is 365 days old, and when an earlier rotation is unfinished. It looks at start and once a day, but not in probation after an update. A key past that age still works until it is replaced.

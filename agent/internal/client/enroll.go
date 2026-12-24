@@ -34,13 +34,17 @@ func (c *Client) Enroll(ctx context.Context, token string) (string, error) {
 	if c.AgentID != enrollKeyID {
 		return "", fmt.Errorf("an enrolling client is built with AgentID %q", enrollKeyID)
 	}
-	body, _ := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"token":         token,
 		"public_key":    base64.StdEncoding.EncodeToString(c.Key.Public().(ed25519.PublicKey)),
 		"machine_id":    c.MachineID,
 		"agent_version": c.AgentVersion,
 		"protocol":      c.Protocol,
-	})
+	}
+	if c.PreviousURL != "" { // an older platform refuses a field it does not know
+		fields["previous_platform_url"] = c.PreviousURL
+	}
+	body, _ := json.Marshal(fields)
 	r, err := c.call(ctx, "POST", enrollPath, body)
 	if err != nil {
 		return "", err

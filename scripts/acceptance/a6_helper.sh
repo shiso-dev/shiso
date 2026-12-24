@@ -139,7 +139,7 @@ out=$(host ubuntu 'runuser -u shiso-agent -- shiso-agent helper-status' 2>&1); r
 note "$out"
 check "ubuntu: helper-status says the helper is not reachable and exits non-zero" bash -c '[ "$1" -ne 0 ] && [[ $2 == *"not reachable"* ]]' _ "$rc" "$out"
 TOKEN=$(admin new-token "$HID_U" | tr -d '\r')
-out=$(install_line ubuntu "$TOKEN"); rc=$? # default: --with-helper
+out=$(install_line ubuntu "$TOKEN" --replace); rc=$? # default: --with-helper
 note "$(printf '%s\n' "$out" | tail -5)"
 expect "ubuntu: running the installer again with a new token and the default installs the helper (exit 0)" "$rc" 0
 TOKEN=

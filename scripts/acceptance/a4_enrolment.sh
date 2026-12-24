@@ -86,11 +86,11 @@ build_agent() {
   dev "k=/tmp/accept-release.key; [ -f \$k ] || $PY scripts/sign_release.py keygen --private-out \$k --public-out \$k.pub >/dev/null; $PY platform/manage.py build_agent_dist --release-key-file \$k.pub --sign-key-file \$k"
 }
 release_key() { dev 'cat /tmp/accept-release.key.pub' | tr -d '\r'; }
-install_line() { # install_line OS TOKEN: the documented one-liner, run as root inside the fixture
+install_line() { # install_line OS TOKEN [option]: the documented one-liner, run as root inside the fixture
   # The token goes into a root-only file on stdin (never an argument), as automation would do it.
   watch_start "$1"
   printf '%s\n' "$2" | host "$1" 'umask 077; cat > /root/enrol.token'
-  (set -o pipefail; host "$1" "curl -fsSL $PLATFORM/agent/v1/install.sh | sh -s -- --token-file /root/enrol.token --url $PLATFORM --release-key $(release_key)" 2>&1 | redact)
+  (set -o pipefail; host "$1" "curl -fsSL $PLATFORM/agent/v1/install.sh | sh -s -- --token-file /root/enrol.token --url $PLATFORM --release-key $(release_key) ${3:-}" 2>&1 | redact)
   local rc=$?
   watch_stop "$1" >/dev/null 2>&1
   return $rc
@@ -257,18 +257,23 @@ BIN_BEFORE=$(host ubuntu 'sha256sum < /usr/local/bin/shiso-agent')
 dev 'printf x >> dist/shiso-agent-linux-amd64'
 TOKEN=$(admin new-token "$HID_U" | tr -d '\r')
 out=$(install_line ubuntu "$TOKEN"); rc=$?
+check "ubuntu: an enrolled server is not touched without --replace" grep -q "Run again with --replace to move it" <<<"$out"
+KEYS_BEFORE=$(host ubuntu 'sha256sum < /var/lib/shiso-agent/agent.key')
+out=$(install_line ubuntu "$TOKEN" --replace); rc=$?
 note "$(printf '%s\n' "$out" | tail -1)"
 dev 'truncate -s -1 dist/shiso-agent-linux-amd64'
 check "ubuntu: the installer refuses a binary whose SHA-256 differs from the manifest" test "$rc" -ne 0
 check "ubuntu: the output says SHA-256 mismatch" grep -q "SHA-256 mismatch" <<<"$out"
 expect "ubuntu: the installed binary is unchanged" "$(host ubuntu 'sha256sum < /usr/local/bin/shiso-agent')" "$BIN_BEFORE"
-out=$(install_line ubuntu "$TOKEN"); rc=$? # the same token, now with an intact download
+out=$(install_line ubuntu "$TOKEN" --replace); rc=$? # the same token, now with an intact download
 note "$(printf '%s\n' "$out" | tail -1)"
 expect "ubuntu: the same token works once the download is intact (it was never spent)" "$rc" 0
 TOKEN=
 check "ubuntu: the service is active again" wait_for 20 is_active ubuntu
 read -r _ _ _ agent_u2 < <(status_of "$HID_U")
 check "ubuntu: the re-enrolment gave the host a new agent and revoked the old one" test "$agent_u2" != "$agent_u"
+check "ubuntu: the new agent has a new key" test "$(host ubuntu 'sha256sum < /var/lib/shiso-agent/agent.key')" != "$KEYS_BEFORE"
+check "ubuntu: root's file names the new agent" host ubuntu "grep -q '\"agent_id\":\"$agent_u2\"' /etc/shiso-agent/enrolled.json"
 AUDIT=$(admin audit "$HID_U" | tr -d '\r' | tr '\n' ';')
 note "audit: $AUDIT"
 check "ubuntu: the re-enrolment is its own audit action" grep -q "agent.reenrolled" <<<"$AUDIT"

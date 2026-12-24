@@ -32,7 +32,13 @@ const (
 	ExitUsage     = 2
 	ExitRevoked   = 3 // the platform revoked this agent (agent_revoked): never restart
 	ExitWrongHost = 4 // the machine ID is not the enrolled one (section 8): never restart
+
+	ExitTokenRefused = 6 // enroll: the platform refused the token, so it enrolled nothing (5 is ExitNotComplete)
 )
+
+// PreviousURLEnv is where install.sh names the platform the server belonged to before. Not a flag: an
+// older agent would refuse to start with one it does not know.
+const PreviousURLEnv = "SHISO_PREVIOUS_PLATFORM_URL"
 
 // ExitError is an error that carries the process exit code.
 type ExitError struct {
@@ -63,6 +69,7 @@ type Env struct {
 	Version        string
 	Protocol       client.Range
 	Log            *slog.Logger
+	PreviousURL    string                   // enroll: see PreviousURLEnv
 	HTTP           *http.Client             // nil: the client's default
 	Clock          client.Clock             // nil: real time
 	MachineIDPath  string                   // "": /etc/machine-id
@@ -83,7 +90,7 @@ func (e Env) machineID(cfg config.Config) (string, error) {
 func (e Env) client(cfg config.Config, agentID, machineID string, key ed25519.PrivateKey) *client.Client {
 	return client.New(client.Options{
 		BaseURL: cfg.PlatformURL, AgentID: agentID, Key: key, MachineID: machineID,
-		AgentVersion: e.Version, Protocol: e.Protocol, HTTP: e.HTTP, Clock: e.Clock, Log: e.Log,
+		AgentVersion: e.Version, Protocol: e.Protocol, PreviousURL: e.PreviousURL, HTTP: e.HTTP, Clock: e.Clock, Log: e.Log,
 	})
 }
 
@@ -105,7 +112,7 @@ func (e Env) identity(cfg config.Config) (state.Enrolment, ed25519.PrivateKey, s
 	if machineID != enrolment.MachineID {
 		e.Log.Error("wrong_host: the machine ID is not the one this agent enrolled with; "+
 			"the state directory was copied from another host or the host was cloned. Refusing to run. "+
-			"Enrol this host again with a new token.",
+			"If this is a copy of another host, add it as a server of its own and run that install command here with --replace.",
 			"enrolled_machine_id", enrolment.MachineID, "machine_id", machineID)
 		return state.Enrolment{}, nil, "", &ExitError{ExitWrongHost,
 			fmt.Errorf("wrong_host: machine ID %s differs from the enrolled %s", machineID, enrolment.MachineID)}
@@ -141,7 +148,7 @@ func Enroll(ctx context.Context, env Env, cfg config.Config, token string) error
 	if err != nil {
 		var ae *client.APIError
 		if errors.As(err, &ae) && ae.Code == "invalid_enrollment_token" {
-			return fmt.Errorf("the platform refused the enrolment token (wrong, used or expired); ask for a new one: %w", err)
+			return &ExitError{ExitTokenRefused, fmt.Errorf("the platform refused the enrolment token (wrong, used or expired); ask for a new one: %w", err)}
 		}
 		return err
 	}
@@ -314,7 +321,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 		switch ae.Code {
 		case "agent_revoked":
 			env.Log.Error("agent_revoked: the platform revoked this agent. Stopping; no further requests, "+
-				"state and journal left untouched. Enrol the host again with a new token to use it.",
+				"state and journal left untouched. To use it again, run a new install command here with --replace.",
 				"agent_id", enrolment.AgentID)
 			return &ExitError{ExitRevoked, err}
 		case "wrong_host":

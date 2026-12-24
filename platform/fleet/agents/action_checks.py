@@ -17,9 +17,9 @@ def check_edit(may_add: bool) -> str | None:
     return None if may_add else reasons.not_allowed("write", "agents.Host")
 
 
-def check_replace_agent(is_administrator: bool, has_working_agent: bool) -> str | None:
-    """Replacing a working agent takes over the server: only an administrator may (SEC-1)."""
-    return reasons.ADMINISTRATOR if has_working_agent and not is_administrator else None
+def check_replace_agent(is_administrator: bool, had_agent: bool) -> str | None:
+    """Replacing a server's agent takes over the server: only an administrator may (SEC-1)."""
+    return reasons.ADMINISTRATOR if had_agent and not is_administrator else None
 
 
 def check_enroll(may_add: bool, is_administrator: bool, host: Host) -> str | None:

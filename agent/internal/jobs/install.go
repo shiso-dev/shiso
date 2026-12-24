@@ -358,6 +358,23 @@ func filesRoot(path string) string {
 // inside: a is b or lies below it.
 func inside(a, b string) bool { return a == b || strings.HasPrefix(a, b+"/") }
 
+// groupInUse: the folder of this job, or of another backup job that is allowed here, belongs to the group. SHISO
+// numbers its environments itself, so on a server that belonged to another one the name alone says nothing.
+func (u backupUnit) groupInUse(gid string) bool {
+	folders := []string{u.Folder}
+	for _, j := range here.installed() {
+		folders = append(folders, j.folder)
+	}
+	return slices.ContainsFunc(folders, func(folder string) bool {
+		info, err := os.Lstat(folder)
+		if err != nil {
+			return false
+		}
+		st, ok := info.Sys().(*syscall.Stat_t)
+		return ok && strconv.Itoa(int(st.Gid)) == gid
+	})
+}
+
 // checkFolder looks at the backup folder before anything is made. What is there already must be a backup
 // folder of this job or empty: the command gives the folder away.
 func checkFolder(u backupUnit, uid, gid string) error {
@@ -486,6 +503,11 @@ func allow(ctx context.Context, u backupUnit, environment, agent string, in io.R
 		}
 		if f := strings.Split(strings.TrimSpace(line), ":"); f[len(f)-1] != "" {
 			return fmt.Errorf("the group %s has members (%s): only the user of the same name may be in it", transfer, f[len(f)-1])
+		}
+		if !u.groupInUse(gid) {
+			return fmt.Errorf("the group %[1]s is there already, and neither --folder nor another backup job here has it. It can read the backups of an earlier environment %[2]s, perhaps of another SHISO. "+
+				"If they are of this environment, name their folder with --folder. If not, or if an earlier run of this command was cut off, give the user and the group another name, and run this command again: "+
+				"usermod -l shiso-old-%[3]s %[1]s; groupmod -n shiso-old-%[3]s %[1]s", transfer, environment, gid)
 		}
 	}
 	if err := checkFolder(u, who.Uid, gid); err != nil {
@@ -616,6 +638,8 @@ func listed(text, unit string, allow bool, readable []string) (string, error) {
 }
 
 func (s server) restartHelper(ctx context.Context) error {
+	// systemd refuses the sixth start in ten seconds, and every job of a server restarts the helper once.
+	s.systemctl(ctx, "reset-failed", helperUnit)
 	if _, err := s.systemctl(ctx, "restart", helperUnit); err != nil {
 		return err
 	}

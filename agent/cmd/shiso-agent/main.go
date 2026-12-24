@@ -57,6 +57,7 @@ func main() {
 		if a, err = agentcmd.ParseEnrollArgs(args, os.Getenv, os.Stdin); err == nil {
 			var cfg config.Config
 			if cfg, err = config.Resolve(a.ConfigPath, a.URL); err == nil {
+				env.PreviousURL = os.Getenv(agentcmd.PreviousURLEnv)
 				err = agentcmd.Enroll(ctx, env, cfg, a.Token)
 			}
 		}
