@@ -647,11 +647,17 @@ A backup runs for hours in a unit of its own, `shiso-job-backup-<name>.service`,
 
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
-| `core.backup.start` | `unit` | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor` |
-| `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump); at the end `complete`, `backup` (the folder's name), `manifest_sha256`; `error`, a word |
+| `core.backup.start` | `unit`; optional `remove`, the name of a finished backup | yes | `result` `started` or `already_running` (then nothing was done), `invocation_id` of that run, `cursor`. When it fails and the job may be running all the same: `may_run` `true` |
+| `core.backup.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done`, `not_complete` or `failed`, `invocation_id`, the new `cursor`; when known `phase`, `attempt`, `files`, `files_total`, `bytes`, `bytes_total`, `missing`, `damaged`, `left_out` (tables that are not in the dump), `removed` (backups deleted because `remove` said so); at the end `complete`, `backup` (the folder's name), `manifest_sha256`; `error`, a word; `other_run` and `other_cursor` when the unit has run again since |
 | `core.backup.cancel` | `unit`, `invocation_id` | yes | `result` `asked`; the run stops at its next safe point and ends `failed` / `cancelled` |
 
 The `resource` of `start` and `cancel` is that of the Odoo service, `service:<host id>.<Odoo unit>`, the same as for E.6, so that nothing restarts Odoo during its backup. The agent refuses a job that was not made for that service. A run that is over has a result only by the job's own last line in the journal, written by that run: anything else is `failed`, with `error` `time_limit` or `memory_limit` when systemd ended it, or `ended_without_result`. A cursor may be used again. An agent that was restarted answers the same.
+
+SHISO asks for the state again and again, first after 10 seconds, then less often. A question that nobody answers in time means nothing: SHISO asks again, with the last `cursor` it got. An answer counts only for the run that it names. Each text in a line of the job is checked, also in lines that are no result: the job runs as the user of the client's Odoo.
+
+`failed` with `error` `unsent_backup_waiting` means that the disk has no room for a second backup and an earlier one is complete and was not sent. `backup` then names one of those. When SHISO was never told about that one, it has no hash for it and cannot send it: the next `start` says `remove` with its name, and that run deletes exactly this backup before it looks at the space. A name that is not in the backup folder does nothing, and a backup that is being sent stays. The order counts for that run only.
+
+`other_run` is a run of the same unit after the one that was asked for, and `other_cursor` the place where its output begins: somebody started the job on the server. Use both in a question of their own.
 
 `failed` with `error` `table_locked` means that the backup had to wait for locked tables for more than a minute and let go, so that Odoo does not wait behind it; `last-failure.json` in the backup folder names them. `folder_changed` means that somebody replaced the folder the backup was being written to. `table_changed` means that in each of three attempts a table was emptied, rewritten, renamed or replaced (`TRUNCATE`, many an `ALTER TABLE`) just when the backup began, or a schema or a sequence was renamed, replaced or dropped while the dump was made; the dump could then lack rows, or have those of something else. `GRANT` and other changes of the definition cost an attempt too.
 

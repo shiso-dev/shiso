@@ -10,7 +10,8 @@ other, never wait in a cycle. The order is the byte order of ASCII names (the fo
 to ASCII), which Python's `sorted` and PostgreSQL's "C" collation agree on.
 
 Expiry never says the old holder stopped: it releases the lease and flags the resource
-`needs_reconciliation`, which blocks new leases until an administrator reconciles it.
+`needs_reconciliation`, which blocks new leases until an administrator reconciles it or the old
+holder's end is heard after all (`settle`).
 """
 
 import re
@@ -74,9 +75,9 @@ def acquire(
 ) -> dict[str, int]:
     """Lease every resource for `operation`, or none. Returns `{resource: generation}`.
 
-    Re-acquiring what the operation already holds returns the existing generations (the
-    existing lease keeps its original expiry). Raises `LeaseConflict` if any resource is held by
-    another operation or needs reconciliation.
+    Re-acquiring what the operation already holds returns the existing generations, and the lease
+    then lasts for at least `ttl` from now; it is never shortened. Raises `LeaseConflict` if any
+    resource is held by another operation or needs reconciliation.
     """
     if ttl <= timedelta(0):
         raise ValidationError("The lease duration must be positive.")
@@ -107,7 +108,11 @@ def acquire(
     result: dict[str, int] = {}
     for fence in fences:
         if fence.resource in held:
-            result[fence.resource] = held[fence.resource].generation
+            lease = held[fence.resource]
+            result[fence.resource] = lease.generation
+            if lease.expires_at < now + ttl:  # nobody else can have had it: it was never released
+                lease.expires_at = now + ttl
+                lease.save(update_fields=["expires_at"])
             continue
         fence.generation += 1
         fence.save(update_fields=["generation", "updated_at"])
@@ -131,7 +136,7 @@ def release(
     """Release the operation's unreleased leases (all, or only `resources`). Returns the count.
 
     A lease that already expired is already released, so this does not clear its
-    reconciliation flag.
+    reconciliation flag (`settle` does).
     """
     leases = ResourceLease.objects.filter(operation=operation, released_at__isnull=True)
     if resources is not None:
@@ -139,10 +144,36 @@ def release(
     return leases.update(released_at=now or timezone.now())
 
 
+@transaction.atomic
+def settle(operation: Operation) -> None:
+    """The end of everything the operation did is known: give back all it holds, and also what waits
+    for a person only because its own lease ran out before that end was heard."""
+    release(operation)
+    own = ResourceLease.objects.filter(operation=operation).order_by("generation")
+    held = dict(own.values_list("resource", "generation"))  # the last one of each
+    fences = ResourceFence.objects.select_for_update().filter(
+        needs_reconciliation=True, resource__in=held
+    )
+    for fence in fences.order_by(Collate("resource", "C")):
+        if fence.generation == held[fence.resource]:  # else somebody had it after this operation
+            _unblock(fence, system_actor(), "The operation has ended with a known result.")
+
+
 def expire_leases(now: datetime | None = None) -> int:
     """Release unreleased leases past `expires_at` and flag their resources. Returns the count."""
     now = now or timezone.now()
-    candidates = ResourceLease.objects.filter(released_at__isnull=True, expires_at__lte=now)
+    return _expire(ResourceLease.objects.filter(expires_at__lte=now), now)
+
+
+def give_up(operation: Operation, resources: Iterable[str]) -> int:
+    """End these leases of the operation as if their time were over: nobody will hear any more what
+    became of its work there, so a person may look and reconcile now."""
+    leases = ResourceLease.objects.filter(operation=operation, resource__in=resources)
+    return _expire(leases, timezone.now())
+
+
+def _expire(leases: models.QuerySet[ResourceLease], now: datetime) -> int:
+    candidates = leases.filter(released_at__isnull=True)
     expired = 0
     for resource in sorted(candidates.values_list("resource", flat=True)):
         with transaction.atomic():  # one short transaction per resource; fence first, as acquire
@@ -184,6 +215,11 @@ def reconcile(actor: User, resource: str, note: str) -> ResourceFence:
     fence = ResourceFence.objects.select_for_update().filter(resource=resource).first()
     if fence is None or not fence.needs_reconciliation:
         raise ValidationError("The resource is not awaiting reconciliation.")
+    _unblock(fence, actor, note)
+    return fence
+
+
+def _unblock(fence: ResourceFence, actor: User, note: str) -> None:
     fence.needs_reconciliation = False
     fence.reconciliation_reason = ""
     fence.save(update_fields=["needs_reconciliation", "reconciliation_reason", "updated_at"])
@@ -191,9 +227,8 @@ def reconcile(actor: User, resource: str, note: str) -> ResourceFence:
         actor,
         "lease.reconciled",
         fence,
-        detail={"resource": resource, "generation": fence.generation, "note": note},
+        detail={"resource": fence.resource, "generation": fence.generation, "note": note},
     )
-    return fence
 
 
 def check_fence(resource: str, generation: int) -> bool:

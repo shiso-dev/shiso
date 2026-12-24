@@ -1,6 +1,7 @@
 """Issuing tasks to an agent, offering them, accepting results (agent-v1.md sections 6.3, 6.4, 11).
 
-The platform decides; this module never executes anything. A result is stored exactly as reported;
+The platform decides; this module never executes anything. A result is stored exactly as reported
+(only an action may keep back what it does not believe of an answer about its job, `job_answers`);
 a stale fence or an interrupted mutation makes the task `needs_attention`, never a plain success.
 """
 
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from base.audit import services as audit
 from fleet.agents import protocol
+from fleet.agents.job_answers import storable
 from fleet.agents.models import Agent, AgentTask, AgentTaskResult
 from fleet.agents.protocol import ProtocolError
 from fleet.operations import leases
@@ -206,6 +208,7 @@ def record_result(agent: Agent, task_id: str, body: dict[str, Any]) -> tuple[str
             raise ProtocolError("task_not_found", "No such task.", 404)
         if body["task_id"] != task_id:
             raise ProtocolError("bad_request", "task_id in the body differs from the path.")
+        body = {**body, "output": storable(task, body["output"])}
         if (duplicate := _duplicate_fence(task, body)) is not None:
             return "duplicate", duplicate
         _check_transition(task, body)

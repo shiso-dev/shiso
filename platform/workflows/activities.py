@@ -24,8 +24,9 @@ from base.runner import runs
 from base.runner.errors import _db as _db
 from base.runner.errors import _non_retryable as _non_retryable
 from discovery.ingest import record_service_state
-from fleet.agents import steps
+from fleet.agents import job_watch, steps
 from fleet.agents.models import AgentTask
+from fleet.agents.tasks import OBSERVATION_TYPES
 from fleet.operations import approvals, leases, services
 from fleet.operations.actions import ACTIONS, agent_step, needs_approval
 from fleet.operations.leases import LeaseConflict
@@ -35,6 +36,8 @@ from workflows.operation import MAX_ID, MAX_REASON
 
 S = Operation.State
 AGENT_POLL_SECONDS = 1.0
+ANSWER_SECONDS = 20.0  # an agent that is there answers a question about its job sooner
+UNDER_WAY = (S.RUNNING, S.CANCELING)
 
 
 def _lock(operation_id: str) -> Operation:  # call inside transaction.atomic
@@ -109,13 +112,18 @@ def begin_execution(operation_id: str, approval_id: int, event_id: int) -> str:
     """queued -> running, re-checking the approval under the row lock; '' or a rejection reason."""
     with transaction.atomic():
         operation = _lock(operation_id)
-        if operation.state == S.RUNNING:
+        if operation.state in UNDER_WAY:
             return ""  # an earlier attempt committed before its acknowledgment was lost
         reason = _judge(operation, approval_id)
         if reason:
             return _rejected(operation, reason, approval_id, event_id)
         services.transition(operation, S.RUNNING)
     return ""
+
+
+def _runs_plan(operation: Operation) -> bool:
+    action = ACTIONS.get(operation.action_type)  # None: its module is not loaded any more
+    return action is not None and action.runs_plan
 
 
 def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
@@ -134,31 +142,36 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
 
 def _service_steps(operation: Operation) -> list[dict[str, Any]]:
     """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
-    operation before the first service is touched. Safe to repeat, it finds its own leases."""
+    operation before the first service is touched. Safe to repeat, it finds its own leases. One that
+    was cancelled in between needs none: its next step does not start."""
     now = _plan_that_holds(operation)
+    for step in now:
+        if "watch" in step and (asks := step["watch"]["task_type"]) not in OBSERVATION_TYPES:
+            raise _non_retryable(f"{asks} changes something, so no job can be watched with it.")
+    ttl = steps.lease_ttl(len(now)) + steps.watching_ttl(now)
     try:
-        leases.acquire(operation, [step["resource"] for step in now], steps.lease_ttl(len(now)))
+        if operation.state == S.RUNNING:
+            leases.acquire(operation, [step["resource"] for step in now], ttl)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         raise ApplicationError(str(exc)) from exc
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
 
 
-def _planned_steps(operation: Operation) -> list[str]:
-    """The ids of the operation's planned steps when it has several, else []."""
-    revision = operation.plan_revisions.order_by("-number").first()
-    effects = revision.content.get("effects", []) if revision else []
-    ids = [e["step_id"] for e in effects if e["effect"] == "agent_task"]
-    return ids if len(ids) > 1 else []
+def _step_ids(operation: Operation) -> set[str]:
+    return {e["step_id"] for e in steps.planned(operation)}
 
 
-def _record_result(operation: Operation, task: AgentTask, output: dict[str, Any] | None) -> None:
-    """Once per step: the operation's result, or its entry when the operation has several steps."""
+def _record_result(
+    operation: Operation, step_id: str, task: AgentTask, output: dict[str, Any] | None
+) -> None:
+    """Once per step: the operation's result, or its entry when the operation has several steps.
+    `task` is the one that brought it: the step's own, or the question that heard its job's end."""
     result = {"task_id": str(task.pk), "type": task.type, "output": output}
-    if _planned_steps(operation):
+    if len(_step_ids(operation)) > 1:
         done = (operation.result or {}).get("steps", {})
-        if task.step_id in done:
+        if step_id in done:
             return
-        operation.result = {"steps": {**done, task.step_id: result}}
+        operation.result = {"steps": {**done, step_id: result}}
     elif operation.result is None:
         operation.result = result
     else:
@@ -175,12 +188,12 @@ def run_action(operation_id: str) -> dict[str, Any] | None:
     same way."""
     with transaction.atomic():
         operation = _lock(operation_id)
-        if operation.state != S.RUNNING:
+        if operation.state not in UNDER_WAY:
             raise _non_retryable(f"operation is {operation.state}, not running")
         if operation.action_type == "agent.noop_marker":
             content = services.latest_revision(operation).content
             return agent_step(content["targets"], content["arguments"])
-        if operation.action_type.startswith("core.service."):
+        if _runs_plan(operation):
             planned = _service_steps(operation)
             return planned[0] if len(planned) == 1 else {"steps": planned}
         if operation.result is not None:
@@ -209,43 +222,65 @@ def _needs_attention(operation: Operation, reason: str) -> None:
     )
 
 
+def _succeed(operation: Operation) -> None:
+    """Only with a stored result for every step; call inside the transaction that locked it."""
+    recorded = operation.result
+    if recorded is None or _step_ids(operation) - steps.ended(operation):
+        raise _non_retryable("no stored result; not reporting success")
+    if operation.state in UNDER_WAY:
+        operation = services.transition(operation, S.VERIFYING)
+    services.transition(operation, S.SUCCEEDED)
+    if _runs_plan(operation):  # others change nothing on a server
+        audit.record(
+            system_actor(),
+            "operation.succeeded",
+            operation,
+            client=services.audit_client(operation),
+            detail={
+                "action_type": operation.action_type,
+                **steps.service_results(operation),
+            },
+        )
+
+
+def _may_have_acted(operation: Operation) -> bool:
+    """A step was offered to the agent, and SHISO knows no end of it."""
+    offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False)
+    if planned := _step_ids(operation):  # the questions about a job are no steps
+        offered = offered.filter(step_id__in=planned - steps.ended(operation))
+    return offered.exists()
+
+
 @activity.defn(name="finish")
 @_db
 def finish(operation_id: str, outcome: str, reason: str) -> str:
     """Close the operation. `unsure` is for an agent step that broke after its task was offered:
     the effect may have happened, so it needs attention; if the task was never offered it is a
-    plain failure. Returns the state it chose: needs_attention or failed."""
+    plain failure. Every other outcome is a known end, and gives back what the operation held.
+    Returns the state it chose: needs_attention or failed."""
     with transaction.atomic():
         operation = _lock(operation_id)
         if operation.state in services.TERMINAL:
             return ""
-        if outcome != "succeeded":
-            steps.withdraw(operation)
+        steps.withdraw(operation)  # also a request to stop a job that was done before it was read
         if outcome == "unsure":
-            planned = _planned_steps(operation)
-            done = list((operation.result or {}).get("steps", {})) if planned else []
-            offered = AgentTask.objects.filter(operation=operation, last_offered_at__isnull=False)
-            if offered.exclude(step_id__in=done).exists():
+            if _may_have_acted(operation):
                 _needs_attention(operation, reason)
                 return "needs_attention"
             outcome = "failed"
-        if outcome == "succeeded":
-            recorded = operation.result
-            if recorded is None or set(_planned_steps(operation)) - set(recorded.get("steps", {})):
-                raise _non_retryable("no stored result; not reporting success")
-            if operation.state == S.RUNNING:
-                operation = services.transition(operation, S.VERIFYING)
-            services.transition(operation, S.SUCCEEDED)
-            if controlled := steps.service_results(operation):  # others change nothing on a server
-                audit.record(
-                    system_actor(),
-                    "operation.succeeded",
-                    operation,
-                    client=services.audit_client(operation),
-                    detail={"action_type": operation.action_type, **controlled},
-                )
+        leases.settle(operation)  # every end from here on is a known one
+        if outcome == "canceled":  # the person and the reason are in the request's own event
+            services.transition(operation, S.CANCELED)
+            audit.record(
+                system_actor(),
+                "operation.canceled",
+                operation,
+                client=services.audit_client(operation),
+            )
             return ""
-        steps.release_unused(operation)
+        if outcome == "succeeded":
+            _succeed(operation)
+            return ""
         services.transition(operation, S.FAILED)
         audit.record(
             system_actor(),
@@ -259,6 +294,43 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             },
         )
         return "failed"
+
+
+def _is_called_off(operation: Operation, step_id: str) -> bool:
+    """Before a step gets its task: cancelled meanwhile, or the plan changed (raises)."""
+    if AgentTask.objects.filter(operation=operation, step_id=step_id).exists():
+        return False
+    if operation.state == S.CANCELING:
+        return True
+    if _runs_plan(operation):  # a scan may have come in between
+        _plan_that_holds(operation)
+    return False
+
+
+def _called_back(task: AgentTask) -> bool:
+    """The operation was cancelled before the agent fetched this task, which it then never gets."""
+    if task.last_offered_at is not None:
+        return False
+    with transaction.atomic():
+        operation = _lock(str(task.operation_id))
+        if operation.state == S.CANCELING:
+            steps.withdraw(operation)
+        task.refresh_from_db()  # fetched in the same moment: then its answer counts
+        return operation.state == S.CANCELING and task.last_offered_at is None
+
+
+def _settled(task: AgentTask) -> steps.Verdict:
+    while True:
+        close_old_connections()
+        if _called_back(task):
+            return steps.Verdict("canceled")
+        verdict = steps.verdict(task)
+        if verdict.settled:
+            return verdict
+        if activity.is_cancelled() or activity.is_worker_shutdown():
+            raise ApplicationError("the worker is stopping; the next attempt resumes this task")
+        activity.heartbeat(str(task.pk))
+        time.sleep(AGENT_POLL_SECONDS)
 
 
 @activity.defn(name="run_agent_task")
@@ -276,18 +348,19 @@ def run_agent_task(
 
     Leases the resource (a mutation only; an observation takes no lease), creates the step's task
     once (a retry finds it), then polls until the task is terminal, flagged, or past its deadline.
-    Returns {"outcome": succeeded | failed | needs_attention, "reason"}. A result that is stale or
+    Returns {"outcome": succeeded | failed | needs_attention | canceled, "reason"}; canceled when
+    somebody cancelled the operation before this step was issued. A result that is stale or
     whose outcome is unknown becomes
     needs_attention, never success; only a succeeded, current result stores `Operation.result` (one
     entry per step when the plan has several). A service then shows the state the agent read last,
-    also after a failure.
+    also after a failure. A step that starts a job (`watch`) only begins here: `watch_job` hears its
+    end, and until then the lease stays.
     """
     operation = Operation.objects.get(pk=operation_id)
-    if operation.state not in (S.RUNNING, S.NEEDS_ATTENTION):
+    if operation.state not in (*UNDER_WAY, S.NEEDS_ATTENTION):
         raise _non_retryable(f"operation is {operation.state}, not running")
-    issued = AgentTask.objects.filter(operation=operation, step_id=step_id).exists()
-    if task_type.startswith("core.service.") and not issued:  # a scan may have come in between
-        _plan_that_holds(operation)
+    if _is_called_off(operation, step_id):
+        return {"outcome": "canceled", "reason": ""}
     try:
         task = steps.ensure_task(
             operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
@@ -295,25 +368,48 @@ def run_agent_task(
         )  # fmt: skip
     except LeaseConflict as exc:  # another operation holds it, or it awaits reconciliation: retry
         raise ApplicationError(str(exc)) from exc
-    while True:
-        close_old_connections()
-        verdict = steps.verdict(task)
-        if verdict.settled:
-            break
-        if activity.is_cancelled() or activity.is_worker_shutdown():
-            raise ApplicationError("the worker is stopping; the next attempt resumes this task")
-        activity.heartbeat(str(task.pk))
-        time.sleep(AGENT_POLL_SECONDS)
-    steps.release_if_clean(task, verdict)
+    verdict = _settled(task)
+    watched = steps.watch_of(operation, step_id) is not None
+    if watched:
+        verdict = job_watch.judge_start(task, verdict)
+    elif not steps.has_jobs(operation):  # with one, `finish` gives everything back together
+        steps.release_if_clean(task, verdict)
     with transaction.atomic():
         operation = _lock(operation_id)
-        if verdict.outcome == "succeeded":
-            _record_result(operation, task, verdict.output)
+        if verdict.outcome == "succeeded" and not watched:
+            _record_result(operation, step_id, task, verdict.output)
         elif verdict.outcome == "needs_attention":
             _needs_attention(operation, f"agent task {task.pk}: {verdict.reason}")
         if task.type.startswith("core.service.") and steps.may_have_acted(task):
             record_service_state(task.agent.host_id, task.args, verdict.output or {})
     return {"outcome": verdict.outcome, "reason": verdict.reason}
+
+
+@activity.defn(name="watch_job")
+@_db
+def watch_job(operation_id: str, step_id: str, last: bool) -> dict[str, str]:
+    """Ask once how the job of a step is doing (`fleet.agents.job_watch`), and wait a moment for the
+    answer. Returns {"outcome", "reason"}: running, succeeded, failed, canceled or needs_attention;
+    running also when nobody answered. `last`: the job's longest time is over, so when its end is
+    not known now a person has to look. The end is recorded once, a failed one too."""
+    until = time.monotonic() + ANSWER_SECONDS
+    question = job_watch.ask(operation_id, step_id)
+    while question is not None and time.monotonic() < until and job_watch.is_open(question):
+        if activity.is_cancelled() or activity.is_worker_shutdown():
+            raise ApplicationError("the worker is stopping; the next attempt finds this question")
+        activity.heartbeat(str(question.pk))
+        time.sleep(AGENT_POLL_SECONDS)
+        close_old_connections()
+    with transaction.atomic():
+        operation = _lock(operation_id)
+        end = job_watch.end_of(operation, step_id)
+        if end is not None:
+            _record_result(operation, step_id, end.task, end.verdict.output)
+            return {"outcome": end.verdict.outcome, "reason": end.verdict.reason}
+        if last:
+            _needs_attention(operation, "the end of the job was not heard in its longest time")
+            return {"outcome": "needs_attention", "reason": "no_end"}
+    return {"outcome": "running", "reason": ""}
 
 
 @activity.defn(name="sweep_leases")
@@ -331,6 +427,7 @@ ALL: list[Callable[..., Any]] = [
     begin_execution,
     run_action,
     run_agent_task,
+    watch_job,
     finish,
     sweep_leases,
 ]

@@ -97,6 +97,7 @@ type Job struct {
 	// Backups of earlier runs that nobody was sending when this one started.
 	old, oldNotComplete []string
 	waiting             bool // one of an earlier run is still in the folder that this run may not remove to make room
+	removed             int  // that SHISO ordered away
 }
 
 var (
@@ -170,7 +171,11 @@ func (j *Job) Run(ctx context.Context) error {
 		}
 		e := typed(err)
 		record(e, j.Folder, j.InvocationID, time.Now())
-		j.out.final(Line{Event: "failed", Error: e.Code, PostgresMajor: e.Major})
+		l := Line{Event: "failed", Error: e.Code, PostgresMajor: e.Major, Removed: j.removed}
+		if e.Code == "unsent_backup_waiting" {
+			l.Backup = j.unsent()
+		}
+		j.out.final(l)
 		return e
 	}
 	if end.Event != "done" {
@@ -277,6 +282,9 @@ func (j *Job) reach(point string, attempt int) {
 
 var finishedName = regexp.MustCompile(`^\d{8}T\d{6}Z-[a-z2-7]{8}(\.not-complete)?$`)
 
+// IsFinished: the name of a finished backup's folder, and nothing that could be a path.
+func IsFinished(name string) bool { return finishedName.MatchString(name) }
+
 // clear removes what killed runs had not finished and lists the finished backups of earlier runs. Those
 // wait until this run has reported its own: a complete one goes only for another complete one, and is
 // never given up for room; one that is not complete goes for any, and makes room when the disk needs it.
@@ -286,9 +294,13 @@ func (j *Job) clear() error {
 	if err != nil {
 		return copydb.FolderError(err)
 	}
-	j.old, j.oldNotComplete, j.waiting = nil, nil, false
+	j.old, j.oldNotComplete, j.waiting, j.removed = nil, nil, false, 0
 	for _, e := range list {
 		path := filepath.Join(j.Folder, e.Name())
+		if finishedName.MatchString(e.Name()) && j.ordered(e.Name()) && j.remove([]string{path}) == 1 {
+			j.removed++
+			continue
+		}
 		switch {
 		case strings.HasPrefix(e.Name(), partialPrefix):
 			if err := os.RemoveAll(path); err != nil {
@@ -306,6 +318,23 @@ func (j *Job) clear() error {
 	return nil
 }
 
+// ordered: SHISO wants this backup gone, which it was never told about and so cannot send. The agent says
+// so with an empty file remove-<name>. Only names that are in the backup folder are looked for.
+func (j *Job) ordered(name string) bool {
+	_, err := os.Lstat(filepath.Join(j.Request, "remove-"+name))
+	return err == nil
+}
+
+// unsent is a complete backup of an earlier run that nobody is sending, "" when there is none.
+func (j *Job) unsent() string {
+	for _, path := range j.old {
+		if !beingSent(path) {
+			return filepath.Base(path)
+		}
+	}
+	return ""
+}
+
 func beingSent(backup string) bool {
 	_, err := os.Lstat(filepath.Join(backup, SendingMark))
 	return !errors.Is(err, fs.ErrNotExist) // when in doubt it is
@@ -313,15 +342,17 @@ func beingSent(backup string) bool {
 
 // remove looks for the mark again: the transfer may have begun during this run. The finished name
 // goes first, so that a kill leaves nothing that looks like a whole backup. What does not go now goes
-// in the next run.
-func (j *Job) remove(backups []string) {
+// in the next run. It returns how many went.
+func (j *Job) remove(backups []string) (gone int) {
 	for _, path := range backups {
-		gone := filepath.Join(j.Folder, partialPrefix+rand.Text())
-		if !beingSent(path) && os.Rename(path, gone) == nil {
+		unfinished := filepath.Join(j.Folder, partialPrefix+rand.Text())
+		if !beingSent(path) && os.Rename(path, unfinished) == nil {
+			gone++
 			j.reach("removing", 0)
-			os.RemoveAll(gone)
+			os.RemoveAll(unfinished)
 		}
 	}
+	return gone
 }
 
 // fence locks the row of Odoo's autovacuum job, as Odoo's scheduler does while the job runs: the
@@ -778,7 +809,7 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 	if err := self.Sync(); err != nil {
 		return Line{}, copydb.FolderError(err)
 	}
-	l := Line{Event: event, Complete: &m.Complete, Attempt: m.Attempts, Files: len(m.Files), Backup: name, ManifestSHA256: manifest}
+	l := Line{Event: event, Complete: &m.Complete, Attempt: m.Attempts, Files: len(m.Files), Backup: name, ManifestSHA256: manifest, Removed: j.removed}
 	l.count(m)
 	for _, f := range m.Files {
 		l.Bytes += f.Size

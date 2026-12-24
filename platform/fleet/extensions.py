@@ -24,9 +24,9 @@ class OperationFleet(Extends):
     @computed(schema={"type": "boolean"}, detail_only=True)
     def can_cancel(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
         """Whether the state allows a cancel; the Cancel button is hidden when it does not."""
-        from fleet.operations.decisions import CANCELABLE
+        from fleet.operations.decisions import CANCELABLE, stops_a_job
 
-        return {operation.pk: operation.state in CANCELABLE for operation in records}
+        return {o.pk: o.state in CANCELABLE or stops_a_job(o) for o in records}
 
 
 class HostThread(MailThread):

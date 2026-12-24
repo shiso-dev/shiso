@@ -24,6 +24,7 @@ class Operation(models.Model):
         WAITING_FOR_APPROVAL = "waiting_for_approval", "Waiting for approval"
         QUEUED = "queued"
         RUNNING = "running"
+        CANCELING = "canceling", "Cancelling"
         VERIFYING = "verifying"
         SUCCEEDED = "succeeded"
         FAILED = "failed"
@@ -35,6 +36,7 @@ class Operation(models.Model):
         "status": {
             "Queued": ("neutral", "clock"),
             "Running": ("info", "running"),
+            "Cancelling": ("info", "running"),
             "Waiting for approval": ("warning", "clock"),
             "Needs attention": ("warning", "warning"),
             "Failed": ("danger", "cross"),

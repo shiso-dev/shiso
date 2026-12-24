@@ -4,7 +4,8 @@ from fleet.agents.models.agent_task import AgentTask
 
 
 class AgentTaskResult(models.Model):
-    """One reported journal state of one task, stored exactly as reported. Append-only (the
+    """One reported journal state of one task, stored exactly as reported (but see
+    `fleet.agents.job_answers` for an answer about a job). Append-only (the
     runtime role cannot UPDATE or DELETE it): a stale fence never discards evidence."""
 
     class Fence(models.TextChoices):

@@ -136,6 +136,7 @@ EXPECTED_STATUS = {
     "queued": "Queued",
     "running": "Running",
     "verifying": "Running",
+    "canceling": "Cancelling",
     "waiting_for_approval": "Waiting for approval",
     "needs_attention": "Needs attention",
     "failed": "Failed",
@@ -185,6 +186,7 @@ def test_grouping_by_status_gives_the_groups_of_the_states_words(world):  # noqa
     assert {g["value"]: g["count"] for g in data["groups"]} == {
         "Queued": 3,
         "Running": 2,
+        "Cancelling": 1,
         "Waiting for approval": 1,
         "Needs attention": 1,
         "Failed": 1,

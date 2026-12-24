@@ -307,6 +307,9 @@
    "channel",
    "ok"
   ],
+  "operation.cancel_requested": [
+   "reason"
+  ],
   "operation.canceled": [
    "reason"
   ],

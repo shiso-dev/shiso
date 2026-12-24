@@ -97,6 +97,7 @@
                 domain="[('state', 'in', ['requested', 'planning', 'queued'])]"/>
         <filter name="running" string="Running"
                 domain="[('state', 'in', ['running', 'verifying'])]"/>
+        <filter name="canceling" string="Cancelling" domain="[('state', 'in', ['canceling'])]"/>
         <filter name="waiting_for_approval" string="Waiting for approval"
                 domain="[('state', 'in', ['waiting_for_approval'])]"/>
         <filter name="rejected" string="Rejected" domain="[('state', 'in', ['rejected'])]"/>

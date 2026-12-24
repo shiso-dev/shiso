@@ -16,7 +16,13 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.audit import services as audit
 from fleet.agents.models import AgentTask
-from fleet.agents.steps import RESULT_GRACE, release_unused, service_results, withdraw
+from fleet.agents.steps import (
+    RESULT_GRACE,
+    release_unused,
+    running_jobs,
+    service_results,
+    withdraw,
+)
 from fleet.operations import approvals, decisions, leases, outbox, services
 from fleet.operations.actions import agent_step
 from fleet.operations.models import Operation, OutboxEvent, ResourceFence, ResourceLease
@@ -87,17 +93,20 @@ def blocked_resources(operation: Operation) -> list[str]:
 @transaction.atomic
 def fail_by_hand(actor: User, operation: Operation, note: Any) -> Operation:
     """needs_attention -> failed. Releases the leases of steps with a settled word, as a normal
-    failure does; a lease whose step is unknown stays, expires and is flagged for `reconcile`."""
+    failure does; a lease whose step is unknown stays, expires and is flagged for `reconcile`. One
+    whose job may still run is flagged now: it would last for hours, and the person who closes the
+    operation is the one who can look."""
     operation = Operation.objects.select_for_update().get(pk=operation.pk)
     if why := check_fail(AuthorityContext.for_user(actor), operation):
         raise _refuse(why, reasons.ADMINISTRATOR_ROLE_REQUIRED)
     note = decisions.written(note, "note")
     for task in AgentTask.objects.filter(
         operation=operation, state__in=DONE, needs_attention=False
-    ):
+    ).exclude(resource__in=running_jobs(operation)):
         leases.release(operation, [task.resource])
     withdraw(operation, offered=True)
     release_unused(operation)
+    leases.give_up(operation, running_jobs(operation))
     operation = services.transition(operation, S.FAILED)
     audit.record(
         actor,

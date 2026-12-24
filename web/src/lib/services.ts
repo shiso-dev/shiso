@@ -66,7 +66,9 @@ export function pollInterval(
   if (!visible) return false;
   if (page === "overview") return POLL_OVERVIEW_MS;
   return page === "operation" &&
-    ["running", "verifying", "waiting_for_approval"].includes(state ?? "")
+    ["running", "verifying", "canceling", "waiting_for_approval"].includes(
+      state ?? "",
+    )
     ? POLL_OPERATION_MS
     : false;
 }

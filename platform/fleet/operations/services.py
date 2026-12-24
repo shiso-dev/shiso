@@ -21,6 +21,7 @@ from base.tenancy.models import Client
 from fleet.operations import outbox
 from fleet.operations.actions import (
     ACTIONS,
+    Action,
     involves_production_targets,
     needs_approval,
     production_class,
@@ -48,7 +49,9 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     S.WAITING_FOR_APPROVAL: frozenset({S.PLANNING, S.QUEUED, S.REJECTED, S.FAILED, S.CANCELED}),
     S.REJECTED: frozenset({S.WAITING_FOR_APPROVAL, S.CANCELED}),
     S.QUEUED: frozenset({S.RUNNING, S.WAITING_FOR_APPROVAL, S.FAILED, S.CANCELED}),
-    S.RUNNING: frozenset({S.VERIFYING, S.FAILED, S.NEEDS_ATTENTION}),
+    S.RUNNING: frozenset({S.VERIFYING, S.CANCELING, S.FAILED, S.NEEDS_ATTENTION}),
+    # the end of the job decides: it may be done before it reads the request
+    S.CANCELING: frozenset({S.VERIFYING, S.CANCELED, S.FAILED, S.NEEDS_ATTENTION}),
     S.VERIFYING: frozenset({S.SUCCEEDED, S.FAILED, S.NEEDS_ATTENTION}),
     S.NEEDS_ATTENTION: frozenset(
         {S.RUNNING, S.VERIFYING, S.WAITING_FOR_APPROVAL, S.QUEUED, S.FAILED, S.CANCELED}
@@ -227,7 +230,7 @@ def create_operation(
             "action_type": action_type,
             "action_version": action_version,
             "target_count": len(canonical),
-            **({} if waiting else {"approval": "approval not required: non-production"}),
+            **({} if waiting else {"approval": _no_approval(action)}),
             **_controlled(action_type, rows, content["effects"]),
         },
     )
@@ -237,7 +240,8 @@ def create_operation(
     else:  # read-only (0041) or non-production service control (0170): nothing to wait for
         operation = transition(operation, S.QUEUED, principal)
     outbox.enqueue_start(operation)  # same transaction: no operation without its start event
-    if not waiting and action.requires_approval:  # no approval will come: tell it to go ahead
+    # no approval will come: tell the workflow that waits for one to go ahead
+    if not waiting and (action.requires_approval or action.runs_plan):
         outbox.enqueue_approval_signal(operation, None)
     return operation, True
 
@@ -249,6 +253,13 @@ PRODUCTION_LEVELS = frozenset({"all", "assigned"})
 NON_PRODUCTION_LEVELS = frozenset({"all", "assigned", "assigned_nonprod"})
 
 
+def holds_capability(
+    person: User, capability: str, action_type: str, targets: list[dict[str, Any]]
+) -> bool:
+    levels = PRODUCTION_LEVELS if production_class(action_type, targets) else NON_PRODUCTION_LEVELS
+    return has_capability(person, capability, targets, levels)
+
+
 def require_capability(
     principal: User, action_type: str, targets: list[dict[str, Any]], arguments: dict[str, Any]
 ) -> None:
@@ -257,14 +268,18 @@ def require_capability(
     action = ACTIONS[action_type]
     if action.capability is None:
         return
-    levels = PRODUCTION_LEVELS if production_class(action_type, targets) else NON_PRODUCTION_LEVELS
-    if has_capability(principal, action.capability, targets, levels):
+    if holds_capability(principal, action.capability, action_type, targets):
         return
     if not involves_production_targets(targets) and has_capability(
         principal, action.capability, targets, NON_PRODUCTION_LEVELS
     ):  # what is missing is not a permission: the plan says what is wrong with the service
         action.plan(targets, arguments, principal)
-    raise PermissionDenied("You do not have permission to control services on these targets.")
+    raise PermissionDenied(action.refusal)
+
+
+def _no_approval(action: Action) -> str:
+    never = action.runs_plan and not action.requires_approval
+    return "approval not required" + ("" if never else ": non-production")
 
 
 def service_names(effects: list[dict[str, Any]], words: dict[str, str] | None = None) -> str:

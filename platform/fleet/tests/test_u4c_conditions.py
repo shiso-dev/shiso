@@ -222,13 +222,14 @@ def test_field_search_is_allowlisted_and_saved(world):
         )  # no visible field: nothing to search
 
 
-def test_operation_presets_cover_all_eight_display_words(world):
+def test_operation_presets_cover_all_display_words(world):
     metadata = (
         api_as(make_admin("eight-status-admin")).get("/api/v1/views/operations.Operation").json()
     )
     assert {item["label"] for item in metadata["filters"]["children"]} == {
         "Queued",
         "Running",
+        "Cancelling",
         "Waiting for approval",
         "Rejected",
         "Needs attention",

@@ -51,6 +51,15 @@ func TestBackupTasks(t *testing.T) {
 			}
 		}
 	}
+	for name, ok := range map[any]bool{"20261223T101634Z-cgkwdxpx": true, "20261223T101634Z-cgkwdxpx.not-complete": true, "": false, "..": false, "/etc": false,
+		"../20261223T101634Z-cgkwdxpx": false, "20261223T101634Z-cgkwdxpx/..": false, "20261223T101634Z-cgkwdxpx\n": false, ".partial-x": false, 7: false} {
+		if err := r["core.backup.start"].ValidateArgs(map[string]any{"unit": unit, "remove": name}); (err == nil) != ok {
+			t.Errorf("remove %q: %v", name, err)
+		}
+		if r["core.backup.cancel"].ValidateArgs(map[string]any{"unit": unit, "invocation_id": run, "remove": name}) == nil {
+			t.Errorf("cancel took remove %q", name)
+		}
+	}
 	// SHISO holds the lease of the Odoo service, so that nobody restarts it meanwhile.
 	for _, resource := range []string{"", "host:1", "service:1", "service:x.odoo.service"} {
 		if _, err := r["core.backup.start"].Run(t.Context(), RunContext{Args: good["core.backup.start"][0], Resource: resource}); err == nil || !strings.Contains(err.Error(), "resource") {

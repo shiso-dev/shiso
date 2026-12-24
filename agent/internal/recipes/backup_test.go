@@ -3,6 +3,7 @@ package recipes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -34,6 +35,7 @@ type unitHost struct {
 	late                 int    // so many reads do not show the last entry yet
 	ends                 string // the result it ends with after the next look at it
 	onStart              func(*unitHost)
+	answer               error // of the start
 	verbs                []string
 }
 
@@ -49,7 +51,7 @@ func (h *unitHost) ServiceAction(_ context.Context, verb, unit string) error {
 	if h.onStart != nil {
 		h.onStart(h)
 	}
-	return nil
+	return h.answer
 }
 
 func (h *unitHost) SystemdShow(context.Context, string, ...string) (string, error) {
@@ -95,7 +97,11 @@ func newUnit() *unitHost {
 }
 
 func start(h *unitHost) (map[string]any, error) {
-	return StartBackup(context.Background(), h, job, "odoo.service", 200*time.Millisecond, time.Millisecond)
+	return startWith(h, "", "")
+}
+
+func startWith(h *unitHost, folder, remove string) (map[string]any, error) {
+	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, 200*time.Millisecond, time.Millisecond)
 }
 
 func status(h *unitHost, run, cursor string) map[string]any {
@@ -174,6 +180,122 @@ func TestAStartThatDoesNotWork(t *testing.T) {
 	}
 }
 
+// Whoever hears that a start failed may give the service back, so it says when the job can be running.
+func TestAStartThatFailedSaysWhenTheJobMayRun(t *testing.T) {
+	for name, c := range map[string]struct {
+		state  string
+		answer error
+		want   any
+	}{
+		"runs without a word":       {state: "active", want: true},
+		"the answer got lost":       {state: "activating", answer: errors.New("connection lost"), want: true},
+		"ended without a word":      {state: "failed"},
+		"refused and never running": {state: "inactive", answer: errors.New("refused")},
+	} {
+		h := newUnit()
+		h.onStart = func(h *unitHost) { h.state = c.state }
+		h.answer = c.answer
+		if out, err := start(h); err == nil || out["may_run"] != c.want {
+			t.Errorf("%s: %v %v", name, out, err)
+		}
+	}
+}
+
+const unknownBackup = "20261223T101634Z-cgkwdxpx"
+
+func orders(t *testing.T, dir string) (names []string) {
+	list, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range list {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// A run by hand would find the order of a start that failed, days later, and delete a backup that SHISO
+// may know by then. It stays only when the run that it was for can be on.
+func TestAStartThatFailedTakesItsOrderBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		onStart func(*unitHost)
+		answer  error
+		want    int
+	}{
+		"refused by the server": {func(*unitHost) {}, errors.New("refused"), 0},
+		"ended without a word":  {func(h *unitHost) { h.state = "failed" }, nil, 0},
+		"refused by the job":    {func(h *unitHost) { h.say(job, runA, `{"v":1,"event":"failed","error":"template_outdated"}`) }, nil, 0},
+		"runs without a word":   {func(h *unitHost) { h.state = "active" }, nil, 1},
+	} {
+		dir, h := t.TempDir(), newUnit()
+		h.onStart, h.answer = c.onStart, c.answer
+		if out, err := startWith(h, dir, unknownBackup); err == nil || len(orders(t, dir)) != c.want {
+			t.Errorf("%s: %v %v, left: %v", name, out, err, orders(t, dir))
+		}
+	}
+}
+
+// An order to remove a backup is for the next run only.
+func TestAStartLeavesOneOrderToRemove(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "remove-20250101T000000Z-aaaaaaaa"), nil, 0o600)
+	h := newUnit()
+	h.onStart = func(h *unitHost) {
+		if got := orders(t, dir); !slices.Equal(got, []string{"remove-" + unknownBackup}) {
+			t.Errorf("the job finds %v", got)
+		}
+		h.say(job, runA, started(runA), doneAs)
+	}
+	if _, err := startWith(h, dir, unknownBackup); err != nil {
+		t.Fatal(err)
+	}
+	h.onStart = func(h *unitHost) { h.say(job, runB, started(runB), doneAs) }
+	if _, err := startWith(h, dir, ""); err != nil || len(orders(t, dir)) != 0 {
+		t.Errorf("%v, left: %v", err, orders(t, dir))
+	}
+	h.state = "active" // a run that is on is somebody else's
+	if out, err := startWith(h, dir, unknownBackup); err != nil || out["result"] != "already_running" || len(orders(t, dir)) != 0 {
+		t.Errorf("%v %v, left: %v", out, err, orders(t, dir))
+	}
+	h.state, h.owner = "inactive", "odoo-other.service"
+	if _, err := startWith(h, dir, unknownBackup); err == nil || len(orders(t, dir)) != 0 {
+		t.Errorf("the job of another service: %v, left: %v", err, orders(t, dir))
+	}
+	h.owner = "odoo.service"
+	for _, bad := range []string{"../x", "/etc", unknownBackup + "/..", ".partial-x", "being-sent"} {
+		if _, err := startWith(h, dir, bad); err == nil || len(orders(t, dir)) != 0 {
+			t.Errorf("%q: %v, left: %v", bad, err, orders(t, dir))
+		}
+	}
+}
+
+// Somebody started the job by hand after ours: the answer about ours names that run too.
+func TestAnotherRunAfterOursIsNamed(t *testing.T) {
+	h := newUnit()
+	h.say(job, runA, started(runA), doneAs)
+	h.say(job, runB, started(runB), `{"v":1,"event":"progress","phase":"copy"}`)
+	h.state = "active"
+	s := status(h, runA, "1")
+	if s["state"] != "done" || s["other_run"] != runB || s["other_cursor"] != "3" || s["cursor"] != "2" {
+		t.Errorf("%v", s)
+	}
+	if s = status(h, runB, "3"); s["state"] != "running" || s["other_run"] != nil {
+		t.Errorf("%v", s)
+	}
+	h.page = 1
+	if s = status(h, runA, "1"); s["state"] != "done" || s["other_run"] != runB {
+		t.Errorf("one entry at a time: %v", s)
+	}
+}
+
+func TestABackupThatWaitsIsNamed(t *testing.T) {
+	h := newUnit()
+	h.say(job, runA, started(runA), `{"v":1,"event":"failed","error":"unsent_backup_waiting","backup":"`+unknownBackup+`","removed":1}`)
+	if s := status(h, runA, "1"); s["backup"] != unknownBackup || s["error"] != "unsent_backup_waiting" || s["removed"] != int64(1) {
+		t.Errorf("%v", s)
+	}
+}
+
 // Only the job's own last line, of this run, is a result.
 func TestWhatIsNotAResult(t *testing.T) {
 	notComplete := strings.NewReplacer(`"done"`, `"not_complete"`, "true", "false", `"files":3`, `"files":3,"missing":1`, "cgkwdxpx", "cgkwdxpx.not-complete").Replace(doneAs)
@@ -206,6 +328,8 @@ func TestWhatIsNotAResult(t *testing.T) {
 		"another failure":         {lines: []string{`{"v":1,"event":"failed","error":"dump_failed"}`}, state: "failed", result: "exit-code", want: "failed", error: "dump_failed"},
 		"still running":           {state: "active", want: "running"},
 		"a later run is on":       {lines: []string{started(runB)}, run: runB, state: "active", want: "failed", error: "ended_without_result"},
+		"text as a backup":        {lines: []string{`{"v":1,"event":"failed","error":"storage_full","backup":"password=x"}`}, want: "failed", error: "ended_without_result"},
+		"text while it runs":      {lines: []string{`{"v":1,"event":"progress","manifest_sha256":"password=x"}`}, state: "active", want: "running"},
 	} {
 		h := newUnit()
 		h.say(job, runA, started(runA))

@@ -25,6 +25,7 @@ from base.accounts.scoping import authority_of
 from base.audit.redaction import scrub_document, scrub_error_text, scrub_secrets
 from base.view_engine.looks import look
 from fleet import permission_keys
+from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions
@@ -328,6 +329,7 @@ class OperationDetailSerializer(OperationSerializer):
                 "needs_attention": serializers.BooleanField(required=False),
                 "attention_reason": serializers.CharField(required=False, allow_blank=True),
                 "message": serializers.CharField(required=False),
+                "progress": serializers.DictField(required=False),
             },
             many=True,
         )
@@ -341,6 +343,7 @@ class OperationDetailSerializer(OperationSerializer):
         ).order_by("-received_at")
         tasks = list(
             AgentTask.objects.filter(operation=obj)
+            .exclude(step_id__regex=job_watch.QUESTIONS)  # how a job is watched is no step
             .annotate(
                 finished_at=Subquery(last.values("received_at")[:1]),
                 message=Subquery(last.filter(state="failed").values("output__message")[:1]),
@@ -348,6 +351,7 @@ class OperationDetailSerializer(OperationSerializer):
             # whole seconds: quick steps share one, and then their number decides (2 before 10)
             .order_by("issued_at", Length("step_id"), "step_id")
         )
+        progress = job_watch.progress(obj)
         withdrawn = AgentTask.State.PENDING if obj.state == Operation.State.FAILED else None
         return [
             {
@@ -359,6 +363,7 @@ class OperationDetailSerializer(OperationSerializer):
                 else task.state,
                 "issued_at": task.issued_at,
                 "finished_at": task.finished_at,
+                **({"progress": progress[task.step_id]} if task.step_id in progress else {}),
                 **(
                     {
                         "needs_attention": task.needs_attention,
@@ -421,6 +426,7 @@ STATUS_WORDS = {
     "queued": "Queued",
     "running": "Running",
     "verifying": "Running",
+    "canceling": "Cancelling",
     "waiting_for_approval": "Waiting for approval",
     "needs_attention": "Needs attention",
     "failed": "Failed",

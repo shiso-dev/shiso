@@ -75,6 +75,7 @@ OVERRIDE_SERVICE_ACCOUNT = "A service account takes its permissions from its rol
 OVERRIDE_ARCHIVED = "A former client user cannot be given permissions."
 REJECT_STATE = "Only an operation waiting for approval can be rejected."
 CANCEL_PRINCIPAL = "Only the person who asked for this operation can cancel it."
+CANCEL_RIGHT = "Your role does not allow stopping this operation."
 CANCEL_STATE = "This operation can only be cancelled before its work starts."
 REVISE_STATE = "The plan of this operation can no longer be changed."
 PLAN_UNCHANGED = "Change the plan before sending it again."

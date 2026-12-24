@@ -3125,6 +3125,7 @@ export interface components {
          *     * `waiting_for_approval` - Waiting for approval
          *     * `queued` - Queued
          *     * `running` - Running
+         *     * `canceling` - Cancelling
          *     * `verifying` - Verifying
          *     * `succeeded` - Succeeded
          *     * `failed` - Failed
@@ -3133,10 +3134,11 @@ export interface components {
          *     * `needs_attention` - Needs attention
          * @enum {string}
          */
-        OperationStateEnum: "requested" | "planning" | "waiting_for_approval" | "queued" | "running" | "verifying" | "succeeded" | "failed" | "canceled" | "rejected" | "needs_attention";
+        OperationStateEnum: "requested" | "planning" | "waiting_for_approval" | "queued" | "running" | "canceling" | "verifying" | "succeeded" | "failed" | "canceled" | "rejected" | "needs_attention";
         /**
          * @description * `Queued` - Queued
          *     * `Running` - Running
+         *     * `Cancelling` - Cancelling
          *     * `Waiting for approval` - Waiting for approval
          *     * `Needs attention` - Needs attention
          *     * `Failed` - Failed
@@ -3145,7 +3147,7 @@ export interface components {
          *     * `Succeeded` - Succeeded
          * @enum {string}
          */
-        OperationStatusEnum: "Queued" | "Running" | "Waiting for approval" | "Needs attention" | "Failed" | "Cancelled" | "Rejected" | "Succeeded";
+        OperationStatusEnum: "Queued" | "Running" | "Cancelling" | "Waiting for approval" | "Needs attention" | "Failed" | "Cancelled" | "Rejected" | "Succeeded";
         OperationStatusLook: {
             label: string;
             tone: string;
@@ -3164,6 +3166,9 @@ export interface components {
             needs_attention?: boolean;
             attention_reason?: string;
             message?: string;
+            progress?: {
+                [key: string]: unknown;
+            };
         };
         OperationTargetRead: {
             type: string;

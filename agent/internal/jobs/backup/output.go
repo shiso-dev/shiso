@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/canonicaljson"
 	"github.com/shiso-dev/shiso/agent/internal/copydb"
 )
 
@@ -29,9 +30,10 @@ type Line struct {
 	Damaged        int    `json:"damaged,omitempty"`
 	LeftOut        int    `json:"left_out,omitempty"` // whole tables that are not in the dump
 	Complete       *bool  `json:"complete,omitempty"` // in done (true) and not_complete (false) only
-	Backup         string `json:"backup,omitempty"`   // the finished folder's name
+	Backup         string `json:"backup,omitempty"`   // the finished folder's name; with unsent_backup_waiting, one that waits
 	ManifestSHA256 string `json:"manifest_sha256,omitempty"`
 	Error          string `json:"error,omitempty"`
+	Removed        int    `json:"removed,omitempty"`        // backups that SHISO ordered away
 	PostgresMajor  int    `json:"postgres_major,omitempty"` // with pg_dump_version_missing
 }
 
@@ -101,6 +103,7 @@ var (
 
 // ParseLine reads one line of the job's output for the agent. Anything but a line this job would write
 // is refused: the reader cannot know what else it is, and must neither show it nor take it for a result.
+// The job runs as the client's own user, so a text or a number where this job writes none is refused too.
 func ParseLine(text string) (Line, bool) {
 	var l Line
 	d := json.NewDecoder(strings.NewReader(text))
@@ -108,16 +111,26 @@ func ParseLine(text string) (Line, bool) {
 	if len(text) > maxLine || d.Decode(&l) != nil || l.V != 1 || !word.MatchString(l.Phase) || !word.MatchString(l.Error) {
 		return Line{}, false
 	}
+	for _, n := range []int64{int64(l.Attempt), int64(l.Files), int64(l.FilesTotal), l.Bytes, l.BytesTotal, int64(l.Missing), int64(l.Damaged), int64(l.LeftOut),
+		int64(l.PostgresMajor), int64(l.Removed)} {
+		if n < 0 || n > canonicaljson.MaxInt { // the agent cannot send a larger one
+			return Line{}, false
+		}
+	}
+	bare := l.Backup == "" && l.ManifestSHA256 == "" && l.Complete == nil
 	switch l.Event {
 	case "started":
-		return l, invocationID.MatchString(l.InvocationID)
+		return l, bare && invocationID.MatchString(l.InvocationID)
 	case "progress":
-		return l, true
+		return l, bare && l.InvocationID == ""
 	case "failed":
-		return l, l.Error != ""
+		if l.Error == "unsent_backup_waiting" && IsFinished(l.Backup) && !strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) {
+			bare = l.ManifestSHA256 == "" && l.Complete == nil
+		}
+		return l, bare && l.InvocationID == "" && l.Error != ""
 	case "done", "not_complete":
 		done := l.Event == "done"
-		return l, l.Complete != nil && *l.Complete == done && (l.Missing+l.Damaged+l.LeftOut == 0) == done && checksum.MatchString(l.ManifestSHA256) &&
+		return l, l.InvocationID == "" && l.Complete != nil && *l.Complete == done && (l.Missing+l.Damaged+l.LeftOut == 0) == done && checksum.MatchString(l.ManifestSHA256) &&
 			finishedName.MatchString(l.Backup) && strings.HasSuffix(l.Backup, copydb.NotCompleteSuffix) != done
 	}
 	return Line{}, false

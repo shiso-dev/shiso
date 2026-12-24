@@ -1,8 +1,8 @@
 """Several services in one operation, through the real dispatcher, Temporal and worker. The
 hosts' agent is played by the test: it answers the tasks in the database, as the API does.
 
-`SHISO_RECORD_HISTORIES=1 pytest -k runs_the_steps_in_order` records the replay fixture
-`service_steps.json`."""
+`SHISO_RECORD_HISTORIES=1 pytest -k "runs_the_steps_in_order or one_service"` records the replay
+fixtures `service_steps.json` and `service_single.json`."""
 
 import uuid
 from typing import Any
@@ -27,8 +27,13 @@ pytestmark = pytest.mark.integration
 admin_and_client, workflow_ids, make_worker = admin_and_client, workflow_ids, make_worker
 
 
-def stop_three(who: Any, workflow_ids: list[str]) -> tuple[Operation, str]:
-    """A stop of a staging environment with three services, handed to Temporal."""
+THREE = ("a.service", "b.service", "c.service")
+
+
+def stop_all(
+    who: Any, workflow_ids: list[str], units: tuple[str, ...] = THREE
+) -> tuple[Operation, str]:
+    """A stop of a staging environment with these services, handed to Temporal."""
     admin, client = who
     RoleCapability.objects.get_or_create(
         role=Role.objects.get(key="administrator"), capability=permission_keys.RESTART_SERVICE,
@@ -38,7 +43,7 @@ def stop_three(who: Any, workflow_ids: list[str]) -> tuple[Operation, str]:
     env = Environment.objects.create(project=project, client=client, name="stg", kind="staging")
     server = host()
     make_agent(host=server)
-    for unit in ("a.service", "b.service", "c.service"):
+    for unit in units:
         make_runtime(server, unit, [env])
     target = [{"type": "environment", "id": env.pk}]
     operation = verb_op(admin, "stop", target, key=uuid.uuid4().hex)
@@ -55,7 +60,7 @@ def answer(operation: Operation, step: int, state: str = "succeeded", error: Any
 
 @committed
 def test_the_workflow_runs_the_steps_in_order(admin_and_client, workflow_ids, make_worker):
-    operation, workflow_id = stop_three(admin_and_client, workflow_ids)
+    operation, workflow_id = stop_all(admin_and_client, workflow_ids)
     make_worker()
     for step in (1, 2, 3):
         answer(operation, step)
@@ -74,6 +79,17 @@ def test_the_workflow_runs_the_steps_in_order(admin_and_client, workflow_ids, ma
 
 
 @committed
+def test_an_environment_with_one_service_has_one_step(admin_and_client, workflow_ids, make_worker):
+    operation, workflow_id = stop_all(admin_and_client, workflow_ids, ("a.service",))
+    make_worker()
+    answer(operation, 1)
+    assert outcome(workflow_id) == "succeeded"
+    operation.refresh_from_db()
+    assert operation.result and operation.result["type"] == "core.service.stop"
+    record_history(workflow_id, "service_single")
+
+
+@committed
 @pytest.mark.parametrize(
     "state, error, end", [("failed", "execution_error", "failed"),
                           ("rejected", "stale_fence", "needs_attention")]
@@ -81,7 +97,7 @@ def test_the_workflow_runs_the_steps_in_order(admin_and_client, workflow_ids, ma
 def test_a_step_that_does_not_succeed_ends_the_operation(
     admin_and_client, workflow_ids, make_worker, state, error, end
 ):
-    operation, workflow_id = stop_three(admin_and_client, workflow_ids)
+    operation, workflow_id = stop_all(admin_and_client, workflow_ids)
     make_worker()
     answer(operation, 1)
     answer(operation, 2, state, error)
@@ -97,7 +113,7 @@ def test_a_step_that_does_not_succeed_ends_the_operation(
 def test_a_worker_killed_between_two_steps_completes_the_same_operation(
     admin_and_client, workflow_ids, make_worker
 ):
-    operation, workflow_id = stop_three(admin_and_client, workflow_ids)
+    operation, workflow_id = stop_all(admin_and_client, workflow_ids)
     first = make_worker()
     answer(operation, 1)
     first.stop()
@@ -113,7 +129,7 @@ def test_a_worker_killed_between_two_steps_completes_the_same_operation(
 def test_an_approval_that_is_needed_only_by_the_start_lets_the_same_operation_run(
     admin_and_client, workflow_ids, make_worker, monkeypatch
 ):
-    operation, workflow_id = stop_three(admin_and_client, workflow_ids)
+    operation, workflow_id = stop_all(admin_and_client, workflow_ids)
     Environment.objects.filter(client=admin_and_client[1]).update(kind="production")
     make_worker()
     waiting = Operation.objects.filter(pk=operation.pk, state="waiting_for_approval")

@@ -63,6 +63,22 @@
        "state",
        "in",
        [
+        "canceling"
+       ]
+      ]
+     ],
+     "key": "canceling",
+     "label": "Cancelling",
+     "permission": "",
+     "visible": null
+    },
+    {
+     "_type": "Filter",
+     "domain": [
+      [
+       "state",
+       "in",
+       [
         "waiting_for_approval"
        ]
       ]
@@ -693,6 +709,7 @@
      "label_field": "",
      "labels": {
       "canceled": "Cancelled",
+      "canceling": "Cancelling",
       "failed": "Failed",
       "needs_attention": "Needs attention",
       "planning": "Queued",
@@ -713,6 +730,7 @@
      "label_field": "",
      "labels": {
       "canceled": "Cancelled",
+      "canceling": "Cancelling",
       "failed": "Failed",
       "needs_attention": "Needs attention",
       "planning": "Planning",

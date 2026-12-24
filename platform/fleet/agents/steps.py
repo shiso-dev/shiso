@@ -37,6 +37,42 @@ def task_ttl() -> timedelta:
     return timedelta(seconds=int(settings_value("fleet.task_ttl_seconds")))
 
 
+def planned(operation: Operation) -> list[dict[str, Any]]:
+    """The agent's steps in the operation's plan."""
+    revision = operation.plan_revisions.order_by("-number").first()
+    effects = revision.content.get("effects", []) if revision else []
+    return [e for e in effects if e["effect"] == "agent_task"]
+
+
+def watch_of(operation: Operation, step_id: str) -> dict[str, Any] | None:
+    """How the job that this step starts is watched (`job_watch`); None for a step that is over when
+    its task is. {"task_type": what asks for its state, "longest_seconds": when SHISO stops waiting,
+    "gap_seconds": the largest pause between two questions}. shortcut: each question is a few
+    entries in the workflow's history, so keep longest / gap under about 4,000."""
+    return next((e.get("watch") for e in planned(operation) if e["step_id"] == step_id), None)
+
+
+def has_jobs(operation: Operation) -> bool:
+    return any("watch" in effect for effect in planned(operation))
+
+
+def ended(operation: Operation) -> set[str]:
+    """The ids of the steps whose end is recorded."""
+    result = operation.result or {}
+    ids = [e["step_id"] for e in planned(operation)]
+    return set(result.get("steps", {})) if len(ids) > 1 else set(ids if result else [])
+
+
+def running_jobs(operation: Operation) -> set[str]:
+    """The resources beside which a job of this operation may still run: its start reached the agent
+    and did not fail, and SHISO never heard the end. Nobody may take them for free."""
+    open_steps = {e["step_id"] for e in planned(operation) if "watch" in e} - ended(operation)
+    starts = AgentTask.objects.filter(
+        operation=operation, step_id__in=open_steps, last_offered_at__isnull=False
+    ).exclude(state__in=(AgentTask.State.FAILED, AgentTask.State.REJECTED), needs_attention=False)
+    return set(starts.values_list("resource", flat=True))
+
+
 def ensure_task(
     operation: Operation,
     *,
@@ -82,7 +118,10 @@ def ensure_task(
             generation = 0
             if task_type not in OBSERVATION_TYPES:
                 # one that holds the leases of all its steps already gets the same generation back
-                generation = leases.acquire(operation, [resource], lease_ttl(1))[resource]
+                # and keeps them for the whole of this step, however late it starts
+                own = [e for e in planned(operation) if e["step_id"] == step_id]
+                ttl_of_step = lease_ttl(1) + watching_ttl(own)
+                generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
                 args=args, resource=resource, fencing_generation=generation,
@@ -165,6 +204,12 @@ def lease_ttl(steps: int) -> timedelta:
     return steps * (task_ttl() + LEASE_GRACE)
 
 
+def watching_ttl(effects: list[dict[str, Any]]) -> timedelta:
+    """What the jobs of these steps add to that: the longest time of each, and its last question."""
+    longest = [timedelta(seconds=e["watch"]["longest_seconds"]) for e in effects if "watch" in e]
+    return sum(longest, lease_ttl(len(longest)))
+
+
 def release_unused(operation: Operation) -> None:
     """Release what the operation leased for steps that never got a task: nothing happened to those
     resources, so nobody has to reconcile them. Call it where the operation ends."""
@@ -178,16 +223,19 @@ def release_unused(operation: Operation) -> None:
 
 def withdraw(operation: Operation, *, offered: bool = False) -> None:
     """The agent gets no task of this operation any more; call it where the operation ends as
-    failed. One it never fetched did nothing, so its lease goes too. `offered` withdraws the ones it
-    fetched without a word as well, which would be offered again; those leases stay."""
+    failed. One it never fetched did nothing, so its lease goes too, unless a job may run there
+    (then it was a question about that job, or the request to stop it). `offered` withdraws the ones
+    it fetched without a word as well, which would be offered again; those leases stay."""
     now = timezone.now()
+    kept = running_jobs(operation)
     waiting = AgentTask.objects.filter(
         operation=operation, state=AgentTask.State.PENDING, expires_at__gt=now
     )
     # the row lock orders this and `offer_next`: a task is withdrawn or offered, never both
     for task in waiting.filter(last_offered_at__isnull=True).select_for_update():
         AgentTask.objects.filter(pk=task.pk).update(expires_at=now)
-        leases.release(operation, [task.resource])
+        if task.resource not in kept:
+            leases.release(operation, [task.resource])
     if offered:
         waiting.update(expires_at=now)
 

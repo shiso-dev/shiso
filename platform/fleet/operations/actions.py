@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 
 from base.accounts import permission_keys
@@ -39,6 +39,20 @@ class Action:
     # M06-7: True means "requires_approval, except when no target is production" (decision 0170).
     # Decided per operation from its targets by `needs_approval`, never by the caller.
     non_production_exempt: bool = False
+    # True: the worker hands the planned steps to the agent, one after the other, if planning again
+    # still gives the same ones. A step may start a job that runs for hours (`watch`, see
+    # fleet.agents.steps.watch_of).
+    runs_plan: bool = False
+    # The agent task that asks such a job to stop, with {"unit", "invocation_id"}. Without one the
+    # operation cannot be cancelled while it runs.
+    cancel_task: str = ""
+    # Looks at each answer about such a job before anything of it is stored: gives back what may be
+    # stored, with "state", "invocation_id" and "cursor", or raises ValidationError. It sees the
+    # answer only and always decides the same, because an agent may send one twice. None: all of it
+    # is stored.
+    check_answer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # What a person without the capability reads.
+    refusal: str = "Your role does not allow this operation on these targets."
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
     def heading(self, names: list[str], *, client: bool = False) -> str:
@@ -147,6 +161,8 @@ def _service_action(verb: str) -> Action:
         non_production_exempt=True,
         capability=permission_keys.RESTART_SERVICE,
         target_types=frozenset({"environment", "host"}),
+        runs_plan=True,
+        refusal="You do not have permission to control services on these targets.",
     )
 
 
@@ -165,6 +181,20 @@ ACTIONS: dict[str, Action] = {
         workflow="HostDiscoveryWorkflow",
     ),
 }
+
+
+def _module(action: Action) -> str:
+    return action.plan.__module__.partition(".")[0]
+
+
+def register(key: str, action: Action) -> None:
+    """Add an action of another module; it calls this in its `ready()`."""
+    if key in ACTIONS:
+        raise ImproperlyConfigured(
+            f"Two modules register the operation {key}: {_module(ACTIONS[key])} and "
+            f"{_module(action)}."
+        )
+    ACTIONS[key] = action
 
 
 # Test-only actions: registered only when the settings set `SHISO_TEST_ACTIONS`.

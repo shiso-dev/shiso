@@ -99,8 +99,14 @@ var limits = map[string]string{"timeout": "time_limit", "oom-kill": "memory_limi
 const polls = 3 // how often a unit that has ended may still have nothing in the journal
 
 // StartBackup starts the job and answers which run it is and where in the journal its output begins.
-// While a run is on, a start changes nothing and answers with that one.
-func StartBackup(ctx context.Context, h JobHost, unit, service string, wait, poll time.Duration) (map[string]any, error) {
+// While a run is on, a start changes nothing and answers with that one. remove is a finished backup that
+// the run shall delete before it looks at the space, "" for none; the order goes into folder, as in
+// CancelBackup, and counts for this run only: a start that failed takes it back. When a start fails and the job can be running all the same,
+// the answer has may_run: then nobody may take the service for free.
+func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove string, wait, poll time.Duration) (map[string]any, error) {
+	if remove != "" && !backup.IsFinished(remove) {
+		return nil, fmt.Errorf("remove is not the name of a backup")
+	}
 	p, err := owned(ctx, h, unit, service)
 	if err != nil {
 		return nil, err
@@ -122,8 +128,21 @@ func StartBackup(ctx context.Context, h JobHost, unit, service string, wait, pol
 	if err != nil {
 		return nil, err
 	}
-	if err := h.ServiceAction(ctx, "start", unit); err != nil {
+	if err := request(folder, "remove-", remove); err != nil {
 		return nil, err
+	}
+	// The order must not wait for a later run, which may be one by hand.
+	notStarted := func(err error) (map[string]any, error) {
+		return nil, errors.Join(err, request(folder, "remove-", ""))
+	}
+	failed := func(err error) (map[string]any, error) {
+		if p, unknown := properties(ctx, h, unit); unknown != nil || running(p) {
+			return map[string]any{"may_run": true}, err
+		}
+		return notStarted(err)
+	}
+	if err := h.ServiceAction(ctx, "start", unit); err != nil {
+		return failed(err)
 	}
 	deadline := time.Now().Add(wait)
 	for ended := 0; ; {
@@ -136,31 +155,32 @@ func StartBackup(ctx context.Context, h JobHost, unit, service string, wait, pol
 			}
 			return first.run == ""
 		}); err != nil {
-			return nil, err
+			return failed(err)
 		}
 		if line.Event == "started" {
 			return map[string]any{"result": "started", "invocation_id": first.run, "cursor": first.cursor}, nil
 		}
 		if line.Event == "failed" { // it did not even begin
-			return nil, fmt.Errorf("the job refused to start: %s", line.Error)
+			return notStarted(fmt.Errorf("the job refused to start: %s", line.Error))
 		}
 		if p, err = properties(ctx, h, unit); err == nil && !running(p) {
 			ended++
 		}
 		if ended >= polls && time.Now().After(deadline) || time.Now().After(deadline.Add(wait)) {
-			return nil, fmt.Errorf("the job did not start (%s, exit status %s)", p["Result"], p["ExecMainStatus"])
+			return failed(fmt.Errorf("the job did not start (%s, exit status %s)", p["Result"], p["ExecMainStatus"]))
 		}
 		select {
 		case <-time.After(poll):
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return map[string]any{"may_run": true}, ctx.Err()
 		}
 	}
 }
 
 // BackupStatus says how one run is doing, from its output after the cursor. Only the job's own last line
 // is a result: systemd forgets a unit that ended well, and then reads the same as for one that never ran.
-// Result and the exit status only explain a failure.
+// Result and the exit status only explain a failure. When the unit has run again since, the answer names
+// that run as well, and where its output begins.
 func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll time.Duration) (map[string]any, error) {
 	last := backup.Line{}
 	for ended := 0; ; {
@@ -168,22 +188,31 @@ func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll
 		if err != nil {
 			return nil, err
 		}
-		end, later := false, false
-		if cursor, err = read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
-			if later = o.run != run; later {
+		end, later := false, output{}
+		seen, err := read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
+			if o.run != run {
+				later = o
 				return false
 			}
-			if l, ok := backup.ParseLine(o.text); ok && l.Event != "started" {
+			cursor = o.cursor
+			if l, ok := backup.ParseLine(o.text); !end && ok && l.Event != "started" {
 				last, end = l, l.Event != "progress"
 			}
-			return !end
-		}); err != nil {
+			return true
+		})
+		if err != nil {
 			return nil, err
+		}
+		if !end && later.run == "" { // over the entries that are not the job's
+			cursor = seen
 		}
 		if !running(p) {
 			ended++
 		}
 		out := map[string]any{"invocation_id": run, "cursor": cursor}
+		if later.run != "" {
+			out["other_run"], out["other_cursor"] = later.run, later.cursor
+		}
 		switch {
 		case end:
 			out["state"] = last.Event
@@ -202,9 +231,9 @@ func BackupStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll
 				(limit == "memory_limit" || last.Error == "stopped" || last.Error == "dump_failed") {
 				last.Error = limit
 			}
-		case later || ended >= polls:
+		case later.run != "" || ended >= polls:
 			out["state"], last.Error = "failed", "ended_without_result"
-			if limit := limits[p["Result"]]; limit != "" && !later {
+			if limit := limits[p["Result"]]; limit != "" && later.run == "" {
 				last.Error = limit
 			}
 		case ended == 0:
@@ -230,7 +259,7 @@ func describe(out map[string]any, l backup.Line) {
 		}
 	}
 	for k, v := range map[string]int64{"attempt": int64(l.Attempt), "files": int64(l.Files), "files_total": int64(l.FilesTotal), "bytes": l.Bytes,
-		"bytes_total": l.BytesTotal, "missing": int64(l.Missing), "damaged": int64(l.Damaged), "left_out": int64(l.LeftOut), "postgres_major": int64(l.PostgresMajor)} {
+		"bytes_total": l.BytesTotal, "missing": int64(l.Missing), "damaged": int64(l.Damaged), "left_out": int64(l.LeftOut), "postgres_major": int64(l.PostgresMajor), "removed": int64(l.Removed)} {
 		if v != 0 {
 			out[k] = v
 		}
@@ -246,12 +275,23 @@ func CancelBackup(ctx context.Context, h JobHost, unit, service, run, folder str
 	if _, err := owned(ctx, h, unit, service); err != nil {
 		return nil, err
 	}
-	old, _ := filepath.Glob(filepath.Join(folder, "cancel-*"))
-	for _, f := range old {
-		os.Remove(f)
-	}
-	if err := os.WriteFile(filepath.Join(folder, "cancel-"+run), nil, 0o640); err != nil {
+	if err := request(folder, "cancel-", run); err != nil {
 		return nil, err
 	}
 	return map[string]any{"result": "asked"}, nil
+}
+
+// request leaves the empty file kind+name for the job, instead of every older one of that kind. Without a
+// name it only takes the older ones away.
+func request(folder, kind, name string) error {
+	old, _ := filepath.Glob(filepath.Join(folder, kind+"*"))
+	for _, f := range old {
+		if err := os.Remove(f); err != nil {
+			return err
+		}
+	}
+	if name == "" {
+		return nil
+	}
+	return os.WriteFile(filepath.Join(folder, kind+name), nil, 0o640)
 }

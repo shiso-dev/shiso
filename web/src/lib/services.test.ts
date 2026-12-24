@@ -12,7 +12,12 @@ it("uses the server tree directly without another request", () => {
 });
 it("offers Q6 intervals only for visible pages that need them", () => {
   expect(pollInterval("overview", undefined, true)).toBe(60_000);
-  for (const state of ["running", "verifying", "waiting_for_approval"])
+  for (const state of [
+    "running",
+    "verifying",
+    "canceling",
+    "waiting_for_approval",
+  ])
     expect(pollInterval("operation", state, true)).toBe(10_000);
   expect(pollInterval("operation", "succeeded", true)).toBe(false);
   expect(pollInterval("other", undefined, true)).toBe(false);

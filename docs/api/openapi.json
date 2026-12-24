@@ -15232,6 +15232,7 @@
                     "waiting_for_approval",
                     "queued",
                     "running",
+                    "canceling",
                     "verifying",
                     "succeeded",
                     "failed",
@@ -15240,12 +15241,13 @@
                     "needs_attention"
                 ],
                 "type": "string",
-                "description": "* `requested` - Requested\n* `planning` - Planning\n* `waiting_for_approval` - Waiting for approval\n* `queued` - Queued\n* `running` - Running\n* `verifying` - Verifying\n* `succeeded` - Succeeded\n* `failed` - Failed\n* `canceled` - Cancelled\n* `rejected` - Rejected\n* `needs_attention` - Needs attention"
+                "description": "* `requested` - Requested\n* `planning` - Planning\n* `waiting_for_approval` - Waiting for approval\n* `queued` - Queued\n* `running` - Running\n* `canceling` - Cancelling\n* `verifying` - Verifying\n* `succeeded` - Succeeded\n* `failed` - Failed\n* `canceled` - Cancelled\n* `rejected` - Rejected\n* `needs_attention` - Needs attention"
             },
             "OperationStatusEnum": {
                 "enum": [
                     "Queued",
                     "Running",
+                    "Cancelling",
                     "Waiting for approval",
                     "Needs attention",
                     "Failed",
@@ -15254,7 +15256,7 @@
                     "Succeeded"
                 ],
                 "type": "string",
-                "description": "* `Queued` - Queued\n* `Running` - Running\n* `Waiting for approval` - Waiting for approval\n* `Needs attention` - Needs attention\n* `Failed` - Failed\n* `Cancelled` - Cancelled\n* `Rejected` - Rejected\n* `Succeeded` - Succeeded"
+                "description": "* `Queued` - Queued\n* `Running` - Running\n* `Cancelling` - Cancelling\n* `Waiting for approval` - Waiting for approval\n* `Needs attention` - Needs attention\n* `Failed` - Failed\n* `Cancelled` - Cancelled\n* `Rejected` - Rejected\n* `Succeeded` - Succeeded"
             },
             "OperationStatusLook": {
                 "type": "object",
@@ -15310,6 +15312,10 @@
                     },
                     "message": {
                         "type": "string"
+                    },
+                    "progress": {
+                        "type": "object",
+                        "additionalProperties": {}
                     }
                 },
                 "required": [

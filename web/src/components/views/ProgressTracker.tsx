@@ -87,7 +87,9 @@ export function ProgressTracker({
               )}
             </span>
             <span className={styles.trackerLabel}>
-              {active && interrupted ? status : label}
+              {active && (interrupted || status === "Cancelling")
+                ? status
+                : label}
             </span>
             <span className={styles.sr}>{state}</span>
           </li>

@@ -3,6 +3,9 @@
 Reject belongs to an approver (the approve check, MFA included); cancel to the requester. Both
 need a written reason, invalidate every open approval and are audited. Cancel also tells the
 waiting workflow, through the outbox, to end.
+
+An operation whose job already runs on a server is asked to stop instead: by whoever may start that
+job there, and the end of the job decides what became of it.
 """
 
 from typing import Any
@@ -33,13 +36,27 @@ def written(value: Any, field: str) -> str:
     return text
 
 
+def stops_a_job(operation: Operation) -> bool:
+    """A cancel now is a request to a job that runs."""
+    action = ACTIONS.get(operation.action_type)
+    return operation.state == S.RUNNING and action is not None and bool(action.cancel_task)
+
+
 def check_cancel(actor: User, operation: Operation, in_scope: bool) -> str | None:
+    action = ACTIONS.get(operation.action_type)
+    if action is not None and action.capability and stops_a_job(operation):
+        may = in_scope and services.holds_capability(
+            actor, action.capability, operation.action_type, operation.targets
+        )
+        return None if may else reasons.CANCEL_RIGHT
     if not approvals.is_requester(actor, operation, in_scope):
         return reasons.CANCEL_PRINCIPAL
-    action = ACTIONS.get(operation.action_type)
+    if stops_a_job(operation):
+        return None
     if (
         action is None
-        or not action.requires_approval  # not needs_approval: a revision or a relabel can leave
+        # not needs_approval: a revision or a relabel can leave
+        or not (action.requires_approval or action.cancel_task)
         or operation.state not in CANCELABLE  # a non-production operation waiting (review F3)
     ):
         return reasons.CANCEL_STATE
@@ -71,23 +88,26 @@ def reject(actor: User, operation: Operation, reason: Any) -> Operation:
 @audit.audit_denial("operation.cancel_denied", "operations.operation")
 @transaction.atomic
 def cancel(actor: User, operation: Operation, reason: Any) -> Operation:
-    """The requester ends the plan; the workflow is told in the same transaction."""
+    """The requester ends the plan, or somebody who may asks its job to stop; the workflow is told
+    in the same transaction."""
     operation = Operation.objects.select_for_update().get(pk=operation.pk)
     in_scope = (
         services.visible_operations(AuthorityContext.for_user(actor))
         .filter(pk=operation.pk)
         .exists()
     )
-    if not approvals.is_requester(actor, operation, in_scope):
-        raise PermissionDenied(reasons.CANCEL_PRINCIPAL)
     if why := check_cancel(actor, operation, in_scope):
+        if why in (reasons.CANCEL_PRINCIPAL, reasons.CANCEL_RIGHT):
+            raise PermissionDenied(why)
         raise approvals.OperationConflict(why)
     reason = written(reason, "reason")
-    approvals.invalidate_open(actor, operation, "canceled")
-    operation = services.transition(operation, S.CANCELED, actor)
+    running = stops_a_job(operation)
+    if not running:
+        approvals.invalidate_open(actor, operation, "canceled")
+    operation = services.transition(operation, S.CANCELING if running else S.CANCELED, actor)
     audit.record(
         actor,
-        "operation.canceled",
+        "operation.cancel_requested" if running else "operation.canceled",
         operation,
         client=services.audit_client(operation),
         detail={"reason": reason},

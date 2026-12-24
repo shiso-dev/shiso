@@ -304,6 +304,24 @@ Most jobs need nothing else. A module that needs a workflow of its own adds two 
 
 The main and the background worker read `jobs.py` at their start; the web process never does. Example: `platform/base/jobs.py`. A `ScheduledJob(..., workflow="<name>")` in `schedules.py` runs the workflow on a timetable.
 
+### An operation, and a job that runs for hours
+
+Work that a person starts on a page is an operation, with its history row and its audit events. Describe it as an `Action` (`platform/fleet/operations/actions.py`) and add it in your app's `ready()` with `register("<module>.<what>", action)`. A name that another module has stops the start.
+
+With `runs_plan=True` the worker hands the steps of your `plan` to the server's agent, one after the other. A step that starts a job of hours says how it is watched:
+
+```python
+"watch": {"task_type": "core.backup.status", "longest_seconds": 22_200, "gap_seconds": 300}
+```
+
+- The start answers `result` `started`, `invocation_id` and `cursor`. SHISO then asks with `task_type`, first after 10 seconds, then less often, up to `gap_seconds`. The answer has `state` (`running`, `done`, or another word for a failure), `invocation_id` and `cursor`. Only `done` is a success. The task type must be one that changes nothing (`OBSERVATION_TYPES`).
+- The operation holds the resource of the step until the end is known. A restart of the agent, of SHISO or of the server changes nothing: the next question finds the result. After `longest_seconds` without an end the operation needs attention, and the resource waits for a person.
+- `cancel_task` in the `Action` is the task type that asks the running job to stop. Whoever has the action's `capability` may then cancel; the operation says "Cancelling", and the end of the job decides. Without it a running operation cannot be cancelled.
+- `check_answer` in the `Action` is a function that looks at each of those answers when it arrives: it gets the answer and returns what SHISO may store, with `state`, `invocation_id` and `cursor`, or raises `ValidationError`. Use it when the job can write texts that a customer decides. Of an answer it refuses nothing else is stored: an end counts as a failure, and a job that still runs is asked again. It must decide by the answer alone, because an agent may send the same one twice. The start's own answer does not go through it.
+- In `plan` check that what the arguments name belongs to the targets: the person's rights were checked on the targets only.
+
+Nothing of this needs a workflow or a table of your own.
+
 ### Attention, search and pinned pages
 
 A module lists its parts of the shell in a `shell.py` at its root. The dataclasses are in `platform/base/shell_parts.py`; the lists are read once per start, in dependency order. Real examples: `platform/base/shell.py` and `platform/fleet/shell.py`.

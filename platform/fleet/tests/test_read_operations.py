@@ -25,6 +25,7 @@ def test_every_state_has_a_status_word_and_the_words_are_the_vocabulary():
     assert set(STATUS_WORDS.values()) == {
         "Queued",
         "Running",
+        "Cancelling",
         "Waiting for approval",
         "Rejected",
         "Needs attention",

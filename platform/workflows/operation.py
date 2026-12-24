@@ -17,7 +17,7 @@ from typing import Any
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError
+from temporalio.exceptions import ActivityError, ApplicationError
 
 from base.runner.names import NON_RETRYABLE
 
@@ -49,6 +49,12 @@ AGENT_RETRY = RetryPolicy(
     non_retryable_error_types=[NON_RETRYABLE],
 )
 ACTIVITY_TIMEOUT = timedelta(seconds=60)
+# A job that runs for hours is asked about soon after its start or a cancel, then less and less
+# often, up to the gap that its action names. Nothing waits in between but a timer.
+FIRST_GAP = timedelta(seconds=10)
+# Past the job's longest time SHISO goes on asking this long: it may have been off, and an agent
+# takes up to a minute to come back, perhaps with an end that has been known for hours.
+LAST_WORDS = timedelta(minutes=3)
 MAX_REASON = 200
 MAX_ID = 2**63
 
@@ -122,9 +128,15 @@ class OperationWorkflow:
             for one in step.get("steps", [step]) if step else []:
                 self._phase = "waiting_for_agent"
                 verdict = await self._agent_step(operation_id, one)
+                if verdict["outcome"] == "succeeded" and "watch" in one:
+                    verdict = await self._watch(operation_id, one)
                 if verdict["outcome"] == "needs_attention":
                     self._phase = "needs_attention"  # the activity already moved the operation
                     return "needs_attention"
+                if verdict["outcome"] == "canceled":
+                    await self._activity("finish", operation_id, "canceled", "")
+                    self._phase = "canceled"
+                    return "canceled"
                 if verdict["outcome"] == "failed":
                     raise _AgentStepFailed(verdict["reason"])
         except _AgentStepFailed as exc:
@@ -170,3 +182,41 @@ class OperationWorkflow:
             retry_policy=AGENT_RETRY,
         )  # fmt: skip
         return result
+
+    async def _watch(self, operation_id: str, step: dict[str, Any]) -> dict[str, str]:
+        """Until the job's end is known, or its longest time and `LAST_WORDS` are over.
+        A cancel only wakes this up; the activity asks the database whether somebody wants the job
+        to stop."""
+        largest = timedelta(seconds=step["watch"]["gap_seconds"])
+        deadline = workflow.now() + timedelta(seconds=step["watch"]["longest_seconds"])
+        gap = min(FIRST_GAP, largest)
+        overdue = False
+        while True:
+            try:
+                await workflow.wait_condition(
+                    lambda: self._cancel_hint, timeout=min(gap, deadline - workflow.now())
+                )
+                self._cancel_hint, gap = False, min(FIRST_GAP, largest)
+            except TimeoutError:
+                gap = min(2 * gap, largest)
+            last = overdue and workflow.now() >= deadline
+            if not overdue and workflow.now() >= deadline:
+                overdue, gap = True, min(FIRST_GAP, largest)
+                deadline = workflow.now() + min(
+                    LAST_WORDS, timedelta(seconds=step["watch"]["longest_seconds"])
+                )
+            try:
+                verdict: dict[str, str] = await workflow.execute_activity(
+                    "watch_job",
+                    args=[operation_id, step["step_id"], last],
+                    start_to_close_timeout=ACTIVITY_TIMEOUT,
+                    heartbeat_timeout=AGENT_HEARTBEAT_TIMEOUT,
+                    retry_policy=AGENT_RETRY,
+                )
+            except ActivityError as exc:
+                broken = isinstance(exc.cause, ApplicationError) and exc.cause.non_retryable
+                if last or broken:
+                    raise
+                continue  # the database was away for minutes: the job runs on, ask again
+            if verdict["outcome"] != "running":
+                return verdict

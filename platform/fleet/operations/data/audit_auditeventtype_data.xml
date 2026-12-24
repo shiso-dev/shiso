@@ -20,6 +20,10 @@
       <field name="action">operation.canceled</field>
       <field name="detail_keys" eval="['reason']"/>
     </record>
+    <record id="audit_auditeventtype_operation_cancel_requested" model="audit.AuditEventType">
+      <field name="action">operation.cancel_requested</field>
+      <field name="detail_keys" eval="['reason']"/>
+    </record>
     <record id="audit_auditeventtype_operation_created" model="audit.AuditEventType">
       <field name="action">operation.created</field>
       <field name="detail_keys" eval="['action_type', 'action_version', 'approval', 'services', 'target_count', 'targets']"/>
