@@ -50,6 +50,8 @@
                  help="Who hosts it, for example Hetzner or your own hardware."/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="client_name" readonly="1" string="Client"/>
+        </group>
+        <group name="enrolment">
           <field name="enrolled_at" readonly="1" string="Enrolled" widget="time"/>
           <field name="last_heartbeat" readonly="1" string="Last heartbeat" widget="time"/>
           <field name="agent_version" readonly="1" string="Agent version"/>

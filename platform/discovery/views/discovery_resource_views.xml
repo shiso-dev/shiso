@@ -38,6 +38,8 @@
                  route="/hosts" reference_id="host"/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="environment_link" readonly="1" string="Environment" widget="reference"/>
+        </group>
+        <group name="sharing">
           <field name="observation" readonly="1" string="Last checked" widget="observed"/>
           <field name="isolation_label" readonly="1" string="Separation" widget="status"/>
           <field name="members" readonly="1" string="Affected environments" widget="reference"/>

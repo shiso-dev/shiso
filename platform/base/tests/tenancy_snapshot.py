@@ -42,13 +42,21 @@ def plain(value: Any) -> Any:
 
 
 ADDED_TABS = ("health_tab", "logs_tab")  # the tabs `monitoring` adds
+SPLIT_GROUPS = ("enrolment", "timing", "sharing")  # the forms' second columns
 
 
 def without_added_parts(node: Any) -> Any:
-    """The screens as the snapshots knew them: without the tabs `monitoring` adds, and
-    without the chatter and its Clear history action, which `test_chatter.py` checks."""
+    """The screens as the snapshots knew them: without the tabs `monitoring` adds, without the
+    chatter and its Clear history action (`test_chatter.py` checks them), and with a form's second
+    column folded back into the group it was split from."""
     if isinstance(node, list):
-        return [without_added_parts(n) for n in node if not is_added(n)]
+        out: list[Any] = []
+        for item in (without_added_parts(n) for n in node if not is_added(n)):
+            if isinstance(item, dict) and item.get("key") in SPLIT_GROUPS:
+                out[-1] = {**out[-1], "children": [*out[-1]["children"], *item["children"]]}
+            else:
+                out.append(item)
+        return out
     if isinstance(node, dict):
         return {k: without_added_parts(v) for k, v in node.items() if k != "clear_history"}
     return node

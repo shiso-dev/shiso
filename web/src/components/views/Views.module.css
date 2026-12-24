@@ -771,6 +771,15 @@
   block-size: var(--row-height);
   background: var(--surface-sunken);
 }
+/* A phone has no heading row: the options button has a row of its own above the rows. */
+@media (max-width: 40rem) {
+  .tableOptions {
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    inline-size: auto;
+  }
+}
 .table {
   table-layout: fixed;
   border-collapse: collapse;
@@ -819,6 +828,25 @@
 .cell > *,
 .cell a {
   white-space: nowrap;
+}
+/* A badge or link shrinks with its column and ends in "...", like the text beside it. */
+.frame:not([data-measuring]) .cell > * {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.frame:not([data-measuring]) .cell [data-tone] > span,
+.frame:not([data-measuring]) .cell .kind > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A badge is a block of its own width, so it sits at the middle of its row as text does. */
+@media (min-width: 40rem) {
+  .cell > :is([data-tone], .kind) {
+    display: flex;
+    inline-size: fit-content;
+  }
 }
 .kind {
   display: inline-flex;
@@ -1036,6 +1064,8 @@
 .sheetTop .title {
   margin: 0;
   flex: 1;
+  /* A long name fills its row before it wraps, not balanced over two short lines. */
+  text-wrap: wrap;
 }
 [data-title-stack] {
   display: grid;
@@ -1285,7 +1315,7 @@
   .withChatter:not([data-workspace-content] *) > * {
     grid-column: 1 / -1;
   }
-  .withChatter:not([data-workspace-content] *) > .sheet {
+  .withChatter:not([data-workspace-content] *) > :is(.sheet, .notice) {
     grid-column: 1;
   }
   .withChatter:not([data-workspace-content] *) > .sheet + .card {
@@ -1451,6 +1481,7 @@
   color: var(--text-faint);
 }
 .notice {
+  max-inline-size: var(--sheet-max);
   background: var(--status-warning-bg);
   color: var(--status-warning-text);
   border-radius: var(--radius);
@@ -1606,8 +1637,8 @@
 .lineTable tbody tr {
   cursor: default;
 }
-/* A lines section on a form is titled like a group (Address, Contact), at the left. */
-.sheet .lineTable caption {
+/* A table on a form is titled like a group (Address, Contact), at the left. */
+.sheet caption {
   text-align: start;
   font-size: var(--text-16);
   font-weight: var(--weight-semibold);
@@ -2280,6 +2311,7 @@
   border: 0;
   overflow: hidden;
   background: var(--surface);
+  color: var(--text);
 }
 .moduleHeader {
   display: flex;
@@ -2288,14 +2320,24 @@
   color: var(--text-muted);
 }
 .moduleHeader img {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+}
+/* A module's icon is drawn dark: in the dark theme it stands on a light ground. */
+:global([data-theme="dark"]) .moduleHeader img {
+  padding: var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--text);
 }
 .chipGroups {
   margin-block-end: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  margin-block-end: var(--space-6);
+}
+.chipGroups h3 {
+  margin: 0;
 }
 .groupName {
   font-size: var(--text-12);

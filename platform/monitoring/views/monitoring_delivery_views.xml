@@ -27,6 +27,8 @@
           <field name="recipient_name" readonly="1" string="To"/>
           <field name="message_kind" readonly="1" string="Message"/>
           <field name="attempts" readonly="1" string="Attempts"/>
+        </group>
+        <group name="timing">
           <field name="created_at" readonly="1" string="When" widget="time"/>
           <field name="sent_at" readonly="1" string="Sent" widget="time" invisible="[('sent_at', '=', None)]"/>
           <field name="next_attempt_at" readonly="1" string="Next attempt" widget="time"

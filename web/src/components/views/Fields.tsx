@@ -77,7 +77,7 @@ export function Status({
   return (
     <span className={styles.status} data-tone={look?.tone ?? "neutral"}>
       <Icon name={look?.icon ?? "unknown"} />
-      {look?.label ?? text(value)}
+      <span>{look?.label ?? text(value)}</span>
     </span>
   );
 }
@@ -88,7 +88,7 @@ function Observed({ value, node }: FieldProps) {
   return (
     <span className={styles.observed} data-tone={look?.tone ?? "neutral"}>
       <Icon name={look?.icon ?? "unknown"} />
-      {look?.label ?? freshness}
+      <span>{look?.label ?? freshness}</span>
       {data.observed_at != null && (
         <span className={styles.muted}>
           {" "}
@@ -209,7 +209,7 @@ fields.add("kind", ({ value, record }) => {
   return (
     <span className={styles.kind}>
       {icon && <Icon name={icon} />}
-      {text(value)}
+      <span>{text(value)}</span>
     </span>
   );
 });

@@ -48,6 +48,8 @@
         </header>
         <group name="details" string="Operation">
           <field name="targets" readonly="1" string="Applies to" widget="reference"/>
+        </group>
+        <group name="timing">
           <field name="requester" readonly="1" string="Requested by" widget="person"/>
           <field name="created_at" readonly="1" string="Requested" widget="time"/>
           <field name="updated_at" readonly="1" string="Updated" widget="time"/>

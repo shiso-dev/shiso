@@ -45,6 +45,20 @@ def records(page: Page, live_server: Any) -> list[tuple[Any, str]]:
     return found
 
 
+def overlaps(page: Page) -> list[str]:
+    """Pairs of controls of the page's frame that lie over each other."""
+    found: list[str] = page.evaluate("""() => {
+      const all = [...document.querySelectorAll('[data-page-frame] :is(a, button)')]
+        .map(e => [e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()])
+        .filter(([, r]) => r.width && r.height);
+      return all.flatMap(([a, r], i) => all.slice(i + 1)
+        .filter(([, s]) => r.left < s.right - 1 && s.left < r.right - 1
+          && r.top < s.bottom - 1 && s.top < r.bottom - 1)
+        .map(([b]) => `${a} / ${b}`));
+    }""")
+    return found
+
+
 def places(page: Page) -> tuple[float, dict[str, float]]:
     buttons = page.locator("#record-buttons button:visible")
     return box(page.locator("main article section").first)["y"], {
@@ -52,8 +66,12 @@ def places(page: Page) -> tuple[float, dict[str, float]]:
     }
 
 
-def test_nothing_moves_on_edit_and_a_form_without_buttons_has_one_row(page, live_server, ui_world):
+@pytest.mark.parametrize("width", [1440, 375])
+def test_nothing_moves_on_edit_and_a_form_without_buttons_has_one_row(
+    page, live_server, ui_world, width
+):
     start(page, live_server, ui_world)
+    page.set_viewport_size({"width": width, "height": 900})
     edited: list[str] = []
     bare: list[str] = []
     for declaration, path in records(page, live_server):
@@ -72,6 +90,7 @@ def test_nothing_moves_on_edit_and_a_form_without_buttons_has_one_row(page, live
         buttons.pop("Edit", None)
         assert abs(box(page.locator("[data-page-frame]"))["height"] - frame) < 1, path
         assert after == buttons, (path, buttons, after)
+        assert overlaps(page) == [], path
         assert abs(after_card - card) < 1, (path, card, after_card)
         edited.append(declaration.model)
         page.get_by_role("button", name="Discard changes").click()

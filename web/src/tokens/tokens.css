@@ -158,9 +158,7 @@
   --search-popup-width: 28rem;
   --search-popup-height: 28rem;
   --account-width: 12rem;
-  --breadcrumb-width: 25rem;
   --count-width: 1.875rem; /* the Attention count's pill, two digits wide */
-  --breadcrumb-phone-width: 7rem;
   --workspace-pane: 14rem;
   --toast-progress-size: 0.1875rem;
   --toast-duration: 4s; /* the countdown bar; TOAST_MS in lib/limits.ts is the same time */

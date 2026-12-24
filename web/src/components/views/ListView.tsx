@@ -24,6 +24,23 @@ import { NARROW_COLUMN_WEIGHT } from "../../lib/limits";
 
 const NO_COLUMNS: ViewNode[] = [];
 
+/** Give the cell at or under `target` its whole text as a title, only while it is cut. */
+function showCut(target: EventTarget) {
+  const element = target as Element;
+  const cell =
+    element.closest(`.${styles.cell}`) ??
+    element.closest("td")?.querySelector(`.${styles.cell}`);
+  if (!(cell instanceof HTMLElement)) return;
+  const cut = [cell, ...cell.querySelectorAll<HTMLElement>("*")].some(
+    (part) => part.scrollWidth > part.clientWidth,
+  );
+  if (!cut) return cell.removeAttribute("title");
+  cell.title = [...cell.childNodes]
+    .filter((part) => !(part as Element).classList?.contains("phone-label"))
+    .map((part) => part.textContent)
+    .join("");
+}
+
 /** A value with nothing to show: a phone card leaves out its labelled row. */
 const blank = (value: unknown) =>
   value == null || value === "" || (Array.isArray(value) && !value.length);
@@ -91,73 +108,61 @@ export function ListView({
     columns.at(-1)?.widget === "number"
       ? sizes["--column-initial"]
       : sizes["--column-last-min"];
-  const lastKey = columns.at(-1)?.key;
-  const [lastWidth, setLastWidth] = useState(lastMin);
+  // Each column wants to be as wide as its own heading and its widest visible value, up to the
+  // column maximum; the heading is the width it never goes below.
+  const [natural, setNatural] = useState<Map<string, [number, number]>>(
+    new Map(),
+  );
   useLayoutEffect(() => {
-    const cells = frame.current?.querySelectorAll(
-      "tbody tr td:last-child ." + styles.cell,
-    );
-    let natural = lastMin;
-    cells?.forEach((cell) => {
-      const child = cell.firstElementChild;
-      if (child)
-        natural = Math.max(
-          natural,
-          Math.ceil(child.getBoundingClientRect().width) + sizes["--space-8"],
-        );
-    });
-    setLastWidth((previous) => Math.max(previous, natural));
-  }, [rows, columns.length, lastKey, lastMin, sizes]);
-  // Nothing is cut off: each column is at least as wide as its own heading and its widest
-  // visible value, up to the column maximum. Where the minimums do not fit the card the list
-  // scrolls sideways, as Odoo's does, rather than cut a value.
-  const [heads, setHeads] = useState<Map<string, number>>(new Map());
-  useLayoutEffect(() => {
-    const measure = () => {
-      const next = new Map<string, number>();
-      const padding = new Map<string, number>();
-      // The text is measured, not the box the column gave it: titles and cells are blocks.
-      const grow = (element: HTMLElement | null, owner: HTMLElement | null) => {
-        const key = owner?.dataset.column;
-        if (!element || !owner || !key) return;
-        if (!padding.has(key)) {
-          const style = getComputedStyle(owner);
-          padding.set(
-            key,
-            parseFloat(style.paddingInlineStart) +
-              parseFloat(style.paddingInlineEnd),
-          );
-        }
-        const text = document.createRange();
-        text.selectNodeContents(element);
-        // jsdom ranges have no layout; there the column keeps its stylesheet width.
-        if (typeof text.getBoundingClientRect !== "function") return;
-        next.set(
+    const element = frame.current;
+    if (!element) return;
+    const next = new Map<string, [number, number]>();
+    const padding = new Map<string, number>();
+    // The text is measured, not the box the column gave it: titles and cells are blocks.
+    const grow = (
+      content: HTMLElement | null,
+      owner: HTMLElement,
+      part: 0 | 1,
+    ) => {
+      const key = owner.dataset.column;
+      if (!content || !key) return;
+      if (!padding.has(key)) {
+        const style = getComputedStyle(owner);
+        padding.set(
           key,
-          Math.max(
-            next.get(key) ?? 0,
-            Math.ceil(text.getBoundingClientRect().width + padding.get(key)!),
-          ),
+          parseFloat(style.paddingInlineStart) +
+            parseFloat(style.paddingInlineEnd),
         );
-      };
-      frame.current
-        ?.querySelectorAll<HTMLElement>("thead th")
-        .forEach((th) =>
-          grow(th.querySelector<HTMLElement>("." + styles.columnTitle), th),
-        );
-      frame.current
-        ?.querySelectorAll<HTMLElement>("tbody td[data-column]")
-        .forEach((td) =>
-          grow(td.querySelector<HTMLElement>("." + styles.cell), td),
-        );
-      setHeads((previous) =>
-        previous.size === next.size &&
-        [...next].every(([key, width]) => previous.get(key) === width)
-          ? previous
-          : next,
+      }
+      const text = document.createRange();
+      text.selectNodeContents(content);
+      // jsdom ranges have no layout; there the column keeps its stylesheet width.
+      if (typeof text.getBoundingClientRect !== "function") return;
+      const widths = next.get(key) ?? [0, 0];
+      widths[part] = Math.max(
+        widths[part],
+        Math.ceil(text.getBoundingClientRect().width + padding.get(key)!),
       );
+      next.set(key, widths);
     };
-    measure();
+    // A value already cut with "..." is measured at its full width.
+    element.dataset.measuring = "";
+    element
+      .querySelectorAll<HTMLElement>("thead th[data-column]")
+      .forEach((th) => grow(th.querySelector("." + styles.columnTitle), th, 0));
+    element
+      .querySelectorAll<HTMLElement>("tbody td[data-column]")
+      .forEach((td) => grow(td.querySelector("." + styles.cell), td, 1));
+    delete element.dataset.measuring;
+    setNatural((previous) =>
+      previous.size === next.size &&
+      [...next].every(
+        ([key, [title, value]]) =>
+          previous.get(key)?.[0] === title && previous.get(key)?.[1] === value,
+      )
+        ? previous
+        : next,
+    );
   }, [columns, rows]);
   // The first paint is already the final layout: the columns share the card's width by weight
   // here, before paint, and again whenever that width changes (a scrollbar appears, the window
@@ -170,19 +175,46 @@ export function ListView({
     const available = (frame.current?.clientWidth ?? 0) - fixed;
     if (available <= 0 || !columns.length) return;
     const last = columns.length - 1;
-    const bounds = columns.map((col, index) => {
+    const wanted = columns.map((col, index) => {
       const max = index === last ? Infinity : sizes["--column-max"];
       const base =
-        index === last
-          ? lastWidth
-          : col.widget === "status"
-            ? sizes["--column-status-min"]
-            : sizes["--column-min"];
-      return {
-        min: Math.min(max, Math.max(base, heads.get(col.key) ?? 0)),
-        max,
-      };
+        col.widget === "status"
+          ? sizes["--column-status-min"]
+          : sizes["--column-min"];
+      const [title, value] = natural.get(col.key) ?? [0, 0];
+      const hard = Math.min(max, Math.max(base, title));
+      const want = Math.max(
+        hard,
+        index === last ? lastMin : 0,
+        Math.min(sizes["--column-max"], value),
+      );
+      return { hard, want, max, value };
     });
+    // Short of room, the last column first gives up its spare width.
+    if (wanted.reduce((sum, w) => sum + w.want, 0) > available)
+      wanted[last].want = Math.max(
+        wanted[last].hard,
+        Math.min(sizes["--column-max"], wanted[last].value),
+      );
+    // Where the wanted widths do not fit the card, the widest give way first and their values
+    // end in "..."; the list scrolls sideways only when the headings themselves do not fit.
+    let cap = Math.max(...wanted.map((w) => w.want));
+    const at = (limit: number) =>
+      wanted.map((w) => Math.max(w.hard, Math.min(w.want, limit)));
+    const total = (widths: number[]) => widths.reduce((a, b) => a + b, 0);
+    if (total(at(cap)) > available) {
+      let low = 0;
+      while (cap - low > 1) {
+        const middle = (low + cap) / 2;
+        if (total(at(middle)) > available) cap = middle;
+        else low = middle;
+      }
+      cap = low;
+    }
+    const bounds = at(cap).map((min, index) => ({
+      min: Math.floor(min),
+      max: wanted[index].max,
+    }));
     const result = columns.map(() => 0);
     let open = columns.map((_, index) => index);
     let room = available;
@@ -214,7 +246,7 @@ export function ListView({
       columns.map((col, i) => [
         col.key,
         i === last
-          ? Math.max(lastWidth, available - rest)
+          ? Math.max(bounds[last].min, available - rest)
           : Math.round(result[i]),
       ]),
     );
@@ -227,7 +259,7 @@ export function ListView({
   };
   const refit = useRef(fit);
   refit.current = fit;
-  const shape = `${columns.map((col) => col.key)}|${selection ? 1 : 0}${columnControl ? 1 : 0}|${lastWidth}|${[...heads.values()]}`;
+  const shape = `${columns.map((col) => col.key)}|${selection ? 1 : 0}${columnControl ? 1 : 0}|${lastMin}|${[...natural.values()]}`;
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element || manual.current) return;
@@ -253,9 +285,8 @@ export function ListView({
   const minimum = columns.reduce(
     (sum, col, index) =>
       sum +
-      (index === columns.length - 1
-        ? Math.max(lastWidth, widths.get(col.key) ?? 0)
-        : (widths.get(col.key) ?? sizes["--column-initial"])),
+      (widths.get(col.key) ??
+        (index === columns.length - 1 ? lastMin : sizes["--column-initial"])),
     0,
   );
   const hasControl = Boolean(columnControl);
@@ -351,6 +382,9 @@ export function ListView({
       aria-label={node.label}
       aria-describedby={describedBy}
       className={`${styles.frame} ${layout.stacked}`}
+      // A value cut with "..." shows all of itself on hover or focus.
+      onPointerOver={(event) => showCut(event.target)}
+      onFocus={(event) => showCut(event.target)}
       onPointerDownCapture={() => {
         pointer.current = true;
       }}
@@ -437,19 +471,11 @@ export function ListView({
                 data-number={col.widget === "number" || undefined}
                 data-column={col.key}
                 allowsSorting={Boolean(col.ordering)}
-                width={
-                  widths.size
-                    ? index === columns.length - 1
-                      ? Math.max(lastWidth, widths.get(col.key) ?? 0)
-                      : widths.get(col.key)
-                    : `${weight(col)}fr`
-                }
+                width={widths.size ? widths.get(col.key) : `${weight(col)}fr`}
                 minWidth={
-                  widths.size && index === columns.length - 1
-                    ? lastWidth
-                    : col.widget === "status"
-                      ? sizes["--column-status-min"]
-                      : sizes["--column-min"]
+                  col.widget === "status"
+                    ? sizes["--column-status-min"]
+                    : sizes["--column-min"]
                 }
                 maxWidth={
                   index === columns.length - 1

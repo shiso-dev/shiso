@@ -147,6 +147,10 @@
   position: relative;
   margin-block-start: var(--space-4);
 }
+/* The pane's own padding is the space above its first block. */
+.pane > :first-child {
+  margin-block-start: 0;
+}
 /* Decision 0120: a group's "+" sits at the end of its header, beside the folding summary. */
 .paneAdd {
   flex: none;

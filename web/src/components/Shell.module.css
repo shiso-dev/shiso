@@ -351,12 +351,16 @@ a.appName {
   flex: none;
   color: var(--text-faint);
 }
+/* The first name is the list's: it stays whole while the longer ones give way. */
+.parents li:first-child,
+.crumbs .parents:has(> li:only-child) {
+  flex: none;
+}
 .parents a {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-inline-size: var(--breadcrumb-width);
 }
 .crumbs .parents {
   font-size: var(--text-14);
@@ -374,7 +378,6 @@ a.appName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-inline-size: var(--breadcrumb-width);
 }
 .crumbActions {
   display: flex;
@@ -406,7 +409,6 @@ a.appName {
 }
 .pageTitle {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -588,16 +590,30 @@ body:has([data-not-found]) .recordCreate:empty {
     flex-basis: 100%;
     margin: 0;
   }
+  /* A record's names take what New leaves of its row and are cut there, not moved below it,
+     unless the row has no room for a name and the gear. */
+  .panelTop > .crumbs {
+    flex: 1 1 0;
+    min-inline-size: calc(3 * var(--space-12));
+  }
+  /* The record's own name gives way first (the sheet shows it), then the list's; the gear stays. */
+  .crumbs .current {
+    flex: 0 1000 auto;
+    min-inline-size: var(--control-height);
+  }
+  .parents li {
+    flex-shrink: 1000;
+  }
+  .parents li:first-child,
+  .crumbs .parents:has(> li:only-child) {
+    flex: 0 1 auto;
+  }
   .content {
     padding-block: var(--space-4);
   }
   .parents a,
   .titleParents .parents a {
     line-height: var(--space-6);
-    max-inline-size: var(--breadcrumb-phone-width);
-  }
-  .current [aria-current] {
-    max-inline-size: var(--breadcrumb-phone-width);
   }
   .current button {
     min-inline-size: var(--control-height);
