@@ -674,7 +674,7 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 - `changed` names what the server answers differently since the administrator said yes: `user`, `odoo_conf`, `databases`, `role`, `database_server`, `database_port`, `backup_folder`.
 - While `changed` names the database server or its port, PostgreSQL is not asked: only the administrator can say yes to another one. `shared` then has `unknown`.
-- `shared` has one entry for each thing of another environment that this code can reach: `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
+- `shared` has one entry for each thing through which this code can reach another environment, or another one this code: `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
 - Every other end is a failed task, with the job's word for it: `bad_list`, `bad_state` (a file of the server is missing or changed), `bad_request`, `not_repaired` (an unfinished change could not be put back), `locked` (the command of the administrator, or another job of this environment, was at work for longer than 10 seconds), `too_large`.
 - An agent that does not know this type rejects it (`unsupported_type`), so an older one never answers "done".
 

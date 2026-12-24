@@ -31,7 +31,7 @@ const (
 	stateDir = "/var/lib/shiso-deploy" // one folder per environment: what changes with every run
 	envDir   = "/opt/shiso/envs"       // one folder per environment: its releases
 	maxSmall = 1 << 20                 // of a file that this program reads whole
-	keptMax  = 4 * maxSmall            // of all command lines, or variables, of the processes of one service
+	keptMax  = 4 * maxSmall            // of all command lines, or variables and settings, of the processes of one service
 
 	readLimit = 3 * time.Second // for one small file
 )
@@ -149,7 +149,7 @@ func (l List) check() error {
 		return err
 	}
 	if !filepath.IsAbs(l.Socket) && !serverName.MatchString(l.Socket) || filepath.IsAbs(l.Socket) && checkPath("the socket folder", l.Socket) != nil {
-		return fmt.Errorf("the database server %q is not a name that can be used here", l.Socket)
+		return fmt.Errorf("the database server %q is not a name that can be used here", short(l.Socket))
 	}
 	if len(l.Databases) == 0 {
 		return errors.New("no database")
@@ -295,17 +295,12 @@ func (s server) lists() ([]List, error) {
 // number of the last order when a key is taken away. Whoever had that key can have used up every number, and the
 // clock is higher than that of any order signed so far. A number just above the clock is one of those: it stays.
 func (s server) state(l List, old *List) (string, error) {
-	path := l.stateFolder() + "/" + deploy.StateFile
-	raw, err := s.readOwn(path)
+	facts, err := s.readState(l)
 	if errors.Is(err, fs.ErrNotExist) {
 		return deploy.NoState().Text(), nil
 	}
 	if err != nil {
 		return "", err
-	}
-	facts, err := deploy.ParseState(raw)
-	if err != nil {
-		return "", fmt.Errorf("%s cannot be read: %w", path, err)
 	}
 	last := facts.LastNumber
 	taken := old == nil
@@ -315,7 +310,19 @@ func (s server) state(l List, old *List) (string, error) {
 	const hour = 60 * 60 * 1000
 	if now := s.now().UnixMilli(); taken && (last < now || last > now+hour) {
 		facts.LastNumber = now
-		return facts.Text(), nil
 	}
-	return string(raw), nil
+	return facts.Text(), nil
+}
+
+func (s server) readState(l List) (deploy.State, error) {
+	path := l.stateFolder() + "/" + deploy.StateFile
+	raw, err := s.readOwn(path)
+	if err != nil {
+		return deploy.State{}, err
+	}
+	state, err := deploy.ParseState(raw)
+	if err != nil {
+		return state, fmt.Errorf("%s cannot be read: %w", path, err)
+	}
+	return state, nil
 }

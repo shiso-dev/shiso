@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -248,6 +247,7 @@ type anOdoo struct {
 // the next one logs in; what it leaves open says nothing when an Odoo runs there and is known.
 func (s server) odoosOf(ctx context.Context, p properties, running []process, unitUser string) (all []anOdoo) {
 	workers, kept := false, 0
+	tooMuch := []anOdoo{{unknown: fmt.Sprintf("the variables and settings of its processes are more than %d MB together", keptMax>>20)}}
 	for _, r := range running {
 		if strings.HasPrefix(r.argv[0], "odoo: ") { // a worker's title; the process that started it says more
 			workers = true
@@ -257,23 +257,25 @@ func (s server) odoosOf(ctx context.Context, p properties, running []process, un
 		if err != nil {
 			who = accountOf{}
 		}
-		if o, is := s.odooOf(r.argv, who.name); is {
+		if o, size, is := s.odooOf(r.argv, who.name); is {
 			environ, _, err := s.readSmall("/proc/"+r.pid+"/environ", 0)
-			if kept += len(environ); kept <= keptMax {
-				o.environ = string(environ)
+			if kept += size + len(environ); kept > keptMax {
+				return tooMuch
 			}
+			o.environ = string(environ)
 			if m := loginInEnviron.FindStringSubmatch(o.environ); m != nil {
 				o.unknown = "it has " + m[1]
 			} else if ended(err) != nil {
 				o.unknown = "its variables cannot be read"
-			} else if kept > keptMax {
-				o.unknown = fmt.Sprintf("the variables of its processes are more than %d MB together", keptMax>>20)
 			}
 			all = append(all, o)
 		}
 	}
 	for _, argv := range startLines(p) {
-		o, is := s.odooOf(argv, unitUser)
+		o, size, is := s.odooOf(argv, unitUser)
+		if kept += size; kept > keptMax {
+			return tooMuch
+		}
 		if slices.Contains(switchers, filepath.Base(argv[0])) && anyOdoo.MatchString(strings.Join(argv, " ")) {
 			is, o.unknown = true, "it is started as another user"
 		}
@@ -297,15 +299,16 @@ func (s server) odoosOf(ctx context.Context, p properties, running []process, un
 
 var anyOdoo = regexp.MustCompile(`(?i)odoo|openerp`)
 
-// odooOf says whether a command line is one of an Odoo, and gives its settings when they can be read.
-func (s server) odooOf(argv []string, user string) (o anOdoo, is bool) {
+// odooOf says whether a command line is one of an Odoo, and gives its settings when they can be read. They keep the
+// text of the whole file in memory: size bytes.
+func (s server) odooOf(argv []string, user string) (o anOdoo, size int, is bool) {
 	path := configPath(argv)
 	var text []byte
 	if path != "" {
 		text, _, _ = s.readSmall(path, 0)
 	}
 	if !isOdooConf(text) {
-		return anOdoo{unknown: "its odoo.conf cannot be read"}, startsOdoo(argv)
+		return anOdoo{unknown: "its odoo.conf cannot be read"}, 0, startsOdoo(argv)
 	}
 	set, err := readSettings(argv, text, user, "")
 	if err == nil {
@@ -313,11 +316,11 @@ func (s server) odooOf(argv []string, user string) (o anOdoo, is bool) {
 	}
 	switch {
 	case err != nil:
-		return anOdoo{unknown: err.Error()}, true
+		return anOdoo{unknown: err.Error()}, 0, true
 	case set.Role == "":
-		return anOdoo{unknown: "its user has no name"}, true
+		return anOdoo{unknown: "its user has no name"}, 0, true
 	}
-	return anOdoo{odooSettings: set}, true
+	return anOdoo{odooSettings: set}, len(text), true
 }
 
 // Odoo takes its database and its role from these variables too: before odoo.conf or after it, depending on its version.
@@ -582,7 +585,8 @@ func parseBackupUnit(name, text string) (backupUnit, bool) {
 
 // roleQuery asks what a role reaches, through every role it is a member of. The list of names are roles that read or
 // write everything, or make themselves a member of others. pg_shdepend knows for all databases at once what a role owns
-// in them and what it was given a right on; it does not know what is given to everybody (PUBLIC).
+// in them and what it was given a right on; it does not know what is given to everybody (PUBLIC): for that each of the
+// doors is asked itself.
 const roleQuery = `WITH r AS (SELECT oid FROM pg_roles WHERE rolname = '%s')
 SELECT json_build_object(
  'found', EXISTS (SELECT FROM r),
@@ -591,7 +595,10 @@ SELECT json_build_object(
  'databases', coalesce((SELECT json_agg(json_build_array(d.datname, pg_has_role(r.oid, d.datdba, 'MEMBER') OR EXISTS (
    SELECT FROM pg_shdepend s JOIN pg_roles p ON p.oid = s.refobjid WHERE s.refclassid = 'pg_authid'::regclass AND pg_has_role(r.oid, p.oid, 'MEMBER')
     AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid)), d.datdba = r.oid) ORDER BY d.datname)
-  FROM r, pg_database d WHERE NOT d.datistemplate AND d.datname <> 'postgres'), '[]'::json))`
+  FROM r, pg_database d WHERE NOT d.datistemplate AND d.datname <> 'postgres'), '[]'::json),
+ 'doors', coalesce((SELECT json_agg(json_build_array(d.datname, has_database_privilege(r.oid, d.oid, 'CONNECT'), EXISTS (
+   SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT'))) ORDER BY d.datname)
+  FROM r, pg_database d WHERE d.datallowconn AND d.datconnlimit <> -2), '[]'::json))`
 
 type databaseOf struct {
 	name           string
@@ -600,41 +607,42 @@ type databaseOf struct {
 
 // databasesOf are the databases of the PostgreSQL server and what the role can do with them. It asks as the user
 // the server runs as, who sees all of them anyway; never as Odoo's user, and never with a password of Odoo's.
-func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountOf) (found bool, all []databaseOf, err error) {
+func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountOf) (pg cluster, err error) {
 	place := short(set.Socket)
 	if !filepath.IsAbs(set.Socket) {
-		return false, nil, fmt.Errorf("the database server %q is not this server, so it cannot be asked", place)
+		return pg, fmt.Errorf("the database server %q is not this server, so it cannot be asked", place)
 	}
 	// The place comes from Odoo's settings. Whoever can replace the folder or the socket can answer in the
 	// server's name.
 	folder, err := os.Lstat(s.at(set.Socket))
 	if err != nil || !folder.IsDir() || folder.Mode().Perm()&0o002 != 0 || s.parents(set.Socket) != nil {
-		return false, nil, fmt.Errorf("the database server cannot be asked: the socket folder %s is not there, is a link, or anybody can change it", place)
+		return pg, fmt.Errorf("the database server cannot be asked: the socket folder %s is not there, is a link, or anybody can change it", place)
 	}
 	info, err := os.Lstat(s.at(fmt.Sprintf("%s/.s.PGSQL.%d", set.Socket, set.Port)))
 	if err != nil || info.Mode()&os.ModeSocket == 0 {
-		return false, nil, fmt.Errorf("the database server cannot be asked: no PostgreSQL socket in %s for port %d", place, set.Port)
+		return pg, fmt.Errorf("the database server cannot be asked: no PostgreSQL socket in %s for port %d", place, set.Port)
 	}
 	owner := int(info.Sys().(*syscall.Stat_t).Uid)
 	if holder := int(folder.Sys().(*syscall.Stat_t).Uid); owner == 0 || strconv.Itoa(owner) == odoo.uid || holder != owner && holder != s.uid {
-		return false, nil, fmt.Errorf("the database server cannot be asked: its socket in %s does not belong to a user of its own", place)
-	}
-	text, err := s.run(ctx, owner, "psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-p", strconv.Itoa(set.Port), "-d", "postgres", "-c", fmt.Sprintf(roleQuery, set.Role))
-	if err != nil {
-		return false, nil, fmt.Errorf("the database server cannot be asked. psql, started as the user of the server, says: %s", reason(err))
+		return pg, fmt.Errorf("the database server cannot be asked: its socket in %s does not belong to a user of its own", place)
 	}
 	var answer struct {
-		Found, Strong bool
-		Databases     [][3]any
+		Found, Strong    bool
+		Databases, Doors [][3]any
 	}
-	if json.Unmarshal([]byte(text), &answer) != nil {
-		return false, nil, errors.New("the database server cannot be asked: its answer is not understood")
+	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, set.Role), &answer); err != nil {
+		return pg, fmt.Errorf("the database server cannot be asked: %w", err)
 	}
+	pg.owner, pg.found = owner, answer.Found
 	for _, d := range answer.Databases {
 		name, _ := d[0].(string)
-		all = append(all, databaseOf{name, answer.Strong || d[1] == true, d[2] == true})
+		pg.databases = append(pg.databases, databaseOf{name, answer.Strong || d[1] == true, d[2] == true})
 	}
-	return answer.Found, all, nil
+	for _, d := range answer.Doors {
+		name, _ := d[0].(string)
+		pg.doors = append(pg.doors, doorOf{name, d[1] == true, d[2] == true})
+	}
+	return pg, nil
 }
 
 // look reads everything about a service that the list says or that the rules need: it fills in the list, names
@@ -712,7 +720,8 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		}
 		return []reached{{"unknown", "the database server or its port is not the one that the administrator said yes to, so it was not asked"}}, nil
 	}
-	found, all, asking := s.databasesOf(ctx, set, who)
+	pg, asking := s.databasesOf(ctx, set, who)
+	all := pg.databases
 	l.Databases = slices.Clone(set.Databases)
 	if asking != nil {
 		if len(l.Databases) == 0 {
@@ -720,7 +729,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		}
 		return []reached{{"unknown", asking.Error()}}, nil
 	}
-	if !found {
+	if !pg.found {
 		return nil, fmt.Errorf("PostgreSQL does not know the role %s of %s", l.Role, l.systemd())
 	}
 	for _, d := range all {
@@ -749,7 +758,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 	if len(set.Databases) == 0 && len(l.Databases) > 1 {
 		outside = append(outside, reached{"unknown", fmt.Sprintf("%s has no db_name, so this Odoo serves all %d databases of its role, and one can belong to somebody else", l.Conf, len(l.Databases))})
 	}
-	return outside, nil
+	return append(outside, s.openToAll(ctx, pg, set, l)...), nil
 }
 
 // alsoIsNoOdoo: what --also names is not counted as shared, so it must not be somebody's Odoo.

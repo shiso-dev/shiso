@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -497,10 +499,74 @@ func TestTheLockOfAnEnvironment(t *testing.T) {
 	hold().Close()
 }
 
+// tries takes the lock at every line that the job writes.
+type tries struct {
+	take  func() (*os.File, error)
+	wrong []string
+}
+
+func (t *tries) Write(b []byte) (int, error) {
+	if lock, err := t.take(); err != nil {
+		t.wrong = append(t.wrong, fmt.Sprintf("%v: %s", err, b))
+	} else {
+		lock.Close()
+	}
+	return len(b), nil
+}
+
+// What the agent left in its folder can take long to delete, and nobody has to wait for that.
+func TestNoRequestIsTakenWithTheLock(t *testing.T) {
+	w := allowed(t)
+	records, err := os.OpenRoot(filepath.Dir(w.s.at(state41)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer records.Close()
+	take := func() (*os.File, error) { return deploy.Lock(records, 0) }
+	for _, text := range []string{checkText, "no request"} {
+		w.ask(text)
+		out := &tries{take: take}
+		if w.s.runDeploy([]string{"--name", "acme-prod"}, out); len(out.wrong) > 0 {
+			t.Errorf("%s: %q", text, out.wrong)
+		}
+	}
+	// While it is deleted: some of its files are gone, and it is still there.
+	at := w.s.at(requests + "/" + deploy.RequestFile)
+	for files, seen := 4000, false; !seen && files < 100_000; files *= 2 { // a very fast disk is never seen at it
+		os.MkdirAll(at, 0o755)
+		for i := range files {
+			os.WriteFile(fmt.Sprintf("%s/%d", at, i), nil, 0o644)
+		}
+		done := make(chan int)
+		go func() { done <- w.s.runDeploy([]string{"--name", "acme-prod"}, io.Discard) }()
+		for ended := false; !ended && !seen; {
+			select {
+			case <-done:
+				ended = true
+			default:
+				if left, err := os.ReadDir(at); err != nil || len(left) == 0 || len(left) == files {
+					continue
+				}
+				lock, err := take()
+				if left, gone := os.ReadDir(at); gone != nil || len(left) == 0 {
+					lock.Close()
+					continue // it can have been freed after the deletion
+				}
+				if seen = true; err != nil {
+					t.Errorf("while a request is deleted: %v", err)
+				}
+				lock.Close()
+				<-done
+			}
+		}
+	}
+}
+
 // Another client's user decides how many processes he has, and how long their command lines and variables are. Root
 // keeps little of it, and what is left out counts as shared.
 func TestTheLookKeepsLittle(t *testing.T) {
 	const each = maxSmall - 100
+	largeConf := "[options]\ndb_user = b\ndb_name = b\n# " + strings.Repeat("a", each-100) + "\n"
 	for what, plant := range map[string]func(w *world, pid string){
 		"command lines": func(w *world, pid string) {
 			w.write("/proc/"+pid+"/cmdline", "/usr/bin/b\x00"+strings.Repeat("a", each))
@@ -508,6 +574,10 @@ func TestTheLookKeepsLittle(t *testing.T) {
 		"variables": func(w *world, pid string) {
 			w.write("/proc/"+pid+"/cmdline", "/usr/bin/odoo\x00-c\x00/etc/odoo/b.conf\x00")
 			w.write("/proc/"+pid+"/environ", "A="+strings.Repeat("a", each))
+		},
+		"settings": func(w *world, pid string) {
+			w.write("/proc/"+pid+"/cmdline", "/usr/bin/odoo\x00-c\x00/etc/odoo/b.conf\x00")
+			w.write("/etc/odoo/b.conf", largeConf)
 		},
 	} {
 		w := allowed(t)
@@ -527,6 +597,40 @@ func TestTheLookKeepsLittle(t *testing.T) {
 		if got["result"][0] != "checked" || !slices.Equal(got["shared"], []string{"service:b.service"}) || !strings.Contains(got["shared_text"][0], "more than") {
 			t.Errorf("%s: %.600v", what, got)
 		}
+	}
+}
+
+// What is counted as too much is not kept either.
+func TestTheLookKeepsNothingOfWhatIsTooMuch(t *testing.T) {
+	const processes = 3 * keptMax / maxSmall
+	large := strings.Repeat("a", maxSmall-200)
+	for what, c := range map[string]struct{ conf, environ string }{
+		"variables": {"[options]\ndb_user = b\n", "A=" + large},
+		"settings":  {"[options]\ndb_user = b\n# " + large + "\n", "A=b\x00"},
+	} {
+		w := newWorld(t)
+		w.write("/etc/odoo/b.conf", c.conf)
+		var running []process
+		for i := range processes {
+			pid := fmt.Sprint(5000 + i)
+			w.write("/proc/"+pid+"/environ", c.environ)
+			running = append(running, process{pid, []string{"4042", "4042", "4042", "4042"}, []string{"/usr/bin/odoo", "-c", "/etc/odoo/b.conf"}})
+		}
+		used := func() uint64 {
+			var m runtime.MemStats
+			runtime.GC()
+			runtime.ReadMemStats(&m)
+			return m.HeapAlloc
+		}
+		before := used()
+		all := w.s.odoosOf(t.Context(), properties{}, running, "")
+		if after := used(); after > before+keptMax+maxSmall {
+			t.Errorf("%s: %d MB are kept of %d processes", what, (after-before)>>20, processes)
+		}
+		if why := w.s.reachedAsOdoo(List{Environment: 41, Role: "odoo"}, all); !strings.Contains(why, "more than 4 MB") {
+			t.Errorf("%s: %.300q", what, why)
+		}
+		runtime.KeepAlive(all)
 	}
 }
 
@@ -599,7 +703,20 @@ func TestTheAnswerHoldsNoPassword(t *testing.T) {
 			t.Errorf("%s: %.900v", what, got)
 		}
 	}
-	w := allowed(t)
+	// The command says it too, and has no list yet that says which server may be asked.
+	address := "postgres://odoo:planted-secret@db/" + strings.Repeat(long, 200)
+	w := newWorld(t)
+	_, err := w.s.databasesOf(t.Context(), odooSettings{Socket: address, Role: "odoo", Port: 5432}, accountOf{name: "odoo", uid: "4041"})
+	if err == nil || len(err.Error()) > 500 || strings.Contains(err.Error(), "planted-secret") || !strings.Contains(err.Error(), "is not this server") {
+		t.Errorf("%.900v", err)
+	}
+	for _, names := range []string{"", "db_name = prod\n"} {
+		w.write("/etc/odoo/odoo.conf", "[options]\n"+names+"db_host = "+address+"\n")
+		if _, err := w.allow("yes", argsOf()); err == nil || len(err.Error()) > 600 || strings.Contains(err.Error(), "planted-secret") {
+			t.Errorf("%q: %.900v", names, err)
+		}
+	}
+	w = allowed(t)
 	w.write("/proc/"+w.units[odoo]["MainPID"]+"/environ", "PGPASSWORD=planted-secret\x00PGUSER=planted-secret\x00")
 	if got := w.checked(); got["result"][0] != "refused" {
 		t.Errorf("%v", got)

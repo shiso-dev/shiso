@@ -239,6 +239,8 @@ func TestDeploySettingsThatOdooReadsOtherwise(t *testing.T) {
 		"twice, in capitals":         "[options]\ndb_name = prod\ndb_user = odoo\nDB_USER = acme\n",
 		"a second section":           "[options]\ndb_name = prod\n[options]\ndb_user = acme\n",
 		"a section that is a value":  "[options]\ndb_name = prod\n [x]\ndb_user = acme\n",
+		"the section for all":        "[options]\ndb_name = prod\n[DEFAULT]\ndb_user = acme\n",
+		"and before the options":     "[DEFAULT]\ndb_user = acme\n[options]\ndb_name = prod\n",
 		"text behind the section":    "[options] x\ndb_name = prod\ndb_user = acme\n",
 		"an old line end":            "[options]\ndb_name = prod\nproxy_mode = True\rdb_user = acme\n",
 		"another kind of space":      "[options]\ndb_name = prod\n\u00a0db_user = acme\n",
@@ -254,7 +256,15 @@ func TestDeploySettingsThatOdooReadsOtherwise(t *testing.T) {
 			t.Errorf("%s, in another Odoo:\n%s", what, out)
 		}
 	}
+	// It says where the options belong.
 	w := newWorld(t)
+	w.write("/etc/odoo/odoo.conf", "[options]\ndb_name = prod\n\n[DEFAULT]\ndb_user = acme\n")
+	w.refuses("the section for all", "line 4 begins [DEFAULT]", argsOf())
+	// Another name for Odoo, which ignores it.
+	w = newWorld(t)
+	w.write("/etc/odoo/odoo.conf", "[default]\ndb_user = acme\n[options]\ndb_name = prod\n")
+	w.mustAllow(argsOf())
+	w = newWorld(t)
 	w.write("/etc/odoo/odoo.conf", "# made by hand\r\n[options]\r\n; a comment\r\naddons_path = /a,\r\n    /b\r\n\r\n\t/c\r\ndb_name=prod\r\nDB_USER\t= odoo\r\nadmin_passwd = a:b=c\r\n\r\n[queue_job]\r\nchannels: root:2\r\n")
 	w.mustAllow(argsOf())
 }

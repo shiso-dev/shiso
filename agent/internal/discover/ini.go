@@ -49,8 +49,8 @@ var (
 )
 
 // CheckOptions is an error when ParseOptions can leave out, or take for something else, what Odoo reads in [options]:
-// a colon in place of the sign, options that are all indented, an option that comes twice. It names the line and not
-// what stands there, which can be a password.
+// a colon in place of the sign, options that are all indented, an option that comes twice, a [DEFAULT], whose options
+// count in every section. It names the line and not what stands there, which can be a password.
 func CheckOptions(data []byte) error {
 	in, value, sections, seen := false, false, 0, map[string]bool{}
 	for i, line := range strings.Split(string(data), "\n") {
@@ -59,6 +59,8 @@ func CheckOptions(data []byte) error {
 		ok := !strings.ContainsFunc(line, func(r rune) bool { return unicode.IsControl(r) && r != '\t' })
 		switch {
 		case !ok || trimmed == "" || trimmed[0] == '#' || trimmed[0] == ';':
+		case strings.HasPrefix(trimmed, "[DEFAULT]"): // in this spelling only
+			return fmt.Errorf("line %d begins [DEFAULT], which Odoo reads as options too: move what is below it to [options]", i+1)
 		case trimmed[0] == '[':
 			if in, value = trimmed == "[options]", false; in {
 				sections++

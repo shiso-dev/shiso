@@ -43,7 +43,10 @@ type world struct {
 	units      map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
 	users      map[string]string            // name: "uid groups..."
 	sudo       string
-	pg         string // the answer of PostgreSQL, "" for none
+	pg         string            // the answer of PostgreSQL about the role, "" for none
+	inside     map[string]string // and of one database about everybody, "" for none
+	rest       string            // the same for every other database
+	asked      []string          // these databases
 	containers string
 	calls      []string
 	broken     bool // the helper does not start
@@ -59,6 +62,7 @@ func newWorld(t *testing.T) *world {
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
+	w.rest = `{"create":false,"tables":0,"lines":""}`
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
 	os.MkdirAll(root+"/run/postgresql", 0o755)
@@ -135,6 +139,17 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 	case "psql":
 		if w.pg == "" || uid != os.Getuid() {
 			return "", fmt.Errorf("psql: no answer")
+		}
+		if last == everybodyQuery {
+			_, place, _ := strings.Cut(args[slices.Index(args, "-d")+1], "'")
+			name, _, _ := strings.Cut(place, "' options=")
+			w.asked = append(w.asked, name)
+			if answer, ok := w.inside[name]; ok && answer == "" {
+				return "", fmt.Errorf("psql: no answer")
+			} else if ok {
+				return answer + "\n", nil
+			}
+			return w.rest + "\n", nil
 		}
 		return w.pg + "\n", nil
 	case "docker":

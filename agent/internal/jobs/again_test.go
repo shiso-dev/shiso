@@ -6,6 +6,7 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,6 +103,56 @@ func TestDeployClosedOrRunning(t *testing.T) {
 	w.mustAllow(argsOf())
 	w.write(mark, "")
 	w.refuses("the one before is closed", mark, argsOf("--unit", odooDev))
+}
+
+// A change that was cut off is put back by the job, which needs its list and its unit as they are. Neither command
+// comes between, also when it began while the question waited.
+func TestDeployAnUnfinishedChange(t *testing.T) {
+	unfinished := `{"change":{"new":` + recordOf("r2") + `,"phase":"link"},"current":null,"last_number":7,"version":1}` + "\n"
+	more := argsOf("--submodule", "git@git.example.com:a/b")
+	for verb, command := range map[string]func(*world, *during, *bytes.Buffer) error{
+		"allow": func(w *world, answer *during, out *bytes.Buffer) error {
+			return w.s.allowDeploy(context.Background(), more, "shiso-agent", answer, out)
+		},
+		"remove": func(w *world, answer *during, out *bytes.Buffer) error {
+			return w.s.removeDeploy(context.Background(), []string{"--name", "acme-prod"}, answer, out)
+		},
+	} {
+		for what, state := range map[string]string{"not finished": unfinished, state41: "x"} {
+			w := newWorld(t)
+			w.mustAllow(argsOf())
+			var before string
+			begins := func() { os.WriteFile(w.s.at(state41), []byte(state), 0o600); before = w.tree() }
+			err := command(w, &during{begins, strings.NewReader("yes\n")}, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), what) || w.tree() != before {
+				t.Errorf("%s, %s: %v", verb, what, err)
+			}
+			if state != unfinished {
+				continue
+			}
+			if !strings.Contains(fmt.Sprint(err), "Start shiso-job-deploy-acme-prod.service") {
+				t.Errorf("%s does not say what to do: %v", verb, err)
+			}
+			if code, lines := w.start(); code != 0 { // the way out that it names
+				t.Fatal(code, lines)
+			}
+			if err := command(w, &during{nil, strings.NewReader("yes\n")}, &bytes.Buffer{}); err != nil {
+				t.Errorf("%s after the repair: %v", verb, err)
+			}
+		}
+	}
+	// Somebody took the list away by hand, and without it the job repairs nothing: the command writes a new one.
+	w := newWorld(t)
+	w.mustAllow(argsOf())
+	os.WriteFile(w.s.at(state41), []byte(unfinished), 0o600)
+	os.Remove(w.s.at(list41))
+	w.mustAllow(argsOf())
+	if !strings.Contains(w.read(state41), `"phase"`) {
+		t.Error("the command forgot the change")
+	}
+	if code, lines := w.start(); code != 0 || strings.Contains(w.read(state41), `"phase"`) {
+		t.Errorf("%d %q", code, lines)
+	}
 }
 
 // A run that wrote its files and ended before systemd read them is finished by the next one.

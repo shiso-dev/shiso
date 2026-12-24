@@ -30,7 +30,7 @@ The command reads the user, `odoo.conf`, the databases and the database role fro
 
 The wrong service? What Odoo needs for its next start stays with the first one, so the command refuses to name another. It says which file to take away and which Odoo to restart; run it again after that.
 
-While a deploy runs, or an unfinished one has Odoo closed, neither command changes anything.
+While a deploy runs, or an unfinished one has Odoo closed, neither command changes anything. The same holds while a change of the release was cut off, for example by a power cut: the command names the service to start, which puts back what ran before. Then run the command again.
 
 `sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove deploy --name acme-prod` takes it back; what Odoo needs for its next start stays and is named.
 
@@ -53,7 +53,7 @@ A command with full rights (`+`, `!` or `!!` before a command of the service), a
 
 An `odoo.conf` that is a link or lies in a folder of the system.
 
-An `odoo.conf` that Odoo could read in another way than SHISO. Write each option of `[options]` once, as `name = value`, from the start of the line. The command names the line.
+An `odoo.conf` that Odoo could read in another way than SHISO. Write each option of `[options]` once, as `name = value`, from the start of the line, and nothing below `[DEFAULT]`: Odoo reads those options too. The command names the line.
 
 An Odoo whose start line does not say its settings. `ExecStart` must have `-c /full/path/odoo.conf`, without a variable, and the running Odoo must use that file and the same database options. The database and its role are read from there only: a service with `PGUSER`, `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is refused. Use `db_user`, `db_host`, `db_port` and `db_name` in `odoo.conf`.
 
@@ -68,9 +68,14 @@ The code of this environment can reach another one. Deploys then need a person w
 | The role reaches another database, or has a right on something in it | Take the right away |
 | A database in `db_name` does not belong to the role | Make the role its owner |
 | No `db_name`, and the role has more than one database | Name the databases of this environment in `db_name` |
+| A database is open | Every role of this PostgreSQL can create things in it, or has a right on a table. Run the lines that the command prints (below) |
 | The database is on another server | Nothing: nobody can see from here who else uses it |
 
-Rights that PostgreSQL gives to everybody (`PUBLIC`) are not looked at. Before you allow deploys on a server with databases of several clients, close each database to the others, as PostgreSQL's administrator. For the database `acme_prod` of the role `acme`:
+### Databases that are open to every role
+
+Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and the templates count only while another role can connect to them.
+
+Close each database to the others, as PostgreSQL's administrator. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 
 ```sql
 \c acme_prod
@@ -79,7 +84,29 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT ALL ON SCHEMA public TO "acme";
 ```
 
-The owner of the database keeps all rights. A role that only reads there, for example for a report, then needs `GRANT CONNECT ON DATABASE "acme_prod" TO` its name.
+The owner of the database keeps all rights. Look first whether the Odoo of that database logs in as its owner (`\l` shows the owner), because otherwise it cannot connect afterwards. Make its role the owner, or give it rights of its own before you run the lines: `GRANT CONNECT, TEMPORARY ON DATABASE "acme_prod" TO` its name, and `GRANT ALL ON SCHEMA public TO` its name.
+
+A role that only reads there, for example for a report, then needs `GRANT CONNECT ON DATABASE "acme_prod" TO` its name.
+
+Every Odoo connects to the database `postgres`, so it stays open for that, and only the right to create goes. Do the same in `template1`, from which PostgreSQL makes new databases:
+
+```sql
+\c postgres
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+\c template1
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+```
+
+If somebody gave `PUBLIC` a right on tables, the command names one of them, with the line that takes it back. `\dp *.*` lists them all: `PUBLIC` is the entry that begins with `=`. For a whole schema:
+
+```sql
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
+```
+
+That also takes away what an extension gave, such as PostGIS on `spatial_ref_sys`. Give it back to the role that needs it.
+
+A database that Odoo makes later is open again on such a version, and the next check says so. What the command does not look at: functions that run with the rights of their owner (`SECURITY DEFINER`), and large objects.
 
 ## After somebody took over SHISO
 

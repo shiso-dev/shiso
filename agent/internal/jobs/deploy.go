@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -178,7 +179,8 @@ func (s server) beside(l List) (old *List, err error) {
 }
 
 // lock keeps the jobs of this environment out while the command writes. It is taken after the yes: a question can wait
-// for hours.
+// for hours. It is an error while a change of the release is unfinished: the job that puts it back needs its list and
+// its unit as they are.
 func (s server) lock(l List) (*os.File, error) {
 	if err := s.ownFolder(l.stateFolder(), strconv.Itoa(s.uid), strconv.Itoa(s.gid), 0o700); err != nil {
 		return nil, err
@@ -188,7 +190,28 @@ func (s server) lock(l List) (*os.File, error) {
 		return nil, err
 	}
 	defer records.Close()
-	return deploy.Lock(records, 0)
+	lock, err := deploy.Lock(records, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.finished(l); err != nil {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
+}
+
+func (s server) finished(l List) error {
+	if _, err := os.Lstat(s.at(listPath(l.Name))); errors.Is(err, fs.ErrNotExist) {
+		return nil // without a list the job repairs nothing: the command writes one, and keeps the state as it is
+	}
+	state, err := s.readState(l)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil && state.Change != nil {
+		err = fmt.Errorf("a change of the release of environment %d is not finished. Start %s.service, which puts back what ran before, and then run this command again", l.Environment, l.unitName())
+	}
+	return err
 }
 
 // free: no run of a job is changing these services now, and none has to repair them first.

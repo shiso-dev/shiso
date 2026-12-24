@@ -85,7 +85,7 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 	unit := l.unitName()
 	l, e, lock, broken := s.repair(l.Name)
 	if lock != nil {
-		defer lock.Close()
+		lock.Close() // a check changes nothing and can take a minute, and so can the deletion of what the agent left
 	}
 	request, asked, refused := s.takeRequest(unit)
 	if request.ID != "" {
@@ -99,7 +99,6 @@ func (s server) runDeploy(args []string, w io.Writer) int {
 	case !asked:
 		out.Done(nil)
 	default:
-		lock.Close() // a check changes nothing, and can take a minute
 		out.Done(s.check(context.Background(), l, e))
 	}
 	return 0
@@ -157,11 +156,7 @@ func (s server) openOwn(path string, whole bool) (*os.Root, error) {
 }
 
 func (s server) openEnvironment(l List) (*deploy.Environment, error) {
-	raw, err := s.readOwn(l.stateFolder() + "/" + deploy.StateFile)
-	if err != nil {
-		return nil, err
-	}
-	state, err := deploy.ParseState(raw)
+	state, err := s.readState(l)
 	if err != nil {
 		return nil, err
 	}
