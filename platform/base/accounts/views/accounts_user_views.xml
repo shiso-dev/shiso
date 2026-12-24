@@ -15,8 +15,8 @@
     <field name="arch" type="xml">
       <list name="people.list" string="People and access" items="people">
         <field name="display_name" string="Person" ordering="username" weight="3"/>
-        <field name="username" string="Username" ordering="username" phone_priority="3"/>
-        <field name="email" string="Email" phone_priority="3"/>
+        <field name="username" string="Username" ordering="username" phone_priority="3" optional="hide"/>
+        <field name="email" string="Email" phone_priority="3" optional="hide"/>
         <field name="access" string="Access" weight="2"/>
         <field name="status" string="Status" widget="status"/>
       </list>

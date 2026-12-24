@@ -1,24 +1,107 @@
-.settings {
+.settings,
+.page {
   min-inline-size: 0;
 }
-/* The bar scrolls sideways at a phone, so its rule is drawn inside the box and the current tab's
-   line sits on it: nothing pokes out below, so it never scrolls up and down. */
-.tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  max-inline-size: 100%;
-  border-block-end: 0;
-  box-shadow: inset 0 calc(-1 * var(--line-width)) 0 var(--border);
+/* Below 75rem the names are a button's menu: a table beside them would lose its last columns. */
+.list {
+  display: none;
 }
-/* The section's list bar, below the tabs, as it is below the title on every other list. */
-.listBar:not(:empty) {
+.narrow {
   margin-block-end: var(--space-4);
 }
-.tabs > [aria-selected="true"]::after {
-  inset-block-end: 0;
+/* The page's list bar, above the page as it is on every other list; its place is kept while it
+   loads. */
+.listBar {
+  margin-block-end: var(--space-4);
 }
-.tabs > * {
+@media (min-width: 75rem) {
+  .narrow {
+    display: none;
+  }
+  /* The same side card as a project's workspace. It stays while the page scrolls, and scrolls by
+     itself when the window is lower than its names. */
+  .columns {
+    display: grid;
+    grid-template-columns: var(--workspace-pane) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    position: sticky;
+    inset-block-start: calc(var(--topbar-height) + var(--space-4));
+    max-block-size: calc(100dvh - var(--topbar-height) - var(--space-8));
+    overflow-y: auto;
+    padding: var(--space-2);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+}
+.tab {
+  position: relative;
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
   white-space: nowrap;
+}
+.tab svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab:hover {
+  background: var(--surface-hover);
+}
+.tab[aria-selected="true"] {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.tab[aria-selected="true"] svg {
+  color: inherit;
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: 0;
+  inline-size: var(--space-half);
+  border-radius: var(--space-half);
+  background: var(--accent);
+}
+.tab[data-heads] {
+  margin-block-start: var(--space-8);
+}
+/* It belongs to the names below it and opens none of them. */
+.heading {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: var(--space-3);
+  padding-block-end: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-semibold);
+  pointer-events: none;
+}
+/* A name after a heading's group would read as one of it: a line says it is not. */
+.tab[data-apart] {
+  margin-block-start: var(--space-4);
+}
+.tab[data-apart]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(100% + var(--space-2));
+  border-block-start: 1px solid var(--border);
 }

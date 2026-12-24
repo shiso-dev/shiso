@@ -57,6 +57,12 @@ ROLE_COLUMNS = (
     ("receive_alerts_label", "Receive alerts"),
     ("mail_clear_history_label", "Clear history"),
 )
+ROLE_COLUMNS_HIDDEN = (
+    "add_servers_label",
+    "discover_hosts_label",
+    "adopt_inventory_label",
+    "mail_clear_history_label",
+)
 
 
 def test_the_views_equal_the_snapshot_after_the_rename_map():
@@ -103,6 +109,11 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 or {**by_field["add_servers_label"], "field": field, "key": field, "label": label}
                 for field, label in ROLE_COLUMNS
             ]
+    # Hidden at first since the names of Settings stand beside the lists.
+    hidden = {"accounts.User": ("username", "email"), "accounts.Role": ROLE_COLUMNS_HIDDEN}
+    for name, fields in hidden.items():
+        for column in expected[name]["list"]["children"]:
+            column["optional"] = column["field"] in fields
     # `mail_clear_history` is new with the chatter; it comes last under Administration.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]

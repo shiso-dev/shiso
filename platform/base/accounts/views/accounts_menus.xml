@@ -13,12 +13,12 @@
 
   <menuitem id="menu_settings" name="Settings" sequence="105" web_icon="settings"/>
   <menuitem id="accounts_user_menu" name="People and access" parent="menu_settings"
-            action="accounts_user_action" sequence="10"/>
+            action="accounts_user_action" sequence="10" web_icon="users"/>
   <menuitem id="accounts_role_menu" name="Roles" parent="menu_settings"
-            action="accounts_role_action" sequence="20"/>
+            action="accounts_role_action" sequence="20" web_icon="shield-check"/>
   <!-- These two have no model of their own, so `groups` says who sees them. -->
   <menuitem id="accounts_menu_service_accounts" name="Service accounts" parent="menu_settings"
-            action="accounts_action_service_accounts" sequence="30" groups="administrator"/>
+            action="accounts_action_service_accounts" sequence="30" groups="administrator" web_icon="bot"/>
   <menuitem id="accounts_menu_security" name="Security" parent="menu_settings"
-            action="accounts_action_security" sequence="40" groups="administrator"/>
+            action="accounts_action_security" sequence="40" groups="administrator" web_icon="lock"/>
 </odoo>

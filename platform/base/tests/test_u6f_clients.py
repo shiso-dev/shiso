@@ -211,3 +211,11 @@ def test_the_form_declares_people_as_lines_and_email_phone_as_optional_columns(a
     assert not columns["name"].get("optional")
     visible = admin_api.get("/api/v1/view-preferences/tenancy.Client").json()["columns"]
     assert "email" not in visible and "phone" not in visible and "name" in visible
+
+
+def test_a_person_who_chose_his_columns_keeps_them_when_one_is_hidden_at_first(admin_api):
+    url = "/api/v1/view-preferences/accounts.User"
+    assert admin_api.get(url).json()["columns"] == ["display_name", "access", "status"]
+    chosen = ["display_name", "username", "email", "status"]
+    assert admin_api.patch(url, {"columns": chosen}, format="json").status_code == 200
+    assert admin_api.get(url).json()["columns"] == chosen

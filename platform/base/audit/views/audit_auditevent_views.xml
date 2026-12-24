@@ -8,7 +8,7 @@
         <field name="action" string="Event" ordering="action" weight="2"/>
         <field name="occurred_at" string="When" widget="time" ordering="occurred_at"/>
         <field name="actor_name" string="Who"/>
-        <field name="target_type_label" string="Target type"/>
+        <field name="target_type_label" string="Target type" optional="hide"/>
         <field name="target" string="Target" widget="reference"/>
         <field name="outcome" string="Outcome" ordering="outcome" widget="status"/>
       </list>

@@ -157,9 +157,16 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     settled(page)
     # the title is the tab's own name
     expect(page.get_by_role("heading", name="People and access", exact=True)).to_be_visible()
-    tabs = page.get_by_role("tablist", name="Settings", exact=True)
-    tab = tabs.get_by_role("tab", name="People and access", exact=True)
-    expect(tab).to_have_attribute("aria-selected", "true")
+    if width == 1280:
+        tabs = page.get_by_role("tablist", name="Settings", exact=True)
+        tab = tabs.get_by_role("tab", name="People and access", exact=True)
+        expect(tab).to_have_attribute("aria-selected", "true")
+    else:  # a narrow window has the names in a button's menu
+        page.get_by_role("button", name="Settings pages", exact=True).click()
+        item = page.get_by_role("menuitem", name="People and access", exact=True)
+        expect(item).to_have_attribute("aria-current", "page")
+        page.keyboard.press("Escape")
+        expect(item).to_have_count(0)
     # Settings names itself once: the one-row title, with no breadcrumb row (decision 0122).
     expect(page.get_by_role("navigation", name="Breadcrumb")).to_have_count(0)
     capture(page, "settings", width)

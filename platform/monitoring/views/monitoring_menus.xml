@@ -10,11 +10,11 @@
        sent. -->
   <menuitem id="menu_alerts" name="Alerts" parent="base.menu_settings" sequence="58"/>
   <menuitem id="monitoring_alertrule_menu" name="Alert rules" parent="menu_alerts"
-            action="monitoring_alertrule_action" sequence="10"/>
+            action="monitoring_alertrule_action" sequence="10" web_icon="siren"/>
   <menuitem id="monitoring_channel_menu" name="Alert channels" parent="menu_alerts"
-            action="monitoring_channel_action" sequence="20"/>
+            action="monitoring_channel_action" sequence="20" web_icon="send"/>
   <menuitem id="monitoring_alertrecipient_menu" name="Alert recipients" parent="menu_alerts"
-            action="monitoring_alertrecipient_action" sequence="30"/>
+            action="monitoring_alertrecipient_action" sequence="30" web_icon="contact"/>
   <menuitem id="monitoring_maintenancewindow_menu" name="Maintenance windows" parent="menu_alerts"
-            action="monitoring_maintenancewindow_action" sequence="40"/>
+            action="monitoring_maintenancewindow_action" sequence="40" web_icon="wrench"/>
 </odoo>

@@ -176,7 +176,7 @@ Real examples: `platform/discovery/views/accounts_role_views.xml` (adds columns 
 
 ### Menus
 
-`<menuitem id="menu_backup" name="Backups" sequence="50" web_icon="database"/>` with no `parent` is an app: it has a tile on the home menu (`/home`), and the header shows its menus while one of its pages is open. An item has a `parent` app and an `action`. `web_icon` is a Lucide name and belongs on the app (without one, the tile shows a box). The key is the full id with the module (`base.menu_fleet`), so an add-on cannot clash with a core one. Put an item in another module's app with `parent="base.menu_fleet"`; hide a core menu from an add-on with `<menuitem id="base.tenancy_project_menu" active="False"/>`.
+`<menuitem id="menu_backup" name="Backups" sequence="50" web_icon="database"/>` with no `parent` is an app: it has a tile on the home menu (`/home`), and the header shows its menus while one of its pages is open. An item has a `parent` app and an `action`. `web_icon` is a Lucide name and belongs on the app and on a page of Settings, whose list on the left draws it (without one, a box is drawn). The key is the full id with the module (`base.menu_fleet`), so an add-on cannot clash with a core one. Put an item in another module's app with `parent="base.menu_fleet"`; hide a core menu from an add-on with `<menuitem id="base.tenancy_project_menu" active="False"/>`.
 
 ```xml
 <menuitem id="menu_backup" name="Backups" sequence="50" web_icon="database"/>

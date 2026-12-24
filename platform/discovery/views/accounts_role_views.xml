@@ -7,8 +7,8 @@
     <field name="inherit_id" ref="base.accounts_role_view_list"/>
     <field name="arch" type="xml">
       <xpath expr="//field[@name='add_servers_label']" position="after">
-        <field name="discover_hosts_label" string="Run scans"/>
-        <field name="adopt_inventory_label" string="Adopt databases"/>
+        <field name="discover_hosts_label" string="Run scans" optional="hide"/>
+        <field name="adopt_inventory_label" string="Adopt databases" optional="hide"/>
       </xpath>
     </field>
   </record>

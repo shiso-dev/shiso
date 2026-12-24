@@ -24,6 +24,22 @@ def test_the_roles_list_has_a_column_for_every_permission():
         assert found[f"{key}_label"].label == level_sets.CAPABILITY_LABELS[key]
 
 
+def test_the_settings_lists_hide_at_first_what_does_not_fit_beside_their_names():
+    hidden = {
+        "accounts.User": {"username", "email"},
+        "accounts.Role": {
+            "add_servers_label",
+            "discover_hosts_label",
+            "adopt_inventory_label",
+            "mail_clear_history_label",
+        },
+        "modules.Module": {"author", "origin"},
+    }
+    for name, fields in hidden.items():
+        found = {field for field, node in columns(name).items() if node.optional}
+        assert found == fields, name
+
+
 def test_lists_link_their_environment_and_project():
     for name in ("monitoring.AlertRecipient", "monitoring.MaintenanceWindow"):
         found = columns(name)

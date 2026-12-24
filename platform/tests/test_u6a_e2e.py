@@ -153,14 +153,14 @@ def test_a_role_level_is_changed_on_its_form(page, live_server, ui_world):
     page.get_by_role("link", name="Developer", exact=True).click()
     settled(page)
     role_id = int(page.url.rsplit("/", 1)[1])
-    assert api(page, live_server, f"role-settings/{role_id}")["discover_hosts"] == "none"
+    assert api(page, live_server, f"role-settings/{role_id}")["approve_prod_change"] == "none"
     expect(page.get_by_text("None", exact=True).first).to_be_visible()  # a label, not "none"
     expect(page.get_by_text("none", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Edit", exact=True).click()
-    choose(page, "Run scans", "All")
+    choose(page, "Approve production", "All")
     page.get_by_role("button", name="Save changes", exact=True).click()
     expect(page.get_by_role("button", name="Edit", exact=True)).to_be_visible()
-    assert api(page, live_server, f"role-settings/{role_id}")["discover_hosts"] == "all"
+    assert api(page, live_server, f"role-settings/{role_id}")["approve_prod_change"] == "all"
     page.goto(f"{live_server.url}/roles")
     settled(page)
     expect(

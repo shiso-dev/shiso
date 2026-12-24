@@ -8,7 +8,7 @@
     <field name="arch" type="xml">
       <xpath expr="//field[@name='approve_prod_change_label']" position="after">
         <field name="view_logs_label" string="View logs"/>
-        <field name="add_servers_label" string="Add servers"/>
+        <field name="add_servers_label" string="Add servers" optional="hide"/>
       </xpath>
     </field>
   </record>

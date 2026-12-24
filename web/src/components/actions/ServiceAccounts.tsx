@@ -457,7 +457,7 @@ export default function ServiceAccounts() {
                   <th scope="col">Owner</th>
                   <th scope="col">Status</th>
                   <th scope="col">Created</th>
-                  <th scope="col">
+                  <th scope="col" className={styles.twoButtons}>
                     <span className={styles.sr}>Actions</span>
                   </th>
                 </tr>
@@ -469,7 +469,7 @@ export default function ServiceAccounts() {
                     <td>{ownerName(account.service_account_owner)}</td>
                     <td>{account.is_active ? "Active" : "Inactive"}</td>
                     <td>{day(account.date_joined)}</td>
-                    <td>
+                    <td className={styles.twoButtons}>
                       <button
                         type="button"
                         className={styles.button}

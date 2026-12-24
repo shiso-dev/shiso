@@ -20,7 +20,7 @@ def test_the_menu_api_sends_the_icon_each_menu_record_declares(world):
     assert icons["base.menu_fleet"] == "server"
     assert icons["monitoring.menu_monitoring"] == "heart-pulse"
     assert icons["base.menu_settings"] == "settings"
-    # only an app has an icon; an entry has none
+    # an app has an icon, and a page of Settings (below); an entry of a header has none
     assert [icons[k] for k in ("base.tenancy_project_menu", "base.tenancy_client_menu")] == [
         None,
         None,
@@ -35,3 +35,28 @@ def test_no_key_to_icon_table_in_the_web_code():
         "KIND_ICONS",
         "IconName",
     ]
+
+
+@pytest.mark.django_db
+def test_the_pages_of_settings_bring_an_icon_for_the_list_on_the_left(world):
+    tree = api_as(make_admin("settings-icons")).get("/api/v1/navigation?version=2").json()
+    settings = next(app for app in tree["apps"] if app["key"] == "base.menu_settings")
+    icons = {item["label"]: item.get("icon") for item in settings["items"]}
+    expected = {
+        "People and access": "users",
+        "Roles": "shield-check",
+        "Service accounts": "bot",
+        "Security": "lock",
+        "Modules": "package",
+        "Outgoing mail": "mail",
+        "Alert rules": "siren",
+        "Alert channels": "send",
+        "Alert recipients": "contact",
+        "Maintenance windows": "wrench",
+        "Configuration": "file-cog",
+        "Secrets": "key-round",
+        "Audit log": "scroll-text",
+    }
+    assert {name: icons[name] for name in expected} == expected
+    # the button that chooses a table's columns has this one, and stands on the same page
+    assert "sliders-horizontal" not in icons.values()
