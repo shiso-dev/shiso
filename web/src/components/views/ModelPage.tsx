@@ -76,12 +76,16 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     id,
     parented ? metadata.data?.workspace_parent : undefined,
   );
+  // A list with an entry of its own in the menu stands beside its parent's, not under it.
+  const inMenu = services.navigation.apps.some((app) =>
+    app.items.some((item) => item.route === config.route),
+  );
   useModelBreadcrumbs(
     config,
     id,
     !parented && (Boolean(metadata.data) || Boolean(metadata.error)),
     // a refused list still shows a way back: the landing page is the parent
-    metadata.data?.workspace_parent ??
+    (inMenu ? undefined : metadata.data?.workspace_parent) ??
       (metadata.error
         ? { label: "Attention", route: "/attention" }
         : undefined),

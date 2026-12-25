@@ -195,8 +195,8 @@ def test_invited_developer_sets_password_enrols_and_signs_in_with_fresh_totp(
     assert page.get_by_role("link", name="Hosts", exact=True).count() == 0
     assert page.get_by_role("link", name="People and access", exact=True).count() == 0
     # Attention is in no app: its menus are reached through the home menu
-    page.get_by_role("link", name="All apps", exact=True).click()
-    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Fleet").click()
+    page.get_by_role("link", name="SHISO: All apps", exact=True).click()
+    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Projects").click()
     expect(page.get_by_role("link", name="Projects", exact=True)).to_be_visible()
     page.evaluate("window.shellIdentity = 'same-document'")
     page.get_by_role("link", name="Projects", exact=True).click()
@@ -209,9 +209,9 @@ def test_invited_developer_sets_password_enrols_and_signs_in_with_fresh_totp(
     for width in (1024, 640):
         no_overflow(page, width)
     page.keyboard.press("Escape")
-    switcher = page.get_by_role("button", name="Fleet menu", exact=True)
+    switcher = page.get_by_role("button", name="Projects: switch app", exact=True)
     switcher.click()
-    menu = page.get_by_role("menu", name="Fleet menu", exact=True)
+    menu = page.get_by_role("menu", name="Projects: switch app", exact=True)
     expect(menu.get_by_role("menuitem", name="Projects", exact=True)).to_be_visible()
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)

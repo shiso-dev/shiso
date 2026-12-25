@@ -334,7 +334,7 @@ def open_surface(page: Page, live_server, surface: Surface, ui_world) -> str:
             "main article :is(input, [role=combobox], button[aria-haspopup])"
         ).first.wait_for()
     if surface.name == "dialog:add-server":
-        add = page.get_by_role("button", name="Add server", exact=True)
+        add = page.get_by_role("button", name="New", exact=True)
         if add.count() != 1:
             return "blocked: no Add server for this role"
         add.click()

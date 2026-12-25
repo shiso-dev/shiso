@@ -94,8 +94,7 @@ def test_question_mark_opens_the_sheet_and_escape_closes_it(page, live_server, u
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/attention")
     settled(page)
-    box = page.get_by_role("combobox", name=SEARCH)
-    box.focus()
+    box = open_menu(page)
     page.keyboard.type("?")
     expect(page.get_by_role("dialog")).to_have_count(0)  # typing in a field is not a shortcut
     box.fill("")

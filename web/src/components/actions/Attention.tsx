@@ -135,6 +135,19 @@ export default function Attention() {
                   label: "Item",
                   weight: 3,
                 },
+                // only a page with incidents has something to say here
+                ...(page.data.results.some((row) => row.detail)
+                  ? [
+                      {
+                        type: "field" as const,
+                        key: "detail",
+                        field: "detail",
+                        label: "Kind",
+                        weight: 2,
+                        phone_priority: 2,
+                      },
+                    ]
+                  : []),
                 {
                   type: "field",
                   key: "raised",

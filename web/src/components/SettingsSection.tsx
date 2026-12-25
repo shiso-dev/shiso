@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   RouterProvider,
@@ -13,12 +13,11 @@ import { useOpenAction } from "../lib/open-action";
 import { openHref } from "../lib/server-path";
 import { headed, MenuDropdown } from "./MenuDropdown";
 import { NotFound } from "./NotFound";
-import { BarHost, TitleOwned, useFoldedTitle } from "./PageFrame";
+import { TitleOwned, useFoldedTitle } from "./PageFrame";
 import { Icon } from "./views/Icon";
 import styles from "./SettingsSection.module.css";
-import frameStyles from "./Shell.module.css";
 import viewStyles from "./views/Views.module.css";
-import { SETTINGS_GROUP, showsList } from "../lib/navigation";
+import { SETTINGS_GROUP } from "../lib/navigation";
 
 /** Scrolls the list, never the page, until the current name is in view. */
 function bringIntoList(tab: HTMLElement | null) {
@@ -38,8 +37,6 @@ export function SettingsSection({ children }: { children: ReactNode }) {
   const path = usePageLocation().pathname;
   const open = useOpenAction();
   const navigate = useNavigate();
-  // The names stand under the page's title, so the page's own list bar goes above the page alone.
-  const [listBar, setListBar] = useState<HTMLElement | null>(null);
   const tabs = navigation.apps
     .filter((app) => app.key === SETTINGS_GROUP)
     .flatMap((app) => app.items);
@@ -131,21 +128,11 @@ export function SettingsSection({ children }: { children: ReactNode }) {
                 items={items}
               />
             </div>
-            {showsList(selected) && (
-              <div
-                ref={setListBar}
-                className={`${styles.listBar} ${frameStyles.panelBar}`}
-                data-bar-host=""
-                data-ghost=""
-              />
-            )}
-            <BarHost.Provider value={listBar}>
-              {tabs.map((tab) => (
-                <TabPanel key={tab.key} id={tab.key}>
-                  {children}
-                </TabPanel>
-              ))}
-            </BarHost.Provider>
+            {tabs.map((tab) => (
+              <TabPanel key={tab.key} id={tab.key}>
+                {children}
+              </TabPanel>
+            ))}
           </div>
         </Tabs>
       </section>

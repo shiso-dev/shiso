@@ -129,8 +129,10 @@ def test_an_environment_from_attention_opens_inside_its_project(page, live_serve
     settled(page)
     crumbs = page.get_by_role("navigation", name="Breadcrumb")
     # The trail keeps the list the person came from.
-    expect(crumbs.get_by_role("link").first).to_have_text("Attention")
-    expect(crumbs.get_by_role("link", name="Acme ERP", exact=True)).to_be_visible()
+    expect(crumbs.get_by_role("link")).to_have_text(["Acme ERP"])
+    crumbs.get_by_role("button", name="Earlier pages").click()
+    expect(page.get_by_role("menuitem")).to_have_text(["Attention"])
+    page.keyboard.press("Escape")
     expect(pane(page)).to_be_visible()
     capture(page, "attention-to-workspace", 1280)
 
@@ -140,8 +142,12 @@ def test_the_environment_record_trail_is_project_first(page, live_server, ui_wor
     page.goto(f"{live_server.url}/environments/{ui_world['prod'].pk}")
     settled(page)
     crumbs = page.get_by_role("navigation", name="Breadcrumb")
-    expect(crumbs.get_by_role("link").nth(0)).to_have_text("Projects")
-    expect(crumbs.get_by_role("link").nth(1)).to_have_text("Acme ERP")
+    # the step before is the link; the list is behind the dots
+    expect(crumbs.get_by_role("link")).to_have_text(["Acme ERP"])
+    crumbs.get_by_role("button", name="Earlier pages").click()
+    expect(page.get_by_role("menuitem")).to_have_text(["Projects"])
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menuitem")).to_have_count(0)
     crumbs.get_by_role("link", name="Acme ERP", exact=True).click()
     page.wait_for_url(re.compile(r"/projects/\d+"))
     expect(pane(page)).to_be_visible()

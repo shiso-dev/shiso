@@ -694,7 +694,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "Add server",
     "endpoint": "/api/v1/models/agents.host/",
     "label": "Servers",
     "model": "agents.Host",
@@ -1084,7 +1083,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.candidate/",
     "label": "Discovery",
     "model": "discovery.Candidate",
@@ -1704,7 +1702,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -2320,7 +2317,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -2579,7 +2575,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -3323,7 +3318,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "Add server",
     "endpoint": "/api/v1/models/agents.host/",
     "label": "Servers",
     "model": "agents.Host",
@@ -3713,7 +3707,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.candidate/",
     "label": "Discovery",
     "model": "discovery.Candidate",
@@ -4333,7 +4326,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -4950,7 +4942,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -5210,7 +5201,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -5954,7 +5944,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "Add server",
     "endpoint": "/api/v1/models/agents.host/",
     "label": "Servers",
     "model": "agents.Host",
@@ -6344,7 +6333,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.candidate/",
     "label": "Discovery",
     "model": "discovery.Candidate",
@@ -6964,7 +6952,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -7581,7 +7568,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -7841,7 +7827,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -8438,7 +8423,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -9047,7 +9031,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -9287,7 +9270,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -10031,7 +10013,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "Add server",
     "endpoint": "/api/v1/models/agents.host/",
     "label": "Servers",
     "model": "agents.Host",
@@ -10417,7 +10398,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.candidate/",
     "label": "Discovery",
     "model": "discovery.Candidate",
@@ -11037,7 +11017,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -11654,7 +11633,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -11894,7 +11872,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -12491,7 +12468,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -13100,7 +13076,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -13340,7 +13315,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",
@@ -13917,7 +13891,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -14486,7 +14459,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/discovery.resource/",
     "label": "Resources",
     "model": "discovery.Resource",
@@ -15095,7 +15067,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.environment/",
     "label": "Environments",
     "model": "tenancy.Environment",
@@ -15335,7 +15306,6 @@
     "type": "list"
    },
    "resource": {
-    "create_label": "",
     "endpoint": "/api/v1/models/tenancy.project/",
     "label": "Projects",
     "model": "tenancy.Project",

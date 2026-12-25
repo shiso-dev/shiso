@@ -12,7 +12,6 @@ from base.tests.test_xml_views import addon, build
 from base.view_engine.registry import declarations
 
 pytestmark = pytest.mark.django_db
-FLEET = "base.menu_fleet"
 
 
 @pytest.fixture(autouse=True)
@@ -31,8 +30,9 @@ def apps_of(user: Any) -> list[tuple[str, list[str]]]:
 
 
 def test_an_administrators_apps(world):
-    fleet, monitoring, settings = apps_of(make_admin("apps-admin"))
-    assert fleet == ("Fleet", ["Projects", "Clients", "Servers", "Discovery", "Operations"])
+    projects, servers, monitoring, settings = apps_of(make_admin("apps-admin"))
+    assert projects == ("Projects", ["Projects", "Clients"])
+    assert servers == ("Servers", ["Servers", "Discovery", "Operations"])
     assert monitoring == ("Monitoring", ["Incidents", "Delivery log"])
     assert settings[0] == "Settings"
     assert settings[1][:2] == ["People and access", "Roles"]
@@ -44,14 +44,15 @@ def test_a_consultants_apps(world):
         user=user, role=Role.objects.get(key="functional_consultant"), client=world.a
     )
     assert apps_of(user) == [
-        ("Fleet", ["Projects", "Clients", "Operations"]),
+        ("Projects", ["Projects", "Clients"]),
+        ("Servers", ["Operations"]),
         ("Monitoring", ["Incidents"]),
     ]
 
 
-def test_with_only_base_the_apps_are_fleet_and_settings():
+def test_with_only_base_the_apps_are_projects_and_settings():
     groups = sorted(build().groups, key=lambda group: group.order)
-    assert [group.label for group in groups] == ["Fleet", "Settings"]
+    assert [group.label for group in groups] == ["Projects", "Settings"]
     assert [item.label for item in groups[0].items] == ["Projects", "Clients"]
 
 

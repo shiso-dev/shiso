@@ -1,7 +1,8 @@
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
 
-const VIEWS = { card: "Cards", list: "List" } as const;
+// The order of the buttons; which view opens first is the action's view_mode.
+const VIEWS = { list: "List", card: "Cards" } as const;
 type CollectionViewName = keyof typeof VIEWS;
 
 /** The card and list entries of an action's view_mode, in order: the one place that set is named. */
@@ -21,7 +22,10 @@ export function ViewSwitcher({
   value: string;
   change: (view: CollectionViewName) => void;
 }) {
-  const offered = collectionViews(views);
+  const offered = Object.keys(VIEWS).filter(
+    (view): view is CollectionViewName =>
+      collectionViews(views).includes(view as CollectionViewName),
+  );
   if (offered.length < 2) return null;
   return (
     <div className={styles.viewChoice} role="group" aria-label="View">

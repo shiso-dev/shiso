@@ -51,7 +51,13 @@ function present(
     if (node.block && record[node.field] == null) return false;
     return !node.visible || evaluateDomain(node.visible, now);
   }
-  if (node.display_field && record[node.display_field] == null) return false;
+  // a related list's display field is one of its rows', not of this record
+  if (
+    !node.target_filter &&
+    node.display_field &&
+    record[node.display_field] == null
+  )
+    return false;
   if (node.visible && !evaluateDomain(node.visible, now)) return false;
   if (node.field)
     return record[node.field] !== undefined && record[node.field] !== null;

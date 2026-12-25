@@ -5,7 +5,7 @@
     <field name="name">recipients.list</field>
     <field name="model">monitoring.AlertRecipient</field>
     <field name="arch" type="xml">
-      <list name="recipients.list" string="Alert recipients" create_label="New alert recipient">
+      <list name="recipients.list" string="Alert recipients">
         <field name="address" string="Email address" weight="2"/>
         <field name="channel_name" string="Channel"/>
         <field name="environment_name" string="Environment" widget="reference" route="/environments"

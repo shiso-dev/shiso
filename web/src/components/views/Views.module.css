@@ -516,6 +516,44 @@
   min-inline-size: var(--control-height);
   min-block-size: var(--control-height);
 }
+/* The search and what follows it share the bar evenly, so the search stands in the page's middle. */
+.barEnd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex: 1 1 0;
+}
+/* In a tab's own bar it is as wide as its buttons: the search gives way. */
+.card[data-bare] > .toolbar > .barEnd {
+  flex: 1 0 auto;
+}
+@media (max-width: 45rem) {
+  .card[data-bare] > .toolbar > .barEnd {
+    flex-shrink: 1;
+  }
+}
+[data-page-frame] .toolbar {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-page-frame] .toolbar > .fieldHelp {
+  grid-column: 1 / -1;
+}
+@media (max-width: 64rem) {
+  [data-page-frame] .toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 45rem) {
+  [data-page-frame] .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .barEnd {
+    flex-wrap: wrap;
+  }
+}
 .searchBox {
   display: flex;
   align-items: center;
@@ -630,6 +668,26 @@
   padding-block: var(--space-3);
   font-size: var(--text-13);
 }
+/* The record field of a condition looks like the lists to choose from above it. */
+.builder [data-picker] input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-block-end: var(--space-3);
+  padding: var(--space-1) var(--space-8) var(--space-1) var(--space-2);
+  border: 0;
+  border-block-end: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+}
+.builder [data-picker] > svg {
+  inset-inline-end: var(--space-2);
+  inset-block-end: var(--space-3);
+}
 .builder .toolInput {
   font: inherit;
   font-size: var(--text-input);
@@ -670,6 +728,28 @@
   padding: var(--space-2);
   max-inline-size: calc(100vw - 2rem);
   z-index: var(--layer-popover);
+}
+/* The choices of a record field are as wide as the field. */
+.popover[data-trigger="ComboBox"] {
+  min-inline-size: var(--trigger-width);
+}
+p.menuItem {
+  margin: 0;
+}
+.menuMore {
+  color: var(--accent);
+}
+/* "Search more": one row for the search and the pages; a row is chosen, its texts are no links. */
+.pick .toolbar {
+  padding-inline: 0;
+  border: 0;
+}
+.pick .searchBox {
+  flex-basis: 12rem;
+}
+.pick td a {
+  color: inherit;
+  text-decoration: none;
 }
 .menuItem {
   padding: var(--space-1) var(--space-3);
@@ -763,25 +843,36 @@
 .frame {
   position: relative;
   max-inline-size: 100%;
-  overflow: auto;
+  overflow: clip;
   border-end-start-radius: var(--radius-card);
   border-end-end-radius: var(--radius-card);
 }
+.card > .frame:first-child {
+  border-radius: var(--radius-card);
+}
+/* Clipped, not scrolled, so the column names can stay under the page's bar. */
+.frame[data-wide] {
+  --page-top: 0rem;
+  overflow: auto;
+}
 .tableOptions {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: 0;
-  z-index: var(--layer-raised);
+  position: sticky;
+  inset-block-start: var(--page-top, 0rem);
+  z-index: calc(var(--layer-raised) + 1);
+  margin-inline-start: auto;
+  margin-block-end: calc(-1 * var(--row-height));
   display: grid;
   place-items: center;
   inline-size: var(--space-12);
   block-size: var(--row-height);
+  box-shadow: inset 0 calc(-1 * var(--line-width)) 0 var(--border);
   background: var(--surface-sunken);
 }
 /* A phone has no heading row: the options button has a row of its own above the rows. */
 @media (max-width: 40rem) {
   .tableOptions {
     position: static;
+    margin-block-end: 0;
     display: flex;
     justify-content: flex-end;
     inline-size: auto;
@@ -793,8 +884,12 @@
   inline-size: 100%;
   font-size: var(--text-body);
 }
+/* The line is a shadow: a collapsed border stays behind when the cell sticks. */
 .table th {
-  position: relative;
+  position: sticky;
+  inset-block-start: var(--page-top, 0rem);
+  z-index: var(--layer-raised);
+  box-shadow: inset 0 calc(-1 * var(--line-width)) 0 var(--border);
   background: var(--surface-sunken);
   color: var(--text-muted);
   font-size: var(--text-12);
@@ -805,6 +900,8 @@
 .table td {
   padding: var(--space-1) var(--space-4);
   block-size: var(--row-height);
+}
+.table td {
   border-block-end: 1px solid var(--border);
 }
 .table tr:last-child td {
@@ -819,6 +916,16 @@
 .table [data-focus-visible] {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+/* The arrow of the sorted column: level with its word, and it takes no height of its own. */
+.columnTitle > span {
+  display: inline-flex;
+  align-items: center;
+  block-size: 1em;
+  vertical-align: middle;
+  /* "middle" is that of the small letters, a pixel under the middle of the line */
+  position: relative;
+  inset-block-start: calc(-1 * var(--line-width));
 }
 /* A number column's heading sits over its right-aligned values, as in Odoo. */
 .table th[data-number] .columnTitle {
@@ -1383,8 +1490,10 @@
     max-block-size: calc(100dvh - var(--topbar-height) - 2 * var(--space-4));
     overflow-y: auto;
   }
-  /* The control panel still ends where the sheet ends (Shell.module.css). */
-  main:has(.withChatter) [data-page-frame]:not([data-workspace-content] *) {
+  /* The steps end where the sheet ends; the pager above ends at the page's edge, as on a list. */
+  main:has(.withChatter)
+    [data-page-frame]:not([data-workspace-content] *)
+    > [data-panel-bottom] {
     max-inline-size: min(
       var(--sheet-max),
       100% - var(--chatter-min) - var(--space-6)
@@ -1743,8 +1852,15 @@
   max-block-size: calc(100dvh - 2rem);
   overflow-y: auto;
 }
+.overlayTop {
+  place-items: start center;
+  padding-block-start: max(var(--space-12), var(--safe-top));
+}
 .modal[data-wide] {
   inline-size: min(100%, var(--sheet-max));
+  max-block-size: calc(100dvh - var(--space-12) - var(--space-4));
+  /* the content keeps its width when few rows need no scrollbar */
+  scrollbar-gutter: stable both-edges;
 }
 /* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
 .modal [role="dialog"] {
@@ -2296,6 +2412,11 @@
   .selectButton:is([data-focus-visible], [aria-expanded="true"]) {
   background: transparent;
   border-block-end-color: var(--accent);
+}
+/* A field that is wrong stays marked while the cursor is in it. */
+:is(.sheet, .dialogBody) .fieldInput input[aria-invalid="true"]:focus {
+  background: var(--status-danger-bg);
+  border-block-end-color: var(--status-danger-text);
 }
 :is(.sheet, .dialogBody) .fieldInput :is(.selectButton, [data-picker]) > svg {
   opacity: 0;

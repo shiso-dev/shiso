@@ -228,11 +228,7 @@ it("shows Discard from the start of editing, Save only while dirty, and Discard 
 it("opens a new record as the same form, empty and editable, with serializer errors inline", async () => {
   const { user, container, router } = mount();
   await user.click(
-    await screen.findByRole(
-      "button",
-      { name: "New client" },
-      { timeout: 5000 },
-    ),
+    await screen.findByRole("button", { name: "New" }, { timeout: 5000 }),
   );
   expect(router.state.location.pathname).toBe("/clients/new");
   const name = await screen.findByRole("textbox", { name: "Name" });
@@ -274,11 +270,7 @@ it("opens a new record as the same form, empty and editable, with serializer err
 it("discards a new record back to where it came from", async () => {
   const { user, router } = mount();
   await user.click(
-    await screen.findByRole(
-      "button",
-      { name: "New client" },
-      { timeout: 5000 },
-    ),
+    await screen.findByRole("button", { name: "New" }, { timeout: 5000 }),
   );
   await user.type(
     await screen.findByRole("textbox", { name: "Name" }),
@@ -360,6 +352,16 @@ it("saves with Ctrl+S, shows Changes saved and returns to reading", async () => 
   await screen.findByText("Changes saved.");
   expect(writes[0]?.method).toBe("PATCH");
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+it("Ctrl+S inside a record field first settles what was typed", async () => {
+  const { user } = mount("/clients/1");
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  const parent = await screen.findByRole("combobox", { name: "Parent" });
+  await user.clear(parent);
+  await user.type(parent, "Client 2");
+  await user.keyboard("{Control>}s{/Control}");
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]?.body).toMatchObject({ parent: "2" });
 });
 it("deletes from the gear menu and shows a referenced-record conflict", async () => {
   const { user } = mount("/clients/1");

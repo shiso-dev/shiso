@@ -13,12 +13,10 @@ import { canCreate } from "../../lib/can-create";
 export function CreateButton({
   config,
   metadata,
-  label,
   primary = false,
 }: {
   config: ModelConfig;
   metadata: ViewMetadata;
-  label: string;
   primary?: boolean;
 }) {
   const navigate = useNavigate();
@@ -35,7 +33,7 @@ export function CreateButton({
             : void navigate({ to: `${config.route}/new` })
         }
       >
-        {label}
+        New
       </button>
       {adding && Creator && (
         <Suspense fallback={null}>
@@ -61,7 +59,7 @@ export function RecordNew({
   const host = useRecordFrameHost("create");
   if (!host || !canCreate(metadata)) return null;
   return createPortal(
-    <CreateButton config={config} metadata={metadata} label="New" />,
+    <CreateButton config={config} metadata={metadata} />,
     host,
   );
 }

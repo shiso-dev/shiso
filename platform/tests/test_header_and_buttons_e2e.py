@@ -79,7 +79,8 @@ def test_nothing_moves_on_edit_and_a_form_without_buttons_has_one_row(
         frame = box(page.locator("[data-page-frame]"))["height"]
         if not declared_buttons(declaration.form):
             bare.append(declaration.model)
-            assert frame < 50, (declaration.model, frame)
+            # on a phone: the parent's touch target above the name's row, two lines and no more
+            assert frame < (72 if width == 375 else 50), (declaration.model, frame)
         edit = page.locator("#record-buttons button", has_text="Edit")
         if not edit.count() or edit.first.get_attribute("aria-disabled") == "true":
             continue

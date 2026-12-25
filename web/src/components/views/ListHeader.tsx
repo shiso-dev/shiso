@@ -23,15 +23,7 @@ export function ListHeader({
   const buttonsHost = useRecordFrameHost("buttons");
   const gear = <ListActions model={config.model} params={params} />;
   const create = canCreate(metadata) && (
-    <CreateButton
-      primary
-      config={config}
-      metadata={metadata}
-      label={
-        metadata.resource?.create_label ||
-        `New ${metadata.form.label.toLowerCase()}`
-      }
-    />
+    <CreateButton primary config={config} metadata={metadata} />
   );
   return folded ? (
     <>

@@ -4,7 +4,7 @@
     <field name="name">mail_servers.list</field>
     <field name="model">mail_server.MailServer</field>
     <field name="arch" type="xml">
-      <list name="mail_servers.list" string="Outgoing mail" items="mail servers" create_label="New mail server">
+      <list name="mail_servers.list" string="Outgoing mail" items="mail servers">
         <field name="name" string="Name" ordering="name" weight="2"/>
         <field name="host" string="Host" weight="2"/>
         <field name="security" string="Security"/>

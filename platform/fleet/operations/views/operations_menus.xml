@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <menuitem id="operations_operation_menu" name="Operations" parent="base.menu_fleet"
-            action="operations_operation_action" sequence="40"/>
+  <menuitem id="operations_operation_menu" name="Operations" parent="menu_servers"
+            action="operations_operation_action" sequence="30"/>
 </odoo>

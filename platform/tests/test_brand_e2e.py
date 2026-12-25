@@ -32,7 +32,8 @@ def test_top_bar_wordmark(page, live_server, ui_world, width):
     page.set_viewport_size({"width": width, "height": 700})
     page.goto(live_server.url + "/projects")
     settled(page)
-    assert page.get_by_role("link", name="SHISO", exact=True).is_visible()
+    home = page.get_by_role("link", name="SHISO: All apps", exact=True)
+    assert home.is_visible() and home.get_attribute("href") == "/home"
     assert wordmark_height(page, "header img[src='/shiso-wordmark.svg']") == 24
     viewport_bounds(page, width)
     assert page.evaluate("fetch('/favicon.svg').then(r => r.ok)")

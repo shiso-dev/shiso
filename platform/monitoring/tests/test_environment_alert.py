@@ -51,8 +51,9 @@ def test_the_worst_incident_with_the_count_of_the_others(world: SimpleNamespace)
     env = world.envs["A1-stg"]
     monitored(env, {"state": 0, "http_status": 0})
     make_incident(environment=env, severity="warning", subject="Slow")
+    # an incident's title is the environment's name, which the page says already: the line says what
     worst = make_incident(
-        environment=env, event_type="agent_offline", severity="critical", subject="Gone"
+        environment=env, event_type="agent_offline", severity="critical", subject=str(env)
     )
     make_incident(
         environment=env, event_type="disk_usage_high", severity="info", state="acknowledged"
@@ -60,7 +61,7 @@ def test_the_worst_incident_with_the_count_of_the_others(world: SimpleNamespace)
     assert alert(make_admin(), env) == {
         "tone": "danger",
         "icon": "warning",
-        "text": "Gone",
+        "text": "Agent offline",
         "href": f"/incidents/{worst.pk}",
         "more": 2,
         "tab": "incidents_tab",

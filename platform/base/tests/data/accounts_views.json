@@ -15,7 +15,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.accounts.role_settings.RoleSettingsSerializer",
   "endpoint": "/api/v1/models/accounts.role/",
   "filters": {
@@ -343,7 +342,6 @@
    "time_label": "",
    "title": "display_name"
   },
-  "create_label": "",
   "detail_serializer": "base.accounts.api.PersonSerializer",
   "endpoint": "/api/v1/models/accounts.user/",
   "filters": {

@@ -117,7 +117,7 @@ def test_the_reason_does_not_cover_the_form(page, live_server, ui_world, width):
 def test_pager_on_the_breadcrumb_row_actions_on_the_second(page, live_server, hook, width):
     hook_page(page, live_server, width)
     rows = page.evaluate("""() => {
-      const row = id => document.getElementById(id).parentElement;
+      const row = id => document.getElementById(id).closest('[data-page-frame] > div');
       return {pager: row("record-pager") === row("record-save"),
               actions: row("record-buttons") !== row("record-pager")};
     }""")

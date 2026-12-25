@@ -50,7 +50,7 @@ def test_client_create_validation_edit_and_delete(page, live_server, ui_world):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/clients")
-    page.get_by_role("button", name="New client", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     name = page.get_by_role("textbox", name="Name", exact=True)
     slug = page.get_by_role("textbox", name="Short name", exact=True)
     expect(name).to_be_visible()

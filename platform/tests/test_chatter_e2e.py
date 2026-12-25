@@ -56,12 +56,21 @@ def beside(page: Page) -> bool:
     chatter = history(page).bounding_box()
     assert sheet and chatter
     panel = page.locator("[data-page-frame]").bounding_box()
-    assert panel and abs(panel["x"] + panel["width"] - sheet["x"] - sheet["width"]) < 2
-    if chatter["x"] >= sheet["x"] + sheet["width"]:
+    assert panel and abs(panel["x"] - sheet["x"]) < 2
+    wide = chatter["x"] >= sheet["x"] + sheet["width"]
+    # the page's head ends at the page's edge (0254); the sheet keeps its own widest, 1400 px,
+    # and the chatter beside it fills the rest
+    edge = page.locator("main").evaluate(
+        "e => e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight)"
+    )
+    assert abs(panel["x"] + panel["width"] - edge) < 2
+    if wide:
         assert abs(chatter["y"] - sheet["y"]) < 2
-        return True
-    assert chatter["y"] >= sheet["y"] + sheet["height"]
-    return False
+        assert abs(chatter["x"] + chatter["width"] - edge) < 2
+    else:
+        assert chatter["y"] >= sheet["y"] + sheet["height"]
+        assert abs(sheet["width"] - min(panel["width"], 1400)) < 2
+    return bool(wide)
 
 
 def test_the_chatter_sits_beside_the_form_from_1534_px_and_below_it_otherwise(

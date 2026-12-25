@@ -119,7 +119,8 @@ function RelatedRecords({ node, record }: FieldProps) {
               />{" "}
               <RecordLink
                 to={`${node.route}/${text(row.id)}`}
-                label={text(row[card.title])}
+                // the server sends an unset display_field as ""
+                label={text(row[node.display_field || card.title])}
               />{" "}
               <span className={styles.muted}>
                 <Time value={row[card.time]} detail />

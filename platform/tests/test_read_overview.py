@@ -81,7 +81,7 @@ def test_attention_permissions_scoping_and_paging(world):
     second = api.get(first["next"]).json()
     assert api.get(second["previous"]).json() == first
     assert set(first["results"][0]) == {
-        "kind", "id", "label", "status", "tone", "icon", "raised_at", "route",
+        "kind", "id", "label", "detail", "status", "tone", "icon", "raised_at", "route",
     }  # fmt: skip
     for params in ({"page_size": 101}, {"cursor": "!!!"}, {"client": "bad"}):
         assert api.get("/api/v1/attention", params).status_code == 400
@@ -96,6 +96,19 @@ def test_attention_permissions_scoping_and_paging(world):
         assert not {"offline_host", "unassigned_database"} & {
             row["kind"] for row in response["results"]
         }
+    # `detail` goes with its row, as `label` does: a person of another client gets neither.
+    incident = make_incident(environment=Environment.objects.get(pk=world.a.envs["staging"]["id"]))
+    seen = api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
+    assert incident.rule.label in {row["detail"] for row in seen}
+    other = make_user("attention-other-client")
+    Grant.objects.create(
+        user=other, role=Role.objects.get(key="developer"), client_id=world.b.client["id"]
+    )
+    theirs = api_as(other).get("/api/v1/attention", {"page_size": 100}).json()["results"]
+    assert str(incident.pk) not in {row["id"] for row in theirs if row["kind"] == "open_incident"}
+    assert incident.rule.label not in {row["detail"] for row in theirs}
+    search = {"search": incident.rule.label}
+    assert api_as(other).get("/api/v1/attention", search).json()["count"] == 0
     # A denied kind must never query, even when its queryset would return rows.
     from fleet.agents.api import HostViewSet
 

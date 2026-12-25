@@ -111,7 +111,7 @@ def test_node_keys_are_names_and_menu_keys_are_the_full_ids():
     assert " key=" not in "".join(p.read_text(encoding="utf-8") for p in tenancy.glob("*.xml"))
     menus = etree.parse(str(tenancy / "tenancy_menus.xml")).getroot()
     ids = [m.get("id") for m in menus.iter("menuitem")]
-    group = next(g for g in xml_views.load().groups if g.key == "base.menu_fleet")
+    group = next(g for g in xml_views.load().groups if g.key == "base.menu_projects")
     keys = [group.key, *(item.key for item in group.items if item.key.startswith("base."))]
     assert keys == [f"base.{i}" for i in ids]
 
@@ -329,7 +329,7 @@ ERRORS = {
     "duplicate id": (DUP, None),
     "missing inherit_id": (inherit("<data/>", view="base.nothing"), 'ref="base.nothing"'),
     "menu action missing": (
-        MENU.format(attrs='parent="base.menu_fleet" action="nothing"'),
+        MENU.format(attrs='parent="base.menu_projects" action="nothing"'),
         "<menuitem",
     ),
     "menu parent missing": (

@@ -43,19 +43,31 @@ def consultant(ui_world: Any, **scope: Any) -> User:
 
 
 def crumbs(page: Page) -> list[str]:
-    """Every name in the trail, the current page last."""
+    """Every name in the trail, the current page last; the oldest are behind "…" (0254)."""
     nav = page.get_by_role("navigation", name="Breadcrumb").first
-    return [
-        text.strip()
-        for text in nav.locator("li a, [aria-current=page]").all_text_contents()
-        if text.strip()
-    ]
+    names: list[str] = []
+    dots = nav.get_by_role("button", name="Earlier pages")
+    if dots.count():
+        dots.click()
+        older = page.get_by_role("menuitem")
+        older.first.wait_for()
+        names = older.all_text_contents()
+        page.keyboard.press("Escape")
+        expect(older).to_have_count(0)
+    names += nav.locator("li a, [aria-current=page]").all_text_contents()
+    return [name.strip() for name in names if name.strip()]
 
 
 def box(locator: Any) -> dict[str, float]:
     found: dict[str, float] | None = locator.bounding_box()
     assert found, locator
     return found
+
+
+# A link's line of letters: its box without the padding that only makes it easy to hit.
+LETTERS = """a => { const r = a.getBoundingClientRect(), s = getComputedStyle(a);
+  const x = r.x + parseFloat(s.paddingLeft), y = r.y + parseFloat(s.paddingTop);
+  return { x, y, width: r.right - parseFloat(s.paddingRight) - x, height: r.bottom - y } }"""
 
 
 def frame_left(page: Page) -> float:
@@ -142,7 +154,12 @@ def test_going_back_by_breadcrumb_brings_the_pager_back(page, live_server, ui_wo
     name = crumbs(page)[-1]
     page.locator("main").get_by_role("link", name="Acme ERP / Staging").first.click()
     settled(page)
-    crumb(page, name).click()
+    trail = crumbs(page)
+    assert trail[0] == "Operations" and trail[-2] != name and name in trail, trail
+    page.get_by_role("navigation", name="Breadcrumb").get_by_role(
+        "button", name="Earlier pages"
+    ).click()
+    page.get_by_role("menuitem", name=name, exact=True).click()
     settled(page)
     expect(pager(page)).to_contain_text("1 / 3")
 
@@ -333,7 +350,7 @@ def test_a_parent_link_shares_the_title_row(page, live_server, ui_world):
     for path, parent in (
         ("/projects", None),
         ("/environments", "Projects"),
-        ("/discovery", "Servers"),
+        ("/discovery", None),
     ):
         if path == "/discovery":
             page.goto(live_server.url + path)
@@ -343,7 +360,8 @@ def test_a_parent_link_shares_the_title_row(page, live_server, ui_world):
         tops[path] = box(page.locator("main #record-bar"))["y"]
         if not parent:
             continue
-        link = box(crumb(page, parent))
+        # the letters: the link reaches further up, so that it is easy to hit
+        link = crumb(page, parent).evaluate(LETTERS)
         title = box(page.locator("main h1"))
         row = box(page.locator("#record-buttons").locator(".."))
         assert row["height"] <= 33, (path, row)
@@ -358,13 +376,13 @@ def test_a_parent_link_shares_the_title_row(page, live_server, ui_world):
     assert len(set(tops.values())) == 1, tops
 
 
-def test_discovery_from_the_menu_shows_its_parent(page, live_server, ui_world):
+def test_discovery_stands_beside_servers_not_under_it(page, live_server, ui_world):
     start(page, live_server, ui_world)
-    go(page, live_server, "/projects")
-    page.get_by_role("navigation", name="Main menu").get_by_role("button", name="Servers").click()
-    page.get_by_role("menuitem", name="Discovery").click()
+    go(page, live_server, "/hosts")
+    page.get_by_role("navigation", name="Main menu").get_by_role("link", name="Discovery").click()
     expect(page.locator("main h1")).to_have_text("Discovery")
-    expect(crumb(page, "Servers")).to_be_visible()
+    settled(page)
+    expect(crumb(page, "Servers")).to_have_count(0)
 
 
 # 12

@@ -100,7 +100,6 @@ def test_parent_prefilled_forms_edit_and_reference_search(page, live_server, ui_
     combo = page.get_by_role("combobox", name="Client", exact=True)
     combo.fill("Ac")
     expect(page.get_by_role("option", name="Acme Trading", exact=True)).to_be_visible()
-    page.keyboard.press("ArrowDown")
     page.keyboard.press("Enter")
     expect(combo).to_have_value("Acme Trading")
     axe(page)
@@ -136,7 +135,7 @@ def test_sample_extension_roles_and_line_table(page, live_server, ui_world, samp
         return
     page.get_by_role("button", name="Open notebooks", exact=True).click()
     expect(page.get_by_role("heading", name="Notebooks", exact=True)).to_be_visible()
-    page.get_by_role("button", name="New notebook", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     page.get_by_role("textbox", name="Name", exact=True).fill("Partner checklist")
     page.get_by_role("button", name="Add row", exact=True).click()
     page.get_by_role("textbox", name="Row 1 Name", exact=True).fill("First item")

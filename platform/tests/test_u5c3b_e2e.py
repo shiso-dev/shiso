@@ -143,8 +143,8 @@ def test_a_list_with_a_parent_crumb_names_itself_once(page, live_server, world, 
         assert page.locator("nav[aria-label=Breadcrumb] [aria-current=page]").count() == 0, route
     go(page, live_server, "/discovery", width)
     crumbs = page.get_by_role("navigation", name="Breadcrumb")
-    expect(crumbs.get_by_role("link", name="Servers", exact=True)).to_be_visible()
-    expect(crumbs).not_to_contain_text("Discovery")
+    # Discovery stands beside Servers in their menu, not under it: no parent, no breadcrumb
+    expect(crumbs).to_have_count(0)
     expect(page.get_by_role("heading", name="Discovery", exact=True)).to_be_visible()
     capture(page, "discovery-list", width)
     # at 375 a card leaves out a labelled row with nothing in it

@@ -1,5 +1,9 @@
 import { useEffect, useRef, type RefObject } from "react";
 
+/** What a panel counts as its own although it is drawn outside it, in a portal: the list of a
+ * Select or a record field, and a window that opens over the panel. */
+export const OVER_PANEL = ".select-popover, [data-over-panel]";
+
 /**
  * Non-modal popovers get no outside dismissal from react-aria, so a panel closes here: a
  * pointer press, or focus arriving, anywhere outside every `inside` element (its popover and
@@ -18,13 +22,8 @@ export function useDismissOutside(
     const outside = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Node) || !target.isConnected) return;
-      // a Select opened inside a panel draws its list in a portal outside it
-      // the error dialog opens over a panel without closing it, so a draft in it survives
-      if (
-        target instanceof Element &&
-        target.closest(".select-popover, [data-error-dialog]")
-      )
-        return;
+      // a draft in the panel survives what opens over it
+      if (target instanceof Element && target.closest(OVER_PANEL)) return;
       if (latest.current.inside.some((ref) => ref.current?.contains(target)))
         return;
       latest.current.dismiss();

@@ -43,7 +43,7 @@ function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
   }
   return (
     <DialogShell
-      errorDialog
+      overPanel
       close={closeErrorDialog}
       swipeable={info.kind === "message"}
     >

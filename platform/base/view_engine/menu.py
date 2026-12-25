@@ -30,11 +30,6 @@ def offers_new(declaration: Any, request: Request) -> bool:
     )
 
 
-def new_label(declaration: Any) -> str:
-    """The list's primary button, as the list page words it."""
-    return declaration.create_label or f"New {declaration.form.label.lower()}"
-
-
 @dataclass(frozen=True)
 class Item:
     key: str
@@ -72,7 +67,6 @@ class Item:
             "model": declaration.model if declaration else self.model,
             "views": list(declaration.view_mode) if declaration else ["list", "form"],
             "creates": creates,
-            **({"create_label": new_label(declaration)} if creates else {}),
             "parameters": dict(self.parameters),
             # Lists that open inside this item's workspace belong to this menu item.
             **({"child_routes": routes} if routes else {}),
@@ -83,8 +77,7 @@ class Item:
                         {
                             "route": d.route,
                             "label": d.label,
-                            "creates": (child := offers_new(d, request)),
-                            "create_label": new_label(d) if child else "",
+                            "creates": offers_new(d, request),
                             # Opens inside this item's workspace: its title has the item above it.
                             "nested": bool(
                                 workspace and d.route == declarations_[workspace.model].route

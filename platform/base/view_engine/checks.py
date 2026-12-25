@@ -187,11 +187,19 @@ def _layout_errors(node: Field, tree: _Tree) -> list[str]:
     return errors
 
 
+def _display_fields(node: Field, tree: _Tree) -> set[str]:
+    """A related list shows a field of its own rows; any other field one of this record."""
+    if not node.target_filter:
+        return tree.declared
+    related = next((m for m in tree.models.values() if m.route == node.route), None)
+    return set(related.list_serializer().fields) if related else set()
+
+
 def _reference_errors(node: Field, tree: _Tree) -> list[str]:
     errors: list[str] = []
     if node.reference_id and node.reference_id not in tree.declared:
         errors.append(f"Unknown reference field: {node.reference_id}")
-    if node.display_field and node.display_field not in tree.declared:
+    if node.display_field and node.display_field not in _display_fields(node, tree):
         errors.append(f"Unknown display field: {node.display_field}")
     if node.field not in tree.declared:
         errors.append(f"Unknown field: {node.field}")

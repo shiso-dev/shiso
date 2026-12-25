@@ -254,13 +254,10 @@ def test_settings_and_account_entries_are_separate_and_permission_trimmed(world,
     ]
     assert groups["base.menu_settings"]["items"][0]["route"] == "/access"
     assert "more" not in groups  # Resources are gone and Discovery is under Servers (0127)
-    assert [
-        item["key"]
-        for item in groups["base.menu_fleet"]["items"]
-        if item.get("section", {}).get("key") == "fleet.menu_servers"
-    ] == [
+    assert [item["key"] for item in groups["fleet.menu_servers"]["items"]] == [
         "fleet.agents_host_menu",
         "discovery.discovery_candidate_menu",
+        "fleet.operations_operation_menu",
     ]
     consultant_tree = api_as(consultant).get("/api/v1/navigation?version=2").json()
     assert "base.menu_settings" not in {group["key"] for group in consultant_tree["apps"]}

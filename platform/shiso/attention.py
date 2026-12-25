@@ -47,6 +47,7 @@ class AttentionSerializer(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=KINDS)
     id = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
+    detail = serializers.CharField(default="", help_text="What is wrong, or empty.")
     status = serializers.SerializerMethodField()
     tone = serializers.SerializerMethodField()
     icon = serializers.SerializerMethodField()
@@ -142,7 +143,9 @@ class AttentionView(APIView):
             rows = [
                 row
                 for row in rows
-                if needle in row["label"].lower() or needle in _shown(row, "status").lower()
+                if needle in row["label"].lower()
+                or needle in row.get("detail", "").lower()
+                or needle in _shown(row, "status").lower()
             ]
         paginator = AttentionPagination()
         page = paginator.paginate_queryset(rows, request, self)

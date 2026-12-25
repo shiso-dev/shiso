@@ -18,7 +18,7 @@ export function DialogShell({
   close,
   dismissable = true,
   swipeable = true,
-  errorDialog = false,
+  overPanel = false,
   wide = false,
   description,
   restoreFocus,
@@ -29,9 +29,11 @@ export function DialogShell({
   /** Swipe down on the header closes it through `close`. Irreversible confirmations (revoke,
    * delete) turn it off: they must be answered, never swiped away (feature 10). */
   swipeable?: boolean;
-  /** The error dialog (components/ErrorDialog.tsx): it opens over a panel without closing it. */
-  errorDialog?: boolean;
-  /** As wide as a page, for something to read in lines, such as a log. */
+  /** It opens over a panel without closing it: the error dialog, and a window opened from a
+   * field in the panel. */
+  overPanel?: boolean;
+  /** As wide as a page, for a list to choose from or something to read in lines, such as a log.
+   * Its top stays where it is while what stands below comes and goes. */
   wide?: boolean;
   /** Read out with the dialog, for example how required fields are marked. */
   description?: string;
@@ -52,8 +54,9 @@ export function DialogShell({
     <ModalOverlay
       isOpen
       isDismissable={dismissable}
-      className={styles.overlay}
+      className={`${styles.overlay} ${wide ? styles.overlayTop : ""}`}
       restoreFocus={restoreFocus}
+      data-over-panel={overPanel || undefined}
       onOpenChange={(open) => {
         if (!open) close();
       }}
@@ -64,10 +67,7 @@ export function DialogShell({
         ref={swipe.ref}
         onPointerDown={swipe.onPointerDown}
       >
-        <Dialog
-          aria-describedby={description ? note : undefined}
-          data-error-dialog={errorDialog || undefined}
-        >
+        <Dialog aria-describedby={description ? note : undefined}>
           {description && (
             <p id={note} className={styles.sr}>
               {description}

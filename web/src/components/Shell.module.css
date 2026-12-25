@@ -67,7 +67,6 @@
   padding: var(--space-1) max(var(--page-gutter), var(--safe-right))
     var(--space-1) max(var(--page-gutter), var(--safe-left));
   padding-block-start: max(var(--space-1), var(--safe-top));
-  box-shadow: var(--shadow-card);
   background: var(--surface);
   border-block-end: 1px solid var(--border);
   position: sticky;
@@ -78,6 +77,11 @@
   display: inline-flex;
   align-items: center;
   flex: none;
+  min-block-size: var(--control-height);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
 /* The wordmark's minimum size is 24px tall; below that its letters run together. */
 .brand img {
@@ -97,39 +101,48 @@
 .topMenu > * {
   flex: none;
 }
-.switcher {
-  display: inline-grid;
-  place-items: center;
+/* The app the page is in: a slash after the logo, its name, a line before the app's menus. */
+.app {
+  display: flex;
+  align-items: center;
   flex: none;
-  min-inline-size: var(--control-height);
+}
+.app::before {
+  content: "";
+  inline-size: var(--line-width);
+  block-size: 1.25rem;
+  margin-inline-end: var(--space-2);
+  background: var(--border-strong);
+  transform: rotate(18deg);
+}
+.app:has(+ .topMenu > *)::after {
+  content: "";
+  inline-size: var(--line-width);
+  block-size: 1.25rem;
+  margin-inline-start: var(--space-2);
+  background: var(--border);
+}
+.appName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-block-size: var(--control-height);
-  padding: 0;
-  color: var(--text-muted);
+  padding: 0 var(--space-2);
+  color: var(--text);
   background: transparent;
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
   border: 0;
   border-radius: var(--button-radius);
   cursor: pointer;
 }
-.switcher:hover {
+.appName:hover,
+.appName[aria-expanded="true"] {
   background: var(--surface-hover);
 }
-a.switcher {
+.appName svg {
   color: var(--text-muted);
-}
-span.switcher,
-span.switcher:hover {
-  background: transparent;
-  cursor: auto;
-}
-.switcher svg {
-  inline-size: var(--icon-size);
-  block-size: var(--icon-size);
-}
-a.appName {
-  color: var(--text);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
 }
 .navLink svg {
   flex: none;
@@ -156,7 +169,6 @@ a.appName {
 .navLink[aria-current="page"] {
   color: var(--text);
   background: var(--surface-sunken);
-  box-shadow: inset 0 0 0 var(--line-width) var(--border);
 }
 .count {
   min-inline-size: var(--count-width);
@@ -171,11 +183,34 @@ a.appName {
 .count[data-pending] {
   visibility: hidden;
 }
-/* A width that depends on the window alone, so nothing here moves between apps. */
+/* A button; its field opens over the header, so nothing beside it moves. */
 .search {
   position: relative;
-  flex: 0 0 max(12rem, min(21vw, 45vw - 22.5rem, var(--search-width)));
-  min-inline-size: 0;
+  flex: none;
+}
+.searchButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+.searchButton:hover {
+  background: var(--surface-hover);
+}
+.searchField {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  inline-size: var(--search-width);
+  z-index: var(--layer-raised);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 .search input {
   inline-size: 100%;
@@ -183,8 +218,7 @@ a.appName {
   min-block-size: var(--control-height);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  padding: var(--space-1) calc(var(--space-12) + var(--space-3)) var(--space-1)
-    var(--space-3);
+  padding: var(--space-1) var(--space-3);
   text-overflow: ellipsis;
   font-size: var(--text-input);
   color: var(--text);
@@ -198,15 +232,6 @@ a.appName {
 .search input:focus-visible {
   outline: none;
   background: var(--surface-selected);
-}
-.searchHint {
-  position: absolute;
-  inset-inline-end: var(--space-3);
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  font-size: var(--text-12);
-  pointer-events: none;
 }
 .userButton {
   display: inline-flex;
@@ -256,17 +281,65 @@ a.appName {
 .content:focus {
   outline: none;
 }
-/* Decision 0119: the Odoo-style control panel. A record has two rows, a list has its title row. */
+/* The page's top stands close under the header, on every page that has one. */
+.content:has([data-page-frame]) {
+  padding-block-start: var(--space-3);
+}
+/* Decision 0119: the Odoo-style control panel. A record has two rows, a list has one. */
 .controlPanel {
   display: grid;
   align-content: start;
   gap: var(--space-2);
-  /* One height for a list and a record, so the body below never moves between them. */
   min-block-size: calc(2 * var(--control-height) + var(--space-2));
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-3);
   min-inline-size: 0;
 }
-.controlPanel[data-single-row],
+/* A list: the title takes a third, the search the middle third, the pager and views the last. The
+   row stays under the header while the rows scroll; what passes below it must not show through. */
+.controlPanel[data-list] {
+  display: flex;
+  /* a second line of filters grows the search box downwards and moves nothing beside it */
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-block-size: var(--control-height);
+}
+.controlPanel[data-list] > .pageTitle {
+  flex: 1 1 0;
+}
+/* Two of the three equal parts, and the gap between those two. */
+.controlPanel[data-list] > .panelBar {
+  flex: 2 1 var(--space-3);
+}
+@media (min-width: 45.0625rem) {
+  .controlPanel[data-list] {
+    position: sticky;
+    inset-block-start: var(--topbar-height);
+    z-index: calc(var(--layer-raised) + 1);
+    margin-block: calc(-1 * var(--space-3)) 0;
+    padding-block: var(--space-3);
+    background: var(--surface-subtle);
+  }
+  .content {
+    --page-top: calc(var(--topbar-height) + var(--bar-height, 0rem));
+  }
+  /* A row reached with the keyboard stops under the bar and the column names, not behind them. */
+  :global(html):has([data-page-frame][data-list]) {
+    scroll-padding-block-start: calc(
+      var(--topbar-height) + 2 * var(--control-height) + 2 * var(--row-height)
+    );
+  }
+}
+/* Short of width, the search has a row of its own with the pager. */
+@media (max-width: 64rem) {
+  .controlPanel[data-list] {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .controlPanel[data-list] > .pageTitle,
+  .controlPanel[data-list] > .panelBar {
+    flex: 1 1 100%;
+  }
+}
 /* A form with no button and no step tracker has no second row (decision 0119). */
 .content:has([data-bare-form]) .controlPanel {
   min-block-size: var(--control-height);
@@ -304,6 +377,9 @@ a.appName {
   display: flex;
   align-items: center;
 }
+.recordSave:empty {
+  display: none;
+}
 .panelTop > .recordPager {
   margin-inline-start: auto;
 }
@@ -316,21 +392,17 @@ a.appName {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-/* One line: the earlier steps as links, then the record's name and the gear. */
+/* The step before, small, above the record's name and gear: together as tall as a button. */
 .crumbs {
   display: flex;
-  align-items: center;
-  block-size: var(--control-height);
-  gap: var(--space-2);
-  line-height: var(--line-height-compact);
-  font-size: var(--text-14);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-block-size: var(--control-height);
   min-inline-size: 0;
 }
-.crumbs > svg {
-  flex: none;
-  color: var(--text-faint);
-}
 .parents {
+  max-inline-size: 100%;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -356,56 +428,146 @@ a.appName {
 .crumbs .parents:has(> li:only-child) {
   flex: none;
 }
+.parents a > span {
+  display: block;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
 .parents a {
   display: block;
-  overflow: hidden;
+  /* room inside the link for the ring of its letters */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  min-inline-size: 0;
+  /* Cut sideways only: the line is as tall as the letters, and the tails of g and j hang below. */
+  overflow-x: clip;
+  overflow-y: visible;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1;
+  text-decoration: none;
 }
-.crumbs .parents {
-  font-size: var(--text-14);
+.parents a:hover {
+  text-decoration: underline;
+}
+.earlier {
+  padding: 0 var(--space-1);
+  color: var(--accent);
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  border: 0;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.earlier:hover,
+.earlier[aria-expanded="true"] {
+  background: var(--surface-hover);
 }
 .current {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: var(--space-6);
-  font-size: var(--text-14);
-  font-weight: var(--weight-semibold);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  line-height: var(--line-height-tight);
 }
 .current [aria-current] {
-  overflow: hidden;
+  min-inline-size: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .crumbActions {
   display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A button standing in a line of text would take its baseline, not its box. */
+.crumbActions > span {
+  display: flex;
   align-items: center;
 }
+/* The gear is taller than the name's line and may not make it taller. */
 .current button {
   flex: none;
   min-inline-size: var(--space-6);
   min-block-size: var(--space-6);
-  margin: 0;
+  margin-block: calc(-1 * var(--space-1));
   padding: 0;
+}
+/* The parent's link is hit on 24px and more, all of it above the name; the gear, save and discard
+   stay under it and reach down instead. A phone's link is that tall by its line. */
+@media (min-width: 45.0625rem) {
+  .parents a,
+  .earlier {
+    margin-block-start: calc(-1 * var(--space-3));
+    padding-block-start: var(--space-3);
+  }
+  .crumbActions {
+    align-self: flex-start;
+  }
+  .current button {
+    block-size: var(--space-6);
+    margin-block: calc(-1 * var(--line-width)) calc(-1 * var(--space-1));
+  }
+  /* The row keeps the name's height whether or not the gear has arrived: nothing moves then. */
+  .titleParents + .current,
+  .parents + .current {
+    block-size: calc(
+      var(--control-height) - var(--text-13) - var(--focus-width)
+    );
+  }
+}
+/* On a phone the dots are as tall as the link beside them, and wide enough for a finger. */
+@media (max-width: 45rem) {
+  .earlier {
+    min-block-size: var(--space-6);
+    min-inline-size: var(--control-height);
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+}
+/* The ring goes round the letters, not through them: round the whole target, its top would be
+   behind the header. */
+.parents a:focus-visible,
+.earlier:focus-visible {
+  outline: none;
+}
+.parents a:focus-visible > span,
+.earlier:focus-visible > span {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 0;
 }
 /* A folded list's parent crumbs are small links above its title, together as tall as a button. */
 .titleStack {
   min-inline-size: 0;
 }
-.titleParents .parents {
-  font-size: var(--text-12);
+.titleLine {
+  /* as tall with the gear as before it has arrived */
+  min-block-size: var(--control-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
-.titleParents .parents a {
-  line-height: 1;
-}
-.titleParents .parents li > svg {
+.parents li > svg {
   inline-size: var(--space-3);
   block-size: var(--space-3);
 }
-.titleParents + .crumbTitle {
-  line-height: 1;
+/* A 13px parent line and a 19px name are the 32px of a button; a taller pair moves the whole row
+   by a part of a pixel. */
+.titleParents + .current,
+.parents + .current {
+  margin-block-start: var(--focus-width);
+  line-height: 1.0625;
+}
+.titleParents + .current .crumbTitle {
+  line-height: inherit;
+}
+.current :is([aria-current], .crumbTitle) {
+  overflow-x: clip;
+  overflow-y: visible;
 }
 .pageTitle {
   display: flex;
@@ -426,6 +588,12 @@ a.appName {
 .panelBar {
   min-inline-size: 0;
   min-block-size: var(--control-height);
+}
+/* A page without a list has nothing for this row, so none stands there on a narrow window. */
+@media (max-width: 64rem) {
+  .panelBar:empty:not([data-ghost]) {
+    display: none;
+  }
 }
 .panelBar[data-ghost]:empty::before {
   content: "";
@@ -473,7 +641,9 @@ body:has([data-not-found]) .recordCreate:empty {
   font-size: var(--title-size);
   font-weight: var(--title-weight);
   letter-spacing: var(--tracking-heading);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .searchPopover {
   background: var(--surface-raised);
@@ -550,14 +720,8 @@ body:has([data-not-found]) .recordCreate:empty {
   .topbar {
     gap: var(--space-2);
   }
-  .search {
-    flex-basis: 8rem;
-  }
-  .search input {
-    padding-inline-end: var(--space-3);
-  }
   .userName,
-  .searchHint {
+  .searchButton kbd {
     display: none;
   }
 }
@@ -567,13 +731,13 @@ body:has([data-not-found]) .recordCreate:empty {
   }
   .topbar {
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-1);
     padding: var(--space-2) max(var(--space-3), var(--safe-right))
       var(--space-2) max(var(--space-3), var(--safe-left));
     padding-block-start: max(var(--space-2), var(--safe-top));
   }
-  .switcher {
-    min-inline-size: 2.75rem;
+  .brand,
+  .appName {
     min-block-size: 2.75rem;
   }
   .navLink,
@@ -590,15 +754,22 @@ body:has([data-not-found]) .recordCreate:empty {
     flex-basis: 100%;
     margin: 0;
   }
+  .searchField {
+    position: static;
+    inline-size: auto;
+  }
   /* A record's names take what New leaves of its row and are cut there, not moved below it,
      unless the row has no room for a name and the gear. */
+  /* New stands level with the parent's name, the upper of the two lines. */
+  .panelTop {
+    align-items: flex-start;
+  }
   .panelTop > .crumbs {
     flex: 1 1 0;
     min-inline-size: calc(3 * var(--space-12));
   }
   /* The record's own name gives way first (the sheet shows it), then the list's; the gear stays. */
   .crumbs .current {
-    flex: 0 1000 auto;
     min-inline-size: var(--control-height);
   }
   .parents li {
@@ -615,18 +786,17 @@ body:has([data-not-found]) .recordCreate:empty {
   .titleParents .parents a {
     line-height: var(--space-6);
   }
+  .current {
+    min-block-size: var(--control-height);
+  }
   .current button {
     min-inline-size: var(--control-height);
     min-block-size: var(--control-height);
+    margin-block: 0;
   }
   .panelBottom > .recordTracker {
     flex-basis: 100%;
     margin-inline-start: 0;
-  }
-}
-@media (max-width: 22rem) {
-  .topbar {
-    gap: var(--space-1);
   }
 }
 /* Phones keep the header to one row: Attention is its icon and count. */
@@ -638,6 +808,30 @@ body:has([data-not-found]) .recordCreate:empty {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* Narrow phones: beside the bell and Attention, the longest app name still leaves one row. */
+@media (max-width: 26rem) {
+  .app::before {
+    display: none;
+  }
+  .appName {
+    padding-inline: var(--space-1);
+    font-size: var(--text-14);
+  }
+  .topbar .navLink {
+    padding-inline: 0;
+  }
+}
+/* The narrowest phones: logo, app, bell, Attention and account still fit beside each other. */
+@media (max-width: 22rem) {
+  .topbar {
+    column-gap: 0;
+    padding-inline: max(var(--space-1), var(--safe-left))
+      max(var(--space-1), var(--safe-right));
+  }
+  .topbar .appName {
+    padding-inline: 0;
   }
 }
 /* The wordmark has a white twin for the dark theme (the mock's shiso-wordmark-white.svg). */
@@ -693,8 +887,7 @@ body:has([data-not-found]) .recordCreate:empty {
   inline-size: var(--icon-size);
   block-size: var(--icon-size);
 }
-/* A record's control panel ends where its sheet ends (`--sheet-max`), so the pager and the step
-   tracker line up with the sheet's right edge; a list's panel keeps the full width. */
-.controlPanel:has(> .panelTop) {
+/* The step tracker ends where the sheet ends; the pager above it ends where every list's does. */
+.panelBottom {
   max-inline-size: var(--sheet-max);
 }

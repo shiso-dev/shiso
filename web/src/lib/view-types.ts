@@ -215,7 +215,6 @@ export interface ModelConfig {
   endpoint: string;
   route: string;
   label: string;
-  create_label?: string;
 }
 export interface RecordTrail {
   model: string;

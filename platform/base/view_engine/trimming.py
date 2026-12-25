@@ -355,7 +355,6 @@ def trimmed(declaration: ModelViews, request: Request) -> dict[str, Any]:
             "endpoint": declaration.endpoint,
             "route": declaration.route,
             "label": declaration.label,
-            "create_label": declaration.create_label,
         },
         "create": _create(declaration, request),
         "list": trimmer.trim(declaration.list, trimmer.visible[0]),

@@ -14,7 +14,6 @@ class ChildListSerializer(serializers.Serializer[Any]):
     route = serializers.CharField()
     label = serializers.CharField()  # type: ignore[assignment]
     creates = serializers.BooleanField()
-    create_label = serializers.CharField(allow_blank=True)
     nested = serializers.BooleanField()
 
 
@@ -23,7 +22,6 @@ class ActionSerializer(serializers.Serializer[Any]):
     model = serializers.CharField(required=False)
     views = serializers.ListField(child=serializers.CharField(), required=False)
     creates = serializers.BooleanField(required=False)
-    create_label = serializers.CharField(required=False)
     tag = serializers.CharField(required=False)
     parameters = serializers.DictField(child=serializers.CharField())
     child_routes = serializers.ListField(child=serializers.CharField(), required=False)

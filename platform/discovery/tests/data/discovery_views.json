@@ -26,7 +26,6 @@
    "time_label": "Last heartbeat",
    "title": "name"
   },
-  "create_label": "Add server",
   "detail_serializer": "fleet.agents.api.HostSerializer",
   "endpoint": "/api/v1/models/agents.host/",
   "filters": {
@@ -703,7 +702,6 @@
   "_type": "ModelViews",
   "actions": [],
   "card": null,
-  "create_label": "",
   "detail_serializer": "discovery.api.ResourceSerializer",
   "endpoint": "/api/v1/models/discovery.candidate/",
   "filters": {
@@ -1032,7 +1030,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "discovery.api.ResourceDetailSerializer",
   "endpoint": "/api/v1/models/discovery.resource/",
   "filters": {
@@ -1591,7 +1588,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.tenancy.api.EnvironmentDetailSerializer",
   "endpoint": "/api/v1/models/tenancy.environment/",
   "filters": {
@@ -2143,7 +2139,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.tenancy.api.ProjectSerializer",
   "endpoint": "/api/v1/models/tenancy.project/",
   "filters": {

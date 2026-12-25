@@ -47,14 +47,14 @@ def test_a_person_who_may_not_create_has_no_empty_place_for_new(page, live_serve
     assert box(page, "main h1")[0] == box(page, "[data-page-frame]")[0] < with_new[0]
 
 
-def test_the_control_panel_is_as_tall_on_a_list_as_on_a_record(page, live_server, ui_world):
-    open_page(page, live_server, ui_world, "/projects?view=list")
-    on_list = box(page, "[data-page-frame]")
+def test_new_stands_at_the_same_place_on_a_list_and_on_a_record(page, live_server, ui_world):
+    open_page(page, live_server, ui_world, "/clients?view=list")
+    on_list = box(page, "[data-page-frame] button")
     page.get_by_role("grid").get_by_role("link").first.click()
-    page.wait_for_url("**/projects/*")
+    page.wait_for_url("**/clients/*")
     settled(page)
-    on_record = box(page, "[data-page-frame]")
-    assert on_list[3] == on_record[3]
+    on_record = box(page, "#record-create button")
+    assert all(abs(a - b) < 1 for a, b in zip(on_record, on_list, strict=True)), on_record
     assert box(page, "main h1") is not None
 
 
@@ -90,7 +90,7 @@ def test_nothing_moves_after_the_first_paint_of_a_list(page, live_server, ui_wor
 
 
 def test_the_menu_highlight_changes_before_the_new_page_has_its_data(page, live_server, ui_world):
-    open_page(page, live_server, ui_world, "/projects?view=list")
+    open_page(page, live_server, ui_world, "/hosts?view=list")
     held: list[Route] = []
     pattern = re.compile(r"/api/v1/.*operation")
     page.route(pattern, lambda route: held.append(route))
@@ -100,7 +100,7 @@ def test_the_menu_highlight_changes_before_the_new_page_has_its_data(page, live_
         "aria-current", "page", timeout=1000
     )
     # The old page is still there while the held reads are out.
-    expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Servers", exact=True)).to_be_visible()
     for route in held:
         route.continue_()
     page.unroute(pattern)

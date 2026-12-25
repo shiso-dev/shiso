@@ -2,14 +2,16 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { addressOf, breadcrumbTrail, type Crumb } from "../lib/navigation";
 import { Icon } from "./views/Icon";
 import { usePrefetch } from "../lib/prefetch";
+import { MenuDropdown } from "./MenuDropdown";
 import styles from "./Shell.module.css";
 
 type Slot =
@@ -28,9 +30,7 @@ export function PageFrame({
   trail,
   heading = null,
   creates = false,
-  newLabel,
   ghostBar = false,
-  barRow = true,
   children,
 }: {
   trail: Crumb[];
@@ -38,15 +38,12 @@ export function PageFrame({
   heading?: string | null;
   /** The model offers New, shown or not, so the title keeps the same place. */
   creates?: boolean;
-  /** The list's New button, worded, so its place is kept at the button's own width. */
-  newLabel?: string;
   /** A model list's bar is on its way: its row holds the search box's shape meanwhile. */
   ghostBar?: boolean;
-  /** False where the page keeps its list bar below something of its own (Settings' tabs). */
-  barRow?: boolean;
   children: ReactNode;
 }) {
   const prefetch = usePrefetch();
+  const navigate = useNavigate();
   const [host, placeFrame] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [buttons, setButtons] = useState<HTMLElement | null>(null);
@@ -61,35 +58,72 @@ export function PageFrame({
   // are small links above the title, in its row (decision 0128), so the page is named once.
   const folded = title !== null;
   const parents = trail.slice(0, -1);
-  const parentLinks = (
+  const last = parents.at(-1);
+  const back = (crumb: Crumb) => ({
+    ...addressOf(crumb.href),
+    state: {
+      navigationKind: "breadcrumb" as const,
+      pointer: false,
+      recordTrail: crumb.recordTrail,
+      breadcrumbs: breadcrumbTrail(trail, crumb),
+    },
+  });
+  // The step before is a small link above the name; older ones are behind the dots, as in Odoo.
+  const parentLinks = last && (
     <ol className={styles.parents}>
-      {parents.map((crumb, index) => (
-        <li key={crumb.href}>
-          {index > 0 && <Icon name="next" />}
-          <Link
-            {...addressOf(crumb.href)}
-            {...prefetch.onPath(crumb.href)}
-            state={{
-              navigationKind: "breadcrumb",
-              pointer: false,
-              recordTrail: crumb.recordTrail,
-              breadcrumbs: breadcrumbTrail(trail, crumb),
-            }}
-          >
-            {crumb.label}
-          </Link>
+      {parents.length > 1 && (
+        <li>
+          <MenuDropdown
+            label="Earlier pages"
+            trigger={<span aria-hidden="true">…</span>}
+            triggerClass={styles.earlier}
+            items={parents.slice(0, -1).map((crumb) => ({
+              key: crumb.href,
+              label: crumb.label,
+              onAction: () => void navigate(back(crumb)),
+            }))}
+          />
+          <Icon name="next" />
         </li>
-      ))}
+      )}
+      <li>
+        <Link
+          {...back(last)}
+          {...prefetch.onPath(last.href)}
+          // Only the name below is the current page, also when its address starts with this one.
+          activeOptions={{ exact: true }}
+        >
+          <span>{last.label}</span>
+        </Link>
+      </li>
     </ol>
   );
-  // Decision 0119: a list is "buttons, title, gear"; a record is two rows, "New, one-line
-  // breadcrumb, gear, pager" over "record buttons, step tracker".
+  // A list's bar stays in view while its rows scroll, and its column names stop right under it.
+  const panel = useRef<HTMLDivElement>(null);
+  const listBar = folded;
+  useLayoutEffect(() => {
+    const element = panel.current;
+    const page = element?.closest("main");
+    if (!element || !page || !listBar) return;
+    const measure = () =>
+      page.style.setProperty("--bar-height", `${element.offsetHeight}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => {
+      watch.disconnect();
+      page.style.removeProperty("--bar-height");
+    };
+  }, [listBar, host]);
+  // A list is one row: "New, title, gear", the search in the middle, pager and view switch at the
+  // end. A record is two: "New, its name under its parent, gear, pager" over "buttons, tracker".
   const frame =
     trail.length > 0 ? (
       <div
         className={styles.controlPanel}
         data-page-frame
-        data-single-row={barRow ? undefined : ""}
+        data-list={listBar || undefined}
+        ref={panel}
       >
         {folded ? (
           <>
@@ -97,7 +131,7 @@ export function PageFrame({
               <div
                 id="record-buttons"
                 className={styles.titleButtons}
-                data-new={newLabel}
+                data-new={creates ? "New" : undefined}
                 ref={setButtons}
               />
               <div className={styles.titleStack}>
@@ -106,20 +140,28 @@ export function PageFrame({
                     {parentLinks}
                   </nav>
                 )}
-                <h1 className={styles.crumbTitle}>{title}</h1>
+                {/* The gear follows the name, however long the parent above them is. */}
+                <div
+                  className={parents.length ? styles.current : styles.titleLine}
+                >
+                  <h1 className={styles.crumbTitle} title={title ?? undefined}>
+                    {title}
+                  </h1>
+                  <span
+                    id="record-actions"
+                    className={parents.length ? styles.crumbActions : undefined}
+                    ref={setActions}
+                  />
+                </div>
               </div>
-              <span id="record-actions" ref={setActions} />
             </div>
-            {/* A list's second row: search, pager and view switch, on the page background. */}
-            {barRow && (
-              <div
-                id="record-bar"
-                data-bar-host=""
-                className={styles.panelBar}
-                data-ghost={ghostBar || undefined}
-                ref={setBar}
-              />
-            )}
+            <div
+              id="record-bar"
+              data-bar-host=""
+              className={styles.panelBar}
+              data-ghost={ghostBar || undefined}
+              ref={setBar}
+            />
           </>
         ) : (
           <>
@@ -132,28 +174,27 @@ export function PageFrame({
               />
               <nav aria-label="Breadcrumb" className={styles.crumbs}>
                 {parentLinks}
-                {parents.length > 0 && <Icon name="next" />}
                 <div className={styles.current}>
-                  <span aria-current="page">{trail.at(-1)!.label}</span>
-                  <span
-                    id="record-actions"
-                    className={styles.crumbActions}
-                    ref={setActions}
-                  />
+                  <span aria-current="page" title={trail.at(-1)!.label}>
+                    {trail.at(-1)!.label}
+                  </span>
+                  <span className={styles.crumbActions}>
+                    <span id="record-actions" ref={setActions} />
+                    <span
+                      id="record-save"
+                      className={styles.recordSave}
+                      ref={setSave}
+                    />
+                  </span>
                 </div>
               </nav>
-              <div
-                id="record-save"
-                className={styles.recordSave}
-                ref={setSave}
-              />
               <div
                 id="record-pager"
                 className={styles.recordPager}
                 ref={setPager}
               />
             </div>
-            <div className={styles.panelBottom}>
+            <div className={styles.panelBottom} data-panel-bottom>
               <div
                 id="record-buttons"
                 className={styles.recordButtons}
@@ -193,12 +234,8 @@ export function PageFrame({
 export function useFramePlacement() {
   return useContext(FrameContext)?.placeFrame;
 }
-/** Where a list's bar goes when its page keeps it below something of its own (Settings' tabs). */
-export const BarHost = createContext<HTMLElement | null>(null);
 export function useRecordFrameHost(slot: Slot) {
   const frame = useContext(FrameContext);
-  const own = useContext(BarHost);
-  if (slot === "bar" && own) return own;
   return frame ? frame[slot] : document.getElementById(`record-${slot}`);
 }
 /** On a list whose trail is only itself, the title row (with the list's own label, which may be

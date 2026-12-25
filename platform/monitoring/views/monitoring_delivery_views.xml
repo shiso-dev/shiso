@@ -7,6 +7,7 @@
     <field name="arch" type="xml">
       <list name="deliveries.list" string="Delivery log" items="messages">
         <field name="subject" string="Incident" weight="3" phone_priority="3"/>
+        <field name="event_label" string="Kind" weight="2" phone_priority="3"/>
         <field name="created_at" string="When" widget="time" ordering="created_at"/>
         <field name="channel_name" string="Channel"/>
         <field name="recipient_name" string="To" weight="2"/>
@@ -22,6 +23,7 @@
     <field name="arch" type="xml">
       <form name="deliveries.form" string="Delivery" title="subject">
         <group name="delivery" string="Delivery">
+          <field name="event_label" readonly="1" string="Kind"/>
           <field name="state" readonly="1" string="State" widget="status"/>
           <field name="channel_name" readonly="1" string="Channel"/>
           <field name="recipient_name" readonly="1" string="To"/>

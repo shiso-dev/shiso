@@ -180,6 +180,19 @@ CASES: dict[str, tuple[Any, str]] = {
         ),
         "Unsupported ordering: state,",
     ),
+    "related list naming a field its rows do not have": (
+        lambda m: with_form(
+            m["tenancy.Environment"],
+            Field(
+                key="b",
+                field="name",
+                route="/operations",
+                target_filter="environment",
+                display_field="nope",
+            ),
+        ),
+        "Unknown display field: nope",
+    ),
     "related list without a target filter": (
         lambda m: with_form(
             m["tenancy.Environment"],

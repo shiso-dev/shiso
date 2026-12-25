@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, DialogTrigger } from "react-aria-components";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ListPage, ViewNode } from "../../lib/view-types";
 import { recordQuery } from "../../lib/view-data";
 import { text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
-import { facetLabels, removeLeaf } from "./domain-facets";
+import { facetLabels, recordLeaves, removeLeaf } from "./domain-facets";
 import { Icon } from "./Icon";
 import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
@@ -22,6 +22,8 @@ interface Facet {
   label: string;
   icon: string;
   remove: () => void;
+  /** The custom filter's condition on a link: its index there. */
+  leaf?: number;
   /** The record that the address narrows the list to: its name follows the label. */
   record?: { of: AddressFilter; id: string };
 }
@@ -52,6 +54,40 @@ function RecordChip({ facet }: { facet: Facet }) {
         ...facet,
         label: name ? `${facet.label}: ${name}` : facet.label,
       }}
+    />
+  );
+}
+/** A condition of the custom filter on a link: the records are named, not numbered. */
+function LeafChip({
+  facet,
+  domain,
+  index,
+  fields,
+}: {
+  facet: Facet;
+  domain: string;
+  index: number;
+  fields: NonNullable<ViewNode["filter_options"]>;
+}) {
+  const { key, endpoint, ids } = recordLeaves(domain, fields)[index]!;
+  const records = useQueries({
+    queries: ids.map((id) => ({
+      ...recordQuery(endpoint!, id),
+      retry: false,
+    })),
+  });
+  if (records.some((record) => record.isPending)) return null;
+  // a record this person may not read keeps its number
+  const choices = ids.map((id, at) => ({
+    value: id,
+    label: text(records[at]!.data?.name) || id,
+  }));
+  const named = fields.map((field) =>
+    field.key === key ? { ...field, choices } : field,
+  );
+  return (
+    <FacetChip
+      facet={{ ...facet, label: facetLabels(domain, named)[index]! }}
     />
   );
 }
@@ -178,6 +214,11 @@ export function ListToolbar({
           (label, index) => ({
             key: `domain:${index}`,
             label,
+            leaf: recordLeaves(params.get("domain")!, node?.filter_options)[
+              index
+            ]?.ids.length
+              ? index
+              : undefined,
             icon: "filter",
             remove: () =>
               change({
@@ -241,7 +282,15 @@ export function ListToolbar({
             </span>
           ))}
           {facets.map((facet) =>
-            facet.record ? (
+            facet.leaf !== undefined ? (
+              <LeafChip
+                key={facet.key}
+                facet={facet}
+                domain={params.get("domain")!}
+                index={facet.leaf}
+                fields={node!.filter_options!}
+              />
+            ) : facet.record ? (
               <RecordChip key={facet.key} facet={facet} />
             ) : (
               <FacetChip key={facet.key} facet={facet} />
@@ -255,7 +304,7 @@ export function ListToolbar({
             ref={input}
             type="search"
             role="combobox"
-            placeholder={`Search ${label.toLowerCase()}`}
+            placeholder="Search…"
             value={search}
             aria-expanded={open}
             aria-controls={open ? "list-search-panel" : undefined}
@@ -321,22 +370,24 @@ export function ListToolbar({
           </Suspense>
         )}
       </DialogTrigger>
-      <ListPager
-        grouped={params.has("group_by")}
-        page={params.get("group_by") ? undefined : page}
-        hint={
-          params.get("group_by")
-            ? groupCount === undefined
-              ? "Loading groups"
-              : `${groupCount} ${(node?.label ?? label).toLowerCase()}`
-            : undefined
-        }
-        start={start}
-        size={Number(params.get("page_size") ?? startData.page_size)}
-        step={step}
-        resize={(page_size) => change({ page_size })}
-      />
-      {viewChoice}
+      <div className={styles.barEnd}>
+        <ListPager
+          grouped={params.has("group_by")}
+          page={params.get("group_by") ? undefined : page}
+          hint={
+            params.get("group_by")
+              ? groupCount === undefined
+                ? "Loading groups"
+                : `${groupCount} ${(node?.label ?? label).toLowerCase()}`
+              : undefined
+          }
+          start={start}
+          size={Number(params.get("page_size") ?? startData.page_size)}
+          step={step}
+          resize={(page_size) => change({ page_size })}
+        />
+        {viewChoice}
+      </div>
       {searchError && (
         <FieldHelp tone="error" id="list-search-error" role="alert">
           {searchError}
@@ -344,6 +395,6 @@ export function ListToolbar({
       )}
     </div>
   );
-  // The search, pager and view switch sit in the control panel's second row, on the page.
+  // The search, pager and view switch sit in the page's top row, after the title.
   return host ? createPortal(bar, host) : bar;
 }

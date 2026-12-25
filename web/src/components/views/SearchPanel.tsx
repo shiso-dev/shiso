@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "../ui/Popover";
-import { useDismissOutside } from "../../lib/use-dismiss-outside";
+import { OVER_PANEL, useDismissOutside } from "../../lib/use-dismiss-outside";
 import type { ViewNode } from "../../lib/view-types";
 import SavedFilters from "./SavedFilters";
 import { CustomFilter } from "./CustomFilter";
@@ -55,10 +55,10 @@ export default function SearchPanel({
       isNonModal
       className={`${styles.popover} ${styles.toolsPopover} ${styles.searchPopover}`}
       placement="bottom start"
+      // the library's own number would put the panel above a window opened from a field in it
+      style={{ zIndex: "var(--layer-popover)" }}
       shouldCloseOnInteractOutside={(element) =>
-        !element.closest(
-          `.${styles.searchBox}, .select-popover, [data-error-dialog]`,
-        )
+        !element.closest(`.${styles.searchBox}, ${OVER_PANEL}`)
       }
     >
       <section

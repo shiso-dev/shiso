@@ -58,4 +58,3 @@ def test_outgoing_mail_has_one_name():
         if item.route == server.route
     ]
     assert [*menu, server.label] == ["Outgoing mail", "Outgoing mail"]
-    assert server.create_label == "New mail server"

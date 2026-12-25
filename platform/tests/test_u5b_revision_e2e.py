@@ -105,16 +105,15 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(f"{live_server.url}/discovery")
     settled(page)
-    # Desktop lights the Servers heading (Discovery is under it); a phone's switcher lists the
-    # app's entries.
-    trigger, name = ("Servers", "Servers") if width == 1280 else ("Fleet menu", "Fleet menu")
-    page.get_by_role("button", name=trigger, exact=True).click()
-    more = page.get_by_role("menu", name=name, exact=True)
+    # The app's name lists the apps; on a phone the app's own entries come first.
+    page.get_by_role("button", name="Servers: switch app", exact=True).click()
+    more = page.get_by_role("menu", name="Servers: switch app", exact=True)
     expect(more).to_be_visible()
     assert len(filled_items(more)) <= 1
     expect(more.get_by_role("menuitem", name="Preferences", exact=True)).to_have_count(0)
     expect(more.get_by_role("menuitem", name="People and access", exact=True)).to_have_count(0)
-    current = more.get_by_role("menuitem", name="Discovery", exact=True)
+    here = "Servers" if width == 1280 else "Discovery"
+    current = more.get_by_role("menuitem", name=here, exact=True)
     expect(current).to_have_attribute("aria-current", "page")
     page.mouse.move(2, 250)
     assert filled_items(more) == []
@@ -125,7 +124,7 @@ def test_shared_menus_settings_and_account_capture(page, live_server, ui_world, 
         "rgba(0, 0, 0, 0)",
         "transparent",
     }
-    more.get_by_role("menuitem", name="Servers", exact=True).hover()
+    more.get_by_role("menuitem", name="Projects", exact=True).hover()
     assert len(filled_items(more)) == 1
     boxes = [item.bounding_box() for item in more.get_by_role("menuitem").all()]
     assert all(
@@ -203,7 +202,7 @@ def test_consultant_has_no_settings_menu_or_direct_settings_page(page, live_serv
     assert page.request.get(f"{live_server.url}/settings").status == 404
     assert page.request.get(f"{live_server.url}/access").status == 404
     page.keyboard.press("Escape")
-    page.keyboard.press("Control+k")
+    page.locator("header").get_by_role("button", name="Search", exact=True).click()
     page.get_by_role("combobox", name="Search projects, servers and everything else").fill(
         "Preferences"
     )

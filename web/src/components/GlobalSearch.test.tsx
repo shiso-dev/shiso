@@ -36,7 +36,8 @@ it("keeps settings below the pages, so the marked row stays when the server answ
   const router = makeRouter(createMemoryHistory({ initialEntries: ["/"] }));
   const user = userEvent.setup();
   render(<App startData={startData} router={router} />);
-  await user.type(await screen.findByRole("combobox"), "project");
+  await user.click(await screen.findByRole("button", { name: "Search" }));
+  await user.type(screen.getByRole("combobox"), "project");
   const marked = () => screen.getByRole("option", { selected: true });
   await waitFor(() => expect(marked().textContent).toContain("Projects"));
   answer();

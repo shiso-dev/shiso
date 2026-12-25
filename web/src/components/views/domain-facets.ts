@@ -36,13 +36,36 @@ export function facetLabels(
   if (!items) return ["Custom filter"];
   return items.map(([key, operator, value]) => {
     const field = fields.find((f) => f.key === key);
-    const shown =
-      field?.choices?.find((c) => String(c.value) === String(value))?.label ??
-      String(value);
+    const shown = [value]
+      .flat()
+      .map(
+        (item) =>
+          field?.choices?.find((c) => String(c.value) === String(item))
+            ?.label ?? String(item),
+      )
+      .join(", ");
     const name = field?.label ?? key;
     return operator === "="
       ? `${name}: ${shown}`
       : `${name} ${SIGNS[operator] ?? operator} ${shown}`;
+  });
+}
+
+/** The records that each condition on a link names, to be shown by their names; empty for a
+ * condition on anything else. In the order of `facetLabels`. */
+export function recordLeaves(
+  domain: string,
+  fields: NonNullable<ViewNode["filter_options"]> = [],
+) {
+  return (leaves(domain) ?? []).map(([key, , value]) => {
+    const endpoint = fields.find((f) => f.key === key)?.endpoint;
+    const ids = endpoint
+      ? [value]
+          .flat()
+          .filter((id) => id != null)
+          .map(String)
+      : [];
+    return { key, endpoint, ids };
   });
 }
 

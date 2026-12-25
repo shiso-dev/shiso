@@ -36,7 +36,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.tenancy.api.ClientSerializer",
   "endpoint": "/api/v1/models/tenancy.client/",
   "filters": {
@@ -673,7 +672,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.tenancy.api.EnvironmentDetailSerializer",
   "endpoint": "/api/v1/models/tenancy.environment/",
   "filters": {
@@ -1225,7 +1223,6 @@
    "time_label": "",
    "title": "name"
   },
-  "create_label": "",
   "detail_serializer": "base.tenancy.api.ProjectSerializer",
   "endpoint": "/api/v1/models/tenancy.project/",
   "filters": {

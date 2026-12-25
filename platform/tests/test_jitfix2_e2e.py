@@ -38,11 +38,13 @@ ROWS = """(sel) => {
   const nav = frame.querySelector('nav[aria-label=Breadcrumb]');
   const current = nav.querySelector('span[aria-current]');
   const link = nav.querySelector('a');
-  const gear = nav.querySelector('button');
+  const parents = nav.querySelector('ol');
+  const gear = nav.querySelector('[id=record-actions] button');
   const create = frame.querySelector('[id=record-create] button');
   const buttons = frame.querySelector('[id=record-buttons] button, [id=record-buttons] a');
   const pager = frame.querySelector('[id=record-pager]');
-  return {nav: r(nav), current: r(current), link: link && r(link), gear: gear && r(gear),
+  return {nav: r(nav), current: r(current), link: link && r(link),
+          parents: parents && r(parents), gear: gear && r(gear),
           create: create && r(create), buttons: buttons && r(buttons),
           pager: pager && pager.children.length ? r(pager) : null};
 }"""
@@ -57,7 +59,7 @@ def world(ui_world, db):
 
 
 @pytest.mark.parametrize("kind", LISTS)
-def test_a_record_form_header_is_one_breadcrumb_line_with_the_pager_over_the_buttons(
+def test_a_record_form_header_is_its_name_under_its_parent_with_the_pager_over_the_buttons(
     page, live_server, world, kind
 ):
     open_page(page, live_server, world, LISTS[kind])
@@ -67,17 +69,10 @@ def test_a_record_form_header_is_one_breadcrumb_line_with_the_pager_over_the_but
     page.wait_for_selector("[data-page-frame] nav[aria-label=Breadcrumb] [aria-current]")
     row = page.evaluate(ROWS, "")
     nav = row["nav"]
-    assert nav["h"] <= 36, "the breadcrumb is one line"
-    if row["link"]:  # every earlier step is a link, on the same line as the record's name
-        assert (
-            abs(
-                row["link"]["y"]
-                + row["link"]["h"] / 2
-                - (row["current"]["y"] + row["current"]["h"] / 2)
-            )
-            <= 3
-        )
-        assert row["link"]["r"] <= row["current"]["x"]
+    assert nav["h"] <= 36, "both lines together are as tall as a button"
+    if row["link"]:  # the step before is a link above the record's name
+        assert row["link"]["b"] <= row["current"]["y"] + 1
+        assert abs(row["parents"]["x"] - row["current"]["x"]) <= 1
     if row["gear"]:
         assert row["gear"]["x"] >= row["current"]["r"] - 1
     if row["create"]:  # New comes first, then the breadcrumb

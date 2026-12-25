@@ -125,15 +125,16 @@ def test_navigation_matches_every_list_in_both_directions(world, role):
     assert [group["key"] for group in tree["apps"]] == [
         "attention",
         "mail.menu_inbox",
-        "base.menu_fleet",
+        "base.menu_projects",
+        "fleet.menu_servers",
         "monitoring.menu_monitoring",
         *(["base.menu_settings"] if role == "administrator" else []),
         "account",
     ]
     if role == "administrator":  # Discovery is a second entry under Servers (decision 0127)
-        fleet = next(group for group in tree["apps"] if group["key"] == "base.menu_fleet")
-        under = [i["key"] for i in fleet["items"] if i.get("section", {}).get("label") == "Servers"]
-        assert under == ["fleet.agents_host_menu", "discovery.discovery_candidate_menu"]
+        servers = next(group for group in tree["apps"] if group["key"] == "fleet.menu_servers")
+        under = [item["key"] for item in servers["items"]]
+        assert under[:2] == ["fleet.agents_host_menu", "discovery.discovery_candidate_menu"]
     assert items["base.tenancy_project_menu"]["label"] == "Projects"
     assert items["attention"]["action"] == {"type": "client", "tag": "attention", "parameters": {}}
     assert items["base.tenancy_project_menu"]["action"]["type"] == "window"

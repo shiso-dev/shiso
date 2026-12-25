@@ -1,8 +1,8 @@
 """What the fleet screens needed from the XML loader (MOD2 part 2b-views, decision 0161, point 25).
 
 (a) a status bar is a field with the `statusbar` widget; (b) `invisible` holds a domain, read by
-the same parser as the record rules; (c) `create_label` on a list. (d), the generated "No <label>"
-for an empty group, is tested with `agents.Host` in `fleet/tests/test_agents_files.py`.
+the same parser as the record rules. The generated "No <label>" for an empty group is tested with
+`agents.Host` in `fleet/tests/test_agents_files.py`.
 """
 
 from pathlib import Path
@@ -28,17 +28,6 @@ def replace_city(inner: str) -> str:
 def built_city(tmp_path: Path, inner: str) -> Any:
     built = build(addon(tmp_path, "ext", {"views/ext.xml": replace_city(inner)}))
     return next(n for n in walk(built.models["tenancy.Client"].form) if n.key == "city")
-
-
-def test_create_label_is_read_from_the_list(tmp_path):
-    text = inherit(
-        '<list name="clients.list" position="attributes">'
-        '<attribute name="create_label">Add a client</attribute></list>',
-        view="base.tenancy_client_view_list",
-    )
-    built = build(addon(tmp_path, "ext", {"views/ext.xml": text}))
-    assert built.models["tenancy.Client"].create_label == "Add a client"
-    assert declarations()["tenancy.Client"].create_label == ""
 
 
 def test_a_statusbar_is_a_field_with_the_statusbar_widget(tmp_path):

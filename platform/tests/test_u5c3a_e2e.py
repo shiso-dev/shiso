@@ -82,15 +82,22 @@ def gates(page: Page, name: str, route: str, width: int) -> None:
 def open_discovery(page: Page, live_server: Any) -> None:
     page.goto(f"{live_server.url}/projects")
     settled(page)
-    # A phone's switcher lists the app's entries; the desktop has the Servers heading.
-    trigger = "Fleet menu" if (page.viewport_size or {"width": 1280})["width"] < 720 else "Servers"
-    page.get_by_role("button", name=trigger, exact=True).click()
-    page.get_by_role("menuitem", name="Discovery", exact=True).click()
+    page.get_by_role("button", name="Projects: switch app", exact=True).click()
+    page.get_by_role("menuitem", name="Servers", exact=True).click()
+    page.wait_for_url("**/hosts**")
+    settled(page)
+    # A phone lists the app's entries under its name; the desktop has them in the header.
+    phone = (page.viewport_size or {"width": 1280})["width"] < 720
+    here = page.get_by_role("button", name="Servers: switch app", exact=True)
+    entry = page.get_by_role("navigation", name="Main menu").get_by_role("link", name="Discovery")
+    if phone:
+        here.click()
+        page.get_by_role("menuitem", name="Discovery", exact=True).click()
+    else:
+        entry.click()
     page.wait_for_url("**/discovery**")
     settled(page)
-    expect(page.get_by_role("button", name=trigger, exact=True)).to_have_attribute(
-        "aria-current", "page"
-    )
+    expect(here if phone else entry).to_have_attribute("aria-current", "page")
 
 
 def tick(page: Page, name: str) -> Locator:
@@ -139,8 +146,7 @@ def test_adopting_a_found_runtime_with_a_new_project_and_environment(
     page.set_viewport_size({"width": 1280, "height": 900})
     open_discovery(page, live_server)
     menu = page.get_by_role("navigation", name="Main menu")
-    expect(menu.get_by_role("link", name="Servers", exact=True)).to_have_count(0)  # a dropdown
-    expect(page.get_by_role("navigation", name="Breadcrumb")).to_contain_text("Servers")
+    expect(menu.get_by_role("link", name="Servers", exact=True)).to_be_visible()
     capture(page, "discovery-list", 1280)
     gates(page, "discovery list", "/discovery", 1280)
     # Smart rows: the Odoo service and what it looks like; adopted items are not in the list.

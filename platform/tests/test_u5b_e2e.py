@@ -210,7 +210,7 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
                 page.locator("main article :is(input, select)").first.wait_for()
                 ui_gates(page, label + " (editing)", route, width, failures)
             if name == "agents.Host:card":
-                page.get_by_role("button", name="Add server", exact=True).click()
+                page.get_by_role("button", name="New", exact=True).click()
                 page.get_by_role("dialog", name="Add server").wait_for()
                 ui_gates(page, label + " (Add server dialog)", route, width, failures)
                 page.keyboard.press("Escape")
@@ -291,7 +291,7 @@ def test_search_pins_preferences_and_workspace_keyboard(page, live_server, ui_wo
     page.keyboard.press("ArrowDown")
     page.keyboard.press("ArrowUp")
     page.keyboard.press("Escape")
-    expect(search).to_be_focused()
+    expect(page.locator("header").get_by_role("button", name="Search")).to_be_focused()
     expect(page.get_by_role("listbox", name="Search results")).to_have_count(0)
     page.goto(live_server.url + "/preferences")
     settled(page)
@@ -320,9 +320,9 @@ def test_search_pins_preferences_and_workspace_keyboard(page, live_server, ui_wo
     page.set_viewport_size({"width": 375, "height": 900})
     content = page.locator("article").first.bounding_box()
     assert content["y"] < pane.bounding_box()["y"]
-    page.get_by_role("button", name="Fleet menu", exact=True).click()
+    page.get_by_role("button", name="Projects: switch app", exact=True).click()
     expect(
-        page.get_by_role("menu", name="Fleet menu").get_by_role(
+        page.get_by_role("menu", name="Projects: switch app").get_by_role(
             "menuitem", name="Projects", exact=True
         )
     ).to_be_visible()

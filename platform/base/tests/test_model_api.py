@@ -13,6 +13,7 @@ from base.tenancy.models import Client, Project
 from .authority_helpers import api_as as plain_api_as
 from .authority_helpers import users as users  # noqa: F401
 from .authority_helpers import world as world  # noqa: F401
+from .invitations_grants_helpers import make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -179,6 +180,13 @@ def test_export_and_views_use_the_same_scope_rule(users, world):
     text = b"".join(export.streaming_content).decode()  # type: ignore[attr-defined]
     assert "A1" in text and "B1" not in text
     assert api.get("/api/v1/views/tenancy.Project").status_code == 200
+    # by the address of its API too: all that a field that picks a project knows
+    named = api.get("/api/v1/views/tenancy.project")
+    assert named.status_code == 200 and named.json()["resource"]["endpoint"] == GENERIC["projects"]
+    nobody = api_as(make_user("views-nobody"))  # both names, one answer
+    answers = [nobody.get(f"/api/v1/views/tenancy.{name}") for name in ("Project", "project")]
+    assert answers[0].status_code == answers[1].status_code
+    assert answers[0].content == answers[1].content
 
 
 @with_actions

@@ -135,7 +135,7 @@ def test_an_environment_gets_a_branch_and_shows_its_commits(page, live_server, u
     tab.get_by_role("button", name="Choose branch").click()
     field = dialog.get_by_role("combobox", name="Branch")
     expect(field).to_be_focused()
-    field.fill("19.0-shop")
+    field.fill("99.0-gone")  # a name that fits a branch would be taken
     page.keyboard.press("Tab")
     expect(dialog.get_by_text("Choose one from the list.")).to_be_visible()
     expect(dialog.get_by_role("button", name="Choose", exact=True)).to_be_disabled()

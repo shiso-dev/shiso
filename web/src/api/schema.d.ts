@@ -2042,7 +2042,6 @@ export interface components {
             model?: string;
             views?: string[];
             creates?: boolean;
-            create_label?: string;
             tag?: string;
             parameters: {
                 [key: string]: string;
@@ -2235,6 +2234,11 @@ export interface components {
             kind: components["schemas"]["AttentionKindEnum"];
             id: string;
             label: string;
+            /**
+             * @description What is wrong, or empty.
+             * @default
+             */
+            detail: string;
             readonly status: string;
             readonly tone: string;
             readonly icon: string;
@@ -2528,7 +2532,6 @@ export interface components {
             route: string;
             label: string;
             creates: boolean;
-            create_label: string;
             nested: boolean;
         };
         /**
@@ -2700,6 +2703,7 @@ export interface components {
             readonly channel_name: string;
             readonly incident: number;
             readonly subject: string;
+            readonly event_label: string;
             readonly message_kind: components["schemas"]["MessageKindEnum"];
             readonly recipient_name: string;
             readonly state: components["schemas"]["DeliveryStateEnum"];

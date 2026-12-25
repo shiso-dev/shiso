@@ -10,7 +10,10 @@ import styles from "./HomePage.module.css";
 import shell from "./Shell.module.css";
 
 // The one search box takes over: the browser then writes the typed character into it.
-const search = () => document.getElementById("global-search")?.focus();
+const search = () => {
+  document.getElementById("open-search")?.click(); // a phone's box is always open
+  document.getElementById("global-search")?.focus();
+};
 
 /** The arrow keys move across the grid as it is drawn; Home and End go to the ends. */
 function move(event: KeyboardEvent<HTMLAnchorElement>) {

@@ -5,7 +5,7 @@ the `receive_alerts` row of the access file."""
 from functools import cached_property
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -92,9 +92,14 @@ class IncidentSerializer(ActionSerializer[Incident]):
 def prepare(
     rows: QuerySet[Incident], ctx: AuthorityContext, action: str | None
 ) -> QuerySet[Incident]:
-    return rows.select_related(
-        "rule", "environment__project", "environment__client", "host", "acknowledged_by"
-    ).order_by("-last_seen_at", "-id")
+    # the search looks only in fields the rows show, so the kind's words go by the field's own name
+    return (
+        rows.select_related(
+            "rule", "environment__project", "environment__client", "host", "acknowledged_by"
+        )
+        .annotate(event_label=F("rule__label"))
+        .order_by("-last_seen_at", "-id")
+    )
 
 
 INCIDENT_API = ModelAPI(
@@ -125,6 +130,6 @@ INCIDENT_API = ModelAPI(
     },
     ordering=("-last_seen_at", "-id"),
     ordering_fields=("id", "state", "severity", "count", "opened_at", "last_seen_at"),
-    search_fields=("subject", "rule__event_type"),
+    search_fields=("subject", "event_label", "rule__event_type"),
 )
 IncidentViewSet = model_viewset(INCIDENT_API)

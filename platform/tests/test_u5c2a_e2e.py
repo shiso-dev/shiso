@@ -71,7 +71,7 @@ def test_servers_cards_list_grouping_and_add_server(page, live_server, ui_world,
     expect(first.get_by_role("img", name="Offline")).to_be_visible()
     if width == 1280:
         expect(
-            page.get_by_role("navigation", name="Main menu").get_by_role("button", name="Servers")
+            page.get_by_role("navigation", name="Main menu").get_by_role("link", name="Servers")
         ).to_be_visible()
     capture(page, "panel-servers-cards", width)
     page.goto(f"{live_server.url}/hosts?view=list")
@@ -88,7 +88,7 @@ def test_servers_cards_list_grouping_and_add_server(page, live_server, ui_world,
     expect(page.get_by_text("muscat-2")).to_be_visible()
     page.goto(f"{live_server.url}/hosts?view=card")
     settled(page)
-    page.get_by_role("button", name="Add server", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     dialog = page.get_by_role("dialog", name="Add server")
     dialog.get_by_role("textbox", name="Name", exact=True).fill("salalah-1")
     dialog.get_by_role("textbox", name="Location", exact=True).fill("Salalah")
@@ -171,7 +171,7 @@ def test_panels_close_on_outside_pointer_and_stay_open_inside(page, live_server,
     expect(panel).to_be_hidden()
     header = page.get_by_role("combobox", name="Search projects, servers and everything else")
     results = page.get_by_role("heading", name="Commands", exact=True)
-    header.click()
+    page.locator("header").get_by_role("button", name="Search").click()
     expect(results).to_be_visible()
     header.click()
     expect(results).to_be_visible()

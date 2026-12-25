@@ -70,7 +70,8 @@
       <xpath expr="//page[@name='operations']" position="before">
         <page name="incidents_tab" string="Incidents">
           <field name="id" readonly="1" string="Incidents" widget="related_records"
-                 route="/incidents" target_filter="environment" ordering="state,-last_seen_at"/>
+                 route="/incidents" target_filter="environment" ordering="state,-last_seen_at"
+                 display_field="event_label"/>
         </page>
       </xpath>
     </field>

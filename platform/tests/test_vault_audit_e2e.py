@@ -23,7 +23,7 @@ def test_an_administrator_sets_a_secret_that_is_never_shown_back(page, live_serv
     tabs = page.get_by_role("tablist", name="Settings", exact=True)
     tabs.get_by_role("tab", name="Secrets", exact=True).click()
     expect(page).to_have_url(live_server.url + "/secrets")
-    page.get_by_role("button", name="New secret", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     page.get_by_role("textbox", name="Name", exact=True).fill("smtp.password")
     value = page.get_by_label("Value", exact=True)
     expect(value).to_have_attribute("type", "password")

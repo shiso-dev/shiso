@@ -62,7 +62,7 @@ def test_captures(page, live_server, ui_world, servers):
         page.goto(live_server.url + "/hosts?view=card")
         settled(page)
         page.screenshot(path=str(OUT / f"hosts-cards-{width}.png"), full_page=True)
-        page.get_by_role("button", name="Add server", exact=True).click()
+        page.get_by_role("button", name="New", exact=True).click()
         page.wait_for_timeout(600)
         page.screenshot(path=str(OUT / f"add-server-dialog-{width}.png"))
 

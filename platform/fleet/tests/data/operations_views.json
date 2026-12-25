@@ -15,7 +15,6 @@
    "time_label": "Requested",
    "title": "summary"
   },
-  "create_label": "",
   "detail_serializer": "fleet.operations.read_api.OperationDetailSerializer",
   "endpoint": "/api/v1/models/operations.operation/",
   "filters": {

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useRef, useState } from "react";
+import { allChosen } from "../../lib/choosing";
 import type { FilterOption } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { ChoiceList, Select } from "../ui/Select";
@@ -15,18 +16,27 @@ export function CustomFilter({
   const [key, setKey] = useState(fields[0].key);
   const [operator, setOperator] = useState(fields[0].operators[0] ?? "=");
   const [value, setValue] = useState("");
-  const [references, setReferences] = useState<(string | number)[]>([]);
+  const [references, setState] = useState<(string | number)[]>([]);
+  // read after a wait for the picker, which may just have taken one
+  const picked = useRef(references);
+  const setReferences = (next: (string | number)[]) => {
+    picked.current = next;
+    setState(next);
+  };
   const [error, setError] = useState("");
   const field = fields.find((field) => field.key === key)!;
   const multiple = ["in", "not in"].includes(operator);
-  function submit() {
+  async function submit() {
+    if (field.endpoint && !(await allChosen(`${id}-value`))) return;
     try {
+      const numeric = ["integer", "number"].includes(field.type);
       const values = field.endpoint
-        ? references
+        ? // the picker gives the record's number as text
+          picked.current.map((item) => (numeric ? Number(item) : item))
         : (multiple ? value.split(",") : [value]).map((item) => {
             if (!item.trim())
               throw new Error("Enter a value for this condition.");
-            if (["integer", "number"].includes(field.type)) {
+            if (numeric) {
               const number = Number(item);
               if (
                 !Number.isFinite(number) ||
@@ -80,7 +90,10 @@ export function CustomFilter({
       {field.endpoint ? (
         <Suspense fallback={null}>
           <ReferencePicker
+            // a new field or operator starts with an empty box
+            key={`${key} ${operator}`}
             id={`${id}-value`}
+            of={field.label}
             label={multiple ? "Values" : "Value"}
             endpoint={field.endpoint}
             value={multiple ? null : references[0]}
@@ -90,7 +103,7 @@ export function CustomFilter({
                 item == null
                   ? []
                   : multiple
-                    ? [...new Set([...references, item])]
+                    ? [...new Set([...picked.current, item])]
                     : [item],
               )
             }
@@ -174,7 +187,11 @@ export function CustomFilter({
           {error}
         </FieldHelp>
       )}
-      <button className={styles.button} type="button" onClick={submit}>
+      <button
+        className={styles.button}
+        type="button"
+        onClick={() => void submit()}
+      >
         Apply filter
       </button>
     </div>

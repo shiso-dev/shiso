@@ -583,13 +583,13 @@ def test_first_screen_javascript_load_times_and_cache_headers_are_measured(
         )
     assert max(sizes.values()) < FIRST_SCREEN_JS_MAX, max(sizes.items(), key=lambda kv: kv[1])
     # shell load: a new browser context starts with an empty cache (cold); the second load in the
-    # same context finds the hashed assets cached (warm). "Shell visible" is the switcher drawn.
+    # same context finds the hashed assets cached (warm). "Shell visible" is the logo drawn.
     shell: dict[str, int] = {}
     context = page.context.browser.new_context(storage_state=page.context.storage_state())
     shell_page = context.new_page()
     for label in ("cold", "warm"):
         shell_page.goto(live_server.url + "/attention", wait_until="commit")
-        shell_page.wait_for_selector("a[aria-label='All apps']")
+        shell_page.wait_for_selector("a[aria-label='SHISO: All apps']")
         shell[label] = shell_page.evaluate("() => Math.round(performance.now())")
     context.close()
     # list to detail: the first open fetches the record; going back and opening it again finds

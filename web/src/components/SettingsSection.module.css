@@ -9,11 +9,6 @@
 .narrow {
   margin-block-end: var(--space-4);
 }
-/* The page's list bar, above the page as it is on every other list; its place is kept while it
-   loads. */
-.listBar {
-  margin-block-end: var(--space-4);
-}
 @media (min-width: 75rem) {
   .narrow {
     display: none;

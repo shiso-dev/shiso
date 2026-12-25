@@ -49,7 +49,7 @@ def traffic(page: Page) -> list[str]:
 
 
 def add_server(page: Page):
-    page.get_by_role("button", name="Add server", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     dialog = page.get_by_role("dialog", name="Add server")
     expect(dialog).to_be_visible()
     page.wait_for_timeout(250)  # the layer engine loads with the first layer

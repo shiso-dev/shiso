@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <!-- The Fleet app is declared here: Projects and Clients are in it, and `base` may not name
-       the `fleet` module, which puts Servers and Operations in it. -->
-  <menuitem id="menu_fleet" name="Fleet" sequence="10" web_icon="server"/>
-  <menuitem id="tenancy_project_menu" name="Projects" parent="menu_fleet"
+  <menuitem id="menu_projects" name="Projects" sequence="10" web_icon="folder-kanban"/>
+  <menuitem id="tenancy_project_menu" name="Projects" parent="menu_projects"
             action="tenancy_project_action" sequence="10"/>
-  <menuitem id="tenancy_client_menu" name="Clients" parent="menu_fleet"
+  <menuitem id="tenancy_client_menu" name="Clients" parent="menu_projects"
             action="tenancy_client_action" sequence="20"/>
 </odoo>

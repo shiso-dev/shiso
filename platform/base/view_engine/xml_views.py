@@ -723,7 +723,6 @@ def list_and_form(
         List,
         {"name": "key", "string": "label"},
         ("search", "group_by", "bulk"),
-        ("create_label",),
     )
     header = list_el.find("header")
     if header is not None:
@@ -849,7 +848,6 @@ def model_views(model: str, views: dict[str, etree._Element], rec: Registry) -> 
         filters=filters,
         actions=actions,
         verbs=verbs(api),
-        create_label=views["list"].get("create_label", ""),
         card=card_of(model, card) if card is not None else None,
         view_mode=check_view_mode(window, views),
         workspace=workspace,

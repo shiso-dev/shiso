@@ -17,9 +17,9 @@ from monitoring.readings import FAILED, GOOD, Subject, has_next_measurement
 NOT_OPEN = "Only an open incident can be acknowledged."
 
 
-def subject_text(rule: AlertRule, subject: Subject) -> str:
-    """Fixed wording with names and numbers: never a log line."""
-    return f"{subject.name}: {rule.label}" + (f" ({subject.detail})" if subject.detail else "")
+def subject_text(subject: Subject) -> str:
+    """The name alone; the rule says the kind, in a field of its own. Never a log line."""
+    return subject.name + (f" ({subject.detail})" if subject.detail else "")
 
 
 @transaction.atomic  # the save and its `track` are one transaction, or the commit names no person
@@ -44,7 +44,7 @@ def settle(
             environment=subject.environment,
             host=subject.host,
             severity=rule.severity,
-            subject=subject_text(rule, subject),
+            subject=subject_text(subject),
             count=rule.failed_samples,
             opened_at=minutes[-rule.failed_samples],
             last_seen_at=failed[-1],

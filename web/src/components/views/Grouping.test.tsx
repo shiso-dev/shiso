@@ -282,17 +282,17 @@ it("closes the list search panel when focus moves to an element outside", async 
   const { user } = mount();
   await user.click(await screen.findByLabelText("Search this list"));
   await screen.findByRole("dialog", { name: "Search options" });
-  screen.getByLabelText("Search projects, servers and everything else").focus();
+  screen.getByRole("button", { name: "Search" }).focus();
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: "Search options" })).toBeNull(),
   );
 });
 it("closes the header search results when a pointer lands outside, not inside its box", async () => {
   const { user } = mount();
-  const input = await screen.findByLabelText(
+  await user.click(await screen.findByRole("button", { name: "Search" }));
+  const input = screen.getByLabelText(
     "Search projects, servers and everything else",
   );
-  await user.click(input);
   await screen.findByText("Commands");
   await user.click(input);
   expect(screen.getByText("Commands")).toBeTruthy();

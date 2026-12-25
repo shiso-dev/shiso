@@ -70,11 +70,14 @@ def attention_item(
     route: str,
     clients: set[int],
     production: bool = False,
+    detail: str = "",
 ) -> dict[str, Any]:
+    """`label` is the record's name; `detail` says what is wrong where the kind does not."""
     return {
         "kind": kind,
         "id": str(obj.pk),
         "label": label,
+        "detail": detail,
         "raised_at": raised,
         "route": route,
         "clients": clients,

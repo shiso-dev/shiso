@@ -410,6 +410,7 @@ def audited_delete_recipient(self: Any, instance: AlertRecipient) -> None:
 class DeliverySerializer(ActionSerializer[Delivery]):
     channel_name = serializers.CharField(source="channel.name", read_only=True)
     subject = serializers.CharField(source="incident.subject", read_only=True)
+    event_label = serializers.CharField(source="incident.rule.label", read_only=True)
     recipient_name = serializers.SerializerMethodField()
 
     def get_recipient_name(self, obj: Delivery) -> str:
@@ -423,9 +424,9 @@ class DeliverySerializer(ActionSerializer[Delivery]):
     class Meta:
         model = Delivery
         fields = [
-            "id", "channel", "channel_name", "incident", "subject", "message_kind",
-            "recipient_name", "state", "attempts", "next_attempt_at", "last_error", "created_at",
-            "sent_at", "actions",
+            "id", "channel", "channel_name", "incident", "subject", "event_label",
+            "message_kind", "recipient_name", "state", "attempts", "next_attempt_at", "last_error",
+            "created_at", "sent_at", "actions",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -484,7 +485,7 @@ DELIVERY_API = ModelAPI(
     list_serializer=DeliverySerializer,
     detail_serializer=DeliverySerializer,
     prepare=lambda rows, ctx, action: rows.select_related(
-        "channel", "incident", "recipient_user", "recipient__channel"
+        "channel", "incident__rule", "recipient_user", "recipient__channel"
     ),
     read_only=True,
     grouped=False,

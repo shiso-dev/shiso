@@ -68,6 +68,7 @@ export function ListView({
   routeField = node.route_field,
   describedBy,
   selection,
+  nameFirst = false,
 }: {
   node: ViewNode;
   rows: RecordData[];
@@ -83,6 +84,8 @@ export function ListView({
   describedBy?: string;
   /** Ticking rows, when the list declares a bulk action; rows that cannot take it stay unticked. */
   selection?: Selection;
+  /** A list searched for one name: that column is whole, the others give way. */
+  nameFirst?: boolean;
 }) {
   const columns = node.children ?? NO_COLUMNS;
   // Tokens do not change while the list is shown: read them once, not on every render.
@@ -155,12 +158,17 @@ export function ListView({
       const widths = next.get(key) ?? [0, 0];
       widths[part] = Math.max(
         widths[part],
-        Math.ceil(text.getBoundingClientRect().width + padding.get(key)!),
+        Math.ceil(
+          text.getBoundingClientRect().width / scale + padding.get(key)!,
+        ),
       );
       next.set(key, widths);
     };
     // A value already cut with "..." is measured at its full width.
     element.dataset.measuring = "";
+    // A dialog still rising into place is drawn smaller than it is laid out.
+    const scale =
+      element.getBoundingClientRect().width / element.offsetWidth || 1;
     element
       .querySelectorAll<HTMLElement>("thead th[data-column]")
       .forEach((th) => grow(th.querySelector("." + styles.columnTitle), th, 0));
@@ -201,12 +209,31 @@ export function ListView({
       );
       return { hard, want, max, value };
     });
-    // Short of room, the last column first gives up its spare width.
-    if (wanted.reduce((sum, w) => sum + w.want, 0) > available)
+    // Short of room, the columns with spare width give it up first, so that it goes to the
+    // cut ones: the badges' columns down to their widest badge, and the last column.
+    if (wanted.reduce((sum, w) => sum + w.want, 0) > available) {
+      columns.forEach((col, i) => {
+        if (col.widget !== "status") return;
+        const [title, value] = natural.get(col.key) ?? [0, 0];
+        wanted[i].hard = Math.max(sizes["--column-min"], title, value);
+        wanted[i].want = wanted[i].hard;
+      });
       wanted[last].want = Math.max(
         wanted[last].hard,
         Math.min(sizes["--column-max"], wanted[last].value),
       );
+    }
+    const name = columns.findIndex((col) => col.field === labelField);
+    if (nameFirst && name >= 0) {
+      const others = wanted.reduce(
+        (sum, w, i) => sum + (i === name ? 0 : w.hard),
+        0,
+      );
+      wanted[name].hard = Math.max(
+        wanted[name].hard,
+        Math.min(wanted[name].want, available - others),
+      );
+    }
     // Where the wanted widths do not fit the card, the widest give way first and their values
     // end in "..."; the list scrolls sideways only when the headings themselves do not fit.
     let cap = Math.max(...wanted.map((w) => w.want));
@@ -268,15 +295,28 @@ export function ListView({
         : next,
     );
   };
+  // Column names stay in view while the page scrolls; a table wider than its card scrolls inside
+  // it instead, and its names with it.
+  const markWide = () => {
+    const element = frame.current;
+    const table = element?.querySelector("table");
+    if (element && table)
+      element.toggleAttribute(
+        "data-wide",
+        table.offsetWidth > element.clientWidth + 1,
+      );
+  };
+  useLayoutEffect(markWide, [widths]);
   const refit = useRef(fit);
   refit.current = fit;
   const shape = `${columns.map((col) => col.key)}|${selection ? 1 : 0}${columnControl ? 1 : 0}|${lastMin}|${[...natural.values()]}`;
   useLayoutEffect(() => {
     const element = frame.current;
-    if (!element || manual.current) return;
-    refit.current();
+    if (!element) return;
+    if (!manual.current) refit.current();
     const watch = new ResizeObserver(() => {
       if (!manual.current) refit.current();
+      markWide();
     });
     watch.observe(element);
     return () => watch.disconnect();
@@ -491,7 +531,12 @@ export function ListView({
                 data-column={col.key}
                 allowsSorting={Boolean(col.ordering)}
                 width={widths.size ? widths.get(col.key) : `${weight(col)}fr`}
-                minWidth={minWidth(col)}
+                // short of room, a status column narrows to its widest badge
+                minWidth={
+                  col.widget === "status"
+                    ? sizes["--column-min"]
+                    : minWidth(col)
+                }
                 maxWidth={
                   index === columns.length - 1
                     ? undefined

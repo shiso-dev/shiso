@@ -196,7 +196,7 @@
   --button-min-width: 4rem; /* short labels (New, Edit, Save) draw equal boxes */
   --row-height: 2.75rem; /* table rows and the toolbar row: b.css --row, 44px */
   --topbar-height: 3.25rem; /* b.css .top, 52px */
-  --title-size: var(--text-20);
+  --title-size: var(--text-16);
   --title-weight: 600;
   /* b.css --inset, 16px: the left inset every row of a card shares */
   --sheet-padding: var(--space-4);

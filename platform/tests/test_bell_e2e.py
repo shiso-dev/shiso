@@ -107,7 +107,13 @@ def test_the_inbox_filters_marks_ticked_rows_and_opens_a_record(page, live_serve
     page.wait_for_url(re.compile(r"/clients/\d+"))
     settled(page)
     trail = page.get_by_role("navigation", name="Breadcrumb")
-    expect(trail.get_by_role("link", name=re.compile("Inbox"))).to_be_visible()
+    # the page one came from, the filtered Inbox, is the parent; the Inbox itself is behind "…"
+    expect(trail.get_by_role("link", name="Unread")).to_have_attribute(
+        "href", "/inbox?filter=unread"
+    )
+    trail.get_by_role("button", name="Earlier pages").click()
+    expect(page.get_by_role("menuitem", name="Inbox")).to_be_visible()
+    page.keyboard.press("Escape")
     expect(bell(page, 2)).to_be_visible()
 
 

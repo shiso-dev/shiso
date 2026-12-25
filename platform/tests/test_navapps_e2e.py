@@ -38,7 +38,8 @@ def menu(page: Page) -> Any:
 
 
 def app_name(page: Page, name: str) -> None:
-    expect(header(page).get_by_role("link", name=name, exact=True)).to_be_visible()
+    button = header(page).get_by_role("button", name=f"{name}: switch app", exact=True)
+    expect(button).to_be_visible()
 
 
 def incident_of(ui_world: Any) -> Any:
@@ -49,14 +50,14 @@ def test_the_app_follows_the_way_in(page, live_server, ui_world):
     incident = incident_of(ui_world)
     start(page, live_server, ui_world)
     go(page, live_server, "/")
-    # right after sign-in Attention is in no app
-    expect(menu(page).get_by_role("link")).to_have_count(0)
+    # Attention is in no app: right after sign-in it shows the first one's menus
+    app_name(page, "Projects")
     page.get_by_role("link", name="All apps").click()
-    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Fleet").click()
+    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Projects").click()
     settled(page)
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
     go(page, live_server, f"/environments/{ui_world['prod'].pk}")
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
     # No environment page links to its incidents yet: the step an in-app link would take, with its
     # trail, is put into the history as the router writes it.
     page.evaluate(
@@ -72,21 +73,36 @@ def test_the_app_follows_the_way_in(page, live_server, ui_world):
     )
     expect(page).to_have_url(f"{live_server.url}/incidents/{incident.pk}")
     settled(page)
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
     page.reload()
     settled(page)
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
     page.go_back()
     settled(page)
     page.go_forward()
     settled(page)
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
     # the same incident in a new tab has its own app
     # a new tab starts with nothing kept for the tab
     go(page, live_server, "/preferences")
     page.evaluate("sessionStorage.clear()")
     go(page, live_server, f"/incidents/{incident.pk}")
     app_name(page, "Monitoring")
+
+
+def test_the_apps_name_lists_the_apps(page, live_server, ui_world):
+    start(page, live_server, ui_world)
+    go(page, live_server, "/projects")
+    header(page).get_by_role("button", name="Projects: switch app").click()
+    entries = page.get_by_role("menuitem")
+    expect(entries).to_have_text(["Projects", "Servers", "Monitoring", "Settings"])
+    expect(entries.first).to_have_attribute("aria-current", "page")
+    axe(page)
+    entries.filter(has_text="Servers").click()
+    expect(page).to_have_url(live_server.url + "/hosts")
+    settled(page)
+    app_name(page, "Servers")
+    expect(menu(page).get_by_role("link")).to_have_text(["Servers", "Discovery", "Operations"])
 
 
 def test_attention_and_search_open_the_pages_own_app(page, live_server, ui_world):
@@ -100,7 +116,7 @@ def test_attention_and_search_open_the_pages_own_app(page, live_server, ui_world
     page.get_by_role("combobox").fill("Acme ERP / Production")
     page.get_by_role("option", name="Acme ERP / Production").first.click()
     settled(page)
-    app_name(page, "Fleet")
+    app_name(page, "Projects")
 
 
 @pytest.mark.parametrize("width", [1800, 1440, 1280])
@@ -113,11 +129,10 @@ def test_every_entry_shows_and_the_right_side_stays(page, live_server, ui_world,
         settled(page)
         expect(menu(page).get_by_role("button", name="More")).to_have_count(0)
         right.append(
-            page.evaluate("""() => ['Attention', 'combobox', 'Theme', 'Account menu'].map(n => {
-              const e = n === 'combobox' ? document.querySelector('header [role=combobox]')
-                : [...document.querySelectorAll('header a, header button')].find(x =>
+            page.evaluate("""() => ['Attention', 'Search', 'Theme', 'Account menu'].map(n => {
+              const e = [...document.querySelectorAll('header a, header button')].find(x =>
                   x.getAttribute('aria-label') === n || x.textContent.startsWith(n));
-              const r = (e.closest('[data-search]') || e).getBoundingClientRect();
+              const r = e.getBoundingClientRect();
               return [Math.round(r.x), Math.round(r.width)];
             })""")
         )
@@ -128,7 +143,7 @@ def test_every_entry_shows_and_the_right_side_stays(page, live_server, ui_world,
 
 def test_a_narrow_window_moves_the_last_entries_into_more(page, live_server, ui_world):
     start(page, live_server, ui_world)
-    go(page, live_server, "/projects")
+    go(page, live_server, "/hosts")
     page.set_viewport_size({"width": 800, "height": 900})
     more = menu(page).get_by_role("button", name="More")
     expect(more).to_be_visible()
@@ -209,7 +224,7 @@ def test_the_phone_menu(page, live_server, ui_world, width):
     start(page, live_server, ui_world)
     page.set_viewport_size({"width": width, "height": 800})
     go(page, live_server, "/projects")
-    switcher = page.get_by_role("button", name="Fleet menu")
+    switcher = page.get_by_role("button", name="Projects: switch app")
     attention = header(page).get_by_role("link", name="Attention")
     account = page.get_by_role("button", name="Account menu")
     boxes = [e.bounding_box() for e in (switcher, attention, account)]
@@ -219,8 +234,19 @@ def test_the_phone_menu(page, live_server, ui_world, width):
     assert max(middles) - min(middles) < 2, boxes
     viewport_bounds(page, width)
     switcher.click()
-    expect(page.get_by_role("menuitem").last).to_have_text("All apps")
-    page.get_by_role("menuitem", name="All apps").click()
+    # the app's own entries, then the other apps
+    apps = page.get_by_role("group", name="Apps").get_by_role("menuitem")
+    expect(apps).to_have_text(["Servers", "Monitoring", "Settings"])
+    expect(page.get_by_role("menuitem", name="Clients")).to_be_visible()
+    apps.filter(has_text="Servers").click()
+    expect(page).to_have_url(live_server.url + "/hosts")
+    settled(page)
+    viewport_bounds(page, width)
+    go(page, live_server, "/incidents")  # the longest name: still one row
+    longest = page.get_by_role("button", name="Monitoring: switch app")
+    tops = [e.bounding_box()["y"] for e in (longest, attention, account)]
+    assert max(tops) - min(tops) < 2, tops
+    page.get_by_role("link", name="All apps").click()
     expect(page).to_have_url(live_server.url + "/home")
     viewport_bounds(page, width)
 
@@ -230,7 +256,7 @@ def test_tiles_in_a_row_and_no_name_cut(page, live_server, ui_world, width, per_
     start(page, live_server, ui_world)
     page.set_viewport_size({"width": width, "height": 900})
     go(page, live_server, "/home")
-    # nine tiles: the three there are, drawn three times
+    # twelve tiles: the four there are, drawn three times
     measured = page.evaluate("""() => {
       const list = document.querySelector('nav[aria-label=Apps] ul');
       const items = [...list.children];
@@ -257,7 +283,7 @@ def test_old_addresses_still_open(page, live_server, ui_world):
 def test_one_apps_menus_stay_in_place(page, live_server, ui_world):
     start(page, live_server, ui_world)
     seen = []
-    for path in ("/projects", "/clients", "/operations", "/discovery"):
+    for path in ("/hosts", "/operations", "/discovery"):
         go(page, live_server, path)
         seen.append(
             menu(page).evaluate(
@@ -292,23 +318,23 @@ def test_typing_an_apps_name_lists_its_pages(page, live_server, ui_world):
         expect(page.get_by_role("option", name=name).first).to_be_visible()
 
 
-def test_after_signing_out_attention_shows_no_app(page, live_server, ui_world):
+def test_after_signing_out_attention_shows_the_first_app(page, live_server, ui_world):
     start(page, live_server, ui_world)
-    go(page, live_server, "/projects")
-    app_name(page, "Fleet")
+    go(page, live_server, "/incidents")
+    app_name(page, "Monitoring")
     page.get_by_role("button", name="Account menu").click()
     page.get_by_role("menuitem", name="Sign out").click()
     expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible()
     start(page, live_server, ui_world)
     go(page, live_server, "/attention")
-    expect(menu(page).get_by_role("link")).to_have_count(0)
+    app_name(page, "Projects")
 
 
 @pytest.mark.parametrize("width", [730, 900])
 def test_more_can_be_clicked_just_above_the_phone_width(page, live_server, ui_world, width):
     start(page, live_server, ui_world)
     page.set_viewport_size({"width": width, "height": 900})
-    go(page, live_server, "/projects")
+    go(page, live_server, "/hosts")
     more = menu(page).get_by_role("button", name="More", exact=True)
     if more.count():
         more.click(timeout=5000)

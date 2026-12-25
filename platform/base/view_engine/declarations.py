@@ -241,7 +241,6 @@ class ModelViews:
     actions: tuple[Action, ...] = ()
     verbs: tuple[str, ...] = ()
     # The primary button on the list, when it is not simply "New <record>".
-    create_label: str = ""
     card: Card | None = None
     workspace: Workspace | None = None
     # The views the window action offers, in order; the first is the default (decision 0172).

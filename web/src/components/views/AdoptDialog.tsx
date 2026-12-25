@@ -1,5 +1,6 @@
+import { allChosen } from "../../lib/choosing";
 import { reportError } from "../../lib/error-routing";
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { WriteError } from "../../api/client";
@@ -161,6 +162,10 @@ export default function AdoptDialog({
     if (preview.error) refused(preview.error);
   }, [preview.error]);
 
+  // read after a wait for a record field, which may just have taken one
+  const latest = useRef({ project, environment });
+  latest.current = { project, environment };
+
   function change<T>(set: (value: T) => void) {
     return (value: T) => {
       set(value);
@@ -170,16 +175,25 @@ export default function AdoptDialog({
     };
   }
   const changeProject = change((next: ProjectChoice) => {
+    latest.current.project = next;
     setProject(next);
     if (next.id !== project.id || next.mode !== project.mode)
       setEnvironment({ mode: "existing", id: "", name: "", stage: "" });
   });
-  const changeEnvironment = change(setEnvironment);
+  const changeEnvironment = change((next: EnvironmentChoice) => {
+    latest.current.environment = next;
+    setEnvironment(next);
+  });
 
   const nothingChosen = Boolean(fixed) && step === 0 && selected.length === 0;
 
-  function next() {
-    const problems = missing(step, project, environment);
+  async function next() {
+    if (!(await allChosen("adopt-"))) return;
+    const problems = missing(
+      step,
+      latest.current.project,
+      latest.current.environment,
+    );
     if (Object.keys(problems).length) {
       setErrors(problems);
       return;

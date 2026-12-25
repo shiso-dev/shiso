@@ -41,7 +41,13 @@ class ViewsView(APIView):
     def get(self, request: Request, model: str) -> Response:
         models = declarations()
         declaration = models.get(model) or next(
-            (item for item in models.values() if item.route == f"/{model}"), None
+            (
+                item
+                for item in models.values()
+                # a record picker knows only the address of the model's API
+                if item.route == f"/{model}" or item.endpoint == f"/api/v1/models/{model}/"
+            ),
+            None,
         )
         if declaration is None or not may_read(request, declaration.view):
             raise Http404

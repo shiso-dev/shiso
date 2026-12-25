@@ -58,7 +58,7 @@ def test_the_search_bar_sits_in_the_control_panel_with_no_empty_row(page, live_s
     open_page(page, live_server, ui_world, "/projects?view=list")
     assert page.locator(BAR).count() == 1
     title, bar, table = box(page, "main h1"), box(page, BAR), box(page, TABLE)
-    assert bar[1] - (title[1] + title[3]) <= 24
+    assert bar[1] < title[1] + title[3] and bar[0] > title[0]  # one row, after the title
     assert 0 <= table[1] - (bar[1] + bar[3]) <= 24
     panel = box(page, "[data-page-frame]")
     assert table[1] >= panel[1] + panel[3] - 1
@@ -70,7 +70,7 @@ def test_the_new_slot_is_reserved_only_where_the_model_can_create(page, live_ser
     assert box(page, "main h1")[0] == edge
     page.goto(f"{live_server.url}/projects?view=list")
     settled(page)
-    assert box(page, "main h1")[0] > edge + 80
+    assert box(page, "main h1")[0] > edge + 40
 
 
 def test_attention_uses_the_same_control_bar_and_searches(page, live_server, ui_world):

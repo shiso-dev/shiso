@@ -30,8 +30,9 @@ def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
             f"/incidents/{incident.pk}",
             {incident.environment.client_id} if incident.environment else set(),
             incident.environment is not None and incident.environment.kind == "production",
+            detail=incident.rule.label,
         )
-        for incident in _open_incidents(view).select_related("environment")
+        for incident in _open_incidents(view).select_related("environment", "rule")
     ]
 
 

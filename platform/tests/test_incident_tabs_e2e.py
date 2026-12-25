@@ -30,7 +30,7 @@ def test_the_incidents_tab_lists_five_opens_the_filtered_list_and_comes_back(
     for n in range(6):
         make_incident(
             environment=env, state="recovered", subject=f"recovered {n}",
-            last_seen_at=now - timedelta(minutes=n),
+            event_type="endpoint_failing", last_seen_at=now - timedelta(minutes=n),
         )  # fmt: skip
     active = make_incident(
         environment=env, subject="still open", last_seen_at=now - timedelta(days=1)
@@ -41,7 +41,9 @@ def test_the_incidents_tab_lists_five_opens_the_filtered_list_and_comes_back(
     panel = page.get_by_role("tabpanel")
     expect(panel.get_by_role("listitem")).to_have_count(5)
     expect(panel.get_by_role("listitem").first).to_contain_text("Open")
-    expect(panel.get_by_role("listitem").first).to_contain_text("still open")
+    # on the record's own page a row is named by its kind, not by the record once more
+    expect(panel.get_by_role("listitem").first).to_contain_text(active.rule.label)
+    expect(panel.get_by_text("still open")).to_have_count(0)
     expect(panel.get_by_text("someone else's")).to_have_count(0)
 
     panel.get_by_role("link", name="View all", exact=True).click()
@@ -53,7 +55,7 @@ def test_the_incidents_tab_lists_five_opens_the_filtered_list_and_comes_back(
     expect(panel.get_by_role("listitem")).to_have_count(5)
     assert urlsplit(page.url).fragment == "tab=incidents_tab"
 
-    panel.get_by_role("link", name="still open").click()
+    panel.get_by_role("link", name=active.rule.label).click()
     tracker = page.get_by_role("list", name="Progress")
     expect(tracker.get_by_role("listitem")).to_have_count(3)
     assert urlsplit(page.url).path == f"/incidents/{active.pk}"

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { WriteError, writeJSON } from "../api/client";
 import { formErrors, lineErrors } from "./form-errors";
 import { isNetworkError, plainError } from "../api/connection";
@@ -13,6 +13,7 @@ import type {
   ViewNode,
 } from "./view-types";
 import { recordPath } from "../api/model-path";
+import { allChosen, holdsWords, watchWords } from "./choosing";
 
 function inputs(node: ViewNode): ViewNode[] {
   return [
@@ -110,8 +111,11 @@ export function useRecordForm({
   const reported = useRef(false);
   const done = useRef(false);
   const prefix = useId();
+  // words a record field has not taken are a change too: they are not left behind silently
+  const words = useSyncExternalStore(watchWords, () => holdsWords(prefix));
   const dirty =
-    !done.current && JSON.stringify(values) !== JSON.stringify(initial);
+    !done.current &&
+    (words || JSON.stringify(values) !== JSON.stringify(initial));
   // Navigation guards read the latest answers without being rebuilt on every keystroke.
   const latest = useRef({ dirty, values });
   latest.current = { dirty, values };
@@ -125,6 +129,11 @@ export function useRecordForm({
     busy.current = true;
     waiting.current = false;
     reported.current = false;
+    // before the form is disabled, or the field could not take the focus
+    if (!(await allChosen(prefix))) {
+      busy.current = false;
+      return null;
+    }
     setPending(true);
     setErrors({ fields: {}, alert: [] });
     setRawErrors({});
@@ -187,8 +196,11 @@ export function useRecordForm({
   return {
     nodes,
     values,
-    set: (name: string, value: unknown) =>
-      setValues((current) => ({ ...current, [name]: value })),
+    set: (name: string, value: unknown) => {
+      // at once, for a save that was waiting for this value
+      latest.current.values = { ...latest.current.values, [name]: value };
+      setValues((current) => ({ ...current, [name]: value }));
+    },
     errors,
     rawErrors,
     pending,

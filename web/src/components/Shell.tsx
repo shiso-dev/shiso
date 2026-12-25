@@ -1,5 +1,5 @@
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
-import { Link, Outlet, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useServices, pollInterval } from "../lib/services";
@@ -39,7 +39,7 @@ import { Icon } from "./views/Icon";
 
 const initials = (name: string) =>
   name
-    .split(/[s._-]+/)
+    .split(/[\s._-]+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
@@ -81,9 +81,6 @@ function ShellFrame() {
     .filter((app) => app.key === ACCOUNT_GROUP)
     .flatMap((app) => app.items);
   const bell = navigation.apps.find((app) => app.key === ATTENTION_GROUP);
-  const tabs = navigation.apps
-    .filter((app) => app.key === SETTINGS_GROUP)
-    .flatMap((app) => app.items);
   const within = (route: string) =>
     location.pathname === route ||
     (route !== "/" && location.pathname.startsWith(route + "/"));
@@ -139,41 +136,29 @@ function ShellFrame() {
     ? {
         title: child.label,
         creates: child.creates,
-        newLabel: child.creates ? child.create_label : undefined,
         list: true,
       }
     : trail.length === 1 && current && location.pathname === current.route
       ? {
           title: current.label,
           creates: current.action.creates ?? false,
-          newLabel: current.action.creates
-            ? current.action.create_label
-            : undefined,
           list: showsList(current),
         }
       : undefined;
-  // A Settings page keeps its bar below the tabs; a record under a tab is any other record.
-  const inSettings = Boolean(
-    current &&
-    tabs.some((tab) => tab.key === current.key) &&
-    !child &&
-    location.pathname === current.route,
-  );
   const heading = listing?.title ?? null;
-  // Which app's menus the header shows. The home page is in none.
+  // Which app's menus the header shows. The home page is in none; a page of no app, such as
+  // Attention right after signing in, shows the first one's.
   const home = location.pathname === "/home";
   const apps = appsOf(navigation.apps);
-  const app = home ? undefined : appOf(trail, apps, lastApp());
+  const app = home ? undefined : (appOf(trail, apps, lastApp()) ?? apps[0]);
   const appKey = app?.key;
   useEffect(() => {
     if (appKey) rememberApp(appKey);
   }, [appKey]);
   const router = useRouter();
-  const navigate = useNavigate();
   const previous = home && Boolean(location.state.previous);
   const goBack = () => router.history.back();
   useShortcut("previous", goBack, previous);
-  const toHome = { navigationKind: "menu", previous: true } as const;
   const menuItems = (entries: typeof items) =>
     entries.map((item) => ({
       key: item.key,
@@ -256,94 +241,84 @@ function ShellFrame() {
             node: link(app.items.find((each) => each.key === item.key)!),
           }));
         });
-  const switcher = () => {
-    if (home)
-      return previous ? (
-        <button
-          type="button"
-          className={styles.switcher}
-          aria-label="Previous view"
-          title="Previous view"
-          onClick={goBack}
-        >
-          <Icon name="cards" />
-        </button>
-      ) : (
-        <span className={styles.switcher} />
-      );
-    if (phone && app)
-      return (
-        <MenuDropdown
-          key={location.href}
-          label={`${app.label} menu`}
-          trigger={<Icon name="cards" />}
-          triggerClass={styles.switcher}
-          current={app.items.some((item) => item.key === current?.key)}
-          items={[
-            ...menuItems(app.items),
-            {
-              key: "all-apps",
-              label: "All apps",
-              separator: true,
-              onAction: () => void navigate({ to: "/home", state: toHome }),
-            },
-          ]}
-        />
-      );
-    return (
-      <Link
-        to="/home"
-        className={styles.switcher}
-        aria-label="All apps"
-        title="All apps"
-        state={toHome}
-      >
-        <Icon name="cards" />
-      </Link>
-    );
-  };
-  const appHome = app?.items[0];
+  // The logo leads to all apps, and from there back to the page it was pressed on, as in Odoo.
+  const logo = (
+    <>
+      <ImageSlot
+        className={styles.wordmarkLight}
+        src="/shiso-wordmark.svg"
+        alt="SHISO"
+        width={76}
+        height={24}
+      />
+      <ImageSlot
+        className={styles.wordmarkDark}
+        src="/shiso-wordmark-white.svg"
+        alt="SHISO"
+        width={76}
+        height={24}
+      />
+    </>
+  );
+  // The current app's name lists the apps. A phone has no room for the app's own menus, so there
+  // they come first, and the other apps after them.
+  const listed = apps.filter((each) => !phone || each.key !== appKey);
+  const appList = listed.map((each) => {
+    const [first] = menuItems(each.items);
+    return {
+      key: `app:${each.key}`,
+      label: each.label,
+      href: first.href,
+      current: each.key === appKey,
+      section: phone ? { key: "apps", label: "Apps" } : undefined,
+    };
+  });
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
       <header className={styles.topbar}>
-        {switcher()}
-        <Link
-          to="/"
-          className={styles.brand}
-          state={{ navigationKind: "menu" }}
-        >
-          <ImageSlot
-            className={styles.wordmarkLight}
-            src="/shiso-wordmark.svg"
-            alt="SHISO"
-            width={76}
-            height={24}
-          />
-          <ImageSlot
-            className={styles.wordmarkDark}
-            src="/shiso-wordmark-white.svg"
-            alt="SHISO"
-            width={76}
-            height={24}
-          />
-        </Link>
-        {app && appHome && !phone && (
-          <Link
-            to={appHome.route}
-            search={() => appHome.action.parameters}
-            className={styles.appName}
-            aria-current={app.key === SETTINGS_GROUP ? "page" : undefined}
-            state={{
-              navigationKind: "menu",
-              pointer: false,
-              breadcrumbs: [{ label: appHome.label, href: appHome.route }],
-            }}
+        {previous ? (
+          <button
+            type="button"
+            className={styles.brand}
+            aria-label="SHISO: Previous view"
+            title="Previous view"
+            onClick={goBack}
           >
-            {app.label}
+            {logo}
+          </button>
+        ) : (
+          <Link
+            to="/home"
+            className={styles.brand}
+            aria-label="SHISO: All apps"
+            title="All apps"
+            state={{ navigationKind: "menu", previous: true }}
+          >
+            {logo}
           </Link>
+        )}
+        {app && (
+          <div className={styles.app}>
+            <MenuDropdown
+              key={location.href}
+              label={`${app.label}: switch app`}
+              trigger={
+                <>
+                  {app.label}
+                  <Icon name="caret" />
+                </>
+              }
+              triggerClass={styles.appName}
+              current={
+                app.key === SETTINGS_GROUP ||
+                (phone && app.items.some((item) => item.key === current?.key))
+              }
+              items={[...(phone ? menuItems(app.items) : []), ...appList]}
+            />
+          </div>
         )}
         {phone ? (
           <span className={styles.gap} />
@@ -354,9 +329,9 @@ function ShellFrame() {
             moreKey={location.href}
           />
         )}
-        {bell?.items.map(link)}
         <Systray groups={navigation.apps} />
-        <GlobalSearch />
+        {bell?.items.map(link)}
+        <GlobalSearch phone={phone} />
         <ShortcutSheet />
         {!phone && <ThemeMenu />}
         <MenuDropdown
@@ -421,9 +396,7 @@ function ShellFrame() {
           trail={trail}
           heading={heading}
           creates={listing?.creates ?? recordCreates}
-          newLabel={listing?.newLabel}
           ghostBar={listing?.list ?? false}
-          barRow={!inSettings}
         >
           {/* The page being replaced is what is busy (0175), inside the main landmark. */}
           <div

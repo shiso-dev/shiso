@@ -319,6 +319,17 @@ def refuse(request: Request, view: APIView, denial: str = "") -> NoReturn:
     raise Denied(write)
 
 
+def word_record_fields[S: serializers.BaseSerializer[Any]](serializer: S) -> S:
+    """An empty required record field says what to choose, the same sentence for every model."""
+    for field in cast(Any, serializer).fields.values():
+        if isinstance(field, serializers.RelatedField) and not field.read_only:
+            label = str(field.label).lower()
+            article = "an" if label.startswith(tuple("aeio")) else "a"
+            words = f"Choose {article} {label}."
+            field.error_messages.update(required=words, null=words)
+    return serializer
+
+
 def reject_undeclared(serializer: Any, data: Any) -> None:
     """Only fields this person may write are accepted; the rest is a 400, never silently dropped."""
     if not isinstance(data, Mapping):
@@ -459,6 +470,7 @@ class DeclaredModelViewSet(ScopedModelViewSet):
         serializer = super().get_serializer(*args, **kwargs)
         if "data" in kwargs:
             reject_undeclared(serializer, kwargs["data"])
+            word_record_fields(serializer)
         return serializer
 
     @idempotent()
@@ -508,6 +520,7 @@ class DeclaredModelViewSet(ScopedModelViewSet):
             data=request.data, context={"request": request}
         )
         reject_undeclared(arguments, request.data)
+        word_record_fields(arguments)
         arguments.is_valid(raise_exception=True)
         data = dict(arguments.validated_data)
         with transaction.atomic() if spec.atomic else nullcontext():

@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { writeJSON } from "../../api/client";
+import { allChosen } from "../../lib/choosing";
 import { recordPath } from "../../api/model-path";
 import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
 import type { RecordData } from "../../lib/view-types";
 import { notify } from "../Toasts";
 import { Button } from "../ui/Button";
-import { FieldHelp } from "../ui/FieldHelp";
 import {
   DialogBody,
   DialogFooter,
@@ -19,8 +19,8 @@ import ReferencePicker from "./ReferencePicker";
 const CHOICES = "/api/v1/models/source.environmentbranch/";
 const BRANCHES = "/api/v1/models/source.branch/";
 
-/** Which branch of its project's main repository an environment follows. Text
- * that is not picked from the list is no choice: "Remove branch" beside the field is what removes. */
+/** Which branch of its project's main repository an environment follows. An emptied box is no
+ * choice: "Remove branch" beside the field is what removes. */
 export default function ChooseBranchDialog({
   environment,
   chosen,
@@ -40,14 +40,18 @@ export default function ChooseBranchDialog({
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [branch, setBranch] = useState<string | number | null>(chosen.branch);
-  const [typed, setTyped] = useState(false);
+  // read after a wait for the picker, which may just have taken one
+  const picked = useRef(branch);
   useEffect(() => document.getElementById(id)?.focus(), [id]);
   const unchanged =
     branch == null || String(branch ?? "") === String(chosen.branch ?? "");
-  const unpicked = typed && branch == null;
   async function save() {
     if (busy.current || unchanged) return;
     busy.current = true;
+    if (!(await allChosen(id))) {
+      busy.current = false;
+      return;
+    }
     setPending(true);
     try {
       const url = chosen.id ? recordPath(CHOICES, chosen.id) : CHOICES;
@@ -56,8 +60,8 @@ export default function ChooseBranchDialog({
         chosen.id ? "PATCH" : "POST",
         startData.csrf_token,
         chosen.id
-          ? { branch: Number(branch) }
-          : { environment: environment.id, branch: Number(branch) },
+          ? { branch: Number(picked.current) }
+          : { environment: environment.id, branch: Number(picked.current) },
       );
       await queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "views",
@@ -85,17 +89,11 @@ export default function ChooseBranchDialog({
               value={branch}
               initialLabel={chosen.name}
               disabled={pending}
-              describedBy={unpicked ? `${id}-issue` : undefined}
               onChange={(value) => {
-                setTyped(true);
+                picked.current = value;
                 setBranch(value);
               }}
             />
-            {unpicked && (
-              <FieldHelp tone="issue" id={`${id}-issue`}>
-                Choose one from the list.
-              </FieldHelp>
-            )}
           </FieldRow>
         </FieldGroup>
       </DialogBody>

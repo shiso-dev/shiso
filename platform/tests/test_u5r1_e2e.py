@@ -466,7 +466,7 @@ def test_a_label_with_help_shows_its_icon_and_a_tooltip(
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(live_server.url + "/hosts")
     settled(page)
-    page.get_by_role("button", name="Add server", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     box = page.get_by_role("dialog", name="Add server")
     box.wait_for()
     # the mandatory dot, then the help icon, after the label

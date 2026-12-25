@@ -11596,9 +11596,6 @@
                     "creates": {
                         "type": "boolean"
                     },
-                    "create_label": {
-                        "type": "string"
-                    },
                     "tag": {
                         "type": "string"
                     },
@@ -12315,6 +12312,11 @@
                     },
                     "label": {
                         "type": "string"
+                    },
+                    "detail": {
+                        "type": "string",
+                        "default": "",
+                        "description": "What is wrong, or empty."
                     },
                     "status": {
                         "type": "string",
@@ -13424,15 +13426,11 @@
                     "creates": {
                         "type": "boolean"
                     },
-                    "create_label": {
-                        "type": "string"
-                    },
                     "nested": {
                         "type": "boolean"
                     }
                 },
                 "required": [
-                    "create_label",
                     "creates",
                     "label",
                     "nested",
@@ -14104,6 +14102,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "event_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "message_kind": {
                         "allOf": [
                             {
@@ -14204,6 +14206,7 @@
                     "channel",
                     "channel_name",
                     "created_at",
+                    "event_label",
                     "id",
                     "incident",
                     "last_error",

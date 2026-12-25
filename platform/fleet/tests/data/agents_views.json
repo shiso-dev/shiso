@@ -26,7 +26,6 @@
    "time_label": "Last heartbeat",
    "title": "name"
   },
-  "create_label": "Add server",
   "detail_serializer": "fleet.agents.api.HostSerializer",
   "endpoint": "/api/v1/models/agents.host/",
   "filters": {

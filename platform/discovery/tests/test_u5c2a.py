@@ -159,7 +159,6 @@ def test_add_server_is_hidden_from_and_refused_to_a_non_administrator(world):
     assert (host.name, host.state) == ("existing", "pending")
     admin = api_as(make_admin("add-admin")).get("/api/v1/views/agents.Host").json()
     assert admin["create"]["allowed"] is True
-    assert admin["resource"]["create_label"] == "Add server"
 
 
 def test_the_capability_can_be_given_but_revoking_stays_administrator_only(world):

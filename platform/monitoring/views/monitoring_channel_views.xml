@@ -5,7 +5,7 @@
     <field name="name">channels.list</field>
     <field name="model">monitoring.Channel</field>
     <field name="arch" type="xml">
-      <list name="channels.list" string="Alert channels" create_label="New alert channel">
+      <list name="channels.list" string="Alert channels">
         <field name="name" string="Name" ordering="name" weight="2"/>
         <field name="kind_label" string="Kind" ordering="kind"/>
         <field name="needs_attention" string="Needs attention"/>

@@ -32,7 +32,7 @@ def active_incidents(request: Request, records: Sequence[Any]) -> dict[int, list
         rules = access.load()
         if rules.refusal(MODEL, "read", ctx) is None:
             rows = rules.scoped(MODEL, ctx).filter(environment_id__in=found, state__in=ACTIVE)
-            for incident in rows:
+            for incident in rows.select_related("rule"):
                 found[incident.environment_id].append(incident)
         return found
 
@@ -72,7 +72,7 @@ def _incident(rows: list[Incident]) -> Problem | None:
     worst = min(rows, key=lambda i: (worst_first.index(i.severity), -i.opened_at.timestamp()))
     return _as(
         (MODEL, "severity", worst.severity),
-        worst.subject,
+        worst.rule.label,
         "Open incident",
         href=f"/incidents/{worst.pk}",
         incidents=len(rows),

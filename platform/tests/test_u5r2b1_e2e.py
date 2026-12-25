@@ -188,13 +188,13 @@ def test_a_dialog_swipes_down_on_a_phone_and_a_dirty_one_asks_first(page, live_s
     look(page, "light", 375)
     page.goto(live_server.url + "/hosts")
     settled(page)
-    page.get_by_role("button", name="Add server", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     dialog = page.get_by_role("dialog", name="Add server")
     dialog.wait_for()
     header = dialog.get_by_role("heading").first
     swipe(header, dy=400)  # clean: closes
     expect(dialog).to_have_count(0)
-    page.get_by_role("button", name="Add server", exact=True).click()
+    page.get_by_role("button", name="New", exact=True).click()
     dialog.wait_for()
     dialog.get_by_role("textbox").first.fill("unsaved work")
     asked: list[str] = []

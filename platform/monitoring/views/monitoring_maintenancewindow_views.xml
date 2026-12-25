@@ -5,7 +5,7 @@
     <field name="name">maintenance_windows.list</field>
     <field name="model">monitoring.MaintenanceWindow</field>
     <field name="arch" type="xml">
-      <list name="maintenance_windows.list" string="Maintenance windows" create_label="New window">
+      <list name="maintenance_windows.list" string="Maintenance windows">
         <field name="reason" string="Reason" weight="3"/>
         <field name="environment_name" string="Environment" widget="reference" route="/environments"
                reference_id="environment"/>

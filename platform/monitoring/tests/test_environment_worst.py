@@ -61,7 +61,7 @@ def incident(severity: str, state: dict[str, int] = HEALTHY, count: int = 1) -> 
 MATRIX = {
     "incident": (
         incident("critical"),
-        ("danger", "down 0"),
+        ("danger", "Agent offline"),
         ("danger", "Open incident"),
         ("Open incident", "danger"),
     ),

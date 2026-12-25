@@ -6,7 +6,7 @@
     <field name="name">monitoring.incident.card</field>
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
-      <card title="subject" statuses="state" status_label="State" time="last_seen_at"
+      <card title="subject" secondary="event_label" statuses="state" status_label="State" time="last_seen_at"
             time_label="Last seen" icon="bell"/>
     </field>
   </record>
@@ -17,6 +17,7 @@
     <field name="arch" type="xml">
       <list name="monitoring.incident.list" string="Incidents">
         <field name="subject" string="Incident" weight="3"/>
+        <field name="event_label" string="Kind" weight="2" phone_priority="2"/>
         <field name="severity" string="Severity" widget="status" ordering="severity"/>
         <field name="state" string="State" widget="status" ordering="state"/>
         <field name="count" string="Times seen" ordering="count" phone_priority="3"/>
@@ -74,6 +75,7 @@
     <field name="arch" type="xml">
       <search name="monitoring.incident.filters">
         <field name="subject"/>
+        <field name="event_label"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="severity" string="Severity" context="{'group_by': 'severity'}"/>
         <filter name="event_type" string="Kind" context="{'group_by': 'event_type'}"

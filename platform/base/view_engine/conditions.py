@@ -31,6 +31,7 @@ LABELS = {
     "project": "Project",
     "client": "Client",
     "host_name": "Server",
+    "event_label": "Kind",
     "project__name": "Project",
     "client__name": "Client",
 }

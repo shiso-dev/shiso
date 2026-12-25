@@ -121,9 +121,11 @@ it("a name that was typed and not picked never takes the branch away", async () 
   const dialog = within(screen.getByRole("dialog"));
   expect(document.activeElement).toBe(field);
   await userEvent.clear(field);
-  await userEvent.type(field, "19.0-shop");
+  // a name that fits no branch: one that fits is taken, as in every record field
+  read.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
+  await userEvent.type(field, "99.0-gone");
   await userEvent.tab();
-  expect(dialog.getByText("Choose one from the list.")).toBeTruthy();
+  expect(await dialog.findByText("Choose one from the list.")).toBeTruthy();
   expect(dialog.queryByRole("button", { name: /remove/i })).toBeNull();
   await userEvent.click(dialog.getByRole("button", { name: "Choose" }));
   expect(write).not.toHaveBeenCalled();

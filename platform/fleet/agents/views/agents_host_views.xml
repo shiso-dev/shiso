@@ -16,7 +16,7 @@
     <field name="name">hosts.list</field>
     <field name="model">agents.Host</field>
     <field name="arch" type="xml">
-      <list name="hosts.list" string="Servers" create_label="Add server">
+      <list name="hosts.list" string="Servers">
         <field name="name" string="Server" ordering="name" weight="2"/>
         <field name="location" string="Location" ordering="location"/>
         <field name="provider" string="Provider" ordering="provider"/>
