@@ -25,6 +25,7 @@ export function useModelBreadcrumbs(
       return;
     router.history.replace(location.href, {
       ...location.state,
+      trailWrite: true,
       breadcrumbs: [
         // A workspace child's own list is reached through its parent, so there is a way back.
         ...(parent && !id ? [{ label: parent.label, href: parent.route }] : []),

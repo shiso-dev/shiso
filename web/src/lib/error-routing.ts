@@ -1,6 +1,12 @@
 import { CancelledError } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
-import { NetworkError } from "../api/connection";
+import {
+  hold,
+  NetworkError,
+  onRecovered,
+  probe,
+  reportOffline,
+} from "../api/connection";
 import { formErrors } from "./form-errors";
 import {
   FULL_TITLE,
@@ -38,6 +44,69 @@ const fieldShaped = (body: unknown) =>
   typeof body === "object" &&
   !Array.isArray(body) &&
   Object.keys(body).some((key) => key !== "detail");
+
+/** The browser could not fetch a part of the app itself (Chrome, Firefox, Safari, Vite's CSS). */
+export const isMissingCode = (error: unknown) =>
+  error instanceof Error &&
+  /dynamically imported module|module script failed|Unable to preload/i.test(
+    error.message,
+  );
+
+/** A chunk remembered once it is in: asked again, it answers at once (a thenable that calls back
+ * synchronously), so `lazy` draws it without an empty Suspense fallback, which React then holds
+ * for about 300 ms. */
+export function kept<T>(load: () => Promise<T>) {
+  let arrived: { module: T } | undefined;
+  return (): Promise<T> =>
+    arrived
+      ? ({
+          then: (done: (module: T) => void) => done(arrived!.module),
+        } as Promise<T>)
+      : load().then((module) => {
+          arrived = { module };
+          return module;
+        });
+}
+
+/** Every part drawn inside a page loads through this (`lazy(later(…))`): while the server is away
+ * it stays pending, so what stands on the screen stays, and asks again when the connection is back.
+ * Code that is gone while the server answers fails as before, after one more try: the server may
+ * have come back between the failed fetch and the question. */
+export const later =
+  <T>(load: () => Promise<T>) =>
+  (): Promise<T> => {
+    const first = load();
+    // A module already in answers at once, with no real promise (`kept`):
+    // passed on as it is, or `lazy` would draw an empty frame for it.
+    return first instanceof Promise ? waited(load, first) : first;
+  };
+
+async function waited<T>(load: () => Promise<T>, attempt: Promise<T>) {
+  let again = false;
+  for (;;) {
+    try {
+      return await attempt;
+    } catch (error) {
+      if (!isMissingCode(error)) throw error;
+      if (await probe()) {
+        if (again) throw error;
+        again = true;
+      } else {
+        again = false;
+        reportOffline();
+        await hold(
+          new Promise<void>((done) => {
+            const stop = onRecovered(() => {
+              stop();
+              done();
+            });
+          }),
+        );
+      }
+      attempt = load();
+    }
+  }
+}
 
 interface Where {
   /** The error came from a query, whose block shows it. */
@@ -146,6 +215,14 @@ export function dialogInfo(
  * the caller where the error went: a caller that keeps field errors goes on when it is "fields",
  * and a caller with its own banner or block stays quiet. */
 export function reportError(error: unknown, where: Where = {}): ErrorRoute {
+  // Without a connection it is the banner's to say; with one it is a fault like any other.
+  if (isMissingCode(error)) {
+    void probe().then((up) => {
+      if (up) showErrorDialog(dialogInfo(error, "full"));
+      else reportOffline();
+    });
+    return "banner";
+  }
   const route = routeError(error, where);
   if (route === "message" || route === "full")
     showErrorDialog(dialogInfo(error, route));

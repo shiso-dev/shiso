@@ -1,15 +1,10 @@
 import { Icon } from "./Icon";
+import {
+  collectionViews,
+  VIEWS,
+  type CollectionViewName,
+} from "../../lib/view-data";
 import styles from "./Views.module.css";
-
-// The order of the buttons; which view opens first is the action's view_mode.
-const VIEWS = { list: "List", card: "Cards" } as const;
-type CollectionViewName = keyof typeof VIEWS;
-
-/** The card and list entries of an action's view_mode, in order: the one place that set is named. */
-export const collectionViews = (viewMode: string[] = []) =>
-  viewMode.filter((view): view is CollectionViewName =>
-    Object.hasOwn(VIEWS, view),
-  );
 
 /** The buttons that switch between an action's card and list views (decision 0172). Nothing
  * shows when the action offers fewer than two of them. */

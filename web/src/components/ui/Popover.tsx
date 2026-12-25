@@ -5,6 +5,7 @@ import {
   PopoverContext,
 } from "react-aria-components";
 import { useRouter } from "@tanstack/react-router";
+import { later } from "../../lib/error-routing";
 
 /** `back` runs when Back arrives with this layer on top: it is the layer's own guarded close
  * (an unsaved-changes layer may stay open, and then gets its entry again). The engine
@@ -16,8 +17,8 @@ export function useBackLayer(back: () => void, active = true) {
   useEffect(() => {
     if (!active) return;
     let closed = false; // before the engine was there: it never gets an entry
-    const added = import("../../lib/back-layers").then((engine) =>
-      closed ? undefined : engine.addLayer(latest, history),
+    const added = later(() => import("../../lib/back-layers"))().then(
+      (engine) => (closed ? undefined : engine.addLayer(latest, history)),
     );
     return () => {
       closed = true;

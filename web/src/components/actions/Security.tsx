@@ -77,7 +77,7 @@ export const queries = (_: unknown, queryClient: QueryClient) => [
 /** Settings, Security (administrators only): when a browser session ends by itself (0123). */
 export default function Security() {
   const services = useServices();
-  const limits = useQuery(limitsQuery);
+  const limits = useQuery({ ...limitsQuery, retryOnMount: false });
   const [idle, setIdle] = useState("");
   const [hours, setHours] = useState("");
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -122,6 +122,7 @@ export default function Security() {
   const sessions = useQuery({
     queryKey: SESSIONS_KEY,
     queryFn: () => readJSON<OwnSessions>("/api/v1/session/sessions"),
+    retryOnMount: false,
     staleTime: 0,
   });
   async function signOut(row: OwnSession) {

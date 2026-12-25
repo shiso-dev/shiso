@@ -32,6 +32,7 @@ import { PICKER_CHOICES, PICKER_DEBOUNCE_MS } from "../../lib/limits";
 import { recordPath } from "../../api/model-path";
 import { choosing, holdWords } from "../../lib/choosing";
 import { FieldHelp } from "../ui/FieldHelp";
+import { later } from "../../lib/error-routing";
 
 export interface ReferencePickerProps {
   id: string;
@@ -53,7 +54,7 @@ interface Option {
   id: string;
   name: string;
 }
-const ReferenceSearch = lazy(() => import("./ReferenceSearch"));
+const ReferenceSearch = lazy(later(() => import("./ReferenceSearch")));
 const SEARCH_MORE = "search-more";
 
 /** As in Odoo, a click opens the choices (the library alone opens them only for typing), and

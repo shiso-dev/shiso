@@ -5,7 +5,7 @@ import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
 import layout from "../views/MobileRows.module.css";
-import { RequestState } from "../views/RequestState";
+import { failedBefore, RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
 
 const BROWSERS_KEY = ["trusted-browsers"];
@@ -38,7 +38,8 @@ export const browsersQuery = queryOptions({
 export default function TwoStep() {
   const services = useServices();
   const queryClient = useQueryClient();
-  const facts = useQuery(browsersQuery);
+  // The loader asked: a failure is shown, not asked for again on arrival (0175).
+  const facts = useQuery({ ...browsersQuery, retryOnMount: false });
   async function forget(row?: TrustedBrowser) {
     try {
       if (row)
@@ -64,7 +65,14 @@ export default function TwoStep() {
   if (!facts.data)
     return (
       <div className={styles.sheet}>
-        <RequestState error={facts.error} retry={() => void facts.refetch()} />
+        <section aria-labelledby="two-step">
+          <h2 id="two-step">Two-step sign-in</h2>
+          <RequestState
+            error={facts.error}
+            asking={failedBefore(facts)}
+            retry={() => facts.refetch()}
+          />
+        </section>
       </div>
     );
   const { two_step_on: on, two_step_required: required, browsers } = facts.data;

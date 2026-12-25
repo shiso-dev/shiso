@@ -12,6 +12,7 @@ import { listQuery } from "../../lib/view-data";
 import type { RecordData } from "../../lib/view-types";
 import { INBOX, useMarkRead } from "./inbox";
 import styles from "./Bell.module.css";
+import { later } from "../../lib/error-routing";
 
 const SHOWN = 5; // on a phone "View all" stays in sight below them
 const MOST = 99; // the badge is two digits wide
@@ -48,7 +49,7 @@ export function Bell({ href }: { href: string }) {
   useEffect(() => {
     if (!startData.live) return;
     const page = new AbortController();
-    void import("./live").then(({ follow }) =>
+    void later(() => import("./live"))().then(({ follow }) =>
       follow(page.signal, () => {
         void queryClient.invalidateQueries({ queryKey: ["list", INBOX] });
         // The record that is open shows its new message too, and then marks it read.

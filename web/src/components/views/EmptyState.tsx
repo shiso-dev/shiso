@@ -11,14 +11,15 @@ export function EmptyState({
 }: {
   match?: boolean;
   /** The list that is empty: the sentence is written here, once. */
-  list?: { label: string; items?: string };
+  list?: { label: string; items?: string; empty?: string };
   children?: ReactNode;
 }) {
   return (
     <p className={styles.emptyState} data-match={match || undefined}>
       <Icon name={match ? "search" : "list"} />
       {children ??
-        `No ${list?.items ?? list?.label.toLowerCase()} ${match ? "match these filters." : "yet."}`}
+        ((!match && list?.empty) ||
+          `No ${list?.items ?? list?.label.toLowerCase()} ${match ? "match these filters." : "yet."}`)}
     </p>
   );
 }

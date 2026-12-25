@@ -47,7 +47,7 @@ def settled(page: Page) -> None:
       ![...document.querySelectorAll('main [role=status], main h1')]
         .some(e => /Loading|Opening/.test(e.textContent)) &&
       !document.querySelector('main [aria-busy=true]')""")
-    assert not {"Page not found", "Not found", "Not allowed", "Could not load this page"} & set(
+    assert not {"Page not found", "Not found", "Not allowed", "This did not load"} & set(
         page.locator("main h1").all_text_contents()
     )
     expect(page.locator("main [role=alert]")).to_have_count(0)
@@ -218,7 +218,11 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
             len(gzip.compress(page.request.get(url).body(), compresslevel=6, mtime=0))
             for url in list(scripts)  # a late chunk may still arrive while this runs
         )
-        assert sizes[name] < FIRST_SCREEN_JS_MAX, (name, sizes[name])
+        assert sizes[name] < FIRST_SCREEN_JS_MAX, (
+            name,
+            f"{sizes[name]} B of first-screen JavaScript, limit {FIRST_SCREEN_JS_MAX}, "
+            f"{FIRST_SCREEN_JS_MAX - sizes[name]} B left",
+        )
     assert failures == [], "\n".join(failures)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (ARTIFACTS / "first-screen-js.json").write_text(json.dumps(sizes, indent=2))

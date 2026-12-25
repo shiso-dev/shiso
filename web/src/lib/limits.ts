@@ -28,6 +28,8 @@ export const DONE_MS = 2500;
 export const LOADING_DELAY_MS = 250;
 /** After this long a pending request offers a retry. */
 export const SLOW_REQUEST_MS = 10_000;
+/** A read that failed this short a time ago is not asked again by the part that arrives. */
+export const JUST_FAILED_MS = 5_000;
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 200;
 export const PICKER_DEBOUNCE_MS = 250;
 /** Choices a record picker shows before "Search more…", as many as Odoo. */

@@ -21,7 +21,7 @@ import {
   DialogShell,
 } from "../views/DialogFrame";
 import { object, text } from "../views/Fields";
-import { RequestState } from "../views/RequestState";
+import { failedBefore, RequestState } from "../views/RequestState";
 import styles from "../views/Views.module.css";
 import { modelRoute, recordPath } from "../../api/model-path";
 
@@ -261,7 +261,8 @@ function Tokens({
       ) : (
         <RequestState
           error={tokens.error}
-          retry={() => void tokens.refetch()}
+          asking={failedBefore(tokens)}
+          retry={() => tokens.refetch()}
         />
       )}
       {account.is_active === true && (
@@ -411,8 +412,11 @@ export default function ServiceAccounts() {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const accounts = useQuery(accountsQuery({ data }));
-  const people = useQuery(ownersQuery({ data }));
+  const accounts = useQuery({
+    ...accountsQuery({ data }),
+    retryOnMount: false,
+  });
+  const people = useQuery({ ...ownersQuery({ data }), retryOnMount: false });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["service-accounts"] });
   const owners = rows(people.data).map((row) => ({

@@ -130,7 +130,7 @@ export function ListView({
   const [natural, setNatural] = useState<Map<string, [number, number]>>(
     new Map(),
   );
-  useLayoutEffect(() => {
+  const measure = () => {
     const element = frame.current;
     if (!element) return;
     const next = new Map<string, [number, number]>();
@@ -185,7 +185,8 @@ export function ListView({
         ? previous
         : next,
     );
-  }, [columns, rows]);
+  };
+  useLayoutEffect(measure, [columns, rows]);
   // The first paint is already the final layout: the columns share the card's width by weight
   // here, before paint, and again whenever that width changes (a scrollbar appears, the window
   // resizes), until the person drags a column edge. Each column keeps its own minimum and
@@ -309,12 +310,17 @@ export function ListView({
   useLayoutEffect(markWide, [widths]);
   const refit = useRef(fit);
   refit.current = fit;
+  // The table builds its cells after its first paint: a list that appears with its rows already
+  // read (after "Try again", or another view) has nothing to measure until then.
+  const remeasure = useRef(measure);
+  remeasure.current = measure;
   const shape = `${columns.map((col) => col.key)}|${selection ? 1 : 0}${columnControl ? 1 : 0}|${lastMin}|${[...natural.values()]}`;
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
     if (!manual.current) refit.current();
     const watch = new ResizeObserver(() => {
+      remeasure.current();
       if (!manual.current) refit.current();
       markWide();
     });

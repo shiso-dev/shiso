@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import type { RecordData } from "../../lib/view-types";
 import { ListPager } from "./ListPager";
 import { ListView } from "./ListView";
-import { RequestState } from "./RequestState";
+import { failedBefore, RequestState } from "./RequestState";
 import styles from "./Views.module.css";
 
 const SIZE = 25;
@@ -129,10 +129,8 @@ export default function ReferenceSearch({
           ) : (
             <RequestState
               error={views.error ?? page.error}
-              retry={() => {
-                void views.refetch();
-                void page.refetch();
-              }}
+              asking={failedBefore(views) || failedBefore(page)}
+              retry={() => Promise.all([views.refetch(), page.refetch()])}
             />
           )}
         </div>

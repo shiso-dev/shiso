@@ -396,7 +396,7 @@ function ShellFrame() {
           trail={trail}
           heading={heading}
           creates={listing?.creates ?? recordCreates}
-          ghostBar={listing?.list ?? false}
+          ghostBar={(listing?.list ?? false) && loading.busy}
         >
           {/* The page being replaced is what is busy (0175), inside the main landmark. */}
           <div

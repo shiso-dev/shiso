@@ -21,6 +21,12 @@ const importRules = (regexes) => ({
       selector: 'ImportExpression[source.type!="Literal"]',
       message: "Use literal import paths so layer boundaries can be checked.",
     },
+    {
+      selector:
+        'CallExpression[callee.name="lazy"][arguments.0.callee.name!="later"]',
+      message:
+        "A part drawn inside a page loads through lazy(later(…)): a lost connection must not take the page.",
+    },
   ],
 });
 const featureNames = readdirSync(new URL("./src/features", import.meta.url), {

@@ -15,6 +15,8 @@ export interface Look {
 export interface ViewNode {
   /** A list's plural noun, where its label does not make "No <label> yet." */
   items?: string;
+  /** The whole sentence of an empty list, where "No <items> yet." reads badly. */
+  empty?: string;
   /** The field that holds the address a list row opens, where it is not a page of the list. */
   route_field?: string;
   /** The keys a `detail_rows` value leaves out, separated by commas. */

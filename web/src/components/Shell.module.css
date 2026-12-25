@@ -581,12 +581,6 @@
 /* A list's second row, under its title row: the search, pager and view switch, on the page.
    Until they arrive it holds the search box's own shape, so nothing moves when they do. */
 /* The first load's empty list card: the shape the rows arrive into. */
-.firstCard {
-  min-block-size: var(--row-height);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
 .panelBar {
   min-inline-size: 0;
   min-block-size: var(--control-height);
@@ -597,13 +591,43 @@
     display: none;
   }
 }
+/* While a list loads, its search stands where it will be, at its size: no box for rows that are
+ * not there yet (decision 0175). */
+.panelBar[data-ghost]:empty {
+  position: relative;
+}
 .panelBar[data-ghost]:empty::before {
-  content: "";
-  display: block;
+  content: "Search…";
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: calc((100% - var(--space-3)) / 2);
   block-size: var(--control-height);
+  /* the box's padding, the icon, the gap and the field's own 2px */
+  padding-inline-start: calc(
+    var(--space-2) + var(--icon-size) + var(--space-1) + var(--space-half)
+  );
   border-radius: var(--button-radius);
   background: var(--control-ground, var(--surface));
   box-shadow: 0 0 0 var(--line-width) var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-input);
+}
+.panelBar[data-ghost]:empty::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inset-block-start: calc((var(--control-height) - var(--icon-size)) / 2);
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  background: var(--text-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (max-width: 64rem) {
+  .panelBar[data-ghost]:empty::before {
+    inline-size: 100%;
+  }
 }
 /* A model that offers New keeps its place, shown or hidden, so the title starts at the same x
    on every list of such a model; a page that never has New starts at the page edge. */

@@ -1,6 +1,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import { registry } from "../../lib/registry";
 import type { ModelConfig, ViewMetadata } from "../../lib/view-types";
+import { later } from "../../lib/error-routing";
 
 /** A model whose primary button opens a guided dialog instead of the plain create form. */
 export const creators = registry.category<
@@ -12,7 +13,4 @@ export const creators = registry.category<
     }>
   >
 >("creators");
-creators.add(
-  "agents.Host",
-  lazy(() => import("./AddServer")),
-);
+creators.add("agents.Host", lazy(later(() => import("./AddServer"))));

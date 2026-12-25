@@ -10,6 +10,7 @@ import {
 import { registry } from "../../lib/registry";
 import type { RecordData } from "../../lib/view-types";
 import styles from "./Views.module.css";
+import { later } from "../../lib/error-routing";
 
 /** The rows ticked in a list that declares a bulk action; `action` is the row action each of
  * them must allow. The rows keep their data, so a selection can span pages and groups. */
@@ -33,10 +34,7 @@ export const bulkActions =
       ComponentType<{ rows: RecordData[]; close: () => void; done: () => void }>
     >
   >("bulk_actions");
-bulkActions.add(
-  "adopt",
-  lazy(() => import("./AdoptDialog")),
-);
+bulkActions.add("adopt", lazy(later(() => import("./AdoptDialog"))));
 
 export function SelectionBar({
   selection,

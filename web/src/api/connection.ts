@@ -46,15 +46,25 @@ export function onRecovered(callback: () => void) {
   return () => void recovered.delete(callback);
 }
 export const lastGoodTime = () => new Date(lastGood);
-export function useOffline() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    () => offline,
-  );
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
+export function useOffline() {
+  return useSyncExternalStore(subscribe, () => offline);
+}
+
+/** How many presses wait for the connection before their part of the page can open. */
+let held = 0;
+export function hold<T>(wait: Promise<T>): Promise<T> {
+  const count = (by: number) => {
+    held += by;
+    listeners.forEach((listener) => listener());
+  };
+  count(1);
+  return wait.finally(() => count(-1));
+}
+export const useHeld = () => useSyncExternalStore(subscribe, () => held > 0);
 
 /** Is the server answering? Its health page is public, so this works signed in or not. */
 export async function probe() {

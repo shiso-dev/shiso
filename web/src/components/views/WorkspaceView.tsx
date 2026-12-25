@@ -41,7 +41,10 @@ export default function WorkspaceView({
   const placeFrame = useFramePlacement();
   const spec = metadata.workspace!;
   const params = new URLSearchParams(location.searchStr);
-  const parent = useQuery(recordQuery(config.endpoint, id));
+  const parent = useQuery({
+    ...recordQuery(config.endpoint, id),
+    retryOnMount: false,
+  });
   useRecentRecord(config.route, id, Boolean(parent.data));
   const [childrenQuery, childViewsQuery] = workspaceQueries(
     services,
@@ -49,7 +52,7 @@ export default function WorkspaceView({
     config.model,
     id,
   );
-  const children = useQuery(childrenQuery);
+  const children = useQuery({ ...childrenQuery, retryOnMount: false });
   // Whether a scan of this server is waiting or running; a finished one refreshes the workspace.
   const scanning = useScanRunning(
     config.endpoint,
@@ -57,7 +60,10 @@ export default function WorkspaceView({
     Boolean(spec.scan_group),
     spec.resource.endpoint,
   );
-  const childMetadata = useQuery(childViewsQuery);
+  const childMetadata = useQuery({
+    ...childViewsQuery,
+    retryOnMount: false,
+  });
   // A declared group list is the whole pane. Problems come first: the declared rank field, else
   // the rank of what the problem field says is wrong.
   const rank = (row: RecordData) =>

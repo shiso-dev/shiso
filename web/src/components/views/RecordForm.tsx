@@ -142,7 +142,7 @@ export function RecordFormHost({
       }),
     [form.waiting, form.busy],
   );
-  useFocusProblems(root, form, true);
+  useFocusProblems(root, form, creating || "unless typing");
   return (
     <form
       ref={root}

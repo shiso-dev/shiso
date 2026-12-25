@@ -9,6 +9,7 @@ import {
   DialogShell,
 } from "../../components/views/DialogFrame";
 import { ErrorNotice } from "../../components/views/ErrorNotice";
+import { failedBefore } from "../../components/views/RequestState";
 import { RecordLink } from "../../components/views/RecordLink";
 import {
   fields,
@@ -87,8 +88,12 @@ function Chart({ chart, range }: { chart: Data; range: string }) {
           top={(highest) => roundUp(highest, unit)}
         />
       ) : (
-        query.error && (
-          <ErrorNotice error={query.error} retry={() => void query.refetch()}>
+        (query.error || failedBefore(query)) && (
+          <ErrorNotice
+            error={query.error}
+            asking={failedBefore(query)}
+            retry={() => query.refetch()}
+          >
             Could not load {label}.
           </ErrorNotice>
         )

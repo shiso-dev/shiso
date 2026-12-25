@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { fields, text } from "./Fields";
 import styles from "./Views.module.css";
 
 /** The page is drawn in the colours of the app's theme, which the frame itself already wears. */
@@ -62,6 +61,4 @@ export function ModuleDescription({
   );
 }
 
-fields.add("module_description", ({ value, node }) => (
-  <ModuleDescription url={text(value)} label={node.label} />
-));
+export default ModuleDescription;

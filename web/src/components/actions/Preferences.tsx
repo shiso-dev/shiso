@@ -19,8 +19,9 @@ export const queries = (_: unknown, queryClient: QueryClient) => [
 
 export default function Preferences() {
   const services = useServices();
-  const preferences = useQuery(preferencesQuery);
-  const entries = useQuery(entriesQuery);
+  // The loader asked: a failure is shown, not asked for again on arrival (0175).
+  const preferences = useQuery({ ...preferencesQuery, retryOnMount: false });
+  const entries = useQuery({ ...entriesQuery, retryOnMount: false });
   const save = useSavePreferences();
   const projects =
     entries.data?.results.filter(

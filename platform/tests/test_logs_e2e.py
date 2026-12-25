@@ -76,7 +76,7 @@ def a_refused_expression_is_said_at_the_search_field(page: Any) -> None:
     reason.wait_for()
     assert box.get_attribute("aria-invalid") == "true"
     assert line.is_visible()
-    assert page.get_by_text("Could not load this page").count() == 0
+    assert page.get_by_text("This did not load").count() == 0
     field, said = box.locator("xpath=ancestor::div[1]").bounding_box(), reason.bounding_box()
     assert abs(said["x"] - field["x"]) < 2  # under the field, in line with it
     assert 0 <= said["y"] - (field["y"] + field["height"]) < 16
@@ -102,7 +102,7 @@ def a_refused_time_range_is_said_at_the_search_bar(page: Any, width: int) -> Non
     reason.wait_for()
     field, said = box.locator("xpath=ancestor::div[1]").bounding_box(), reason.bounding_box()
     assert 0 <= said["y"] - (field["y"] + field["height"]) < 16
-    assert page.get_by_text("Could not load this page").count() == 0
+    assert page.get_by_text("This did not load").count() == 0
     assert page.get_by_text("INFO acme odoo.modules.loading: loading").is_visible()
     if WALK:
         page.screenshot(path=f"{WALK}/range-error-{width}.png", animations="disabled")

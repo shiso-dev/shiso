@@ -6,9 +6,10 @@ import { useDismissOutside } from "../lib/use-dismiss-outside";
 import type { Menu } from "./CommandMenu";
 import { Icon } from "./views/Icon";
 import styles from "./Shell.module.css";
+import { later } from "../lib/error-routing";
 
 // The menu loads on intent (pointer, focus or the shortcut), not with the first screen.
-const CommandMenu = lazy(() => import("./CommandMenu"));
+const CommandMenu = lazy(later(() => import("./CommandMenu")));
 
 /** A button on a wide screen, so it does not stand above the list's own search as a second field;
  * it opens the field over the header. A phone has a row for the field, so it is always there. */

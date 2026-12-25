@@ -3,7 +3,8 @@ import { Button, DialogTrigger } from "react-aria-components";
 import type { ViewNode } from "../../lib/view-types";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
-const ColumnChooser = lazy(() => import("./ColumnChooser"));
+import { later } from "../../lib/error-routing";
+const ColumnChooser = lazy(later(() => import("./ColumnChooser")));
 export function ColumnOptions({
   model,
   columns,

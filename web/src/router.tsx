@@ -14,7 +14,7 @@ import { RouteError } from "./components/ErrorBoundary";
 import { PREFETCH_INTENT_MS } from "./lib/limits";
 import { trackArrival } from "./lib/navigation";
 import type { createPrefetch } from "./lib/prefetch";
-import { loadViews } from "./components/views/CollectionView";
+import { loadPart, loadViews } from "./components/views/CollectionView";
 import type { ModelConfig } from "./lib/view-types";
 
 declare global {
@@ -42,6 +42,8 @@ export function makeRouter(history?: RouterHistory) {
     component: Shell,
     notFoundComponent: () => <NotFound />,
   });
+  // The address the pages' loader read last.
+  let loaded = "";
   /** A page that reads data: the router holds the current screen until its first reads are in. */
   const page = (
     path: string,
@@ -52,7 +54,16 @@ export function makeRouter(history?: RouterHistory) {
       path,
       component: lazyRouteComponent(module),
       loaderDeps: ({ search }) => search,
-      loader: async ({ context, location }) => {
+      // Writing the trail into the history is not an arrival: without this the loader reads a
+      // page that just failed a second time. Every other navigation loads as usual.
+      shouldReload: ({ cause, location }) =>
+        cause === "stay" &&
+        location.pathname + location.searchStr === loaded &&
+        location.state.trailWrite
+          ? false
+          : undefined,
+      loader: async ({ context, location, preload }) => {
+        if (!preload) loaded = location.pathname + location.searchStr;
         // The view chunks, the page chunk and the page's reads all start at once, so the swap
         // is one step and nothing waits on another.
         await Promise.all([
@@ -60,11 +71,19 @@ export function makeRouter(history?: RouterHistory) {
             location.pathname,
             location.searchStr,
             module().then((loaded) => loaded.config),
+            loadPart,
           ),
           ...loadViews(location.pathname, location.searchStr),
         ]);
       },
     });
+  /** A page without reads. Its loader waits for its code all the same: code that does not arrive
+   * then reaches RouteError, where the lazy component alone would reload into the browser's own
+   * "no connection" page. */
+  const plain = (module: () => Promise<{ default: ComponentType }>) => ({
+    component: lazyRouteComponent(module),
+    loader: async () => void (await module()),
+  });
   /** A client page's loader reads its permission check, so the screen is held meanwhile. */
   const clientLoader = async ({
     context,
@@ -96,9 +115,7 @@ export function makeRouter(history?: RouterHistory) {
     createRoute({
       getParentRoute: () => root,
       path: "/",
-      component: lazyRouteComponent(
-        () => import("./components/actions/StartPage"),
-      ),
+      ...plain(() => import("./components/actions/StartPage")),
     }),
     ...["/attention", "/preferences", "/security", "/service-accounts"].map(
       (path) =>
@@ -127,7 +144,7 @@ export function makeRouter(history?: RouterHistory) {
     createRoute({
       getParentRoute: () => root,
       path: "/home",
-      component: lazyRouteComponent(() => import("./components/HomePage")),
+      ...plain(() => import("./components/HomePage")),
     }),
     page("/clients", () => import("./features/clients/page")),
     page("/projects", () => import("./features/projects/page")),
@@ -145,9 +162,7 @@ export function makeRouter(history?: RouterHistory) {
       createRoute({
         getParentRoute: () => root,
         path,
-        component: lazyRouteComponent(
-          () => import("./features/resources/page"),
-        ),
+        ...plain(() => import("./features/resources/page")),
       }),
     ),
   ]);

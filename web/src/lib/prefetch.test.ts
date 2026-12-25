@@ -146,3 +146,52 @@ it("reads the related list of a record's first tab before the page shows, and no
     "/api/v1/models/source.repository/",
   ]);
 });
+
+it("asks for the list's chunk only when the first tab draws a table", async () => {
+  const list = vi.fn(() => Promise.resolve());
+  const part = (field: { related?: { list?: object } }) =>
+    field.related?.list ? list() : undefined;
+  await setup().load("/tabbed/3", "", undefined, part);
+  expect(list).not.toHaveBeenCalled();
+  const drawn = form.children[0].children[0].related as { list?: object };
+  drawn.list = {};
+  try {
+    const part = (field: { related?: { list?: object } }) =>
+      field.related?.list ? list() : undefined;
+    await setup().load("/tabbed/3", "", undefined, part);
+  } finally {
+    delete drawn.list;
+  }
+  expect(list).toHaveBeenCalledOnce();
+});
+
+it("holds the page until the code of a part of its first tab is in", async () => {
+  const description = { type: "field", widget: "module_description" };
+  vi.mocked(globalThis.fetch).mockImplementation((url) =>
+    Promise.resolve(
+      Response.json(
+        new URL(String(url)).pathname.startsWith("/api/v1/views/")
+          ? {
+              hash: "h",
+              actions: [],
+              resource: { endpoint: "/api/v1/models/modules.module/" },
+              form: { children: [{ type: "tab", children: [description] }] },
+            }
+          : { id: 3 },
+      ),
+    ),
+  );
+  let arrive!: () => void;
+  const code = new Promise<void>((done) => (arrive = done));
+  let shown = false;
+  const loading = setup()
+    .load("/modules/3", "", undefined, (field) =>
+      field.widget === "module_description" ? code : undefined,
+    )
+    .then(() => (shown = true));
+  await vi.advanceTimersByTimeAsync(50);
+  expect(shown).toBe(false);
+  arrive();
+  await loading;
+  expect(shown).toBe(true);
+});

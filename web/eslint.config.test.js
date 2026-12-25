@@ -54,6 +54,8 @@ test.each([
     'import { useEffect } from "react"; export function useA(a: () => void) { useEffect(() => a(), []); }',
     1,
   ],
+  ["components/a.ts", 'export const A = lazy(() => import("./b"));', 1],
+  ["components/a.ts", 'export const A = lazy(later(() => import("./b")));', 0],
 ])("%s: %s", async (path, source, errors) => {
   const [result] = await eslint.lintText(source, {
     filePath: join(project, "src", path),

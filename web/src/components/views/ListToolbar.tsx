@@ -14,8 +14,9 @@ import { useServices } from "../../lib/services";
 import { arrivedByReturn } from "../../lib/navigation";
 import { createPortal } from "react-dom";
 import { useRecordFrameHost } from "../PageFrame";
+import { later } from "../../lib/error-routing";
 
-const SearchPanel = lazy(() => import("./SearchPanel"));
+const SearchPanel = lazy(later(() => import("./SearchPanel")));
 type AddressFilter = NonNullable<ViewNode["address_filters"]>[number];
 interface Facet {
   key: string;
@@ -377,7 +378,7 @@ export function ListToolbar({
           hint={
             params.get("group_by")
               ? groupCount === undefined
-                ? "Loading groups"
+                ? undefined
                 : `${groupCount} ${(node?.label ?? label).toLowerCase()}`
               : undefined
           }

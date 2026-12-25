@@ -114,7 +114,7 @@ def test_a_parent_menu_page_and_attention_have_their_final_frame_at_once(
     held = held_load(page, live_server, world, route)
     assert page.locator("main h1").all_text_contents() == [title]
     assert page.locator("[data-page-frame] [data-bar-host][data-ghost]").count() == 1
-    assert page.locator("main [class*=firstCard]").count() == 1
+    assert page.locator("main [class*=firstCard]").count() == 0  # no box without rows
     first = box(page, "main h1")
     bar = box(page, "[data-page-frame] [data-bar-host]")
     for r in held:

@@ -1,17 +1,20 @@
+import { Suspense, useEffect, useState } from "react";
 import { usePageLocation } from "../../lib/use-page-location";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Look, RecordData } from "../../lib/view-types";
-import { ListView } from "./ListView";
+import { LazyList, loadList } from "./CollectionView";
 import { EmptyState } from "./EmptyState";
 import { Button } from "../ui/Button";
 import { addressOf, breadcrumbTrail, rowHref } from "../../lib/navigation";
 import { recordName } from "../../lib/record-name";
 import { useOpenCreate } from "../../lib/use-open-create";
+import { JUST_FAILED_MS } from "../../lib/limits";
 import { LATEST_ROWS, relatedQuery, TABLE_ROWS } from "../../lib/view-data";
 import { fields, Status, text, Time, type FieldProps } from "./Fields";
 import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
+import { failedBefore } from "./RequestState";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
 
@@ -32,8 +35,23 @@ function RelatedRecords({ node, record }: FieldProps) {
   const openCreate = useOpenCreate();
   const { label, card, list, create } = node.related!;
   const parameters = { [node.target_filter!]: text(record.id) };
-  const related = useQuery(relatedQuery(node, record.id));
-  if (related.isPending) return null;
+  const query = relatedQuery(node, record.id);
+  // The loader has just asked for the first tab's rows: a failure is shown, not asked for again on
+  // arrival. A tab opened again later does ask.
+  const client = useQueryClient();
+  const [retryOnMount] = useState(
+    () =>
+      Date.now() - (client.getQueryState(query.queryKey)?.errorUpdatedAt ?? 0) >
+      JUST_FAILED_MS,
+  );
+  const related = useQuery({ ...query, retryOnMount });
+  const asking = failedBefore(related);
+  // A later tab asks for the table's code with its rows, so the loading badge speaks for both.
+  const table = Boolean(list);
+  useEffect(() => {
+    if (table) Promise.resolve(loadList()).catch(() => undefined);
+  }, [table]);
+  if (related.isPending && !asking) return null;
   const name = label.toLowerCase();
   // The last data stays on show through a failed refresh; with none, a lost connection waits
   // quietly for the shell's banner and any other failure offers a retry.
@@ -41,7 +59,11 @@ function RelatedRecords({ node, record }: FieldProps) {
     return isNetworkError(related.error) ? (
       <p role="status">Waiting for the connection…</p>
     ) : (
-      <ErrorNotice error={related.error!} retry={() => void related.refetch()}>
+      <ErrorNotice
+        error={related.error}
+        asking={asking}
+        retry={() => related.refetch()}
+      >
         Could not load the {name}.
       </ErrorNotice>
     );
@@ -90,66 +112,69 @@ function RelatedRecords({ node, record }: FieldProps) {
     </p>
   );
   return (
-    <>
-      {create && node.help && rows.length === 0 ? (
-        <EmptyState>{node.help}</EmptyState>
-      ) : list ? (
-        <ListView
-          node={list}
-          rows={rows}
-          route={node.route!}
-          ordering=""
-          sort={nothing}
-          open={open}
-          prefetch={nothing}
-        />
-      ) : rows.length === 0 ? (
-        <p className={styles.muted}>No {name} yet.</p>
-      ) : (
-        <ul className={styles.stepList}>
-          {rows.map((row) => (
-            <li key={String(row.id)}>
-              <Status
-                value={row[card.statuses]}
-                // a computed status sends its look with the row; a choice has it on the card
-                look={
-                  (row[`${card.statuses}_look`] as Look | undefined) ??
-                  card.looks[text(row[card.statuses])]
-                }
-              />{" "}
-              <RecordLink
-                to={`${node.route}/${text(row.id)}`}
-                // the server sends an unset display_field as ""
-                label={text(row[node.display_field || card.title])}
-              />{" "}
-              <span className={styles.muted}>
-                <Time value={row[card.time]} detail />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {create ? (
-        <div className={styles.actions}>
-          <Button
-            onPress={() =>
-              openCreate(
-                {
-                  route: node.route!,
-                  parameters: { [node.target_filter!]: "$id" },
-                },
-                record,
-              )
-            }
-          >
-            Add
-          </Button>
-          {viewAll}
-        </div>
-      ) : (
-        viewAll
-      )}
-    </>
+    // The buttons under a table wait for it, so nothing moves when it arrives.
+    <Suspense fallback={null}>
+      <>
+        {create && node.help && rows.length === 0 ? (
+          <EmptyState>{node.help}</EmptyState>
+        ) : list ? (
+          <LazyList
+            node={list}
+            rows={rows}
+            route={node.route!}
+            ordering=""
+            sort={nothing}
+            open={open}
+            prefetch={nothing}
+          />
+        ) : rows.length === 0 ? (
+          <p className={styles.muted}>No {name} yet.</p>
+        ) : (
+          <ul className={styles.stepList}>
+            {rows.map((row) => (
+              <li key={String(row.id)}>
+                <Status
+                  value={row[card.statuses]}
+                  // a computed status sends its look with the row; a choice has it on the card
+                  look={
+                    (row[`${card.statuses}_look`] as Look | undefined) ??
+                    card.looks[text(row[card.statuses])]
+                  }
+                />{" "}
+                <RecordLink
+                  to={`${node.route}/${text(row.id)}`}
+                  // the server sends an unset display_field as ""
+                  label={text(row[node.display_field || card.title])}
+                />{" "}
+                <span className={styles.muted}>
+                  <Time value={row[card.time]} detail />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {create ? (
+          <div className={styles.actions}>
+            <Button
+              onPress={() =>
+                openCreate(
+                  {
+                    route: node.route!,
+                    parameters: { [node.target_filter!]: "$id" },
+                  },
+                  record,
+                )
+              }
+            >
+              Add
+            </Button>
+            {viewAll}
+          </div>
+        ) : (
+          viewAll
+        )}
+      </>
+    </Suspense>
   );
 }
 fields.add("related_records", RelatedRecords);

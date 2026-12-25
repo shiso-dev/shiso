@@ -15,6 +15,8 @@ import {
   listQuery,
   groupsQuery,
   columnsQuery,
+  collectionViews,
+  useLoaded,
   viewsQuery,
   pageAddress,
 } from "../../lib/view-data";
@@ -31,7 +33,7 @@ import {
   LazyGrouped as GroupedList,
   Workspace,
 } from "./CollectionView";
-import { collectionViews, ViewSwitcher } from "./ViewSwitcher";
+import { ViewSwitcher } from "./ViewSwitcher";
 import { SelectionBar, useSelection } from "./Selection";
 import { preferencesQuery } from "../../lib/interface-state";
 import { patchPreferences } from "../../lib/use-save-preferences";
@@ -40,7 +42,7 @@ import { useWorkspaceLanding } from "../../lib/use-workspace-landing";
 import { text } from "./Fields";
 import { LazyRecordPage } from "./LazyRecordPage";
 import { RecordPager } from "./RecordPager";
-import { errorTitle, refused, RequestState } from "./RequestState";
+import { failedBefore, refused, RequestState } from "./RequestState";
 import { NotFound } from "../NotFound";
 import { ListHeader } from "./ListHeader";
 import { ColumnOptions } from "./ColumnOptions";
@@ -61,9 +63,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const id = matchesRoute
     ? location.pathname.slice(config.route.length + 1)
     : "";
-  const metadata = useQuery(
-    viewsQuery(config.route.slice(1), services.viewCache),
-  );
+  const metadata = useQuery({
+    ...viewsQuery(config.route.slice(1), services.viewCache),
+    // The loader asked: a failure is shown, not asked for again on arrival (0175).
+    retryOnMount: false,
+  });
   const params = new URLSearchParams(location.searchStr);
   const selection = useSelection(metadata.data?.list.bulk?.key);
   const folded = useIsFolded();
@@ -101,6 +105,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const preferences = useQuery({
     ...preferencesQuery,
     enabled: switchable,
+    retryOnMount: false,
   });
   // The URL wins; the remembered choice for this action is only the default, then the first view.
   const shown =
@@ -112,6 +117,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const columns = useQuery({
     ...columnsQuery(config.model),
     enabled: matchesRoute && !id && Boolean(metadata.data),
+    retryOnMount: false,
   });
   const listNode = metadata.data?.list;
   const chosen = columns.data?.columns
@@ -122,16 +128,15 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const list =
     listNode && chosen?.length ? { ...listNode, children: chosen } : listNode;
   const start = Math.max(0, Number(params.get("start") ?? 0) || 0);
-  const page = useQuery({
-    ...listQuery(config.endpoint, location.searchStr),
-    enabled:
-      matchesRoute && !id && Boolean(metadata.data) && !params.has("group_by"),
-  });
-  const groups = useQuery({
-    ...groupsQuery(config.endpoint, location.searchStr),
-    enabled:
-      matchesRoute && !id && Boolean(metadata.data) && params.has("group_by"),
-  });
+  const onList = matchesRoute && !id && Boolean(metadata.data);
+  const page = useLoaded(
+    listQuery(config.endpoint, location.searchStr),
+    onList && !params.has("group_by"),
+  );
+  const groups = useLoaded(
+    groupsQuery(config.endpoint, location.searchStr),
+    onList && params.has("group_by"),
+  );
   const label =
     services.navigation.apps
       .flatMap((app) => app.items)
@@ -207,7 +212,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
       pageHref: context ? config.route + context.search : location.href,
       start: context?.start ?? start,
       index:
-        (context?.page ?? page.data)?.results.findIndex(
+        (context?.page ?? page?.data)?.results.findIndex(
           (row) => row.id === record.id,
         ) ?? 0,
       crumbs,
@@ -247,10 +252,14 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     ...(metadata.data?.list.address_filters ?? []),
   ]);
   const pending =
-    (grouped ? groups.isPending : page.isPending) ||
+    ((grouped ? groups : page)?.isPending ?? true) ||
     (switchable && preferences.isPending);
-  const error =
-    metadata.error ?? columns.error ?? (grouped ? groups.error : page.error);
+  const failing = [metadata, columns, grouped ? groups : page].find(
+    (query) => query?.error || failedBefore(query),
+  );
+  const error = failing?.error;
+  // Without the server's answer there is no list: never draw one that says it is empty.
+  const loaded = Boolean((grouped ? groups : page)?.data);
   const prefetchTarget = usePrefetch();
   const prefetch = (record: RecordData) => {
     if (metadata.data?.workspace_parent) return; // its rows open in their parent's workspace
@@ -264,9 +273,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
     return (
       <section aria-busy={!error}>
         {/* A loading record is named by its crumb; a heading would repeat the list's name. */}
-        {!folded && (!id || error) && (
-          <h1 className={styles.title}>{error ? errorTitle(error) : label}</h1>
-        )}
+        {!folded && !id && <h1 className={styles.title}>{label}</h1>}
         <RequestState error={error} retry={() => void metadata.refetch()} />
       </section>
     );
@@ -317,17 +324,16 @@ export function ModelPage({ config }: { config: ModelConfig }) {
         label={label}
         params={params}
       />
-      {error && (
+      {failing && loaded && (
         <ErrorNotice
-          error={error}
-          retry={() =>
-            void (columns.error
-              ? columns.refetch()
-              : grouped
-                ? groups.refetch()
-                : page.refetch())
-          }
-        />
+          error={failing.error}
+          asking={failedBefore(failing)}
+          retry={() => failing.refetch()}
+        >
+          {failing.data
+            ? "Could not refresh. Your last data is still shown."
+            : undefined}
+        </ErrorNotice>
       )}
       <div className={styles.card} data-bare="" aria-busy={pending}>
         <ListToolbar
@@ -349,9 +355,9 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           label={label}
           filters={metadata.data.filters.children ?? []}
           params={params}
-          page={page.data}
+          page={page?.data}
           groups={metadata.data.list.group_by}
-          groupCount={groups.data?.count}
+          groupCount={groups?.data?.count}
           model={config.model}
           node={metadata.data.list}
           applySaved={(values, notice) => {
@@ -379,9 +385,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
           label={metadata.data.list.bulk?.label ?? ""}
         />
         {/* A list is its own white card below the bar; cards sit on the page. */}
-        <div className={card ? undefined : styles.card}>
-          {pending ? null : grouped ? (
-            groups.data && (
+        <div className={card || !loaded || pending ? undefined : styles.card}>
+          {!loaded ? (
+            <RequestState error={error} retry={() => void failing?.refetch()} />
+          ) : pending ? null : grouped ? (
+            groups?.data && (
               <Suspense fallback={null}>
                 <GroupedList
                   card={metadata.data.card}
@@ -427,7 +435,7 @@ export function ModelPage({ config }: { config: ModelConfig }) {
               recordField={metadata.data.list.children?.[0]?.field}
               filtered={filtered}
               node={list!}
-              rows={page.data?.results ?? []}
+              rows={page?.data?.results ?? []}
               route={config.route}
               ordering={params.get("ordering") ?? ""}
               sort={(ordering) => change({ ordering })}

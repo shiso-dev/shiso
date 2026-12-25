@@ -18,6 +18,7 @@ vi.mock("./RecordLink", () => ({
 }));
 vi.mock("@tanstack/react-query", () => ({
   queryOptions: (options: unknown) => options,
+  useQueryClient: () => ({ getQueryState: () => undefined }),
   useQuery: () => ({
     data: { results: [{ id: 2, summary: "Echo test.", status: "queued" }] },
   }),

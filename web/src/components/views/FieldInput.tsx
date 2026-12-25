@@ -7,9 +7,13 @@ import { Select } from "../ui/Select";
 import { HelpTip } from "../ui/Tooltip";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
+import { kept, later } from "../../lib/error-routing";
 
-const ReferencePicker = lazy(() => import("./ReferencePicker"));
-const LineTable = lazy(() => import("./LineTable"));
+/** The parts a form draws that load on demand: it waits for them, so it comes in one step. */
+export const loadPicker = kept(() => import("./ReferencePicker"));
+export const loadLines = kept(() => import("./LineTable"));
+const ReferencePicker = lazy(later(loadPicker));
+const LineTable = lazy(later(loadLines));
 
 /** The accessible name of a writable field: its label. A required field has a dot after its
  * label (drawn by CSS from `data-required`) and the `required` attribute (decisions 0122, 0130). */

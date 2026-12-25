@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fields } from "./Fields";
 import { ModuleDescription } from "./ModuleDescription";
+import "./ModuleDescriptionField";
 
 describe("ModuleDescription", () => {
   it("shows the page in a frame with a sandbox that allows no script", () => {

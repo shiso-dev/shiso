@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useQuery,
-  type QueryClient,
-} from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageLocation } from "../../lib/use-page-location";
 import { useServices, pollInterval, type Services } from "../../lib/services";
@@ -11,10 +6,11 @@ import { usePrefetch } from "../../lib/prefetch";
 import { refetching } from "../../lib/background";
 import { useOpenAction } from "../../lib/open-action";
 import { ListView } from "../views/ListView";
-import { listQuery } from "../../lib/view-data";
+import { listQuery, useLoaded } from "../../lib/view-data";
 import { ListToolbar } from "../views/ListToolbar";
 import { RequestState } from "../views/RequestState";
-import { useState } from "react";
+import { ErrorNotice } from "../views/ErrorNotice";
+import { useRef, useState } from "react";
 import type { ListPage } from "../../lib/view-types";
 import styles from "../views/Views.module.css";
 import { fields, Status, type FieldProps } from "../views/Fields";
@@ -38,16 +34,26 @@ function attentionQuery({ data }: Pick<Services, "data">, address: string) {
   return queryOptions({
     queryKey: ["attention", address],
     queryFn: (context) => data.read<ListPage>(address, refetching(context)),
-    // A new search keeps the rows on view until its own arrive.
-    placeholderData: keepPreviousData,
     refetchInterval: () => pollInterval("overview"),
   });
 }
-/** The first page of the table, read by the route loader before this page replaces the screen. */
+/** The first page for the search and page size in the address. */
+const addressFor = (params: URLSearchParams) =>
+  FIRST_PAGE +
+  ["search", "page_size"]
+    .filter((key) => params.get(key))
+    .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
+    .join("");
+/** That page, read by the route loader before this page replaces the screen. */
 export const queries = (
   services: Pick<Services, "data">,
   queryClient: QueryClient,
-) => [queryClient.prefetchQuery(attentionQuery(services, FIRST_PAGE))];
+  search: string,
+) => [
+  queryClient.prefetchQuery(
+    attentionQuery(services, addressFor(new URLSearchParams(search))),
+  ),
+];
 
 export default function Attention() {
   const services = useServices();
@@ -60,15 +66,16 @@ export default function Attention() {
   const params = new URLSearchParams(location.searchStr);
   const [stepped, setStepped] = useState({ key: "", address: "", start: 0 });
   const here = stepped.key === params.toString();
-  const address =
-    (here && stepped.address) ||
-    FIRST_PAGE +
-      ["search", "page_size"]
-        .filter((key) => params.get(key))
-        .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
-        .join("");
+  const address = (here && stepped.address) || addressFor(params);
   const start = here ? stepped.start : 0;
-  const page = useQuery(attentionQuery(services, address));
+  const page = useLoaded(attentionQuery(services, address))!;
+  // A new search or page keeps the rows on view until its own arrive.
+  const last = useRef(page.data);
+  if (page.data) last.current = page.data;
+  // Not after a failure: asked again, it keeps its message, not the rows of another search.
+  const data =
+    page.data ??
+    (page.isPending && page.errorUpdateCount === 0 ? last.current : undefined);
   return (
     <section>
       <p id="attention-order" className={styles.sr}>
@@ -80,7 +87,7 @@ export default function Attention() {
         label="Attention"
         filters={[]}
         params={params}
-        page={page.data}
+        page={data}
         start={start}
         change={(values) => {
           const next = new URLSearchParams(params);
@@ -107,8 +114,13 @@ export default function Attention() {
           });
         }}
       />
-      <div className={styles.card}>
-        {page.data ? (
+      {data && page.error && (
+        <ErrorNotice error={page.error} retry={() => page.refetch()}>
+          Could not refresh. Your last data is still shown.
+        </ErrorNotice>
+      )}
+      <div className={data ? styles.card : undefined}>
+        {data ? (
           <ListView
             routeField="route"
             describedBy="attention-order"
@@ -118,6 +130,7 @@ export default function Attention() {
               key: "attention",
               label: "Attention",
               items: "items needing attention",
+              empty: "Nothing needs attention.",
               children: [
                 {
                   type: "field",
@@ -136,7 +149,7 @@ export default function Attention() {
                   weight: 3,
                 },
                 // only a page with incidents has something to say here
-                ...(page.data.results.some((row) => row.detail)
+                ...(data.results.some((row) => row.detail)
                   ? [
                       {
                         type: "field" as const,
@@ -157,7 +170,7 @@ export default function Attention() {
                 },
               ],
             }}
-            rows={page.data.results.map((row) => ({
+            rows={data.results.map((row) => ({
               ...row,
               id: `${row.kind}:${row.id}`,
             }))}
@@ -171,7 +184,7 @@ export default function Attention() {
               const url = new URL(address, window.location.origin);
               queryClient.setQueryData(
                 listQuery("/api/v1/attention", url.search).queryKey,
-                page.data,
+                data,
               );
               const crumbs = [{ label: "Attention", href: location.href }];
               const recordTrail = {
@@ -183,7 +196,7 @@ export default function Attention() {
                 pageHref: location.pathname + url.search,
                 start,
                 // Two items may open one page, so the row is found by kind and id.
-                index: page.data.results.findIndex(
+                index: data.results.findIndex(
                   (item) => `${item.kind}:${item.id}` === row.id,
                 ),
                 crumbs,
@@ -202,7 +215,7 @@ export default function Attention() {
             prefetch={(row) => prefetch.path(String(row.route))}
           />
         ) : (
-          <RequestState error={page.error} retry={() => void page.refetch()} />
+          <RequestState error={page.error} retry={() => page.refetch()} />
         )}
       </div>
     </section>

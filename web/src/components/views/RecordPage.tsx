@@ -1,6 +1,14 @@
 import { usePageLocation } from "../../lib/use-page-location";
-import { reportError } from "../../lib/error-routing";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { reportError, later } from "../../lib/error-routing";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  startTransition,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { pollInterval, useServices } from "../../lib/services";
@@ -18,11 +26,10 @@ import type {
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
 import { RecordNew } from "./CreateButton";
-import { FieldGroup, FieldRow } from "./FieldInput";
+import { FieldGroup, FieldRow, loadLines, loadPicker } from "./FieldInput";
 import { FieldValue, text, views } from "./Fields";
-import styles from "./Views.module.css";
 import { ErrorNotice } from "./ErrorNotice";
-import { errorTitle, refused, RequestState } from "./RequestState";
+import { refused, RequestState } from "./RequestState";
 import { NotFound } from "../NotFound";
 import { notify, notifyStatus } from "../Toasts";
 import { notifyUndo } from "../../lib/notifications";
@@ -37,15 +44,19 @@ import { breadcrumbTrail } from "../../lib/navigation";
 /** The record says that an operation on it (Verify, Fetch now) is not over yet. */
 const atWork = (record?: RecordData) =>
   Boolean(record?.verifying || record?.fetching);
-const RecordFormHost = lazy(() =>
-  import("./RecordForm").then((module) => ({ default: module.RecordFormHost })),
+const RecordFormHost = lazy(
+  later(() =>
+    Promise.all([import("./RecordForm"), loadPicker(), loadLines()]).then(
+      ([module]) => ({ default: module.RecordFormHost }),
+    ),
+  ),
 );
-const ConfirmDialog = lazy(() => import("./ConfirmDialog"));
-const AdoptDialog = lazy(() => import("./AdoptDialog"));
-const InviteDialog = lazy(() => import("./InviteDialog"));
-const OperationDialog = lazy(() => import("./OperationDialogs"));
-const ModuleDialog = lazy(() => import("./ModuleDialog"));
-const HistoryDialog = lazy(() => import("./HistoryDialog"));
+const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
+const AdoptDialog = lazy(later(() => import("./AdoptDialog")));
+const InviteDialog = lazy(later(() => import("./InviteDialog")));
+const OperationDialog = lazy(later(() => import("./OperationDialogs")));
+const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
+const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
 
 /** The confirmed verbs that offer Undo, each with the verb that takes it back. */
 const REVERSE: Record<string, string> = {
@@ -158,6 +169,7 @@ export function RecordPage({
   const record = useQuery({
     ...recordQuery(config.endpoint, id),
     enabled: !creating && !gone,
+    retryOnMount: false,
     refetchInterval: (query) =>
       config.model === "operations.Operation"
         ? pollInterval("operation", text(query.state.data?.state))
@@ -256,7 +268,8 @@ export function RecordPage({
     }
     if (!data || !data.actions?.[verb]?.allowed || pending.current) return;
     if (verb === "edit") {
-      setEditing(true);
+      // a transition: the sheet stays while the form's code is on its way
+      startTransition(() => setEditing(true));
       return;
     }
     if (verb === "send_invitation" || verb === "send_invitation_again") {
@@ -429,9 +442,6 @@ export function RecordPage({
   if (!data)
     return (
       <section>
-        {record.error && (
-          <h1 className={styles.title}>{errorTitle(record.error)}</h1>
-        )}
         <RequestState
           error={record.error}
           retry={() => void record.refetch()}
@@ -536,7 +546,7 @@ export function RecordPage({
         </Suspense>
       )}
       {record.isError && (
-        <ErrorNotice error={record.error} retry={() => void record.refetch()}>
+        <ErrorNotice error={record.error} retry={() => record.refetch()}>
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
       )}

@@ -1,6 +1,8 @@
-import { Component, useEffect, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { reportError } from "../lib/error-routing";
+import { NetworkError, onRecovered, probe } from "../api/connection";
+import { isMissingCode, reportError } from "../lib/error-routing";
+import { RequestState } from "./views/RequestState";
 import { Button } from "./ui/Button";
 import styles from "./ErrorDialog.module.css";
 
@@ -23,8 +25,23 @@ export function CrashPanel({ retry }: { retry: () => void }) {
 
 /** The router's `defaultErrorComponent`: a route that throws while rendering. */
 export function RouteError({ error, reset }: ErrorComponentProps) {
+  const missing = isMissingCode(error);
+  // whether the server answers, asked only when the page's code did not arrive
+  const [up, setUp] = useState<boolean>();
   useEffect(() => void reportError(error), [error]);
-  return <CrashPanel retry={reset} />;
+  useEffect(() => {
+    if (!missing) return;
+    void probe().then(setUp);
+    // only a new load asks for the code again; the panel has replaced what stood here
+    return onRecovered(() => window.location.reload());
+  }, [missing]);
+  if (!missing) return <CrashPanel retry={reset} />;
+  if (up === undefined) return null;
+  return up ? (
+    <CrashPanel retry={() => window.location.reload()} />
+  ) : (
+    <RequestState error={new NetworkError()} retry={reset} />
+  );
 }
 
 /** Around the whole routed app, for what the router's own boundary does not hold (the shell). */

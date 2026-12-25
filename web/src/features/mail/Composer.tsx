@@ -15,6 +15,7 @@ import { useServices } from "../../lib/services";
 import { fileSize } from "../../lib/units";
 import {
   EMPTY_POST,
+  useKeptPlace,
   useSendKey,
   useThreadChanged,
   type Entry,
@@ -22,7 +23,6 @@ import {
   type PostKind,
 } from "./thread";
 import styles from "./Chatter.module.css";
-
 export interface Draft {
   open: boolean;
   kind: PostKind;
@@ -48,7 +48,6 @@ const WORDS = {
     done: "Note logged.",
   },
 };
-
 /** The start of a mention being typed: `@` at a word's start, up to the caret. */
 const TYPED = /(?:^|\s)@([^@\n]{0,60})$/;
 const named = (body: string, person: Person) =>
@@ -56,7 +55,6 @@ const named = (body: string, person: Person) =>
     .split(`@${person.name}`)
     .slice(1)
     .some((rest) => !/^[\p{L}\p{N}_]/u.test(rest));
-
 /** The key beside the button, as in Odoo; not on a touch screen, which has none. */
 export function SendHint() {
   return (
@@ -65,7 +63,6 @@ export function SendHint() {
     </span>
   );
 }
-
 /** The plain text box of a message or a note, with mentions and files. */
 export function Composer({
   path,
@@ -111,6 +108,7 @@ export function Composer({
     (people.data ?? []).filter((other) => other.name === name).length > 1
       ? `${name} (${username})`
       : name;
+  useKeptPlace(path, box);
   useSendKey(box, () => void send());
   // Not `onSelect`: when Save draws the page again while the file window is open, React no longer
   // hears the input that opened it, and the file would be lost. So this is not taken back either.
@@ -121,7 +119,6 @@ export function Composer({
       attach([...(input.files ?? [])]);
     };
   });
-
   function follow() {
     const { value, selectionStart } = box.current!;
     setTyped(TYPED.exec(value.slice(0, selectionStart))?.[1] ?? null);

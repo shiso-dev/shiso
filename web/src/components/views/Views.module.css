@@ -1500,6 +1500,12 @@ p.menuItem {
     max-block-size: calc(100dvh - var(--topbar-height) - 2 * var(--space-4));
     overflow-y: auto;
   }
+  .notice:has(+ .withChatter):not([data-workspace-content] *) {
+    max-inline-size: min(
+      var(--sheet-max),
+      100% - var(--chatter-min) - var(--space-6)
+    );
+  }
   /* The steps end where the sheet ends; the pager above ends at the page's edge, as on a list. */
   main:has(.withChatter)
     [data-page-frame]:not([data-workspace-content] *)
@@ -1662,6 +1668,18 @@ p.menuItem {
   border-radius: var(--radius);
   padding: var(--space-4);
   margin-block-end: var(--space-4);
+}
+/* Above a list the notice ends where the table ends, not at the width of a sheet. */
+.notice:has(+ .card) {
+  max-inline-size: none;
+}
+/* The message and its button on one line. */
+.retryNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: 0;
 }
 .errorSummary a {
   display: inline-flex;
@@ -2577,4 +2595,43 @@ p.menuItem {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* Nothing loaded (RequestState): on the page itself, not in a card. */
+.failed {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+}
+.failed > svg {
+  flex: none;
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  margin-block-start: var(--space-half);
+  color: var(--status-warning-text);
+}
+.failed[role="status"] > svg {
+  color: var(--text-faint);
+}
+.failed p {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--text-muted);
+}
+/* A search panel column is narrow: there the heading and the button say it. */
+.panelColumn .failed p,
+.panelColumn .failed > svg {
+  display: none;
+}
+.panelColumn .failed > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sheet .failed,
+.card:not([data-bare]) .failed {
+  padding-inline: var(--sheet-padding);
+}
+/* A section of a sheet has that padding already. */
+.sheet > section .failed {
+  padding-inline: 0;
 }

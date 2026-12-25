@@ -14,6 +14,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { ErrorNotice } from "./ErrorNotice";
+import { failedBefore } from "./RequestState";
 import styles from "./Views.module.css";
 
 interface Changed {
@@ -111,10 +112,11 @@ export default function HistoryDialog({
             <p>{countLine(count)}</p>
             {count > 0 && <p>{sentence}</p>}
           </>
-        ) : counted.error ? (
+        ) : counted.error || failedBefore(counted) ? (
           <ErrorNotice
             error={counted.error}
-            retry={() => void counted.refetch()}
+            asking={failedBefore(counted)}
+            retry={() => counted.refetch()}
           >
             Could not count the entries.
           </ErrorNotice>

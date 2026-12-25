@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type RefObject } from "react";
+import { useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
 import type { components } from "../../api/schema";
@@ -43,6 +43,30 @@ export function useSendKey(
     event.preventDefault();
     send();
   });
+}
+
+/** Where the cursor stands in a box that Edit, Save or Discard is drawing anew, by draft. */
+const places = new Map<string, [number, number]>();
+
+/** The person's place goes over to the box drawn in this one's stead, before the form looks where
+ * the focus is; forgotten right after, so coming back later takes no focus. */
+export function useKeptPlace(
+  key: string,
+  box: RefObject<HTMLTextAreaElement | null>,
+) {
+  useLayoutEffect(() => {
+    const area = box.current!;
+    const place = places.get(key);
+    if (place) {
+      area.focus();
+      area.setSelectionRange(...place);
+    }
+    return () => {
+      if (document.activeElement !== area) return;
+      places.set(key, [area.selectionStart, area.selectionEnd]);
+      queueMicrotask(() => places.delete(key));
+    };
+  }, [key, box]);
 }
 
 const drafts = new Map<string, unknown>();

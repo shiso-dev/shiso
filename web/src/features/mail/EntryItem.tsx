@@ -14,6 +14,7 @@ import {
   EMPTY_POST,
   linked,
   useDraft,
+  useKeptPlace,
   useSendKey,
   useThreadChanged,
   type Attached,
@@ -89,17 +90,20 @@ function EditBox({
   text,
   setText,
   path,
+  autoFocus,
 }: {
   entry: Entry;
   text: string;
   setText: (text: string | null) => void;
   path: string;
+  autoFocus: boolean;
 }) {
   const { startData } = useServices();
   const changed = useThreadChanged(path);
   const [pending, setPending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = !text.trim() && !entry.attachments.length;
+  useKeptPlace(`entry/${entry.id}`, box);
   useSendKey(box, () => void save());
   async function save() {
     if (empty || pending) return;
@@ -127,7 +131,7 @@ function EditBox({
         aria-label={`Text of the ${entry.kind}`}
         value={text}
         rows={3}
-        autoFocus
+        autoFocus={autoFocus}
         onChange={(event) => setText(event.currentTarget.value)}
       />
       {empty && <p className={styles.problem}>{EMPTY_POST}</p>}
@@ -169,6 +173,8 @@ export function EntryItem({
   const item = useRef<HTMLElement>(null);
   const gone = useRef(false);
   const edited = useRef(false);
+  // The box takes the focus when its button opens it, not when it is drawn anew.
+  const [opened, setOpened] = useState(false);
   const edit = (next: string | null) => {
     setText(next);
     edited.current = next === null;
@@ -199,7 +205,10 @@ export function EntryItem({
               iconOnly
               kind="ghost"
               icon="pencil"
-              onPress={() => setText(entry.body)}
+              onPress={() => {
+                setOpened(true);
+                setText(entry.body);
+              }}
             >
               {`Edit ${kind}`}
             </Button>
@@ -219,7 +228,13 @@ export function EntryItem({
       {kind === "tracking" ? (
         <Changes entry={entry} />
       ) : text !== null ? (
-        <EditBox entry={entry} text={text} setText={edit} path={path} />
+        <EditBox
+          entry={entry}
+          text={text}
+          setText={edit}
+          path={path}
+          autoFocus={opened}
+        />
       ) : (
         entry.body && (
           <p className={styles.body}>

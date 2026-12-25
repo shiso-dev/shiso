@@ -27,7 +27,7 @@ import "./EnvironmentSummary";
 import "./RelatedRecords";
 import "./ProblemLine";
 import "./CapabilityTable";
-import "./ModuleDescription";
+import "./ModuleDescriptionField";
 import "./ModuleForm";
 import "./AccessLines";
 import "./CopyValue";

@@ -187,7 +187,7 @@ function LogsPanel({ value }: FieldProps) {
   const [lines, setLines] = useState<Line[]>([]);
   const [failure, setFailure] = useState<{
     error: Error;
-    retry: () => void;
+    retry: () => unknown;
   } | null>(null);
   const cursor = useRef("");
   const touched = useRef(Date.now());
@@ -234,7 +234,7 @@ function LogsPanel({ value }: FieldProps) {
         if (mine !== search.current) return;
         setFailure({
           error: readable(problem),
-          retry: () => void load(false),
+          retry: () => load(false),
         });
         setTail(false);
       } finally {
@@ -250,7 +250,7 @@ function LogsPanel({ value }: FieldProps) {
       await saveFile(response, "logs.txt");
       setFailure(null);
     } catch (problem) {
-      setFailure({ error: readable(problem), retry: () => void save() });
+      setFailure({ error: readable(problem), retry: () => save() });
     }
   };
 

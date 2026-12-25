@@ -1,13 +1,16 @@
 import { useEffect, type RefObject } from "react";
+import { inField } from "../../lib/shortcuts";
 import type { RecordForm } from "../../lib/use-record-form";
 import { inputId } from "./FieldInput";
 import styles from "./Views.module.css";
 
-/** After a refused save, focus the first invalid field, else the message list. */
+/** After a refused save, focus the first invalid field, else the message list. `focusFirst` also
+ * focuses the first field when the form opens; "unless typing" leaves a person who writes elsewhere
+ * by then alone: a form whose code came late must not take the rest of a note. */
 export function useFocusProblems(
   root: RefObject<HTMLElement | null>,
   form: RecordForm,
-  focusFirst = false,
+  focusFirst: boolean | "unless typing" = false,
 ) {
   useEffect(() => {
     const invalid = root.current?.querySelector<HTMLElement>(
@@ -16,7 +19,10 @@ export function useFocusProblems(
     if (invalid) invalid.focus();
     else if (form.errors.alert.length)
       root.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
-    else if (focusFirst)
+    else if (
+      focusFirst === true ||
+      (focusFirst && !inField(document.activeElement))
+    )
       root.current
         ?.querySelector<HTMLElement>("input:not([type=checkbox]), select")
         ?.focus();

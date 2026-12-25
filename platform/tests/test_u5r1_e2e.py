@@ -530,7 +530,7 @@ def test_one_banner_when_the_server_is_unreachable_and_recovery(
     page.get_by_role("button", name="Save changes", exact=True).click()
     banner = page.get_by_role("alert").filter(has_text="Can't reach SHISO right now.")
     expect(banner).to_have_count(1)
-    expect(banner).to_contain_text("The data shown is from")
+    expect(banner).to_contain_text("It last answered at")
     # one cause, one banner: nothing else raises an alert, and no raw text shows
     expect(page.get_by_role("alert")).to_have_count(1)
     no_raw_errors(page)

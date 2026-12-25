@@ -14,6 +14,7 @@ import type { ViewMetadata } from "../../lib/view-types";
 import { ListPager } from "./ListPager";
 import type { Selection } from "./Selection";
 import { ErrorNotice } from "./ErrorNotice";
+import { failedBefore } from "./RequestState";
 import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import styles from "./Views.module.css";
@@ -111,8 +112,16 @@ function Group({
       </Button>
       {isExpanded && (
         <div id={id}>
-          {page.error && (
-            <ErrorNotice error={page.error} retry={() => void page.refetch()} />
+          {(page.error || failedBefore(page)) && (
+            <ErrorNotice
+              error={page.error}
+              asking={failedBefore(page)}
+              retry={() => page.refetch()}
+            >
+              {page.data
+                ? "Could not refresh. Your last data is still shown."
+                : "Could not load this group."}
+            </ErrorNotice>
           )}
           {page.isPending
             ? null

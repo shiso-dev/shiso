@@ -3,11 +3,14 @@ import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import type { RecordData } from "../../lib/view-types";
 import { fields, object, text } from "./Fields";
+import { later } from "../../lib/error-routing";
 
-const ReconcileDialog = lazy(() =>
-  import("./OperationDialogs").then((module) => ({
-    default: module.ReconcileDialog,
-  })),
+const ReconcileDialog = lazy(
+  later(() =>
+    import("./OperationDialogs").then((module) => ({
+      default: module.ReconcileDialog,
+    })),
+  ),
 );
 
 /** The resources an operation held that wait for an administrator, each with its Reconcile. The

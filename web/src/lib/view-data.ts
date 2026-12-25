@@ -1,4 +1,11 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQueries,
+  type QueryClient,
+  type QueryKey,
+  type UseQueryOptions,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import type { ComponentType } from "react";
 import { readJSON } from "../api/client";
 import { refetching } from "./background";
@@ -14,6 +21,29 @@ import { CLIENT_ACTION_GC_MS, STALE_FRESH_MS, STALE_SLOW_MS } from "./limits";
 import type { Services } from "./services";
 import { recordPath } from "../api/model-path";
 import { registry } from "./registry";
+
+/** A read the route loader made, on a page that stays while the read's address changes. `useQuery`
+ * asks again for a failed read when its key changes, whatever `retryOnMount` says; `useQueries`
+ * gives each address its own observer, which leaves the failure the loader just had as it is, so
+ * it is not asked for twice and no empty page stands meanwhile (0175). */
+export function useLoaded<T, K extends QueryKey>(
+  options: UseQueryOptions<T, Error, T, K>,
+  enabled = true,
+): UseQueryResult<T> | undefined {
+  const reads = enabled ? [{ ...options, retryOnMount: false }] : [];
+  return useQueries({ queries: reads as UseQueryOptions[] })[0] as
+    UseQueryResult<T> | undefined;
+}
+
+// The order of the buttons; which view opens first is the action's view_mode.
+export const VIEWS = { list: "List", card: "Cards" } as const;
+export type CollectionViewName = keyof typeof VIEWS;
+
+/** The card and list entries of an action's view_mode, in order: the one place that set is named. */
+export const collectionViews = (viewMode: string[] = []) =>
+  viewMode.filter((view): view is CollectionViewName =>
+    Object.hasOwn(VIEWS, view),
+  );
 
 export function columnsQuery(model: string) {
   return queryOptions({
@@ -197,6 +227,7 @@ export interface ClientActionModule {
   queries?: (
     services: Pick<Services, "data">,
     queryClient: QueryClient,
+    search: string,
   ) => Promise<unknown>[];
 }
 

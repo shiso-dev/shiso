@@ -167,9 +167,11 @@ it("names the error ID of a crash shown inline, and nothing for a refusal", () =
   const { rerender } = render(
     <RequestState retry={() => {}} error={new ApiError(500, full)} />,
   );
-  expect(screen.getByRole("alert").textContent).toContain("Error ID abc123");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The error ID is abc123",
+  );
   rerender(<RequestState retry={() => {}} error={new ApiError(403)} />);
-  expect(screen.getByRole("alert").textContent).not.toContain("Error ID");
+  expect(screen.getByRole("alert").textContent).not.toContain("error ID");
 });
 
 it("keeps an action refusal's status: a 409 is a plain refusal, a 500 brings its ID", async () => {

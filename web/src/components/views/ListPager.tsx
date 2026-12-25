@@ -82,11 +82,13 @@ export function ListPager({
     hint ??
     (page
       ? `${page.count === 0 ? 0 : start + 1}–${Math.min(start + page.results.length, page.count)} of ${page.count}`
-      : "Loading");
+      : "");
   const loaded = Boolean(page);
   useEffect(() => {
     if (loaded) announce(`${label}: ${range}`);
   }, [range, label, loaded]);
+  // Nothing to page through: no pager, as in Odoo.
+  if (!page && !hint) return null;
   return (
     <div className={styles.pager} role="group" aria-label={label}>
       <span className={styles.pageRange} data-page-range>

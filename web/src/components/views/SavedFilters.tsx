@@ -6,7 +6,7 @@ import { useServices } from "../../lib/services";
 import { notify } from "../Toasts";
 import { undoable } from "../../lib/undo";
 import { ListPager } from "./ListPager";
-import { RequestState } from "./RequestState";
+import { failedBefore, RequestState } from "./RequestState";
 import styles from "./Views.module.css";
 import { MAX_FILTER_NAME } from "../../lib/limits";
 interface Saved {
@@ -134,7 +134,11 @@ export default function SavedFilters({
   return (
     <>
       {page.isPending || page.error ? (
-        <RequestState error={page.error} retry={() => void page.refetch()} />
+        <RequestState
+          error={page.error}
+          asking={failedBefore(page)}
+          retry={() => page.refetch()}
+        />
       ) : (
         <>
           {[false, true].map((sharedGroup) => {

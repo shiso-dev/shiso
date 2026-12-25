@@ -1,8 +1,9 @@
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { useShortcut } from "../lib/shortcuts";
+import { later } from "../lib/error-routing";
 
 // The dialog loads when first opened, so the first screen does not carry it.
-const Dialog = lazy(() => import("./ShortcutSheetDialog"));
+const Dialog = lazy(later(() => import("./ShortcutSheetDialog")));
 
 let shown = false;
 const listeners = new Set<() => void>();

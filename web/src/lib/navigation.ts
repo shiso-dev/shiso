@@ -12,6 +12,8 @@ import type { RecordTrail } from "./view-types";
 declare module "@tanstack/history" {
   interface HistoryState {
     breadcrumbs?: Crumb[];
+    /** The page wrote its own trail into the history: no arrival, so nothing is loaded again. */
+    trailWrite?: boolean;
     navigationKind?: NavigationKind;
     pointer?: boolean;
     /** The home menu was reached from a page, so "Previous view" goes back to it. */

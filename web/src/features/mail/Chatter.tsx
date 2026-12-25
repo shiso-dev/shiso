@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { threadPath } from "../../api/model-path";
 import { Button } from "../../components/ui/Button";
 import { ErrorNotice } from "../../components/views/ErrorNotice";
+import { failedBefore } from "../../components/views/RequestState";
 import views from "../../components/views/Views.module.css";
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { createIntent } from "../../lib/intent";
@@ -127,8 +128,12 @@ export default function Chatter({
           sent={() => opener(draft.kind)?.focus()}
         />
       )}
-      {thread.error && !data && (
-        <ErrorNotice error={thread.error} retry={() => void thread.refetch()}>
+      {(thread.error || failedBefore(thread)) && !data && (
+        <ErrorNotice
+          error={thread.error}
+          asking={failedBefore(thread)}
+          retry={() => thread.refetch()}
+        >
           Could not load the history.
         </ErrorNotice>
       )}
@@ -157,10 +162,7 @@ export default function Chatter({
         </Button>
       )}
       {data && thread.isFetchNextPageError && (
-        <ErrorNotice
-          error={thread.error!}
-          retry={() => void thread.fetchNextPage()}
-        >
+        <ErrorNotice error={thread.error} retry={() => thread.fetchNextPage()}>
           Could not load older entries.
         </ErrorNotice>
       )}

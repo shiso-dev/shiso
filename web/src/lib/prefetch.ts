@@ -7,6 +7,7 @@ import {
   groupsQuery,
   clientActionQuery,
   clientModuleQuery,
+  collectionViews,
   listQuery,
   recordQuery,
   relatedQuery,
@@ -14,12 +15,16 @@ import {
   viewsQuery,
   workspaceQueries,
 } from "./view-data";
+import { preferencesQuery } from "./interface-state";
 import type {
   ModelConfig,
   RecordData,
   ViewMetadata,
   ViewNode,
 } from "./view-types";
+
+/** The code a field of a page's first tab draws with, if it is loaded on demand. */
+export type PartCode = (field: ViewNode) => PromiseLike<unknown> | undefined;
 
 const ended = new WeakSet<QueryClient>();
 /** Sign out has started: stop reads that would reach the server after the session is gone. */
@@ -53,6 +58,7 @@ export function createPrefetch(
     background: boolean,
     config?: ModelConfig | Promise<ModelConfig | undefined>,
     search?: string,
+    code?: PartCode,
   ) => {
     const [, loaded] = await Promise.all([
       client.prefetchQuery(viewsQuery(slug, viewCache, background)),
@@ -64,7 +70,7 @@ export function createPrefetch(
     if (id) {
       const meta = client.getQueryData<ViewMetadata>(["views", slug]);
       const spec = meta?.workspace;
-      const reads: Promise<unknown>[] = [
+      const reads: PromiseLike<unknown>[] = [
         client.prefetchQuery(recordQuery(page.endpoint, id, background)),
       ];
       // A workspace opens with its children and their metadata: the loader holds the screen for
@@ -94,9 +100,12 @@ export function createPrefetch(
       // workspace that shows the record itself: later they would push down what stands below.
       const tab = meta?.form?.children?.find((node) => node.type === "tab");
       const child = new URLSearchParams(search).get("child");
-      for (const field of (!child && tab?.children) || [])
+      for (const field of (!child && tab?.children) || []) {
         if (field.related)
           reads.push(client.prefetchQuery(relatedQuery(field, id, background)));
+        const part = code?.(field);
+        if (part) reads.push(part);
+      }
       // A plain record page draws its smart buttons' counts, so they are read in the same step.
       if (
         meta &&
@@ -106,7 +115,12 @@ export function createPrefetch(
       return Promise.all(reads);
     }
     if (search === undefined) return;
+    // A list that can also be cards waits for the saved choice, so the loader does too.
+    const modes = client.getQueryData<ViewMetadata>(["views", slug])?.view_mode;
     await Promise.all([
+      ...(collectionViews(modes).length > 1
+        ? [client.prefetchQuery(preferencesQuery)]
+        : []),
       client.prefetchQuery(columnsQuery(page.model)),
       new URLSearchParams(search).has("group_by")
         ? client.prefetchQuery(groupsQuery(page.endpoint, search))
@@ -146,12 +160,12 @@ export function createPrefetch(
       }),
     );
   };
-  const loadClient = async (tag: string, route: string) => {
+  const loadClient = async (tag: string, route: string, search: string) => {
     const check = clientActionQuery({ data }, tag, route);
     await queryClient.prefetchQuery({ ...check, staleTime: 0 });
     if (queryClient.getQueryState(check.queryKey)?.status !== "success") return;
     const module = await queryClient.ensureQueryData(clientModuleQuery(tag));
-    await Promise.all(module?.queries?.({ data }, queryClient) ?? []);
+    await Promise.all(module?.queries?.({ data }, queryClient, search) ?? []);
   };
   return {
     /** A record whose endpoint is known (a list row, a card, the record pager). */
@@ -177,6 +191,7 @@ export function createPrefetch(
       pathname: string,
       search: string,
       config?: ModelConfig | Promise<ModelConfig | undefined>,
+      code?: PartCode,
     ) => {
       // A client page has no view metadata: its first read is the permission check, taken fresh
       // here; once allowed, the reads its module names (`queries`) are awaited too.
@@ -185,9 +200,9 @@ export function createPrefetch(
         .find(
           (item) => item.route === pathname && item.action.type === "client",
         );
-      if (client) return loadClient(client.action.tag!, client.route);
+      if (client) return loadClient(client.action.tag!, client.route, search);
       const [, slug, id] = pathname.split("/");
-      return warm(queryClient, slug, id, false, config, search);
+      return warm(queryClient, slug, id, false, config, search, code);
     },
   };
 }

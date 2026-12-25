@@ -9,9 +9,10 @@ import { Button } from "../ui/Button";
 import { fields, object, Status, text, type FieldProps } from "./Fields";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
+import { later } from "../../lib/error-routing";
 
-const ChooseBranchDialog = lazy(() => import("./ChooseBranchDialog"));
-const ConfirmDialog = lazy(() => import("./ConfirmDialog"));
+const ChooseBranchDialog = lazy(later(() => import("./ChooseBranchDialog")));
+const ConfirmDialog = lazy(later(() => import("./ConfirmDialog")));
 const GONE = "Deleted at the Git host";
 
 /** The branch an environment follows, with the buttons that choose another one or none, or what to

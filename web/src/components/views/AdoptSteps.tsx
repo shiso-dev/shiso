@@ -14,8 +14,9 @@ import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import styles from "./Views.module.css";
 import { modelRoute } from "../../api/model-path";
+import { later } from "../../lib/error-routing";
 
-const ReferencePicker = lazy(() => import("./ReferencePicker"));
+const ReferencePicker = lazy(later(() => import("./ReferencePicker")));
 type Errors = Record<string, string[]>;
 
 function Row({

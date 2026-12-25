@@ -4,7 +4,8 @@ import type { FilterOption } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { ChoiceList, Select } from "../ui/Select";
 import styles from "./Views.module.css";
-const ReferencePicker = lazy(() => import("./ReferencePicker"));
+import { later } from "../../lib/error-routing";
+const ReferencePicker = lazy(later(() => import("./ReferencePicker")));
 export function CustomFilter({
   fields,
   apply,

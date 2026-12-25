@@ -17,7 +17,7 @@ export class ApiError extends Error {
           ? "We cannot find that. It may not exist, or it may not be part of your access."
           : status === 403
             ? "You are not allowed to open this page. Ask an administrator."
-            : "Could not load this page. Try again."),
+            : "This did not load."),
     );
   }
 }
@@ -62,7 +62,14 @@ export async function endSessionOn(response: Response) {
 async function read(path: string, init: RequestInit): Promise<Response> {
   const url = apiURL(path);
   const response = await reachable(() =>
-    fetch(url, { credentials: "same-origin", mode: "same-origin", ...init }),
+    // Not from the HTTP cache: the browser holds back a second equal request while the first
+    // hangs, and then Try again would ask the server for nothing.
+    fetch(url, {
+      cache: "no-store",
+      credentials: "same-origin",
+      mode: "same-origin",
+      ...init,
+    }),
   );
   await endSessionOn(response);
   if (!response.ok)
