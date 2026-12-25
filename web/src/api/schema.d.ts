@@ -4997,11 +4997,12 @@ export interface components {
          *     * `number` - More repositories than SHISO can keep apart (45,533)
          *     * `size` - Larger than the limit in the settings
          *     * `answer` - Has more branches than SHISO can read
+         *     * `branches` - More branches than the limit in the settings
          *     * `failed` - Git could not read it
          *     * `service` - SHISO's Git service does not answer
          * @enum {string}
          */
-        RepositoryStateEnum: "new" | "works" | "no_key" | "key_refused" | "key_writes" | "write_unknown" | "not_found" | "private" | "host_unknown" | "host_changed" | "certificate" | "address" | "unreachable" | "time" | "redirect" | "old_form" | "sha256" | "busy" | "number" | "size" | "answer" | "failed" | "service";
+        RepositoryStateEnum: "new" | "works" | "no_key" | "key_refused" | "key_writes" | "write_unknown" | "not_found" | "private" | "host_unknown" | "host_changed" | "certificate" | "address" | "unreachable" | "time" | "redirect" | "old_form" | "sha256" | "busy" | "number" | "size" | "answer" | "branches" | "failed" | "service";
         Resource: {
             readonly id: number;
             readonly kind: components["schemas"]["ResourceKindEnum"];

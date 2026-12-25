@@ -17,6 +17,18 @@
       <field name="sequence">10</field>
       <field name="levels" eval="['project']"/>
     </record>
+    <record id="configuration_setting_most_branches" model="configuration.Setting">
+      <field name="key">source.most_branches</field>
+      <field name="label">Maximum branches in a repository</field>
+      <field name="help">A repository with more branches is not fetched. SHISO fetches it again by itself once it has no more than this.</field>
+      <field name="type">int</field>
+      <field name="default">1000</field>
+      <field name="minimum">10</field>
+      <field name="maximum">10000</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">15</field>
+    </record>
     <record id="configuration_setting_longest_fetch_minutes" model="configuration.Setting">
       <field name="key">source.longest_fetch_minutes</field>
       <field name="label">Fetch timeout (minutes)</field>
@@ -42,6 +54,18 @@
       <field name="section">code</field>
       <field name="sequence">30</field>
     </record>
+    <record id="configuration_setting_fetches_per_client" model="configuration.Setting">
+      <field name="key">source.fetches_per_client</field>
+      <field name="label">Fetches at once for one client</field>
+      <field name="help">So that one client does not delay the others. Counted twice, apart: this many background fetches of one client run at the same time, and besides them this many "Verify" and "Fetch now" can be started for it (on a small worker fewer), so twice this many fetches of one client can run at once.</field>
+      <field name="type">int</field>
+      <field name="default">6</field>
+      <field name="minimum">1</field>
+      <field name="maximum">8</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">35</field>
+    </record>
     <record id="configuration_setting_largest_manifest_mb" model="configuration.Setting">
       <field name="key">source.largest_manifest_mb</field>
       <field name="label">Maximum manifest size (MB)</field>
@@ -65,6 +89,30 @@
       <field name="ceiling">1000000</field>
       <field name="section">code</field>
       <field name="sequence">50</field>
+    </record>
+    <record id="configuration_setting_gone_branch_days" model="configuration.Setting">
+      <field name="key">source.gone_branch_days</field>
+      <field name="label">Keep deleted branches (days)</field>
+      <field name="help">A branch that was deleted at the Git host leaves the list after this many days. One that an environment uses stays. A repository keeps no more deleted branches than it may have branches; the oldest leave first.</field>
+      <field name="type">int</field>
+      <field name="default">90</field>
+      <field name="minimum">1</field>
+      <field name="maximum">365</field>
+      <field name="ceiling">36500</field>
+      <field name="section">code</field>
+      <field name="sequence">55</field>
+    </record>
+    <record id="configuration_setting_new_repositories_per_day" model="configuration.Setting">
+      <field name="key">source.new_repositories_per_day</field>
+      <field name="label">Repositories a person may add in one day</field>
+      <field name="help">Deleting a repository does not give one back: the number SHISO gives each repository is never used again.</field>
+      <field name="type">int</field>
+      <field name="default">100</field>
+      <field name="minimum">10</field>
+      <field name="maximum">1000</field>
+      <field name="ceiling">1000000</field>
+      <field name="section">code</field>
+      <field name="sequence">60</field>
     </record>
   </data>
 </odoo>

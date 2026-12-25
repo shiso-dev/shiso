@@ -12,12 +12,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.tracking import track
 from base.vault import services as vault
 from base.vault.models import Secret
 from source import git_client
 from source.addresses import AddressRefused, ip_of, parse, place
-from source.git_client import GitServiceError, Remote
+from source.git_client import Branches, GitServiceError, Remote
 from source.git_service.rules import Address
 from source.models import ForgottenCopy, Repository
 from source.models.repository import new_mark
@@ -114,7 +115,7 @@ def remove(actor: Actor, repository: Repository) -> None:
     with transaction.atomic():
         audit.record(actor, "repository.deleted", repository)
         _remove_key(actor, repository)
-        until = {"until": repository.looking_until}
+        until = {"until": repository.looking_until, "client": repository.project.client_id}
         ForgottenCopy.objects.update_or_create(repository=repository.pk, defaults=until)
         repository.delete()
 
@@ -144,7 +145,7 @@ def verify(pk: int) -> str | None:
     repository = Repository.objects.get(pk=pk)
     state, offered = ask(repository)
     now = timezone.now()
-    reached = {"reached_at": now} if state == "works" else {}
+    reached = {"reached_at": now, "write_asked_at": now} if state == "works" else {}
     # An answer counts only for what was asked: someone may have changed it meanwhile.
     written = Repository.objects.filter(
         pk=pk,
@@ -220,12 +221,18 @@ def _shown_or_none(repository: Repository, ip: str) -> str:
         return ""
 
 
+def too_many_branches(listed: Branches) -> bool:
+    return len(listed.commits) + listed.left_out > int(settings_value("source.most_branches"))
+
+
 def _read_only(repository: Repository, address: Address, ip: str) -> str:
-    """Whether the repository can be read, and with a key that can do nothing else."""
+    """Whether the repository can be read, with a key that can do nothing else, and is not too
+    large in branches."""
     service = settings.SHISO_GIT_SERVICE
     if not address.ssh:
-        git_client.branches(service, repository.pk, Remote(repository.address, ip), VERIFY_SECONDS)
-        return "works"
+        remote = Remote(repository.address, ip)
+        listed = git_client.branches(service, repository.pk, remote, VERIFY_SECONDS)
+        return "branches" if too_many_branches(listed) else "works"
     try:
         key = vault.get(key_name(repository.pk))
     except Secret.DoesNotExist:
@@ -233,9 +240,10 @@ def _read_only(repository: Repository, address: Address, ip: str) -> str:
     if _public_half(key) != repository.public_key:
         return "new"  # replaced since the row was read, perhaps for another address
     remote = Remote(repository.address, ip, repository.host_key, key)
-    git_client.branches(service, repository.pk, remote, VERIFY_SECONDS)
+    listed = git_client.branches(service, repository.pk, remote, VERIFY_SECONDS)
     try:
-        writes = git_client.can_write(service, repository.pk, remote, VERIFY_SECONDS)
-        return "key_writes" if writes else "works"
+        if git_client.can_write(service, repository.pk, remote, VERIFY_SECONDS):
+            return "key_writes"
     except GitServiceError:
         return "write_unknown"
+    return "branches" if too_many_branches(listed) else "works"

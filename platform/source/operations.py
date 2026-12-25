@@ -15,6 +15,8 @@ from django.db.models.functions import Cast
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.accounts.scoping import Conflict
+from base.configuration.values import settings_value
+from base.tenancy.models import Project
 from fleet.operations.actions import Action
 from fleet.operations.models import Operation, PlanRevision
 from fleet.operations.services import TERMINAL
@@ -29,6 +31,10 @@ MOST_OPEN = 3  # checks of one project: a host that never answers holds up its o
 TOO_MANY = (
     f"SHISO is running {MOST_OPEN} checks for this project already. Wait until one of them has "
     "ended, then try again."
+)
+CLIENT_TAKEN = (
+    "SHISO is running as many checks for this client as it can at one time. Wait until one of "
+    "them has ended, then try again."
 )
 ALL_TAKEN = (
     "SHISO is running as many checks for all projects together as it can at one time. Wait a "
@@ -97,8 +103,14 @@ def _plan(targets: list[dict[str, Any]], arguments: dict[str, Any]) -> Repositor
     if started.filter(target_rows__target_project=targets[0]["id"]).count() > MOST_OPEN:
         raise Conflict(TOO_MANY)
     # Half of the main worker stays free for everything else that people start.
-    if started.count() > max(1, settings.SHISO_WORKER_ACTIVITY_SLOTS // 2):
+    places = max(1, settings.SHISO_WORKER_ACTIVITY_SLOTS // 2)
+    # On a small worker too, one client leaves a place for the others.
+    most = max(1, min(int(settings_value("source.fetches_per_client")), places - 1))
+    if started.count() > places:
         raise Conflict(ALL_TAKEN)
+    client = Project.objects.filter(pk=targets[0]["id"]).values("client")
+    if started.filter(target_rows__client__in=client).count() > most:
+        raise Conflict(CLIENT_TAKEN)
     return repository
 
 

@@ -8,8 +8,9 @@ This module is one app, `source`.
 
 - `Repository` belongs to one project, which has at most one main repository. One that is read over SSH has a key pair of its own; the private half is in the vault under a reserved name and goes with the repository.
 - `addresses.py` says which addresses count, and gives the one IP address to connect to. It is asked when an address is saved and again before each use.
+- The API takes so many new repositories from one person in a day (`source.new_repositories_per_day`).
 - `services.verify(id)` asks the Git host and writes down what came out. It does not use a key that can write, and trusts no host key that nobody confirmed.
-- `Branch`, `Commit` and `BranchCommit` hold what the Git host had at the last look. A branch that is gone there and a commit that a force push took away are marked; the daily prune removes such a branch, unless an environment uses it.
+- `Branch`, `Commit` and `BranchCommit` hold what the Git host had at the last look. A branch that is gone there and a commit that a force push took away are marked; after the days of the setting the daily prune removes such a branch, unless an environment uses it. A repository keeps no more of them than it may have branches: a look removes the oldest beyond that.
 - `EnvironmentBranch` is the branch an environment takes its code from: one of its own project's main repository, which the database holds too.
 - The tab Code of an environment (`extensions.py`, `views/tenancy_environment_views.xml`) shows its branch, newest commit and commits; while SHISO does not reach the repository, it says so and since when. Without a main repository it only offers to add one, to whoever may. `running_commit` says "Not known" until a module that deploys fills it in. A branch has no page: its row opens its commits.
 - `checking.py` looks for new commits: which repository is due, one look, and the prune of old commits and of branches that are gone. `schedules.py` and `job_workflows.py` run it every minute.
@@ -26,4 +27,6 @@ This module is one app, `source`.
 
 ## Settings
 
-Five, in the section `code`: maximum repository size and fetch timeout (also for one project), how often SHISO looks for new commits, the maximum manifest size, and the commits shown for each branch.
+In the section `code`: maximum repository size and fetch timeout (also for one project), how often SHISO looks for new commits, the maximum manifest size, the commits shown for each branch, the most branches of a repository that SHISO fetches, and the days a deleted branch stays. A look asks once a day whether the key of a repository that works can write now; a person gets one name lookup at a time from the web.
+
+`source.fetches_per_client` is how many fetches of one client run at once: the background's looks, and apart from them the started "Verify" and "Fetch now".

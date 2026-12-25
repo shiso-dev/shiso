@@ -243,3 +243,16 @@ def test_the_workflow_waits_and_lets_go(
     assert done[-1] == ("finish", *end)
     assert [what for what, *_ in done].count("claim") == len(claims)
     assert (("let_go", 7) in done) is (look is None)
+
+
+def test_a_fetch_that_no_worker_takes_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a real Temporal, with a queue of its own that nobody reads."""
+    from source import job_workflows
+    from source.tests.fetch_scenario import scenario
+
+    monkeypatch.setattr(job_workflows, "BACKGROUND_QUEUE", f"nobody-{uuid4().hex}")
+    monkeypatch.setattr(job_workflows, "IN_LINE", timedelta(seconds=2), raising=False)
+    claims = [{"repository": 7, "seconds": 60}]
+    done = asyncio.run(asyncio.wait_for(scenario(claims, "works", background=False), 60))
+    assert ("let_go", 7) in done
+    assert done[-1][:2] == ("finish", "failed") and "No worker was free" in done[-1][2]

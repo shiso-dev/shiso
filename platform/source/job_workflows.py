@@ -8,7 +8,12 @@ from typing import Any
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, WorkflowAlreadyStartedError
+from temporalio.exceptions import (
+    ActivityError,
+    TimeoutError,
+    TimeoutType,
+    WorkflowAlreadyStartedError,
+)
 
 from base.runner.names import NON_RETRYABLE
 
@@ -31,11 +36,14 @@ ONCE = RetryPolicy(maximum_attempts=1)  # the next run is a minute away
 
 SHORT = timedelta(seconds=60)
 SILENCE = timedelta(minutes=1)  # the worker of a look died
+# For a free slot of the background worker; then the repository is let go.
+IN_LINE = timedelta(minutes=5)
 # Looks at the same time: 500 repositories every two minutes, each of one to two seconds, and well
 # below the slots of the background worker (32) and the processes of the Git service (512).
 LANES = 8
 LOOKS_IN_A_ROW = 200  # then the lane ends, and the next minute starts another
 WAITS, WAIT = 60, timedelta(seconds=2)  # of "Fetch now" for a look that runs already
+NO_WORKER = "No worker was free to fetch it. Try again in a few minutes."
 STILL_LOOKING = (
     "SHISO is already fetching this repository, which takes long. Its commits show when it is done."
 )
@@ -88,6 +96,7 @@ async def _look(claim: dict[str, int]) -> str | None:
             "source_look",
             claim["repository"],
             task_queue=BACKGROUND_QUEUE,
+            schedule_to_start_timeout=IN_LINE,
             start_to_close_timeout=timedelta(seconds=claim["seconds"]),
             heartbeat_timeout=SILENCE,
             retry_policy=ONCE,
@@ -112,7 +121,7 @@ class SourceFetchWorkflow:
         try:
             outcome, reason = await self._fetch(operation_id)
         except ActivityError as exc:
-            outcome, reason = "failed", str(exc.cause or exc)[:MAX_REASON]
+            outcome, reason = "failed", _why(exc)
         return await _finish(operation_id, outcome, reason)
 
     async def _fetch(self, operation_id: str) -> tuple[str, str]:
@@ -132,6 +141,13 @@ class SourceFetchWorkflow:
             retry_policy=RETRY,
         )
         return done["outcome"], done["reason"]
+
+
+def _why(error: ActivityError) -> str:
+    cause = error.cause
+    if isinstance(cause, TimeoutError) and cause.type == TimeoutType.SCHEDULE_TO_START:
+        return NO_WORKER
+    return str(cause or error)[:MAX_REASON]
 
 
 async def _finish(operation_id: str, outcome: str, reason: str) -> str:

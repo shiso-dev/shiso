@@ -5,17 +5,20 @@ from collections.abc import Callable
 from typing import Any, cast
 from uuid import uuid4
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import Throttled
 from rest_framework.request import Request
+from rest_framework.throttling import UserRateThrottle
 
 from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext, has_capability
 from base.accounts.scoping import Conflict
 from base.audit import services as audit
+from base.configuration.values import settings_value
 from base.tenancy.api import ScopedProjectField
 from base.tenancy.models import Project
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, refuse
@@ -40,6 +43,7 @@ IN_USE = (
 ANOTHER_MAIN = "This project already has a main repository. Choose Submodule."
 ADD_KEY = "Add the public key at your Git host as a read-only key, then choose Verify."
 KEY_WRITES = "This key can write, so SHISO does not use it. Create a new one first."
+TOO_MANY_NEW = "You have added as many repositories as one person may in one day."
 
 
 def manages(ctx: AuthorityContext, project: int) -> bool:
@@ -212,7 +216,8 @@ class RepositorySerializer(ActionSerializer[Repository]):
             private = attrs.get("allow_internal", old.allow_internal if old else False)
             try:
                 parsed = parse(address)
-                ip_of(parsed, allow_internal=private)
+                person = self.context["request"].user.pk
+                ip_of(parsed, allow_internal=private, person=person)
             except AddressRefused as error:
                 raise serializers.ValidationError({"address": [str(error)]}) from None
             self._once(attrs, place(parsed))
@@ -280,6 +285,31 @@ def _destroy(self: Any, instance: Repository) -> None:
         services.remove(self.request.user, _locked(instance))
 
 
+class NewRepositoryThrottle(UserRateThrottle):
+    """A repository's number never comes back, so a person adds only so many a day."""
+
+    scope = "new_repository"
+
+    def get_rate(self) -> str:
+        return f"{settings_value('source.new_repositories_per_day')}/day"
+
+    def allow_request(self, request: Request, view: Any) -> bool:
+        """One at a time for each person, or two at once would count as one."""
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                key = f"source.new_repository.{request.user.pk}"
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [key])
+            return super().allow_request(request, view)
+
+
+def _throttles(self: Any) -> list[NewRepositoryThrottle]:
+    return [NewRepositoryThrottle()] if self.action == "create" else []
+
+
+def _throttled(self: Any, request: Request, wait: float | None) -> None:
+    raise Throttled(detail=TOO_MANY_NEW)
+
+
 REPOSITORY_API = ModelAPI(
     model="source.Repository",
     prepare=_prepare,
@@ -307,4 +337,6 @@ REPOSITORY_API = ModelAPI(
     ordering_fields=("id", "address", "use", "state", "checked_at", "project_id"),
     search_fields=("address",),
 )
-RepositoryViewSet = model_viewset(REPOSITORY_API, perform_destroy=_destroy)
+RepositoryViewSet = model_viewset(
+    REPOSITORY_API, perform_destroy=_destroy, get_throttles=_throttles, throttled=_throttled
+)

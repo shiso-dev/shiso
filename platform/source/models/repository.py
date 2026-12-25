@@ -41,6 +41,7 @@ class Repository(Trackable, models.Model):
         "number": ("danger", "cross", "More repositories than SHISO can keep apart (45,533)"),
         "size": ("danger", "cross", "Larger than the limit in the settings"),
         "answer": ("danger", "cross", "Has more branches than SHISO can read"),
+        "branches": ("danger", "cross", "More branches than the limit in the settings"),
         "failed": ("danger", "cross", "Git could not read it"),
         "service": ("danger", "cross", "SHISO's Git service does not answer"),
     }
@@ -77,6 +78,8 @@ class Repository(Trackable, models.Model):
     # The looks for new commits (`source/checking.py`).
     next_look_at = models.DateTimeField(null=True, editable=False, db_index=True)
     looking_until = models.DateTimeField(null=True, editable=False)  # one look at a time
+    # When the host last said that the key cannot write; asked again after a day.
+    write_asked_at = models.DateTimeField(null=True, editable=False)
     failures = models.PositiveIntegerField(default=0, editable=False)  # in a row
     reached_at = models.DateTimeField(null=True, editable=False)
     left_out = models.PositiveIntegerField(default=0, editable=False)  # branches SHISO cannot name

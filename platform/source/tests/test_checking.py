@@ -314,7 +314,7 @@ def test_old_commits_go_and_one_that_another_branch_shows_stays(world: Any, git:
     assert Commit.objects.count() == 21
 
 
-def test_a_branch_that_is_gone_leaves_with_the_next_prune(world: Any, git: Any) -> None:  # noqa: F811
+def test_a_branch_that_is_gone_for_long_leaves(world: Any, git: Any) -> None:  # noqa: F811
     """Unless an environment uses it. The host chooses the names, so they must not pile up."""
     git.branches = {"main": ["one"], "used": ["two", "one"]}
     repository = look(working(world.a1))
@@ -325,6 +325,7 @@ def test_a_branch_that_is_gone_leaves_with_the_next_prune(world: Any, git: Any) 
         git.branches = {"main": ["one"], **{f"b{n}-{m}": [f"c{n}-{m}", "one"] for m in range(4)}}
         look(repository)
     assert Branch.objects.count() == 14
+    Branch.objects.exclude(gone_since=None).update(gone_since=timezone.now() - timedelta(days=91))
     # Eight branches, and on each of them two commits.
     assert checking.prune_commits(batch_size=7, dry_run=True) == 24
     assert Branch.objects.count() == 14
@@ -352,7 +353,7 @@ def test_what_is_on_the_branch_stays_whatever_its_date_says(world: Any, git: Any
     Commit.objects.filter(number=number(real[0])).update(
         committed_at=timezone.now() - timedelta(days=20000)
     )
-    assert checking.prune_commits() == 20
+    assert checking.prune_commits() == 0  # the look has taken them already
     assert set(on(repository)) == set(real) and on(repository, gone=True) == []
     git.branches = {"main": [real[0], *(f"s{n:02}" for n in range(19)), *real[1:]]}
     Branch.objects.update(commit="")  # so that it is read again

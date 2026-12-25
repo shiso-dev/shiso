@@ -8,3 +8,4 @@ class ForgottenCopy(models.Model):
     repository = models.BigIntegerField(primary_key=True)
     # A look that ran during the deletion may still make the copy anew until then.
     until = models.DateTimeField(null=True)
+    client = models.BigIntegerField(null=True)  # whose look that is

@@ -9,6 +9,7 @@ begins with all the questions of "Verify"."""
 
 import hashlib
 import time
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -17,8 +18,9 @@ from itertools import batched
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
+from django.db import connection, transaction
+from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from base import retention
@@ -26,13 +28,21 @@ from base.configuration.values import settings_value
 from source import git_client, services
 from source.addresses import AddressRefused, parse
 from source.git_client import Fetched, GitServiceError, OnBranch, Remote
-from source.models import Branch, BranchCommit, Commit, EnvironmentBranch, Repository
+from source.models import (
+    Branch,
+    BranchCommit,
+    Commit,
+    EnvironmentBranch,
+    ForgottenCopy,
+    Repository,
+)
 
 ASK_SECONDS = 60  # for the list of branches, and for each part of the commits
 READ_SECONDS = 600  # for all parts; what is left waits for the next look
-SPARE_SECONDS = 300  # of a claim, beyond what one look may take
+SPARE_SECONDS = 600  # of a claim, beyond what one look may take
 COMMITS_AT_ONCE = 4000  # each is at most 1.7 KB, and an answer of the Git service 8 MB
 LONGEST_WAIT = timedelta(hours=1)
+WRITE_QUESTION_EVERY = timedelta(days=1)
 SAME = ("address", "public_key", "host_key", "allow_internal", "mark", "use", "state")
 
 
@@ -74,11 +84,24 @@ def due() -> int:
     return _due(timezone.now()).count()
 
 
+def _full_clients(now: datetime) -> list[int]:
+    """Who has as many looks running as one client may. A deleted repository's look runs on."""
+    looks = Repository.objects.filter(looking_until__gt=now)
+    deleted = ForgottenCopy.objects.filter(until__gt=now)
+    running = Counter(looks.values_list("project__client", flat=True))
+    running.update(c for c in deleted.values_list("client", flat=True) if c is not None)
+    most = int(settings_value("source.fetches_per_client"))
+    return [client for client, count in running.items() if count >= most]
+
+
 def claim() -> Claim | None:
     """The next repository to look at, which nobody else gets until the look has ended."""
     now = timezone.now()
     with transaction.atomic():
-        rows = _due(now).select_for_update(skip_locked=True, of=("self",))
+        with connection.cursor() as cursor:  # one at a time, or two could take the last place
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtext('source.claim'))")
+        free = _due(now).exclude(project__client__in=_full_clients(now))
+        rows = free.select_for_update(skip_locked=True, of=("self",))
         repository = rows.order_by("next_look_at").first()
         return _claimed(repository, now) if repository else None
 
@@ -117,10 +140,8 @@ def look(pk: int) -> str | None:
         if repository.state in Repository.NEEDS_PERSON:
             raise NoAnswer
         state, offered = ("works", "")
-        if repository.state != "works":
-            state, offered = services.ask(repository)
-            if state in PASSING:
-                raise NoAnswer
+        if repository.state != "works" or _write_question_due(repository):
+            state, offered = _asked(repository)
         if state == "works":
             state = _read(repository)
             if state == "host_unknown" and repository.host_key:  # another one than the confirmed
@@ -136,6 +157,25 @@ def look(pk: int) -> str | None:
         return None
 
 
+def _write_question_due(repository: Repository) -> bool:
+    """A key can get the right to write after it was verified. Only SSH has a key."""
+    asked = repository.write_asked_at
+    if not asked or not repository.public_key:
+        return False
+    return asked < timezone.now() - WRITE_QUESTION_EVERY
+
+
+def _asked(repository: Repository) -> tuple[str, str]:
+    """All the questions of "Verify"."""
+    state, offered = services.ask(repository)
+    if state in PASSING:
+        raise NoAnswer
+    if state == "works":
+        with _unchanged(repository) as rows:
+            rows.update(write_asked_at=timezone.now())
+    return state, offered
+
+
 def _read(repository: Repository) -> str:
     """The state that came out of it. When it is "works", the rest is written already."""
     try:
@@ -144,6 +184,8 @@ def _read(repository: Repository) -> str:
             return "no_key"
         service, tags = settings.SHISO_GIT_SERVICE, repository.use == Repository.Use.SUBMODULE
         listed = git_client.branches(service, repository.pk, remote, ASK_SECONDS, tags=tags)
+        if services.too_many_branches(listed):  # before anything is fetched
+            return "branches"
         digest = _digest(repository, listed.commits, listed.tags)
         if digest != repository.read_digest:
             digest = _take_over(repository, remote, listed.commits, listed.tags)
@@ -158,6 +200,7 @@ def _read(repository: Repository) -> str:
         rows.update(
             state="works", checked_at=now, reached_at=now, failures=0, left_out=listed.left_out,
             read_digest=digest, looking_until=None, offered_host_key="",
+            write_asked_at=Coalesce("write_asked_at", Value(now)),
             next_look_at=next_slot(repository.pk, now) if digest else now,
         )  # fmt: skip
     return "works"
@@ -211,14 +254,30 @@ def _take_over(
     known = Branch.objects.filter(repository=repository, gone_since=None)
     with _unchanged(repository):
         known.exclude(name__in=fetched.commits).update(gone_since=timezone.now())
+    _drop_gone(repository)
     had = dict(known.values_list("name", "commit"))
     moved = [name for name, number in fetched.commits.items() if had.get(name) != number]
     count, end = int(settings_value("source.commits_per_branch")), time.monotonic() + READ_SECONDS
+    whole = True
     for names in batched(moved, max(1, COMMITS_AT_ONCE // count)):
         if time.monotonic() > end:
-            return ""
+            whole = False
+            break
         _take_commits(repository, {name: fetched.commits[name] for name in names}, count)
-    return _digest(repository, fetched.commits, fetched.tags)
+    if moved:  # not left to the daily prune: a host can bring new commits at every look
+        loose = Commit.objects.filter(repository=repository, branchcommit=None)
+        retention.delete_in_batches(loose, retention.BATCH_SIZE)
+    return _digest(repository, fetched.commits, fetched.tags) if whole else ""
+
+
+def _drop_gone(repository: Repository) -> None:
+    """A host can change all its names at every look: of the gone branches the latest stay, as
+    many as a repository may have branches, and those an environment uses."""
+    used = EnvironmentBranch.objects.filter(branch=OuterRef("pk"))
+    gone = Branch.objects.filter(~Exists(used), repository=repository, gone_since__isnull=False)
+    latest = gone.order_by("-gone_since", "-pk").values_list("pk", flat=True)
+    rest = gone.exclude(pk__in=list(latest[: int(settings_value("source.most_branches"))]))
+    retention.delete_in_batches(rest.select_for_update(), retention.BATCH_SIZE // 10)
 
 
 def _take_commits(repository: Repository, newest: dict[str, str], count: int) -> None:
@@ -233,6 +292,8 @@ def _take_commits(repository: Repository, newest: dict[str, str], count: int) ->
     )
     with _unchanged(repository):
         _write(repository, newest, found)
+        written = Branch.objects.filter(repository=repository, name__in=newest)
+        _trim(written, count)  # a force push at each look would pile them up until the prune
 
 
 def _write(repository: Repository, newest: dict[str, str], found: dict[str, OnBranch]) -> None:
@@ -270,20 +331,16 @@ def _write(repository: Repository, newest: dict[str, str], found: dict[str, OnBr
             lost.update(gone=True)
 
 
-def prune_commits(*, batch_size: int = retention.BATCH_SIZE, dry_run: bool = False) -> int:
-    """Branches that are gone at the host go, unless an environment uses them. Of each other one
-    the newest commits stay, as many as the setting says; then the commits go that no branch
-    shows. Returns how many branches and places of a commit on a branch went."""
-    keep = int(settings_value("source.commits_per_branch"))
-    used = EnvironmentBranch.objects.filter(branch=OuterRef("pk"))
-    gone = Branch.objects.filter(~Exists(used), gone_since__isnull=False)
-    if dry_run:
-        count = gone.count() + BranchCommit.objects.filter(branch__in=gone).count()
-    else:  # locked, so that none goes that a look has just found again; few, each has many commits
-        few = max(1, batch_size // 10)
-        count = retention.delete_in_batches(gone.select_for_update(), few)
-    stay = Branch.objects.exclude(pk__in=gone.values("pk"))
-    full = stay.annotate(links=Count("branchcommit")).filter(links__gt=keep)
+def _trim(
+    branches: QuerySet[Branch],
+    keep: int,
+    *,
+    batch_size: int = retention.BATCH_SIZE,
+    dry_run: bool = False,
+) -> int:
+    """Of each branch the newest commits stay, `keep` of them; returns how many places went."""
+    count = 0
+    full = branches.annotate(links=Count("branchcommit")).filter(links__gt=keep)
     for branch, links in full.values_list("pk", "links"):
         if dry_run:
             count += links - keep
@@ -294,8 +351,28 @@ def prune_commits(*, batch_size: int = retention.BATCH_SIZE, dry_run: bool = Fal
         newest = ranked.order_by("-first", "gone", "-commit__committed_at", "-commit")[:keep]
         rest = shown.exclude(pk__in=list(newest.values_list("pk", flat=True)))
         count += retention.delete_in_batches(rest, batch_size)
-    if count and not dry_run:
+    return count
+
+
+def prune_commits(*, batch_size: int = retention.BATCH_SIZE, dry_run: bool = False) -> int:
+    """Branches that are gone at the host for the days of the setting go, unless an environment
+    uses them. Of each other one
+    the newest commits stay, as many as the setting says; then the commits go that no branch
+    shows. Returns how many branches and places of a commit on a branch went."""
+    keep = int(settings_value("source.commits_per_branch"))
+    used = EnvironmentBranch.objects.filter(branch=OuterRef("pk"))
+    days = timedelta(days=int(settings_value("source.gone_branch_days")))
+    gone = Branch.objects.filter(~Exists(used), gone_since__lt=timezone.now() - days)
+    if dry_run:
+        count = gone.count() + BranchCommit.objects.filter(branch__in=gone).count()
+    else:  # locked, so that none goes that a look has just found again; few, each has many commits
+        few = max(1, batch_size // 10)
+        count = retention.delete_in_batches(gone.select_for_update(), few)
+    stay = Branch.objects.exclude(pk__in=gone.values("pk"))
+    count += _trim(stay, keep, batch_size=batch_size, dry_run=dry_run)
+    if not dry_run:  # also when a look has taken the branches away
         retention.delete_in_batches(Commit.objects.filter(branchcommit=None), batch_size)
+    if count and not dry_run:
         detail = {"count": count, "kept": keep}
         retention.record("retention.commits_pruned", "commit", detail)
     return count

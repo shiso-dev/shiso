@@ -5,7 +5,7 @@ from source.models.repository import Repository
 
 class Branch(models.Model):
     """A branch as the Git host had it at the last look. One that is gone there is marked, and goes
-    with the next daily prune unless an environment uses it."""
+    after the days of the setting unless an environment uses it."""
 
     repository = models.ForeignKey(Repository, on_delete=models.CASCADE, related_name="branches")
     name = models.CharField(max_length=250)

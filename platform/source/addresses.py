@@ -4,6 +4,7 @@ inside SHISO."""
 
 import ipaddress
 import re
+import threading
 from urllib.parse import unquote
 
 from base.addresses import NOT_PUBLIC, IPAddress, UnknownName, addresses_of, is_public
@@ -23,6 +24,10 @@ PRIVATE = (
 THIS_NETWORK = ipaddress.ip_network("0.0.0.0/8")
 LOOKUP_SECONDS = 5  # a person waits, and so does a thread of the web process
 LONGEST_PATH = 500  # what `Repository.path` holds
+STILL_LOOKING_UP = "SHISO is still looking up your last address. Try again in a moment."
+# Who waits for a lookup, in this process: one person holds one of its threads at most.
+_looking: set[int] = set()
+_looking_lock = threading.Lock()
 
 
 class AddressRefused(ValueError):
@@ -66,12 +71,32 @@ def _never(address: IPAddress) -> bool:
     )
 
 
-def ip_of(address: Address, *, allow_internal: bool) -> str:
-    """The one IP address to connect to, looked up now. All of the name's must be allowed."""
+def _done(person: int | None) -> None:
+    if person is not None:
+        with _looking_lock:
+            _looking.discard(person)
+
+
+def _lookup(address: Address, person: int | None) -> list[IPAddress]:
     try:
-        found = run_within(
-            LOOKUP_SECONDS, Tether(), lambda: addresses_of(address.host, address.port)
-        )
+        return addresses_of(address.host, address.port)
+    finally:  # here, so a lookup that was given up counts until it has ended
+        _done(person)
+
+
+def ip_of(address: Address, *, allow_internal: bool, person: int | None = None) -> str:
+    """The one IP address to connect to, looked up now. All of the name's must be allowed.
+    `person` is who waits for the answer in the web, and gets one lookup at a time."""
+    if person is not None:
+        with _looking_lock:
+            if person in _looking:
+                raise AddressRefused(STILL_LOOKING_UP)
+            _looking.add(person)
+    try:
+        found = run_within(LOOKUP_SECONDS, Tether(), lambda: _lookup(address, person))
+    except RuntimeError:  # no thread could be started, so no lookup ends the wait
+        _done(person)
+        raise
     except UnknownName as error:
         raise AddressRefused(str(error)) from error
     except TimeoutError:

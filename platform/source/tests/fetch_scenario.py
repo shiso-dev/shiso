@@ -1,5 +1,6 @@
 """The workflow of "Fetch now" on a real Temporal, with activities that write down their names."""
 
+import contextlib
 from typing import Any
 from uuid import uuid4
 
@@ -7,13 +8,15 @@ from django.conf import settings
 from temporalio import activity
 from temporalio.client import Client
 from temporalio.exceptions import ApplicationError
-from temporalio.worker import Worker
+from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 from base.runner.queues import BACKGROUND_QUEUE
 from source.job_workflows import SourceFetchWorkflow
 
 
-async def scenario(claims: list[dict[str, int]], state: str | None) -> list[tuple[Any, ...]]:
+async def scenario(
+    claims: list[dict[str, int]], state: str | None, background: bool = True
+) -> list[tuple[Any, ...]]:
     done: list[tuple[Any, ...]] = []
 
     @activity.defn(name="source_fetch_claim")
@@ -42,11 +45,13 @@ async def scenario(claims: list[dict[str, int]], state: str | None) -> list[tupl
 
     client = await Client.connect(settings.TEMPORAL_ADDRESS, namespace=settings.TEMPORAL_NAMESPACE)
     queue = f"source-fetch-{uuid4().hex}"
-    async with (
-        Worker(client, task_queue=queue, workflows=[SourceFetchWorkflow],
-               activities=[claim, let_go, fetched, finish]),
-        Worker(client, task_queue=BACKGROUND_QUEUE, activities=[look]),
-    ):  # fmt: skip
+    # Unsandboxed, so that a test can shorten a time of the workflow.
+    person = Worker(
+        client, task_queue=queue, workflows=[SourceFetchWorkflow],
+        activities=[claim, let_go, fetched, finish], workflow_runner=UnsandboxedWorkflowRunner(),
+    )  # fmt: skip
+    looks = Worker(client, task_queue=BACKGROUND_QUEUE, activities=[look])
+    async with person, looks if background else contextlib.nullcontext():
         await client.execute_workflow(
             SourceFetchWorkflow.run, "operation", id=queue, task_queue=queue
         )
