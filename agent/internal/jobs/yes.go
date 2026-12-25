@@ -104,7 +104,7 @@ func (s server) readYes() (yes, error) {
 func (s server) needsYes() error {
 	_, err := s.readYes()
 	if errors.Is(err, fs.ErrNotExist) {
-		return errors.New("no order of SHISO's counts on this server yet. First: sudo shiso-agent job allow server --approval-key KEY, with the key that SHISO shows")
+		return errors.New("no order of SHISO's counts on this server yet. First: sudo shiso-agent job allow server --approval-key KEY, with the key of your SHISO")
 	}
 	if err != nil {
 		return fmt.Errorf("no order of SHISO's counts here: %w. Take it away with: sudo shiso-agent job remove server. Then allow the server again", err)
@@ -112,16 +112,20 @@ func (s server) needsYes() error {
 	return nil
 }
 
+// enrolledPath is written by the installer at each enrolment, also one with the same address.
+const enrolledPath = "/etc/shiso-agent/enrolled.json"
+
 // seen is what a command knew when it began, to be compared once it has the lock.
 type seen struct {
 	paths []string
 	text  string
 }
 
-// see reads the yes, the mark of a removal and the command's own files.
+// see reads the yes, the mark of a removal, the address of this server's SHISO, which agent of SHISO's this
+// server has, and the command's own files.
 func (s server) see(paths ...string) seen {
 	var b strings.Builder
-	for _, path := range append([]string{yesPath, lockPath}, paths...) {
+	for _, path := range append([]string{yesPath, lockPath, config.DefaultPath, enrolledPath}, paths...) {
 		raw, _, err := s.readSmall(path, unix.O_NOFOLLOW)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			raw = []byte(err.Error())
@@ -330,7 +334,7 @@ or a test that is set up.
 		if len(old.Keys) > 0 && !slices.Contains(old.Keys, k) {
 			sign = "+"
 		}
-		fmt.Fprintf(out, "%s %s\n    the key of SHISO's orders: SHISO shows the same one on the page of this server\n", sign, k)
+		fmt.Fprintf(out, "%s %s\n    the key of SHISO's orders: say yes only when your SHISO gave it to you\n", sign, k)
 	}
 	fmt.Fprintf(out, `
 PostgreSQL runs here as the user %s.

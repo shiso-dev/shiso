@@ -18,6 +18,7 @@ const planted = "PLANTED-taskrun-secret-1d2c3b"
 func (leaky) ListUnits(context.Context) (helper.UnitListing, error) {
 	return helper.UnitListing{Units: []helper.Unit{{Name: "odoo.service", Load: "loaded", Active: "active", Sub: "running", Description: planted}}, Count: 1}, nil
 }
+func (leaky) ReadDropIn(context.Context, string, string) ([]byte, error) { return nil, os.ErrNotExist }
 func (leaky) SystemdShow(context.Context, string, ...string) (string, error) {
 	return "ActiveState=active\nMainPID=4242\nUser=odoo\nFragmentPath=/etc/systemd/system/odoo.service\n", nil
 }

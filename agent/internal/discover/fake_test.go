@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -314,4 +315,17 @@ func networksOf(project string) map[string]any {
 		nets["erp18_default"] = map[string]any{}
 	}
 	return nets
+}
+
+// ReadDropIn has the helper's rule: a path that systemd names for this unit.
+func (h *fakeHost) ReadDropIn(_ context.Context, unit, p string) ([]byte, error) {
+	_, paths, _ := strings.Cut(h.shows[unit], "DropInPaths=")
+	paths, _, _ = strings.Cut(paths, "\n")
+	if !slices.Contains(strings.Fields(paths), p) {
+		return nil, refused()
+	}
+	if s, ok := h.files[p]; ok {
+		return []byte(s), nil
+	}
+	return nil, &helper.Error{Code: helper.CodeNotFound, Message: "no such file"}
 }

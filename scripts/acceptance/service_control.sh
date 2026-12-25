@@ -4,12 +4,13 @@
 #
 #     SHISO_COMPOSE_PROJECT=shiso-svc bash scripts/acceptance/service_control.sh 17.0|20.0
 #
-# It starts a whole stack of its own (PostgreSQL, Temporal, the platform, one Debian host with systemd and
+# It starts a whole stack of its own (PostgreSQL, Temporal, the platform, one host with systemd and
 # a private Docker) from this checkout, and removes it at the end. It needs Docker, about 4 GB of free
 # memory and 15 GB of disk. Its secrets are random and live only in a temporary file: no .env is read.
 # Six Odoo services: `staging` and `production` with an environment each, `shared` with two, `unlisted`
-# which the helper may not touch (all Compose services), and the systemd unit `sc-odoo.service`: the files
-# of the same Odoo image under RootDirectory=, because Debian 12 has no Python new enough for Odoo 20.
+# which the helper may not touch (all Compose services), and the systemd unit `sc-odoo.service` on the host.
+# That host is made from the same Odoo image, so its Odoo is an ordinary installed package: a unit with files
+# or a root directory of its own is "not known" to SHISO and is not controlled from an environment.
 set -u -o pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -62,12 +63,13 @@ services:
   temporal-schema: { env_file: !override ["$HERE/platform.env"] }
   temporal: { env_file: !override ["$HERE/platform.env"] }
   dev: { env_file: !override ["$HERE/platform.env"], volumes: !reset [], command: ["sleep", "infinity"] }
+  host-debian: { image: "shiso-sc-host:test", build: { args: { BASE_IMAGE: "shiso-sc-base:test" } } }
 EOF
 
 cleanup() {
   [ -z "${KEEP:-}" ] || { echo "kept: project $PROJECT, $WORK"; return; }
   "${DC[@]}" down -v --remove-orphans >/dev/null 2>&1
-  docker image rm shiso-sc-odoo:test shiso-sc-postgres:test >/dev/null 2>&1
+  docker image rm shiso-sc-host:test shiso-sc-base:test shiso-sc-odoo:test shiso-sc-postgres:test >/dev/null 2>&1
   rm -rf "$WORK"
   echo "stack removed"
 }
@@ -99,7 +101,14 @@ for image in "$ODOO" "$POSTGRES"; do
   docker image inspect "$image" >/dev/null 2>&1 || die "cannot pull $image"
 done
 docker tag "$ODOO" shiso-sc-odoo:test && docker tag "$POSTGRES" shiso-sc-postgres:test
-"${DC[@]}" up -d dev host-debian >"$WORK/up.log" 2>&1 || { tail -5 "$WORK/up.log"; die "cannot start the stack"; }
+# The host's own Dockerfile makes the user odoo and starts systemd; the package's unit would take port 8069.
+docker build -t shiso-sc-base:test - >"$WORK/base.log" 2>&1 <<'EOF' || { tail -5 "$WORK/base.log"; die "cannot prepare the host's image"; }
+FROM shiso-sc-odoo:test
+USER root
+ENTRYPOINT []
+RUN userdel odoo && rm -f /etc/init.d/odoo && ln -s /dev/null /etc/systemd/system/odoo.service
+EOF
+"${DC[@]}" up -d --build dev host-debian >"$WORK/up.log" 2>&1 || { tail -5 "$WORK/up.log"; die "cannot start the stack"; }
 docker save shiso-sc-odoo:test shiso-sc-postgres:test | D load >"$WORK/load.log" 2>&1 & # gigabytes: beside the platform's own start
 LOAD=$!
 
@@ -144,23 +153,13 @@ for db in staging production shared_a shared_b unlisted unit; do
   compose exec -T db createdb -U odoo -T sc_template "sc_$db" || die "cannot copy the database"
 done
 compose up -d >/dev/null 2>&1 || die "the Odoo containers do not start"
-# Through the volume the two containers share (a pipe through the client is very slow on Windows), without
-# the large parts a login page does not need.
-D run --rm -u root -v /dind:/shared --entrypoint tar "odoo:$VERSION" -C / --one-file-system -cf /shared/files.tar \
-  --exclude=./shared --exclude=./usr/share/fonts --exclude=./usr/share/doc --exclude=./usr/share/locale \
-  --exclude=./usr/lib/node_modules --exclude='*/i18n' --exclude='*/addons/l10n_*' . &&
-  host debian 'mkdir /opt/odoo-root && tar -C /opt/odoo-root -xf /dind/files.tar && rm /dind/files.tar' || die "cannot copy Odoo's files"
-OWNER=$(host debian "awk -F: '\$1==\"odoo\"{print \$3\" \"\$4}' /opt/odoo-root/etc/passwd" | tr -d '\r')
-host debian "mkdir -p /opt/odoo-root/var/lib/odoo && chown -R ${OWNER/ /:} /opt/odoo-root/var/lib/odoo" # a volume in the image
+host debian 'chown -R odoo:odoo /var/lib/odoo'
 host debian 'cat > /etc/systemd/system/sc-odoo.service; systemctl daemon-reload; systemctl start sc-odoo.service' <<EOF
 [Unit]
-Description=Odoo $VERSION from the files of its image
+Description=Odoo $VERSION as its package installs it
 [Service]
-RootDirectory=/opt/odoo-root
-MountAPIVFS=yes
-BindReadOnlyPaths=/etc/odoo-unit /etc/resolv.conf /etc/hosts
-User=${OWNER% *}
-Group=${OWNER#* }
+User=odoo
+Group=odoo
 Environment=HOME=/var/lib/odoo
 ExecStart=/usr/bin/odoo -c /etc/odoo-unit/odoo.conf
 EOF

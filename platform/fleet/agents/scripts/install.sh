@@ -58,6 +58,7 @@ OLD_DIR=/var/lib/shiso-agent-old # root's: what the latest --replace took away
 DEPLOY_DIR=/var/lib/shiso-deploy # root's: the state of the deploy jobs
 ENROLLED=$CONF_DIR/enrolled.json # which agent this server has, where the agent cannot change it
 LOCK=/run/shiso-agent-install.lock # held by the one installer that may change something
+JOBS_LOCK=/run/shiso-jobs.lock     # held by the one command of the agent that allows or takes back a job
 UNIT=/etc/systemd/system/shiso-agent.service
 DIST_FILE=
 HELPER_DIST_FILE=
@@ -297,16 +298,28 @@ end_processes() {
     done
 }
 
+# The old platform's yes for the whole server goes, with a mark in the lock of the agent's job commands: one
+# that still waits for its answer writes nothing then. The token is spent by now, so nothing here ends the installer.
+drop_yes() {
+    if (umask 077 && : >>"$JOBS_LOCK") 2>/dev/null; then
+        exec 8>>"$JOBS_LOCK"
+        flock -w 10 8 || true
+        printf . >&8 || true
+    fi
+    if [ -e "$CONF_DIR/server.json" ] || [ -L "$CONF_DIR/server.json" ]; then
+        rm -rf "${CONF_DIR:?}/server.json"
+        say "set aside: $CONF_DIR/server.json"
+    fi
+    exec 8>&- # `job remove` takes the same lock
+}
+
 # Another platform must not inherit what was allowed for the old one: its lists name environments and
 # signing keys of the old one. Everything is copied first, so that nothing is lost when this is cut off.
 set_aside() {
     install -d -m 0700 -o root -g root "$OLD_DIR" "$OLD_DIR/etc"
     cp -a --backup=numbered "$CONF_DIR/." "$OLD_DIR/etc/"
     # The yes for the whole server goes first: wherever this is cut off, no order of the old platform counts.
-    if [ -e "$CONF_DIR/server.json" ] || [ -L "$CONF_DIR/server.json" ]; then
-        rm -rf "${CONF_DIR:?}/server.json"
-        say "set aside: $CONF_DIR/server.json"
-    fi
+    drop_yes
     for unit in /etc/systemd/system/shiso-job-*.service; do
         [ -e "$unit" ] || continue
         cp -a --backup=numbered "$unit" "$OLD_DIR/etc/"
@@ -769,6 +782,7 @@ main() {
         sync "$ENROLLED.new" "$BIN.new" "$CONF.new" "$NEW_DIR" "$NEW_DIR"/* "$NEW_DIR"/state/* || true
         mv -f "$ENROLLED.new" "$ENROLLED"
     fi
+    [ -z "$MOVE" ] || drop_yes # once more: one may have been written while the old platform's jobs went
     mv -f "$BIN.new" "$BIN"
     mv -f "$CONF.new" "$CONF"
     if [ -d "$NEW_DIR/state" ]; then

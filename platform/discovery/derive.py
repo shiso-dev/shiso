@@ -24,6 +24,7 @@ from typing import Any
 from django.db.models import Q
 
 from discovery.models import Relation, Resource, Scan
+from discovery.observation import saw_everything
 
 K = Relation.Kind
 
@@ -97,6 +98,8 @@ def _elsewhere(r: Resource) -> bool:
     if r.flavor == "local":
         port = r.identity.rpartition(":")[2]
         ends = servers.filter(own, host=r.host_id)
+        if saw_everything(r.host_id, r.last_scan.probes):  # what it did not see is gone
+            ends = ends.filter(last_scan__gte=r.last_scan_id)
         return ends.filter(identity__endswith=f":{port}").exists()
     word = r.identity.removeprefix(f"pg@h{r.host_id}/")
     same = servers.filter(flavor="literal").exclude(host=r.host_id)

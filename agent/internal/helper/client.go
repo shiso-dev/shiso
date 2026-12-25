@@ -62,6 +62,12 @@ func (c Client) ReadFile(ctx context.Context, path string) ([]byte, error) {
 	return resp.Data, err
 }
 
+// ReadDropIn returns a drop-in that systemd names for the unit (at most 1 MiB).
+func (c Client) ReadDropIn(ctx context.Context, unit, path string) ([]byte, error) {
+	resp, err := c.do(ctx, Request{Type: TypeFileRead, Unit: unit, Path: path})
+	return resp.Data, err
+}
+
 // DockerGet performs an allow-listed Docker Engine GET and returns the Engine's status and body.
 func (c Client) DockerGet(ctx context.Context, path string) (int, []byte, error) {
 	resp, err := c.do(ctx, Request{Type: TypeDockerGet, Path: path})

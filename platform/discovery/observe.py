@@ -533,7 +533,7 @@ def _databases(
     out.relate("uses_server", rt, server, link + (database_server.MORE if said.more else ""))
     stores = {f["database"]: f["path"] for f in _items(cfg, "filestores")}
     found = {c["name"]: c.get("sources", []) for c in _items(cfg, "database_candidates")}
-    called = database_server.place_name(place, basis, service)
+    called = database_server.place_name(place, basis, service, rt.container, said.host)
     names = said.names or []
     served = {n: s for n, s in found.items() if n in names or s != ["db_name"]}
     for name, sources in (dict.fromkeys(names, ["options"]) | served).items():

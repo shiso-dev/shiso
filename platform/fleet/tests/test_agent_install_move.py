@@ -48,7 +48,8 @@ def run(server: Path, body: str, stop_at: int = 0) -> subprocess.CompletedProces
     script = (
         f"set -eu\nCONF_DIR={server}/etc HELPER_CONF={server}/etc/helper.toml OLD_URL=\n"
         f"OLD_DIR={server}/old DEPLOY_DIR={server}/deploy HELPER_UNIT={server}/none TMP={server}\n"
-        f"{function('say')}\n{function('allowed_before')}\n"
+        f"JOBS_LOCK={server}/jobs.lock\n"
+        f"{function('say')}\n{function('allowed_before')}\n{function('drop_yes')}\n"
         f"{function('set_aside')}\n{body}"
     )
     env = {

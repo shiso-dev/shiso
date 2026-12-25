@@ -31,6 +31,7 @@ type Reader interface {
 	ReadFile(ctx context.Context, path string) ([]byte, error)
 	ListDir(ctx context.Context, path string) (helper.Listing, error)
 	DockerGet(ctx context.Context, path string) (int, []byte, error)
+	ReadDropIn(ctx context.Context, unit, path string) ([]byte, error)
 	SystemdShow(ctx context.Context, unit string, properties ...string) (string, error)
 	ListUnits(ctx context.Context) (helper.UnitListing, error)
 }

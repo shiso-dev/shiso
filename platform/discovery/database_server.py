@@ -209,16 +209,33 @@ def locate(
     return _only_there(host, service, word)
 
 
-def place_name(place: str, basis: str, service: str) -> str:
+def _default_gateway(asking: Container | None, word: str) -> bool:
+    """This server's own end of Docker's network `bridge`. In a network that somebody made, the
+    gateway can be another machine (macvlan)."""
+    return any(
+        e["network"] == "bridge" and word in (e.get("gateways") or [])
+        for e in (asking or {}).get("endpoints") or []
+    )
+
+
+def place_name(
+    place: str, basis: str, service: str, asking: Container | None = None, host: str = ""
+) -> str:
     """The word or address in a place that may lead to the same server from another one; "": it
-    cannot, or that is known. A path is this server's own."""
+    cannot, or that is known. A path is this server's own. `asking`: the container of the service;
+    `host`: as it names it, for the place of a long name holds only its hash."""
     if basis not in ("literal", "gateway", UNRESOLVED):
         return ""
     word = re.sub(r"^h\d+/", "", place).removeprefix(f"in {service}/")
     address = address_of(word)
     if word in ("", "localhost") or (address and (address.is_loopback or address.is_unspecified)):
         return ""
-    return f"{place.partition('/')[0]}{word}" if word.startswith("/") else word
+    if basis == "gateway" and _default_gateway(asking, word):
+        return ""
+    if word.startswith("/"):
+        return f"{place.partition('/')[0]}{word}"
+    plain = host.lower()
+    return plain if len(plain) > 100 and HOST.fullmatch(plain) else word
 
 
 def _blind(c: Container) -> bool:

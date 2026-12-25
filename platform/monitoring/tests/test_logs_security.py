@@ -827,10 +827,11 @@ async def asgi_get(app: Any, path: str, headers: list[tuple[bytes, bytes]]) -> d
 
 
 @pytest.mark.django_db(transaction=True)
-def test_forty_held_polls_through_the_real_asgi_application_do_not_hold_the_pool():
+def test_forty_held_polls_through_the_real_asgi_application_do_not_hold_the_pool(monkeypatch):
     from django.core.asgi import get_asgi_application
 
-    assert connection.settings_dict["OPTIONS"]["pool"]["max_size"] == 10
+    # a main worker that an earlier test started in this process has made the pool larger
+    monkeypatch.setitem(connection.settings_dict["OPTIONS"]["pool"], "max_size", 10)
     connection.close()
     cast(Any, connection).close_pool()  # a pool of 10 that no earlier test left connections in
     agents = [make_agent() for _ in range(40)]

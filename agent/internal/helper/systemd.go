@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -17,7 +19,7 @@ var unitRe = regexp.MustCompile(`^[A-Za-z0-9@._-]+\.service$`)
 // EnvironmentFile, which carry command lines and secrets.
 var allowedProperties = map[string]bool{
 	"Id": true, "Description": true, "LoadState": true, "ActiveState": true, "SubState": true,
-	"UnitFileState": true, "FragmentPath": true, "MainPID": true, "ExecMainPID": true,
+	"UnitFileState": true, "FragmentPath": true, "DropInPaths": true, "MainPID": true, "ExecMainPID": true,
 	"ExecMainStatus": true, "ExecMainCode": true, "Result": true, "NRestarts": true,
 	"ActiveEnterTimestamp": true, "InactiveEnterTimestamp": true, "User": true, "Group": true,
 	"Type": true, "MemoryCurrent": true, "TasksCurrent": true,
@@ -38,11 +40,11 @@ func findSystemctl() string {
 // unit comes after `--`, so even a name that starts with a dash cannot become an option; it is
 // refused as well.
 func systemdArgs(unit string, props []string) ([]string, bool) {
-	if len(unit) > 256 || !unitRe.MatchString(unit) || unit[0] == '-' || len(props) == 0 || len(props) > len(allowedProperties) {
+	if len(unit) > 256 || !unitRe.MatchString(unit) || unit[0] == '-' || len(props) == 0 {
 		return nil, false
 	}
-	for _, p := range props {
-		if !allowedProperties[p] {
+	for i, p := range props {
+		if !allowedProperties[p] || slices.Contains(props[:i], p) { // each once, so the list stays short
 			return nil, false
 		}
 	}
@@ -88,6 +90,32 @@ func systemdShow(ctx context.Context, systemctl string, req Request) Response {
 		return fail(CodeTooLarge, "systemctl output is over its cap")
 	}
 	return Response{OK: true, Data: out.buf.Bytes()}
+}
+
+// matchLiterally keeps a path from being read as a pattern.
+var matchLiterally = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`)
+
+// readDropIn is file.read for a drop-in. They are not on allow_paths: the one path is read, and only
+// when systemd itself, asked here, names it for that unit. The reader's rules are the same, so a link
+// that leads anywhere else is refused.
+func (s *Server) readDropIn(ctx context.Context, unit, path string) ([]byte, *Error) {
+	shown := systemdShow(ctx, s.systemctl, Request{Unit: unit, Properties: []string{"DropInPaths"}})
+	if !shown.OK {
+		return nil, &Error{shown.Error, shown.Message}
+	}
+	_, paths, _ := strings.Cut(string(shown.Data), "DropInPaths=")
+	paths, _, _ = strings.Cut(paths, "\n")
+	if !slices.Contains(strings.Fields(paths), path) || !strings.HasSuffix(path, ".conf") || !strings.HasSuffix(filepath.Dir(path), ".d") {
+		return nil, &Error{CodeRefused, notAllowed}
+	}
+	patterns := []string{matchLiterally.Replace(path)}
+	if rest, ok := strings.CutPrefix(path, s.libDir+"/"); ok {
+		if lib, err := filepath.EvalSymlinks(s.libDir); err == nil {
+			patterns = append(patterns, matchLiterally.Replace(filepath.Join(lib, rest)))
+		}
+	}
+	files := fileReader{patterns: patterns}
+	return files.read(path)
 }
 
 // MaxUnitListBytes caps the systemctl output systemd.list reads.

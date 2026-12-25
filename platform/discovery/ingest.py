@@ -318,9 +318,13 @@ def _relate(scan: Scan, rows: dict[Key, Resource], observed: Observed) -> None:
 
 def _name_places(rows: dict[Key, Resource], observed: Observed) -> None:
     """In one order for every scan: two of them that write the same new names wait, never both."""
-    named = [(o.place_name, rows[k]) for k, o in observed.resources.items() if o.place_name]
+    named = [
+        (o.place_name, rows[k])
+        for k, o in observed.resources.items()
+        if o.kind == Resource.Kind.DATABASE
+    ]
     for text, row in sorted(named, key=lambda n: n[0]):
-        row.place_name, _ = PlaceName.objects.get_or_create(text=text)
+        row.place_name = PlaceName.objects.get_or_create(text=text)[0] if text else None
         row.save(update_fields=["place_name"])
 
 
@@ -332,28 +336,54 @@ def _locked(scan: Scan, observed: Observed) -> dict[Key, Resource]:
         Q(identity__in=[i for _, i in observed.resources]) | Q(host=scan.host) | Q(pk__in=linked)
     )
     found = {(r.kind, r.identity): r for r in rows.order_by("pk")}
-    _rename(found, observed)
+    _rename(found, observed, scan.host_id)
     return {key: r for key, r in found.items() if key in observed.resources}
 
 
-def _rename(found: dict[Key, Resource], observed: Observed) -> None:
+def _rename(found: dict[Key, Resource], observed: Observed, host: int) -> None:
     """A PostgreSQL server or database that this scan calls by a better identity stays the same
     record, with its environment and the doubts about it. Only when this very service, as it is
-    now, had the former one, and no other service ever did: else it is offered again."""
+    now, had the former one, and no other service ever did: else it is offered again. A database
+    offered again gets one `PlaceName` with the former record, as it may be that one: also when the
+    service of this server that had it is not there any more, perhaps under another name."""
     link_of = {Resource.Kind.DATABASE: K.SERVES, Resource.Kind.POSTGRES_SERVER: K.USES_SERVER}
     for key, obs in observed.resources.items():
         former = next((f for i in obs.formerly if (f := found.get((obs.kind, i)))), None)
-        if key in found or former is None or (obs.kind, former.identity) in observed.resources:
+        if former is None or (obs.kind, former.identity) in observed.resources:
             continue
         link = link_of[Resource.Kind(obs.kind)]
         users = Resource.objects.filter(relations_out__kind=link, relations_out__target=former)
         ever = {(r.kind, r.identity) for r in users}
         now = {s for kind, s, target in observed.relations if kind == link and target == key}
-        if len(ever) == 1 and ever == now:
+        if key not in found and len(ever) == 1 and ever == now:
             del found[(obs.kind, former.identity)]
             former.identity, former.name = obs.identity, obs.name
             former.attributes = obs.attributes
             found[key] = former
+        elif obs.kind == Resource.Kind.DATABASE:
+            seen = [i for _, i in observed.resources]
+            gone = users.filter(host_id=host).exclude(identity__in=seen)
+            if now & (ever | _had(former)) or gone.exists():
+                _share_name(obs, former)
+
+
+def _share_name(obs: Obs, former: Resource) -> None:
+    """A record holds one name. One that the scan worked out stays, and the former record gets it if
+    it has none; else the database of this scan takes the former record's."""
+    # empty, or a name of this server's own: it says nothing about other servers
+    own = not obs.place_name or re.match(r"h\d+/", obs.place_name)
+    if former.place_name is None:
+        text = former.identity.removeprefix("pg@") if own else obs.place_name
+        former.place_name, _ = PlaceName.objects.get_or_create(text=text)
+        former.save(update_fields=["place_name"])
+    if own:
+        obs.place_name = former.place_name.text
+
+
+def _had(database: Resource) -> set[Key]:
+    """The services that have left a database."""
+    links = Resource.objects.filter(relations_out__kind=K.SERVED, relations_out__target=database)
+    return {(r.kind, r.identity) for r in links}
 
 
 def store(scan: Scan, observed: Observed) -> dict[str, int]:
@@ -401,8 +431,8 @@ def store(scan: Scan, observed: Observed) -> dict[str, int]:
 @transaction.atomic
 def ingest(scan: Scan, outputs: dict[str, dict[str, Any]]) -> Scan:
     observed = observe(scan.host_id, clean(outputs))
+    scan.probes, scan.jobs = observed.probes, observed.jobs  # before `derive` reads them
     scan.summary = store(scan, observed)
-    scan.probes, scan.jobs = observed.probes, observed.jobs
     scan.state, scan.finished_at = Scan.State.SUCCEEDED, timezone.now()
     scan.save()
     return scan

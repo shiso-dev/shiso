@@ -146,18 +146,18 @@ func TestWhatAUnitSaysAboutItsDatabase(t *testing.T) {
 		"a file":          {"EnvironmentFile=-/etc/default/odoo", "map[] true"},
 		"blanks":          {"Environment = PGHOST=pg\nEnvironmentFile =-/etc/default/odoo", "map[PGHOST:pg] true"},
 		"only blanks":     {"Environment = PGHOST=pg", "map[PGHOST:pg] false"},
-		"next line":       {"Environment=LANG=C \\\n  PGHOST=pg", "map[] true"},
+		"next line":       {"Environment=LANG=C \\\n  PGHOST=pg", "map[PGHOST:pg] false"},
 		"env":             {"ExecStart=/usr/bin/env PGHOST=pg /opt/odoo-bin", "map[] true"},
 		"passed on":       {"PassEnvironment=PGHOST", "map[] true"},
 		"a comment":       {"# Environment=PGHOST=pg", "map[] false"},
-		"two that differ": {"Environment=PGHOST=a\nEnvironment=PGHOST=b", "map[PGHOST:a] true"},
+		"two that differ": {"Environment=PGHOST=a\nEnvironment=PGHOST=b", "map[PGHOST:b] false"},
 		"with a password": {"Environment=PGHOST=pg PGPASSWORD=" + secret, "map[PGHOST:pg] false"},
 		"a specifier":     {"Environment=PGDATABASE=%i", "map[] true"},
 		"a quoted blank":  {`Environment="PGDATABASE=a b"`, "map[] true"},
 	} {
 		h := newHost()
 		h.addUnit("odoo.service", "odoo", 7, "/usr/bin/python3\x00/opt/odoo-bin\x00-c\x00/etc/odoo.conf\x00-d\x00acme\x00")
-		h.files["/etc/systemd/system/odoo.service"] = "[Service]\n" + c.file + "\n"
+		h.files["/etc/systemd/system/odoo.service"] = "[Service]\nExecStart=/usr/bin/python3 /opt/odoo-bin\n" + c.file + "\n"
 		out := run(t, Systemd, h.env())
 		d := databaseOf(find(t, items(t, out, "units"), "unit", "odoo.service"))
 		same(t, name, fmt.Sprint(d["variables"], " ", d["unclear"]), c.want)

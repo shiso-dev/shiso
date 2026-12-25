@@ -60,7 +60,7 @@ type Request struct {
 	Type       string   `json:"type"`
 	Path       string   `json:"path,omitempty"`       // file.read: absolute file path; dir.list: absolute directory; docker.get: Engine API path
 	Method     string   `json:"method,omitempty"`     // docker.get: absent or "GET"
-	Unit       string   `json:"unit,omitempty"`       // systemd.show, odoo_service.*
+	Unit       string   `json:"unit,omitempty"`       // systemd.show, odoo_service.*; file.read: path is a drop-in of this unit
 	Container  string   `json:"container,omitempty"`  // docker.restart|start|stop, docker.logs: a container name on that request's list
 	Properties []string `json:"properties,omitempty"` // systemd.show
 

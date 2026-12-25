@@ -32,6 +32,7 @@ type Server struct {
 	dirs       dirLister
 	dockerSock string
 	systemctl  string
+	libDir     string // /lib, a link to /usr/lib on a merged system
 	service    serviceCtl
 	logs       logCtl
 	slots      chan struct{}
@@ -46,6 +47,7 @@ func NewServer(cfg Config, version string, agentUID uint32, log *slog.Logger) *S
 		dirs:       dirLister{patterns: dirPatterns(append(append([]string(nil), allow...), expandPatterns(cfg.AllowLogPaths)...))},
 		dockerSock: cfg.DockerSocket,
 		systemctl:  findSystemctl(),
+		libDir:     "/lib",
 	}
 	s.service = serviceCtl{allowUnits: cfg.AllowUnits, allowContainers: cfg.AllowContainers, systemctl: s.systemctl, dockerSock: cfg.DockerSocket, closed: ClosedDir}
 	s.logs = logCtl{allowUnits: cfg.AllowLogUnits, allowContainers: cfg.AllowLogContainers, files: fileReader{patterns: expandPatterns(cfg.AllowLogPaths)}, journalctl: findJournalctl(), dockerSock: cfg.DockerSocket}
@@ -117,7 +119,7 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 
 // target is what the log says about a request: hostile text, so it is only ever logged quoted.
 func target(r Request) string {
-	if r.Unit != "" {
+	if r.Unit != "" && r.Type != TypeFileRead { // for a drop-in, the log names the file
 		return r.Unit
 	}
 	if r.Container != "" {
@@ -148,7 +150,11 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 	case TypeStatus:
 		return Response{OK: true, Version: s.Version}
 	case TypeFileRead:
-		data, err := s.files.read(req.Path)
+		read := s.files.read
+		if req.Unit != "" { // a drop-in of that unit
+			read = func(path string) ([]byte, *Error) { return s.readDropIn(ctx, req.Unit, path) }
+		}
+		data, err := read(req.Path)
 		if err != nil {
 			return fail(err.Code, err.Message)
 		}
