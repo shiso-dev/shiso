@@ -79,7 +79,7 @@ GROWS: dict[str, tuple[str, str]] = {
     "discovery_driftproposal": ("prune_drift_proposals", "fleet.operation_retention_days"),
     "monitoring_logrequest": ("prune_expired_rows", "base.token_retention_days"),
     # The Git host chooses the names. One that is gone there and that no environment uses goes.
-    "source_branch": ("source_prune_commits", "fixed: gone at the host, with the next prune"),
+    "source_branch": ("source_prune_commits", "source.gone_branch_days"),
     # The setting is a number of commits for each branch, not of days.
     "source_commit": ("source_prune_commits", "source.commits_per_branch"),
     "source_branchcommit": ("source_prune_commits", "source.commits_per_branch"),
@@ -252,7 +252,6 @@ FIXED_AGES = {  # table -> (old, fresh): how long ago the row was written, or ex
         timedelta(seconds=protocol.NONCE_RETENTION_SECONDS + 60),
         timedelta(seconds=1),
     ),
-    "source_branch": (timedelta(hours=1), -timedelta(hours=1)),  # gone, and still at the host
 }
 OLD_OPERATION = {"operations": 456, "rescans": 31}  # days; the retentions are 455 and 30
 KINDS = {"operations": ("prune_operations", "op-{}"), "rescans": ("prune_rescans", "rescan:{}")}

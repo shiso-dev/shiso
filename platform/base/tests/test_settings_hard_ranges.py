@@ -42,7 +42,7 @@ DAYS = [
     "fleet.operation_retention_days", "fleet.task_output_retention_days",
     "discovery.rescan_retention_days", "monitoring.raw_retention_days",
     "monitoring.average_retention_days", "monitoring.incident_retention_days",
-    "mail.notification_retention_days",
+    "mail.notification_retention_days", "source.gone_branch_days",
     "monitoring.delivery_retention_days", "backup.enterprise_notice_days",
     "base.unchangeable_unseen_days",
 ]  # fmt: skip
@@ -61,10 +61,12 @@ SECONDS = [
 ]  # fmt: skip
 COUNTS = [
     "base.password_min_length", "base.login_failed_attempts", "base.search_rate_per_minute",
+    "source.fetches_per_client",
     "base.list_page_size", "base.export_row_limit", "fleet.max_targets_per_operation",
     "monitoring.database_size_limit_mb", "monitoring.delivery_max_attempts",
+    "source.new_repositories_per_day",
     "mail.attachment_max_mb", "source.largest_repository_gb", "source.largest_manifest_mb",
-    "source.commits_per_branch",
+    "source.commits_per_branch", "source.most_branches",
 ]  # fmt: skip
 UNIT = {
     **{k: ("days", 1) for k in DAYS},
