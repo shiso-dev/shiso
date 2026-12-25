@@ -13,8 +13,11 @@ from base.accounts.models import Grant, Role, User
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
 from base.tests.m02_world import ensure_roles
 from base.tracking import track
+from base.view_engine.registry import declarations
 from mail import access, followers
+from mail.inbox_api import words_of
 from mail.models import Follower, Message, Notification, Subtype
+from monitoring.tests.alerts_helpers import make_incident
 from tests import chatter_world as cw
 
 pytestmark = pytest.mark.django_db
@@ -164,6 +167,23 @@ def test_the_search_finds_the_record_its_project_the_author_and_the_text(world):
 
 
 # --- what a row says -----------------------------------------------------------------------
+
+
+def test_a_message_about_an_incident_is_shown_and_found_by_its_name(world):
+    """Its list also searches the kind, which is computed and no field of the record."""
+    found = make_incident(environment=world.a.env, subject="A1-prod")
+    mention(world.admin, found, world.ann)
+    assert texts(world.ann) == texts(world.ann, search="A1-prod") == ["look"]
+    assert mark(world.ann, ids=[Notification.objects.get(person=world.ann).pk]).json() == {
+        "read": 1
+    }
+
+
+def test_every_record_with_a_chatter_gives_the_search_its_words():
+    apis = [api for label in declarations() if (api := access.chatter_api(label))]
+    assert "monitoring.Incident" in {api.model for api in apis}
+    for api in apis:
+        words_of(api)  # raises for a name that is no field
 
 
 def test_a_row_says_who_which_record_one_line_and_when(world):

@@ -50,17 +50,16 @@ def together(*paths: str) -> Concat:
 
 def words_of(api: Any) -> Subquery | None:
     """What the search looks in for the record of a row: its own texts that its list searches (not
-    those of a linked record), and the project shown beside an environment.
+    those of a linked record, nor a name its list computes), and the project shown beside an
+    environment.
     shortcut: an operation's heading is not in the database, so it is not found; store it there
     if people miss it."""
     model = apps.get_model(api.model)
     form = declarations()[api.model].form
     shown = api.list_serializer().fields.get(form.title_context)
-    paths = [
-        path
-        for path in api.search_fields
-        if "__" not in path and isinstance(model._meta.get_field(path), (CharField, TextField))
-    ] + ([shown.source.replace(".", "__")] if shown else [])
+    own = {f.name for f in model._meta.concrete_fields if isinstance(f, (CharField, TextField))}
+    paths = [path for path in api.search_fields if path in own]
+    paths += [shown.source.replace(".", "__")] if shown else []
     if not paths:
         return None
     key = Cast(OuterRef("message__record_id"), model._meta.pk)
