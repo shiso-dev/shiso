@@ -82,7 +82,10 @@ CANCEL_PRINCIPAL = NotAllowed(
 CANCEL_RIGHT = NotAllowed("Your role does not allow stopping this operation.")
 CANCEL_STATE = "This operation can only be cancelled before its work starts."
 REVISE_STATE = "The plan of this operation can no longer be changed."
-PLAN_UNCHANGED = "Change the plan before sending it again."
+PLAN_UNCHANGED = (
+    "The plan is the same as the one that was rejected, so it was not sent. "
+    "Close this window, choose “Cancel operation” on the page, and ask again when it may run."
+)
 FAIL_STATE = "Only an operation that needs attention can be closed as failed."
 RETRY_STATE = "Only an operation that needs attention can be retried."
 RETRY_UNKNOWN = (

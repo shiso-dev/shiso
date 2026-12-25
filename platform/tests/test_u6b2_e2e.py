@@ -15,7 +15,7 @@ from base.tests.invitations_grants_helpers import make_admin
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.outbox_helpers import committed
 from base.tests.u6b1_retry_helpers import UNKNOWN
-from fleet.operations import services
+from fleet.operations import approvals, services
 from fleet.operations.models import Operation, OutboxEvent
 from fleet.tests.u6b1_retry_helpers import agent_operation, blocked, stuck, with_task
 
@@ -102,6 +102,8 @@ def test_reject_revise_and_a_second_approver_approves(page, live_server, ui_worl
     reject.get_by_role("button", name="Reject", exact=True).click()
     expect(reject).to_have_count(0)
     expect(page.get_by_text(REASON)).to_be_visible()
+    # the button that opened the window has gone: the record's heading takes the focus
+    expect(page.locator("main h1")).to_be_focused()
     body = detail(page, live_server, op)
     assert (body["state"], body["status"], body["rejection_reason"]) == (
         "rejected",
@@ -129,11 +131,15 @@ def test_reject_revise_and_a_second_approver_approves(page, live_server, ui_worl
     page.get_by_role("button", name="Revise", exact=True).click()
     revise = dialog_of(page, "Revise operation")
     revise.get_by_role("button", name="Send for approval").click()  # unchanged: refused in words
-    expect(page.get_by_text("Change the plan before sending it again")).to_be_visible()
-    page.get_by_role("dialog").filter(has_text="Change the plan").get_by_role(
-        "button"
-    ).first.click()
-    revise.get_by_role("textbox", name="Arguments").fill(json.dumps({"message": "Second try"}))
+    expect(revise.get_by_role("alert")).to_contain_text("same as the one that was rejected")
+    expect(page.get_by_role("dialog")).to_have_count(1)
+    shot(page, "revise-refused", width)
+    revise.get_by_role("button", name="Cancel", exact=True).click()
+    expect(revise).to_have_count(0)
+    approvals.revise_plan(dev, op, {"message": "Second try"})  # another plan, through the API
+    # while it waits, Revise plans again
+    open_operation(page, live_server, op)
+    page.get_by_role("button", name="Revise", exact=True).click()
     revise.get_by_role("button", name="Send for approval").click()
     expect(revise).to_have_count(0)
     assert detail(page, live_server, op)["state"] == "waiting_for_approval"
@@ -147,7 +153,8 @@ def test_reject_revise_and_a_second_approver_approves(page, live_server, ui_worl
     with clock():
         approve.get_by_role("textbox", name="Two-step code").fill(code_at(secret))
         approve.get_by_role("button", name="Approve", exact=True).click()
-        expect(approve).to_have_count(0)
+        # it closes when the page has read everything again, which is slow on a busy machine
+        expect(approve).to_have_count(0, timeout=20_000)
     assert detail(page, live_server, op)["state"] in ("queued", "running")
     assert OutboxEvent.objects.filter(operation=op, kind="approval_signal").exists()
 

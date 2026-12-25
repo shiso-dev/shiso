@@ -147,8 +147,12 @@ def test_an_unchanged_plan_from_rejected_is_refused_with_a_reason(world):
     reject(admin, op)
     response = act(dev, op, "revise", arguments={"message": "same"})
     assert response.status_code == 409
-    assert "Change the plan before sending it again" in response.json()["detail"]
+    assert "same as the one that was rejected" in response.json()["detail"]
+    assert "“Cancel operation”" in response.json()["detail"]
+    # without arguments: the stored ones
+    assert act(dev, op, "revise").json()["detail"] == response.json()["detail"]
     assert state(op) == "rejected" and op.plan_revisions.count() == 1
+    assert act(dev, op, "cancel", reason="x").status_code == 200  # what it says he can do
 
 
 def test_only_the_requester_in_scope_may_revise(world):
@@ -159,6 +163,7 @@ def test_only_the_requester_in_scope_may_revise(world):
     reject(admin, op)
     for who in (other, admin):
         assert act(who, op, "revise", arguments={"message": "mine now"}).status_code == 403
+        assert act(who, op, "revise").status_code == 403
     gone = make_user("gone")
     grant(gone, "developer", client=world.b)
     assert act(gone, op, "revise", arguments={"message": "x"}).status_code == 404

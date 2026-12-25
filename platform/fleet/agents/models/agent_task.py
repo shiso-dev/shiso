@@ -14,6 +14,20 @@ class AgentTask(models.Model):
     interrupted mutation, makes it `needs_attention`, never a plain success (section 11).
     """
 
+    # of the states, and of `not_run`: a step that was never handed to the agent
+    status_look = {
+        "state": {
+            "pending": ("neutral", "clock", "Waiting"),
+            "accepted": ("info", "clock", "Accepted"),
+            "started": ("info", "running", "Running"),
+            "succeeded": ("success", "check", "Succeeded"),
+            "failed": ("danger", "cross", "Failed"),
+            "rejected": ("danger", "cross", "Refused"),
+            "not_run": ("neutral", "cross", "Not run"),
+            "needs_attention": ("warning", "warning", "Needs attention"),
+        }
+    }
+
     class State(models.TextChoices):
         PENDING = "pending"
         ACCEPTED = "accepted"
@@ -41,7 +55,7 @@ class AgentTask(models.Model):
     needs_attention = models.BooleanField(default=False)
     attention_reason = models.CharField(
         max_length=32, blank=True
-    )  # stale_fence | interrupted | no_result | still_stopping | agent_protocol_unsupported
+    )  # a key of `fleet.operations.actions.ATTENTION_WORDS`
 
     class Meta:
         constraints = [

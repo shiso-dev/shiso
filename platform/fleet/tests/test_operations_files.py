@@ -77,7 +77,15 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     # (decision 0169, point 7: `states` is gone).
     for key, answer in (("revise", "can_revise"), ("cancel", "can_cancel")):
         form[key]["visible"] = ["!", [answer, "=", False]]
-    form["approve"]["visible"] = ["!", ["state", "not in", ["waiting_for_approval", "queued"]]]
+    # nor while a queued one has a valid approval
+    form["approve"]["visible"] = [
+        "!",
+        "|",
+        ["state", "not in", ["waiting_for_approval", "queued"]],
+        "&",
+        ["state", "=", "queued"],
+        ["passed_approval", "=", True],
+    ]
     form["reject"]["visible"] = ["!", ["state", "!=", "waiting_for_approval"]]
     for key in ("fail", "retry"):
         form[key]["visible"] = ["!", ["state", "!=", "needs_attention"]]

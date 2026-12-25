@@ -36,11 +36,18 @@ export function ProgressTracker({
 }) {
   const status = text(value);
   // A value that is neither an operation's word nor a declared stage marks no step.
-  // A cancelled operation stops where it got to.
+  // A cancelled operation stops where it got to. A queued one waits to run, or for the approval
+  // it needs; a list's row does not say which.
+  const passed = record?.passed_approval;
+  const queued = status === "Queued" && passed === true;
   const own =
-    status === "Cancelled" && !record?.passed_approval
+    status === "Cancelled" && !passed
       ? 1
-      : OPERATION_STEP[status];
+      : status === "Queued" && passed !== undefined
+        ? passed
+          ? 2
+          : 1
+        : OPERATION_STEP[status];
   const declared = own === undefined ? (stages?.indexOf(status) ?? -1) : -1;
   const current = step ?? own ?? declared;
   const finished =
@@ -69,9 +76,10 @@ export function ProgressTracker({
         const done = (index < current || finished) && !skipped;
         const active = index === current && !done;
         const state = done ? "done" : active ? "current" : "not started";
+        const waits = active && queued;
         const tone = done
           ? "success"
-          : active
+          : active && !waits
             ? look
               ? look.tone
               : interrupted
@@ -97,25 +105,27 @@ export function ProgressTracker({
                   name={
                     done
                       ? "check"
-                      : look
-                        ? look.icon
-                        : interrupted
-                          ? status === "Needs attention"
-                            ? "warning"
-                            : "cross"
-                          : step !== undefined
-                            ? "next"
-                            : index === 1
-                              ? "approval"
-                              : index === 2
-                                ? "next"
-                                : "clock"
+                      : waits
+                        ? "clock"
+                        : look
+                          ? look.icon
+                          : interrupted
+                            ? status === "Needs attention"
+                              ? "warning"
+                              : "cross"
+                            : step !== undefined
+                              ? "next"
+                              : index === 1
+                                ? "approval"
+                                : index === 2
+                                  ? "next"
+                                  : "clock"
                   }
                 />
               )}
             </span>
             <span className={styles.trackerLabel}>
-              {active && (interrupted || status === "Cancelling")
+              {waits || (active && (interrupted || status === "Cancelling"))
                 ? status
                 : (looks?.[label]?.label ?? label)}
             </span>

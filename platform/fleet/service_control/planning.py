@@ -202,12 +202,15 @@ def _under_project(environment: Environment) -> str:
     return environment.name if environment.name.startswith(start) else f"{start}{environment.name}"
 
 
-def affected_each(ids: set[int], viewer: User) -> tuple[list[str], str]:
-    """These environments: the ones the person may see by name, the others as a count, so no name
-    of another client reaches them (0095)."""
+def affected_each(ids: set[int], viewer: User) -> tuple[list[tuple[str, bool]], str]:
+    """These environments: the ones the person may see by name, each with whether it is
+    production, the others as a count, so nothing of another client reaches them (0095)."""
     visible = visible_environments(AuthorityContext.for_user(viewer)).filter(pk__in=ids)
     envs = visible.select_related("client", "project").order_by("pk")
-    names = [f"{_under_project(e)} ({e.client.name})" for e in envs]
+    names = [
+        (f"{_under_project(e)} ({e.client.name})", e.kind == Environment.Kind.PRODUCTION)
+        for e in envs
+    ]
     hidden = len(ids) - len(names)
     noun = "environment" if hidden == 1 else "environments"
     return names, f"{hidden} other {noun} that you cannot see" if hidden else ""
@@ -216,7 +219,8 @@ def affected_each(ids: set[int], viewer: User) -> tuple[list[str], str]:
 def affected(ids: set[int], viewer: User) -> str:
     """The same in one sentence part."""
     names, others = affected_each(ids, viewer)
-    return " and ".join(part for part in (", ".join(names), others) if part)
+    named = ", ".join(name for name, _ in names)
+    return " and ".join(part for part in (named, others) if part)
 
 
 def rows(verb: str, effects: list[dict[str, Any]]) -> list[dict[str, Any]]:

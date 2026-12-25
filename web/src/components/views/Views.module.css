@@ -1421,6 +1421,19 @@ p.menuItem {
   margin: 0;
   padding: calc((var(--control-height) - 1lh) / 2) 0;
 }
+/* one of them has a sign: the signs in their own column, the names on one edge beside it */
+.affects[data-signed] li {
+  display: grid;
+  grid-template-columns: calc(var(--space-4) + var(--space-1)) minmax(0, 1fr);
+  align-items: start;
+}
+.affects[data-signed] li > :last-child {
+  grid-column: 2;
+}
+.affects[data-signed] li > :first-child:not(:last-child) {
+  block-size: 1lh;
+  align-items: center;
+}
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1572,6 +1585,9 @@ p.menuItem {
 }
 [data-tone="info"] > .trackerDot {
   background: var(--status-info-bg);
+}
+[data-state="current"][data-tone="neutral"] > .trackerDot {
+  color: var(--text-muted);
 }
 .trackerLabel {
   color: var(--text);
@@ -1725,6 +1741,11 @@ p.menuItem {
   transition:
     background var(--motion-ui) var(--ease-out),
     border-color var(--motion-ui) var(--ease-out);
+}
+/* as wide as a two-step or recovery code needs */
+.fieldInput input.codeInput {
+  justify-self: start;
+  inline-size: 14ch;
 }
 .fieldInput input:not([type="checkbox"]):hover,
 .fieldInput textarea:hover,
@@ -2451,6 +2472,7 @@ p.menuItem {
   border-block-end-color: var(--status-warning-line);
 }
 :is(.sheet, .dialogBody) .fieldInput input:not([type="checkbox"]):focus,
+:is(.sheet, .dialogBody) .fieldInput textarea:focus,
 :is(.sheet, .dialogBody)
   .fieldInput
   .selectButton:is([data-focus-visible], [aria-expanded="true"]) {

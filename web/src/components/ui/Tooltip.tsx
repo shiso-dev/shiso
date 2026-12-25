@@ -41,7 +41,7 @@ export function Tooltip({
 }
 
 /** The "?" after a label that has help (Odoo's form label help), a Lucide icon with the help
- * in a tooltip. On touch a tap opens it, and a tap anywhere else closes it. */
+ * in a tooltip. A click or a tap opens it; a second tap, or a tap anywhere else, closes it. */
 export function HelpTip({ text, label }: { text: string; label: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -60,6 +60,8 @@ export function HelpTip({ text, label }: { text: string; label: string }) {
         className={styles.helpTip}
         aria-label={`Help: ${label}`}
         onPress={(event) => {
+          // the trigger closes its tooltip when a press starts, so a click opens it here
+          if (event.pointerType === "mouse") setOpen(true);
           if (event.pointerType === "touch") setOpen((current) => !current);
         }}
       >

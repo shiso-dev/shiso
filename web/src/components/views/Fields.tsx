@@ -182,7 +182,18 @@ function Reference({ value, node, record }: FieldProps) {
 function Person({ value }: FieldProps) {
   return <span>{text(object(value).display_name)}</span>;
 }
-function Timeline({ value, node, detail }: FieldProps) {
+/** What became of an approval that does not count. A finished operation's approvals stop counting
+ * by time alone, so without a stored reason only one that still waits says it. */
+function lapsed(row: Record<string, unknown>, state: unknown) {
+  if (row.valid !== false) return "";
+  if (row.invalidation_reason === "expired") return "ran out";
+  if (row.invalidated_at) return "no longer counts";
+  if (state !== "queued" && state !== "waiting_for_approval") return "";
+  return Date.parse(text(row.expires_at)) <= Date.now()
+    ? "ran out"
+    : "no longer counts";
+}
+function Timeline({ value, node, detail, record }: FieldProps) {
   if (!Array.isArray(value) || value.length === 0)
     return <p className={styles.muted}>No {node.label.toLowerCase()} yet.</p>;
   return (
@@ -197,14 +208,24 @@ function Timeline({ value, node, detail }: FieldProps) {
               <strong>
                 {row.plan_revision != null
                   ? `Revision ${text(row.plan_revision)} approved`
-                  : text(row.type) || "Event"}
+                  : text(row.title) || text(row.type) || "Event"}
               </strong>
               {row.approver_display_name != null && (
                 <> by {text(row.approver_display_name)}</>
               )}
-              {row.state != null && <p>{text(row.state)}</p>}
-              {row.attention_reason != null && (
-                <p>{text(row.attention_reason)}</p>
+              {lapsed(row, record.state) && (
+                <p>It {lapsed(row, record.state)}.</p>
+              )}
+              {row.state != null && (
+                <p>
+                  <Status
+                    value={row.state}
+                    look={row.status_look as Look | undefined}
+                  />
+                </p>
+              )}
+              {["service", "message", "note"].map(
+                (key) => Boolean(row[key]) && <p key={key}>{text(row[key])}</p>,
               )}
             </div>
           </li>
@@ -272,7 +293,7 @@ function Rows({ value, hide }: { value: unknown; hide: string[] }) {
       <dl className={styles.detailRows}>
         {rows.map(([key, item]) => (
           <div key={key}>
-            <dt>{readable(key)}</dt>
+            <dt>{LABELS[key] ?? readable(key)}</dt>
             <dd>{named(key, item) ?? <Rows value={item} hide={hide} />}</dd>
           </div>
         ))}
@@ -287,6 +308,10 @@ function Rows({ value, hide }: { value: unknown; hide: string[] }) {
     String(value)
   );
 }
+/** A key that the tab Plan says in words of its own. */
+const LABELS: Record<string, string> = {
+  unassigned: "Not linked to an environment",
+};
 /** Words where the value alone would mislead: `shared` is a number of environments or their ids,
  * and an empty digest is one the server holds back. */
 function named(key: string, value: unknown) {
@@ -373,12 +398,15 @@ fields.add("line_table", ({ value, node }) => {
           {Array.isArray(value) &&
             value.map((row, index) => (
               <tr key={index}>
-                {columns?.map((column) => (
+                {columns?.map((column, at) => (
                   <td
                     key={column.name}
                     data-empty={empty(object(row)[column.name]) || undefined}
                   >
                     <span className="phone-label">{column.label}</span>
+                    {at === 0 && object(row).production === true && (
+                      <ProductionSign />
+                    )}
                     <Cell value={object(row)[column.name]} />
                   </td>
                 ))}

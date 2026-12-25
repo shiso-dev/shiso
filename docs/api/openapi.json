@@ -18879,7 +18879,7 @@
                     },
                     "passed_approval": {
                         "type": "boolean",
-                        "description": "Whether a cancelled operation had its approval by then, or ran without needing one: a\ncancel takes an approval back with this reason, and leaves that of a job that runs.",
+                        "description": "Whether the approval step is behind it. A queued operation: it needs none, or a valid\napproval stands. A cancelled one had its approval by then, or ran without needing one: a\ncancel takes an approval back with this reason, and leaves that of a job that runs.",
                         "readOnly": true
                     },
                     "plan_rows": {
@@ -18900,9 +18900,16 @@
                         },
                         "readOnly": true
                     },
+                    "also_affects_production": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
                     "approval_note": {
                         "type": "string",
-                        "description": "Who can approve, while nobody has.",
+                        "description": "Who can approve, while nobody has, or that it needs no approval.",
                         "readOnly": true
                     },
                     "has_steps": {
@@ -19078,8 +19085,14 @@
                     "type": {
                         "type": "string"
                     },
+                    "title": {
+                        "type": "string"
+                    },
                     "state": {
                         "type": "string"
+                    },
+                    "status_look": {
+                        "$ref": "#/components/schemas/OperationStepLook"
                     },
                     "service": {
                         "type": "string"
@@ -19103,6 +19116,9 @@
                     "message": {
                         "type": "string"
                     },
+                    "note": {
+                        "type": "string"
+                    },
                     "progress": {
                         "type": "object",
                         "additionalProperties": {}
@@ -19113,7 +19129,28 @@
                     "id",
                     "issued_at",
                     "state",
+                    "status_look",
+                    "title",
                     "type"
+                ]
+            },
+            "OperationStepLook": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "tone": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "icon",
+                    "label",
+                    "tone"
                 ]
             },
             "OperationTargetRead": {
@@ -21253,7 +21290,7 @@
             },
             "PlanRow": {
                 "type": "object",
-                "description": "One line of the tab Plan. A cell is a text, or a list of {\"text\", \"change\"}.",
+                "description": "One line of the tab Plan. A cell is a text, or a list of {\"text\", \"change\"}. A line that\nnames a production environment also says `production`, which is no column.",
                 "properties": {
                     "what": {},
                     "file": {},

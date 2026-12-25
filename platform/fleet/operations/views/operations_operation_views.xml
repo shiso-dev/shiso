@@ -32,7 +32,8 @@
       <form name="operations.form" string="Operation" title="title">
         <header>
           <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
-                  invisible="[('state', 'not in', ['waiting_for_approval', 'queued'])]"/>
+                  invisible="['|', ('state', 'not in', ['waiting_for_approval', 'queued']),
+                             '&amp;', ('state', '=', 'queued'), ('passed_approval', '=', True)]"/>
           <button name="reject" dialog="operation" string="Reject"
                   invisible="[('state', '!=', 'waiting_for_approval')]"/>
           <button name="revise" dialog="operation" string="Revise" invisible="[('can_revise', '=', False)]"/>

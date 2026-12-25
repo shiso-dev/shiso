@@ -273,6 +273,44 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
     )
 
 
+# The words for the tasks an operation runs. A task that is an action itself has its title.
+STEP_TITLES = {
+    "core.backup.start": "Start backup",
+    "core.backup.status": "Check backup",
+    "core.backup.cancel": "Cancel backup",
+    "core.deploy.check": "Check the server",
+    "discover.systemd": "Scan systemd services",
+    "discover.compose": "Scan Docker Compose",
+    "discover.odoo_files": "Scan Odoo files",
+    "discover.edge": "Scan the web server",
+    "host.facts": "Read server facts",
+    "noop.marker": "Write a marker file",
+}
+
+
+# For a person, what SHISO knows about a step that needs attention (`AgentTask.attention_reason`).
+ATTENTION_WORDS = {
+    "no_result": "SHISO gave the step to the server and heard no outcome in time. "
+    "It does not know whether the step ran.",
+    "interrupted": "The step was interrupted on the server. "
+    "SHISO does not know whether it finished.",
+    "stale_fence": "This step's lease was no longer the current one, "
+    "so SHISO does not count the server's answer.",
+    "still_stopping": "The step ended without success while the service was still stopping. "
+    "It may stop a little later.",
+    "job_may_run": "The server did not confirm that the job started, but it may be running.",
+    "start_not_readable": "SHISO could not read the server's answer about starting the job, "
+    "so it cannot follow it. The job may be running.",
+    "agent_protocol_unsupported": "The server's agent runs a version that SHISO does not "
+    "accept for changes, so its answer does not count. The change may have been made.",
+}
+
+
+def step_title(task_type: str) -> str:
+    action = ACTIONS.get(task_type)
+    return action.title if action else STEP_TITLES.get(task_type, task_type)
+
+
 def action_choices() -> list[tuple[str, str]]:
     """The `action_type` choices, read from the registry when asked (Odoo's dynamic selection)."""
     return [(key, action.title) for key, action in ACTIONS.items()]

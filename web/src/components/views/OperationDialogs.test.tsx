@@ -172,24 +172,16 @@ it.each([
     );
   },
 );
-it("revise starts from the current arguments and sends the changed ones", async () => {
+it("revise says what it does, shows no field, and lets the server plan with what was asked for", async () => {
   const { user, send } = mount(dialog("revise"));
-  const box = (await screen.findByRole("textbox", {
-    name: /Arguments/,
-  })) as HTMLTextAreaElement;
-  expect(JSON.parse(box.value)).toEqual({ name: "marker-a" });
-  await user.clear(box);
-  await user.click(screen.getByRole("button", { name: "Send for approval" }));
-  expect(send).not.toHaveBeenCalled();
-  await user.type(box, '{{"name": "marker-b"}');
+  await screen.findByText(/makes the plan again from what it knows now/);
+  expect(screen.queryByRole("textbox")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Send for approval" }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(
       "/api/v1/models/operations.operation/op-1/actions/revise",
       "POST",
-      {
-        arguments: { name: "marker-b" },
-      },
+      {},
     ),
   );
 });

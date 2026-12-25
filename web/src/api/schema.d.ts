@@ -3880,14 +3880,16 @@ export interface components {
             readonly rejection_reason: string;
             readonly has_blocked_resources: boolean;
             /**
-             * @description Whether a cancelled operation had its approval by then, or ran without needing one: a
+             * @description Whether the approval step is behind it. A queued operation: it needs none, or a valid
+             *     approval stands. A cancelled one had its approval by then, or ran without needing one: a
              *     cancel takes an approval back with this reason, and leaves that of a job that runs.
              */
             readonly passed_approval: boolean;
             readonly plan_rows?: components["schemas"]["PlanRow"][];
             readonly needs_code: boolean;
             readonly also_affects?: string[];
-            /** @description Who can approve, while nobody has. */
+            readonly also_affects_production?: string[];
+            /** @description Who can approve, while nobody has, or that it needs no approval. */
             readonly approval_note: string;
             readonly has_steps: boolean;
             readonly status: components["schemas"]["OperationStatusEnum"];
@@ -3946,7 +3948,9 @@ export interface components {
             /** Format: uuid */
             id: string | null;
             type: string;
+            title: string;
             state: string;
+            status_look: components["schemas"]["OperationStepLook"];
             service?: string;
             /** Format: date-time */
             issued_at: string | null;
@@ -3955,9 +3959,15 @@ export interface components {
             needs_attention?: boolean;
             attention_reason?: string;
             message?: string;
+            note?: string;
             progress?: {
                 [key: string]: unknown;
             };
+        };
+        OperationStepLook: {
+            label: string;
+            tone: string;
+            icon: string;
         };
         OperationTargetRead: {
             type: string;
@@ -4751,7 +4761,10 @@ export interface components {
             first_name?: string;
             last_name?: string;
         };
-        /** @description One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. */
+        /**
+         * @description One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. A line that
+         *     names a production environment also says `production`, which is no column.
+         */
         PlanRow: {
             what: unknown;
             file: unknown;

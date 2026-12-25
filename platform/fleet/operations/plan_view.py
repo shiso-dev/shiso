@@ -97,13 +97,22 @@ def _parts(entries: list[str], other: list[str], change: str) -> list[dict[str, 
 
 
 def _reached(effects: list[dict[str, Any]], viewer: User) -> list[dict[str, Any]]:
-    said = also_affects(effects, viewer)
-    return [{"what": ALSO.format(text), "file": "", "before": "", "after": ""} for text in said]
+    return [
+        {
+            "what": ALSO.format(text),
+            "file": "",
+            "before": "",
+            "after": "",
+            **({"production": True} if production else {}),
+        }
+        for text, production in also_affects(effects, viewer)
+    ]
 
 
-def also_affects(effects: list[dict[str, Any]], viewer: User) -> list[str]:
-    """Whom a plan reaches beyond its targets, one entry each, in the words of this reader: the tab
-    Plan and the window Approve both say these."""
+def also_affects(effects: list[dict[str, Any]], viewer: User) -> list[tuple[str, bool]]:
+    """Whom a plan reaches beyond its targets, one entry each, in the words of this reader, with
+    whether it is production: the tab Plan and the window Approve both say these."""
     shared, unassigned = reach(effects)
     names, others = planning.affected_each(set(shared), viewer)
-    return [*names, *([others] if others else []), *([UNPLACED] if unassigned else [])]
+    rest = [others] if others else []
+    return [*names, *((text, False) for text in [*rest, *([UNPLACED] if unassigned else [])])]

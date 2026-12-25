@@ -25,6 +25,7 @@ def optional_scope_fields(result: dict[str, Any], **kwargs: Any) -> dict[str, An
             "latest_plan",
             "plan_rows",
             "also_affects",
+            "also_affects_production",
         },
         "Approval": {"approver_display_name"},
     }

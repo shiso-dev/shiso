@@ -35,7 +35,13 @@ from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
 from fleet.operations import approvals, decisions, plan_view, services
-from fleet.operations.actions import ACTIONS, reach
+from fleet.operations.actions import (
+    ACTIONS,
+    ATTENTION_WORDS,
+    needs_approval,
+    reach,
+    step_title,
+)
 from fleet.operations.models import Approval, Operation
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
@@ -232,7 +238,8 @@ class ApprovalSerializer(serializers.ModelSerializer[Approval]):
 
 
 class PlanRowSerializer(serializers.Serializer[Any]):
-    """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}."""
+    """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. A line that
+    names a production environment also says `production`, which is no column."""
 
     what = serializers.JSONField(label="What")
     file = serializers.JSONField(label="File")
@@ -261,6 +268,7 @@ class OperationDetailSerializer(OperationSerializer):
     plan_rows = PlanRows(child=PlanRowSerializer(), read_only=True)
     needs_code = serializers.SerializerMethodField()
     also_affects = serializers.SerializerMethodField()
+    also_affects_production = serializers.SerializerMethodField()
     approval_note = serializers.SerializerMethodField()
     has_steps = serializers.SerializerMethodField()
 
@@ -280,19 +288,34 @@ class OperationDetailSerializer(OperationSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_also_affects(self, obj: Operation) -> list[str]:
+        return [text for text, _ in self._also(obj)]
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_also_affects_production(self, obj: Operation) -> list[str]:
+        """Those of `also_affects` that are production, for their sign."""
+        return [text for text, production in self._also(obj) if production]
+
+    def _also(self, obj: Operation) -> list[tuple[str, bool]]:
         if not self.reads_plan(obj):
             return []
         viewer = self.context["request"].user
         return plan_view.also_affects(services.latest_effects(obj), viewer)
 
     def get_approval_note(self, obj: Operation) -> str:
-        """Who can approve, while nobody has."""
-        if obj.state != Operation.State.WAITING_FOR_APPROVAL or obj.approvals.all():
+        """Who can approve, while nobody has, or that it needs no approval."""
+        if obj.approvals.all():
             return ""
+        if obj.state != Operation.State.WAITING_FOR_APPROVAL:
+            return "This operation needs no approval." if self._needs_none(obj) else ""
         unassigned = reach(services.latest_effects(obj))[1]
         if unassigned or any(t["type"] == "host" for t in obj.targets):
             return "Waits for an administrator."
         return "Waits for somebody who may approve for all environments it affects."
+
+    def _needs_none(self, obj: Operation) -> bool:
+        return obj.action_type in ACTIONS and not needs_approval(
+            obj.action_type, obj.targets, services.latest_effects(obj)
+        )
 
     def get_has_steps(self, obj: Operation) -> bool:
         return bool(self.get_steps(obj))
@@ -301,8 +324,11 @@ class OperationDetailSerializer(OperationSerializer):
         return bool(self.get_blocked_resources(obj))
 
     def get_passed_approval(self, obj: Operation) -> bool:
-        """Whether a cancelled operation had its approval by then, or ran without needing one: a
+        """Whether the approval step is behind it. A queued operation: it needs none, or a valid
+        approval stands. A cancelled one had its approval by then, or ran without needing one: a
         cancel takes an approval back with this reason, and leaves that of a job that runs."""
+        if STATUS_WORDS[obj.state] == "Queued":
+            return self._needs_none(obj) or approvals.current_valid_approval(obj) is not None
         approved = obj.approvals.filter(Q(invalidated_at=None) | Q(invalidation_reason="canceled"))
         return approved.exists() or AgentTask.objects.filter(operation=obj).exists()
 
@@ -367,6 +393,7 @@ class OperationDetailSerializer(OperationSerializer):
             data.pop("plan_identifiers", None)
             data.pop("plan_rows", None)
             data.pop("also_affects", None)
+            data.pop("also_affects_production", None)
         if level == "own":
             data.pop("steps", None)
         return data
@@ -421,13 +448,19 @@ class OperationDetailSerializer(OperationSerializer):
             fields={
                 "id": serializers.UUIDField(allow_null=True),
                 "type": serializers.CharField(),
+                "title": serializers.CharField(),
                 "state": serializers.CharField(),
+                "status_look": inline_serializer(
+                    "OperationStepLook",
+                    fields={k: serializers.CharField() for k in ("label", "tone", "icon")},
+                ),
                 "service": serializers.CharField(required=False),
                 "issued_at": serializers.DateTimeField(allow_null=True),
                 "finished_at": serializers.DateTimeField(allow_null=True),
                 "needs_attention": serializers.BooleanField(required=False),
                 "attention_reason": serializers.CharField(required=False, allow_blank=True),
                 "message": serializers.CharField(required=False),
+                "note": serializers.CharField(required=False),
                 "progress": serializers.DictField(required=False),
             },
             many=True,
@@ -446,6 +479,7 @@ class OperationDetailSerializer(OperationSerializer):
             .annotate(
                 finished_at=Subquery(last.values("received_at")[:1]),
                 message=Subquery(last.filter(state="failed").values("output__message")[:1]),
+                code=Subquery(last.values("error_code")[:1]),
             )
             # whole seconds: quick steps share one, and then their number decides (2 before 10)
             .order_by("issued_at", Length("step_id"), "step_id")
@@ -455,11 +489,16 @@ class OperationDetailSerializer(OperationSerializer):
         return [
             {
                 "id": str(task.pk),
-                "type": task.type,
-                # withdrawn: the operation failed before the agent asked for it
-                "state": "not_run"
-                if task.state == withdrawn and task.last_offered_at is None
-                else task.state,
+                **_step_words(
+                    task.type,
+                    # withdrawn: the operation failed before the agent asked for it
+                    "not_run"
+                    if task.state == withdrawn and task.last_offered_at is None
+                    else task.state,
+                    # which step needs attention is for full readers only (0100)
+                    task.status if level == "full" else "",
+                ),
+                **_step_note(task, level),
                 "issued_at": task.issued_at,
                 "finished_at": task.finished_at,
                 **({"progress": progress[task.step_id]} if task.step_id in progress else {}),
@@ -491,8 +530,7 @@ class OperationDetailSerializer(OperationSerializer):
         return [
             {
                 "id": None,
-                "type": effect["task_type"],
-                "state": "not_run",
+                **_step_words(effect["task_type"], "not_run"),
                 "issued_at": None,
                 "finished_at": None,
                 **(_service_of(effect["task_type"], effect["args"]) if level == "full" else {}),
@@ -506,8 +544,35 @@ class OperationDetailSerializer(OperationSerializer):
             *OperationSerializer.Meta.fields,
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
-            "plan_rows", "needs_code", "also_affects", "approval_note", "has_steps",
+            "plan_rows", "needs_code", "also_affects", "also_affects_production",
+            "approval_note", "has_steps",
         ]  # fmt: skip
+
+
+def _step_words(task_type: str, state: str, status: str = "") -> dict[str, Any]:
+    """`status` is the platform's verdict, which the badge says when it is more than the state."""
+    badge = "needs_attention" if status == "needs_attention" else state
+    return {
+        "type": task_type,
+        "title": step_title(task_type),
+        "state": state,
+        "status_look": look("agents.AgentTask", "state", badge),
+    }
+
+
+def _step_note(task: Any, level: str) -> dict[str, str]:
+    """The sentence under a step: what needs attention, or, for who is not given the reason of a
+    failed step, that he does not see it. That one says no more than the state does (0100)."""
+    failed = task.state in (AgentTask.State.FAILED, AgentTask.State.REJECTED)
+    if level == "full":
+        words = ATTENTION_WORDS.get(task.attention_reason)
+        if not words and failed and not task.message:
+            code = scrub_error_text(task.code or "")
+            words = f"Reason given by the server: {code}." if code else "The server gave no reason."
+        return {"note": words} if words else {}
+    if failed:
+        return {"note": "You do not see the reason: that needs full access to the logs."}
+    return {}
 
 
 def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:

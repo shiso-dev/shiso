@@ -226,10 +226,11 @@ def check_revise(actor: User, operation: Operation, in_scope: bool) -> str | Non
 
 
 @transaction.atomic
-def revise_plan(actor: User, operation: Operation, arguments: Any) -> PlanRevision:
+def revise_plan(actor: User, operation: Operation, arguments: Any = None) -> PlanRevision:
     """Re-validate and re-plan; store revision n+1, invalidate earlier approvals, and send a
     queued or rejected operation back to waiting_for_approval. An unchanged plan returns the
-    latest revision, except from rejected, where sending it again unchanged is refused.
+    latest revision, except from rejected, where sending it again unchanged is refused. Without
+    `arguments` it plans with the stored ones, which a page may show in part only.
 
     Only the operation's principal may revise, and only while it is still in scope.
     """
@@ -240,10 +241,12 @@ def revise_plan(actor: User, operation: Operation, arguments: Any) -> PlanRevisi
         raise PermissionDenied(reasons.PLAN_PRINCIPAL)
     if reason := check_revise(actor, operation, in_scope):
         raise OperationConflict(reason)
+    latest = services.latest_revision(operation)
+    if arguments is None:
+        arguments = latest.content["arguments"]
     arguments = ACTIONS[operation.action_type].validate(arguments)
     content = services.plan_content(operation.action_type, operation.targets, arguments, actor)
     digest = services.sha256_hex(content)
-    latest = services.latest_revision(operation)
     if digest == latest.digest:
         if operation.state == S.REJECTED:
             raise OperationConflict(reasons.PLAN_UNCHANGED)

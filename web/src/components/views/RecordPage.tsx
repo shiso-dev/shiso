@@ -138,6 +138,21 @@ export function RecordPage({
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
   const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
+  // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (dialog) opened.current = true;
+    if (dialog || !opened.current) return;
+    opened.current = false;
+    // after the window has given the focus back, where it still can
+    const wait = setTimeout(() => {
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (document.activeElement !== document.body || !heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
+    }, 50);
+    return () => clearTimeout(wait);
+  }, [dialog]);
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
   // A deleted record stays drawn while the list loads, so it is not read again (it would be a 404);

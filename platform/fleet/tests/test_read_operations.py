@@ -61,7 +61,7 @@ def test_operation_fields_follow_log_level(world, read_operation, role, level):
     assert ("latest_plan" in data) == (level == "full")
     step = data["steps"][0]
     assert step["id"] == str(task.pk) and step["finished_at"]
-    expected = {"id", "type", "state", "issued_at", "finished_at"}
+    expected = {"id", "type", "title", "state", "status_look", "issued_at", "finished_at"}
     if level == "full":
         expected |= {"needs_attention", "attention_reason"}
     assert set(step) == expected
