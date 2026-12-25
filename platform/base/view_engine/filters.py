@@ -9,7 +9,7 @@ from rest_framework.request import Request
 from rest_framework.settings import api_settings
 
 from base.accounts.lists import ListSearchFilter
-from base.view_engine.conditions import condition_query, filter_options, read_conditions
+from base.view_engine.conditions import condition_query, filter_options, read_conditions, shown_as
 from base.view_engine.domains import to_q
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
@@ -22,7 +22,7 @@ class FieldSearchFilter(ListSearchFilter):
         fields = [
             field
             for field in (super().get_search_fields(view, request) or [])
-            if field in visible and field in declaration.list.search
+            if shown_as(field) in visible and field in declaration.list.search
         ]
         if "search_field" in request.query_params:
             key = request.query_params["search_field"]

@@ -168,7 +168,10 @@ def test_column_preferences_are_ordered_personal_trimmed_and_reset(world, model,
     api = api_as(user)
     endpoint = f"/api/v1/view-preferences/{model}"
     view = api.get(f"/api/v1/views/{model}").json()["list"]
-    defaults = [node["key"] for node in view["children"]]
+    declared_columns = [node["key"] for node in view["children"]]
+    # a column that is off until it is chosen is no default
+    defaults = [node["key"] for node in view["children"] if not node.get("optional")]
+    assert set(defaults) <= set(declared_columns)
     assert api.get(endpoint).json() == {"columns": defaults}
     chosen = [defaults[-1], defaults[0]]
     declared = [defaults[0], defaults[-1]]

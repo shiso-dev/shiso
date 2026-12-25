@@ -159,6 +159,7 @@ STATUS_LOOKS = {
     "agent_gone": ("danger", "cross", "Server offline"),
     "unknown": ("neutral", "unknown", "Not known yet"),
 }
+FAILED = ("service_stopped", "odoo_hung", "business_failed")  # it does not answer
 STATUS_WORDS = {status: word for status, (_, _, word) in STATUS_LOOKS.items()}
 LAYER_LOOKS = {
     "ok": ("success", "check", "OK"),
@@ -395,11 +396,22 @@ def for_hosts(hosts: Sequence[Host]) -> dict[int, dict[str, Any]]:
     return result
 
 
-def for_environments(
-    environments: Sequence[Environment], *, servers: bool = False
-) -> dict[int, dict[str, Any]]:
-    """`servers`: whether the person may open servers, and so reads the name of theirs."""
-    now = timezone.now()
+@dataclass
+class Judged:
+    """What health says of one environment, and what it was read from."""
+
+    status: str
+    states: dict[str, str]
+    connection: dict[str, Any]
+    hosts: set[int]
+    runtime: int | None  # the server of its Odoo service
+    row: Newest | None
+    slots: list[ProbeSlot]
+
+
+def judged(environments: Sequence[Environment], now: datetime) -> dict[int, Judged]:
+    """The status of each environment: the one judgement behind the Health tab, the list's column
+    and the marks."""
     ids = [env.pk for env in environments]
     hosts: dict[int, set[int]] = {pk: set() for pk in ids}
     runtime: dict[int, int] = {}
@@ -413,35 +425,65 @@ def for_environments(
     slots: dict[int, list[ProbeSlot]] = {pk: [] for pk in ids}
     for slot in ProbeSlot.objects.filter(environment_id__in=ids).order_by("slot"):
         slots[slot.environment_id].append(slot)
-    labels = {m.key: m for m in Metric.objects.filter(key="probe.http_ms")}
+    connection_of = _host_parts(hosts, now)
+    layouts = {
+        layout: catalogue.positions(SubjectKind.ENVIRONMENT, layout)
+        for layout in {row.layout for row in rows.values()}
+    }  # read once for each layout, not for each environment
     result = {}
-    shown = {
-        pk: {runtime[pk]} if pk in runtime else set(sorted(hosts[pk])[:1]) for pk in ids
-    }  # the values of one server: the runtime's, else the first
+    for pk in ids:
+        row = rows.get(environment_uuid(pk))
+        states = layer_states(
+            _probe_values(row, slots[pk], layouts[row.layout]) if row else [],
+            row is not None and _fresh(row.received_at, now),
+        )
+        connected = connection_of[pk]["agent"]["connected"]
+        status = status_of(connected, states) if hosts[pk] else "unknown"
+        result[pk] = Judged(
+            status, states, connection_of[pk], hosts[pk], runtime.get(pk), row, slots[pk]
+        )
+    return result
+
+
+def shown_hosts(found: dict[int, Judged]) -> dict[int, set[int]]:
+    """The server whose values an environment reads: the runtime's, else the first."""
+    return {
+        pk: {one.runtime} if one.runtime is not None else set(sorted(one.hosts)[:1])
+        for pk, one in found.items()
+    }
+
+
+def server_values(found: dict[int, Judged], now: datetime) -> dict[int, list[dict[str, Any]]]:
+    return {pk: part["values"] for pk, part in _host_parts(shown_hosts(found), now).items()}
+
+
+def for_environments(
+    environments: Sequence[Environment], *, servers: bool = False
+) -> dict[int, dict[str, Any]]:
+    """`servers`: whether the person may open servers, and so reads the name of theirs."""
+    now = timezone.now()
+    found = judged(environments, now)
+    labels = {m.key: m for m in Metric.objects.filter(key="probe.http_ms")}
+    shown = shown_hosts(found)
     names: dict[int, str] = {}
     if servers:
         wanted = {pk for ids_of in shown.values() for pk in ids_of}
         names = dict(Host.objects.filter(pk__in=wanted).values_list("pk", "name"))
-    connection_of = _host_parts(hosts, now)
     values_of = _host_parts(shown, now)
+    result = {}
     for env in environments:
+        one = found[env.pk]
         part = {
-            **connection_of[env.pk],
+            **one.connection,
             **{key: values_of[env.pk][key] for key in ("values", "tiles", "advice")},
         }
-        if not hosts[env.pk]:
+        if not one.hosts:
             part["advice"] = ""  # nothing says on which server it runs
-        row = rows.get(environment_uuid(env.pk))
-        states = layer_states(
-            _probe_values(row, slots[env.pk]) if row else [],
-            row is not None and _fresh(row.received_at, now),
-        )
-        status = status_of(part["agent"]["connected"], states) if hosts[env.pk] else "unknown"
         result[env.pk] = {
             **part,
-            "status": status,
-            "status_label": STATUS_WORDS[status],
-            "look": _look(STATUS_LOOKS[status]),
+            "status": one.status,
+            "status_label": STATUS_WORDS[one.status],
+            "look": _look(STATUS_LOOKS[one.status]),
             "server": next(
                 ({"name": names[pk], "href": f"/hosts/{pk}"} for pk in shown[env.pk] & set(names)),
                 None,
@@ -450,27 +492,26 @@ def for_environments(
                 {
                     "key": k,
                     "label": label,
-                    "state": states[k],
-                    "look": _look(LAYER_LOOKS[states[k]]),
+                    "state": one.states[k],
+                    "look": _look(LAYER_LOOKS[one.states[k]]),
                 }
                 for k, label in LAYERS
             ],
-            "probe_at": _iso(row.received_at) if row else None,
+            "probe_at": _iso(one.row.received_at) if one.row else None,
             "charts": [
                 _chart(f"environment:{env.pk}", "probe.http_ms", labels, f"{slot.probe_id}.http_ms")
-                for slot in slots[env.pk]
+                for slot in one.slots
                 if part["agent"]["connected"]
             ],
         }
     return result
 
 
-def _probe_values(row: Newest, slots: Sequence[ProbeSlot]) -> list[dict[str, float | None]]:
-    stride = catalogue.width(SubjectKind.ENVIRONMENT, row.layout)
-    names = {
-        key.removeprefix("probe."): position
-        for key, position in catalogue.positions(SubjectKind.ENVIRONMENT, row.layout).items()
-    }
+def _probe_values(
+    row: Newest, slots: Sequence[ProbeSlot], positions: dict[str, int]
+) -> list[dict[str, float | None]]:
+    stride = max(positions.values(), default=-1) + 1
+    names = {key.removeprefix("probe."): position for key, position in positions.items()}
     return [
         {
             name: catalogue.at(row.v, slot.slot * stride + position)

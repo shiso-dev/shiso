@@ -70,27 +70,45 @@ export function recordQuery(
     staleTime: STALE_FRESH_MS,
   });
 }
-/** The rows of a related tab: a table shows one page of them, the short form the latest few. */
-const TABLE_ROWS = 100;
-const LATEST = 5;
-/** What a related tab shows of a record. The tab and the route loader share it, so the loader can
- * hold the screen for the tab that is open first. */
-export function relatedQuery(node: ViewNode, id: unknown, prefetch = false) {
-  const { endpoint } = node.related!;
+export const LATEST_ROWS = 5;
+export const TABLE_ROWS = 100;
+/** The rows of a related tab, from the other model's own list. The tab and the route loader share
+ * it, so a table is there when its page is. */
+export function relatedQuery(node: ViewNode, id: unknown, background = false) {
+  const endpoint = node.related!.endpoint;
   const query = new URLSearchParams({
     [node.target_filter!]: String(id),
     ...(node.ordering ? { ordering: node.ordering } : {}),
-    page_size: String(node.table ? TABLE_ROWS : LATEST),
+    page_size: String(node.table ? TABLE_ROWS : LATEST_ROWS),
   }).toString();
+  const read = (url: string) => readJSON<ListPage>(url, background);
   return queryOptions({
     queryKey: ["related-records", endpoint, query],
-    queryFn: () => readJSON<ListPage>(`${endpoint}?${query}`, prefetch),
+    // to show the worst first, all of them are needed, not the first hundred by name
+    queryFn: () =>
+      node.rank
+        ? readPages(`${endpoint}?${query}`, read)
+        : read(`${endpoint}?${query}`),
     retry: false,
   });
 }
 /** A workspace's own reads besides its record: the children (every scoped cursor page, kept apart
  * from the ordinary list caches) and the children's view metadata. The workspace and the route
  * loader share them (decision 0175), so the screen is held until they are in. */
+/** Every row of a list, page by page, for a view that orders them itself. */
+export async function readPages(
+  first: string,
+  read: (url: string) => Promise<ListPage>,
+): Promise<ListPage> {
+  let url: string | null = first;
+  const rows: RecordData[] = [];
+  while (url) {
+    const page: ListPage = await read(url);
+    rows.push(...page.results);
+    url = page.next;
+  }
+  return { count: rows.length, next: null, previous: null, results: rows };
+}
 export function workspaceQueries(
   { data, viewCache }: Pick<Services, "data" | "viewCache">,
   spec: NonNullable<ViewMetadata["workspace"]>,
@@ -108,21 +126,10 @@ export function workspaceQueries(
         spec.parent_filter,
         id,
       ],
-      queryFn: async (context) => {
-        let url: string | null = first;
-        const rows: RecordData[] = [];
-        while (url) {
-          const page: ListPage = await data.read(url, refetching(context));
-          rows.push(...page.results);
-          url = page.next;
-        }
-        return {
-          count: rows.length,
-          next: null,
-          previous: null,
-          results: rows,
-        };
-      },
+      queryFn: (context) =>
+        readPages(first, (url) =>
+          data.read<ListPage>(url, refetching(context)),
+        ),
       staleTime: STALE_FRESH_MS,
     }),
     viewsQuery(spec.model, viewCache),

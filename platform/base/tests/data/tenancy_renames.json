@@ -3,7 +3,7 @@
   "clients.list": {"projects": "project_count", "environments": "environment_count"},
   "clients.form": {"new_project": "client.new_project", "projects": "client.projects"},
   "projects.list": {"client": "client_name", "environments": "environment_count"},
-  "projects.form": {"adopt": "project.adopt", "environments": "project.environments"},
+  "projects.form": {"adopt": "project.adopt"},
   "environments.list": {"project": "project_name", "client": "client_name"},
   "environments.form": {
    "client": "client_name",

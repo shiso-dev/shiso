@@ -8,7 +8,8 @@
     <field name="inherit_id" ref="base.tenancy_environment_view_list"/>
     <field name="arch" type="xml">
       <xpath expr="//list" position="inside">
-        <field name="observation" string="Last checked" widget="observed"/>
+        <field name="observation" string="Last checked" widget="observed" optional="hide"/>
+        <field name="odoo_version" string="Odoo version"/>
       </xpath>
     </field>
   </record>

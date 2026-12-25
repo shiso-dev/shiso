@@ -1,5 +1,8 @@
 import { usePageLocation } from "../../lib/use-page-location";
 import { Link } from "@tanstack/react-router";
+import type { DOMAttributes, ReactElement } from "react";
+import { Focusable } from "react-aria-components";
+import { Tooltip } from "../ui/Tooltip";
 import type { Crumb } from "../../lib/navigation";
 import type { RecordData, ViewMetadata } from "../../lib/view-types";
 import { recordName } from "../../lib/record-name";
@@ -110,49 +113,51 @@ export function WorkspacePane({
                   <p className={viewStyles.muted}>None yet</p>
                 ))}
               <ul>
-                {items.map((row) => (
-                  <li key={row.id}>
-                    <Link
-                      to={location.pathname}
-                      search={() => ({
-                        view: "workspace",
-                        child: String(row.id),
-                      })}
-                      aria-current={
-                        selected?.id === row.id ? "page" : undefined
-                      }
-                      onClick={(event) => {
-                        if (
-                          !event.ctrlKey &&
-                          !event.metaKey &&
-                          !event.shiftKey
-                        ) {
-                          event.preventDefault();
-                          choose(String(row.id));
-                        }
-                      }}
-                    >
-                      {itemIcon(spec, group) && (
-                        <span className={styles.paneItemIcon}>
-                          <Icon name={itemIcon(spec, group)} />
-                        </span>
-                      )}
-                      <span
-                        className={styles.dot}
-                        data-status={
-                          (
-                            row[spec.problem] as
-                              { freshness?: string } | undefined
-                          )?.freshness ?? "unknown"
-                        }
-                        aria-hidden="true"
-                      />
-                      <span className={styles.paneName} title={named(row)}>
-                        {named(row)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {items.map((row) => {
+                  const mark = markOf(row, spec.problem);
+                  const words = mark ? `${named(row)}: ${mark.label}` : "";
+                  return (
+                    <li key={row.id}>
+                      <RowTip words={words}>
+                        <Link
+                          to={location.pathname}
+                          aria-label={words || undefined}
+                          search={() => ({
+                            view: "workspace",
+                            child: String(row.id),
+                          })}
+                          hash={location.hash.replace(/^#/, "")}
+                          aria-current={
+                            selected?.id === row.id ? "page" : undefined
+                          }
+                          onClick={(event) => {
+                            if (
+                              !event.ctrlKey &&
+                              !event.metaKey &&
+                              !event.shiftKey
+                            ) {
+                              event.preventDefault();
+                              choose(String(row.id));
+                            }
+                          }}
+                        >
+                          {itemIcon(spec, group) && (
+                            <span className={styles.paneItemIcon}>
+                              <Icon name={itemIcon(spec, group)} />
+                            </span>
+                          )}
+                          <Mark mark={mark} />
+                          <span
+                            className={styles.paneName}
+                            title={mark ? undefined : named(row)}
+                          >
+                            {named(row)}
+                          </span>
+                        </Link>
+                      </RowTip>
+                    </li>
+                  );
+                })}
               </ul>
               {more && group === more.group && (
                 <Link
@@ -192,6 +197,45 @@ export function WorkspacePane({
         <EmptyState match>No items match this filter.</EmptyState>
       )}
     </aside>
+  );
+}
+
+/** What is wrong with an item, as the server words it in the child's problem field. */
+export const markOf = (row: RecordData, field: string) =>
+  row[field] as
+    { label: string; rank: number; tone: string } | null | undefined;
+
+/** A marked row has one tip for the whole of it, "Staging: Open incident", on hover and on
+ * keyboard focus, and the same words as its name for a screen reader. */
+function RowTip({
+  words,
+  children,
+}: {
+  words: string;
+  children: ReactElement;
+}) {
+  if (!words) return children;
+  return (
+    <Tooltip content={words}>
+      {/* the link is a host element once drawn, which is what Focusable needs */}
+      <Focusable>
+        {children as ReactElement<DOMAttributes<Element>, string>}
+      </Focusable>
+    </Tooltip>
+  );
+}
+
+/** A dot only for a problem; the empty place keeps the names in one line. */
+function Mark({ mark }: { mark: ReturnType<typeof markOf> }) {
+  return mark ? (
+    <span
+      className={styles.dot}
+      data-tone={mark.tone}
+      role="img"
+      aria-label={mark.label}
+    />
+  ) : (
+    <span className={styles.dot} aria-hidden="true" />
   );
 }
 

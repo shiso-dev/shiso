@@ -159,12 +159,21 @@ class _Tree:
     declared: set[str]
 
     @property
+    def has_labels(self) -> bool:
+        """A form's labels and a list's column heads are where a help icon stands."""
+        return self.in_form or self.root is self.declaration.list
+
+    @property
     def in_form(self) -> bool:
         return self.root is self.declaration.form
 
 
 def _bad_help(text: str) -> bool:
-    return text != text.strip() or len(text) > MAX_HELP or not text.endswith(".") or "\n" in text
+    """One plain sentence, or one on each line: the help of a column that explains its words."""
+    return any(
+        line != line.strip() or len(line) > MAX_HELP or not line.endswith(".")
+        for line in text.split("\n")
+    )
 
 
 def _layout_errors(node: Field, tree: _Tree) -> list[str]:
@@ -173,8 +182,8 @@ def _layout_errors(node: Field, tree: _Tree) -> list[str]:
         errors.append(f"Unknown field context: {node.context}")
     if (node.weight is not None and node.weight <= 0) or node.phone_priority < 1:
         errors.append(f"Invalid layout meaning hint: {node.key}")
-    if node.help and (not tree.in_form or _bad_help(node.help)):
-        errors.append(f"Help must be one plain sentence on a form field: {node.key}")
+    if node.help and (not tree.has_labels or _bad_help(node.help)):
+        errors.append(f"Help must be one plain sentence on a form field or a column: {node.key}")
     return errors
 
 
@@ -186,7 +195,7 @@ def _reference_errors(node: Field, tree: _Tree) -> list[str]:
         errors.append(f"Unknown display field: {node.display_field}")
     if node.field not in tree.declared:
         errors.append(f"Unknown field: {node.field}")
-    if node.widget not in field_widgets():
+    if node.widget not in field_widgets() | view_widgets():  # as the XML reader allows
         errors.append(f"Unknown field widget: {node.widget}")
     return errors
 
@@ -204,6 +213,8 @@ def _lookup_errors(node: Field, tree: _Tree) -> list[str]:
             errors.append(f"Unknown related filter: {node.key}")
         elif not related.card:
             errors.append(f"A related list needs a card for its rows: {node.key}")
+        if node.rank and related and node.rank not in related.list_serializer().fields:
+            errors.append(f"Unknown rank field: {node.key}")
         if related is not None:  # a related list is ordered by the list it shows
             view = related.view
             names = node.ordering.split(",") if node.ordering else []

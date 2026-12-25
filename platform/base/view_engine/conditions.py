@@ -31,7 +31,14 @@ LABELS = {
     "project": "Project",
     "client": "Client",
     "host_name": "Server",
+    "project__name": "Project",
+    "client__name": "Client",
 }
+
+
+def shown_as(lookup: str) -> str:
+    """The serializer field that shows a search lookup: `client__name` is read as `client_name`."""
+    return lookup.replace("__", "_")
 
 
 def query_field(model: Any, lookup: str) -> Any:

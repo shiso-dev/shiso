@@ -667,6 +667,14 @@
        "allowed": true
       }
      },
+     "alert": {
+      "href": null,
+      "icon": "cross",
+      "more": 0,
+      "tab": "",
+      "text": "Last check: offline",
+      "tone": "danger"
+     },
      "branch_choice": {
       "branch": null,
       "can_choose": true,
@@ -678,6 +686,7 @@
      },
      "can_view_logs": true,
      "client": 1,
+     "client_email": "",
      "client_name": "alpha-TAG",
      "code_commits": null,
      "code_reached_at": "<time>",
@@ -741,6 +750,12 @@
       "tiles": [],
       "values": []
      },
+     "health_status": "Last check: offline",
+     "health_status_look": {
+      "icon": "cross",
+      "label": "Last check: offline",
+      "tone": "danger"
+     },
      "id": 1,
      "kind": "staging",
      "logs": {
@@ -756,7 +771,14 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_version": "",
+     "open_incidents": null,
      "probed": false,
+     "problem": {
+      "label": "Last check: offline",
+      "rank": 9999,
+      "tone": "danger"
+     },
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
@@ -883,6 +905,14 @@
        "allowed": true
       }
      },
+     "alert": {
+      "href": null,
+      "icon": "cross",
+      "more": 0,
+      "tab": "",
+      "text": "Last check: offline",
+      "tone": "danger"
+     },
      "branch_choice": {
       "branch": null,
       "can_choose": true,
@@ -894,6 +924,7 @@
      },
      "can_view_logs": true,
      "client": 2,
+     "client_email": "",
      "client_name": "zzbravo-TAG",
      "code_commits": null,
      "code_reached_at": "<time>",
@@ -957,6 +988,12 @@
       "tiles": [],
       "values": []
      },
+     "health_status": "Last check: offline",
+     "health_status_look": {
+      "icon": "cross",
+      "label": "Last check: offline",
+      "tone": "danger"
+     },
      "id": 1,
      "kind": "staging",
      "logs": {
@@ -972,7 +1009,14 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_version": "",
+     "open_incidents": null,
      "probed": false,
+     "problem": {
+      "label": "Last check: offline",
+      "rank": 9999,
+      "tone": "danger"
+     },
      "project": 2,
      "project_name": "zzbravo-TAG-billing",
      "running_commit": null,
@@ -1109,7 +1153,10 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Not monitored",
+       "health_status_look": null,
        "id": 1,
        "kind": "production",
        "name": "alpha-TAG-production",
@@ -1118,6 +1165,9 @@
         "freshness": "unknown",
         "observed_at": "<time>"
        },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": null,
        "project": 1,
        "project_name": "alpha-TAG-billing"
       },
@@ -1132,7 +1182,14 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Last check: offline",
+       "health_status_look": {
+        "icon": "cross",
+        "label": "Last check: offline",
+        "tone": "danger"
+       },
        "id": 2,
        "kind": "staging",
        "name": "alpha-TAG-staging",
@@ -1140,6 +1197,13 @@
         "complete": true,
         "freshness": "offline",
         "observed_at": "<time>"
+       },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": {
+        "label": "Last check: offline",
+        "rank": 9999,
+        "tone": "danger"
        },
        "project": 1,
        "project_name": "alpha-TAG-billing"
@@ -1154,7 +1218,10 @@
         }
        },
        "client": 2,
+       "client_email": "",
        "client_name": "zzbravo-TAG",
+       "health_status": "Not monitored",
+       "health_status_look": null,
        "id": 3,
        "kind": "production",
        "name": "zzbravo-TAG-production",
@@ -1163,6 +1230,9 @@
         "freshness": "unknown",
         "observed_at": "<time>"
        },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": null,
        "project": 2,
        "project_name": "zzbravo-TAG-billing"
       },
@@ -1177,7 +1247,14 @@
         }
        },
        "client": 2,
+       "client_email": "",
        "client_name": "zzbravo-TAG",
+       "health_status": "Last check: offline",
+       "health_status_look": {
+        "icon": "cross",
+        "label": "Last check: offline",
+        "tone": "danger"
+       },
        "id": 4,
        "kind": "staging",
        "name": "zzbravo-TAG-staging",
@@ -1185,6 +1262,13 @@
         "complete": true,
         "freshness": "offline",
         "observed_at": "<time>"
+       },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": {
+        "label": "Last check: offline",
+        "rank": 9999,
+        "tone": "danger"
        },
        "project": 2,
        "project_name": "zzbravo-TAG-billing"
@@ -1633,6 +1717,14 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "alert": {
+      "href": null,
+      "icon": "cross",
+      "more": 0,
+      "tab": "",
+      "text": "Last check: offline",
+      "tone": "danger"
+     },
      "branch_choice": {
       "branch": null,
       "can_choose": true,
@@ -1644,6 +1736,7 @@
      },
      "can_view_logs": true,
      "client": 1,
+     "client_email": "",
      "client_name": "alpha-TAG",
      "code_commits": null,
      "code_reached_at": "<time>",
@@ -1704,6 +1797,12 @@
       "tiles": [],
       "values": []
      },
+     "health_status": "Last check: offline",
+     "health_status_look": {
+      "icon": "cross",
+      "label": "Last check: offline",
+      "tone": "danger"
+     },
      "id": 1,
      "kind": "staging",
      "logs": {
@@ -1719,7 +1818,14 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_version": "",
+     "open_incidents": null,
      "probed": false,
+     "problem": {
+      "label": "Last check: offline",
+      "rank": 9999,
+      "tone": "danger"
+     },
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
@@ -1849,7 +1955,10 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Not monitored",
+       "health_status_look": null,
        "id": 1,
        "kind": "production",
        "name": "alpha-TAG-production",
@@ -1858,6 +1967,9 @@
         "freshness": "unknown",
         "observed_at": "<time>"
        },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": null,
        "project": 1,
        "project_name": "alpha-TAG-billing"
       },
@@ -1875,7 +1987,14 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Last check: offline",
+       "health_status_look": {
+        "icon": "cross",
+        "label": "Last check: offline",
+        "tone": "danger"
+       },
        "id": 2,
        "kind": "staging",
        "name": "alpha-TAG-staging",
@@ -1883,6 +2002,13 @@
         "complete": true,
         "freshness": "offline",
         "observed_at": "<time>"
+       },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": {
+        "label": "Last check: offline",
+        "rank": 9999,
+        "tone": "danger"
        },
        "project": 1,
        "project_name": "alpha-TAG-billing"
@@ -1986,9 +2112,18 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "alert": {
+      "href": null,
+      "icon": "cross",
+      "more": 0,
+      "tab": "",
+      "text": "Last check: offline",
+      "tone": "danger"
+     },
      "branch_choice": null,
      "can_view_logs": false,
      "client": 1,
+     "client_email": "",
      "client_name": "alpha-TAG",
      "code_commits": null,
      "code_reached_at": "<time>",
@@ -2049,6 +2184,12 @@
       "tiles": [],
       "values": []
      },
+     "health_status": "Last check: offline",
+     "health_status_look": {
+      "icon": "cross",
+      "label": "Last check: offline",
+      "tone": "danger"
+     },
      "id": 1,
      "kind": "staging",
      "logs": {
@@ -2064,7 +2205,14 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_version": "",
+     "open_incidents": null,
      "probed": false,
+     "problem": {
+      "label": "Last check: offline",
+      "rank": 9999,
+      "tone": "danger"
+     },
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
@@ -2194,7 +2342,10 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Not monitored",
+       "health_status_look": null,
        "id": 1,
        "kind": "production",
        "name": "alpha-TAG-production",
@@ -2203,6 +2354,9 @@
         "freshness": "unknown",
         "observed_at": "<time>"
        },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": null,
        "project": 1,
        "project_name": "alpha-TAG-billing"
       },
@@ -2220,7 +2374,14 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Last check: offline",
+       "health_status_look": {
+        "icon": "cross",
+        "label": "Last check: offline",
+        "tone": "danger"
+       },
        "id": 2,
        "kind": "staging",
        "name": "alpha-TAG-staging",
@@ -2228,6 +2389,13 @@
         "complete": true,
         "freshness": "offline",
         "observed_at": "<time>"
+       },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": {
+        "label": "Last check: offline",
+        "rank": 9999,
+        "tone": "danger"
        },
        "project": 1,
        "project_name": "alpha-TAG-billing"
@@ -2387,9 +2555,18 @@
        "reason": "Only an administrator can make this change."
       }
      },
+     "alert": {
+      "href": null,
+      "icon": "cross",
+      "more": 0,
+      "tab": "",
+      "text": "Last check: offline",
+      "tone": "danger"
+     },
      "branch_choice": null,
      "can_view_logs": true,
      "client": 1,
+     "client_email": "",
      "client_name": "alpha-TAG",
      "code_commits": null,
      "code_reached_at": "<time>",
@@ -2450,6 +2627,12 @@
       "tiles": [],
       "values": []
      },
+     "health_status": "Last check: offline",
+     "health_status_look": {
+      "icon": "cross",
+      "label": "Last check: offline",
+      "tone": "danger"
+     },
      "id": 1,
      "kind": "staging",
      "logs": {
@@ -2465,7 +2648,14 @@
       "freshness": "offline",
       "observed_at": "<time>"
      },
+     "odoo_version": "",
+     "open_incidents": null,
      "probed": false,
+     "problem": {
+      "label": "Last check: offline",
+      "rank": 9999,
+      "tone": "danger"
+     },
      "project": 1,
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
@@ -2595,7 +2785,10 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Not monitored",
+       "health_status_look": null,
        "id": 1,
        "kind": "production",
        "name": "alpha-TAG-production",
@@ -2604,6 +2797,9 @@
         "freshness": "unknown",
         "observed_at": "<time>"
        },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": null,
        "project": 1,
        "project_name": "alpha-TAG-billing"
       },
@@ -2621,7 +2817,14 @@
         }
        },
        "client": 1,
+       "client_email": "",
        "client_name": "alpha-TAG",
+       "health_status": "Last check: offline",
+       "health_status_look": {
+        "icon": "cross",
+        "label": "Last check: offline",
+        "tone": "danger"
+       },
        "id": 2,
        "kind": "staging",
        "name": "alpha-TAG-staging",
@@ -2629,6 +2832,13 @@
         "complete": true,
         "freshness": "offline",
         "observed_at": "<time>"
+       },
+       "odoo_version": "",
+       "open_incidents": null,
+       "problem": {
+        "label": "Last check: offline",
+        "rank": 9999,
+        "tone": "danger"
        },
        "project": 1,
        "project_name": "alpha-TAG-billing"

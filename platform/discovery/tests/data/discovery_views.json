@@ -692,7 +692,7 @@
    "more_group": "Found but not adopted",
    "more_label": "View all",
    "parent_filter": "host",
-   "problem": "observation",
+   "problem": "",
    "rank": "workspace_rank",
    "scan_group": "Found but not adopted",
    "show_empty_groups": true,
@@ -834,7 +834,7 @@
    "bulk": {
     "_type": "Bulk",
     "key": "adopt",
-    "label": "Adopt…",
+    "label": "Adopt\u2026",
     "permission": "may_adopt"
    },
    "children": [
@@ -1985,7 +1985,7 @@
      "optional": false,
      "ordering": "kind",
      "permission": "",
-     "phone_priority": 1,
+     "phone_priority": 2,
      "reference_id": "",
      "route": "",
      "singular": "",
@@ -2048,7 +2048,7 @@
      "help": "",
      "key": "observation",
      "label": "Last checked",
-     "optional": false,
+     "optional": true,
      "ordering": "",
      "permission": "",
      "phone_priority": 1,
@@ -2096,7 +2096,9 @@
    "label": "Environments",
    "permission": "",
    "search": [
-    "name"
+    "name",
+    "project__name",
+    "client__name"
    ],
    "visible": null
   },
@@ -2119,16 +2121,6 @@
  "tenancy.Project": {
   "_type": "ModelViews",
   "actions": [
-   {
-    "_type": "Action",
-    "key": "project.environments",
-    "model": "tenancy.Environment",
-    "parameters": {
-     "project": "$id"
-    },
-    "route": "/environments",
-    "view": "list"
-   },
    {
     "_type": "Action",
     "key": "project.adopt",
@@ -2207,14 +2199,6 @@
      ],
      "key": "header",
      "label": "",
-     "permission": "",
-     "visible": null
-    },
-    {
-     "_type": "SmartButton",
-     "action": "project.environments",
-     "key": "project.environments",
-     "label": "Environments",
      "permission": "",
      "visible": null
     },
@@ -2407,7 +2391,7 @@
    "more_group": "",
    "more_label": "",
    "parent_filter": "project",
-   "problem": "observation",
+   "problem": "problem",
    "rank": "",
    "scan_group": "",
    "show_empty_groups": true,

@@ -61,6 +61,7 @@
           </page>
         </notebook>
         <smart_button name="client.projects" string="Projects"/>
+        <smart_button name="client.environments" string="Environments"/>
       </form>
     </field>
   </record>

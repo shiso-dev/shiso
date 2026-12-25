@@ -25,6 +25,7 @@ import { useRecordFrameHost } from "../PageFrame";
 import { recordName } from "../../lib/record-name";
 import "./EnvironmentSummary";
 import "./RelatedRecords";
+import "./ProblemLine";
 import "./CapabilityTable";
 import "./ModuleDescription";
 import "./ModuleForm";
@@ -397,16 +398,21 @@ export function FormView({
                     String(record[child.field ?? ""]).toLowerCase() !==
                       heading.toLowerCase()),
               )
-              .map((child) =>
-                form && child.input ? (
+              .map((child) => {
+                const Widget = view_widgets.get(child.widget ?? "");
+                if (Widget)
+                  return (
+                    <Widget key={child.key} node={child} record={record} />
+                  );
+                return form && child.input ? (
                   <div key={child.key} className={styles.headerField}>
                     <InputLabel node={child} form={form} />
                     <FieldInput node={child} form={form} record={record} />
                   </div>
                 ) : (
                   <FieldValue key={child.key} node={child} record={record} />
-                ),
-              )}
+                );
+              })}
           </div>
           {children.some((child) => child.type === "smartbutton") && (
             <div className={styles.smart} aria-label="Related records">

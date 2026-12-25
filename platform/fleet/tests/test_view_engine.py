@@ -93,7 +93,7 @@ def test_help_belongs_to_form_fields_and_reaches_the_form_metadata():
     location = next(n for n in nodes(host.form) if n.key == "location" and isinstance(n, Input))
     assert location.help.startswith("Where the server is")
     assert validate(host, models) == []
-    column = Field(key="where", field="location", help="Where it is.")
+    column = Field(key="where", field="location", help="where it is")
     invalid = replace(host, list=replace(host.list, children=(*host.list.children, column)))
     assert any("Help must be one plain sentence" in e for e in validate(invalid, models))
 
@@ -109,7 +109,7 @@ def test_validator_rejects_filter_search_and_action_outside_list_allowlists():
     )
     with patch("base.view_engine.checks.declarations", return_value={env.model: invalid}):
         assert any("allowlist" in error.msg for error in check_views())
-    invalid = replace(env, list=replace(env.list, search=("client__name",)))
+    invalid = replace(env, list=replace(env.list, search=("client__slug",)))
     assert any("Search fields" in error for error in validate(invalid, models))
     project = models["tenancy.Project"]
     invalid = replace(project, actions=(replace(project.actions[0], parameters={"secret": "$id"}),))
@@ -295,11 +295,11 @@ def test_unknown_and_forbidden_views_are_identical_404(world):
 def test_smart_button_list_gate_and_hash_follow_live_permissions(world):
     user = principal(world, "developer")
     request = request_for(user)
-    project = declarations()["tenancy.Project"]
-    first = trimmed(project, request)
-    assert first["actions"][0]["parameters"] == {"project": "$id"}
+    client = declarations()["tenancy.Client"]
+    first = trimmed(client, request)
+    assert first["actions"][0]["parameters"] == {"client": "$id"}
     with patch("base.view_engine.trimming.may_read", return_value=False):
-        second = trimmed(project, request)
+        second = trimmed(client, request)
     assert second["actions"] == [] and first["hash"] != second["hash"]
     assert "smartbutton" not in str(second["form"])
     before = api_as(user).get("/api/v1/views/operations.Operation").json()

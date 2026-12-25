@@ -14,7 +14,7 @@ import type {
 import { RecordNew } from "./CreateButton";
 import { RecordPage } from "./RecordPage";
 import { RecordPager } from "./RecordPager";
-import { WorkspacePane } from "./WorkspacePane";
+import { markOf, WorkspacePane } from "./WorkspacePane";
 import { refused, RequestState } from "./RequestState";
 import { NotFound } from "../NotFound";
 import { text } from "./Fields";
@@ -23,16 +23,6 @@ import { useRecentRecord } from "../../lib/use-recent-record";
 import { useFramePlacement } from "../PageFrame";
 import styles from "./Layouts.module.css";
 
-function urgency(row: RecordData, field: string) {
-  const status = (row[field] as { freshness?: string } | undefined)?.freshness;
-  return status === "offline"
-    ? 0
-    : status === "stale"
-      ? 1
-      : status === "unknown"
-        ? 2
-        : 3;
-}
 export default function WorkspaceView({
   config,
   id,
@@ -69,9 +59,11 @@ export default function WorkspaceView({
   );
   const childMetadata = useQuery(childViewsQuery);
   // A declared group list is the whole pane. Problems come first: the declared rank field, else
-  // the freshness of the problem field.
+  // the rank of what the problem field says is wrong.
   const rank = (row: RecordData) =>
-    spec.rank ? Number(row[spec.rank] ?? 9) : urgency(row, spec.problem);
+    spec.rank
+      ? Number(row[spec.rank] ?? 9)
+      : (markOf(row, spec.problem)?.rank ?? Number.MAX_SAFE_INTEGER);
   const rows = [...(children.data?.results ?? [])]
     .filter(
       (row) =>
@@ -161,13 +153,16 @@ export default function WorkspaceView({
         view: "workspace",
         child,
       }),
+      // the open tab stays, where the next record has it
+      hash: location.hash.replace(/^#/, ""),
       replace,
       state: {
         ...location.state,
         recordTrail: undefined,
         navigationKind: "context",
       },
-    });
+      // the router leaves the page where it is when the address names a tab
+    }).then(() => window.scrollTo(0, 0));
   }
   const error = parent.error ?? children.error ?? childMetadata.error;
   if (!parent.data && refused(parent.error)) return <NotFound />;

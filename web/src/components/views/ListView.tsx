@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HelpTip } from "../ui/Tooltip";
 import { Link } from "@tanstack/react-router";
 import {
   Cell,
@@ -39,6 +40,14 @@ function showCut(target: EventTarget) {
     .filter((part) => !(part as Element).classList?.contains("phone-label"))
     .map((part) => part.textContent)
     .join("");
+}
+
+/** A link in a row opens its own target, not the row as well: the press stays with the link. */
+function keepFromRow(event: React.SyntheticEvent) {
+  const { key } = event as React.KeyboardEvent;
+  // of the keys only Enter opens: the arrows stay the grid's
+  if (key && key !== "Enter") return;
+  if ((event.target as Element).closest("a")) event.stopPropagation();
 }
 
 /** A value with nothing to show: a phone card leaves out its labelled row. */
@@ -100,6 +109,11 @@ export function ListView({
       : col.field === labelField
         ? 2
         : 1);
+  // A status and a last check keep room for their words.
+  const minWidth = (col: ViewNode) =>
+    col.widget === "status" || col.widget === "observed"
+      ? sizes["--column-status-min"]
+      : sizes["--column-min"];
   const [widths, setWidths] = useState<Map<string, number>>(new Map());
   const pointer = useRef(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -177,10 +191,7 @@ export function ListView({
     const last = columns.length - 1;
     const wanted = columns.map((col, index) => {
       const max = index === last ? Infinity : sizes["--column-max"];
-      const base =
-        col.widget === "status"
-          ? sizes["--column-status-min"]
-          : sizes["--column-min"];
+      const base = minWidth(col);
       const [title, value] = natural.get(col.key) ?? [0, 0];
       const hard = Math.min(max, Math.max(base, title));
       const want = Math.max(
@@ -317,8 +328,16 @@ export function ListView({
             >
               <div
                 className={`${styles.cell}${col.widget === "number" ? ` ${styles.number}` : ""}`}
+                onPointerDown={keepFromRow}
+                onMouseDown={keepFromRow}
+                onKeyDown={keepFromRow}
+                onClick={keepFromRow}
               >
-                <span className="phone-label">{col.label}</span>
+                <span className="phone-label">
+                  {col.label}
+                  {/* a phone has no row of heads: the help stands beside the word */}
+                  {col.help && <HelpTip text={col.help} label={col.label} />}
+                </span>
                 {col.field === labelField &&
                 (!col.widget || col.widget === "text") ? (
                   <Link
@@ -472,11 +491,7 @@ export function ListView({
                 data-column={col.key}
                 allowsSorting={Boolean(col.ordering)}
                 width={widths.size ? widths.get(col.key) : `${weight(col)}fr`}
-                minWidth={
-                  col.widget === "status"
-                    ? sizes["--column-status-min"]
-                    : sizes["--column-min"]
-                }
+                minWidth={minWidth(col)}
                 maxWidth={
                   index === columns.length - 1
                     ? undefined
@@ -488,6 +503,9 @@ export function ListView({
                   <>
                     <span className={styles.columnTitle}>
                       {col.label}
+                      {col.help && (
+                        <HelpTip text={col.help} label={col.label} />
+                      )}
                       {sortDirection && (
                         <span aria-hidden="true">
                           <Icon name={sortDirection} />

@@ -23,10 +23,10 @@ def visible_columns(declaration: ModelViews, request: Request) -> list[dict[str,
     saved = ColumnPreference.objects.filter(
         user=cast(User, request.user), view_key=declaration.list.key
     ).first()
+    defaults = [node for node in columns if not node.get("optional")] or list(columns)
     if saved is None:
-        return [node for node in columns if not node.get("optional")] or list(columns)
-    chosen = [node for node in columns if node["key"] in saved.columns]
-    return chosen or list(columns)
+        return defaults
+    return [node for node in columns if node["key"] in saved.columns] or defaults
 
 
 class ColumnPreferencesView(APIView):

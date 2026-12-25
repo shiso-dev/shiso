@@ -49,14 +49,19 @@
           <button name="delete" string="Delete" class="btn-menu" destructive="1"
                   confirm="This permanently deletes the project. It cannot be undone."/>
         </header>
-        <smart_button name="project.environments" string="Environments"/>
         <group name="details" string="Project">
           <field name="name" string="Name"/>
           <field name="client" string="Client" widget="reference" route="/clients"
                  reference_id="client" display_field="client_name"/>
         </group>
         <!-- Other modules add their pages here. -->
-        <notebook/>
+        <notebook>
+          <page name="environments" string="Environments">
+            <field name="id" readonly="1" string="Environments" widget="related_records"
+                   route="/environments" target_filter="project" ordering="name" table="1"
+                   hide="project_name,client_name"/>
+          </page>
+        </notebook>
       </form>
     </field>
   </record>

@@ -6,7 +6,7 @@
     <field name="model">agents.Host</field>
     <field name="arch" type="xml">
       <workspace model="discovery.Resource" parent_filter="host" group_by="workspace_group"
-                 problem="observation" rank="workspace_rank" item_icon="group" show_empty_groups="1"
+                 rank="workspace_rank" item_icon="group" show_empty_groups="1"
                  landing="/api/v1/models/discovery.scan/?state=succeeded&amp;ordering=id&amp;page_size=1"
                  scan_group="Found but not adopted" more_group="Found but not adopted"
                  more_action="found" more_label="View all">

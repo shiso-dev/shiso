@@ -49,8 +49,8 @@ def together(*paths: str) -> Concat:
 
 
 def words_of(api: Any) -> Subquery | None:
-    """What the search looks in for the record of a row: the texts the record's own list searches,
-    and the project shown beside an environment.
+    """What the search looks in for the record of a row: its own texts that its list searches (not
+    those of a linked record), and the project shown beside an environment.
     shortcut: an operation's heading is not in the database, so it is not found; store it there
     if people miss it."""
     model = apps.get_model(api.model)
@@ -59,7 +59,7 @@ def words_of(api: Any) -> Subquery | None:
     paths = [
         path
         for path in api.search_fields
-        if isinstance(model._meta.get_field(path), (CharField, TextField))
+        if "__" not in path and isinstance(model._meta.get_field(path), (CharField, TextField))
     ] + ([shown.source.replace(".", "__")] if shown else [])
     if not paths:
         return None

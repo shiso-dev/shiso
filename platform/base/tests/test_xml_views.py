@@ -119,7 +119,7 @@ def test_node_keys_are_names_and_menu_keys_are_the_full_ids():
 def test_hooks_of_other_apps_apply_on_top_of_the_xml_screens():
     project = declarations()["tenancy.Project"]
     assert project.workspace is not None
-    assert {"project.environments", "project.adopt"} <= {a.key for a in project.actions}
+    assert "project.adopt" in {a.key for a in project.actions}
     assert "tenancy.Environment" in declarations()
 
 

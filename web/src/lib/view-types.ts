@@ -45,8 +45,9 @@ export interface ViewNode {
   route?: string;
   reference_id?: string;
   target_filter?: string;
-  /** A related list drawn as its list's table. */
+  /** A related list drawn as its list's table, and the field whose `rank` orders its rows. */
   table?: boolean;
+  rank?: string;
   /** A related list's own endpoint, name and card, as this person may see them. */
   related?: {
     endpoint: string;
@@ -86,6 +87,8 @@ export interface ViewNode {
   title_placeholder?: string;
   /** One plain sentence behind the label's help icon (decision 0130). */
   help?: string;
+  /** A number that links to this tab of its record. */
+  tab?: string;
   /** What a read-only field shows on a New form before the record exists. */
   start?: string;
   /** The word for one line of a lines input ("person"): "Add person". */

@@ -39,7 +39,9 @@ def parent_of_workspace(models: dict[str, Any]) -> Any:
 
 
 def a_model_with_actions(models: dict[str, Any]) -> Any:
-    return first(models, lambda m: m.actions and m.list.group_by)
+    """A grouped list with actions of its own. No model of `base` declares both, so the client's
+    actions are lent to the project's list."""
+    return replace(models["tenancy.Project"], actions=models["tenancy.Client"].actions)
 
 
 CASES: dict[str, tuple[Any, str]] = {

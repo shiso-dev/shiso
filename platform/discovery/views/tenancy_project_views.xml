@@ -13,14 +13,28 @@
     </field>
   </record>
 
-  <!-- The dot before each environment in a project's workspace: when it was last checked. -->
+  <!-- The project's table of environments leaves out "Last checked" and shows the ones with a
+       problem first. -->
+  <record id="tenancy_project_view_form_inherit_discovery_table" model="ir.ui.view">
+    <field name="name">projects.form.discovery.table</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='environments']/field" position="attributes">
+        <attribute name="hide">project_name,client_name,observation,odoo_version</attribute>
+        <attribute name="rank">problem</attribute>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- The mark before an environment in a project's side list, only for a problem. -->
   <record id="tenancy_project_view_workspace_inherit_discovery" model="ir.ui.view">
     <field name="name">projects.workspace.discovery</field>
     <field name="model">tenancy.Project</field>
     <field name="inherit_id" ref="base.tenancy_project_view_workspace"/>
     <field name="arch" type="xml">
       <xpath expr="//workspace" position="attributes">
-        <attribute name="problem">observation</attribute>
+        <attribute name="problem">problem</attribute>
       </xpath>
     </field>
   </record>

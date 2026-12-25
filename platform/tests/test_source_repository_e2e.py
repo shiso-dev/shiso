@@ -60,4 +60,5 @@ def test_a_repository_from_its_project_to_a_check(page, live_server, ui_world):
 
     page.get_by_role("link", name=project.name).first.click()
     expect(page).to_have_url(re.compile(rf"/projects/{project.pk}\b"))
+    page.get_by_role("tab", name="Repositories").click()
     expect(page.get_by_role("link", name=ADDRESS)).to_be_visible()

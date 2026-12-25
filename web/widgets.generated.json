@@ -29,7 +29,8 @@
     "timeline"
   ],
   "view_widgets": [
-    "chatter"
+    "chatter",
+    "problem_line"
   ],
   "icons": [
     "activity",

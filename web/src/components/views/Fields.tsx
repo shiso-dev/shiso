@@ -212,11 +212,25 @@ function Timeline({ value, node, detail }: FieldProps) {
   );
 }
 fields.add("text", ({ value }) => <span>{text(value)}</span>);
-fields.add("number", ({ value }) => (
-  <span className={styles.number}>{text(value)}</span>
-));
-fields.add("status", ({ value, node }) => (
-  <Status value={value} look={node.looks?.[text(value)]} />
+fields.add("number", ({ value, node, record }) => {
+  const number = <span className={styles.number}>{text(value)}</span>;
+  if (!node.tab || !value) return number;
+  const href = `${node.route}/${text(record[node.reference_id!])}#tab=${node.tab}`;
+  return (
+    <RecordLink to={href} label={text(record.name)}>
+      {number}
+    </RecordLink>
+  );
+});
+fields.add("status", ({ value, node, record }) => (
+  // a computed status may send the look of a word of its own with the row
+  <Status
+    value={value}
+    look={
+      (record[`${node.field}_look`] as Look | undefined) ??
+      node.looks?.[text(value)]
+    }
+  />
 ));
 fields.add("kind", ({ value, record }) => {
   const icon = (KIND_ICONS as Record<string, string>)[text(record.kind)];

@@ -29,7 +29,13 @@ def plain(value: Any) -> Any:
                 and (f.name not in ("labels", "looks") or type(value).__name__ == "GroupBy")
                 and (
                     f.name
-                    not in ("items", "hide", "table", "create", "route_field", "confirm_fields")
+                    not in ("items", "hide", "tab", "create", "route_field", "confirm_fields")
+                    or getattr(value, f.name)
+                )
+                # of a related list only; a workspace's `rank` is always shown
+                and (
+                    f.name not in ("table", "rank")
+                    or type(value).__name__ == "Workspace"
                     or getattr(value, f.name)
                 )
             },
@@ -45,8 +51,18 @@ def plain(value: Any) -> Any:
     return value
 
 
-# the tabs `monitoring` and `source` add
-ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code")
+# tabs added since: `monitoring`'s on an environment, `source`'s
+# (repositories, code), and the project's environments
+ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code", "environments")
+# the environment's columns and line added since, and the client's counter of environments
+ADDED_PARTS = (
+    "alert",
+    "health_status",
+    "open_incidents",
+    "odoo_version",
+    "client_email",
+    "client.environments",
+)
 # the rows `backup` adds to a database, and the one `source` adds to an operation
 ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id", "repository_status")
 ADDED_FILTERS = ("resource", "within_project")  # the Operations tabs of a resource and a project
@@ -81,10 +97,10 @@ def is_added(node: Any) -> bool:
         filters = {n.get("target_filter") for n in node.get("children", ())}
         return node.get("key") in ADDED_TABS or bool(filters & set(ADDED_FILTERS))
     if kind == "field":
-        return node.get("key") in ADDED_FIELDS
+        return node.get("key") in ADDED_FIELDS or node.get("key") in ADDED_PARTS
     if kind == "header":  # one that is there only for the Clear history of the chatter
         return all(is_added(n) for n in node.get("children", ())) and bool(node.get("children"))
-    return kind == "chatter" or node.get("key") == "clear_history"
+    return kind == "chatter" or node.get("key") in ("clear_history", *ADDED_PARTS)
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:

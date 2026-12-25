@@ -10,7 +10,9 @@ from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.list_endpoints_helpers import endpoint, rows
 from discovery.host_clients import with_client_summary
 from discovery.models import Resource
+from fleet.tests.agents_helpers import make_host
 
+from .discovery_access_helpers import seed_resource
 from .list_endpoints_helpers import CASES, seed_page
 from .m02_world import world as world
 
@@ -21,6 +23,10 @@ pytestmark = pytest.mark.django_db
 def test_every_list_contract(world, case, django_assert_num_queries):
     view, _ = CASES[case]
     qs = seed_page(case, world)
+    if case == "environments":
+        # Status, the marks and the versions read a server's agents and the visible services only
+        # when the page has a server: the page of one row below needs one, as the page of 100 has.
+        seed_resource(make_host(), "one-row", qs.order_by(*view.ordering, "pk").first())
     if case == "hosts":  # its client filter is an annotation of the scoped list query
         qs = with_client_summary(qs, AuthorityContext.for_user(world.admin))
     api, url = api_as(world.admin), endpoint(case, world)

@@ -364,7 +364,6 @@
         "start": "",
         "target_filter": "",
         "type": "field",
-        "widget": "time",
         "visible": [
          "!",
          [
@@ -372,7 +371,8 @@
           "=",
           null
          ]
-        ]
+        ],
+        "widget": "time"
        }
       ],
       "key": "details",
@@ -730,7 +730,7 @@
     "more_group": "Found but not adopted",
     "more_label": "View all",
     "parent_filter": "host",
-    "problem": "observation",
+    "problem": "",
     "rank": "workspace_rank",
     "resource": {
      "endpoint": "/api/v1/models/discovery.resource/",
@@ -2116,7 +2116,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -2171,7 +2171,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -2298,12 +2298,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": true,
@@ -2333,16 +2343,6 @@
   },
   "tenancy.Project": {
    "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    },
     {
      "endpoint": "/api/v1/models/discovery.candidate/",
      "key": "project.adopt",
@@ -2411,12 +2411,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -2619,7 +2613,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -2999,7 +2993,6 @@
         "start": "",
         "target_filter": "",
         "type": "field",
-        "widget": "time",
         "visible": [
          "!",
          [
@@ -3007,7 +3000,8 @@
           "=",
           null
          ]
-        ]
+        ],
+        "widget": "time"
        }
       ],
       "key": "details",
@@ -3365,7 +3359,7 @@
     "more_group": "Found but not adopted",
     "more_label": "View all",
     "parent_filter": "host",
-    "problem": "observation",
+    "problem": "",
     "rank": "workspace_rank",
     "resource": {
      "endpoint": "/api/v1/models/discovery.resource/",
@@ -4752,7 +4746,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -4807,7 +4801,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -4934,12 +4928,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -4969,16 +4973,6 @@
   },
   "tenancy.Project": {
    "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    },
     {
      "endpoint": "/api/v1/models/discovery.candidate/",
      "key": "project.adopt",
@@ -5048,12 +5042,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -5256,7 +5244,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -5636,7 +5624,6 @@
         "start": "",
         "target_filter": "",
         "type": "field",
-        "widget": "time",
         "visible": [
          "!",
          [
@@ -5644,7 +5631,8 @@
           "=",
           null
          ]
-        ]
+        ],
+        "widget": "time"
        }
       ],
       "key": "details",
@@ -6002,7 +5990,7 @@
     "more_group": "Found but not adopted",
     "more_label": "View all",
     "parent_filter": "host",
-    "problem": "observation",
+    "problem": "",
     "rank": "workspace_rank",
     "resource": {
      "endpoint": "/api/v1/models/discovery.resource/",
@@ -7389,7 +7377,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -7444,7 +7432,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -7571,12 +7559,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -7606,16 +7604,6 @@
   },
   "tenancy.Project": {
    "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    },
     {
      "endpoint": "/api/v1/models/discovery.candidate/",
      "key": "project.adopt",
@@ -7685,12 +7673,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -7893,7 +7875,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -8861,7 +8843,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -8916,7 +8898,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -9043,12 +9025,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -9077,18 +9069,7 @@
    }
   },
   "tenancy.Project": {
-   "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    }
-   ],
+   "actions": [],
    "card": {
     "count": "environment_count",
     "count_label": "Environments",
@@ -9138,12 +9119,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -9346,7 +9321,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -9726,7 +9701,6 @@
         "start": "",
         "target_filter": "",
         "type": "field",
-        "widget": "time",
         "visible": [
          "!",
          [
@@ -9734,7 +9708,8 @@
           "=",
           null
          ]
-        ]
+        ],
+        "widget": "time"
        }
       ],
       "key": "details",
@@ -10092,7 +10067,7 @@
     "more_group": "Found but not adopted",
     "more_label": "View all",
     "parent_filter": "host",
-    "problem": "observation",
+    "problem": "",
     "rank": "workspace_rank",
     "resource": {
      "endpoint": "/api/v1/models/discovery.resource/",
@@ -11475,7 +11450,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -11530,7 +11505,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -11657,12 +11632,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -11691,18 +11676,7 @@
    }
   },
   "tenancy.Project": {
-   "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    }
-   ],
+   "actions": [],
    "card": {
     "count": "environment_count",
     "count_label": "Environments",
@@ -11752,12 +11726,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -11960,7 +11928,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -12928,7 +12896,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -12983,7 +12951,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -13110,12 +13078,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -13144,18 +13122,7 @@
    }
   },
   "tenancy.Project": {
-   "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    }
-   ],
+   "actions": [],
    "card": {
     "count": "environment_count",
     "count_label": "Environments",
@@ -13205,12 +13172,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -13413,7 +13374,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",
@@ -14930,7 +14891,7 @@
       "label": "Type",
       "optional": false,
       "ordering": "kind",
-      "phone_priority": 1,
+      "phone_priority": 2,
       "reference_id": "",
       "route": "",
       "singular": "",
@@ -14985,7 +14946,7 @@
       "help": "",
       "key": "observation",
       "label": "Last checked",
-      "optional": false,
+      "optional": true,
       "ordering": "",
       "phone_priority": 1,
       "reference_id": "",
@@ -15112,12 +15073,22 @@
     "key": "environments.list",
     "label": "Environments",
     "search": [
-     "name"
+     "name",
+     "project__name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "project__name",
+      "label": "Project"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -15146,18 +15117,7 @@
    }
   },
   "tenancy.Project": {
-   "actions": [
-    {
-     "endpoint": "/api/v1/models/tenancy.environment/",
-     "key": "project.environments",
-     "model": "tenancy.Environment",
-     "parameters": {
-      "project": "$id"
-     },
-     "route": "/environments",
-     "view": "list"
-    }
-   ],
+   "actions": [],
    "card": {
     "count": "environment_count",
     "count_label": "Environments",
@@ -15207,12 +15167,6 @@
       "key": "header",
       "label": "",
       "type": "header"
-     },
-     {
-      "action": "project.environments",
-      "key": "project.environments",
-      "label": "Environments",
-      "type": "smartbutton"
      },
      {
       "children": [
@@ -15415,7 +15369,7 @@
     "more_group": "",
     "more_label": "",
     "parent_filter": "project",
-    "problem": "observation",
+    "problem": "problem",
     "rank": "",
     "resource": {
      "endpoint": "/api/v1/models/tenancy.environment/",

@@ -19,7 +19,7 @@ import importlib.util
 import types
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django.apps import apps
 from django.core.exceptions import ImproperlyConfigured
@@ -264,6 +264,17 @@ def compute(
             raise ImproperlyConfigured(f"{model._meta.label} has no computed field {name!r}")
         result[name] = getattr(model, known[name].method)(list(records), request)
     return result
+
+
+def once[T](request: Request | None, key: tuple[Any, ...], build: Callable[[], T]) -> T:
+    """`build()` once for each `key` in one read request, for computed fields that need the same
+    rows. A write reads afresh: what it computed before the save may be old."""
+    if request is None or request.method != "GET":
+        return build()
+    found: dict[tuple[Any, ...], Any] = request.__dict__.setdefault("_once", {})
+    if key not in found:
+        found[key] = build()
+    return cast(T, found[key])
 
 
 def _add_column(

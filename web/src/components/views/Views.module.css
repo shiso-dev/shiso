@@ -128,6 +128,7 @@
 .toolbar svg,
 .status svg,
 .observed svg,
+.problemLine svg,
 .button svg,
 .iconButton svg,
 .textButton svg {
@@ -925,6 +926,10 @@
   gap: var(--space-1);
   color: var(--status-neutral-text);
 }
+/* Short of room, what is last gives way: the look and the time stay readable. */
+.frame .observed > span:not(:last-of-type) {
+  flex-shrink: 0;
+}
 .status {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
@@ -1130,6 +1135,25 @@
 }
 .sheetTop .smart {
   flex: 0 1 auto;
+}
+/* What is wrong with the record, on its own line under the name, in the colour of its tone
+   (`data-tone`), the link too. */
+/* "View all" under a related table starts where the table's texts start. */
+.viewAllTable {
+  padding-inline: var(--space-4);
+}
+.problemLine {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+.problemLine svg {
+  margin-inline-end: var(--space-1);
+  vertical-align: text-bottom;
+}
+.problemLine a {
+  color: inherit;
+  text-decoration: underline;
 }
 .menuItem[aria-disabled="true"] {
   cursor: default;
@@ -2161,6 +2185,17 @@
   color: var(--accent);
   cursor: help;
 }
+/* At a column's head the icon stands after the word, inside the head's own line. */
+.columnTitle .helpTip,
+:global(.phone-label) .helpTip {
+  position: static;
+  display: inline-grid;
+  translate: none;
+  vertical-align: middle;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin-inline: var(--help-gap) 0;
+}
 .helpTip svg {
   inline-size: var(--text-14);
   block-size: var(--text-14);
@@ -2180,6 +2215,8 @@
   font-size: var(--text-13);
   font-weight: 400;
   text-wrap: pretty;
+  /* a help with one line for each state keeps its lines */
+  white-space: pre-line;
   z-index: var(--layer-popover);
 }
 .kbds {

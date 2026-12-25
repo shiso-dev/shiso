@@ -1,5 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+  <!-- How each environment is doing, in the list and in the project's tab. -->
+  <record id="tenancy_environment_view_list_inherit_monitoring" model="ir.ui.view">
+    <field name="name">environments.list.monitoring</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_list"/>
+    <field name="arch" type="xml">
+      <data>
+        <xpath expr="//field[@name='kind']" position="after">
+          <field name="health_status" string="Status" widget="status"
+                 help="Healthy: it answers, and nothing else is wrong.&#10;Service stopped: Odoo does not run or does not answer.&#10;Odoo hung: it runs but does not answer.&#10;Business check failed: it answers, but the check of its data fails.&#10;Server offline: no heartbeat from the agent on its server.&#10;Server disk full: the disk of its server is at the limit of the alert rule.&#10;Open incident: an incident of this environment is not yet resolved; the colour is its severity.&#10;Last check: offline: the agent on its server is not reporting; what is shown may be old.&#10;Last check: out of date: the last check is too old to rely on.&#10;Not known yet: monitored, with no fresh reading.&#10;Not monitored: no health check reports for it."/>
+          <field name="open_incidents" string="Incidents" help="How many are open or acknowledged." widget="number"
+                 route="/environments" reference_id="id" tab="incidents_tab"/>
+        </xpath>
+        <!-- on a phone the card says how it is before what it is -->
+        <xpath expr="//field[@name='kind']" position="attributes">
+          <attribute name="phone_priority">2</attribute>
+        </xpath>
+      </data>
+    </field>
+  </record>
+  <!-- One line under the name while something is wrong. -->
+  <record id="tenancy_environment_view_form_inherit_alert" model="ir.ui.view">
+    <field name="name">environments.form.alert</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <field name="alert" readonly="1" widget="problem_line"/>
+      </xpath>
+    </field>
+  </record>
+
   <!-- The Environment page's Health tab: process, endpoint and business layers, the server's
        values, the last probe time and small charts. It comes before Operations (the last tab)
        and shows once a probe reports for the environment. -->

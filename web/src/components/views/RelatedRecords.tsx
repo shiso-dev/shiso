@@ -8,7 +8,7 @@ import { Button } from "../ui/Button";
 import { addressOf, breadcrumbTrail, rowHref } from "../../lib/navigation";
 import { recordName } from "../../lib/record-name";
 import { useOpenCreate } from "../../lib/use-open-create";
-import { relatedQuery } from "../../lib/view-data";
+import { LATEST_ROWS, relatedQuery, TABLE_ROWS } from "../../lib/view-data";
 import { fields, Status, text, Time, type FieldProps } from "./Fields";
 import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
@@ -16,6 +16,11 @@ import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
 
 const nothing = () => {};
+
+/** The place of a row in a table: the rank of what is wrong with it; a row with nothing comes last. */
+const rankOf = (row: RecordData, field = "") =>
+  (row[field] as { rank: number } | null | undefined)?.rank ??
+  Number.MAX_SAFE_INTEGER;
 
 /** A related tab of a record (decision 0128): the latest rows of another model's list that belong
  * to it, from that list's own endpoint and filter, so the person sees what the list shows them and
@@ -40,7 +45,11 @@ function RelatedRecords({ node, record }: FieldProps) {
         Could not load the {name}.
       </ErrorNotice>
     );
-  const rows = related.data.results;
+  // the server orders by name; the sort keeps that order within one rank
+  const rows = [...related.data.results]
+    .sort((a, b) => rankOf(a, node.rank) - rankOf(b, node.rank))
+    .slice(0, node.table ? TABLE_ROWS : LATEST_ROWS);
+  const total = related.data.count;
   const open = (row: RecordData) => {
     const href = rowHref(
       { route: node.route!, routeField: list?.route_field },
@@ -55,21 +64,30 @@ function RelatedRecords({ node, record }: FieldProps) {
       state: { navigationKind: "breadcrumb", pointer: false, breadcrumbs },
     });
   };
-  const viewAll = (
-    <Link
-      to={node.route!}
-      search={() => parameters}
-      state={{
-        pointer: false,
-        navigationKind: "breadcrumb",
-        breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
-          label,
-          href: `${node.route}?${new URLSearchParams(parameters)}`,
-        }),
-      }}
-    >
-      View all
-    </Link>
+  // a table offers it only when more exist than are shown; the short form always leads to the list
+  const viewAll = (!list || total > rows.length) && (
+    <p className={list ? styles.viewAllTable : undefined}>
+      <Link
+        to={node.route!}
+        search={() => parameters}
+        state={{
+          pointer: false,
+          navigationKind: "breadcrumb",
+          breadcrumbs: breadcrumbTrail(location.state.breadcrumbs ?? [], {
+            label,
+            href: `${node.route}?${new URLSearchParams(parameters)}`,
+          }),
+        }}
+      >
+        View all
+      </Link>
+      {total > rows.length && (
+        <span className={styles.muted}>
+          {" "}
+          {rows.length} of {total}
+        </span>
+      )}
+    </p>
   );
   return (
     <>

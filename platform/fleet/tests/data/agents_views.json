@@ -681,7 +681,7 @@
    "more_group": "Found but not adopted",
    "more_label": "View all",
    "parent_filter": "host",
-   "problem": "observation",
+   "problem": "",
    "rank": "workspace_rank",
    "scan_group": "Found but not adopted",
    "show_empty_groups": true,

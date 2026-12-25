@@ -14,10 +14,11 @@ from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.scoping import authority_of
 from base.inheritance import Extends, computed
 from base.tenancy.models import Environment
+from discovery import workspace
 from fleet.agents.models import Agent, Host
 from fleet.permission_keys import DISCOVER_HOSTS
 from mail.thread import MailThread
-from monitoring import health, ingest, probes
+from monitoring import environment_state, health, ingest, probes
 from monitoring.models import ProbeSlot, Sample
 from monitoring.models.metric import SubjectKind
 
@@ -61,6 +62,81 @@ class EnvironmentMonitoring(Extends):
         """Process, endpoint and business layers, the server's values, the agent connection."""
         servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
         return health.for_environments(records, servers=servers)
+
+
+ALERT = {
+    "type": "object",
+    "nullable": True,
+    "required": ["tone", "icon", "text", "href", "more", "tab"],
+    "properties": {
+        "tone": {"type": "string"},
+        "icon": {"type": "string"},
+        "text": {"type": "string"},
+        "href": {"type": "string", "nullable": True},
+        "more": {"type": "integer"},
+        "tab": {"type": "string"},
+    },
+}
+
+
+LOOK = {
+    "type": "object",
+    "nullable": True,
+    "required": ["label", "tone", "icon"],
+    "properties": {
+        "label": {"type": "string"},
+        "tone": {"type": "string"},
+        "icon": {"type": "string"},
+    },
+}
+
+
+class EnvironmentProblems(Extends):
+    _inherit = "tenancy.Environment"
+    status_look = {
+        "health_status": {word: (tone, icon) for tone, icon, word in health.STATUS_LOOKS.values()}
+        | {environment_state.NOT_MONITORED: ("neutral", "unknown")}
+    }
+
+    @computed(schema={"type": "string"})
+    def health_status(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """Health's word, "Not monitored" where nobody watches. A problem's words stand in place of
+        any word but a failed status."""
+        return {pk: s.word for pk, s in environment_state.states(request, records).items()}
+
+    @computed(schema=LOOK)
+    def health_status_look(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        return {pk: s.look for pk, s in environment_state.states(request, records).items()}
+
+    # whoever may not read incidents gets no column and no word of them
+    @computed(schema={"type": "integer", "nullable": True}, groups="view_inventory:assigned")
+    def open_incidents(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        found = environment_state.active_incidents(request, records)
+        return {pk: len(rows) or None for pk, rows in found.items()}
+
+    @classmethod
+    def problems(cls, records: Sequence[Environment], request: Request) -> dict[int, Any]:
+        return {
+            pk: workspace.mark(p.short, p.tone, p.incidents)
+            for pk, s in environment_state.states(request, records).items()
+            if (p := s.problem)
+        }
+
+    @computed(schema=ALERT, detail_only=True)
+    def alert(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """The line under the name, only while something is wrong."""
+        return {
+            pk: (p := s.problem)
+            and {
+                "tone": p.tone,
+                "icon": p.icon,
+                "text": p.text,
+                "href": p.href,
+                "more": max(p.incidents - 1, 0),
+                "tab": "incidents_tab" if p.incidents > 1 else "",
+            }
+            for pk, s in environment_state.states(request, records).items()
+        }
 
 
 class HostMonitoring(Extends):

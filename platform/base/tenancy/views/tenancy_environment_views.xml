@@ -20,6 +20,7 @@
                route="/projects" reference_id="project"/>
         <field name="client_name" string="Client" widget="reference"
                route="/clients" reference_id="client"/>
+        <field name="client_email" string="Client email" optional="hide"/>
       </list>
     </field>
   </record>
@@ -58,6 +59,8 @@
     <field name="arch" type="xml">
       <search name="environments.filters">
         <field name="name"/>
+        <field name="project__name"/>
+        <field name="client__name"/>
         <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
         <filter name="project" string="Project" context="{'group_by': 'project'}"
                 label_field="project_name"/>
@@ -77,12 +80,12 @@
     <field name="view_mode">list,card,form</field>
   </record>
 
-  <record id="tenancy_environment_action_for_project" model="ir.actions.act_window">
-    <field name="key">project.environments</field>
+  <record id="tenancy_environment_action_for_client" model="ir.actions.act_window">
+    <field name="key">client.environments</field>
     <field name="name">Environments</field>
     <field name="res_model">tenancy.Environment</field>
     <field name="path">/environments</field>
     <field name="view_mode">list</field>
-    <field name="context">{'project': '$id'}</field>
+    <field name="context">{'client': '$id'}</field>
   </record>
 </odoo>

@@ -280,8 +280,12 @@ def test_stale_offline_and_unknown_observations_are_worded_with_their_age_and_ne
     ]
     for env, word, tone in cases:
         look(page, live_server, f"/environments/{env.pk}")
-        chip = page.locator("main [data-tone]").filter(has_text=word)
+        said = page.locator("main [data-tone]").filter(has_text=word)
+        # the line under the name says an old check too: it is counted apart from the chip
+        chip = said.filter(has_not_text="Last check:")
         expect(chip).to_have_count(1)
+        line = said.filter(has_text="Last check:")
+        expect(line).to_have_count(1 if word in ("Out of date", "Offline") else 0)
         assert chip.get_attribute("data-tone") == tone, (env.name, word)
         if word == "Not checked yet":
             assert "ago" not in chip.inner_text() and "Just now" not in chip.inner_text()

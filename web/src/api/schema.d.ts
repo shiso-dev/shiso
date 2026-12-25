@@ -2820,6 +2820,7 @@ export interface components {
             kind: components["schemas"]["EnvironmentKindEnum"];
             readonly client_name?: string;
             readonly project_name?: string;
+            readonly client_email: string;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -2833,6 +2834,19 @@ export interface components {
                 };
             };
             readonly observation: components["schemas"]["Observation"];
+            readonly problem: {
+                label: string;
+                rank: number;
+                tone: string;
+            } | null;
+            readonly odoo_version: string;
+            readonly health_status: string;
+            readonly health_status_look: {
+                label: string;
+                tone: string;
+                icon: string;
+            } | null;
+            readonly open_incidents: number | null;
         };
         EnvironmentBranch: {
             readonly id: number;
@@ -2868,6 +2882,7 @@ export interface components {
             kind: components["schemas"]["EnvironmentKindEnum"];
             readonly client_name?: string;
             readonly project_name?: string;
+            readonly client_email: string;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -2881,6 +2896,19 @@ export interface components {
                 };
             };
             readonly observation: components["schemas"]["Observation"];
+            readonly problem: {
+                label: string;
+                rank: number;
+                tone: string;
+            } | null;
+            readonly odoo_version: string;
+            readonly health_status: string;
+            readonly health_status_look: {
+                label: string;
+                tone: string;
+                icon: string;
+            } | null;
+            readonly open_incidents: number | null;
             readonly summary: {
                 runtime: {
                     version: string;
@@ -2975,6 +3003,14 @@ export interface components {
                     unit: string;
                 }[];
             };
+            readonly alert: {
+                tone: string;
+                icon: string;
+                text: string;
+                href: string | null;
+                more: number;
+                tab: string;
+            } | null;
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
             readonly code_repository: {
@@ -3028,6 +3064,7 @@ export interface components {
             kind: components["schemas"]["EnvironmentKindEnum"];
             readonly client_name: string;
             readonly project_name: string;
+            readonly client_email: string;
             readonly actions: {
                 [key: string]: {
                     /** @enum {boolean} */
@@ -3041,6 +3078,19 @@ export interface components {
                 };
             };
             readonly observation: components["schemas"]["Observation"];
+            readonly problem: {
+                label: string;
+                rank: number;
+                tone: string;
+            } | null;
+            readonly odoo_version: string;
+            readonly health_status: string;
+            readonly health_status_look: {
+                label: string;
+                tone: string;
+                icon: string;
+            } | null;
+            readonly open_incidents: number | null;
         };
         /** @description What saves an environment, and its answer. */
         EnvironmentWriteRequest: {

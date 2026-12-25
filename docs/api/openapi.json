@@ -14596,6 +14596,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "client_email": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -14651,15 +14655,76 @@
                             }
                         ],
                         "readOnly": true
+                    },
+                    "problem": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "rank",
+                            "tone"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "rank": {
+                                "type": "integer"
+                            },
+                            "tone": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "odoo_version": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status_look": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "tone",
+                            "icon"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "open_incidents": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "client",
+                    "client_email",
+                    "health_status",
+                    "health_status_look",
                     "id",
                     "kind",
                     "name",
                     "observation",
+                    "odoo_version",
+                    "open_incidents",
+                    "problem",
                     "project"
                 ]
             },
@@ -14797,6 +14862,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "client_email": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -14851,6 +14920,61 @@
                                 "$ref": "#/components/schemas/Observation"
                             }
                         ],
+                        "readOnly": true
+                    },
+                    "problem": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "rank",
+                            "tone"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "rank": {
+                                "type": "integer"
+                            },
+                            "tone": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "odoo_version": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status_look": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "tone",
+                            "icon"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "open_incidents": {
+                        "type": "integer",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "summary": {
@@ -15222,6 +15346,40 @@
                         },
                         "readOnly": true
                     },
+                    "alert": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "tone",
+                            "icon",
+                            "text",
+                            "href",
+                            "more",
+                            "tab"
+                        ],
+                        "properties": {
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
+                            "href": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "more": {
+                                "type": "integer"
+                            },
+                            "tab": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
                     "can_view_logs": {
                         "type": "boolean",
                         "readOnly": true
@@ -15349,21 +15507,28 @@
                 },
                 "required": [
                     "actions",
+                    "alert",
                     "branch_choice",
                     "can_view_logs",
                     "client",
+                    "client_email",
                     "code_commits",
                     "code_reached_at",
                     "code_repository",
                     "code_state",
                     "health",
+                    "health_status",
+                    "health_status_look",
                     "id",
                     "kind",
                     "logs",
                     "name",
                     "newest_commit",
                     "observation",
+                    "odoo_version",
+                    "open_incidents",
                     "probed",
+                    "problem",
                     "project",
                     "running_commit",
                     "runtime_sharing",
@@ -15452,6 +15617,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "client_email": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "actions": {
                         "type": "object",
                         "additionalProperties": {
@@ -15507,16 +15676,77 @@
                             }
                         ],
                         "readOnly": true
+                    },
+                    "problem": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "rank",
+                            "tone"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "rank": {
+                                "type": "integer"
+                            },
+                            "tone": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "odoo_version": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "health_status_look": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "tone",
+                            "icon"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "open_incidents": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "client",
+                    "client_email",
                     "client_name",
+                    "health_status",
+                    "health_status_look",
                     "id",
                     "kind",
                     "name",
                     "observation",
+                    "odoo_version",
+                    "open_incidents",
+                    "problem",
                     "project",
                     "project_name"
                 ]

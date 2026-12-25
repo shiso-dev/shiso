@@ -1067,7 +1067,7 @@
      "optional": false,
      "ordering": "kind",
      "permission": "",
-     "phone_priority": 1,
+     "phone_priority": 2,
      "reference_id": "",
      "route": "",
      "singular": "",
@@ -1130,7 +1130,7 @@
      "help": "",
      "key": "observation",
      "label": "Last checked",
-     "optional": false,
+     "optional": true,
      "ordering": "",
      "permission": "",
      "phone_priority": 1,
@@ -1178,7 +1178,9 @@
    "label": "Environments",
    "permission": "",
    "search": [
-    "name"
+    "name",
+    "project__name",
+    "client__name"
    ],
    "visible": null
   },
@@ -1201,16 +1203,6 @@
  "tenancy.Project": {
   "_type": "ModelViews",
   "actions": [
-   {
-    "_type": "Action",
-    "key": "project.environments",
-    "model": "tenancy.Environment",
-    "parameters": {
-     "project": "$id"
-    },
-    "route": "/environments",
-    "view": "list"
-   },
    {
     "_type": "Action",
     "key": "project.adopt",
@@ -1289,14 +1281,6 @@
      ],
      "key": "header",
      "label": "",
-     "permission": "",
-     "visible": null
-    },
-    {
-     "_type": "SmartButton",
-     "action": "project.environments",
-     "key": "environments",
-     "label": "Environments",
      "permission": "",
      "visible": null
     },
@@ -1489,7 +1473,7 @@
    "more_group": "",
    "more_label": "",
    "parent_filter": "project",
-   "problem": "observation",
+   "problem": "problem",
    "rank": "",
    "scan_group": "",
    "show_empty_groups": true,

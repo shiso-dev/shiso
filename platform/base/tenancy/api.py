@@ -259,6 +259,8 @@ class EnvironmentSerializer(ActionSerializer[Environment]):
 
     client_name = serializers.CharField(source="client.name", read_only=True, required=False)
     project_name = serializers.CharField(source="project.name", read_only=True, required=False)
+    # whoever sees an environment reads its client's record, so its email too
+    client_email = serializers.CharField(source="client.email", read_only=True, required=False)
 
     class Meta:
         model = Environment
@@ -270,6 +272,7 @@ class EnvironmentSerializer(ActionSerializer[Environment]):
             "kind",
             "client_name",
             "project_name",
+            "client_email",
             "actions",
         ]
         read_only_fields = ["id", "client"]
@@ -408,7 +411,7 @@ ENVIRONMENT_API = ModelAPI(
     filter_params={"project": "project_id", "client": "client_id"},
     filter_text={"kind": "kind", "name": "name"},
     ordering_fields=("id", "name", "kind", "project_id", "client_id"),
-    search_fields=("name", "kind"),
+    search_fields=("name", "kind", "project__name", "client__name"),
 )
 
 

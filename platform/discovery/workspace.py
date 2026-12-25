@@ -34,6 +34,24 @@ NOT_KNOWN = "Not known yet"
 ISOLATION_LOOK = Resource.status_look["isolation_label"]
 
 
+# The mark of an environment in the side list and its place in the project's table.
+MARK_TONES = ("danger", "warning")  # worst first; any other tone comes after
+MOST = 9_999
+
+
+def mark(label: str, tone: str, incidents: int = 0) -> dict[str, Any]:
+    """Critical before warning, then the more open incidents, then the name (the list's order)."""
+    place = MARK_TONES.index(tone) if tone in MARK_TONES else len(MARK_TONES)
+    return {"label": label, "tone": tone, "rank": place * (MOST + 1) + MOST - min(incidents, MOST)}
+
+
+def last_check(freshness: str) -> str:
+    """The words for a check that is old; empty when it is not."""
+    if freshness not in ("stale", "offline"):
+        return ""
+    return f"Last check: {look('discovery.Resource', 'observation', freshness)['label'].lower()}"
+
+
 def workspace_group(resource: Resource) -> str:
     """The pane group; rejected and gone resources are not part of what runs on the server."""
     if resource.state == Resource.State.CANDIDATE:

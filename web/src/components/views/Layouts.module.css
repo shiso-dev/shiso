@@ -99,23 +99,8 @@
   border-radius: 50%;
   background: currentColor;
 }
-.dot[data-status="stale"] {
-  background: linear-gradient(
-    90deg,
-    var(--status-warning-text) 50%,
-    var(--status-warning-bg) 50%
-  );
-  box-shadow: inset 0 0 0 var(--line-width) var(--status-warning-text);
-}
-.dot[data-status="revoked"],
-.dot[data-status="offline"] {
-  outline: var(--line-width) solid var(--status-danger-text);
-  outline-offset: var(--line-width);
-}
-.dot[data-status="pending"],
-.dot[data-status="unknown"] {
-  background: transparent;
-  box-shadow: inset 0 0 0 var(--line-width) var(--status-neutral-text);
+.dot:not([data-tone]) {
+  visibility: hidden;
 }
 .workspace {
   display: grid;

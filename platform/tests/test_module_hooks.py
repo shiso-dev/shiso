@@ -100,7 +100,6 @@ def test_view_parts_come_from_discovery_and_fleet():
     assert [a.key for a in host.actions] == ["found"]
     assert [a.key for a in views["tenancy.Project"].actions] == [
         "project.adopt",
-        "project.environments",
     ]
     env = views["tenancy.Environment"]
     assert [tab.key for tab in env.form.children if isinstance(tab, Tab)][-1] == "operations"

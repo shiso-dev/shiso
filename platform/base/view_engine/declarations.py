@@ -32,6 +32,8 @@ class Field(Node):
     target_filter: str = ""
     # One plain sentence under the label's "?" icon, shown as a tooltip (decision 0130).
     help: str = ""
+    # A number that links to this tab of its record, at `route` and the record `reference_id`.
+    tab: str = ""
     # What a read-only field shows on a New form before the record exists ("Not invited").
     start: str = ""
     # A list column that is off until the person turns it on in the column chooser.
@@ -43,6 +45,8 @@ class Field(Node):
     hide: str = ""
     # A related list drawn as the table of its own list, not as cards.
     table: bool = False
+    # A related table shows rows first by the `rank` of this field's value (lowest first).
+    rank: str = ""
     # A related list with an Add button, for whoever is offered New on its own list.
     create: bool = False
     # From the model, never from the XML: the labels of its choices, and how each value looks.
@@ -192,10 +196,11 @@ class Workspace:
     parent_filter: str
     group_by: str
     title: str = "name"
-    # A child field with a freshness, shown as the dot before each item; blank when it has none.
+    # A child field saying what is wrong with an item (`label`, `rank`, `tone`, or nothing), shown
+    # as the dot before it; blank when it has none.
     problem: str = ""
-    # A child field ranking problem items first (lowest first); without it the pane ranks the
-    # `problem` field's freshness.
+    # A child field ranking problem items first (lowest first); without it the pane ranks by the
+    # `rank` of the `problem` field.
     rank: str = ""
     # The whole pane, in order: only these group values are listed. `show_empty_groups` keeps an
     # empty one on screen ("None yet"); `create_in_group` adds a "+" that creates a child in it.

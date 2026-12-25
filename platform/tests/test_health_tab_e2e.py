@@ -77,7 +77,8 @@ def test_the_health_tab_shows_the_layers_of_an_environment_and_the_values_of_a_s
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/environments/{env.pk}")
     page.get_by_role("tab", name="Health").click()
-    expect(page.get_by_text("Odoo hung")).to_be_visible()
+    health = page.get_by_role("tabpanel", name="Health")  # the line under the name says it too
+    expect(health.get_by_text("Odoo hung")).to_be_visible()
     expect(page.get_by_text("Failing")).to_be_visible()
     readable_to_its_end(page)
     # the values below are the whole server's, and say so

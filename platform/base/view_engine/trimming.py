@@ -12,7 +12,7 @@ from base.accounts.api import IsAdministrator
 from base.accounts.list_permissions import may_read, may_use_list
 from base.accounts.scoping import authority_of
 from base.view_engine import access
-from base.view_engine.conditions import LABELS, filter_options
+from base.view_engine.conditions import LABELS, filter_options, shown_as
 from base.view_engine.declarations import (
     Action,
     Button,
@@ -118,7 +118,17 @@ class _Trimmer:
             and getattr(node, f.name) is not None
             and not (
                 f.name
-                in ("labels", "looks", "items", "hide", "table", "route_field", "confirm_fields")
+                in (
+                    "labels",
+                    "looks",
+                    "items",
+                    "hide",
+                    "table",
+                    "rank",
+                    "tab",
+                    "route_field",
+                    "confirm_fields",
+                )
                 and not getattr(node, f.name)
             )
         }
@@ -173,7 +183,7 @@ class _Trimmer:
         data["search_options"] = [
             {"key": key, "label": LABELS.get(key, key)}
             for key in node.search
-            if key in allowed and key in self.list_view.search_fields
+            if shown_as(key) in allowed and key in self.list_view.search_fields
         ]
         data["search"] = [item["key"] for item in data["search_options"]]
         data["shared_filters"] = IsAdministrator().allows(self.request, self.list_view)

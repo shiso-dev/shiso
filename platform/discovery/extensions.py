@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from base.accounts import permission_keys
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
-from base.inheritance import Extends, compute, computed
+from base.inheritance import Extends, compute, computed, once
 from base.tenancy.models import Environment
 from discovery import capabilities, visibility, workspace
 from discovery import observation as observed
@@ -64,6 +64,16 @@ SUMMARY = {
         },
     },
 }
+MARK = {
+    "type": "object",
+    "nullable": True,
+    "required": ["label", "rank", "tone"],
+    "properties": {
+        "label": {"type": "string"},
+        "rank": {"type": "integer"},
+        "tone": {"type": "string"},
+    },
+}
 SHARING = {"type": "string", "nullable": True}
 SHARING_RESOURCES = {
     "type": "array",
@@ -87,6 +97,12 @@ def observation_data(
     return dict(ObservationSerializer(observed.observation(resources, sampled=sampled)).data)
 
 
+def _resources(request: Request, records: Sequence[Environment]) -> dict[int, list[Any]]:
+    ids = [env.pk for env in records]
+    key = ("environment_resources", *ids)
+    return once(request, key, lambda: observed.environment_resources(ids))
+
+
 class ProjectDiscovery(Extends):
     """The project card counts its environments by how fresh their last check is."""
 
@@ -105,15 +121,56 @@ class EnvironmentDiscovery(Extends):
     @computed(schema={"$ref": "#/components/schemas/Observation"})
     def observation(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """When each environment was last checked, from the resources adopted into it."""
-        resources = observed.environment_resources([env.pk for env in records])
+        resources = _resources(request, records)
         sampled = observed.sampled_for([r for rows in resources.values() for r in rows])
         return {env.pk: observation_data(resources[env.pk], sampled) for env in records}
+
+    @classmethod
+    def problems(cls, records: Sequence[Environment], request: Request) -> dict[int, Any]:
+        """The mark of each environment that has a problem (`workspace.mark`). `discovery` knows
+        an old check only; `monitoring` answers in its place."""
+        seen = compute(records, request, "observation")["observation"]
+        return {
+            pk: workspace.mark(words, "warning")
+            for pk, one in seen.items()
+            if (words := workspace.last_check(one["freshness"]))
+        }
+
+    @computed(schema=MARK)
+    def problem(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """The mark in the side list and the order of the project's table."""
+        found = cls.problems(records, request)
+        return {env.pk: found.get(env.pk) for env in records}
+
+    @computed(schema={"type": "string"})
+    def odoo_version(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """The versions of the environment's Odoo services, of those the person may see."""
+        resources = _resources(request, records)
+        services = [r for rows in resources.values() for r in rows if r.kind == "runtime"]
+        permitted = set(
+            visibility.visible_resources(cls._inventory(request))
+            .filter(pk__in=[r.pk for r in services])
+            .values_list("pk", flat=True)
+        )
+        return {
+            pk: ", ".join(
+                sorted(
+                    {
+                        capabilities.effective_value(r, "version")
+                        for r in rows
+                        if r.kind == "runtime" and r.pk in permitted
+                    }
+                    - {"unknown"}
+                )
+            )
+            for pk, rows in resources.items()
+        }
 
     @computed(schema=SUMMARY, detail_only=True)
     def summary(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """The runtime, databases, observation and newest operation the environment page shows."""
         ctx = authority_of(request)
-        resources = observed.environment_resources([env.pk for env in records])
+        resources = _resources(request, records)
         sampled = observed.sampled_for([r for rows in resources.values() for r in rows])
         permitted = set(
             visibility.visible_resources(cls._inventory(request))
@@ -153,7 +210,7 @@ class EnvironmentDiscovery(Extends):
 
     @classmethod
     def _sharing(cls, records: Sequence[Environment], request: Request, key: str) -> dict[Any, Any]:
-        resources = observed.environment_resources([env.pk for env in records])
+        resources = _resources(request, records)
         visible = visibility.visible_resources(cls._inventory(request))
         servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
         return {

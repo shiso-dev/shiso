@@ -207,7 +207,15 @@ def test_titles_notice_and_captions(page, live_server, screens):
                   const range = document.createRange();
                   range.selectNodeContents(title);
                   const widest = Math.max(...[...range.getClientRects()].map((r) => r.width));
-                  const room = title.closest('section').getBoundingClientRect().width;
+                  // what stands beside the title on its line (smart buttons) is not its room
+                  const line = title.getBoundingClientRect();
+                  const block = title.closest('[data-title-stack]').parentElement;
+                  const beside = [...block.parentElement.children].filter((e) => e !== block)
+                    .map((e) => e.getBoundingClientRect())
+                    .filter((r) => r.left >= line.right && r.top < line.bottom
+                      && r.bottom > line.top)
+                    .reduce((sum, r) => sum + r.width, 0);
+                  const room = title.closest('section').getBoundingClientRect().width - beside;
                   if (lines > 1 && widest < room * 0.8)
                     faults.push(`title wraps at ${widest} of ${room}`);
                   const crumb = document.querySelector('[aria-label=Breadcrumb] [aria-current]');

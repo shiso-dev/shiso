@@ -49,8 +49,9 @@ def test_environment_export_scope_columns_filter_order_and_audit(world, role):
     if role != "administrator":
         assert all("B1" not in str(row) for row in rows)
     assert {row[1] for row in rows[1:]} == {"Production", "Staging"}
-    assert all(row[-1] == "Not checked yet" for row in rows[1:])
-    assert all(row[2] in {"A1", "A2", "B1"} for row in rows[1:])
+    # "Last checked" is a column one switches on, so it is exported only then
+    assert "Status" in rows[0] and "Last checked" not in rows[0]
+    assert all(row[rows[0].index("Project")] in {"A1", "A2", "B1"} for row in rows[1:])
     event = AuditEvent.objects.filter(action="list.exported").get()
     assert event.actor_id == user.pk
     assert event.detail["model"] == "tenancy.Environment"
