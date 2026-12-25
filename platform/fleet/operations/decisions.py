@@ -49,7 +49,11 @@ def check_cancel(
     action = ACTIONS.get(operation.action_type)
     if action is not None and action.capability and stops_a_job(operation):
         may = in_scope and services.holds_capability(
-            actor, action.capability, operation.action_type, operation.targets
+            actor,
+            action.capability,
+            operation.action_type,
+            operation.targets,
+            services.latest_effects(operation),
         )
         return None if may else reasons.CANCEL_RIGHT
     # an administrator ends a rejected one too: whoever asked for it may be gone

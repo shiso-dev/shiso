@@ -60,19 +60,25 @@
                  invisible="[('has_blocked_resources', '=', False)]"/>
         </group>
         <notebook>
-          <page name="steps_tab" string="Steps">
+          <page name="steps_tab" string="Steps" invisible="[('has_steps', '=', False)]">
             <field name="steps" readonly="1" string="Steps" widget="timeline"/>
           </page>
           <page name="plan" string="Plan">
-            <!-- the digest and the ids are on Technical details, the targets stand above as Applies to -->
-            <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows"
-                   hide="digest,id,targets,step_id,host_id,probe,resource"/>
+            <field name="plan_rows" readonly="1" string="Changes" widget="line_table" block="1"
+                   help="What the operation does on the server, one line per change; + is added, − is removed.&#10;Release in use: the version of the code that runs.&#10;Add-ons path: the folders Odoo loads modules from, in this order.&#10;Also affects: other environments that use the same files or service."/>
           </page>
           <page name="approvals_tab" string="Approvals">
-            <field name="approvals" readonly="1" string="Approvals" widget="timeline"/>
+            <field name="approval_note" readonly="1" string="Approvals"
+                   invisible="[('approval_note', '=', '')]"/>
+            <field name="approvals" readonly="1" string="Approvals" widget="timeline"
+                   invisible="[('approval_note', '!=', '')]"/>
           </page>
           <page name="technical" string="Technical details">
             <field name="plan_identifiers" readonly="1" string="Plan identifiers" widget="detail_rows"/>
+            <!-- the digest and the ids stand above, the targets as Applies to -->
+            <field name="latest_plan" readonly="1" string="Latest plan" widget="detail_rows"
+                   hide="digest,id,targets,step_id,host_id,probe,resource"
+                   help="The plan as SHISO stores it, for support."/>
             <field name="result" readonly="1" string="Result" widget="detail_rows"/>
           </page>
         </notebook>

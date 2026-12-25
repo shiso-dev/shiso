@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 import layout from "./MobileRows.module.css";
 import styles from "./Views.module.css";
 import { RecordLink } from "./RecordLink";
+import { LabelUnit } from "./FieldInput";
+import shell from "../Shell.module.css";
 import {
   MINUTES_PER_DAY,
   MINUTES_PER_HOUR,
@@ -271,9 +273,7 @@ function Rows({ value, hide }: { value: unknown; hide: string[] }) {
         {rows.map(([key, item]) => (
           <div key={key}>
             <dt>{readable(key)}</dt>
-            <dd>
-              <Rows value={item} hide={hide} />
-            </dd>
+            <dd>{named(key, item) ?? <Rows value={item} hide={hide} />}</dd>
           </div>
         ))}
       </dl>
@@ -287,6 +287,16 @@ function Rows({ value, hide }: { value: unknown; hide: string[] }) {
     String(value)
   );
 }
+/** Words where the value alone would mislead: `shared` is a number of environments or their ids,
+ * and an empty digest is one the server holds back. */
+function named(key: string, value: unknown) {
+  if (key === "digest" && value === "") return "Not shown";
+  if (key !== "shared") return null;
+  if (typeof value === "number")
+    return `${value} environment${value === 1 ? "" : "s"}`;
+  if (!Array.isArray(value) || value.length === 0) return null;
+  return `Environment ID${value.length === 1 ? "" : "s"} ${value.join(", ")}`;
+}
 export function readable(key: string) {
   const words = key.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -296,52 +306,89 @@ fields.add("detail_rows", ({ value, node }) => (
     <Rows value={value} hide={node.hide?.split(",") ?? []} />
   </section>
 ));
-fields.add("line_table", ({ value, node }) => (
-  <div
-    className={`${styles.frame} ${layout.stacked}`}
-    role="region"
-    aria-label={node.label}
-    tabIndex={0}
-  >
-    <table className={`${styles.table} ${styles.lineTable}`}>
-      <caption>{node.label}</caption>
-      <thead>
-        <tr>
-          {node.columns?.map((column) => (
-            <th key={column.name} scope="col">
-              {column.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {Array.isArray(value) && value.length === 0 && (
+const SIGNS: Record<string, [string, string]> = {
+  added: ["+", "Added"],
+  dropped: ["−", "Removed"],
+};
+/** A cell of a `line_table`: a text, or parts that each say whether they are added or removed. */
+function Cell({ value }: { value: unknown }) {
+  if (!Array.isArray(value)) return text(value);
+  return (
+    <ul className={styles.parts}>
+      {value.map((item, index) => {
+        const part = object(item);
+        const sign = SIGNS[text(part.change)];
+        return (
+          <li key={index} data-change={text(part.change)}>
+            {sign && (
+              <>
+                <span aria-hidden="true">{sign[0]} </span>
+                <span className={shell.srOnly}>{sign[1]}: </span>
+              </>
+            )}
+            {text(part.text)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+const empty = (value: unknown) =>
+  Array.isArray(value) ? value.length === 0 : text(value) === "";
+fields.add("line_table", ({ value, node }) => {
+  const rows = Array.isArray(value) ? value.map(object) : [];
+  // a column that is empty in every row is left out, as the phone view does
+  const columns = node.columns?.filter(
+    (column) =>
+      rows.length === 0 || rows.some((row) => !empty(row[column.name])),
+  );
+  return (
+    <div
+      className={`${styles.frame} ${layout.stacked}`}
+      role="region"
+      aria-label={node.label}
+      tabIndex={0}
+    >
+      <table className={`${styles.table} ${styles.lineTable}`}>
+        <caption>
+          <LabelUnit label={node.label} help={node.help} reading />
+        </caption>
+        <thead>
           <tr>
-            <td colSpan={node.columns?.length} className={styles.muted}>
-              No {node.label.toLowerCase()} yet.
-            </td>
+            {columns?.map((column) => (
+              <th key={column.name} scope="col">
+                {column.label}
+              </th>
+            ))}
           </tr>
-        )}
-        {Array.isArray(value) &&
-          value.map((row, index) => (
-            <tr key={index}>
-              {node.columns?.map((column) => (
-                <td
-                  key={column.name}
-                  data-empty={
-                    text(object(row)[column.name]) === "" || undefined
-                  }
-                >
-                  <span className="phone-label">{column.label}</span>
-                  {text(object(row)[column.name])}
-                </td>
-              ))}
+        </thead>
+        <tbody>
+          {Array.isArray(value) && value.length === 0 && (
+            <tr>
+              <td colSpan={columns?.length} className={styles.muted}>
+                No {node.label.toLowerCase()} yet.
+              </td>
             </tr>
-          ))}
-      </tbody>
-    </table>
-  </div>
-));
+          )}
+          {Array.isArray(value) &&
+            value.map((row, index) => (
+              <tr key={index}>
+                {columns?.map((column) => (
+                  <td
+                    key={column.name}
+                    data-empty={empty(object(row)[column.name]) || undefined}
+                  >
+                    <span className="phone-label">{column.label}</span>
+                    <Cell value={object(row)[column.name]} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
 
 export function FieldValue(props: Omit<FieldProps, "value">) {
   const stored = props.record[props.node.field ?? ""];

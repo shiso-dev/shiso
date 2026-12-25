@@ -2,7 +2,7 @@
 
 import json
 from functools import cached_property
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Length
@@ -34,8 +34,8 @@ from fleet import permission_keys
 from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
-from fleet.operations import approvals, decisions
-from fleet.operations.actions import ACTIONS
+from fleet.operations import approvals, decisions, plan_view, services
+from fleet.operations.actions import ACTIONS, reach
 from fleet.operations.models import Approval, Operation
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
@@ -231,6 +231,25 @@ class ApprovalSerializer(serializers.ModelSerializer[Approval]):
         return approvals.approval_is_valid(obj)
 
 
+class PlanRowSerializer(serializers.Serializer[Any]):
+    """One line of the tab Plan. A cell is a text, or a list of {"text", "change"}."""
+
+    what = serializers.JSONField(label="What")
+    file = serializers.JSONField(label="File")
+    before = serializers.JSONField(label="Before")
+    after = serializers.JSONField(label="After")
+
+
+class PlanRows(serializers.ListSerializer[Any]):
+    """The rows come from the stored plan, not from a column of the operation."""
+
+    def get_attribute(self, instance: Any) -> Any:
+        return cast("OperationDetailSerializer", self.parent).plan_rows_of(instance)
+
+    def to_representation(self, data: Any) -> Any:
+        return data
+
+
 class OperationDetailSerializer(OperationSerializer):
     """Detail view only: the live validity check costs queries per approval."""
 
@@ -239,11 +258,44 @@ class OperationDetailSerializer(OperationSerializer):
     result = serializers.SerializerMethodField()
     latest_plan = serializers.SerializerMethodField()
     plan_identifiers = serializers.SerializerMethodField()
+    plan_rows = PlanRows(child=PlanRowSerializer(), read_only=True)
+    needs_code = serializers.SerializerMethodField()
+    also_affects = serializers.SerializerMethodField()
+    approval_note = serializers.SerializerMethodField()
+    has_steps = serializers.SerializerMethodField()
 
     blocked_resources = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
+
+    def get_needs_code(self, obj: Operation) -> bool:
+        return approvals.needs_code(obj)
+
+    def plan_rows_of(self, obj: Operation) -> list[dict[str, Any]]:
+        if not self.reads_plan(obj):
+            return []
+        request = self.context["request"]
+        return plan_view.rows(obj, services.latest_effects(obj), request.user)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_also_affects(self, obj: Operation) -> list[str]:
+        if not self.reads_plan(obj):
+            return []
+        viewer = self.context["request"].user
+        return plan_view.also_affects(services.latest_effects(obj), viewer)
+
+    def get_approval_note(self, obj: Operation) -> str:
+        """Who can approve, while nobody has."""
+        if obj.state != Operation.State.WAITING_FOR_APPROVAL or obj.approvals.all():
+            return ""
+        unassigned = reach(services.latest_effects(obj))[1]
+        if unassigned or any(t["type"] == "host" for t in obj.targets):
+            return "Waits for an administrator."
+        return "Waits for somebody who may approve for all environments it affects."
+
+    def get_has_steps(self, obj: Operation) -> bool:
+        return bool(self.get_steps(obj))
 
     def get_has_blocked_resources(self, obj: Operation) -> bool:
         return bool(self.get_blocked_resources(obj))
@@ -278,11 +330,12 @@ class OperationDetailSerializer(OperationSerializer):
         return "sanitized" if covers_targets(sanitized, obj.targets) else "own"
 
     def reads_plan(self, obj: Operation) -> bool:
-        """Also whoever may approve it or asked for it: nobody decides about a plan unseen."""
+        """Also who has the approve right over its targets, or asked for it: nobody decides about a
+        plan unseen. Approving asks more (`approvals.check_approve`)."""
         return (
             self.log_level(obj) == "full"
             or obj.principal_id == self.context["request"].user.pk
-            or approvals.check_approve(self.approval_authority, obj) != action_reasons.APPROVAL
+            or covers_targets(self.approval_authority, obj.targets)
         )
 
     def visible_fields(self) -> set[str]:
@@ -312,6 +365,8 @@ class OperationDetailSerializer(OperationSerializer):
         if not self.reads_plan(instance):
             data.pop("latest_plan", None)
             data.pop("plan_identifiers", None)
+            data.pop("plan_rows", None)
+            data.pop("also_affects", None)
         if level == "own":
             data.pop("steps", None)
         return data
@@ -326,7 +381,9 @@ class OperationDetailSerializer(OperationSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_result(self, obj: Operation) -> Any:
-        return scrub_document(obj.result) if self.log_level(obj) == "full" else None
+        if self.log_level(obj) != "full":
+            return None
+        return plan_view.counted(scrub_document(obj.result), authority_of(self.context["request"]))
 
     @extend_schema_field(
         inline_serializer(
@@ -346,12 +403,16 @@ class OperationDetailSerializer(OperationSerializer):
         revision = obj.plan_revisions.order_by("-number").first()
         if revision is None:
             return None
+        content = scrub_document(revision.content)
+        counted = plan_view.counted(content, authority_of(self.context["request"]))
+        # a digest over a file's mark, or over numbers this reader does not get, would let them be
+        # tested: no digest then
+        hidden = counted != content or f'"{FILE_MARK}":' in json.dumps(revision.content)
         return {
             "number": revision.number,
-            # a digest over a file's mark would let the mark be tested as the file is
-            "digest": "" if f'"{FILE_MARK}":' in json.dumps(revision.content) else revision.digest,
+            "digest": "" if hidden else revision.digest,
             "created_at": revision.created_at,
-            "content": scrub_document(revision.content),
+            "content": counted,
         }
 
     @extend_schema_field(
@@ -445,6 +506,7 @@ class OperationDetailSerializer(OperationSerializer):
             *OperationSerializer.Meta.fields,
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
+            "plan_rows", "needs_code", "also_affects", "approval_note", "has_steps",
         ]  # fmt: skip
 
 

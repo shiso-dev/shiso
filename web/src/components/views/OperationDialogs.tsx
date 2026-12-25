@@ -16,6 +16,7 @@ import {
 } from "./DialogFrame";
 import { object, ProductionSign, text } from "./Fields";
 import { modelRoute, recordPath } from "../../api/model-path";
+import styles from "./Views.module.css";
 
 /** Per verb: the title, the button, the one text the server needs, and the toast. */
 const VERBS: Record<
@@ -110,10 +111,17 @@ function useSend(done: () => void, success: string) {
   return { pending, problem, codeProblem, send };
 }
 
-function Targets({ record }: { record: RecordData }) {
+/** Approving says what is approved and, in the server's words, whom else it affects. */
+function Targets({ record, what }: { record: RecordData; what: boolean }) {
   const targets = Array.isArray(record.targets) ? record.targets : [];
+  const others = Array.isArray(record.also_affects) ? record.also_affects : [];
   return (
     <FieldGroup>
+      {what && text(record.title) && (
+        <FieldRow label="Operation" field={false}>
+          <span>{text(record.title)}</span>
+        </FieldRow>
+      )}
       <FieldRow label="Applies to" field={false}>
         {targets.map((item, index) => {
           const target = object(item);
@@ -126,6 +134,15 @@ function Targets({ record }: { record: RecordData }) {
           );
         })}
       </FieldRow>
+      {what && others.length > 0 && (
+        <FieldRow label="Also affects" field={false}>
+          <ul className={styles.affects}>
+            {others.map((other, index) => (
+              <li key={index}>{text(other)}</li>
+            ))}
+          </ul>
+        </FieldRow>
+      )}
     </FieldGroup>
   );
 }
@@ -153,13 +170,8 @@ export default function OperationDialog({
   const [code, setCode] = useState("");
   const write = useSend(close, config.done);
   const label = config.field ? LABELS[config.field] : "";
-  // Production approval always asks for a fresh two-step code (decision 0147), and so does that
-  // of a service operation: its target may be production again when it runs.
-  const needsCode =
-    verb === "approve" &&
-    (text(record.action_type).startsWith("core.service.") ||
-      (Array.isArray(record.targets) &&
-        record.targets.some((item) => object(item).production === true)));
+  // The server says when approving asks for a fresh two-step code (decision 0147).
+  const needsCode = verb === "approve" && record.needs_code === true;
   function submit() {
     const path = recordPath(endpoint, text(record.id), verb);
     if (!config.field)
@@ -197,7 +209,9 @@ export default function OperationDialog({
         disabled={write.pending}
       />
       <DialogBody>
-        {Array.isArray(record.targets) && <Targets record={record} />}
+        {Array.isArray(record.targets) && (
+          <Targets record={record} what={verb === "approve"} />
+        )}
         {config.field && (
           <FieldGroup>
             <FieldRow label={label} htmlFor={id} required>
@@ -225,6 +239,7 @@ export default function OperationDialog({
             <FieldRow label="Two-step code" htmlFor={`${id}-code`} required>
               <input
                 id={`${id}-code`}
+                autoFocus
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 value={code}

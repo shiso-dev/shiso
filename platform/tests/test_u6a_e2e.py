@@ -100,6 +100,8 @@ def test_deactivate_keeps_access_and_reactivate_restores_it(page, live_server, u
     page.get_by_role("menuitem", name="Deactivate").click()
     page.get_by_role("dialog").get_by_role("button", name="Deactivate", exact=True).click()
     expect(page.get_by_role("button", name="Reactivate", exact=True)).to_be_visible()
+    # the dialog closes after the page has refreshed; its step back would cancel the next goto
+    expect(page.get_by_role("dialog")).to_have_count(0)
     body = person(page, live_server, dev.pk)
     assert (body["status"], body["is_active"]) == ("Inactive", False)
     expect(

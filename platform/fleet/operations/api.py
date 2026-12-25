@@ -14,7 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db.models import Max, QuerySet
+from django.db.models import Max, OuterRef, Prefetch, QuerySet, Subquery
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -28,14 +28,20 @@ from base.accounts.scoping import Conflict
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from fleet.agents import operation_recovery as recovery
 from fleet.operations import approvals, decisions, record_filters, services
-from fleet.operations.models import Operation
+from fleet.operations.models import Operation, PlanRevision
 from fleet.operations.read_api import OperationDetailSerializer as OperationDetailSerializer
 from fleet.operations.read_api import OperationSerializer as OperationSerializer
 
 
 def with_plan_revision(qs: QuerySet[Operation]) -> QuerySet[Operation]:
-    return qs.select_related("principal").annotate(
-        latest_plan_revision=Max("plan_revisions__number")
+    # the plan's effects say who may approve each row (`services.latest_effects`)
+    # a filter, not DISTINCT ON: the rows' `plan_revisions` manager keeps building on this queryset
+    of_operation = PlanRevision.objects.filter(operation=OuterRef("operation")).order_by("-number")
+    newest = PlanRevision.objects.filter(number=Subquery(of_operation.values("number")[:1]))
+    return (
+        qs.select_related("principal")
+        .annotate(latest_plan_revision=Max("plan_revisions__number"))
+        .prefetch_related(Prefetch("plan_revisions", queryset=newest))
     )
 
 

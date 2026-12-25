@@ -178,6 +178,18 @@ def _plan(
     return [_step(n, environment_id, database) for n, database in enumerate(found, start=1)]
 
 
+def _rows(effects: list[dict[str, Any]], viewer: User) -> list[dict[str, Any]]:
+    return [
+        {
+            "what": f"Back up the database {effect.get('database_name', '')}",
+            "file": "",
+            "before": "",
+            "after": "",
+        }
+        for effect in effects
+    ]
+
+
 ACTION = Action(
     title="Backup",
     version=1,
@@ -190,4 +202,5 @@ ACTION = Action(
     cancel_task="core.backup.cancel",
     check_answer=answers.checked,
     refusal=texts.REFUSAL,
+    rows=_rows,
 )

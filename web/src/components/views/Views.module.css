@@ -1411,6 +1411,12 @@ p.menuItem {
 .kv dd > .fieldInput {
   justify-self: stretch;
 }
+/* one line each; the first one level with the label */
+.affects {
+  list-style: none;
+  margin: 0;
+  padding: calc((var(--control-height) - 1lh) / 2) 0;
+}
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1807,6 +1813,19 @@ p.menuItem {
 .lineTable tbody tr {
   cursor: default;
 }
+/* A cell of several parts, one below the other: what is new stands out, beside its sign. */
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.parts [data-change="added"] {
+  font-weight: var(--weight-semibold);
+}
+.parts [data-change="dropped"] {
+  color: var(--text-muted);
+}
 /* A table on a form is titled like a group (Address, Contact), at the left. */
 .sheet caption {
   text-align: start;
@@ -1968,6 +1987,9 @@ p.menuItem {
   }
   .kv dd {
     margin-block-end: var(--space-3);
+  }
+  .affects {
+    padding: 0;
   }
   /* an empty value takes one text line, not a control-height row */
   .kv dd:empty,

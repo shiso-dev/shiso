@@ -143,7 +143,7 @@ def test_the_affected_list_names_only_what_the_person_may_see(world):
     with pytest.raises(ValidationError) as refused:
         verb_op(ops, "restart", [env_target(world.envs["A1-stg"])])
     text = str(refused.value)
-    assert "A1-stg" in text and "and 2 others" in text
+    assert "A1-stg" in text and "and 2 other environments that you cannot see" in text
     assert "B1-" not in text and world.b.name not in text and world.b1.name not in text
 
 

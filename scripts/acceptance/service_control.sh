@@ -286,7 +286,7 @@ for verb in restart stop; do
   out=$(sc request $verb "${ENV[shared_a]}")
   note "$out"
   has "$verb is refused" "$out" "refused"
-  has "$verb: the list names both environments" "$out" "sc_shared_a (sc_shared_a, Client sc_shared_a), sc_shared_b (sc_shared_b, Client sc_shared_b)"
+  has "$verb: the list names both environments" "$out" "sc_shared_a / sc_shared_a (Client sc_shared_a), sc_shared_b / sc_shared_b (Client sc_shared_b)"
 done
 expect "it was not touched" "$(started shared) $(D inspect -f '{{.State.Running}}' sc-shared-1 | tr -d '\r')" "$before true"
 

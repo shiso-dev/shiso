@@ -6,7 +6,7 @@ action works on is its one `host` target (decision 0041), never an argument.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -67,6 +67,9 @@ class Action:
     # What each of these operations is about, beside its targets, as far as this person may see it:
     # {operation id: name}. For the title; asked once for a whole list.
     subjects: Callable[[list[Any], AuthorityContext], dict[Any, str]] | None = None
+    # The tab Plan: (effects, the person who reads) -> rows of "what", "file", "before", "after".
+    # None: the general shape (`fleet.operations.plan_rows`).
+    rows: Callable[[list[dict[str, Any]], User], list[dict[str, Any]]] | None = None
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
     def heading(self, names: list[str], *, client: bool = False, subject: str = "") -> str:
@@ -88,25 +91,42 @@ def involves_production_targets(targets: Targets) -> bool:
     ).exists()
 
 
-def production_class(action_type: str, targets: Targets) -> bool:
-    """Production for the approval code and the capability level: a production target, or, for an
-    action that can be exempt, a server target (the service on it may serve production) or a
-    service whose isolation is not `own` (decision 0171 point 14), or any mix that holds one of
-    them (decision 0170, fail closed)."""
+def reach(effects: Sequence[dict[str, Any]]) -> tuple[list[int], bool]:
+    """Whom a plan reaches: the other environments its effects are `shared` with, and whether
+    something is `unassigned` (nobody can tell whose it is). Every check of a right, of the
+    approval and of the code asks this."""
+    shared = sorted({pk for effect in effects for pk in effect.get("shared", ())})
+    return shared, any(effect.get("unassigned") for effect in effects)
+
+
+def reads_check(effects: Sequence[dict[str, Any]]) -> bool:
+    """The plan was made from a stored look at the server: its effects say whom it reaches."""
+    return any("shared" in effect or "unassigned" in effect for effect in effects)
+
+
+def production_class(
+    action_type: str, targets: Targets, effects: Sequence[dict[str, Any]] = ()
+) -> bool:
+    """Production for the approval code and the capability level: a plan that reaches beyond its
+    targets, a production target, or, for an action that can be exempt, a server target (the
+    service on it may serve production) or a service whose isolation is not `own` (decision 0171
+    point 14), or any mix that holds one of them (decision 0170, fail closed)."""
     on_host = ACTIONS[action_type].non_production_exempt and any(
         t["type"] == "host" for t in targets
     )
     shared = ACTIONS[action_type].non_production_exempt and service_control.not_own(targets)
-    return on_host or shared or involves_production_targets(targets)
+    return any(reach(effects)) or on_host or shared or involves_production_targets(targets)
 
 
-def needs_approval(action_type: str, targets: Targets) -> bool:
+def needs_approval(
+    action_type: str, targets: Targets, effects: Sequence[dict[str, Any]] = ()
+) -> bool:
     """Whether an operation waits for approval: the action's own rule, except that an action that
     can be exempt is exempt when the operation is not production class."""
     action = ACTIONS[action_type]
     if not action.requires_approval:
         return False
-    return not action.non_production_exempt or production_class(action_type, targets)
+    return not action.non_production_exempt or production_class(action_type, targets, effects)
 
 
 def _validate_echo(arguments: Any) -> dict[str, Any]:
@@ -148,6 +168,10 @@ def _validate_no_arguments(arguments: Any) -> dict[str, Any]:
     return {}
 
 
+def _row(what: str, after: str = "") -> dict[str, Any]:
+    return {"what": what, "file": "", "before": "", "after": after}
+
+
 def agent_step(targets: Targets, arguments: dict[str, Any]) -> dict[str, Any]:
     """The task an `agent.noop_marker` operation runs on its host: what `run_agent_task` is given.
     The resource is the host, so the lease and the fencing generation are the host's."""
@@ -178,6 +202,7 @@ def _service_action(verb: str) -> Action:
         target_types=frozenset({"environment", "host"}),
         runs_plan=True,
         refusal="You do not have permission to control services on these targets.",
+        rows=lambda effects, viewer: service_control.rows(verb, effects),
     )
 
 
@@ -194,6 +219,7 @@ ACTIONS: dict[str, Action] = {
         requires_approval=False,
         target_types=frozenset({"host"}),
         workflow="HostDiscoveryWorkflow",
+        rows=lambda effects, viewer: [_row("Scan the server", after="Nothing on it changes")],
     ),
 }
 
@@ -226,6 +252,9 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
                     {"effect": "echo", "message": arguments["message"]}
                 ],
                 requires_approval=True,
+                rows=lambda effects, viewer: [
+                    _row("Send back a message", e.get("message", "")) for e in effects
+                ],
             ),
             "agent.noop_marker": Action(
                 title="Agent test",
@@ -236,6 +265,9 @@ if getattr(settings, "SHISO_TEST_ACTIONS", False):
                 ],
                 requires_approval=True,
                 target_types=frozenset({"host"}),
+                rows=lambda effects, viewer: [
+                    _row("Write a marker file", e.get("args", {}).get("name", "")) for e in effects
+                ],
             ),
         }
     )

@@ -237,7 +237,7 @@ def test_operation_list_and_status_roles(page, live_server, ui_world, role):
         assert forged.status == 403
     page.get_by_role("tab", name="Approvals", exact=True).focus()
     page.keyboard.press("Home")
-    expect(page.get_by_role("tab", name="Steps", exact=True)).to_be_focused()
+    expect(page.get_by_role("tablist").get_by_role("tab").first).to_be_focused()
     for width in (1280, 640, 320):
         no_overflow(page, width)
         axe(page)

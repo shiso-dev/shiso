@@ -18,7 +18,14 @@ def optional_scope_fields(result: dict[str, Any], **kwargs: Any) -> dict[str, An
         "Resource": {"host_name", "also_serves_outside_scope"},
         "Scan": {"host_name"},
         "Operation": {"requester"},
-        "OperationDetail": {"requester", "steps", "result", "latest_plan"},
+        "OperationDetail": {
+            "requester",
+            "steps",
+            "result",
+            "latest_plan",
+            "plan_rows",
+            "also_affects",
+        },
         "Approval": {"approver_display_name"},
     }
     for name, schema in result["components"]["schemas"].items():

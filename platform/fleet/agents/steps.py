@@ -97,11 +97,17 @@ def ensure_task(
     approval = approvals.current_valid_approval(operation)
     if approval is not None:
         authority_ref = f"approval:{approval.pk}"
-    elif not needs_approval(operation.action_type, operation.targets):
+    elif not needs_approval(
+        operation.action_type, operation.targets, effects := services.latest_effects(operation)
+    ):
         if ACTIONS[operation.action_type].capability:
             arguments = services.latest_revision(operation).content["arguments"]
             services.require_capability(
-                operation.principal, operation.action_type, operation.targets, arguments
+                operation.principal,
+                operation.action_type,
+                operation.targets,
+                arguments,
+                effects,
             )
         authority_ref = f"operation:{operation.pk}"  # the request itself is the authority
     else:

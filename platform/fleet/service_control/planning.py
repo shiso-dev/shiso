@@ -18,6 +18,7 @@ from django.db.models import F
 
 from base.accounts.authority import AuthorityContext, visible_environments
 from base.accounts.models import User
+from base.tenancy.models import Environment
 
 # The agent's own patterns, narrowed so that `<host id>.<name>` fits the 127 characters a lease
 # resource name may have (`service:<host id>.<name>`). The helper and the logs, which take no lease,
@@ -191,16 +192,45 @@ def _uncertain(runtime: Any) -> str:
     return DOUBTS.get(doubt, UNCERTAIN) if doubt or None in environments else ""
 
 
-def _affected(runtime: Any, viewer: User) -> str:
-    """The environments on a shared service: the ones the person may see by name, the others as a
-    count, so no name of another client reaches them (0095)."""
-    ids = {m["environment"] for m in runtime.derived.get("members", [])}
+def _members(runtime: Any, viewer: User) -> str:
+    return affected({m["environment"] for m in runtime.derived.get("members", [])}, viewer)
+
+
+def _under_project(environment: Environment) -> str:
+    """The project first, unless the environment's name says so already."""
+    start = f"{environment.project.name} / "
+    return environment.name if environment.name.startswith(start) else f"{start}{environment.name}"
+
+
+def affected_each(ids: set[int], viewer: User) -> tuple[list[str], str]:
+    """These environments: the ones the person may see by name, the others as a count, so no name
+    of another client reaches them (0095)."""
     visible = visible_environments(AuthorityContext.for_user(viewer)).filter(pk__in=ids)
     envs = visible.select_related("client", "project").order_by("pk")
-    names = [f"{e.name} ({e.project.name}, {e.client.name})" for e in envs]
+    names = [f"{_under_project(e)} ({e.client.name})" for e in envs]
     hidden = len(ids) - len(names)
-    others = f"{hidden} other{'s' if hidden > 1 else ''}" if hidden else ""
+    noun = "environment" if hidden == 1 else "environments"
+    return names, f"{hidden} other {noun} that you cannot see" if hidden else ""
+
+
+def affected(ids: set[int], viewer: User) -> str:
+    """The same in one sentence part."""
+    names, others = affected_each(ids, viewer)
     return " and ".join(part for part in (", ".join(names), others) if part)
+
+
+def rows(verb: str, effects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The plan of `plan` as the tab Plan lists it."""
+    names = [e.get("args", {}) for e in effects]
+    return [
+        {
+            "what": f"{verb.capitalize()} the service {a.get('unit') or a.get('container', '')}",
+            "file": "",
+            "before": "",
+            "after": "",
+        }
+        for a in names
+    ]
 
 
 def probe_id(environment_id: int) -> str:
@@ -240,7 +270,7 @@ def plan(
             raise _refuse(
                 "targets",
                 f"{name} is shared by more than one environment; it cannot "
-                f"be controlled alone. Affected: {_affected(runtime, viewer)}.",
+                f"be controlled alone. Affected: {_members(runtime, viewer)}.",
             )
     if verb == "stop":
         members.reverse()

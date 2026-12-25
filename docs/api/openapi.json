@@ -18882,6 +18882,33 @@
                         "description": "Whether a cancelled operation had its approval by then, or ran without needing one: a\ncancel takes an approval back with this reason, and leaves that of a job that runs.",
                         "readOnly": true
                     },
+                    "plan_rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanRow"
+                        },
+                        "readOnly": true
+                    },
+                    "needs_code": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "also_affects": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "approval_note": {
+                        "type": "string",
+                        "description": "Who can approve, while nobody has.",
+                        "readOnly": true
+                    },
+                    "has_steps": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -18908,13 +18935,16 @@
                     "action_type",
                     "action_version",
                     "actions",
+                    "approval_note",
                     "approvals",
                     "blocked_resources",
                     "can_cancel",
                     "can_revise",
                     "created_at",
                     "has_blocked_resources",
+                    "has_steps",
                     "id",
+                    "needs_code",
                     "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
@@ -21219,6 +21249,22 @@
                 "required": [
                     "email",
                     "username"
+                ]
+            },
+            "PlanRow": {
+                "type": "object",
+                "description": "One line of the tab Plan. A cell is a text, or a list of {\"text\", \"change\"}.",
+                "properties": {
+                    "what": {},
+                    "file": {},
+                    "before": {},
+                    "after": {}
+                },
+                "required": [
+                    "after",
+                    "before",
+                    "file",
+                    "what"
                 ]
             },
             "PostBodyKindEnum": {

@@ -3884,6 +3884,12 @@ export interface components {
              *     cancel takes an approval back with this reason, and leaves that of a job that runs.
              */
             readonly passed_approval: boolean;
+            readonly plan_rows?: components["schemas"]["PlanRow"][];
+            readonly needs_code: boolean;
+            readonly also_affects?: string[];
+            /** @description Who can approve, while nobody has. */
+            readonly approval_note: string;
+            readonly has_steps: boolean;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
@@ -4744,6 +4750,13 @@ export interface components {
             email: string;
             first_name?: string;
             last_name?: string;
+        };
+        /** @description One line of the tab Plan. A cell is a text, or a list of {"text", "change"}. */
+        PlanRow: {
+            what: unknown;
+            file: unknown;
+            before: unknown;
+            after: unknown;
         };
         /**
          * @description * `message` - message

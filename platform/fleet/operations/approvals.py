@@ -1,7 +1,8 @@
 """Approvals bound to an exact plan revision.
 
 Creating an operation never approves it; `approve_operation` is a separate, explicit call, open to
-a human whose live grants give `approve_prod_change` over EVERY target (self-approval included).
+a human whose live grants give `approve_prod_change` over EVERY target and every other environment
+the latest plan reaches (self-approval included); what nobody can place takes an administrator.
 An approval is *stored* once and *judged* live by `approval_is_valid`, so losing the grant, MFA
 or the 24 h window ends it without any hook. Only a new plan revision invalidates explicitly.
 """
@@ -21,7 +22,13 @@ from base.accounts.models import User
 from base.accounts.services import has_totp
 from base.audit import services as audit
 from fleet.operations import outbox, services
-from fleet.operations.actions import ACTIONS, needs_approval, production_class
+from fleet.operations.actions import (
+    ACTIONS,
+    Targets,
+    needs_approval,
+    production_class,
+    reach,
+)
 from fleet.operations.models import Approval, Operation, PlanRevision, approval_lifetime
 
 S = Operation.State
@@ -34,14 +41,28 @@ def approval_context(actor: User) -> AuthorityContext:
     return AuthorityContext.for_user(actor, APPROVE, frozenset({"all", "assigned"}))
 
 
+def _covers_reach(ctx: AuthorityContext, targets: Targets, effects: list[dict[str, Any]]) -> bool:
+    """The right over the targets and every environment the plan names; `unassigned` takes an
+    administrator."""
+    shared, unassigned = reach(effects)
+    named = [{"type": "environment", "id": pk} for pk in shared]
+    return (not unassigned or ctx.is_administrator) and covers_targets(ctx, [*targets, *named])
+
+
 def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
+    # the targets first: who has no right there needs no look at the plan
     if not covers_targets(ctx, operation.targets):
+        return reasons.APPROVAL
+    effects = services.latest_effects(operation)
+    if not _covers_reach(ctx, operation.targets, effects):
         return reasons.APPROVAL
     action = ACTIONS.get(operation.action_type)
     if action is None or operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
         return reasons.OPERATION_STATE
     # one that waits is decided also when its environment needs no approval any more
-    if operation.state == S.QUEUED and not needs_approval(operation.action_type, operation.targets):
+    if operation.state == S.QUEUED and not needs_approval(
+        operation.action_type, operation.targets, effects
+    ):
         return reasons.OPERATION_STATE
     return None
 
@@ -51,8 +72,20 @@ class WrongCode(PermissionDenied):
 
 
 def involves_production(operation: Operation) -> bool:
-    """True when a target is a production environment, or a project or client that holds one."""
-    return production_class(operation.action_type, operation.targets)
+    """Production class: see `production_class`."""
+    effects = services.latest_effects(operation)
+    return production_class(operation.action_type, operation.targets, effects)
+
+
+def needs_code(operation: Operation) -> bool:
+    """Whether approving asks for the two-step code. An action that can be exempt asks it also of
+    one that waits: its environment may be production again when it runs."""
+    action = ACTIONS.get(operation.action_type)
+    if action is None:
+        return False
+    return involves_production(operation) or (
+        action.non_production_exempt and operation.state == S.WAITING_FOR_APPROVAL
+    )
 
 
 def check_fresh_code(actor: User, code: Any) -> None:
@@ -80,7 +113,17 @@ def approval_is_valid(approval: Approval, now: datetime | None = None) -> bool:
         approval.invalidated_at is None
         and approval.expires_at > (now or timezone.now())
         and approval.plan_revision.number == _latest_number(approval.operation)
-        and has_capability(approval.approver, APPROVE, approval.operation.targets)
+        and _still_may(approval)
+    )
+
+
+def _still_may(approval: Approval) -> bool:
+    effects = approval.plan_revision.content.get("effects", [])
+    shared, unassigned = reach(effects)
+    named = [{"type": "environment", "id": pk} for pk in shared]
+    targets = [*approval.operation.targets, *named]
+    return has_capability(approval.approver, APPROVE, targets) and (
+        not unassigned or approval_context(approval.approver).is_administrator
     )
 
 
@@ -112,8 +155,8 @@ def approve_operation(
 ) -> Approval:
     """Approve the operation's LATEST plan revision; returns the (possibly existing) approval.
 
-    A production operation needs a fresh two-step `code` (decision 0147), also on a trusted browser.
-    So does every service operation: its target may be production again when it runs.
+    `needs_code` says when a fresh two-step `code` is needed (decision 0147), also on a trusted
+    browser.
     Raises PermissionDenied (403, audited), WrongCode (a PermissionDenied: the API answers 400),
     ValidationError (400) for a malformed revision number or a missing code, OperationConflict
     (409) for a stale revision or a state that cannot be approved.
@@ -128,7 +171,9 @@ def approve_operation(
     revision = services.latest_revision(operation)
     if plan_revision != revision.number:
         raise OperationConflict(f"The latest plan revision is {revision.number}.")
-    if ACTIONS[operation.action_type].non_production_exempt or involves_production(operation):
+    # an action that can be exempt got here only as production class (check_approve): the class is
+    # not asked a second time, so a change in between cannot drop the code
+    if ACTIONS[operation.action_type].non_production_exempt or needs_code(operation):
         check_fresh_code(actor, code)
     now = timezone.now()
     existing = operation.approvals.filter(
@@ -203,6 +248,10 @@ def revise_plan(actor: User, operation: Operation, arguments: Any) -> PlanRevisi
         if operation.state == S.REJECTED:
             raise OperationConflict(reasons.PLAN_UNCHANGED)
         return latest
+    # whoever may not ask for this plan anew may not get it by revising
+    services.require_capability(
+        actor, operation.action_type, operation.targets, arguments, content["effects"]
+    )
     revision = PlanRevision.objects.create(
         operation=operation, number=latest.number + 1, content=content, digest=digest
     )

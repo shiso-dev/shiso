@@ -104,8 +104,9 @@ it("approve shows the target first and sends the plan revision it shows", async 
     ),
   );
 });
+const asks = { ...record, needs_code: true };
 it("approving production asks for the code and shows the server's refusal on that field", async () => {
-  const { user, send } = mount(dialog("approve"), async () => {
+  const { user, send } = mount(dialog("approve", asks), async () => {
     throw new WriteError(400, { code: ["That code is not right."] });
   });
   const field = await screen.findByRole("textbox", { name: /Two-step code/ });
@@ -127,7 +128,11 @@ it("approving production asks for the code and shows the server's refusal on tha
   expect(field.getAttribute("aria-invalid")).toBe("true");
 });
 it("approving a service operation asks for the code also when its environment is staging now", async () => {
-  const service = { ...staging, action_type: "core.service.restart" };
+  const service = {
+    ...staging,
+    action_type: "core.service.restart",
+    needs_code: true,
+  };
   const { user, send } = mount(dialog("approve", service));
   const field = await screen.findByRole("textbox", { name: /Two-step code/ });
   await user.type(field, "123456");
@@ -140,6 +145,33 @@ it("approving a service operation asks for the code also when its environment is
     ),
   );
 });
+it.each([
+  ["a staging target of any action", staging, true],
+  ["a production target", record, false],
+  [
+    "a service operation",
+    { ...staging, action_type: "core.service.restart" },
+    false,
+  ],
+])(
+  "approve follows the server about the code: %s",
+  async (_, data, needsCode) => {
+    const asked = { ...data, needs_code: needsCode };
+    const { user, send } = mount(dialog("approve", asked));
+    await screen.findByText("Acme live");
+    const field = screen.queryByRole("textbox", { name: /Two-step code/ });
+    expect(Boolean(field)).toBe(needsCode);
+    if (field) await user.type(field, "123456");
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith(
+        "/api/v1/models/operations.operation/op-1/actions/approve",
+        "POST",
+        { plan_revision: 2, ...(needsCode ? { code: "123456" } : {}) },
+      ),
+    );
+  },
+);
 it("revise starts from the current arguments and sends the changed ones", async () => {
   const { user, send } = mount(dialog("revise"));
   const box = (await screen.findByRole("textbox", {

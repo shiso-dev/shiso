@@ -28,7 +28,7 @@ from fleet.agents import job_watch, steps
 from fleet.agents.models import AgentTask
 from fleet.agents.tasks import OBSERVATION_TYPES
 from fleet.operations import approvals, leases, services
-from fleet.operations.actions import ACTIONS, agent_step, needs_approval
+from fleet.operations.actions import ACTIONS, agent_step, needs_approval, reads_check
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
 from fleet.schedules import LEASE_SWEEP
@@ -38,6 +38,8 @@ S = Operation.State
 AGENT_POLL_SECONDS = 1.0
 ANSWER_SECONDS = 20.0  # an agent that is there answers a question about its job sooner
 UNDER_WAY = (S.RUNNING, S.CANCELING)
+SERVICES_CHANGED = "The services of this environment changed since the plan. Ask again."
+SERVER_CHANGED = "The server changed since the plan. Check again."
 # kept in place of an answer that the action would have to judge, and its module is gone
 UNREAD = {"reason": "The module of this action is not loaded, so nobody can read the answer."}
 
@@ -49,7 +51,8 @@ def _lock(operation_id: str) -> Operation:  # call inside transaction.atomic
 def _judge(operation: Operation, approval_id: int) -> str:
     """'' when this approval lets the operation run now, else the reason it does not. An operation
     that needs no approval (non-production service control, 0170) is sent id 0 at creation."""
-    if approval_id == 0 and not needs_approval(operation.action_type, operation.targets):
+    effects = services.latest_effects(operation)
+    if approval_id == 0 and not needs_approval(operation.action_type, operation.targets, effects):
         return "" if operation.state == S.QUEUED else f"state_{operation.state}"
     approval = (
         Approval.objects.select_related("operation", "plan_revision", "approver")
@@ -128,6 +131,10 @@ def _runs_plan(operation: Operation) -> bool:
     return action is not None and action.runs_plan
 
 
+def _reads_check(operation: Operation) -> bool:
+    return operation.action_type in ACTIONS and reads_check(services.latest_effects(operation))
+
+
 def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     """The planned effects, if planning again gives the same ones."""
     content = services.latest_revision(operation).content
@@ -138,7 +145,9 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     except ValidationError:
         now = []
     if now != content["effects"]:
-        raise _non_retryable("The services of this environment changed since the plan. Ask again.")
+        raise _non_retryable(
+            SERVER_CHANGED if reads_check(content["effects"]) else SERVICES_CHANGED
+        )
     return now
 
 
@@ -211,6 +220,8 @@ def run_action(operation_id: str) -> dict[str, Any] | None:
             return planned[0] if len(planned) == 1 else {"steps": planned}
         if operation.result is not None:
             return None  # a retry: the effect already happened and is recorded
+        if _reads_check(operation):  # a newer look at the server may say something else
+            _plan_that_holds(operation)
         if operation.action_type != "noop.echo":
             raise _non_retryable("unsupported action type")
         message = services.latest_revision(operation).content["arguments"]["message"]
@@ -317,7 +328,7 @@ def _is_called_off(operation: Operation, step_id: str) -> bool:
         return False
     if operation.state == S.CANCELING:
         return True
-    if _runs_plan(operation):  # a scan may have come in between
+    if _runs_plan(operation) or _reads_check(operation):  # a scan may have come in between
         _plan_that_holds(operation)
     return False
 

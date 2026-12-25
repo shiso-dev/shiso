@@ -47,6 +47,16 @@ STATES = Operation.State.values
 WORDS = list(dict.fromkeys(STATUS_WORDS.values()))
 
 
+PLAN_HELP = "\n".join(
+    (
+        "What the operation does on the server, one line per change; + is added, − is removed.",
+        "Release in use: the version of the code that runs.",
+        "Add-ons path: the folders Odoo loads modules from, in this order.",
+        "Also affects: other environments that use the same files or service.",
+    )
+)
+
+
 def settled(expected: dict[str, Any]) -> dict[str, Any]:
     """The renamed snapshot plus exactly what the owner settled (0161 point 25) and the loader
     derives: nothing else may differ."""
@@ -82,6 +92,22 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     )
     ids = {**form["result"], "key": "plan_identifiers", "field": "plan_identifiers"}
     page["children"].insert(0, {**ids, "label": "Plan identifiers"})
+    # The tab Plan is one list of the changes; the stored plan sits with the technical details.
+    plan = next(n for n in walk_plain(declaration["form"]) if n.get("key") == "plan")
+    page["children"].insert(1, plan["children"][0])
+    changes = {"key": "plan_rows", "field": "plan_rows", "label": "Changes", "block": True}
+    plan["children"] = [{**form["result"], **changes, "widget": "line_table", "help": PLAN_HELP}]
+    # Steps is a page only when there are steps; a waiting operation says who can approve.
+    steps = next(n for n in walk_plain(declaration["form"]) if n.get("key") == "steps_tab")
+    steps["visible"] = ["!", ["has_steps", "=", False]]
+    approvals = next(n for n in walk_plain(declaration["form"]) if n.get("key") == "approvals_tab")
+    timeline = approvals["children"][0]
+    note = {**form["result"], "key": "approval_note", "field": "approval_note", "widget": "text"}
+    approvals["children"].insert(
+        0, {**note, "label": "Approvals", "visible": ["!", ["approval_note", "=", ""]]}
+    )
+    timeline["visible"] = ["!", ["approval_note", "!=", ""]]
+    form["latest_plan"]["help"] = "The plan as SHISO stores it, for support."
     # The verbs now come from the model API, in the order its registration lists them.
     declaration["verbs"] = ["delete", "approve", "reject", "revise", "cancel", "fail", "retry"]
     return expected

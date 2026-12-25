@@ -7,6 +7,7 @@ fails inside a savepoint, and then reads the winner's row, so exactly one operat
 
 import hashlib
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from django.apps import apps
@@ -144,6 +145,14 @@ def latest_revision(operation: Operation) -> PlanRevision:
     return operation.plan_revisions.order_by("-number").first()  # type: ignore[return-value]
 
 
+def latest_effects(operation: Operation) -> list[dict[str, Any]]:
+    """The effects of the newest plan version. A list of operations prefetches the newest one,
+    so asking this of each row costs no query."""
+    revisions = operation.plan_revisions.all()
+    latest = max(revisions, key=lambda revision: revision.number, default=None)
+    return latest.content.get("effects", []) if latest else []
+
+
 def plan_content(
     action_type: str, targets: list[dict[str, Any]], arguments: Any, viewer: User
 ) -> dict[str, Any]:
@@ -217,7 +226,9 @@ def create_operation(
         row.operation = operation
     OperationTarget.objects.bulk_create(rows)
     content = plan_content(action_type, canonical, arguments, principal)
-    waiting = needs_approval(action_type, canonical)
+    # asked again, now that the plan says whom it reaches; a refusal rolls everything back
+    require_capability(principal, action_type, canonical, arguments, content["effects"])
+    waiting = needs_approval(action_type, canonical, content["effects"])
     PlanRevision.objects.create(
         operation=operation, number=1, content=content, digest=sha256_hex(content)
     )
@@ -254,21 +265,30 @@ NON_PRODUCTION_LEVELS = frozenset({"all", "assigned", "assigned_nonprod"})
 
 
 def holds_capability(
-    person: User, capability: str, action_type: str, targets: list[dict[str, Any]]
+    person: User,
+    capability: str,
+    action_type: str,
+    targets: list[dict[str, Any]],
+    effects: Sequence[dict[str, Any]] = (),
 ) -> bool:
-    levels = PRODUCTION_LEVELS if production_class(action_type, targets) else NON_PRODUCTION_LEVELS
+    production = production_class(action_type, targets, effects)
+    levels = PRODUCTION_LEVELS if production else NON_PRODUCTION_LEVELS
     return has_capability(person, capability, targets, levels)
 
 
 def require_capability(
-    principal: User, action_type: str, targets: list[dict[str, Any]], arguments: dict[str, Any]
+    principal: User,
+    action_type: str,
+    targets: list[dict[str, Any]],
+    arguments: dict[str, Any],
+    effects: Sequence[dict[str, Any]] = (),
 ) -> None:
     """The person may run this action on these targets now. Asked when an operation is created and,
     when no approver answers for it, again before each of its steps."""
     action = ACTIONS[action_type]
     if action.capability is None:
         return
-    if holds_capability(principal, action.capability, action_type, targets):
+    if holds_capability(principal, action.capability, action_type, targets, effects):
         return
     if not involves_production_targets(targets) and has_capability(
         principal, action.capability, targets, NON_PRODUCTION_LEVELS
