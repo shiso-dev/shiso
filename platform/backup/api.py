@@ -103,6 +103,7 @@ BACKUP_API = ModelAPI(
     detail_serializer=BackupDetailSerializer,
     read_only=True,
     declared=False,  # no screen yet
+    grouped=False,
     capability=VIEW_INVENTORY,
     filter_params={
         "environment": "environment_id",

@@ -17,11 +17,13 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from django.db.models import (
+    Case,
     CharField,
     OuterRef,
     Q,
     QuerySet,
     Subquery,
+    When,
 )
 from django.db.models.functions import Coalesce
 
@@ -204,18 +206,21 @@ def _capable(
     return capable_grants(services.active_grants(user), capability, levels)
 
 
-def effective_level(capability: str) -> Coalesce:
+def effective_level(capability: str) -> Case:
     """The level of `capability` for each grant: the person's own override if there is one, else
-    their role's. One subquery pair inside the grants query, never a loop per grant.
+    their role's. An administrator line without client, project and environment takes its role's:
+    a level set on the person takes nothing from it. Subqueries inside the grants query, never a
+    loop per grant.
 
     A level other than none counts as holding the permission, `request` included; callers that
     need more pass `levels` (decision 0135).
     """
     mine = PersonCapability.objects.filter(user_id=OuterRef("user_id"), capability=capability)
     role = RoleCapability.objects.filter(role_id=OuterRef("role_id"), capability=capability)
-    return Coalesce(
-        Subquery(mine.values("level")[:1]),
-        Subquery(role.values("level")[:1]),
+    role_level = Subquery(role.values("level")[:1])
+    return Case(
+        When(services.UNSCOPED_ADMINISTRATOR, then=role_level),
+        default=Coalesce(Subquery(mine.values("level")[:1]), role_level),
         output_field=CharField(),
     )
 

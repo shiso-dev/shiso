@@ -2410,15 +2410,6 @@ export interface components {
              */
             readonly command: string;
         };
-        BackupListResponse: components["schemas"]["BackupPage"] | components["schemas"]["ListGroups"];
-        BackupPage: {
-            count: number;
-            /** Format: uri */
-            next: string | null;
-            /** Format: uri */
-            previous: string | null;
-            results: components["schemas"]["Backup"][];
-        };
         /**
          * @description * `running` - Running
          *     * `captured` - On its own server only
@@ -4076,6 +4067,20 @@ export interface components {
              */
             previous: string | null;
             results: components["schemas"]["AuditEventList"][];
+        };
+        PaginatedBackupList: {
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             */
+            next: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             */
+            previous: string | null;
+            results: components["schemas"]["Backup"][];
         };
         PaginatedBranchList: {
             count: number;
@@ -7146,8 +7151,6 @@ export interface operations {
                 /** @description The pagination cursor value. */
                 cursor?: string;
                 environment?: number;
-                /** @description Group key; dates accept :day, :week, :month (default), :year. */
-                group_by?: string;
                 operation?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -7157,8 +7160,6 @@ export interface operations {
                 /** @description A search term. */
                 search?: string;
                 state?: string;
-                /** @description IANA zone for date groups; defaults to the server time zone. */
-                timezone?: string;
                 type?: string;
             };
             header?: never;
@@ -7172,7 +7173,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BackupListResponse"];
+                    "application/json": components["schemas"]["PaginatedBackupList"];
                 };
             };
         };

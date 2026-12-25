@@ -47,7 +47,9 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
         .select_related("role")
         .order_by("id")
     )
-    overrides = dict(person.capability_overrides.values_list("capability", "level"))
+    # At an administrator a stored level does not apply; it is kept for when the role goes.
+    stored = person.capability_overrides.values_list("capability", "level")
+    overrides = {} if services.is_administrator(person) else dict(stored)
     role_levels = {
         (c.role_id, c.capability): c.level
         for c in RoleCapability.objects.filter(role_id__in={g.role_id for g in grants})

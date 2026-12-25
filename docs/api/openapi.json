@@ -3115,8 +3115,9 @@
                 "operationId": "models_backup.backup_list",
                 "parameters": [
                     {
-                        "in": "query",
                         "name": "client",
+                        "in": "query",
+                        "required": false,
                         "schema": {
                             "type": "integer"
                         }
@@ -3131,19 +3132,12 @@
                         }
                     },
                     {
-                        "in": "query",
                         "name": "environment",
+                        "in": "query",
+                        "required": false,
                         "schema": {
                             "type": "integer"
                         }
-                    },
-                    {
-                        "in": "query",
-                        "name": "group_by",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Group key; dates accept :day, :week, :month (default), :year."
                     },
                     {
                         "name": "operation",
@@ -3175,8 +3169,9 @@
                         }
                     },
                     {
-                        "in": "query",
                         "name": "project",
+                        "in": "query",
+                        "required": false,
                         "schema": {
                             "type": "integer"
                         }
@@ -3197,14 +3192,6 @@
                         "schema": {
                             "type": "string"
                         }
-                    },
-                    {
-                        "in": "query",
-                        "name": "timezone",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "IANA zone for date groups; defaults to the server time zone."
                     },
                     {
                         "name": "type",
@@ -3231,7 +3218,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/BackupListResponse"
+                                    "$ref": "#/components/schemas/PaginatedBackupList"
                                 }
                             }
                         },
@@ -13021,47 +13008,6 @@
                     "type"
                 ]
             },
-            "BackupListResponse": {
-                "oneOf": [
-                    {
-                        "$ref": "#/components/schemas/BackupPage"
-                    },
-                    {
-                        "$ref": "#/components/schemas/ListGroups"
-                    }
-                ]
-            },
-            "BackupPage": {
-                "type": "object",
-                "properties": {
-                    "count": {
-                        "type": "integer",
-                        "minimum": 0
-                    },
-                    "next": {
-                        "type": "string",
-                        "format": "uri",
-                        "nullable": true
-                    },
-                    "previous": {
-                        "type": "string",
-                        "format": "uri",
-                        "nullable": true
-                    },
-                    "results": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/Backup"
-                        }
-                    }
-                },
-                "required": [
-                    "count",
-                    "next",
-                    "previous",
-                    "results"
-                ]
-            },
             "BackupStateEnum": {
                 "enum": [
                     "running",
@@ -19442,6 +19388,39 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/AuditEventList"
+                        }
+                    }
+                }
+            },
+            "PaginatedBackupList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Backup"
                         }
                     }
                 }

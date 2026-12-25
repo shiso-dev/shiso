@@ -97,10 +97,14 @@ def active_grants_of_people(ids: Iterable[int]) -> models.QuerySet[Grant]:
     return _mfa_enforced(_live_grants().filter(user__in=ids, user__is_service_account=False))
 
 
+# The line that makes an administrator.
+UNSCOPED_ADMINISTRATOR = models.Q(
+    role__key=ADMINISTRATOR, client=None, project=None, environment=None
+)
+
+
 def _unscoped_administrator_grants() -> models.QuerySet[Grant]:
-    return _live_grants().filter(
-        role__key=ADMINISTRATOR, client=None, project=None, environment=None
-    )
+    return _live_grants().filter(UNSCOPED_ADMINISTRATOR)
 
 
 def administrator_grants() -> models.QuerySet[Grant]:
