@@ -148,6 +148,50 @@ it("raises by keyboard and clears back to Same as role", async () => {
     ),
   );
 });
+it.each([1, 2])(
+  "says once in its row which stored level does not count (%i lines)",
+  (lines) => {
+    const rows = permissions.map((p) => ({
+      ...p,
+      differs: false,
+      lines: Array.from({ length: lines }, (_, n) => ({
+        ...p.lines[0],
+        grant: 7 + n,
+      })),
+    }));
+    mount(record, rows);
+    expect(
+      screen.getAllByText(
+        "Set on this person: All. Applies again without the Administrator role.",
+      ),
+    ).toHaveLength(1);
+    // the choice shows what applies, not the level that waits
+    expect(
+      screen.getByRole("button", { name: /^(?!Help: ).*View logs/ })
+        .textContent,
+    ).toContain("Same as role");
+  },
+);
+it("says a None that does not count nowhere but in that sentence", () => {
+  const stored = row("view_logs", "View logs", "none");
+  // as the query reads it: under an administrator the other line still says "none"
+  mount(record, [
+    {
+      ...stored,
+      differs: false,
+      lines: [
+        { ...stored.lines[0], role_level: "all", effective_level: "all" },
+        { ...stored.lines[0], grant: 8, effective_level: "none" },
+      ],
+    },
+  ]);
+  const cells = within(screen.getByRole("table")).getAllByRole("cell");
+  expect(cells.map((cell) => cell.textContent)).toEqual([
+    "All",
+    "Assigned only",
+  ]);
+  expect(screen.getAllByText(/None/, { ignore: "option" })).toHaveLength(1);
+});
 it("says once why a refused person cannot be changed", () => {
   mount({
     ...record,

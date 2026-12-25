@@ -40,11 +40,13 @@ Scope = Client | Project | Environment | None
 _ADMIN_GRANTS_LOCK = 0x5348495F4F02  # serialises revokes: concurrent ones cannot remove every admin
 
 
-def _live_grants() -> models.QuerySet[Grant]:
+def _unended_grants() -> models.QuerySet[Grant]:
     now = timezone.now()
-    return Grant.objects.filter(user__is_active=True).filter(
-        models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now)
-    )
+    return Grant.objects.filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now))
+
+
+def _live_grants() -> models.QuerySet[Grant]:
+    return _unended_grants().filter(user__is_active=True)
 
 
 def mfa_required_roles() -> list[str]:
@@ -480,8 +482,10 @@ def deactivate_service_account(actor: User, sa: User) -> None:
 
 
 def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[User]:
-    """Annotate `holds_administrator`, so a list of people checks it without a query per row."""
-    held = _unscoped_administrator_grants().filter(user=models.OuterRef("pk"))
+    """Annotate `holds_administrator`, so a list of people checks it without a query per row.
+    For the page only, never an access decision: it counts an administrator line that has not ended
+    also while its person cannot use it yet (not active, no two-step sign-in)."""
+    held = _unended_grants().filter(UNSCOPED_ADMINISTRATOR, user=models.OuterRef("pk"))
     return users.annotate(holds_administrator=models.Exists(held))
 
 

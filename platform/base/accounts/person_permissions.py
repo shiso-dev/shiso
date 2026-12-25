@@ -4,7 +4,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
@@ -40,16 +40,21 @@ def check_set_override(ctx: AuthorityContext, person: User) -> str | None:
 
 
 def permissions_of(person: User) -> list[dict[str, Any]]:
-    """Each capability: the role level per live access line, the override, the effective level."""
+    """Each capability: the role level per live access line, the override, the effective level.
+
+    With an administrator line that has not ended, usable yet or not, a stored level does not count
+    on that line: `override` still names it and `differs` is False."""
     grants = list(
         Grant.objects.filter(user=person)
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
         .select_related("role")
+        .annotate(
+            fixed=ExpressionWrapper(services.UNSCOPED_ADMINISTRATOR, output_field=BooleanField())
+        )
         .order_by("id")
     )
-    # At an administrator a stored level does not apply; it is kept for when the role goes.
-    stored = person.capability_overrides.values_list("capability", "level")
-    overrides = {} if services.is_administrator(person) else dict(stored)
+    overrides = dict(person.capability_overrides.values_list("capability", "level"))
+    administrator = any(g.fixed for g in grants)
     role_levels = {
         (c.role_id, c.capability): c.level
         for c in RoleCapability.objects.filter(role_id__in={g.role_id for g in grants})
@@ -65,7 +70,8 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
                     "grant": g.pk,
                     "role": g.role.name,
                     "role_level": role_level,
-                    "effective_level": override or role_level,
+                    # as `effective_level` reads this line
+                    "effective_level": role_level if g.fixed else override or role_level,
                 }
             )
         rows.append(
@@ -75,7 +81,7 @@ def permissions_of(person: User) -> list[dict[str, Any]]:
                 "help": level_sets.CAPABILITY_HELP[capability],
                 "group": level_sets.GROUP_OF[capability],
                 "override": override,
-                "differs": override is not None,
+                "differs": override is not None and not administrator,
                 "lines": lines,
                 "choices": [
                     SAME_CHOICE,

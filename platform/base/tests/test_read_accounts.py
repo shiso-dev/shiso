@@ -70,8 +70,7 @@ def test_people_and_pending_invitations_are_administrator_only():
             "edit": {"allowed": True},
             "set_permission": {
                 "allowed": False,
-                "reason": "An administrator's permissions are fixed. Change their access instead. "
-                "A level set earlier applies again without the Administrator role.",
+                "reason": "An administrator's permissions are fixed. Change their access instead.",
             },
             "deactivate": {"allowed": False, "reason": "You cannot deactivate yourself."},
             "reset_sign_in": {

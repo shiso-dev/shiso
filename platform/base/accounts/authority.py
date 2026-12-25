@@ -23,6 +23,7 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    Value,
     When,
 )
 from django.db.models.functions import Coalesce
@@ -206,7 +207,7 @@ def _capable(
     return capable_grants(services.active_grants(user), capability, levels)
 
 
-def effective_level(capability: str) -> Case:
+def effective_level(capability: str) -> Coalesce:
     """The level of `capability` for each grant: the person's own override if there is one, else
     their role's. An administrator line without client, project and environment takes its role's:
     a level set on the person takes nothing from it. Subqueries inside the grants query, never a
@@ -217,12 +218,12 @@ def effective_level(capability: str) -> Case:
     """
     mine = PersonCapability.objects.filter(user_id=OuterRef("user_id"), capability=capability)
     role = RoleCapability.objects.filter(role_id=OuterRef("role_id"), capability=capability)
-    role_level = Subquery(role.values("level")[:1])
-    return Case(
-        When(services.UNSCOPED_ADMINISTRATOR, then=role_level),
-        default=Coalesce(Subquery(mine.values("level")[:1]), role_level),
-        output_field=CharField(),
+    own = Case(
+        When(services.UNSCOPED_ADMINISTRATOR, then=Value(None)),
+        default=Subquery(mine.values("level")[:1]),
     )
+    # the role's level stands once: every subquery is SQL to build, on every request
+    return Coalesce(own, Subquery(role.values("level")[:1]), output_field=CharField())
 
 
 def capable_grants(

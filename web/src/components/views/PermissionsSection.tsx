@@ -129,6 +129,10 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                       .role_level,
                                   )
                                 : "";
+                              // stored on the person, not counting now
+                              const waiting = row.differs
+                                ? ""
+                                : text(row.override);
                               return (
                                 <FieldRow
                                   key={capability}
@@ -144,7 +148,9 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                     <Select
                                       id={`permission-${capability}`}
                                       label={label}
-                                      value={text(row.override) || SAME}
+                                      value={
+                                        row.differs ? text(row.override) : SAME
+                                      }
                                       options={choices}
                                       disabled={refused || busy === capability}
                                       onChange={(next) =>
@@ -154,6 +160,15 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                                     {single && (
                                       <span className={styles.muted}>
                                         Role: {levelName(row, role)}
+                                      </span>
+                                    )}
+                                    {waiting && (
+                                      <span
+                                        className={`${styles.muted} ${layout.waiting}`}
+                                      >
+                                        Set on this person:{" "}
+                                        {levelName(row, waiting)}. Applies again
+                                        without the Administrator role.
                                       </span>
                                     )}
                                   </div>
@@ -194,17 +209,25 @@ export default function PermissionsSection({ value, record }: FieldProps) {
                 {rows.map((row) => (
                   <tr key={text(row.capability)}>
                     <th scope="row">{text(row.label)}</th>
-                    {(row.lines as unknown[]).map(object).map((line) => (
-                      <td key={text(line.grant)}>
-                        {levelName(row, text(line.effective_level))}
-                        {line.effective_level !== line.role_level && (
-                          <span className={styles.muted}>
-                            {" "}
-                            (role: {levelName(row, text(line.role_level))})
-                          </span>
-                        )}
-                      </td>
-                    ))}
+                    {(row.lines as unknown[]).map(object).map((line) => {
+                      // a level that waits is said once, in its row above
+                      const level = text(
+                        row.override && !row.differs
+                          ? line.role_level
+                          : line.effective_level,
+                      );
+                      return (
+                        <td key={text(line.grant)}>
+                          {levelName(row, level)}
+                          {level !== line.role_level && (
+                            <span className={styles.muted}>
+                              {" "}
+                              (role: {levelName(row, text(line.role_level))})
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

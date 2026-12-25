@@ -5,13 +5,21 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from base.accounts import level_sets, permission_files, person_permissions, services
+from base.accounts import (
+    action_reasons,
+    level_sets,
+    permission_files,
+    person_permissions,
+    services,
+)
 from base.accounts.authority import (
     CAPABILITY_LEVELS,
     AuthorityContext,
     capable_grants,
+    effective_level,
     has_capability,
 )
 from base.accounts.models import Grant, PersonCapability, Role, RoleCapability, User
@@ -167,25 +175,82 @@ def test_the_administrator_roles_own_level_still_counts(world):
     assert not has_capability(late, "approve_prod_change", targets)
 
 
+def page_matches_the_query(user: User) -> None:
+    """Each line of the page says what the access query reads on that line."""
+    for row in person_permissions.permissions_of(user):
+        query = Grant.objects.annotate(level=effective_level(row["capability"]))
+        for line in row["lines"]:
+            found = query.get(pk=line["grant"]).level
+            assert line["effective_level"] == (found or "none"), row["capability"]
+
+
 def test_the_page_of_an_administrator_shows_no_stored_none(world):
     late = late_admin(ADMIN_LINE, ("developer", {"client": world.a.client}))
     for row in person_permissions.permissions_of(late):
-        assert (row["override"], row["differs"]) == (None, False), row["capability"]
-        assert [line["effective_level"] for line in row["lines"]] == [
-            line["role_level"] for line in row["lines"]
-        ]
-        assert row["lines"][0]["effective_level"] == "all", row["capability"]
+        assert (row["override"], row["differs"]) == ("none", False), row["capability"]
+        admin, developer = row["lines"]
+        assert admin["effective_level"] == admin["role_level"] == "all", row["capability"]
+        assert developer["effective_level"] == "none", row["capability"]
+    page_matches_the_query(late)
     reason = person_permissions.check_set_override(AuthorityContext.for_user(world.admin), late)
-    assert reason and "applies again" in reason
+    assert reason == action_reasons.OVERRIDE_ADMINISTRATOR
+    assert "applies again" not in reason
     Grant.objects.filter(user=late, role__key="administrator").delete()
     for row in person_permissions.permissions_of(late):
-        assert (row["override"], row["lines"][0]["effective_level"]) == ("none", "none")
+        assert (row["override"], row["differs"]) == ("none", True)
+        assert row["lines"][0]["effective_level"] == "none"
 
 
-def test_the_page_without_two_step_sign_in_is_as_before(world):
+@pytest.mark.parametrize("how", ["not active yet", "without two-step sign-in"])
+def test_an_administrator_to_be_reads_as_one_and_has_no_right_yet(world, how):
     late = person("late", ADMIN_LINE, **NONE)
+    if how == "not active yet":
+        User.objects.filter(pk=late.pk).update(is_active=False)
+        late.refresh_from_db()
+        add_totp(late)
+    page = person_permissions.permissions_of(late)
+    for row in page:
+        assert (row["override"], row["differs"]) == ("none", False), row["capability"]
+        assert [line["effective_level"] for line in row["lines"]] == ["all"], row["capability"]
+    page_matches_the_query(late)
+    with pytest.raises(ValidationError) as refused:
+        person_permissions.set_override(world.admin, late, "approve_prod_change", "none")
+    assert refused.value.messages == [action_reasons.OVERRIDE_ADMINISTRATOR]
+    assert set(late.capability_overrides.values_list("level", flat=True)) == {"none"}
+    listed = services.with_administrator_flag(User.objects.filter(pk=late.pk)).get()
+    assert listed.holds_administrator  # type: ignore[attr-defined]
+    # only the page says so: no right until the line can be used
     assert not services.is_administrator(late)
-    assert {row["override"] for row in person_permissions.permissions_of(late)} == {"none"}
+    assert not services.administrator_grants().filter(user=late).exists()
+    assert not AuthorityContext.for_user(late).is_administrator
+    assert not any(rights(late, world).values())
+
+    User.objects.filter(pk=late.pk).update(is_active=True)
+    late.refresh_from_db()
+    if how == "without two-step sign-in":
+        add_totp(late)
+    assert person_permissions.permissions_of(late) == page
+    assert all(rights(late, world).values())
+
+
+@pytest.mark.parametrize("how", ["of a client", "ended"])
+def test_a_line_that_makes_no_administrator_leaves_the_stored_level(world, how):
+    late = person("late", ("developer", {"client": world.a.client}), **NONE)
+    scope: dict[str, Any] = {
+        "of a client": {"client": world.a.client},
+        "ended": {"expires_at": timezone.now() - timedelta(hours=1)},
+    }[how]
+    Grant.objects.create(user=late, role=Role.objects.get(key="administrator"), **scope)
+    for row in person_permissions.permissions_of(late):
+        assert (row["override"], row["differs"]) == ("none", True), row["capability"]
+        assert {line["effective_level"] for line in row["lines"]} == {"none"}
+    page_matches_the_query(late)
+    person_permissions.set_override(world.admin, late, "view_logs", "all")
+
+
+def test_the_roles_level_stands_once_in_the_access_query():
+    query = Grant.objects.annotate(level=effective_level("view_logs")).query
+    assert str(query).count('FROM "accounts_rolecapability"') == 1
 
 
 def test_a_service_account_of_that_administrator_is_limited_by_its_own_lines_only(world):

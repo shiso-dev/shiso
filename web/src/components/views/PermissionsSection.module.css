@@ -10,7 +10,12 @@
   grid-template-columns: minmax(0, 12rem) auto;
   justify-content: start;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+}
+/* Its own line under the choice, without widening the columns above it. */
+.waiting {
+  grid-column: 1 / -1;
+  contain: inline-size;
 }
 .scopes {
   margin-block-start: var(--space-6);

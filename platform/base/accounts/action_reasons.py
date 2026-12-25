@@ -71,10 +71,7 @@ PLAN_PRINCIPAL = NotAllowed("Only the person who requested this operation can re
 ADMINISTRATOR_ROLE_FIXED = (
     "The Administrator role's permissions are fixed so that someone can always manage access."
 )
-OVERRIDE_ADMINISTRATOR = (
-    "An administrator's permissions are fixed. Change their access instead. "
-    "A level set earlier applies again without the Administrator role."
-)
+OVERRIDE_ADMINISTRATOR = "An administrator's permissions are fixed. Change their access instead."
 OVERRIDE_SERVICE_ACCOUNT = "A service account takes its permissions from its role and its owner."
 OVERRIDE_ARCHIVED = "A former client user cannot be given permissions."
 REJECT_STATE = "Only an operation waiting for approval can be rejected."
