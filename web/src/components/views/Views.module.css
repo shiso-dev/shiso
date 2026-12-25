@@ -595,6 +595,10 @@
   min-block-size: var(--control-compact);
   min-inline-size: var(--control-compact);
 }
+/* The first one shares its line with the search picture; a long name ends in dots. */
+.searchBox .filterChip {
+  max-inline-size: calc(100% - var(--space-6));
+}
 .searchBox .filterChip button {
   min-block-size: var(--control-compact);
   min-inline-size: var(--control-compact);

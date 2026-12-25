@@ -512,6 +512,8 @@
   .current button {
     block-size: var(--space-6);
     margin-block: calc(-1 * var(--line-width)) calc(-1 * var(--space-1));
+    /* it reaches down, its picture stays level with the name */
+    padding-block-end: calc(var(--space-1) + var(--line-width));
   }
   /* The row keeps the name's height whether or not the gear has arrived: nothing moves then. */
   .titleParents + .current,

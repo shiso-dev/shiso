@@ -350,6 +350,7 @@
  "platform/tests/test_role_script.py": 44.6,
  "platform/tests/test_runner.py": 130.6,
  "platform/tests/test_screen_names.py": 0.0,
+ "platform/tests/test_screen_rules_e2e.py": 200.8,
  "platform/tests/test_screen_texts.py": 0.3,
  "platform/tests/test_screenfix_e2e.py": 9.5,
  "platform/tests/test_script_and_task_branches.py": 3.1,

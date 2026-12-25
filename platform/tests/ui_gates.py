@@ -179,7 +179,7 @@ def ui_gate_failures(page: Page, route: str) -> list[str]:
 
 def force(page: Page, selector: str, state: str | None) -> None:
     """Pin :hover, :focus or :focus-visible on every element that matches, as if the pointer or
-    keyboard were there (None releases it). Same effect as DevTools' "Force element state"."""
+    keyboard were there (two states with a space between, None releases it). Same effect as DevTools' "Force element state"."""
     cdp = page.context.new_cdp_session(page)
     cdp.send("DOM.enable")
     cdp.send("CSS.enable")
@@ -187,7 +187,7 @@ def force(page: Page, selector: str, state: str | None) -> None:
     for node in cdp.send("DOM.querySelectorAll", {"nodeId": root, "selector": selector})["nodeIds"]:
         cdp.send(
             "CSS.forcePseudoState",
-            {"nodeId": node, "forcedPseudoClasses": [state] if state else []},
+            {"nodeId": node, "forcedPseudoClasses": state.split() if state else []},
         )
 
 
