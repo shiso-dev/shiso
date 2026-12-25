@@ -51,7 +51,7 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
     with fake_smtp() as smtp:
         page.goto(f"{live_server.url}/mail-servers")
         settled(page)
-        page.get_by_role("button", name="New mail server").click()
+        page.get_by_role("button", name="New", exact=True).click()
         expect(page.get_by_role("button", name="Save")).to_be_visible()
         form = page.get_by_role("main")
         field(form, "Name").fill("Company SMTP")
@@ -76,7 +76,7 @@ def test_an_administrator_sets_up_mail_adds_a_webhook_and_reads_the_delivery_log
 
     page.goto(f"{live_server.url}/channels")
     settled(page)
-    page.get_by_role("button", name="New alert channel").click()
+    page.get_by_role("button", name="New", exact=True).click()
     expect(page.get_by_role("button", name="Save")).to_be_visible()
     form = page.get_by_role("main")
     field(form, "Name").fill("Partner hook")

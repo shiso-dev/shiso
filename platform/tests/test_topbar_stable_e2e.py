@@ -33,7 +33,7 @@ def page() -> Iterator[Page]:
             connections.close_all()
 
 
-# The switcher and the logo, then the right side; apart from them, the app's name and menus.
+# The logo, then the right side; apart from them, the app's name and menus.
 MEASURE = """() => {
   const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.width]; };
   const nav = document.querySelector('header nav');
@@ -43,14 +43,14 @@ MEASURE = """() => {
     if (el === nav) {
       after = true;
       [...el.children].forEach((entry, j) => own['entry-' + j] = box(entry));
-    } else if (i < 2) fixed['left-' + i] = box(el);
+    } else if (i < 1) fixed['left-' + i] = box(el);
     else if (after && el.getBoundingClientRect().width) fixed['right-' + el.tagName + i] = box(el);
     else if (!after) own['app-name'] = box(el);
   });
   // the right side is named from the end, which does not depend on the app name
   const out = {};
   Object.keys(fixed).forEach((k, i, all) =>
-    out[i < 2 ? k : 'right-' + (all.length - i)] = fixed[k]);
+    out[i < 1 ? k : 'right-' + (all.length - i)] = fixed[k]);
   return { fixed: out, own };
 }"""
 
@@ -71,10 +71,10 @@ def test_top_bar_elements_keep_their_x_and_width_on_every_screen(page, live_serv
         settled(page)
         scroll = page.evaluate("document.documentElement.scrollHeight > innerHeight")
         scrolls.add(scroll)
-        app = "base.menu_fleet" if key == "record" else key
+        app = "base.menu_projects" if key == "record" else key
         measured[f"{page.url} (scrolls={scroll})"] = (app, page.evaluate(MEASURE))
     assert scrolls == {True, False}, "needs one scrolling and one short page"
-    assert all(len(boxes["fixed"]) > 5 for _, boxes in measured.values())
+    assert all(len(boxes["fixed"]) > 4 for _, boxes in measured.values())
     first: dict[str, tuple[str, dict[str, Any]]] = {}
     moved = []
     for url, (app, boxes) in measured.items():
