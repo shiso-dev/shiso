@@ -106,10 +106,16 @@ export default function ReferencePicker({
   // The record that stood there before the box was emptied.
   const emptied = useRef<{ id: unknown; name: string } | null>(null);
   const [more, setMore] = useState<string | null>(null);
-  // The window was opened from the field, so the focus goes back there when it has closed.
+  // The window was opened from the field, so the focus goes back there when it has closed, unless
+  // the person is elsewhere by then (a window that was waited for is not drawn over writing).
   const opened = useRef(false);
   useEffect(() => {
-    if (more === null && opened.current) box.current?.focus();
+    if (
+      more === null &&
+      opened.current &&
+      document.activeElement === document.body
+    )
+      box.current?.focus();
     opened.current = more !== null;
   }, [more]);
   const selectedLabel = useRef(initialLabel);

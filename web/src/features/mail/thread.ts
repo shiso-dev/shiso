@@ -3,6 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { readJSON } from "../../api/client";
 import type { components } from "../../api/schema";
 import { refetching } from "../../lib/background";
+import { writable } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
 import { useShortcut } from "../../lib/shortcuts";
 
@@ -45,8 +46,21 @@ export function useSendKey(
   });
 }
 
-/** Where the cursor stands in a box that Edit, Save or Discard is drawing anew, by draft. */
-const places = new Map<string, [number, number]>();
+/** Where a box stood, by draft, while Edit, Save or Discard draws it anew: the cursor in it, and
+ * its distance from the top of the window when it was in sight. */
+const places = new Map<
+  string,
+  { cursor?: [number, number]; top: number | null }
+>();
+
+/** Scroll what holds `area` until it stands `top` below the window's top edge again. */
+function scrollBack(area: HTMLElement, top: number) {
+  const off = () => area.getBoundingClientRect().top - top;
+  for (let held = area.parentElement; held; held = held.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(held).overflowY))
+      held.scrollBy({ top: off(), behavior: "instant" });
+  window.scrollBy({ top: off(), behavior: "instant" });
+}
 
 /** The person's place goes over to the box drawn in this one's stead, before the form looks where
  * the focus is; forgotten right after, so coming back later takes no focus. */
@@ -57,13 +71,26 @@ export function useKeptPlace(
   useLayoutEffect(() => {
     const area = box.current!;
     const place = places.get(key);
-    if (place) {
-      area.focus();
-      area.setSelectionRange(...place);
+    if (place?.cursor) {
+      area.focus({ preventScroll: true });
+      area.setSelectionRange(...place.cursor);
     }
+    // In the next frame: what stands above the box may not all be drawn yet.
+    const { top = null } = place ?? {};
+    // Not when the box was not being written and the person is in another field by then (the form
+    // Edit opened): the page stays with that field.
+    if (top !== null)
+      requestAnimationFrame(() => {
+        if (place?.cursor || !writable(document.activeElement))
+          scrollBack(area, top);
+      });
     return () => {
-      if (document.activeElement !== area) return;
-      places.set(key, [area.selectionStart, area.selectionEnd]);
+      const { top, bottom } = area.getBoundingClientRect();
+      const focused = document.activeElement === area;
+      places.set(key, {
+        cursor: focused ? [area.selectionStart, area.selectionEnd] : undefined,
+        top: bottom > 0 && top < window.innerHeight ? top : null,
+      });
       queueMicrotask(() => places.delete(key));
     };
   }, [key, box]);

@@ -27,7 +27,12 @@ export function ColumnOptions({
       </Button>
       {open && (
         <Suspense fallback={null}>
-          <ColumnChooser model={model} columns={columns} selected={selected} />
+          <ColumnChooser
+            model={model}
+            columns={columns}
+            selected={selected}
+            close={() => setOpen(false)}
+          />
         </Suspense>
       )}
     </DialogTrigger>

@@ -18,6 +18,8 @@ export default function ColumnChooser({
   model: string;
   columns: ViewNode[];
   selected: string[];
+  /** Makes it a window to `later`: closed, not drawn, when it arrives over writing. */
+  close?: () => void;
 }) {
   const { queryClient, startData } = useServices();
   const [pending, setPending] = useState(false);

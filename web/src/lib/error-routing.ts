@@ -1,3 +1,9 @@
+import {
+  createElement,
+  useLayoutEffect,
+  useState,
+  type ComponentType,
+} from "react";
 import { CancelledError } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import {
@@ -75,37 +81,75 @@ export function kept<T>(load: () => Promise<T>) {
 export const later =
   <T>(load: () => Promise<T>) =>
   (): Promise<T> => {
+    const from = document.activeElement; // where the press was made
     const first = load();
     // A module already in answers at once, with no real promise (`kept`):
     // passed on as it is, or `lazy` would draw an empty frame for it.
-    return first instanceof Promise ? waited(load, first) : first;
+    return first instanceof Promise ? waited(load, first, from) : first;
   };
 
-async function waited<T>(load: () => Promise<T>, attempt: Promise<T>) {
+async function waited<T>(
+  load: () => Promise<T>,
+  attempt: Promise<T>,
+  from: Element | null,
+) {
   let again = false;
+  let away = false;
   for (;;) {
     try {
-      return await attempt;
+      const module = await attempt;
+      return away ? notOverWriting(module, from) : module;
     } catch (error) {
       if (!isMissingCode(error)) throw error;
       if (await probe()) {
         if (again) throw error;
         again = true;
+        attempt = away ? hold(load()) : load();
       } else {
         again = false;
+        away = true;
         reportOffline();
-        await hold(
-          new Promise<void>((done) => {
-            const stop = onRecovered(() => {
-              stop();
-              done();
-            });
-          }),
-        );
+        // held until the part is in, not only until the server is back: the badge says so
+        attempt = hold(recovered().then(load));
       }
-      attempt = load();
     }
   }
+}
+
+const recovered = () =>
+  new Promise<void>((done) => {
+    const stop = onRecovered(() => {
+      stop();
+      done();
+    });
+  });
+
+export const writable = (element: Element | null) =>
+  !!element?.matches(
+    'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])',
+  );
+
+/** A window that was waited for does not open over writing: when its code arrives and the person
+ * writes in another field than the one the press was made in, it is closed instead of drawn, as
+ * Ctrl+K closes when the person goes elsewhere. A window is a part with a `close` prop. */
+function notOverWriting<T>(module: T, from: Element | null): T {
+  const Part = (module as { default?: unknown }).default;
+  let over = document.activeElement;
+  if (typeof Part !== "function" || over === from || !writable(over))
+    return module;
+  function Waited(props: { close?: () => void }) {
+    const [dropped] = useState(
+      () => !!props.close && document.activeElement === over,
+    );
+    useLayoutEffect(() => {
+      over = null; // the next press opens
+      if (dropped) props.close!();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return dropped
+      ? null
+      : createElement(Part as ComponentType<typeof props>, props);
+  }
+  return { ...module, default: Waited };
 }
 
 interface Where {

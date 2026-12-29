@@ -448,3 +448,138 @@ def test_the_cursor_stays_in_a_note_when_the_form_opens_and_closes(
     expect(discard).to_have_count(0)
     page.keyboard.type("closed")
     expect(note).to_have_value(typed + " open closed")
+
+
+@pytest.mark.parametrize("window", ["search more", "clear history"])
+def test_a_window_waited_for_does_not_open_over_writing(page: Page, live_server, ui_world, window):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    counted: list[str] = []
+    page.on("request", lambda r: counted.append(r.url))
+    if window == "search more":
+        page.goto(f"{live_server.url}/projects/new")
+        settled(page)
+        other = page.locator("main form input:visible").first
+        more = page.get_by_role("option", name=re.compile("Search more"))
+
+        def reach() -> None:
+            page.locator("main [role=combobox]").last.click()
+            expect(more).to_be_visible()
+
+        press = more.click
+    else:
+        page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
+        settled(page)
+        page.get_by_role("button", name="Log note").first.click()
+        other = page.get_by_role("textbox", name="Note", exact=True)
+
+        def reach() -> None:
+            page.get_by_role("button", name="Record actions").click()
+
+        press = page.get_by_role("menuitem", name="Clear history", exact=True).click
+    reach()
+    lose_network(page)
+    press()
+    expect(page.get_by_text("Waiting for the connection…")).to_be_visible(timeout=10000)
+    other.click()
+    page.keyboard.type("written ")
+    back_on_the_same_page(page)
+    for _ in range(30):
+        page.keyboard.type("a")
+        page.wait_for_timeout(100)
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(other).to_have_value("written " + "a" * 30)
+    assert [url for url in counted if "messages/?page_size=1" in url] == []
+    reach()  # pressed again, it opens
+    press()
+    expect(page.get_by_role("dialog")).to_be_visible(timeout=10000)
+
+
+def test_the_waiting_badge_stays_until_the_part_is_there(page: Page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
+    settled(page)
+    waiting = page.get_by_text("Waiting for the connection…")
+    lose_network(page)
+    page.get_by_role("button", name="Edit", exact=True).click()
+    expect(waiting).to_be_visible(timeout=10000)
+    held: list[Route] = []
+    page.route(re.compile(r"/RecordForm-[^/]*\.js"), lambda route: held.append(route))
+    back_on_the_same_page(page)
+    page.wait_for_timeout(2000)
+    assert held
+    expect(waiting).to_be_visible()
+    expect(page.get_by_text("Loading…", exact=True)).to_have_count(0)
+    for route in held:
+        route.continue_()
+    expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=10000)
+    expect(waiting).to_have_count(0)
+
+
+@pytest.mark.parametrize("box", ["new note", "old note"])
+@pytest.mark.parametrize("width", [1800, 1440, 375])
+def test_a_note_stays_where_it_is_when_the_form_opens_and_closes(
+    page: Page, live_server, ui_world, box, width
+):
+    page.set_viewport_size({"width": width, "height": 900})
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
+    settled(page)
+    page.get_by_role("button", name="Log note").first.click()
+    note = page.get_by_role("textbox", name="Note", exact=True)
+    if box == "old note":
+        note.fill("Kept.")
+        page.keyboard.press("Control+Enter")
+        page.get_by_role("button", name="Edit note").click()
+        note = page.get_by_role("textbox", name="Text of the note")
+        expect(note).to_be_focused()
+    discard = page.get_by_role("button", name="Discard changes")
+    edit = page.get_by_role("button", name="Edit", exact=True)
+
+    def top() -> float:
+        at = note.bounding_box()
+        assert at
+        return at["y"]
+
+    def place() -> float:
+        """The note in the middle of the window, being written."""
+        page.wait_for_load_state("networkidle")
+        note.evaluate("n => { n.scrollIntoView({block: 'center'}); n.focus() }")
+        return top()
+
+    def stayed(before: float) -> None:
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(500)
+        assert abs(top() - before) <= 2, (before, top())
+
+    for close in ["save", "discard"]:
+        before = place()
+        edit.evaluate("b => b.click()")  # pressed without scrolling to it or taking the focus
+        expect(discard).to_be_visible(timeout=10000)
+        stayed(before)
+        before = place()
+        if close == "save":
+            page.keyboard.press("Control+s")
+        else:
+            discard.evaluate("b => b.click()")
+        expect(discard).to_have_count(0)
+        stayed(before)
+
+
+def test_discard_pressed_by_mouse_leaves_the_note_in_its_place(page: Page, live_server, ui_world):
+    page.set_viewport_size({"width": 1800, "height": 900})
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/projects/{ui_world['prod'].project.pk}")
+    settled(page)
+    page.get_by_role("button", name="Log note").first.click()
+    note = page.get_by_role("textbox", name="Note", exact=True)
+    page.get_by_role("button", name="Edit", exact=True).click()
+    discard = page.get_by_role("button", name="Discard changes")
+    expect(discard).to_be_visible(timeout=10000)
+    page.wait_for_load_state("networkidle")
+    before = note.bounding_box()
+    discard.click()
+    expect(discard).to_have_count(0)
+    page.wait_for_timeout(500)
+    after = note.bounding_box()
+    assert before and after
+    assert abs(after["y"] - before["y"]) <= 2, (before, after)
