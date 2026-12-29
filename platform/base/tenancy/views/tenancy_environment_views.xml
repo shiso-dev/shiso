@@ -4,7 +4,8 @@
     <field name="name">environments.card</field>
     <field name="model">tenancy.Environment</field>
     <field name="arch" type="xml">
-      <card title="name" secondary="project_name" icon="layers"/>
+      <card title="name" secondary="project_name" icon="layers" tag="kind"
+            tag_widget="environment_type"/>
     </field>
   </record>
 

@@ -98,23 +98,42 @@ export function PageFrame({
       </li>
     </ol>
   );
-  // A list's bar stays in view while its rows scroll, and its column names stop right under it.
+  // A list's bar and a record's top line stay in view while the page scrolls, and what sticks or
+  // is scrolled to below them stops right under them.
   const panel = useRef<HTMLDivElement>(null);
   const listBar = folded;
+  const framed = trail.length > 0;
   useLayoutEffect(() => {
     const element = panel.current;
-    const page = element?.closest("main");
-    if (!element || !page || !listBar) return;
-    const measure = () =>
-      page.style.setProperty("--bar-height", `${element.offsetHeight}px`);
+    if (!element?.closest("main")) return;
+    const root = document.documentElement;
+    const header = document.querySelector("header");
+    const measure = () => {
+      // A record's line that takes more than a fifth of the screen scrolls away with it.
+      const tall = !listBar && element.offsetHeight > window.innerHeight / 5;
+      element.toggleAttribute("data-tall", tall);
+      // a list's bar, or a record's line: CSS knows which of the two the page has
+      root.style.setProperty(
+        listBar ? "--bar-height" : "--record-line",
+        `${tall ? 0 : element.offsetHeight}px`,
+      );
+      // on a phone the header wraps and is taller than its token
+      if (header)
+        root.style.setProperty("--header-height", `${header.offsetHeight}px`);
+    };
     measure();
     const watch = new ResizeObserver(measure);
-    watch.observe(element);
+    watch.observe(element, { box: "border-box" }); // its padding counts
+    if (header) watch.observe(header);
+    window.addEventListener("resize", measure); // "too tall" depends on the height
     return () => {
+      window.removeEventListener("resize", measure);
       watch.disconnect();
-      page.style.removeProperty("--bar-height");
+      root.style.removeProperty("--bar-height");
+      root.style.removeProperty("--record-line");
+      root.style.removeProperty("--header-height");
     };
-  }, [listBar, host]);
+  }, [listBar, framed, host]);
   // A list is one row: "New, title, gear", the search in the middle, pager and view switch at the
   // end. A record is two: "New, its name under its parent, gear, pager" over "buttons, tracker".
   const frame =

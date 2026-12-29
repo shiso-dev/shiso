@@ -11,7 +11,7 @@ import { recordName } from "../../lib/record-name";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { JUST_FAILED_MS } from "../../lib/limits";
 import { LATEST_ROWS, relatedQuery, TABLE_ROWS } from "../../lib/view-data";
-import { fields, Status, text, Time, type FieldProps } from "./Fields";
+import { CardTag, fields, Status, text, Time, type FieldProps } from "./Fields";
 import { isNetworkError } from "../../api/connection";
 import { ErrorNotice } from "./ErrorNotice";
 import { failedBefore } from "./RequestState";
@@ -130,24 +130,33 @@ function RelatedRecords({ node, record }: FieldProps) {
         ) : rows.length === 0 ? (
           <p className={styles.muted}>No {name} yet.</p>
         ) : (
-          <ul className={styles.stepList}>
+          <ul className={`${styles.stepList} ${styles.relatedRows}`}>
             {rows.map((row) => (
               <li key={String(row.id)}>
-                <Status
-                  value={row[card.statuses]}
-                  // a computed status sends its look with the row; a choice has it on the card
-                  look={
-                    (row[`${card.statuses}_look`] as Look | undefined) ??
-                    card.looks[text(row[card.statuses])]
-                  }
-                />{" "}
-                <RecordLink
-                  to={`${node.route}/${text(row.id)}`}
-                  // the server sends an unset display_field as ""
-                  label={text(row[node.display_field || card.title])}
-                />{" "}
-                <span className={styles.muted}>
-                  <Time value={row[card.time]} detail />
+                <span>
+                  <Status
+                    value={row[card.statuses]}
+                    // a computed status sends its look with the row; a choice has it on the card
+                    look={
+                      (row[`${card.statuses}_look`] as Look | undefined) ??
+                      card.looks[text(row[card.statuses])]
+                    }
+                  />
+                </span>
+                <span>
+                  <RecordLink
+                    to={`${node.route}/${text(row.id)}`}
+                    // the server sends an unset display_field as ""
+                    label={text(row[node.display_field || card.title])}
+                  />{" "}
+                  <CardTag card={card} row={row} />{" "}
+                  <span className={styles.muted}>
+                    {card.tag && !!row[card.tag] && "· "}
+                    {!!row[card.time] &&
+                      card.time_label &&
+                      `${card.time_label}: `}
+                    <Time value={row[card.time]} detail />
+                  </span>
                 </span>
               </li>
             ))}

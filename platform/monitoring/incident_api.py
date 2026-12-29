@@ -6,6 +6,7 @@ from functools import cached_property
 from typing import Any
 
 from django.db.models import F, QuerySet
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -13,6 +14,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.permission_keys import VIEW_INVENTORY
+from base.view_engine.looks import Look, look
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from monitoring import incidents
 from monitoring.models import Incident
@@ -70,6 +72,20 @@ class IncidentSerializer(ActionSerializer[Incident]):
     acknowledged_by_name = serializers.CharField(
         source="acknowledged_by.username", read_only=True, allow_null=True
     )
+    severity_look = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        inline_serializer(
+            "IncidentSeverityLook",
+            fields={key: serializers.CharField() for key in ("label", "tone", "icon")},
+            allow_null=True,
+        )
+    )
+    def get_severity_look(self, obj: Incident) -> Look | None:
+        """A recovered incident keeps its severity's word and loses its colour."""
+        if obj.state != Incident.State.RECOVERED:
+            return None
+        return {**look("monitoring.Incident", "severity", obj.severity), "tone": "neutral"}
 
     @cached_property
     def receiving(self) -> AuthorityContext:
@@ -85,6 +101,7 @@ class IncidentSerializer(ActionSerializer[Incident]):
             "opened_at", "last_seen_at", "environment", "environment_name", "project",
             "project_name", "client", "client_name", "host", "host_name", "acknowledged_by_name",
             "acknowledged_at", "acknowledged_note", "recovered_at", "during_maintenance", "actions",
+            "severity_look",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -98,7 +115,7 @@ def prepare(
             "rule", "environment__project", "environment__client", "host", "acknowledged_by"
         )
         .annotate(event_label=F("rule__label"))
-        .order_by("-last_seen_at", "-id")
+        .order_by("worst", "-id")
     )
 
 
@@ -128,8 +145,8 @@ INCIDENT_API = ModelAPI(
         "severity": "severity",
         "event_type": "rule__event_type",
     },
-    ordering=("-last_seen_at", "-id"),
-    ordering_fields=("id", "state", "severity", "count", "opened_at", "last_seen_at"),
+    ordering=("worst", "-id"),
+    ordering_fields=("id", "state", "severity", "worst", "count", "opened_at", "last_seen_at"),
     search_fields=("subject", "event_label", "rule__event_type"),
 )
 IncidentViewSet = model_viewset(INCIDENT_API)

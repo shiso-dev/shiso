@@ -397,6 +397,7 @@ PROJECT_API = ModelAPI(
     detail_serializer=ProjectDetailSerializer,
     delete=inventory_actions.check_references,
     filter_params={"client": "client_id"},
+    ordering=("name", "id"),
     ordering_fields=("id", "name", "client_id"),
     search_fields=("name",),
 )

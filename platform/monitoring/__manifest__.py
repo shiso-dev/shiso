@@ -19,6 +19,7 @@
         "data/monitoring_channel_data.xml",
         "views/accounts_role_views.xml",
         "views/tenancy_environment_views.xml",
+        "views/tenancy_project_views.xml",
         "views/agents_host_views.xml",
         "views/discovery_resource_views.xml",
         "views/monitoring_incident_views.xml",

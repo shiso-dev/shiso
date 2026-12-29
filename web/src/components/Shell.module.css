@@ -344,6 +344,57 @@
     flex: 1 1 100%;
   }
 }
+/* A record's line (name, buttons, pager) stays under the header while the record scrolls. Its
+   padding takes the room of the margins, so nothing moves when it sticks, and its height is the
+   same whether it does. */
+.content:has([data-record-sheet]) .controlPanel:not([data-list]) {
+  margin-block: calc(-1 * var(--space-3)) 0;
+  padding-block: var(--space-3);
+  background: var(--surface-subtle);
+}
+.content:has([data-record-sheet]) .controlPanel:not([data-list], [data-tall]) {
+  position: sticky;
+  inset-block-start: var(--header-height, var(--topbar-height));
+  z-index: calc(var(--layer-raised) + 1);
+}
+:global(html):has([data-bare-form]) {
+  --line-room: calc(2 * var(--space-3));
+}
+/* Without buttons the line is as low as its one row: the room above and below it is painted
+   instead of padded. */
+.content:has([data-bare-form]) .controlPanel:not([data-list]) {
+  margin-block: 0 var(--space-3);
+  padding-block: 0;
+  box-shadow:
+    0 calc(-1 * var(--space-3)) var(--surface-subtle),
+    0 var(--space-3) var(--surface-subtle);
+}
+.content:has([data-bare-form]) .controlPanel:not([data-list], [data-tall]) {
+  inset-block-start: calc(
+    var(--header-height, var(--topbar-height)) + var(--space-3)
+  );
+}
+.content:has([data-record-sheet]):has([data-page-frame]:not([data-list])) {
+  --page-top: calc(
+    var(--header-height, var(--topbar-height)) + var(--record-line, 0rem) +
+      var(--line-room, 0rem)
+  );
+}
+/* A link's target and the field with the focus stop under the line, not behind it. */
+:global(html):has([data-record-sheet]):has(
+    [data-page-frame]:not([data-list])
+  ):not(
+    :has([data-page-frame] :focus, [data-page-frame] [aria-expanded="true"])
+  ) {
+  scroll-padding-block-start: calc(
+    var(--header-height, var(--topbar-height)) + var(--record-line, 0rem) +
+      var(--line-room, 0rem) + var(--space-2)
+  );
+}
+/* Beside the side list the line ends where the sheet ends. */
+.content:has([data-record-sheet]) [data-workspace-content] .controlPanel {
+  max-inline-size: var(--sheet-max);
+}
 /* A form with no button and no step tracker has no second row (decision 0119). */
 .content:has([data-bare-form]) .controlPanel {
   min-block-size: var(--control-height);
@@ -920,4 +971,11 @@ body:has([data-not-found]) .recordCreate:empty {
 /* The step tracker ends where the sheet ends; the pager above it ends where every list's does. */
 .panelBottom {
   max-inline-size: var(--sheet-max);
+}
+
+@media (max-width: 45rem) {
+  /* A field reached going back shows its name too, which stands above it. */
+  .content [data-record-sheet] :is(input, select, textarea, [role="combobox"]) {
+    scroll-margin-block-start: var(--space-6);
+  }
 }

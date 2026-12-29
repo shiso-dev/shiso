@@ -199,6 +199,21 @@ def test_the_pager_ends_at_one_place_and_titles_have_one_size(page, live_server,
         ends[path] = box(page.locator("#record-pager button").last)["right"]
         name = page.get_by_role("navigation", name="Breadcrumb").locator("[aria-current=page]")
         sizes[path] = name.evaluate("e => getComputedStyle(e).fontSize")
+    # a project has its side list: there the line ends with the sheet, not with the page
+    beside = ends.pop(f"/projects/{project}")
+    page.goto(live_server.url + "/projects?view=list")
+    settled(page)
+    page.get_by_role("grid").get_by_role("link").first.click()
+    settled(page)
+    assert (
+        abs(
+            beside
+            - box(
+                page.locator("[data-workspace-content] [data-record-sheet] > [class*=sheet]").first
+            )["right"]
+        )
+        < 1
+    )
     assert max(ends.values()) - min(ends.values()) < 1, ends
     assert set(sizes.values()) == {"16px"}, sizes
 

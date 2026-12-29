@@ -208,3 +208,15 @@ export function forgetApp() {
     /* nothing was kept */
   }
 }
+
+/** New state for the page that is shown: its address is written again and the page stays where the
+ * person has scrolled it to. The router would go to the top; only its own `navigate` can say
+ * otherwise, and this sets what that sets (`test_envlists_repair_e2e` fails if an upgrade moves it). */
+export function rewriteAddress(router: object, href: string, state: unknown) {
+  const { history, _scroll } = router as {
+    history: { replace: (path: string, state?: unknown) => void };
+    _scroll?: { n: boolean };
+  };
+  if (_scroll) _scroll.n = false;
+  history.replace(href, state);
+}

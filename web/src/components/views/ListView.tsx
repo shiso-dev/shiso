@@ -325,7 +325,14 @@ export function ListView({
       markWide();
     });
     watch.observe(element);
-    return () => watch.disconnect();
+    // new widths reach the table after the frame's change: mark it again when they do
+    const table = element.querySelector("table");
+    const marked = new ResizeObserver(markWide);
+    if (table) marked.observe(table);
+    return () => {
+      watch.disconnect();
+      marked.disconnect();
+    };
   }, [shape]);
   const key = (row: RecordData) => String(row.id);
   const blocked = (row: RecordData) =>

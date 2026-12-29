@@ -306,6 +306,8 @@ export function FormView({
   );
   return (
     <article
+      // the line above it stays in view while the page scrolls
+      data-record-sheet
       data-bare-form={bare || undefined}
       className={Chatter ? styles.withChatter : undefined}
     >

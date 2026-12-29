@@ -2,6 +2,7 @@ import { usePageLocation } from "./use-page-location";
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import type { ModelConfig } from "./view-types";
+import { rewriteAddress } from "./navigation";
 export function useModelBreadcrumbs(
   config: ModelConfig,
   id: string,
@@ -23,7 +24,7 @@ export function useModelBreadcrumbs(
       !location.pathname.startsWith(config.route + "/")
     )
       return;
-    router.history.replace(location.href, {
+    rewriteAddress(router, location.href, {
       ...location.state,
       trailWrite: true,
       breadcrumbs: [

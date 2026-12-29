@@ -147,13 +147,13 @@ def any_q(model: Any, path: str, sub: Any) -> Q:
     return Q(**{f"{prefix}{field.name}__in": rows.values("pk")})
 
 
-def to_q(domain: list[Any], fields: dict[str, str] | None, model: Any = None) -> Q:
+def to_q(domain: list[Any], fields: dict[str, Any] | None, model: Any = None) -> Q:
     """Translate presets or validated conditions using the explicit parameter-to-lookup map.
     Without a map (`fields` None) a dotted path is the lookup, for rules; `any` needs `model`."""
     return build_q(parse(domain), fields, model)
 
 
-def build_q(tree: Any, fields: dict[str, str] | None, model: Any) -> Q:
+def build_q(tree: Any, fields: dict[str, Any] | None, model: Any) -> Q:
     def visit(tree: Any) -> Q:
         kind = tree[0]
         if kind == "true":
@@ -167,27 +167,36 @@ def build_q(tree: Any, fields: dict[str, str] | None, model: Any) -> Q:
         if kind == "!":
             # ~Q() is still Q(); represent the empty-domain truth explicitly here.
             return Q(pk__in=[]) if tree[1] == ("true",) else ~visit(tree[1])
-        _, name, operator, value = tree
-        if fields is not None and name not in fields:
-            raise ValueError(f"Filter field {name!r} is outside the list allowlist.")
-        lookup_name = name.replace(".", "__") if fields is None else fields[name]
-        if operator in ("any", "not any"):
-            found = any_q(model, lookup_name.replace("__", "."), value)
-            return found if operator == "any" else ~found
-        lookup = {
-            "=": "exact",
-            "!=": "exact",
-            ">": "gt",
-            ">=": "gte",
-            "<": "lt",
-            "<=": "lte",
-            "in": "in",
-            "not in": "in",
-            "ilike": "icontains",
-        }[operator]
-        query = Q(**{f"{lookup_name}__{lookup}": value})
-        if operator in ("in", "not in") and None in value:
-            query |= Q(**{f"{lookup_name}__isnull": True})
-        return ~query if operator in ("!=", "not in") else query
+        return leaf_q(tree, fields, model)
 
     return visit(tree)
+
+
+def leaf_q(tree: Any, fields: dict[str, Any] | None, model: Any) -> Q:
+    _, name, operator, value = tree
+    if fields is not None and name not in fields:
+        raise ValueError(f"Filter field {name!r} is outside the list allowlist.")
+    lookup_name = name.replace(".", "__") if fields is None else fields[name]
+    if callable(lookup_name):  # a computed field's `search`: `!= False` is "has a value"
+        if operator not in ("=", "!=") or value is not False:
+            raise ValueError(f"{name!r} can only be compared with False.")
+        holds_value: Q = lookup_name()
+        return holds_value if operator == "!=" else ~holds_value
+    if operator in ("any", "not any"):
+        found = any_q(model, lookup_name.replace("__", "."), value)
+        return found if operator == "any" else ~found
+    lookup = {
+        "=": "exact",
+        "!=": "exact",
+        ">": "gt",
+        ">=": "gte",
+        "<": "lt",
+        "<=": "lte",
+        "in": "in",
+        "not in": "in",
+        "ilike": "icontains",
+    }[operator]
+    query = Q(**{f"{lookup_name}__{lookup}": value})
+    if operator in ("in", "not in") and None in value:
+        query |= Q(**{f"{lookup_name}__isnull": True})
+    return ~query if operator in ("!=", "not in") else query

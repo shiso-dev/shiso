@@ -54,6 +54,8 @@ class Computed:
         str, ...
     ] = ()  # dotted paths from the model, like `resources.environment.client`
     field: Any = None  # the column of a stored field
+    # classmethod `(cls, request) -> Q` of the rows with a value, so a filter can find by it
+    search: str = ""
     method: str = ""  # the name of the compute method (set when the extension is read)
     owner: str = ""  # the module that declares it (set when the extension is read)
 
@@ -66,6 +68,7 @@ def computed(
     store: bool = False,
     depends: Sequence[str] = (),
     field: Any = None,
+    search: str = "",
 ) -> Callable[[Callable[..., Any]], Any]:
     """Mark a classmethod `(cls, records, request) -> {pk: value}` as a computed field.
 
@@ -79,7 +82,7 @@ def computed(
     def mark(fn: Callable[..., Any]) -> Any:
         method = classmethod(fn)
         method.__computed__ = Computed(  # type: ignore[attr-defined]
-            schema, detail_only, groups, store, tuple(depends), field
+            schema, detail_only, groups, store, tuple(depends), field, search
         )
         return method
 
@@ -264,6 +267,12 @@ def compute(
             raise ImproperlyConfigured(f"{model._meta.label} has no computed field {name!r}")
         result[name] = getattr(model, known[name].method)(list(records), request)
     return result
+
+
+def searchable(model: Any) -> dict[str, str]:
+    """The computed fields a filter can find by, as `{field name: search method}`."""
+    specs: dict[str, Computed] = getattr(model, "_computed", {})
+    return {name: spec.search for name, spec in specs.items() if spec.search}
 
 
 def once[T](request: Request | None, key: tuple[Any, ...], build: Callable[[], T]) -> T:

@@ -1507,10 +1507,16 @@ p.menuItem {
   .withChatter:not([data-workspace-content] *) > .sheet + .card {
     grid-column: 2;
     position: sticky;
-    inset-block-start: calc(var(--topbar-height) + var(--space-4));
+    /* the top line's own padding is the gap: more would push the chatter down at rest */
+    inset-block-start: var(
+      --page-top,
+      calc(var(--topbar-height) + var(--space-4))
+    );
     margin-block-start: 0;
     max-inline-size: var(--measure);
-    max-block-size: calc(100dvh - var(--topbar-height) - 2 * var(--space-4));
+    max-block-size: calc(
+      100dvh - var(--page-top, var(--topbar-height)) - 2 * var(--space-4)
+    );
     overflow-y: auto;
   }
   .notice:has(+ .withChatter):not([data-workspace-content] *) {
@@ -2103,6 +2109,18 @@ p.menuItem {
 }
 .stepList li {
   padding-block: var(--space-1);
+}
+/* A related record's rows: the names start on one edge, however wide the status before them. */
+.relatedRows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+.relatedRows li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
 }
 .choice {
   display: flex;

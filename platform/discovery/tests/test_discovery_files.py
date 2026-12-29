@@ -23,7 +23,7 @@ from base.accounts.authority import AuthorityContext
 from base.accounts.models import ColumnPreference
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import make_user
-from base.tests.tenancy_snapshot import by_entry, dump, entries, renamed
+from base.tests.tenancy_snapshot import by_entry, dump, entries, renamed, settle_cards
 from base.view_engine.registry import declarations
 from discovery.adoption import may_adopt
 from discovery.workspace import KIND_LABELS
@@ -99,6 +99,7 @@ def test_the_declarations_equal_the_snapshot_after_the_rename_map():
         expected[model]["actions"] = by_action_key(expected[model]["actions"])
         taken[model]["actions"] = by_action_key(taken[model]["actions"])
     expected["tenancy.Environment"]["actions"] = []
+    settle_cards(expected)
     # A record's own page also carries its own values of settings.
     expected["agents.Host"]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
     # A resource's own page also has its logs and its chatter.
@@ -131,7 +132,11 @@ def without_model_words(node: Any) -> Any:
     if not isinstance(node, dict):
         return node
     given = {"labels", "looks"} if node.get("type") == "field" or "statuses" in node else set()
-    return {k: without_model_words(v) for k, v in node.items() if k not in given}
+    unset = {k for k in ("tag", "tag_widget") if node.get(k) == ""}  # keys cards gained since
+    # projects had no filter before "With open incidents", and an empty group of them has no label
+    if node.get("type") == "filters" and not node["children"]:
+        unset.add("label")
+    return {k: without_model_words(v) for k, v in node.items() if k not in given | unset}
 
 
 def load_plain(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -160,6 +165,8 @@ def test_every_person_is_sent_the_same_screens_after_the_rename_map(world):  # n
             if "actions" in answer:
                 answer["actions"] = by_action_key(answer["actions"])
     state_as_status(expected)
+    for models in expected.values():
+        settle_cards(models)
     taken = without_model_words(taken)
     # `weight="2"` is 2.0 in XML and 2 in Python: the same number on the wire.
     assert dump(same_kinds(whole_numbers(taken))) == dump(same_kinds(whole_numbers(expected)))

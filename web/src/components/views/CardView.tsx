@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Status, text, Time } from "./Fields";
+import { CardTag, Status, text, Time } from "./Fields";
 import type { CollectionProps } from "./CollectionView";
 import type { Look } from "../../lib/view-types";
 import { Icon } from "./Icon";
@@ -81,21 +81,34 @@ export default function CardView({
               <strong>{text(row[card.title])}</strong>
             </span>
             {card.secondary && <small>{text(row[card.secondary])}</small>}
-            {card.statuses && !!row[card.statuses] && (
-              <span
-                className={styles.dots}
-                aria-label={card.status_label ?? "Status"}
-              >
-                {Array.isArray(row[card.statuses]) ? (
-                  statusIcons(row[card.statuses] as string[], card.looks)
-                ) : (
-                  <Status
-                    value={row[card.statuses]}
-                    look={card.looks?.[text(row[card.statuses])]}
-                  />
-                )}
-              </span>
-            )}
+            <span className={styles.dots}>
+              {card.statuses && !!row[card.statuses] && (
+                <span
+                  className={styles.dots}
+                  aria-label={card.status_label ?? "Status"}
+                  // one sign: it is marked as a status here, a list of signs marks each
+                  data-status={
+                    Array.isArray(row[card.statuses])
+                      ? undefined
+                      : text(row[card.statuses])
+                  }
+                >
+                  {Array.isArray(row[card.statuses]) ? (
+                    statusIcons(row[card.statuses] as string[], card.looks)
+                  ) : (
+                    <Status
+                      value={row[card.statuses]}
+                      // a computed status sends its look with the row
+                      look={
+                        (row[`${card.statuses}_look`] as Look | undefined) ??
+                        card.looks?.[text(row[card.statuses])]
+                      }
+                    />
+                  )}
+                </span>
+              )}
+              <CardTag card={card} row={row} />
+            </span>
             {card.time && (
               <small>
                 {card.time_label}: <Time value={row[card.time]} />

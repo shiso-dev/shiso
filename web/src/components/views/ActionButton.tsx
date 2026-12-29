@@ -5,6 +5,7 @@ import type { Services } from "../../lib/services";
 import styles from "./Views.module.css";
 import { ApiError, writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
+import { takeFocus } from "../../lib/redraw";
 
 /** A refused action keeps its status (U5r2b2): a 5xx carries the server's error ID to the full
  * dialog, any other refusal shows these words in the plain one. */
@@ -145,6 +146,7 @@ export function ActionButton({
       style={held ? { visibility: "hidden" } : undefined}
     >
       <button
+        ref={node.action === "edit" && !held ? takeFocus : undefined}
         type="button"
         className={styles.button}
         data-kind={node.kind}

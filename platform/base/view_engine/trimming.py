@@ -11,6 +11,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.api import IsAdministrator
 from base.accounts.list_permissions import may_read, may_use_list
 from base.accounts.scoping import authority_of
+from base.inheritance import searchable
 from base.view_engine import access
 from base.view_engine.conditions import LABELS, filter_options, shown_as
 from base.view_engine.declarations import (
@@ -57,7 +58,7 @@ class _Trimmer:
             name
             for name, lookup in lookups.items()
             if lookup.removesuffix("_id") in self.visible[0] or name in self.visible[0]
-        }
+        } | (set(searchable(declaration.list_serializer.Meta.model)) & self.visible[0])
 
     def allowed(self, groups: str) -> bool:
         """Whether the person is among `groups`, asked as an access row asks it."""
@@ -277,7 +278,7 @@ class _Trimmer:
         if not self.declaration.card:
             return None
         card = asdict(self.declaration.card)
-        for hint in ("title", "secondary", "statuses", "count", "time"):
+        for hint in ("title", "secondary", "statuses", "tag", "count", "time"):
             if card[hint] not in self.visible[0]:
                 card[hint] = ""
         return card if card["title"] else None

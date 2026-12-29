@@ -61,7 +61,10 @@ export interface ViewNode {
     card: {
       title: string;
       statuses: string;
+      tag?: string;
+      tag_widget?: string;
       time: string;
+      time_label?: string;
       looks: Record<string, Look>;
     };
   };
@@ -159,6 +162,8 @@ export interface ViewMetadata {
     time?: string;
     time_label?: string;
     status_label?: string;
+    tag?: string;
+    tag_widget?: string;
     looks?: Record<string, Look>;
   };
   workspace?: {

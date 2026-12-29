@@ -857,7 +857,8 @@ def model_views(model: str, views: dict[str, etree._Element], rec: Registry) -> 
 
 def card_of(model: str, el: etree._Element) -> Card:
     attrs = collect(el, Card, {})
-    return Card(looks=looks_of(model, attrs.get("statuses", "")), **attrs)
+    looks = looks_of(model, attrs.get("statuses", "")) | looks_of(model, attrs.get("tag", ""))
+    return Card(looks=looks, **attrs)
 
 
 def walk(children: Sequence[Node]) -> Iterator[Node]:

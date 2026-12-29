@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import BigIntegerField, Case, F, Func, Value, When
 
 from base.tenancy.models import Environment
 from base.tracking import Trackable
@@ -7,6 +8,24 @@ from fleet.agents.models import Host
 from monitoring.models.alert_rule import AlertRule
 
 ACTIVE = ("open", "acknowledged")
+
+
+def worst_first() -> models.Expression:
+    """The one order of incidents, ascending: active before recovered, then the most severe, then
+    the newest. One number, so that a page of the list can start after it."""
+    ranks = list(AlertRule.Severity.values)[::-1]
+    severity = Case(*[When(severity=s, then=Value(i)) for i, s in enumerate(ranks)])
+    over = Case(When(state__in=ACTIVE, then=Value(0)), default=Value(len(ranks)))
+    # minus a fixed moment, because the database stores only what does not hang on its time zone
+    opened = Func(
+        F("opened_at"),
+        template="(EXTRACT(EPOCH FROM (%(expressions)s - TIMESTAMPTZ '1970-01-01 00:00:00+00'))"
+        " * 1000000)::bigint",
+    )
+    step = Value(10**17, BigIntegerField())  # wider than any moment in microseconds
+    return models.ExpressionWrapper(
+        (over + severity) * step - opened, output_field=BigIntegerField()
+    )
 
 
 class Incident(Trackable, models.Model):
@@ -49,6 +68,9 @@ class Incident(Trackable, models.Model):
     acknowledged_note = models.TextField(blank=True)
     recovered_at = models.DateTimeField(null=True, blank=True)
     during_maintenance = models.BooleanField(default=False)
+    worst = models.GeneratedField(
+        expression=worst_first(), output_field=BigIntegerField(), db_persist=True
+    )
 
     class Meta:
         constraints = [  # one active incident per subject and rule; NULLs are distinct, so three

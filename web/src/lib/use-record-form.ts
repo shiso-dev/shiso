@@ -149,9 +149,11 @@ export function useRecordForm({
       intent.current.clear();
       done.current = true;
       latest.current.dirty = false;
-      queryClient.setQueryData(
+      // The answer to a save lacks what only a read computes (tabs, the warning line): those
+      // stay as shown until the record is read again.
+      queryClient.setQueryData<RecordData>(
         ["record", config.endpoint, String(result.id)],
-        result,
+        (shown) => ({ ...shown, ...result }),
       );
       await queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "views",

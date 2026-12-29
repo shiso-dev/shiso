@@ -6,6 +6,7 @@ from typing import Any
 
 from django.core.checks import Error, Warning, register
 
+from base.inheritance import searchable
 from base.view_engine import access
 from base.view_engine.declarations import (
     Action,
@@ -38,7 +39,8 @@ def nodes(node: Node) -> Iterator[Node]:
 def _card_errors(declaration: ModelViews, list_fields: set[str]) -> list[str]:
     card = declaration.card
     if card and (
-        not {card.title, card.secondary, card.statuses, card.count, card.time} - {""} <= list_fields
+        not {card.title, card.secondary, card.statuses, card.tag, card.count, card.time} - {""}
+        <= list_fields
     ):
         return ["Card fields must belong to the list serializer."]
     return []
@@ -354,6 +356,8 @@ def _tree_errors(tree: _Tree) -> list[str]:
 def validate(declaration: ModelViews, models: dict[str, ModelViews]) -> list[str]:
     view = declaration.view()
     filters = {**getattr(view, "filter_params", {}), **getattr(view, "filter_text", {})}
+    meta = getattr(declaration.list_serializer, "Meta", None)
+    filters |= {name: name for name in searchable(getattr(meta, "model", None))}
     actions = {action.key: action for action in declaration.actions}
     list_fields = set(declaration.list_serializer().fields)
     errors = _card_errors(declaration, list_fields)

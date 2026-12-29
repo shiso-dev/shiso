@@ -41,12 +41,14 @@ def test_both_forms_declare_the_incidents_tab_with_the_one_related_widget(target
     order = [tab for tab in tabs(api, VIEWS[target]) if tab != "code"]
     assert order.index("incidents_tab") == order.index("operations") - 1
     field = related(api, target, "incidents_tab")
-    assert (field["widget"], field["route"], field["target_filter"], field["ordering"]) == (
-        "related_records", "/incidents", target, "state,-last_seen_at",
+    assert (field["widget"], field["route"], field["target_filter"]) == (
+        "related_records", "/incidents", target,
     )  # fmt: skip
+    assert not field.get("ordering")  # the list's own order
     assert (field["related"]["endpoint"], field["related"]["label"]) == (INCIDENTS, "Incidents")
     card = field["related"]["card"]
-    assert (card["title"], card["statuses"], card["time"]) == ("subject", "state", "last_seen_at")
+    assert (card["title"], card["statuses"], card["tag"]) == ("subject", "severity", "state")
+    assert card["time"] == "last_seen_at"
     assert card["looks"]["recovered"]["label"] == "Recovered"
     operations = related(api, target, "operations")
     assert (operations["widget"], operations["route"]) == ("related_records", "/operations")
@@ -58,7 +60,7 @@ def test_both_forms_declare_the_incidents_tab_with_the_one_related_widget(target
 def rows(api: Any, target: str, record: Any) -> list[str]:
     """The request the tab makes, built from the person's own view answer."""
     field = related(api, target, "incidents_tab")
-    query = {field["target_filter"]: record.pk, "ordering": field["ordering"], "page_size": 5}
+    query = {field["target_filter"]: record.pk, "page_size": 5}
     found = api.get(field["related"]["endpoint"], query)
     assert found.status_code == 200, found.content
     return [row["subject"] for row in found.json()["results"]]
@@ -68,7 +70,7 @@ def test_the_tab_shows_the_records_own_incidents_active_first_then_newest(world)
     env, other = world.envs["A1-stg"], world.envs["A2-stg"]
     earlier = timezone.now() - timedelta(hours=1)
     make_incident(environment=env, state="recovered", subject="recovered")
-    make_incident(environment=env, subject="old open", last_seen_at=earlier)
+    make_incident(environment=env, subject="old open", opened_at=earlier)
     make_incident(environment=env, event_type="endpoint_failing", subject="new open")
     make_incident(environment=other, subject="elsewhere")
     host, other_host = make_host(), make_host("other")

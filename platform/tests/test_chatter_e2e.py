@@ -63,6 +63,8 @@ def beside(page: Page) -> bool:
     edge = page.locator("main").evaluate(
         "e => e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight)"
     )
+    if page.locator("[data-workspace-content]").count():  # beside the side list: the sheet's edge
+        edge = sheet["x"] + sheet["width"]
     assert abs(panel["x"] + panel["width"] - edge) < 2
     if wide:
         assert abs(chatter["y"] - sheet["y"]) < 2

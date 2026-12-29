@@ -1,18 +1,19 @@
 """What monitoring adds to the models of the modules it depends on (decision 0163)."""
 
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from django.db.models import Exists, OuterRef, QuerySet, Subquery
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404
 from django.utils import timezone
 from rest_framework.request import Request
 
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import AuthorityContext, visible_environments
 from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.scoping import authority_of
-from base.inheritance import Extends, computed
+from base.inheritance import Extends, computed, once
 from base.tenancy.models import Environment
 from discovery import workspace
 from fleet.agents.models import Agent, Host
@@ -109,10 +110,20 @@ class EnvironmentProblems(Extends):
         return {pk: s.look for pk, s in environment_state.states(request, records).items()}
 
     # whoever may not read incidents gets no column and no word of them
-    @computed(schema={"type": "integer", "nullable": True}, groups="view_inventory:assigned")
+    @computed(
+        schema={"type": "integer", "nullable": True},
+        groups="view_inventory:assigned",
+        search="with_open_incidents",
+    )
     def open_incidents(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         found = environment_state.active_incidents(request, records)
         return {pk: len(rows) or None for pk, rows in found.items()}
+
+    @classmethod
+    def with_open_incidents(cls, request: Request) -> Q:
+        # a server's incident has no environment, and "not among" a list with a null finds nothing
+        found = environment_state.readable_active(request.user).filter(environment__isnull=False)
+        return Q(pk__in=found.values("environment_id"))
 
     @classmethod
     def problems(cls, records: Sequence[Environment], request: Request) -> dict[int, Any]:
@@ -137,6 +148,53 @@ class EnvironmentProblems(Extends):
             }
             for pk, s in environment_state.states(request, records).items()
         }
+
+
+class ProjectProblems(Extends):
+    """The project card says how its environments are, those the person may see."""
+
+    _inherit = "tenancy.Project"
+    # each row sends the look of its own words; this one is the fixed one
+    status_look = {"environment_health": {"All healthy": ("success", "check")}}
+
+    @computed(schema={"type": "string"})
+    def environment_health(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        return {pk: word for pk, (word, _) in _project_health(records, request).items()}
+
+    @computed(schema=LOOK)
+    def environment_health_look(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        return {pk: look for pk, (_, look) in _project_health(records, request).items()}
+
+    # behind the filter; no column shows it
+    @computed(
+        schema={"type": "integer", "nullable": True},
+        groups="view_inventory:assigned",
+        search="with_open_incidents",
+    )
+    def open_incidents(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        rows = environment_state.readable_active(request.user)
+        rows = rows.filter(environment__project__in=records)
+        found = Counter(rows.values_list("environment__project_id", flat=True))
+        return {record.pk: found[record.pk] or None for record in records}
+
+    @classmethod
+    def with_open_incidents(cls, request: Request) -> Q:
+        found = environment_state.readable_active(request.user).filter(environment__isnull=False)
+        return Q(pk__in=found.values("environment__project_id"))
+
+
+def _project_health(records: Sequence[Any], request: Request) -> dict[int, Any]:
+    """One judgement of all the environments of the page, so no query per card."""
+
+    def read() -> dict[int, Any]:
+        rows = list(visible_environments(authority_of(request)).filter(project__in=records))
+        states = environment_state.states(request, rows)
+        found: dict[int, list[environment_state.State]] = {record.pk: [] for record in records}
+        for env in rows:
+            found[env.project_id].append(states[env.pk])
+        return {pk: environment_state.summary(own) for pk, own in found.items()}
+
+    return once(request, ("project_health", *(r.pk for r in records)), read)
 
 
 class HostMonitoring(Extends):

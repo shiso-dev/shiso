@@ -1,3 +1,4 @@
+import { rewriteAddress } from "../../lib/navigation";
 import { usePageLocation } from "../../lib/use-page-location";
 import { Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -136,7 +137,7 @@ export default function WorkspaceView({
         : []),
     ];
     if (JSON.stringify(breadcrumbs) !== JSON.stringify(trail))
-      router.history.replace(location.href, { ...location.state, breadcrumbs });
+      rewriteAddress(router, location.href, { ...location.state, breadcrumbs });
   }, [
     parent.data,
     selected,
@@ -149,7 +150,7 @@ export default function WorkspaceView({
     location.href,
     location.pathname,
     location.state,
-    router.history,
+    router,
   ]);
   function choose(child: string, replace = false) {
     void navigate({
@@ -239,7 +240,8 @@ export default function WorkspaceView({
   return (
     <section className={styles.workspace} aria-label={`${title} workspace`}>
       <div className={styles.workspaceContent} data-workspace-content>
-        <div ref={placeFrame} />
+        {/* no box of its own: the line sticks while its column lasts */}
+        <div className={styles.frameSlot} ref={placeFrame} />
         <RecordPager titleField={metadata.form.title ?? "name"} />
         <RecordNew config={config} metadata={metadata} />
         {selected ? (

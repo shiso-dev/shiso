@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.request import Request
 
@@ -22,18 +23,26 @@ NOT_MONITORED = "Not monitored"
 MODEL = "monitoring.Incident"
 
 
+def readable_active(user: Any) -> QuerySet[Incident]:
+    """The open and acknowledged incidents that this person may read, by the record rule of
+    `/incidents`."""
+    ctx = AuthorityContext.for_user(user, VIEW_INVENTORY)
+    rules = access.load()
+    if rules.refusal(MODEL, "read", ctx) is not None:
+        return Incident.objects.none()
+    return rules.scoped(MODEL, ctx).filter(state__in=ACTIVE)
+
+
 def active_incidents(request: Request, records: Sequence[Any]) -> dict[int, list[Incident]]:
-    """The open and acknowledged incidents of each environment that this person may read, by the
-    record rule of `/incidents`. A server's incident has no environment, so it is in none."""
+    """`readable_active` of each environment. A server's incident has no environment, so it is in
+    none."""
 
     def read() -> dict[int, list[Incident]]:
         found: dict[int, list[Incident]] = {record.pk: [] for record in records}
-        ctx = AuthorityContext.for_user(request.user, VIEW_INVENTORY)
-        rules = access.load()
-        if rules.refusal(MODEL, "read", ctx) is None:
-            rows = rules.scoped(MODEL, ctx).filter(environment_id__in=found, state__in=ACTIVE)
-            for incident in rows.select_related("rule"):
-                found[incident.environment_id].append(incident)
+        rows = readable_active(request.user).filter(environment_id__in=found)
+        rows = rows.order_by("worst", "-id")
+        for incident in rows.select_related("rule"):
+            found[incident.environment_id].append(incident)  # type: ignore[index]
         return found
 
     return once(request, ("active_incidents", *(r.pk for r in records)), read)
@@ -65,11 +74,10 @@ def _as(look_of: tuple[str, str, str], text: str, short: str = "", **more: Any) 
 
 
 def _incident(rows: list[Incident]) -> Problem | None:
-    """The most severe, and of those the newest."""
+    """The first of `active_incidents`, which are in the order of `Incident.worst`."""
     if not rows:
         return None
-    worst_first = list(AlertRule.Severity.values)[::-1]
-    worst = min(rows, key=lambda i: (worst_first.index(i.severity), -i.opened_at.timestamp()))
+    worst = rows[0]
     return _as(
         (MODEL, "severity", worst.severity),
         worst.rule.label,
@@ -135,3 +143,24 @@ def states(request: Request, records: Sequence[Any]) -> dict[int, State]:
         }
 
     return once(request, ("environment_states", *(r.pk for r in records)), read)
+
+
+def summary(found: Sequence[State]) -> tuple[str, dict[str, str] | None]:
+    """Of several environments: how many have a problem, in the colour of the worst. Without one,
+    "All healthy" only when each is known to be."""
+    if not found:
+        return "", None
+    problems = [s.problem for s in found if s.problem]
+    if problems:
+        worst = min(problems, key=lambda p: workspace.mark(p.short, p.tone)["rank"])
+        return _said(f"{len(problems)} with a problem", worst.tone, worst.icon)
+    unsure = [s.word for s in found if s.word != health.STATUS_WORDS["healthy"]]
+    if not unsure:
+        return _said("All healthy", "success", "check")
+    words = set(unsure)
+    word = unsure[0].lower() if len(words) == 1 else "not monitored or not known"
+    return _said(f"{len(unsure)} {word}", "neutral", "unknown")
+
+
+def _said(label: str, tone: str, icon: str) -> tuple[str, dict[str, str]]:
+    return label, {"label": label, "tone": tone, "icon": icon}

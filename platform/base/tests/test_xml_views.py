@@ -26,6 +26,7 @@ from base.tests.tenancy_snapshot import (
     entries,
     renamed,
     renamed_menu,
+    settle_cards,
     views_snapshot,
 )
 from base.view_engine.declarations import Chatter, Field, walk
@@ -67,6 +68,7 @@ def test_tenancy_declarations_equal_the_part_1a_snapshot_after_the_rename_map():
     for declaration in (*taken.values(), *expected.values()):
         declaration["actions"] = sorted(declaration["actions"], key=lambda a: a["key"])
     expected["tenancy.Environment"]["actions"] = []
+    settle_cards(expected)
     # A record's own page also carries its own values of settings.
     for name in ("Client", "Project"):
         page = f"base.tenancy.api.{name}DetailSerializer"

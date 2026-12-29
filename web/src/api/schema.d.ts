@@ -3455,6 +3455,7 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly severity_look: components["schemas"]["IncidentSeverityLook"] | null;
         };
         IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
         IncidentPage: {
@@ -3464,6 +3465,11 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["Incident"][];
+        };
+        IncidentSeverityLook: {
+            label: string;
+            tone: string;
+            icon: string;
         };
         /**
          * @description * `open` - Open
@@ -4804,6 +4810,13 @@ export interface components {
             readonly environment_count: number;
             readonly environment_statuses: string[];
             readonly has_chatter: boolean;
+            readonly environment_health: string;
+            readonly environment_health_look: {
+                label: string;
+                tone: string;
+                icon: string;
+            } | null;
+            readonly open_incidents: number | null;
         };
         /** @description The project's own page and what saves it. */
         ProjectDetail: {
@@ -4826,6 +4839,13 @@ export interface components {
             readonly environment_count: number;
             readonly environment_statuses: string[];
             readonly has_chatter: boolean;
+            readonly environment_health: string;
+            readonly environment_health_look: {
+                label: string;
+                tone: string;
+                icon: string;
+            } | null;
+            readonly open_incidents: number | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {

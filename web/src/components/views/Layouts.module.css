@@ -59,7 +59,11 @@
 .dots {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
+}
+.dots:empty {
+  display: none;
 }
 .dotGroup {
   display: inline-flex;
@@ -236,6 +240,9 @@
 .workspaceContent {
   grid-area: content;
   min-inline-size: 0;
+}
+.frameSlot {
+  display: contents;
 }
 @media (max-width: 45rem) {
   .cards {

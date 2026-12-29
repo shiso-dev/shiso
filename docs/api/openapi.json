@@ -17140,6 +17140,15 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "severity_look": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/IncidentSeverityLook"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17164,6 +17173,7 @@
                     "project_name",
                     "recovered_at",
                     "severity",
+                    "severity_look",
                     "state",
                     "subject"
                 ]
@@ -17207,6 +17217,25 @@
                     "next",
                     "previous",
                     "results"
+                ]
+            },
+            "IncidentSeverityLook": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "tone": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "icon",
+                    "label",
+                    "tone"
                 ]
             },
             "IncidentStateEnum": {
@@ -21421,16 +21450,49 @@
                     "has_chatter": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "environment_health": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "environment_health_look": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "tone",
+                            "icon"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "open_incidents": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "client",
                     "environment_count",
+                    "environment_health",
+                    "environment_health_look",
                     "environment_statuses",
                     "has_chatter",
                     "id",
-                    "name"
+                    "name",
+                    "open_incidents"
                 ]
             },
             "ProjectDetail": {
@@ -21515,6 +21577,36 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "environment_health": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "environment_health_look": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "label",
+                            "tone",
+                            "icon"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "tone": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        },
+                        "readOnly": true
+                    },
+                    "open_incidents": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -21568,11 +21660,14 @@
                     "client",
                     "client_name",
                     "environment_count",
+                    "environment_health",
+                    "environment_health_look",
                     "environment_statuses",
                     "has_chatter",
                     "id",
                     "inherited_settings",
-                    "name"
+                    "name",
+                    "open_incidents"
                 ]
             },
             "ProjectDetailRequest": {

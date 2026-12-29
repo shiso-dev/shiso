@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- The project card says how its environments are, not only when they were last checked. -->
+  <record id="tenancy_project_view_card_inherit_monitoring" model="ir.ui.view">
+    <field name="name">projects.card.monitoring</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_card"/>
+    <field name="arch" type="xml">
+      <xpath expr="//card" position="attributes">
+        <attribute name="statuses">environment_health</attribute>
+      </xpath>
+    </field>
+  </record>
+
+  <record id="tenancy_project_view_search_inherit_monitoring" model="ir.ui.view">
+    <field name="name">projects.filters.monitoring</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search" position="inside">
+        <filter name="open_incidents" string="With open incidents"
+                domain="[('open_incidents', '!=', False)]"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -29,7 +29,16 @@ def plain(value: Any) -> Any:
                 and (f.name not in ("labels", "looks") or type(value).__name__ == "GroupBy")
                 and (
                     f.name
-                    not in ("items", "hide", "tab", "create", "route_field", "confirm_fields")
+                    not in (
+                        "items",
+                        "hide",
+                        "tab",
+                        "create",
+                        "route_field",
+                        "confirm_fields",
+                        "tag",
+                        "tag_widget",
+                    )
                     or getattr(value, f.name)
                 )
                 # of a related list only; a workspace's `rank` is always shown
@@ -101,6 +110,23 @@ def is_added(node: Any) -> bool:
     if kind == "header":  # one that is there only for the Clear history of the chatter
         return all(is_added(n) for n in node.get("children", ())) and bool(node.get("children"))
     return kind == "chatter" or node.get("key") in ("clear_history", *ADDED_PARTS)
+
+
+# what a card says since the snapshots: how the record is now, and an environment's type beside it
+SETTLED_CARDS = {
+    "tenancy.Environment": {
+        "statuses": "health_status",
+        "tag": "kind",
+        "tag_widget": "environment_type",
+    },
+    "tenancy.Project": {"statuses": "environment_health"},
+}
+
+
+def settle_cards(expected: dict[str, Any]) -> None:
+    for model, changed in SETTLED_CARDS.items():
+        if card := expected.get(model, {}).get("card"):
+            card.update(changed)
 
 
 def views_snapshot(declarations: dict[str, Any]) -> dict[str, Any]:

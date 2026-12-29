@@ -85,6 +85,29 @@ export function Status({
     </span>
   );
 }
+/** The second value of a card: with its widget, or as its plain word, never in a colour. */
+export function CardTag({
+  card,
+  row,
+}: {
+  card: {
+    tag?: string;
+    tag_widget?: string;
+    looks?: Record<string, Look>;
+  };
+  row: RecordData;
+}) {
+  if (!card.tag || !row[card.tag]) return null;
+  const value = row[card.tag];
+  const Widget = card.tag_widget ? fields.get(card.tag_widget) : undefined;
+  return Widget ? (
+    <Widget value={value} record={row} node={{} as ViewNode} />
+  ) : (
+    <span className={styles.muted}>
+      {card.looks?.[text(value)]?.label ?? text(value)}
+    </span>
+  );
+}
 function Observed({ value, node }: FieldProps) {
   const data = object(value);
   const freshness = text(data.freshness) || "unknown";

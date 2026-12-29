@@ -4,6 +4,25 @@ import type { RecordForm } from "../../lib/use-record-form";
 import { inputId } from "./FieldInput";
 import styles from "./Views.module.css";
 
+/** Edit stays where the person is: the first field in view takes the focus, else the form. */
+function focusInView(form: HTMLElement | null) {
+  if (!form) return;
+  // a record's top line stays over what is under it; a dialog has none
+  const line =
+    (form.closest("main") &&
+      document.querySelector("[data-page-frame]")?.getBoundingClientRect()
+        .bottom) ||
+    0;
+  const field = [
+    ...form.querySelectorAll<HTMLElement>("input:not([type=checkbox]), select"),
+  ].find((element) => {
+    const box = element.getBoundingClientRect();
+    return box.top >= line && box.bottom <= window.innerHeight;
+  });
+  if (!field) form.tabIndex = -1;
+  (field ?? form).focus({ preventScroll: true });
+}
+
 /** After a refused save, focus the first invalid field, else the message list. `focusFirst` also
  * focuses the first field when the form opens; "unless typing" leaves a person who writes elsewhere
  * by then alone: a form whose code came late must not take the rest of a note. */
@@ -23,9 +42,8 @@ export function useFocusProblems(
       focusFirst === true ||
       (focusFirst && !inField(document.activeElement))
     )
-      root.current
-        ?.querySelector<HTMLElement>("input:not([type=checkbox]), select")
-        ?.focus();
+      // after `lib/redraw` has put the page back where it was
+      requestAnimationFrame(() => focusInView(root.current));
     // Only a new set of messages (or the first draw) moves focus.
   }, [form.errors, root, focusFirst]);
 }

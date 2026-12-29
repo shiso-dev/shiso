@@ -187,6 +187,9 @@ class Card:
     time: str = ""
     time_label: str = ""
     status_label: str = "Status"
+    # A second value of the record, after the status; with `tag_widget`, drawn as that field widget.
+    tag: str = ""
+    tag_widget: str = ""
     looks: dict[str, dict[str, str]] = data_field(default_factory=dict)
 
 

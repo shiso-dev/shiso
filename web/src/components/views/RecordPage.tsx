@@ -4,6 +4,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,7 +40,13 @@ import { recordName } from "../../lib/record-name";
 import { actionWords } from "../../lib/action-words";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
-import { breadcrumbTrail } from "../../lib/navigation";
+import { breadcrumbTrail, rewriteAddress } from "../../lib/navigation";
+import {
+  focusNextEdit,
+  forgetPage,
+  holdPage,
+  releasePage,
+} from "../../lib/redraw";
 
 /** The record says that an operation on it (Verify, Fetch now) is not over yet. */
 const atWork = (record?: RecordData) =>
@@ -130,6 +137,8 @@ export function RecordPage({
   // A new record is the same declared form, empty and editable, at the record route (0122).
   const creating = id === "new";
   const [editing, setEditing] = useState(creating);
+  useLayoutEffect(releasePage, [editing]);
+  useLayoutEffect(() => forgetPage, []);
   const [dialog, setDialog] = useState<
     "confirm" | "adopt" | "invite" | "operation" | "module" | "history" | null
   >(null);
@@ -229,7 +238,7 @@ export function RecordPage({
     const crumbs = location.state.breadcrumbs;
     // Inside a workspace, the workspace alone writes the trail.
     if (!compactTitle && crumbs?.at(-1)?.label !== title)
-      router.history.replace(location.href, {
+      rewriteAddress(router, location.href, {
         ...location.state,
         breadcrumbs: [
           ...(crumbs?.slice(0, -1) ?? [
@@ -251,7 +260,7 @@ export function RecordPage({
     location.href,
     location.pathname,
     location.state,
-    router.history,
+    router,
     creating,
     editing,
     compactTitle,
@@ -284,6 +293,7 @@ export function RecordPage({
     if (!data || !data.actions?.[verb]?.allowed || pending.current) return;
     if (verb === "edit") {
       // a transition: the sheet stays while the form's code is on its way
+      holdPage();
       startTransition(() => setEditing(true));
       return;
     }
@@ -411,9 +421,14 @@ export function RecordPage({
       state: { navigationKind: "breadcrumb", pointer: false, ...state },
     });
   }
+  function stopEditing() {
+    holdPage();
+    focusNextEdit();
+    setEditing(false);
+  }
   function saved(result: RecordData) {
     if (!creating) {
-      setEditing(false);
+      stopEditing();
       notify("Changes saved.");
       return;
     }
@@ -439,7 +454,7 @@ export function RecordPage({
   }
   function discard() {
     if (!creating) {
-      setEditing(false);
+      stopEditing();
       return;
     }
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];

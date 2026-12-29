@@ -1,5 +1,6 @@
 """Declared presets and strictly validated typed browser conditions only narrow scoped lists."""
 
+from functools import partial
 from typing import Any, cast
 
 from django.db.models import QuerySet
@@ -9,6 +10,7 @@ from rest_framework.request import Request
 from rest_framework.settings import api_settings
 
 from base.accounts.lists import ListSearchFilter
+from base.inheritance import searchable
 from base.view_engine.conditions import condition_query, filter_options, read_conditions, shown_as
 from base.view_engine.domains import to_q
 from base.view_engine.registry import declarations
@@ -53,8 +55,10 @@ class DeclaredFilterBackend(BaseFilterBackend):
         declaration = declarations()[view.ui_model]
         allowed = {node["key"] for node in trimmed(declaration, request)["filters"]["children"]}
         presets = {node.key: node for node in declaration.filters.children}
-        mapping = {**view.filter_params, **getattr(view, "filter_text", {})}
-        for key in request.query_params["filter"].split(","):
+        mapping: dict[str, Any] = {**view.filter_params, **getattr(view, "filter_text", {})}
+        for name, method in searchable(queryset.model).items():
+            mapping[name] = partial(getattr(queryset.model, method), request)
+        for key in dict.fromkeys(request.query_params["filter"].split(",")):  # each once
             if key not in allowed:
                 raise ValidationError({"filter": "Contains an unsupported filter."})
             queryset = queryset.filter(to_q(presets[key].domain, mapping, queryset.model))

@@ -20,6 +20,30 @@
       </data>
     </field>
   </record>
+  <!-- The card says how it is, as the list does. -->
+  <record id="tenancy_environment_view_card_inherit_monitoring" model="ir.ui.view">
+    <field name="name">environments.card.monitoring</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_card"/>
+    <field name="arch" type="xml">
+      <xpath expr="//card" position="attributes">
+        <attribute name="statuses">health_status</attribute>
+      </xpath>
+    </field>
+  </record>
+
+  <record id="tenancy_environment_view_search_inherit_monitoring" model="ir.ui.view">
+    <field name="name">environments.filters.monitoring</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search" position="inside">
+        <filter name="open_incidents" string="With open incidents"
+                domain="[('open_incidents', '!=', False)]"/>
+      </xpath>
+    </field>
+  </record>
+
   <!-- One line under the name while something is wrong. -->
   <record id="tenancy_environment_view_form_inherit_alert" model="ir.ui.view">
     <field name="name">environments.form.alert</field>
@@ -70,7 +94,7 @@
       <xpath expr="//page[@name='operations']" position="before">
         <page name="incidents_tab" string="Incidents">
           <field name="id" readonly="1" string="Incidents" widget="related_records"
-                 route="/incidents" target_filter="environment" ordering="state,-last_seen_at"
+                 route="/incidents" target_filter="environment"
                  display_field="event_label"/>
         </page>
       </xpath>

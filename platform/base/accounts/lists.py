@@ -138,9 +138,14 @@ class ListPagination(CursorPagination):
         cursor = self.decode_cursor(request)
         if cursor is not None and cursor.position is not None:
             name = self.ordering[0].removeprefix("-")
-            field = (
-                queryset.model._meta.pk if name == "pk" else queryset.model._meta.get_field(name)
-            )
+            if name in queryset.query.annotations:
+                field = queryset.query.annotations[name].output_field
+            elif name == "pk":
+                field = queryset.model._meta.pk
+            else:
+                field = queryset.model._meta.get_field(name)
+            # a generated column reads a value as the type it is generated as
+            field = getattr(field, "output_field", field)
             try:
                 field.to_python(cursor.position)
             except (DjangoValidationError, ValueError, OverflowError):

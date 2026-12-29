@@ -4,6 +4,7 @@ import { readJSON } from "../../api/client";
 import type { components } from "../../api/schema";
 import { refetching } from "../../lib/background";
 import { writable } from "../../lib/error-routing";
+import { scrollBack } from "../../lib/redraw";
 import { useServices } from "../../lib/services";
 import { useShortcut } from "../../lib/shortcuts";
 
@@ -52,15 +53,6 @@ const places = new Map<
   string,
   { cursor?: [number, number]; top: number | null }
 >();
-
-/** Scroll what holds `area` until it stands `top` below the window's top edge again. */
-function scrollBack(area: HTMLElement, top: number) {
-  const off = () => area.getBoundingClientRect().top - top;
-  for (let held = area.parentElement; held; held = held.parentElement)
-    if (/auto|scroll/.test(getComputedStyle(held).overflowY))
-      held.scrollBy({ top: off(), behavior: "instant" });
-  window.scrollBy({ top: off(), behavior: "instant" });
-}
 
 /** The person's place goes over to the box drawn in this one's stead, before the form looks where
  * the focus is; forgotten right after, so coming back later takes no focus. */
