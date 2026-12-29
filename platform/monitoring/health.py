@@ -203,10 +203,12 @@ def newest_rows(
         return {}
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT DISTINCT ON (subject_id) subject_id, received_at, agent_at, layout, v "
-            "FROM monitoring_sample WHERE subject_kind = %s AND subject_id = ANY(%s) "
-            "AND received_at >= %s ORDER BY subject_id, received_at DESC",
-            [int(kind), ids, now - LOOKBACK],
+            # one index read per subject, not the whole day of each
+            "SELECT id, s.* FROM unnest(%s::uuid[]) AS id CROSS JOIN LATERAL ("
+            "SELECT received_at, agent_at, layout, v FROM monitoring_sample "
+            "WHERE subject_kind = %s AND subject_id = id AND received_at >= %s "
+            "ORDER BY received_at DESC LIMIT 1) AS s",
+            [ids, int(kind), now - LOOKBACK],
         )
         return {row[0]: Newest(*row[1:]) for row in cursor.fetchall()}
 
