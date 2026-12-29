@@ -26,6 +26,7 @@ import type {
 } from "../../lib/view-types";
 import { actions } from "./ActionButton";
 import { Form as FormView } from "./CollectionView";
+import { RecordActions } from "./RecordActions";
 import { RecordNew } from "./CreateButton";
 import { FieldGroup, FieldRow, loadLines, loadPicker } from "./FieldInput";
 import { FieldValue, text, views } from "./Fields";
@@ -153,14 +154,15 @@ export function RecordPage({
     if (dialog) opened.current = true;
     if (dialog || !opened.current) return;
     opened.current = false;
-    // after the window has given the focus back, where it still can
-    const wait = setTimeout(() => {
+    // In the next frame: the window gives the focus back in one that was asked for before this
+    // one, however late it comes. A timer could come first.
+    const wait = requestAnimationFrame(() => {
       const heading = document.querySelector<HTMLElement>("main h1");
       if (document.activeElement !== document.body || !heading) return;
       heading.tabIndex = -1;
       heading.focus();
-    }, 50);
-    return () => clearTimeout(wait);
+    });
+    return () => cancelAnimationFrame(wait);
   }, [dialog]);
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
@@ -484,6 +486,16 @@ export function RecordPage({
     metadata.form.title_context,
   );
   const Override = views.get(config.model);
+  // Drawn here and not with the sheet, which Edit and Save draw anew: the menu and the focus on
+  // it stay.
+  const menuActions = creating
+    ? []
+    : (metadata.form.children
+        ?.find((node) => node.type === "header")
+        ?.children?.filter(
+          (node) =>
+            node.type === "button" && node.kind === "menu" && shows(node, data),
+        ) ?? []);
   const formView = (state?: Parameters<typeof FormView>[0]["form"]) => (
     <FormView
       compactTitle={short}
@@ -579,6 +591,13 @@ export function RecordPage({
         <ErrorNotice error={record.error} retry={() => record.refetch()}>
           Could not refresh. Your last data is still shown.
         </ErrorNotice>
+      )}
+      {menuActions.length > 0 && (
+        <RecordActions
+          nodes={menuActions}
+          record={data}
+          run={(verb) => void run(verb)}
+        />
       )}
       <Suspense fallback={null}>
         {editing ? (

@@ -110,6 +110,8 @@ export function useRecordForm({
   /** The last save was refused in the error dialog (not on the fields): nothing to review here. */
   const reported = useRef(false);
   const done = useRef(false);
+  /** The save that is on its way: whoever asks for another gets this one. */
+  const running = useRef<Promise<RecordData | null>>(null);
   const prefix = useId();
   // words a record field has not taken are a change too: they are not left behind silently
   const words = useSyncExternalStore(watchWords, () => holdsWords(prefix));
@@ -124,8 +126,12 @@ export function useRecordForm({
     : metadata.create.allowed;
 
   /** Writes the record. Resolves to the saved record, or null when the server refused it. */
-  async function save(): Promise<RecordData | null> {
-    if (!allowed || busy.current) return null;
+  function save(): Promise<RecordData | null> {
+    if (busy.current) return running.current!;
+    return (running.current = write());
+  }
+  async function write(): Promise<RecordData | null> {
+    if (!allowed) return null;
     busy.current = true;
     waiting.current = false;
     reported.current = false;

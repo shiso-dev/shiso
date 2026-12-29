@@ -58,9 +58,14 @@ export function RecordFormHost({
   const host = useRecordFrameHost("save");
   const root = useRef<HTMLFormElement>(null);
   const creating = !record;
+  /** The number of the last click that left the record. */
+  const clicks = useRef(0);
+  /** That click waits for the save and then goes there, so the save does not go anywhere itself. */
+  const going = useRef(false);
   async function commit() {
+    if (form.busy.current) return;
     const result = await form.save();
-    if (result) saved(result);
+    if (result && !going.current) saved(result);
   }
   function leave() {
     if (form.busy.current) return;
@@ -82,9 +87,13 @@ export function RecordFormHost({
     )
       return false;
     if (released?.current) return false;
-    if (form.busy.current) return true;
-    if (!form.latest.current.dirty) return false;
-    if (await form.save()) return false;
+    const click = ++clicks.current;
+    if (!form.busy.current && !form.latest.current.dirty) return false;
+    going.current = true;
+    const result = await form.save();
+    if (click !== clicks.current) return true; // a later click counts
+    going.current = false;
+    if (result) return false;
     // No answer is not a refusal: the changes are kept, and the connection banner says so.
     if (form.waiting.current || form.reported.current) return true;
     notify(
@@ -157,7 +166,7 @@ export function RecordFormHost({
         form.allowed &&
         createPortal(
           <div className={styles.saveIcons}>
-            {(form.dirty || creating) && (
+            {(form.dirty || creating || form.pending) && (
               <ShortcutButton
                 iconOnly
                 icon="upload"

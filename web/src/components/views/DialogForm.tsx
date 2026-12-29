@@ -33,6 +33,7 @@ export default function DialogForm({
     (!form.latest.current.dirty ||
       window.confirm("Discard your unsaved changes?"));
   async function submit() {
+    if (form.busy.current) return; // the first submit is on its way
     const result = await form.save();
     if (result) saved(result);
   }

@@ -20,7 +20,6 @@ import {
 import { HelpTip } from "../ui/Tooltip";
 import { SmartButton } from "./SmartButton";
 import { ProgressTracker } from "./ProgressTracker";
-import { RecordActions } from "./RecordActions";
 import { useRecordFrameHost } from "../PageFrame";
 import { recordName } from "../../lib/record-name";
 import "./EnvironmentSummary";
@@ -222,14 +221,6 @@ export function FormView({
       (child) =>
         !creating && child.type === "statusbar" && present(child, record),
     ) ?? [];
-  const menuActions =
-    header?.children?.filter(
-      (child) =>
-        !creating &&
-        child.type === "button" &&
-        inMenu(child) &&
-        present(child, record),
-    ) ?? [];
   const groups = children
     .filter((child) => child.type === "group")
     .map((group) => ({
@@ -311,9 +302,6 @@ export function FormView({
       data-bare-form={bare || undefined}
       className={Chatter ? styles.withChatter : undefined}
     >
-      {menuActions.length > 0 && (
-        <RecordActions nodes={menuActions} record={record} run={run} />
-      )}
       {buttonsHost && buttons && createPortal(buttons, buttonsHost)}
       {trackerHost &&
         trackers.map((child) =>
