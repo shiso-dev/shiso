@@ -488,7 +488,7 @@ This Odoo gets a drop-in, and is not restarted now:
 		for _, who := range shared {
 			fmt.Fprintf(out, "  %s\n", plain(who.text))
 			if lines := linesFor([]reached{who}); lines != "" {
-				paste(out, "    "+lines)
+				paste(out, "    "+strings.ReplaceAll(lines, "\n", "\n    "))
 			}
 		}
 	}

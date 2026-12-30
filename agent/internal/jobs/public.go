@@ -62,7 +62,7 @@ FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datname IN ('postgres', 
 // database's name for an address if it looks like one, so it gets the name in quotes. The question changes nothing, and
 // the server ends it by itself when psql is gone. The answer comes as UTF-8, whatever the database is set to.
 func (s server) ask(ctx context.Context, owner int, set odooSettings, database, question string, answer any) error {
-	place := "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
+	place := conninfo(database) + " options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
 	text, err := s.run(ctx, owner, "psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-p", strconv.Itoa(set.Port), "-d", place, "-c", question)
 	if err != nil {
 		return fmt.Errorf("psql, started as the user of the server, says: %s", reason(err))
@@ -74,6 +74,20 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 	return nil
 }
 
+// conninfo names a database so that libpq takes nothing of the name for anything else.
+func conninfo(database string) string {
+	return "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "'"
+}
+
+// connectTo is the line of psql that connects to a database before its commands, so that one paste of several closes
+// each. A name that is no plain one stands in a connection string, between the quotes of psql.
+func connectTo(database string) string {
+	if shown, _ := calledLike(database); strings.HasPrefix(shown, `"`) {
+		return `\connect ` + database
+	}
+	return `\connect -reuse-previous=on "` + strings.ReplaceAll(conninfo(database), `"`, `""`) + `"`
+}
+
 // calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
 // Odoo's could be a line to paste: then it is a number there, and the name stands among the lines for the server, spelled
 // in plain letters.
@@ -83,7 +97,7 @@ func calledLike(name string) (shown, line string) {
 	}
 	sum := sha256.Sum256([]byte(name))
 	shown = fmt.Sprintf("number-%x", sum[:6])
-	return shown, fmt.Sprintf("%s is called \"%s\". ", shown, spelled(name))
+	return shown, fmt.Sprintf("-- %s is called \"%s\".\n", shown, spelled(name))
 }
 
 // spelled writes a name with letters that mean only themselves to SQL and a shell, and each other one as its number.
@@ -157,9 +171,10 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 		if !pasteable(may.Lines) {
 			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown or pasted safely: its administrator takes the rights of PUBLIC away by hand."
 		} else {
-			way.lines += "Its administrator closes it with these lines, connected to this database: " + may.Lines
+			way.lines += "-- Its administrator closes it with these lines, connected to this database:\n"
+			way.lines += connectTo(d.name) + "\n" + may.Lines
 			if may.Tables > 1 {
-				way.lines += " And so for each other table."
+				way.lines += "\n-- And so for each other table."
 			}
 		}
 		about, err := s.about(ctx, pg.owner, set, d.name)

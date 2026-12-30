@@ -57,11 +57,13 @@ func pasteable(line string) bool {
 }
 
 // linesFor are all lines that help against these, for the server. Every line that is printed to be pasted goes through it.
+// Each is a command, or a comment or a \connect that psql takes before one.
 func linesFor(shared []reached) string {
 	var all []string
 	for _, r := range shared {
-		if r.lines != "" && pasteable(r.lines) {
-			all = append(all, r.lines)
+		lines := strings.Split(strings.TrimRight(r.lines, "\n"), "\n")
+		if r.lines != "" && !slices.ContainsFunc(lines, func(l string) bool { return !pasteable(l) }) {
+			all = append(all, lines...)
 		}
 	}
 	return strings.Join(all, "\n")
