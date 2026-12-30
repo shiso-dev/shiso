@@ -10,6 +10,7 @@ import styles from "./Views.module.css";
 export default function SearchPanel({
   filters,
   triggerRef,
+  container,
   groups,
   params,
   node,
@@ -24,6 +25,8 @@ export default function SearchPanel({
 }: {
   filters: ViewNode[];
   triggerRef: React.RefObject<HTMLDivElement | null>;
+  /** Where the panel is drawn when the list's bar is hosted in the page's top line. */
+  container: HTMLElement | null;
   groups: NonNullable<ViewNode["group_by"]>;
   params: URLSearchParams;
   node?: ViewNode;
@@ -45,16 +48,6 @@ export default function SearchPanel({
   const panel = useRef<HTMLElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   useDismissOutside([popover, triggerRef], dismiss);
-  // Where the search box stands in the document. It changes only for a box that stays put while
-  // the page moves (the stuck page top); the panel is then placed again, to stay at its box.
-  const boxTop = () =>
-    (triggerRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-  const [top, setTop] = useState(boxTop);
-  useEffect(() => {
-    const follow = () => setTop(boxTop());
-    window.addEventListener("scroll", follow, true);
-    return () => window.removeEventListener("scroll", follow, true);
-  });
   useEffect(() => {
     if (autoFocus) panel.current?.querySelector<HTMLElement>("button")?.focus();
   }, [autoFocus]);
@@ -69,9 +62,8 @@ export default function SearchPanel({
       onOpenChange={() => {
         if (window.event?.type !== "scroll") dismiss();
       }}
-      // There is no arrow: a change of this only makes react-aria place the panel again. It
-      // also narrows where the panel may stand sideways, so it is kept next to nothing.
-      arrowBoundaryOffset={top / 1e6}
+      // Drawn inside the list's bar, so it moves or stays stuck with its box, in the same frame.
+      UNSTABLE_portalContainer={container ?? undefined}
       className={`${styles.popover} ${styles.toolsPopover} ${styles.searchPopover}`}
       placement="bottom start"
       // the library's own number would put the panel above a window opened from a field in it
