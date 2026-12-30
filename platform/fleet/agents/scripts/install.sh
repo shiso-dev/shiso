@@ -245,10 +245,11 @@ yes_has_key() {
 }
 
 # The same address, but a key that the yes does not name: a SHISO set up anew, whose environments are not the old ones.
-# The yes goes first in a move, so one that was cut off is known by the record of it, written before.
+# The yes goes first in a move, so one that was cut off is known by the record of it, written before. That one goes on
+# without the option too: a list that was not set aside yet would count for the new SHISO.
 rekeyed() {
-    [ -n "$APPROVAL_KEY" ] && [ "$(lower "$OLD_URL")" = "$(lower "$URL")" ] && ! yes_has_key &&
-        { [ -e "$CONF_DIR/server.json" ] || grep -qsxF -e "$OLD_URL" "$NEW_DIR/moved"; }
+    [ "$(lower "$OLD_URL")" = "$(lower "$URL")" ] && ! yes_has_key &&
+        { grep -qsxF -e "$OLD_URL" "$NEW_DIR/moved" || { [ -n "$APPROVAL_KEY" ] && [ -e "$CONF_DIR/server.json" ]; }; }
 }
 
 # Whose server is this? Sets OLD_URL, MOVE when it belongs to another platform, and REKEY when only the key says so.
@@ -731,7 +732,9 @@ main() {
     if enrolled; then
         say "this replaces the agent of $(uname -n), which is managed by ${OLD_URL:-another SHISO}: it gets a new identity, and the old one stops working"
     fi
-    if [ -n "$REKEY" ]; then
+    if [ -n "$REKEY" ] && [ -z "$APPROVAL_KEY" ]; then
+        say "an installation with another --approval-key was cut off here and is finished now: what was allowed before is set aside"
+    elif [ -n "$REKEY" ]; then
         say "the key of --approval-key is none that you said yes to for $URL, so what was allowed here is set aside, as on a move to another SHISO. If this is the same SHISO with a new key, stop here (Ctrl-C) and type: sudo shiso-agent job allow server --approval-key $APPROVAL_KEY"
     fi
 

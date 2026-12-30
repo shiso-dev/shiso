@@ -300,9 +300,17 @@ def test_before_the_token_it_says_how_to_keep_what_was_allowed():
     assert "the same SHISO with a new key, stop here" in before
 
 
-@pytest.mark.parametrize("yes, moved", [(yes_file(OTHER), ""), ("", URL)])
-def test_without_the_option_the_same_address_stays_as_today(tmp_path, yes, moved):
-    assert whose(tmp_path, "", yes=yes, moved=moved) == "stays"
+def test_without_the_option_the_same_address_stays_as_today(tmp_path):
+    assert whose(tmp_path, "", yes=yes_file(OTHER)) == "stays"
+
+
+def test_a_cut_off_move_for_another_key_goes_on_without_the_option_too(tmp_path):
+    """Otherwise the lists that were not set aside yet would count for the new SHISO."""
+    assert whose(tmp_path, "", moved=URL) == "1 1"
+
+
+def test_a_cut_off_move_from_another_address_is_no_move_for_a_key(tmp_path):
+    assert whose(tmp_path, "", moved="https://old.example.com") == "stays"
 
 
 def test_without_the_option_nothing_is_asked_or_said(ask):
