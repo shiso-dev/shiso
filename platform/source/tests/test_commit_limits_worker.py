@@ -1,0 +1,273 @@
+"""The same ends on SHISO's side: the answer of the Git service, the joining of submodules, and a
+commit that goes wrong, which costs that commit a try and no other one anything."""
+
+import json
+import random
+import time
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from django.utils import timezone
+
+from base.tests.authority_helpers import world  # noqa: F401
+from source import checking, git_client, reading, submodules
+from source.addresses import AddressRefused
+from source.git_client import GitServiceError, Link, Requirement, Submodule
+from source.models import Commit, CommitModule, CommitProblem, Repository
+from source.tests.checking_helpers import git, number, working  # noqa: F401
+from source.tests.repository_helpers import names  # noqa: F401
+from source.tests.test_reading_commits import (  # noqa: F401
+    SUB,
+    _roles,
+    contents,
+    holds,
+    module,
+)
+
+pytestmark = pytest.mark.django_db
+NOTHING: dict[str, list[Any]] = {
+    "modules": [], "links": [], "submodules": [], "requirements": [], "problems": [],
+}  # fmt: skip
+
+
+def answered(**parts: Any) -> Any:
+    return git_client._contents(json.dumps(NOTHING | parts).encode())
+
+
+def reason_of(**parts: Any) -> str:
+    with pytest.raises(GitServiceError) as error:
+        answered(**parts)
+    return error.value.reason
+
+
+def asking(repository: Repository, name: str) -> Commit:
+    return Commit.objects.create(
+        repository=repository, number=number(name), committed_at=timezone.now(),
+        state="reading", asked_at=timezone.now(),
+    )  # fmt: skip
+
+
+@pytest.fixture
+def repository(world: Any, holds: Any) -> Repository:  # noqa: F811
+    repository = working(world.a1)
+    checking.look(repository.pk)
+    repository.refresh_from_db()
+    return repository
+
+
+def told(commit: Commit) -> list[str]:
+    return [one.text for one in CommitProblem.objects.filter(commit=commit)]
+
+
+# --- the answer ---
+
+
+def test_an_answer_that_does_not_fit_has_a_reason_of_its_own() -> None:
+    assert reason_of(modules=[{"folder": "x"}]) == "misfit"
+    lfs = {"kind": "lfs", "file": "a", "module": "", "count": 1, "line": 3}
+    assert reason_of(problems=[lfs]) == "misfit"
+
+
+def test_the_requirements_of_a_folder_of_the_longest_name_fit() -> None:
+    folder = "/".join(["d" * 100] * 4) + "/" + "m" * 96  # 500 characters
+    line = {"line": 1, "name": "a", "rule": "==1", "condition": "", "marks": []}
+    found = answered(requirements=[line | {"file": f"{folder}/requirements.txt"}])
+    assert len(found.requirements) == 1
+    assert reason_of(requirements=[line | {"file": f"{folder}x/requirements.txt"}]) == "misfit"
+    assert reason_of(requirements=[line | {"file": "a/other.txt"}]) == "misfit"
+
+
+def test_an_answer_names_at_most_200_submodules() -> None:
+    one = {"path": "s", "address": "../b", "commit": "c" * 40}
+    assert len(answered(submodules=[one] * 200).submodules) == 200
+    assert reason_of(submodules=[one] * 201) == "contents"
+
+
+# --- a commit that goes wrong ---
+
+
+@pytest.mark.parametrize("reason", ["failed", "misfit", "time"])
+def test_a_try_that_may_go_better_is_made_again_and_not_for_ever(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+    reason: str,
+) -> None:
+    holds[number("x")] = reason
+    commit = asking(repository, "x")
+    for tries in range(1, len(reading.RETRY_AFTER) + 1):
+        assert reading.read_due(repository)
+        commit.refresh_from_db()
+        assert (commit.state, commit.tries) == ("problems", tries)
+        Commit.objects.filter(pk=commit.pk).update(retry_at=timezone.now() - timedelta(seconds=1))
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    assert commit.retry_at is None and told(commit)
+
+
+def test_an_error_costs_its_commit_a_try_and_the_next_one_nothing(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    def broken() -> None:
+        raise RuntimeError("a text of the commit")
+
+    holds["during"] = broken
+    first, second = asking(repository, "x"), asking(repository, "y")
+    assert reading.read_due(repository)
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.state, first.tries, second.state) == ("problems", 1, "ready")
+    assert told(first) == ["SHISO cannot read this commit. SHISO failed while reading it."]
+
+
+def test_a_path_too_long_to_store_is_a_named_problem_and_blocks_nothing(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    pool = random.Random(1)
+    long, longer = ("".join(chr(pool.randrange(0x20000, 0x2A000)) for _ in range(n))
+                    for n in (490, 500))  # fmt: skip
+    holds[number("x")] = contents(
+        modules=[module(f".f/{long}")], links=[Link(longer, "", ".f", False)]
+    )
+    first, second = asking(repository, "x"), asking(repository, "y")
+    assert reading.read_due(repository)
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.state, second.state) == ("problems", "ready")
+    assert "more files or modules" in told(first)[0]
+
+
+# --- submodules ---
+
+
+def test_nested_submodules_cost_no_look_at_all_the_others_each(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    me = f"https://{repository.host}/{repository.path}"
+    inner, outer = number("in"), number("out")
+    many = [Submodule(f"n{i}", "../b", "c" * 40) for i in range(5000)]
+    holds[inner] = contents(submodules=many)
+    holds[outer] = contents(submodules=[Submodule("a", me, inner), *many])
+    commit = asking(repository, "out")
+    before = time.process_time()
+    reading.read_due(repository)
+    spent = time.process_time() - before
+    print("nested 5000 x 5000:", round(spent, 2), "s")
+    assert spent < 1
+    commit.refresh_from_db()
+    assert commit.state == "waiting"
+
+
+def heavy(world: Any, holds: Any, repository: Repository, places: int, **part: Any) -> Commit:  # noqa: F811
+    working(world.a1, address=SUB, use="submodule")
+    holds[number("sub")] = contents(**part)
+    paths = [Submodule(f"s{i}", SUB, number("sub")) for i in range(places)]
+    holds[number("x")] = contents(submodules=paths)
+    return asking(repository, "x")
+
+
+def test_a_commit_of_one_submodule_at_many_places_is_asked_once_and_counted_each_time(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    repository: Repository,
+) -> None:
+    many = [module(f"m{i}") for i in range(800)]
+    commit = heavy(world, holds, repository, 8, modules=many)
+    before = time.process_time()
+    reading.read_due(repository)
+    assert time.process_time() - before < 5
+    assert [one[1] for one in holds["asked"]].count(number("sub")) == 1
+    commit.refresh_from_db()
+    assert commit.state == "problems" and not CommitModule.objects.filter(commit=commit).exists()
+
+
+def test_the_bytes_of_all_answers_count_together(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    repository: Repository,
+) -> None:
+    commit = heavy(world, holds, repository, 3, modules=[module("m")], size=3 * 1024**2)
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    assert commit.state == "problems" and "more files or modules" in told(commit)[0]
+
+
+def test_copies_through_links_count_for_the_whole_commit(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    links = [Link(f"l{i}", "", "a", False) for i in range(5)]
+    holds[number("x")] = contents(modules=[module("a/m")], links=links)
+    monkeypatch.setattr(reading, "MOST_COPIES", 3)
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    assert commit.state == "problems"
+
+
+def test_a_way_through_more_links_than_linux_follows_ends(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    links = [Link("d000/l", "", "base", False)]
+    links += [Link(f"d{i:03d}/l", "", f"d{i - 1:03d}", False) for i in range(1, 300)]
+    holds[number("x")] = contents(modules=[module(f"base/m{i}") for i in range(20)], links=links)
+    commit = asking(repository, "x")
+    before = time.process_time()
+    reading.read_due(repository)
+    assert time.process_time() - before < 5
+    commit.refresh_from_db()
+    assert commit.state == "problems"
+
+
+@pytest.mark.parametrize("part", ["lines", "rows"])
+def test_what_a_commit_shows_has_an_end_also_when_it_comes_again_and_again(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    repository: Repository,
+    part: str,
+) -> None:
+    if part == "lines":
+        lines = [Requirement("requirements.txt", n, "a", "==1", "", []) for n in range(2000)]
+        commit = heavy(world, holds, repository, 3, requirements=lines)
+    else:
+        links = [Link(f"l{i}/x{i}", "", "a/m", False) for i in range(6000)]
+        holds[number("x")] = contents(modules=[module("a/m")], links=links)
+        commit = asking(repository, "x")
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    assert commit.state == "problems" and "more files or modules" in told(commit)[0]
+
+
+def test_the_packages_of_many_modules_are_listed_at_once(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    lines = [Requirement("requirements.txt", n, f"r{n}", "==1", "", []) for n in range(5000)]
+    holds[number("x")] = contents(
+        modules=[module(f"m{i}", python=[f"p{i}-{n}" for n in range(10)]) for i in range(400)],
+        requirements=lines,
+    )
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    before = time.process_time()
+    assert len(reading.packages(Commit.objects.get(pk=commit.pk))) == 9000
+    assert time.process_time() - before < 2
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://github.com/x/../odoo/enterprise",
+        "https://github.com/odoo/./enterprise",
+        "https://github.com/x/%2e%2e/odoo/enterprise",
+        "../../%6fdoo/enterprise",
+    ],
+)
+def test_an_address_that_can_be_spelt_another_way_is_refused(address: str) -> None:
+    with pytest.raises(AddressRefused):
+        submodules.place_of(address, ("github.com", "acme/addons"))
