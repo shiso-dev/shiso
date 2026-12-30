@@ -38,8 +38,6 @@ export default function AllowOperationsDialog({
         "POST",
         startData.csrf_token,
       ),
-    gcTime: 0,
-    staleTime: Infinity,
     retry: false,
   });
   return (
