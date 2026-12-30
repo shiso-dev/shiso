@@ -209,6 +209,11 @@
   position: relative;
   flex: none;
 }
+/* The search stands in the stuck header: while it has the focus, the page's room under the header
+   must not make the browser scroll up to "show" the field, what is typed or the marked result. */
+:global(html):has(.search input:focus) {
+  scroll-padding-block-start: 0 !important;
+}
 .searchButton {
   display: flex;
   align-items: center;

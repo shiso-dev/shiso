@@ -83,6 +83,7 @@ export function Composer({
   const changed = useThreadChanged(path);
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -204,7 +205,7 @@ export function Composer({
     }
   }
   return (
-    <div className={styles.composer} data-kind={draft.kind}>
+    <div ref={composer} className={styles.composer} data-kind={draft.kind}>
       <textarea
         ref={box}
         aria-label={words.label}
@@ -231,6 +232,8 @@ export function Composer({
       <Popover
         isNonModal
         triggerRef={box}
+        // drawn inside the composer, so it stays at the text while the page moves
+        UNSTABLE_portalContainer={composer.current ?? undefined}
         isOpen={found.length > 0}
         onOpenChange={(open) => {
           if (!open) setTyped(null);
