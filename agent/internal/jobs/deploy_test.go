@@ -6,6 +6,7 @@ package jobs
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,19 +40,30 @@ const (
 )
 
 type world struct {
-	t          *testing.T
-	s          server
-	units      map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
-	users      map[string]string            // name: "uid groups..."
-	sudo       string
-	pg         string            // the answer of PostgreSQL about the role, "" for none
-	inside     map[string]string // and of one database about everybody, "" for none
-	rest       string            // the same for every other database
-	asked      []string          // these databases
+	t      *testing.T
+	s      server
+	units  map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
+	users  map[string]string            // name: "uid groups..."
+	groups map[string]string            // the group database: name or number: number
+	sudo   string
+	pg     string            // the answer of PostgreSQL about the role, "" for none
+	inside map[string]string // and of one database about everybody, "" for none
+	rest   string            // the same for every other database
+	asked  []string          // these databases
+	// What a database is, by its name; one that is not named is an Odoo's. "" gives no answer.
+	about map[string]string
+	// The rules of a login, by the folder of the socket; one that is not named has those of Debian. "" gives no answer.
+	logins     map[string]string
+	maps       string            // pg_ident_file_mappings
+	roles      map[string]string // the answer about a role, by "folder role"; else pg
 	containers string
 	calls      []string
 	broken     bool // the helper does not start
 	repairs    bool // the deploy job puts a change back that was cut off
+	// what happens on this server when systemd starts or stops a unit
+	starts, stopped func(unit string)
+	unitPath        string    // where systemd looks for units; "": the usual folders
+	loaded          time.Time // when systemd read its units last; zero: after everything that is there
 }
 
 func newWorld(t *testing.T) *world {
@@ -64,6 +77,8 @@ func newWorld(t *testing.T) *world {
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
 	w.rest = `{"create":false,"tables":0,"lines":""}`
+	w.maps = "[]"
+	w.write("/proc/net/unix", "Num RefCount Protocol Flags Type St Inode Path\n"+unixSocket("/run/postgresql/.s.PGSQL.5432"))
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
 	w.write(yesPath, yesFor(signerA).text())
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
@@ -122,16 +137,30 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 	case "systemctl":
 		return w.systemctl(args)
 	case "getent":
-		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 {
+		if gid, ok := w.groups[last]; ok && args[0] == "group" {
+			return fmt.Sprintf("%s:x:%s:\n", last, gid), nil
+		}
+		_, number := strconv.Atoi(last) // getent takes a number for a number, and answers with the name
+		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 && number != nil {
 			return fmt.Sprintf("%s:x:%s:%s::/var/lib/%s:/bin/false\n", last, f[0], f[0], last), nil
 		}
 		for _, name := range slices.Sorted(maps.Keys(w.users)) {
+			if _, odd := strconv.Atoi(name); odd == nil {
+				continue
+			}
 			if f := strings.Fields(w.users[name]); args[0] == "passwd" && f[0] == last { // by its number
 				return fmt.Sprintf("%s:x:%s:%s::/var/lib/%s:/bin/false\n", name, last, last, name), nil
 			}
 		}
 		return "", fmt.Errorf("getent: exit status 2")
 	case "id":
+		if args[0] == "-G" {
+			groups := strings.Fields(w.users[last])[0]
+			if strings.HasSuffix(w.users[last], " staff") {
+				groups += " " + strconv.Itoa(os.Getgid())
+			}
+			return groups + "\n", nil
+		}
 		return strings.Join(strings.Fields(w.users[last])[1:], " ") + "\n", nil
 	case "sudo":
 		if w.sudo == "" {
@@ -141,6 +170,32 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 	case "psql":
 		if w.pg == "" || uid != os.Getuid() {
 			return "", fmt.Errorf("psql: no answer")
+		}
+		dir := args[slices.Index(args, "-h")+1]
+		database := func() string {
+			_, place, _ := strings.Cut(args[slices.Index(args, "-d")+1], "'")
+			name, _, _ := strings.Cut(place, "' options=")
+			return name
+		}
+		switch {
+		case strings.Contains(last, "'foreign'"):
+			if answer, ok := w.about[database()]; ok {
+				return answered(answer)
+			}
+			return aboutOdoo + "\n", nil
+		case strings.Contains(last, "pg_hba_file_rules"):
+			if answer, ok := w.logins[dir]; ok {
+				return answered(answer)
+			}
+			return loginsOf(peerForAll) + "\n", nil
+		case strings.Contains(last, "pg_ident_file_mappings"):
+			return w.maps + "\n", nil
+		case strings.Contains(last, "pg_shdepend"):
+			for key, answer := range w.roles {
+				if in, role, _ := strings.Cut(key, " "); in == dir && strings.Contains(last, "rolname = '"+role+"'") {
+					return answered(answer)
+				}
+			}
 		}
 		if last == everybodyQuery {
 			_, place, _ := strings.Cut(args[slices.Index(args, "-d")+1], "'")
@@ -166,6 +221,15 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 func (w *world) systemctl(args []string) (string, error) {
 	switch args[0] {
 	case "show":
+		if !slices.Contains(args, "--") { // systemd itself
+			var up unix.Timespec
+			unix.ClockGettime(unix.CLOCK_MONOTONIC, &up)
+			at := time.Duration(up.Nano()) + 2*time.Second
+			if !w.loaded.IsZero() {
+				at -= time.Since(w.loaded) + 2*time.Second
+			}
+			return fmt.Sprintf("UnitPath="+cmp.Or(w.unitPath, "/etc/systemd/system /run/systemd/system /usr/lib/systemd/system /nothing")+"\nUnitsLoadTimestampMonotonic=%d\n", at.Microseconds()), nil
+		}
 		var b strings.Builder
 		want := strings.Split(strings.TrimPrefix(args[1], "--property="), ",")
 		for i, unit := range args[slices.Index(args, "--")+1:] {
@@ -202,8 +266,13 @@ func (w *world) systemctl(args []string) (string, error) {
 	case "start":
 		if unit := args[len(args)-1]; w.repairs && unit == filepath.Base(unit41) {
 			w.start()
+		} else if w.starts != nil {
+			w.starts(unit)
 		}
 	case "stop":
+		if w.stopped != nil {
+			w.stopped(args[len(args)-1])
+		}
 		if unit := w.units[args[len(args)-1]]; unit != nil {
 			unit["ActiveState"] = "inactive"
 		}
@@ -213,12 +282,36 @@ func (w *world) systemctl(args []string) (string, error) {
 		}
 		link := w.s.at("/etc/systemd/system/multi-user.target.wants/" + args[len(args)-1])
 		if args[0] == "disable" {
-			return "", os.Remove(link)
+			return "", gone(os.Remove(link))
 		}
 		os.MkdirAll(filepath.Dir(link), 0o755)
 		return "", os.Symlink("../"+args[len(args)-1], link)
 	}
 	return "", nil
+}
+
+const (
+	aboutOdoo  = `{"odoo":true,"empty":false,"foreign":""}`
+	aboutOther = `{"odoo":false,"empty":false,"foreign":""}`
+	aboutEmpty = `{"odoo":false,"empty":true,"foreign":""}`
+	peerForAll = `{"type":"local","database":["all"],"user_name":["all"],"auth_method":"peer","options":null,"error":null}`
+)
+
+// loginsOf is what a PostgreSQL says about who may log in: these rules, and the roles odoo, acme, clientb and postgres.
+func loginsOf(rules ...string) string {
+	return `{"version":160000,"stale":false,"files":["/etc/pg/pg_hba.conf","/etc/pg/pg_ident.conf"],"ident":null,"rules":[` + strings.Join(rules, ",") +
+		`],"roles":[{"name":"odoo","groups":["odoo"]},{"name":"acme","groups":["acme"]},{"name":"clientb","groups":["clientb","staff"]},{"name":"postgres","groups":["postgres"]}]}`
+}
+
+func unixSocket(path string) string {
+	return "0000000000000000: 00000002 00000000 00010000 0001 01  1234 " + path + "\n"
+}
+
+func answered(text string) (string, error) {
+	if text == "" {
+		return "", fmt.Errorf("psql: no answer")
+	}
+	return text + "\n", nil
 }
 
 // tree is every file and folder of the server with its content, to see that a refusal leaves nothing behind.
@@ -372,7 +465,7 @@ func TestDeployRefusesAConfigurationElsewhere(t *testing.T) {
 }
 
 // Case 3.
-func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
+func TestDeployAsksAndMarksWhatChanges(t *testing.T) {
 	w := newWorld(t)
 	before := w.tree()
 	out, err := w.allow("no", argsOf())
@@ -392,7 +485,7 @@ func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
 		t.Errorf("the same again: %v\n%s", err, out)
 	}
 	out, err = w.allow("no", argsOf("--submodule", "git@git.example.com:OCA/web.git"))
-	if err == nil || !strings.Contains(out, "OCA/web.git") || !strings.Contains(out, "OCA/server-tools.git") || strings.Contains(out, signerA) || strings.Contains(out, "acme/odoo.git") || w.tree() != before {
+	if err == nil || !regexp.MustCompile(`(?m)^\+ submodule .*OCA/web.git$`).MatchString(out) || !regexp.MustCompile(`(?m)^- submodule .*OCA/server-tools.git$`).MatchString(out) || strings.Contains(out, signerA) || !regexp.MustCompile(`(?m)^  code from .*acme/odoo.git$`).MatchString(out) || w.tree() != before {
 		t.Errorf("one change: %v\n%s", err, out)
 	}
 	// A file that somebody changed is a change too, though the list is the same.
@@ -445,7 +538,6 @@ func TestDeployShared(t *testing.T) {
 		"superuser": {func(w *world) {
 			w.pg = `{"found":true,"strong":true,"databases":[["else",true,false],["prod",true,true]]}`
 		}, `"else"`},
-		"nobody can tell": {func(w *world) { w.pg = "" }, "cannot be asked"},
 		"database elsewhere": {func(w *world) {
 			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = db.example.com\ndb_name = prod\n")
 		}, "db.example.com"},
@@ -454,7 +546,12 @@ func TestDeployShared(t *testing.T) {
 			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = /run/pg\ndb_name = prod\n")
 		}, "cannot be asked"},
 		"a folder others write in": {func(w *world) { os.Chmod(w.s.at("/run/postgresql"), 0o777) }, "cannot be asked"},
-		"below such a folder":      {func(w *world) { os.Chmod(w.s.at("/run"), 0o777) }, "cannot be asked"},
+		"below such a folder": {func(w *world) {
+			w.folder("/srv/pg", 0o755)
+			os.Rename(w.s.at("/run/postgresql/.s.PGSQL.5432"), w.s.at("/srv/pg/.s.PGSQL.5432"))
+			os.Chmod(w.s.at("/srv"), 0o777)
+			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = /srv/pg\ndb_name = prod\n")
+		}, "cannot be asked"},
 		"the socket is a link": {func(w *world) {
 			p := w.s.at("/run/postgresql/.s.PGSQL.5432")
 			os.Rename(p, p+"1")
@@ -468,15 +565,19 @@ func TestDeployShared(t *testing.T) {
 		w := newWorld(t)
 		c.change(w)
 		w.refuses(name, c.want, staging())
+		if c.want == "cannot be asked" || c.want == "db.example.com" { // nobody can see there: refused
+			w.refuses(name, c.want, argsOf())
+			continue
+		}
 		w.refuses(name, "--accept-rules", staging())
 		if out := w.mustAllow(argsOf()); !strings.Contains(out, "SHARED") || !strings.Contains(out, c.want) {
 			t.Errorf("%s: not said:\n%s", name, out)
 		}
 	}
-	// A superuser on a PostgreSQL that holds only this environment.
+	// Nobody can tell: that is refused, not shown.
 	w := newWorld(t)
-	w.pg = `{"found":true,"strong":true,"databases":[["prod",true,true]]}`
-	w.mustAllow(staging())
+	w.pg = ""
+	w.refuses("nobody can tell", "cannot be asked", argsOf())
 	// Case 14: the backup job of this environment, as `job allow backup` wrote it.
 	w = newWorld(t)
 	w.backup(odoo, "")

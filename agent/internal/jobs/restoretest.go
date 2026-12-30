@@ -17,6 +17,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/restoretest"
+	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
 const (
@@ -309,7 +310,9 @@ func (u restoreUnit) checkCode(path string, confs []string) error {
 	if below := g.below(path); len(below) > 0 {
 		return fmt.Errorf("%s is mounted in it: name the folders with code one by one", below[0].At)
 	}
-	for _, own := range append([]string{requestDir, stateDir, restoreDir, helper.ClosedDir, "/var/lib/shiso-agent"}, systemFolders...) {
+	// Of /opt/shiso the block below says what may be read.
+	ours := slices.DeleteFunc(parts.Paths(), func(p string) bool { return inside(p, "/opt/shiso") })
+	for _, own := range slices.Concat(systemFolders, ours) { // the wider folder first: it is the one to name
 		if in, holds := g.overlap(path, resolved(own)); in || holds {
 			return fmt.Errorf("%s is not for the code of an Odoo", own)
 		}

@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {
+      "id": "no-line",
+      "lines": [],
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "one-empty-line",
+      "lines": [
+        ""
+      ],
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "id": "lines",
+      "lines": [
+        "SHISO may deploy to this Odoo:",
+        "",
+        "  service          odoo.service"
+      ],
+      "sha256": "3a278e8e2cf0d82dcd0dcde1c3c8611286605b77ea044fb926e956f6e399a4d5"
+    },
+    {
+      "id": "unicode",
+      "lines": [
+        "caf\u00e9 \u65e5\u672c\u8a9e \ud83d\ude00",
+        "quote \" and backslash \\"
+      ],
+      "sha256": "48921978fde714f9a4f6f91309f8ad0e7d7b03e30606d6668c3c70f5b2e95a73"
+    }
+  ]
+}

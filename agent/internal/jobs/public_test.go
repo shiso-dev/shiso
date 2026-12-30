@@ -51,8 +51,17 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 			w.inside = map[string]string{c.in: c.answer}
 		}
 		w.calls = nil
-		out := w.mustAllow(argsOf())
+		out, err := w.allow("yes", argsOf())
+		if refused := c.in != "" && c.shared != nil && (c.answer == "" || c.answer == "x") || strings.HasSuffix(what, "renamed") || what == "its own is being copied"; refused != (err != nil) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if err != nil {
+			out = err.Error()
+		}
 		want := append([]string{"theirs"}, c.shared...)
+		if err != nil {
+			want = c.shared
+		}
 		for _, name := range []string{"else", "postgres", "prod", "template1", "theirs"} {
 			if got := strings.Contains(out, fmt.Sprintf("database %q", name)); got != slices.Contains(want, name) {
 				t.Errorf("%s: %s is said: %v\n%s", what, name, got, out)
@@ -65,16 +74,18 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	// What is said, and that it counts.
 	w := newWorld(t)
 	w.doors(everywhere)
-	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client b","lines":"REVOKE a; REVOKE b;"}`}
+	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client-b","lines":"REVOKE a; REVOKE b;"}`}
 	const said = `the database "else" is open: whoever can log in to this PostgreSQL may create things in it that others then run and has a right on 7 of its tables. ` +
-		`Once it is closed, only its owner "client b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them. ` +
-		`Its administrator closes it with these lines, connected to this database: REVOKE a; REVOKE b; And so for each other table.`
-	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n") {
+		`Once it is closed, only its owner "client-b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them.`
+	const lines = "-- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:\n    \\connect \"dbname='else' host='/run/postgresql' port='5432'\" \\\\\n" +
+		"    \\set here false \\\\\n    SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \\gset \\\\\n" +
+		"    \\if :here \\\\\n    BEGIN;\n    REVOKE a; REVOKE b;\n    -- And so for each other table.\n    COMMIT;\n    \\else \\\\"
+	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n    "+lines+"\n") {
 		t.Errorf("%s", out)
 	}
 	w.pg = strings.Replace(w.pg, `["theirs",true,false]`, `["theirs",false,false]`, 1)
 	w.refuses("without a person", said, staging())
-	if got := w.checked(); fmt.Sprint(got["shared"], got["shared_text"]) != "[database:else] ["+said+"]" {
+	if got := w.checked(); fmt.Sprint(got["shared"], got["shared_text"]) != "[database:else] ["+said+" Its administrator finds the lines for this on the server, after a new look at the setup in SHISO: sudo shiso-agent job last]" {
 		t.Errorf("%v", got)
 	}
 }
@@ -85,7 +96,8 @@ func TestLinesThatCannotBeCopied(t *testing.T) {
 		w := allowed(t)
 		w.doors(`["else",true,true]`)
 		lines, _ := json.Marshal(`REVOKE CREATE ON SCHEMA "a` + odd + `b" FROM PUBLIC;`)
-		w.inside = map[string]string{"else": `{"create":true,"tables":2,"lines":` + string(lines) + `}`}
+		name, _ := json.Marshal("a" + odd + "b")
+		w.inside = map[string]string{"else": `{"create":true,"tables":2,"lines":` + string(lines) + `,"names":[` + string(name) + `]}`}
 		got := strings.Join(w.checked()["shared_text"], "|")
 		if !strings.Contains(got, `the database "else" is open`) || strings.Contains(got, "REVOKE") || strings.Contains(got, "each other table") || !strings.Contains(got, "cannot be shown") {
 			t.Errorf("%q: %s", odd, got)
@@ -113,8 +125,8 @@ func TestManyOpenDatabases(t *testing.T) {
 	w.doors(strings.Join(many, ","))
 	w.rest = `{"create":true,"tables":7,"owner":"` + strings.Repeat("<", 63) + `","lines":"` + strings.Repeat("<", 600) + `"}`
 	got := w.checked()
-	if n := len(got["shared"]); got["result"][0] != "checked" || n != openMax+2 || got["shared"][n-1] != "unknown" || !strings.Contains(got["shared_text"][n-1], "more databases than can be asked") {
-		t.Errorf("%d: %.600v", len(got["shared"]), got)
+	if got["result"][0] != "refused" || !strings.Contains(got["reason"][0], "more databases than can be asked") {
+		t.Errorf("%.600v", got)
 	}
 
 	w = allowed(t)
@@ -128,7 +140,7 @@ func TestManyOpenDatabases(t *testing.T) {
 		}
 		return run(ctx, uid, name, args...)
 	}
-	if got := w.checked(); got["result"][0] != "checked" || len(got["shared"]) != 3 || got["shared"][2] != "unknown" {
+	if got := w.checked(); got["result"][0] != "refused" || !strings.Contains(got["reason"][0], "cannot be judged") && !strings.Contains(got["reason"][0], "nobody can say") {
 		t.Errorf("%.600v", got)
 	}
 }
@@ -137,10 +149,10 @@ func TestManyOpenDatabases(t *testing.T) {
 func TestThePlaceOfAQuestion(t *testing.T) {
 	w := newWorld(t)
 	for name, want := range map[string]string{
-		"prod":                    `dbname='prod' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"prod":                    `dbname='prod' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
 	} {
 		w.calls = nil
 		var answer struct{ Create bool }
@@ -154,7 +166,7 @@ func TestThePlaceOfAQuestion(t *testing.T) {
 	w.calls = nil
 	w.mustAllow(argsOf())
 	for _, call := range w.calls {
-		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
+		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
 			t.Errorf("asked without it: %s", call)
 		}
 	}

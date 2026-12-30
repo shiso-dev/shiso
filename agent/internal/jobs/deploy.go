@@ -18,22 +18,16 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 )
 
-// deployCommand is `job allow deploy` and `job remove deploy` on a real server.
-func deployCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
-	l, _, err := deployArguments(args, verb == "allow")
+// deployCommand is `job remove deploy` on a real server. Deploys are allowed from SHISO, through the setup job.
+func deployCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	l, _, err := deployArguments(args, false)
 	if err != nil {
 		return errors.New(plain(err.Error()))
 	}
-	conf, err := ready(ctx, l.unitName())
-	if err != nil {
+	if _, err := ready(ctx, l.unitName()); err != nil {
 		return err
 	}
-	if verb == "remove" {
-		err = here.removeDeploy(ctx, args, in, out)
-	} else {
-		err = here.allowDeploy(ctx, args, conf.AgentUser, in, out)
-	}
-	if err != nil {
+	if err := here.removeDeploy(ctx, args, in, out); err != nil {
 		return errors.New(plain(err.Error()))
 	}
 	return nil
@@ -108,6 +102,9 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err != nil {
 		return err
 	}
+	if old != nil && s.unitLost(*old) {
+		return s.putBack(ctx, *old, before, in, out)
+	}
 	services := []List{l}
 	if old != nil {
 		services = append(services, *old) // it may name another service
@@ -126,7 +123,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		case strings.HasPrefix(l.systemd(), "shiso-copy-"):
 			return errors.New("--accept-rules: a staging copy (shiso-copy-) holds real data, so it always needs a person")
 		case len(shared) > 0:
-			return fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(texts(shared), "; "))
+			return withLines{fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(texts(shared), "; ")), linesFor(shared)}
 		}
 	}
 	if err := l.check(); err != nil {
@@ -136,7 +133,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err != nil {
 		return err
 	}
-	w.print(out, old, texts(shared))
+	w.print(out, old, shared)
 	if len(w.changed) == 0 && !w.unread {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
@@ -187,6 +184,17 @@ func (s server) beside(l List) (old *List, err error) {
 // for hours. It is an error while a change of the release is unfinished: the job that puts it back needs its list and
 // its unit as they are.
 func (s server) lock(l List) (*os.File, error) {
+	lock, err := s.lockRecords(l)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.finished(l); err != nil {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
+}
+
+func (s server) lockRecords(l List) (*os.File, error) {
 	if err := s.ownFolder(l.stateFolder(), strconv.Itoa(s.uid), strconv.Itoa(s.gid), 0o700); err != nil {
 		return nil, err
 	}
@@ -195,14 +203,42 @@ func (s server) lock(l List) (*os.File, error) {
 		return nil, err
 	}
 	defer records.Close()
-	lock, err := deploy.Lock(records, 0)
+	return deploy.Lock(records, 0)
+}
+
+// unitLost: a change of the release was cut off, and the unit that would put it back is gone.
+func (s server) unitLost(l List) bool {
+	if _, err := os.Lstat(s.at(unitDir + "/" + l.unitName() + ".service")); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	_, open := os.Lstat(s.at(helper.ClosedMark(l.Service)))
+	return open == nil || s.finished(l) != nil
+}
+
+// putBack writes that unit once more, as its list says, and starts it. Nothing else can be looked at before: the Odoo can
+// still be closed.
+func (s server) putBack(ctx context.Context, l List, before seen, in io.Reader, out io.Writer) error {
+	unit := l.unitName() + ".service"
+	fmt.Fprintf(out, `A change of the release of environment %d was cut off, and %s, which puts back what ran before, is gone.
+This writes that unit as it was and starts it, and changes nothing else. Then look again.
+`, l.Environment, unit)
+	whole, err := s.agreed(before, in, out)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.finished(l); err != nil {
-		return nil, errors.Join(err, lock.Close())
+	defer whole.Close()
+	confFolder, _ := s.confFolder(l)
+	if err := replaceFile(s.at(unitDir+"/"+unit), l.render(confFolder)); err != nil {
+		return err
 	}
-	return lock, nil
+	if _, err := s.systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	_, started := s.systemctl(ctx, "start", "--wait", "--", unit)
+	if left := errors.Join(s.free(ctx, l), s.finished(l)); left != nil {
+		return errors.Join(left, started)
+	}
+	return nil
 }
 
 func (s server) finished(l List) error {
@@ -324,6 +360,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err != nil {
 		return w, err
 	}
+	if err := s.noForeignRelease(l); err != nil {
+		return w, err
+	}
 	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
 	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
 		fingerprint = []byte(deploy.NewFingerprintKey())
@@ -356,6 +395,22 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	w.unread, err = s.unread(ctx, unit, l.systemd(), agentUnit)
 	return w, err
+}
+
+// noForeignRelease: a link "current" has to be of a deploy that this agent made, not of an earlier SHISO.
+func (s server) noForeignRelease(l List) error {
+	link := l.folder() + "/current"
+	if _, err := os.Lstat(s.at(link)); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	state, err := s.readState(l)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err == nil && (state.Current != nil || state.Change != nil) {
+		return nil
+	}
+	return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
 }
 
 // unread: systemd still works with older text of one of these units, because a run of the command was cut off.
@@ -400,38 +455,41 @@ func (l List) lines() (all [][2]string) {
 	return all
 }
 
-// print is the whole list the first time, and later only what changes.
-func (w work) print(out io.Writer, old *List, shared []string) {
+// print is the whole list each time, with its changes marked: SHISO shows this one text and no history.
+func (w work) print(out io.Writer, old *List, shared []reached) {
 	line := func(sign string, l [2]string) { fmt.Fprintf(out, "%s%-16s %s\n", sign, l[0], l[1]) }
-	now := w.list.lines()
-	if old == nil {
-		fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders signed with the key of the yes for this server, and nothing else:\n\n")
-		for _, l := range now {
-			line("  ", l)
+	now, was := w.list.lines(), w.list.lines()
+	fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders signed with the key of the yes for this server, and nothing else:\n\n")
+	if old != nil {
+		was = old.lines()
+	}
+	for _, l := range was {
+		if !slices.Contains(now, l) {
+			line("- ", l)
 		}
+	}
+	for _, l := range now {
+		if slices.Contains(was, l) {
+			line("  ", l)
+		} else {
+			line("+ ", l)
+		}
+	}
+	if old == nil {
 		fmt.Fprintf(out, `
 Compare the keys of the Git hosts with those that the hosts publish.
 This Odoo gets a drop-in, and is not restarted now:
 
 %s
 `, dropIn(w.list.systemd(), w.list.pythonPath(), true))
-	} else {
-		was := old.lines()
-		for _, l := range was {
-			if !slices.Contains(now, l) {
-				line("- ", l)
-			}
-		}
-		for _, l := range now {
-			if !slices.Contains(was, l) {
-				line("+ ", l)
-			}
-		}
 	}
 	if len(shared) > 0 {
 		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
 		for _, who := range shared {
-			fmt.Fprintf(out, "  %s\n", plain(who))
+			fmt.Fprintf(out, "  %s\n", plain(who.text))
+			if lines := linesFor([]reached{who}); lines != "" {
+				paste(out, "    "+strings.ReplaceAll(lines, "\n", "\n    "))
+			}
 		}
 	}
 	if len(w.changed) > 0 {
@@ -509,6 +567,9 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 			fmt.Fprintf(out, "Of yours the drop-in holds, behind the packages of the release: %s\n", l.PythonPath)
 		}
 	}
+	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
+		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
+	}
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -568,7 +629,8 @@ func (s server) closedByOthers(l List) bool {
 	files, _ := filepath.Glob(s.at(listDir) + "/*.json")
 	for _, f := range files {
 		text, _ := os.ReadFile(f)
-		if !strings.HasPrefix(filepath.Base(f), "deploy-") && strings.Contains(string(text), strconv.Quote(l.Service)) {
+		name := filepath.Base(f) // a list of a deploy, or an exception for databases, keeps no Odoo closed
+		if !strings.HasPrefix(name, "deploy-") && !strings.HasPrefix(name, "reach-") && strings.Contains(string(text), strconv.Quote(l.Service)) {
 			return true
 		}
 	}
@@ -594,7 +656,7 @@ func (l List) render(confFolder string) string {
 // asks answers through a socket of this server. Its memory has a limit, because what it reads belongs in part to other
 // users; what the kernel keeps of a release's files it takes back by itself.
 // shortcut: two minutes are enough for a check; a run will need more time.
-var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
+var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
 After=postgresql.service docker.service

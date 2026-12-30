@@ -91,6 +91,12 @@ For a removed field, leave the second operation out. When another module takes t
 
 `scripts/compare_schema.py` says whether two databases have the same schema, for example one migrated by old migration files and one by new ones: `PGPASSWORD=... python scripts/compare_schema.py "host=... user=shiso_migrate dbname=<first>" "host=... user=shiso_migrate dbname=<second>"`. It compares tables, columns, defaults, constraints, indexes, sequences, owners, rights (those for later tables too), partitions, triggers, functions, policies, extensions, content types and permissions, and ignores the order of columns. A line with `-` is only in the first database, one with `+` only in the second. Differences that are right go one by one, each with its reason, into a TOML file given with `--accepted` (the form is at the top of the script); an entry that no longer occurs fails too.
 
+### Upgrading an older SHISO with data
+
+`scripts/check_upgrade.py` installs an older SHISO, fills it with its own `scripts/fleet_load.py`, upgrades a copy with this checkout's migrations and checks it: every old row and value is still there, the schema equals a new installation, the runtime role can use every table and cannot change the audit log, a person signs in with password and two-step code, the vault secret opens, every list and one record of each answers through the API, and an operation that waited for approval can be approved. The screens themselves are not opened in a browser. In the dev container: `scripts/test-slot.sh python scripts/check_upgrade.py`. It makes three databases of its own and drops them. It runs the role script, so it sets the passwords of the database roles to those of its environment. CI runs it as the job `upgrade`.
+
+A difference that is meant goes into `scripts/upgrade_accepted.toml` with its reason, naming the migration; an entry that no longer occurs fails too. The older version is the commit `OLD` in the script, until a release exists to upgrade from.
+
 ### Health, production, tests
 
 Check that models and migrations agree (CI runs the same command): `uv run python platform/manage.py makemigrations --check --dry-run` exits non-zero if a model change has no migration.

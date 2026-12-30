@@ -275,7 +275,7 @@ func (s server) lists() ([]List, error) {
 	for _, f := range files {
 		l, err := s.readList(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "deploy-"), ".json"))
 		if err != nil {
-			return nil, fmt.Errorf("%w. If the agent was updated since, take it away and run \"shiso-agent job allow deploy\" for it again. If not, find out first who changed it", err)
+			return nil, fmt.Errorf("%w. If the agent was updated since, take it away and set up this environment again in SHISO. If not, find out first who changed it", err)
 		}
 		all = append(all, l)
 	}
@@ -295,8 +295,8 @@ func (s server) state(l List, old *List) (string, error) {
 		return "", err
 	}
 	last := facts.LastNumber
-	const hour = 60 * 60 * 1000
-	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+hour) {
+	const ahead = 70 * 60 * 1000 // the most that an order can be
+	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+ahead) {
 		facts.LastNumber = now
 	}
 	return facts.Text(), nil

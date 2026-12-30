@@ -141,6 +141,12 @@ func (s server) agreed(before seen, in io.Reader, out io.Writer) (*os.File, erro
 	if s.taking {
 		return nil, nil // removeServer asked and has the lock; closing no file is harmless
 	}
+	if s.approve != nil {
+		if s.see(before.paths...).text != before.text { // the installer waits for the lock ten seconds, and then goes on
+			return nil, errChanged
+		}
+		return nil, s.approve()
+	}
 	if err := confirmed(in, out); err != nil {
 		return nil, err
 	}
@@ -166,6 +172,9 @@ func (s server) lockServer() (*os.File, error) {
 		return nil, err
 	}
 	for end := time.Now().Add(s.patience); ; time.Sleep(50 * time.Millisecond) {
+		if s.beforeLock != nil {
+			s.beforeLock()
+		}
 		err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 		if err == nil {
 			return f, nil
@@ -229,7 +238,7 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 	if postgres != "" {
 		now.Postgres = postgres
 	}
-	if !first && now.text() == old.text() {
+	if !first && now.text() == old.text() && s.setupIsThere(ctx) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -237,6 +246,8 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 		return err
 	}
 	now.print(out, old, s.address())
+	// A setup holds the lock while it runs.
+	s.beforeLock = func() { s.systemctl(ctx, "stop", "--", setupName+".service") }
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -248,6 +259,9 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 	}
 	if err := replaceFile(s.at(yesPath), now.text()); err != nil {
 		return err
+	}
+	if err := s.makeSetup(ctx); err != nil {
+		return fmt.Errorf("your yes is written, but the job that sets up environments is not ready: %w. Run this command again", err)
 	}
 	fmt.Fprintln(out, "\nSHISO may now work on this server.")
 	return nil
@@ -338,9 +352,10 @@ or a test that is set up.
 	}
 	fmt.Fprintf(out, `
 PostgreSQL runs here as the user %s.
+This command installs %s/%s.service, which sets up what SHISO orders.
 To take your yes back: sudo shiso-agent job remove server
 With any other answer than yes nothing changes.
-`, y.Postgres)
+`, y.Postgres, unitDir, setupName)
 }
 
 // removeServer takes the yes back. It works without SHISO, with a list that nobody can read and with a helper that does
@@ -369,6 +384,8 @@ or read their logs, until you take those lines away.
 	if err := s.dropYes(); err != nil {
 		return err
 	}
+	// A setup that runs has the lock, whatever it does. Without the yes no other one takes it.
+	s.systemctl(ctx, "stop", "--", setupName+".service")
 	lock, err := s.lockServer()
 	// A command that had the lock until now may have written the yes again.
 	if err := s.dropYes(); err != nil {
@@ -414,12 +431,16 @@ func (s server) endJobs(ctx context.Context, out io.Writer) error {
 		stayed = append(stayed, err)
 	}
 	for _, unit := range units {
-		if _, err := s.systemctl(ctx, "stop", "--", unit); err != nil && !strings.Contains(err.Error(), "not loaded") {
+		_, err := s.systemctl(ctx, "stop", "--", unit)
+		for n := 0; n < 5 && err != nil && strings.Contains(err.Error(), "canceled"); n++ { // by a start from before unlistAll
+			_, err = s.systemctl(ctx, "stop", "--", unit)
+		}
+		if err != nil && !strings.Contains(err.Error(), "not loaded") {
 			stayed = append(stayed, err)
 		}
 	}
 	s.taking = true
-	for _, j := range s.installed() {
+	for _, j := range append(s.installed(), s.withoutUnit()...) {
 		fmt.Fprintln(out)
 		if err := s.endJob(ctx, j, out); err != nil {
 			stayed = append(stayed, err)
@@ -428,6 +449,11 @@ func (s server) endJobs(ctx context.Context, out io.Writer) error {
 	if _, err := s.systemctl(ctx, "daemon-reload"); err != nil {
 		stayed = append(stayed, err)
 	}
+	reach, _ := filepath.Glob(s.at(listDir) + "/reach-*.json")
+	for _, f := range reach {
+		stayed = append(stayed, gone(os.Remove(f)))
+	}
+	stayed = slices.DeleteFunc(stayed, func(err error) bool { return err == nil })
 	fmt.Fprintln(out, "\nNo order of SHISO's counts on this server any more.")
 	if len(stayed) == 0 {
 		return nil
@@ -437,6 +463,19 @@ func (s server) endJobs(ctx context.Context, out io.Writer) error {
 		fmt.Fprintf(out, "  - %s\n", plain(err.Error()))
 	}
 	return errors.New("the yes is taken back, but not everything could be cleaned up: see above")
+}
+
+// withoutUnit are the deploy jobs of which only the list is there: a setup was cut off before it wrote the unit. A list
+// that cannot be read was named when its unit went.
+func (s server) withoutUnit() (jobs []installedJob) {
+	files, _ := filepath.Glob(s.at(listDir) + "/deploy-*.json")
+	for _, f := range files {
+		l, unreadable := s.readList(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "deploy-"), ".json"))
+		if _, err := os.Lstat(s.at(unitDir + "/" + l.unitName() + ".service")); err != nil && unreadable == nil {
+			jobs = append(jobs, installedJob{unit: l.unitName()})
+		}
+	}
+	return jobs
 }
 
 // unlistAll takes the jobs off the helper's lists in one step, which is never taken back: listUnit puts the old lists
@@ -483,6 +522,8 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 			return fmt.Errorf("%[1]s stays, with its list and its records: a change of the release was cut off and could not be put back (%[2]w). It takes no order. See: journalctl -u %[1]s. Put that right, then: systemctl start %[1]s. Then run this command again", unit, err)
 		}
 		err = s.removeDeploy(ctx, []string{"--name", name}, answer, out)
+	case "setup":
+		err = s.removeSetup(ctx)
 	case "backup":
 		err = s.removeBackup(ctx, backupUnit{Name: name}, answer, out)
 	case "restoretest":
@@ -517,6 +558,11 @@ func (s server) repaired(ctx context.Context, name string, j installedJob) error
 	}
 	s.systemctl(ctx, "start", "--wait", "--", j.unit+".service") // whether it helped is asked of the files
 	return unfinished()
+}
+
+func (s server) removeSetup(ctx context.Context) error {
+	unit := setupName + ".service"
+	return errors.Join(gone(os.Remove(s.at(filepath.Join(unitDir, unit)))), os.RemoveAll(s.at(RequestFolder(unit))), os.RemoveAll(s.at(setupDir)), s.unlist(ctx, unit))
 }
 
 func asRoot() error {
