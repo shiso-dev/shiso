@@ -31,6 +31,8 @@ type question struct {
 	text func(id string) string
 	mode os.FileMode
 	read func(deploy.Result) (map[string]any, error, error)
+	// stays: the job cannot delete the request, so a request that is still there says nothing until the journal had time.
+	stays bool
 }
 
 // askJob leaves a request, starts the unit, waits, and gathers the lines that answer this request.
@@ -63,6 +65,10 @@ func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wai
 		return nil, err
 	}
 	deadline := time.Now().Add(wait)
+	again, at := true, 0 // one more start, after this many looks at a unit that has ended
+	if q.stays {
+		at = polls - 1
+	}
 	for ended := 0; ; {
 		p, err := properties(ctx, h, unit) // before the journal: the last line is written before the unit ends
 		if err != nil {
@@ -73,9 +79,13 @@ func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wai
 			return answer, err
 		}
 		if !running(p) {
-			if _, err := os.Lstat(request); err == nil && ended == 0 && !started { // it was running already when it was started, without our request
+			if _, err := os.Lstat(request); err == nil && again && ended == at && !started { // it was running already when it was started, without our request
 				if err := h.ServiceAction(ctx, "start", unit); err != nil {
 					return nil, err
+				}
+				again = false
+				if q.stays {
+					ended = -1 // the run that has our request gets its time too
 				}
 			}
 			ended++

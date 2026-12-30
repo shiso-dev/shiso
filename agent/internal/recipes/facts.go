@@ -15,7 +15,7 @@ import (
 // the job runs as Odoo's user, so it reads the request and cannot take it away. What it says is that user's word.
 func ReadFacts(ctx context.Context, h JobHost, unit, folder, ask, from string, wait, poll time.Duration) (map[string]any, error) {
 	environment := strings.TrimSuffix(strings.TrimPrefix(unit, "shiso-job-facts-e"), ".service")
-	out, err := askJob(ctx, h, unit, folder, question{mode: 0o644,
+	out, err := askJob(ctx, h, unit, folder, question{mode: 0o644, stays: true,
 		text: func(id string) string { return deploy.NewFacts(id, ask, from) },
 		read: func(r deploy.Result) (map[string]any, error, error) { return asFacts(r, environment) },
 	}, wait, poll)

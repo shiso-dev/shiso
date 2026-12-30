@@ -37,6 +37,7 @@ const (
 
 const (
 	maxSaid    = 8 << 20  // bytes that Python may say
+	maxModules = 20_000   // of one database
 	pageBytes  = 40 << 10 // of the entries of one page
 	folderRoom = 12 << 10 // of the folders, which every page has
 )
@@ -57,11 +58,13 @@ type Facts struct {
 	Conf         string
 	Socket, Role string // of the database server, where odoo.conf does not say
 	Port         int
-	Python, Odoo string   // the service's interpreter and start script
-	Broken       string   // the word for what is wrong with the list, "" for nothing
-	Request      *os.Root // the folder of the agent's request
-	Limit        time.Duration
-	Out          io.Writer
+	Python, Odoo string // the service's interpreter and start script
+	// What the service's start command says of the folders, which counts over odoo.conf; "" for nothing.
+	AddonsPath, DataDir string
+	Broken              string   // the word for what is wrong with the list, "" for nothing
+	Request             *os.Root // the folder of the agent's request
+	Limit               time.Duration
+	Out                 io.Writer
 }
 
 // ValidQuestion says whether the job knows the question, and whether a page can begin at from.
@@ -137,7 +140,13 @@ func (c *capped) Write(p []byte) (int, error) {
 
 // ask runs facts.py. word says why there is no answer; nothing that Python said is in it.
 func (f Facts) ask(question string) (a said, word string) {
-	in, _ := json.Marshal(map[string]any{"question": question, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "port": f.Port, "role": f.Role})
+	options := []string{}
+	for name, value := range map[string]string{"--addons-path": f.AddonsPath, "--data-dir": f.DataDir} {
+		if value != "" {
+			options = append(options, name+"="+value)
+		}
+	}
+	in, _ := json.Marshal(map[string]any{"question": question, "options": options, "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "port": f.Port, "role": f.Role})
 	ctx, cancel := context.WithTimeout(context.Background(), f.Limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, f.Python, "-B", "-c", factsScript) // -B: nothing is written beside the code
@@ -165,6 +174,9 @@ func (f Facts) ask(question string) (a said, word string) {
 	d.DisallowUnknownFields()
 	if d.Decode(&a) != nil || d.Decode(new(any)) != io.EOF || question == Modules && len(a.Databases) != len(f.Databases) {
 		return said{}, "bad_answer"
+	}
+	if slices.ContainsFunc(a.Databases, func(rows [][3]string) bool { return len(rows) > maxModules }) {
+		return said{}, "too_large" // never a shorter list
 	}
 	return a, ""
 }

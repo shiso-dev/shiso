@@ -24,6 +24,7 @@ type odooFake struct {
 	root     string
 	requests string
 	rows     string // of ir_module_module, as Python writes them
+	more     func(*Facts)
 }
 
 func newOdooFake(t *testing.T) *odooFake {
@@ -41,6 +42,7 @@ class _Config(dict):
         parser = configparser.RawConfigParser()
         parser.read(args[args.index('-c') + 1])
         self.update(parser.items('options'))
+        self.update((o[2:].partition('=')[0].replace('-', '_'), o.partition('=')[2]) for o in args if o.startswith('--'))
 config = _Config()
 `)
 	w.write("odoo/modules/__init__.py", "")
@@ -110,8 +112,12 @@ func (w *odooFake) run(request string) (code int, out string) {
 	}
 	defer folder.Close()
 	var b bytes.Buffer
-	code = Facts{Environment: 41, Databases: []string{"prod"}, Conf: w.root + "/odoo.conf", Socket: "/run/postgresql", Port: 5432, Role: "odoo",
-		Python: "python3", Odoo: w.root + "/bin/odoo-bin", Request: folder, Limit: 5 * time.Second, Out: &b}.Run()
+	f := Facts{Environment: 41, Databases: []string{"prod"}, Conf: w.root + "/odoo.conf", Socket: "/run/postgresql", Port: 5432, Role: "odoo",
+		Python: "python3", Odoo: w.root + "/bin/odoo-bin", Request: folder, Limit: 5 * time.Second, Out: &b}
+	if w.more != nil {
+		w.more(&f)
+	}
+	code = f.Run()
 	for _, s := range secrets {
 		if strings.Contains(b.String(), s) {
 			w.t.Errorf("a secret in the output: %s", b.String())
@@ -267,5 +273,32 @@ func TestFactsTakesNoOtherRequest(t *testing.T) {
 	os.Remove(filepath.Join(w.requests, RequestFile))
 	if code, out := w.run(""); code != 0 || out != `{"v":1,"event":"done"}`+"\n" {
 		t.Errorf("no request: %d %s", code, out)
+	}
+}
+
+// What the service's start command says counts over odoo.conf, as Odoo itself has it.
+func TestWhatTheStartCommandSaysCounts(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.write("elsewhere/acme/__manifest__.py", "{}")
+	w.write("odoo.conf", "[options]\ndb_user = of_the_file\ndb_port = 1111\ndata_dir = "+w.root+"/nowhere\naddons_path = "+w.root+"/custom\n")
+	w.more = func(f *Facts) { f.AddonsPath, f.DataDir = w.root+"/elsewhere", w.root+"/data" }
+	r := w.facts("modules", "")
+	if !slices.Equal(r["folders"], []string{w.root + "/odoo/addons", w.root + "/data/addons/20.0", w.root + "/elsewhere"}) || !slices.Contains(r["modules"], "prod/acme,to upgrade,19.0.1.0,2") {
+		t.Errorf("%v", r)
+	}
+	// The list has the role and the port as the command line and the file give them together.
+	if given := w.read("given"); !strings.Contains(given, "('user', 'odoo')") || !strings.Contains(given, "('port', 5432)") {
+		t.Errorf("given to the driver: %s", given)
+	}
+}
+
+func TestMoreModulesThanAreReadAreNoShorterList(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.rows = `[("m%05d" % i, "installed", "19.0") for i in range(20001)]`
+	w.driver("")
+	if code, out := w.run(NewFacts(id, "modules", "")); code == 0 || !strings.Contains(out, `"error":"too_large"`) {
+		t.Errorf("%d %.300s", code, out)
 	}
 }

@@ -21,6 +21,16 @@ type factsHost struct {
 	*jobHost
 	asked []string
 	mode  os.FileMode
+	late  bool // the journal shows the lines of a run one question late
+	hide  bool
+}
+
+func (h *factsHost) JournalRead(ctx context.Context, unit, cursor string, since, until int64, limit int) ([]byte, bool, error) {
+	if h.hide {
+		h.hide = false
+		return nil, false, nil
+	}
+	return h.jobHost.JournalRead(ctx, unit, cursor, since, until, limit)
 }
 
 func (h *factsHost) ServiceAction(_ context.Context, verb, unit string) error {
@@ -31,6 +41,7 @@ func (h *factsHost) ServiceAction(_ context.Context, verb, unit string) error {
 		return h.refuse
 	}
 	h.starts++
+	h.hide = h.late
 	path := filepath.Join(h.folder, "request.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -128,4 +139,12 @@ func TestAServerWithoutTheFactsUnitIsNotSetUp(t *testing.T) {
 		t.Errorf("%v %v", out, err)
 	}
 	h.empty(t)
+}
+
+func TestALateJournalDoesNotStartTheFactsJobAgain(t *testing.T) {
+	h := newFactsHost(t)
+	h.late = true
+	if out, err := facts(h, "modules", ""); err != nil || out["result"] != "facts" || h.starts != 1 {
+		t.Errorf("%d starts: %v %v", h.starts, out, err)
+	}
 }

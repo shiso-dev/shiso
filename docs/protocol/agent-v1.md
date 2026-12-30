@@ -769,7 +769,7 @@ The facts job of one environment, `shiso-job-facts-e<environment id>.service`, s
 | `refused` | Something in the list cannot be shown | `environment`; `reason`, a text that names it by its place in the list and never repeats it |
 | `busy` | The job does something else, or another question is under way | none |
 
-- **`modules`:** each module that is not `uninstalled`, of each database of the environment, as `<database>/<module>,<state>,<version>,<folder>`. `state` is `installed`, `to install`, `to upgrade`, `to remove` or `uninstallable`. `version` is the one in the database, `""` when there is none. `folder` is the place, from 0, in `folders` of the copy that Odoo loads, `""` when no folder has the module. `folders` are Odoo's add-ons folders in the order in which Odoo looks into them.
+- **`modules`:** each module that is not `uninstalled`, of each database of the environment, as `<database>/<module>,<state>,<version>,<folder>`. `state` is `installed`, `to install`, `to upgrade`, `to remove` or `uninstallable`. `version` is the one in the database, `""` when there is none. `folder` is the place, from 0, in `folders` of the copy that Odoo loads, `""` when no folder has the module. `folders` are Odoo's add-ons folders in the order in which Odoo looks into them. The modules of a database are read in the order of their ids, which is the place that a refusal names. A database with more than 20,000 of them is `too_large`.
 - **`own_modules`:** the names of the modules in Odoo's own folders.
 - **`may_copy`:** `yes` when the database role may copy every one of these databases (it may create databases and owns them, or is a superuser), otherwise `no`.
 - **Pages.** The entries are sorted by the text before the first comma, byte by byte. A page has at most 40 KB of entries and at most 1,024. When `fingerprint` changes between two pages, the list changed: ask again from the start.
@@ -777,7 +777,7 @@ The facts job of one environment, `shiso-job-facts-e<environment id>.service`, s
 - **A server whose setup has no facts unit** answers `error` `job_not_allowed`: it is not set up for this.
 - **The database password** is read from `odoo.conf` in the job's Python and goes to PostgreSQL only. It is in no argument, environment, answer or journal, and nothing Python writes to its error output is kept.
 
-**Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`.
+**Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`, with `--addons-path` and `--data-dir` when the service's start command has them: they count over `odoo.conf`. No other option of the start command is passed on; the role and the port of the database come from the list.
 
 ### E.7 Log reads (decision 0170)
 

@@ -5,8 +5,6 @@ import json
 import os
 import sys
 
-MOST_ROWS = 20000
-
 
 def main():
     job = json.load(sys.stdin)
@@ -19,7 +17,7 @@ def main():
     from odoo.tools.config import config
 
     # Reads odoo.conf and the environment as Odoo does, and leaves its logging alone.
-    (getattr(config, "_parse_config", None) or config.parse_config)(["-c", job["conf"]])
+    (getattr(config, "_parse_config", None) or config.parse_config)(["-c", job["conf"], *job["options"]])
     initialize_sys_path()
     answer = {"version": odoo.release.version, "own": own, "folders": list(odoo.addons.__path__)}
     if job["question"] == "modules":
@@ -34,18 +32,18 @@ def modules(job, config):
     for database in job["databases"]:
         connection = psycopg2.connect(
             dbname=database,
-            user=config.get("db_user") or job["role"],
+            user=job["role"],  # the list has it as the command line and odoo.conf give it together
             password=config.get("db_password") or None,
             host=config.get("db_host") or job["socket"],
-            port=config.get("db_port") or job["port"],
+            port=job["port"],
             connect_timeout=10,
         )
         try:
             connection.set_session(readonly=True)
             connection.set_client_encoding("UTF8")
             with connection.cursor() as cursor:
-                cursor.execute("SELECT name, state, latest_version FROM public.ir_module_module WHERE state <> 'uninstalled'")
-                rows.append([[name, state, version or ""] for name, state, version in cursor.fetchmany(MOST_ROWS)])
+                cursor.execute("SELECT name, state, latest_version FROM public.ir_module_module WHERE state <> 'uninstalled' ORDER BY id")
+                rows.append([[name, state, version or ""] for name, state, version in cursor.fetchmany(job["most"] + 1)])
                 # To copy a database a role has to be allowed to create one, and to own the one it copies.
                 cursor.execute(
                     "SELECT r.rolsuper OR r.rolcreatedb AND EXISTS (SELECT FROM pg_catalog.pg_database d WHERE d.datname"
