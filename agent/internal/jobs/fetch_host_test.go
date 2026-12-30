@@ -21,6 +21,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/secrets"
 )
@@ -31,6 +32,7 @@ const (
 	fetchStore   = "/var/lib/shiso-jobs/fetch/e41"
 	fetchRequest = "/var/lib/shiso-jobs/shiso-job-fetch-e41"
 	otherStore   = "/var/lib/shiso-jobs/fetch/e42"
+	closedHost   = "https://localhost:9/x.git" // nobody listens there, and HTTPS needs no key
 )
 
 // init: this program is also the agent that hands over the keys, and what looks around from inside the unit.
@@ -44,6 +46,13 @@ func init() {
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	if os.Getenv("FETCH_STOP") != "" { // the agent asks its helper for more than a start
+		client := helper.Client{Socket: helper.DefaultSocket}
+		for _, verb := range []string{"stop", "restart"} {
+			fmt.Println(verb, client.ServiceAction(context.Background(), verb, fetchUnit) != nil)
 		}
 		os.Exit(0)
 	}
@@ -68,6 +77,7 @@ func inTheFetchUnit() map[string]bool {
 	starts := func(path string) bool { return exec.Command(path, "--version").Run() == nil }
 	copied, _ := os.ReadFile("/usr/bin/true")
 	os.WriteFile("/tmp/copied", copied, 0o700)
+	os.WriteFile(fetchStore+"/copied", copied, 0o700)
 	_, _, ring := unix.Syscall(unix.SYS_IO_URING_SETUP, 1, 0, 0)
 	_, names := net.LookupHost("localhost")
 	status, _ := os.ReadFile("/proc/self/status")
@@ -75,7 +85,7 @@ func inTheFetchUnit() map[string]bool {
 		"odoo.conf": read("/etc/odoo/odoo.conf"), "shadow": read("/etc/shadow"), "home": list("/home/git"), "opt": list("/opt/shiso"),
 		"records": list("/var/lib/shiso-deploy"), "other store": list(otherStore), "postgres socket": dial("unix", "/run/postgresql/.s.PGSQL.5432"),
 		"docker": dial("unix", "/run/docker.sock"), "write /etc": write("/etc/x"), "write /var": write("/var/lib/shiso-jobs/x"),
-		"write request": write(fetchRequest + "/x"), "program in /tmp": starts("/tmp/copied"), "program in /usr/local": starts("/usr/local/bin/odoo-bin"),
+		"write request": write(fetchRequest + "/x"), "program in /tmp": starts("/tmp/copied"), "program in the store": starts(fetchStore + "/copied"), "program in /usr/local": starts("/usr/local/bin/odoo-bin"),
 		"io_uring": ring != syscall.EPERM, "rights": !strings.Contains(string(status), "CapEff:\t0000000000000000") || !strings.Contains(string(status), "NoNewPrivs:\t1"),
 		"store": write(fetchStore + "/probe"), "system program": starts("/usr/bin/git"), "network": dial("tcp", "127.0.0.1:22"), "names": names == nil,
 	}
@@ -132,7 +142,7 @@ func TestFetch1Allow(t *testing.T) {
 	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
 		t.Fatal(err, out)
 	}
-	args := deployArgs("--kind", "staging", "--repository", "git@localhost:main.git", "--submodule", "git@localhost:web.git", "--host-key", fetched.hostKey)
+	args := deployArgs("--kind", "staging", "--repository", "git@localhost:main.git", "--submodule", "git@localhost:web.git", "--submodule", closedHost, "--host-key", fetched.hostKey)
 	// Without a program nothing is allowed, and the line to install it stays on the server.
 	sh(t, "mv /usr/bin/git /usr/bin/git.away")
 	out, err := command("yes", args...)
@@ -189,6 +199,30 @@ func TestFetch2ACommit(t *testing.T) {
 	}
 	if out := runFetch(t, fetched.commit, fetched.keys); !strings.Contains(out, `"result":"already_there"`) {
 		t.Errorf("again: %s", out)
+	}
+}
+
+// The agent's own way: its task under its sandbox, the helper that only starts, and the journal through the helper.
+func TestFetch2BAsTheAgent(t *testing.T) {
+	run := task(t, "core.fetch.start", "environment:41", map[string]any{"unit": fetchUnit, "repository": "git@localhost:main.git", "branch": "17.0",
+		"commit": fetched.commit, "repositories": []string{closedHost}, "gigabytes": 1, "minutes": 5})
+	if run["result"] != "started" {
+		t.Fatalf("start: %v\n%s", run, sh(t, "journalctl -u "+fetchUnit+" -u shiso-agent -u shiso-agent-helper -n 30"))
+	}
+	var said map[string]any
+	for range 60 {
+		said = task(t, "core.fetch.status", "host:1", map[string]any{"unit": fetchUnit, "invocation_id": run["invocation_id"], "cursor": run["cursor"]})
+		if said["state"] != "running" {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if said["state"] != "failed" || said["error"] != "unreachable" {
+		t.Errorf("status: %v", said)
+	}
+	sh(t, "systemctl reset-failed "+fetchUnit+" || true")
+	if got := sh(t, "FETCH_STOP=1 runuser -u shiso-agent -- /usr/local/bin/host.test"); got != "stop true\nrestart true" {
+		t.Errorf("the helper does more than start: %s", got)
 	}
 }
 

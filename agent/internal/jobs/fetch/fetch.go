@@ -77,7 +77,7 @@ func (j Job) Run() int {
 	if err != nil {
 		known := &Failure{Word: failed}
 		errors.As(err, &known)
-		write(j.Out, Line{Event: "failed", Error: known.Word, Repository: known.Repository, Folder: shown(known.Folder), Inner: shown(known.Inner)})
+		write(j.Out, Line{Event: "failed", Error: known.Word, Repository: known.Repository, Folder: shown(known.Folder), Inner: shown(known.Inner), InnerName: shown(known.InnerName)})
 		return 1
 	}
 	write(j.Out, l)
@@ -107,7 +107,7 @@ func (j Job) run(ctx context.Context) (Line, error) {
 	if err := l.covers(r); err != nil {
 		return Line{}, err
 	}
-	if len(Missing(j.programs(), systemCertificates)) > 0 {
+	if len(Missing(j.programs(), SystemCertificates)) > 0 {
 		return Line{}, fail(programsMissing)
 	}
 	// Before any Git: the agent gives the keys to the first of this user that asks, and what lies in the store could make
@@ -170,7 +170,7 @@ func (j Job) programs() string {
 	if j.limits.Programs != "" {
 		return j.limits.Programs
 	}
-	return systemPrograms
+	return SystemPrograms
 }
 
 func (j Job) copyOf(address string) string {

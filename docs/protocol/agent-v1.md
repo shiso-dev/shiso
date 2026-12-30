@@ -743,7 +743,7 @@ The fetch job of one environment, `shiso-job-fetch-<name>.service`, brings one c
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
 | `core.fetch.start` | `unit`; `repository`, the address of the main repository; `branch`; `commit`, 40 hex digits; `repositories`, the addresses to fetch in this run; `gigabytes`, the most that the copy of one repository may take; `minutes`, the most that the run may take | yes | `result` `started`, `invocation_id` of that run, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word: `job_not_allowed`, `busy`, or the job's own |
-| `core.fetch.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, the new `cursor`. With `done`: `result`, `files`, `bytes`. With `failed`: `error`, a word; when known `repository`, which one of `repositories` it is about, from 1; `folder`, the submodule; `inner`, a submodule in that one |
+| `core.fetch.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, the new `cursor`. With `done`: `result`, `files`, `bytes`. With `failed`: `error`, a word; when known `repository`, which one of `repositories` it is about, from 1; `folder`, the submodule; `inner`, a submodule in that one; `inner_name`, the repository of `inner`, when it can be said |
 
 The `resource` of both is `environment:<id>`. The agent refuses a unit that does not run as the user of that environment, and a unit that is running. An address is `git@host:path`, `ssh://user@host/path` or `https://host/path`, without a password.
 
@@ -752,9 +752,9 @@ The `resource` of both is `environment:<id>`. The agent refuses a unit that does
 - **The commit** has to be on `branch` of the main repository, and that of a submodule on a branch or tag of its own. A host may hand out others too, for example those of a pull request; they are refused.
 - **`done`** is `ready` when the files were written, or `already_there` when they were from an earlier run.
 - **Limits that no request changes:** the files of one commit take at most 5 GB, a tenth of the disk stays free, 20 commits lie ready (the oldest goes first), and a run ends after two hours.
-- **One level of submodules.** `submodule_in_submodule` names both. Odoo's own Enterprise repository is refused (`enterprise`).
+- **One level of submodules.** A submodule inside a submodule is taken only when the main repository has the same repository (host and path; a relative address begins at the submodule's) as a submodule of its own: its folder then stays empty, and nothing is fetched for it. Otherwise, also without one readable address, `submodule_in_submodule` names both. Odoo's own Enterprise repository is refused (`enterprise`).
 
-`error` is always a word of a fixed list (`platform/source/placement.py` has a text for each): what Git or a Git host says stays on the server. `folder` and `inner` come from a repository; the job replaces what cannot be printed and cuts them to 150 bytes. `time_limit`, `memory_limit` and `ended_without_result` mean the same as in E.8.
+`error` is always a word of a fixed list (`platform/source/placement.py` has a text for each): what Git or a Git host says stays on the server. `folder`, `inner` and `inner_name` come from a repository; the job replaces what cannot be printed and cuts them to 150 bytes. `time_limit`, `memory_limit` and `ended_without_result` mean the same as in E.8.
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is one line of JSON with `id`, `environment`, `repository`, `branch`, `commit`, `repositories`, `gigabytes` and `minutes`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal: `started` with the `id`, then `done` or `failed`. No line is longer than 2,048 bytes.
 

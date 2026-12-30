@@ -260,7 +260,7 @@ func TestPlaces(t *testing.T) {
 }
 
 func TestTheAgentReadsOnlyWhatTheJobWrites(t *testing.T) {
-	for _, l := range []Line{{Event: "started", ID: strings.Repeat("a", 32)}, {Event: "done", Result: Ready, Files: 3, Bytes: 5}, {Event: "failed", Error: badTree, Folder: shown("a\nb\u202e<&>\xff" + strings.Repeat("é", 200)), Inner: shown(strings.Repeat("<", 400))}} {
+	for _, l := range []Line{{Event: "started", ID: strings.Repeat("a", 32)}, {Event: "done", Result: Ready, Files: 3, Bytes: 5}, {Event: "failed", Error: badTree, Folder: shown("a\nb\u202e<&>\xff" + strings.Repeat("é", 200)), Inner: shown(strings.Repeat("<", 400)), InnerName: strings.Repeat("a", maxName)}} {
 		var b strings.Builder
 		write(&b, l)
 		l.V = 1

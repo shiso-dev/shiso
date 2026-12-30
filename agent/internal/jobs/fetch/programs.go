@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	systemPrograms     = "/usr/bin:/bin"
-	systemCertificates = "/etc/ssl/certs/ca-certificates.crt"
+	SystemPrograms     = "/usr/bin:/bin"
+	SystemCertificates = "/etc/ssl/certs/ca-certificates.crt"
 )
 
 // Missing names what this job needs and the server lacks. The set-up of the job asks too.

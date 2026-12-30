@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/canonicaljson"
 	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/taskrun"
 )
@@ -58,8 +59,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	if name := os.Getenv("TASK"); name != "" {
-		var args map[string]any
-		json.Unmarshal([]byte(os.Getenv("TASK_ARGS")), &args)
+		parsed, _ := canonicaljson.Parse([]byte(os.Getenv("TASK_ARGS"))) // as the agent reads them: whole numbers
+		args, _ := parsed.(map[string]any)
 		ty := taskrun.Registry()[name]
 		err := ty.ValidateArgs(args)
 		var out map[string]any

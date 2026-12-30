@@ -96,7 +96,7 @@ type git struct {
 }
 
 func gitIn(copy, work string, free uint64) *git {
-	return &git{copy: copy, work: work, programs: systemPrograms, over: func() error { return enoughFree(work, free) }}
+	return &git{copy: copy, work: work, programs: SystemPrograms, over: func() error { return enoughFree(work, free) }}
 }
 
 func enoughFree(folder string, percent uint64) error {

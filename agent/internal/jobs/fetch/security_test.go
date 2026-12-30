@@ -556,7 +556,7 @@ func TestTheKeysAreTakenBeforeGitReadsAnything(t *testing.T) {
 		ok(t, err)
 		ok(t, os.WriteFile(bin+"/"+name, []byte("#!/bin/sh\necho "+name+" >> "+log+"\nexec "+path+" \"$@\"\n"), 0o755))
 	}
-	g.config.Limits.Programs = bin + ":" + systemPrograms
+	g.config.Limits.Programs = bin + ":" + SystemPrograms
 	if l := g.runText(g.all(commit).Text(), nil); l.Error != noKeys { // nobody gives any
 		t.Errorf("got %+v", l)
 	}

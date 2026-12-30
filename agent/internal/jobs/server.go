@@ -29,6 +29,6 @@ type server struct {
 }
 
 var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second,
-	missing: func() []string { return fetch.Missing(systemPath, "/etc/ssl/certs/ca-certificates.crt") }}
+	missing: func() []string { return fetch.Missing(fetch.SystemPrograms, fetch.SystemCertificates) }}
 
 func (s server) at(path string) string { return filepath.Join(s.root, path) }

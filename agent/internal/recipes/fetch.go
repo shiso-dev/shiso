@@ -200,7 +200,7 @@ func FetchStatus(ctx context.Context, h JobHost, unit, run, cursor string, poll 
 
 // describeFetch adds what a line says. Every value was checked when the line was read.
 func describeFetch(out map[string]any, l fetch.Line) map[string]any {
-	for k, v := range map[string]string{"result": l.Result, "error": l.Error, "folder": l.Folder, "inner": l.Inner} {
+	for k, v := range map[string]string{"result": l.Result, "error": l.Error, "folder": l.Folder, "inner": l.Inner, "inner_name": l.InnerName} {
 		if v != "" {
 			out[k] = v
 		}

@@ -51,6 +51,7 @@ type Failure struct {
 	Repository int    // which one of the request's, from 1; 0 for none
 	Folder     string // the submodule it is about
 	Inner      string // the submodule in that one
+	InnerName  string // the repository of Inner, when it can be said
 }
 
 func (f *Failure) Error() string { return f.Word }
@@ -77,6 +78,7 @@ type Line struct {
 	Repository int    `json:"repository,omitempty"` // which one of the request's, from 1
 	Folder     string `json:"folder,omitempty"`
 	Inner      string `json:"inner,omitempty"`
+	InnerName  string `json:"inner_name,omitempty"` // of the repository of Inner, when it can be said
 }
 
 func write(w io.Writer, l Line) {
@@ -121,14 +123,14 @@ func ParseLine(text string) (Line, bool) {
 	}
 	var again bytes.Buffer
 	write(&again, l)
-	good := again.String() == text+"\n" && l.Files >= 0 && l.Bytes >= 0 && l.Bytes <= canonicaljson.MaxInt && l.Repository >= 0 && l.Folder == shown(l.Folder) && l.Inner == shown(l.Inner)
+	good := again.String() == text+"\n" && l.Files >= 0 && l.Bytes >= 0 && l.Bytes <= canonicaljson.MaxInt && l.Repository >= 0 && l.Folder == shown(l.Folder) && l.Inner == shown(l.Inner) && l.InnerName == shown(l.InnerName)
 	switch l.Event {
 	case "started":
 		good = good && requestID.MatchString(l.ID) && l == Line{V: 1, Event: l.Event, ID: l.ID}
 	case "done":
 		good = good && (l.Result == Fetched || l.Result == Ready || l.Result == AlreadyThere) && l == Line{V: 1, Event: l.Event, Result: l.Result, Files: l.Files, Bytes: l.Bytes}
 	case "failed":
-		good = good && word.MatchString(l.Error) && l == Line{V: 1, Event: l.Event, Error: l.Error, Repository: l.Repository, Folder: l.Folder, Inner: l.Inner}
+		good = good && word.MatchString(l.Error) && l == Line{V: 1, Event: l.Event, Error: l.Error, Repository: l.Repository, Folder: l.Folder, Inner: l.Inner, InnerName: l.InnerName}
 	default:
 		good = false
 	}

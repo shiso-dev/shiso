@@ -86,7 +86,8 @@ REASONS: dict[str, str] = {
     "submodule_not_fetched": "The repository of the submodule {folder} was not fetched.",
     "submodule_commit": "The commit of the submodule {folder} is on no branch or tag.",
     "submodule_in_submodule": (
-        "The submodule {folder} has a submodule of its own, {inner}. SHISO supports one level."
+        "The submodule {folder} has a submodule of its own, {inner}. "
+        "Add {inner_name} to the main repository as a submodule."
     ),
     "host_unknown": (
         "The server does not trust the key or certificate that the Git host of the repository "
@@ -173,6 +174,9 @@ def secrets(operation: Operation, task: AgentTask) -> dict[str, str]:
     return {f"KEY_{number}": key for number, key in enumerate(keys, start=1)}
 
 
+NAMES = ("folder", "inner", "inner_name")  # what comes from a repository and may be shown
+
+
 def _name(value: Any) -> bool:
     """The folder of a submodule comes from a repository; the job makes it safe to show, and SHISO
     does not rely on it."""
@@ -200,7 +204,7 @@ def checked(output: dict[str, Any]) -> dict[str, Any]:
         kept["error"] = word if isinstance(word, str) and word in REASONS else "unknown"
         if _number(output.get("repository")):
             kept["repository"] = output["repository"]
-        names = {key: output[key] for key in ("folder", "inner") if _name(output.get(key))}
+        names = {key: output[key] for key in NAMES if _name(output.get(key))}
         return {"state": state, **kept, **names}
     counts = {key: output.get(key, 0) for key in ("files", "bytes")}
     if (
@@ -229,5 +233,6 @@ def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
             name = place(parse(repositories[number - 1]))[1]  # never the address: it names a user
         except AddressRefused:
             pass
-    names = {key: said[key] if _name(said.get(key)) else "" for key in ("folder", "inner")}
+    names = {key: said[key] if _name(said.get(key)) else "" for key in NAMES}
+    names["inner_name"] = names["inner_name"] or "its repository"
     return REASONS[word].format(repository=name, **names).strip()

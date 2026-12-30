@@ -301,3 +301,17 @@ def test_a_start_that_failed_has_a_reason_too():
 def test_a_server_that_must_be_set_up_again_is_told_which_button(word: str):
     said = placement.reason({"error": word}, {})
     assert '"Set up on server"' in said and '"Server setup…"' in said
+
+
+def test_a_submodule_in_a_submodule_says_what_to_add():
+    failed = {
+        "state": "failed",
+        "error": "submodule_in_submodule",
+        "folder": "tools",
+        "inner": "lib/web",
+        "inner_name": "OCA/web",
+    }
+    assert placement.checked(failed)["inner_name"] == "OCA/web"
+    assert "Add OCA/web to the main repository" in placement.reason(failed, {})
+    nameless = {**failed, "inner_name": ""}
+    assert "Add its repository to the main repository" in placement.reason(nameless, {})

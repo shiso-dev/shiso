@@ -115,3 +115,9 @@ func modulePlace(main address, url string) string {
 	}
 	return main.host + "/" + strings.TrimSuffix(p, ".git")
 }
+
+// hasItself says whether a submodule of the submodule `outer` is a repository that the main one has as a submodule of
+// its own. `own` holds the places of those, and never "".
+func hasItself(own map[string]bool, outer address, url string) bool {
+	return own[modulePlace(outer, url)]
+}

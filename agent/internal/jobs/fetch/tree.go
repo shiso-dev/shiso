@@ -194,6 +194,12 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 		return nil, err
 	}
 	parts := []part{{git: main, entries: entries}}
+	own := map[string]bool{} // the repositories that the main one has as submodules
+	for _, e := range entries {
+		if place := modulePlace(root, urls[e.path]); e.mode == modeModule && place != "" {
+			own[place] = true
+		}
+	}
 	for _, e := range entries {
 		if e.mode != modeModule {
 			continue
@@ -233,14 +239,50 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 			}
 			return nil, err
 		}
-		for _, inner := range files {
-			if inner.mode == modeModule {
-				return nil, &Failure{Word: moduleInModule, Folder: e.path, Inner: inner.path}
+		outer, _ := parseAddress(address) // from the list, as root's
+		if err := g.onlyOwn(ctx, files, own, outer); err != nil {
+			var known *Failure
+			if errors.As(err, &known) {
+				known.Folder = e.path
 			}
+			return nil, err
 		}
 		parts = append(parts, part{git: g, folder: e.path, entries: files})
 	}
 	return parts, nil
+}
+
+// onlyOwn refuses a submodule of a submodule whose repository the main one does not have itself. For one that it has,
+// nothing is fetched and the folder stays empty: the main one's own submodule, at its own commit, is what counts.
+func (g *git) onlyOwn(ctx context.Context, files []entry, own map[string]bool, outer address) error {
+	var inner []string
+	for _, e := range files {
+		if e.mode == modeModule {
+			inner = append(inner, e.path)
+		}
+	}
+	if len(inner) == 0 {
+		return nil
+	}
+	urls, err := g.moduleURLs(ctx, files)
+	if err != nil {
+		var known *Failure
+		if !errors.As(err, &known) || known.Word != badModules {
+			return err
+		}
+		urls = nil // no address of it can be read
+	}
+	for _, folder := range inner {
+		if hasItself(own, outer, urls[folder]) {
+			continue
+		}
+		name := modulePlace(outer, urls[folder])
+		if len(name) > maxName {
+			name = "" // a cut name is not one that a person can use
+		}
+		return &Failure{Word: moduleInModule, Inner: folder, InnerName: name}
+	}
+	return nil
 }
 
 // isEnterprise: that repository has a job, a user and a key of its own.
@@ -281,6 +323,10 @@ func (p part) write(ctx context.Context, root *os.Root, links map[string]string)
 		if e.mode != modeModule {
 			all = append(all, e)
 			ask.WriteString(e.object + "\n")
+		} else if p.folder != "" { // of a submodule: there, and empty
+			if err := root.MkdirAll(path.Join(p.folder, e.path), 0o700); err != nil {
+				return 0, 0, taken(err)
+			}
 		}
 	}
 	err = p.git.run(ctx, strings.NewReader(ask.String()), func(out io.Reader) error {
