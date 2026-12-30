@@ -37,21 +37,24 @@ func TestOnlyPlainNamesGiveLines(t *testing.T) {
 	}
 }
 
-// Each block connects to its server, runs its commands only there, and leaves for postgres.
+// Each block connects to its server, runs its commands only there, in one transaction, and leaves for postgres. Each
+// command of psql ends itself, so a terminal that hands over the whole paste at once works too.
 func TestABlockOfLines(t *testing.T) {
 	w := newWorld(t)
 	w.doors(`["else",true,true]`)
 	w.inside = map[string]string{"else": openWith("public")}
 	const want = `    -- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
-    \connect "dbname='else' host='/run/postgresql' port='5432'"
-    \set here false
-    SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset
-    \if :here
+    \connect "dbname='else' host='/run/postgresql' port='5432'" \\
+    \set here false \\
+    SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset \\
+    \if :here \\
+    BEGIN;
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-    \else
-    \echo not connected to this database, nothing changed
-    \endif
-    \connect "dbname='postgres' host='/run/postgresql' port='5432'"
+    COMMIT;
+    \else \\
+    \echo not connected to this database, nothing changed \\
+    \endif \\
+    \connect "dbname='postgres' host='/run/postgresql' port='5432'" \\
 `
 	if out := w.mustAllow(argsOf()); !strings.Contains(out, want) {
 		t.Errorf("%s", out)
@@ -71,9 +74,9 @@ func TestAFolderThatIsNotPlainGivesNoLines(t *testing.T) {
 	}
 }
 
-// An error of psql can repeat a name. Where the name is no plain one, the sentence does without the error.
-func TestAnErrorTextOfPsqlHoldsNoOddName(t *testing.T) {
-	for name, said := range map[string]bool{`x"; ALTER ROLE evil SUPERUSER; --`: false, "DROP TABLE x": false, "else": true} {
+// The owner of a database can write what psql says about it. Only the text about postgres stands in a sentence.
+func TestAnErrorTextOfPsqlIsGivenForPostgresOnly(t *testing.T) {
+	for name, said := range map[string]bool{`x"; ALTER ROLE evil SUPERUSER; --`: false, "DROP TABLE x": false, "else": false, "postgres": true} {
 		w := newWorld(t)
 		run := w.s.run
 		w.s.run = func(ctx context.Context, uid int, program string, args ...string) (string, error) {
