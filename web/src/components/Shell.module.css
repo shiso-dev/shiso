@@ -786,6 +786,12 @@ body:has([data-not-found]) .recordCreate:empty {
 .searchPopover {
   inline-size: max(var(--trigger-width), var(--search-popup-width));
 }
+/* It hangs in the header's search box and ends where the field ends, at every window width: the
+   left edge react-aria works out goes stale when the window changes. */
+.search .searchPopover {
+  left: auto !important;
+  inset-inline-end: 0;
+}
 .searchResults {
   padding: var(--space-3);
   overflow: auto;
