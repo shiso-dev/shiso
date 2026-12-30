@@ -256,9 +256,9 @@ func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	accounts := map[string]accountOf{}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
-		// A process that nobody can see is said as that where the services are shown (sharedWith), and refuses nothing.
+		// Adds the groups of the processes that can be read.
 		running, _ := s.running(p)
 		for _, r := range running {
 			if slices.Contains(r.uids, who.uid) {

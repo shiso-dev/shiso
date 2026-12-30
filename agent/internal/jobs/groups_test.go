@@ -73,3 +73,14 @@ func TestAnOdooOfASecondNameThatCannotBeSeen(t *testing.T) {
 		t.Error("its files are not known, and nothing is said")
 	}
 }
+
+// A unit without User= that takes its user from its name is an Odoo of that user too.
+func TestAnOdooWhoseUnitNamesItsUser(t *testing.T) {
+	w := newWorld(t)
+	w.service("odoo.service", "odoo", "/usr/bin/odoo")
+	w.units["odoo.service"]["User"], w.units["odoo.service"]["DynamicUser"] = "", "yes"
+	w.stop("odoo.service")
+	if _, _, err := w.s.otherOdoos(t.Context(), odoo, accountOf{name: "odoo", uid: "4041"}); err == nil {
+		t.Error("its files are not known, and nothing is said")
+	}
+}

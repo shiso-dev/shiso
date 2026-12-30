@@ -493,7 +493,7 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	if err != nil {
 		return nil, err
 	}
-	accounts := map[string]accountOf{}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		unit := p.one("Id")
 		other := s.accountOfUnit(ctx, p, accounts)

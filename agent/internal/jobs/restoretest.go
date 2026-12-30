@@ -564,7 +564,7 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 	if err != nil {
 		return nil, nil, err
 	}
-	accounts := map[string]accountOf{}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		if p.one("Id") == unit || p.one("LoadState") != "loaded" {
 			continue
@@ -599,7 +599,7 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 		was := hidden
 		for _, argv := range startLines(p) {
 			if startsOdoo(argv) {
-				look(argv, cmp.Or(p.one("User"), "0"))
+				look(argv, s.accountOfUnit(ctx, p, accounts).name)
 			}
 		}
 		if known {
