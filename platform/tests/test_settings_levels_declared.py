@@ -67,7 +67,7 @@ def test_a_level_on_a_setting_that_protects_shiso_is_refused():
         "base.invite_link_hours", "base.api_token_default_days", "base.api_token_max_days",
         "fleet.enrollment_link_minutes",
         # approval, and the record of who did what
-        "fleet.approval_valid_hours", "base.audit_retention_days",
+        "fleet.approval_valid_hours", "fleet.approver_must_differ", "base.audit_retention_days",
         "base.system_audit_retention_days", "fleet.operation_retention_days",
         # SHISO's own server
         "base.search_rate_per_minute", "base.export_row_limit",
