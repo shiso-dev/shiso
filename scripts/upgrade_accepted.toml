@@ -22,7 +22,7 @@ reason = "Audit event types of the new features, from the audit_auditeventtype_d
 
 [[accepted]]
 difference = '''configuration_setting: rows added'''
-reason = "New settings, from the configuration_setting_data.xml of base, backup and source."
+reason = "New settings, from the configuration_setting_data.xml of base, fleet, backup and source."
 
 [[accepted]]
 difference = '''mail_subtype: rows added'''
@@ -42,7 +42,7 @@ reason = "fleet/agents/data/audit_auditeventtype_data.xml gives three event type
 
 [[accepted]]
 difference = '''configuration_setting.help: values changed'''
-reason = "base/data/configuration_setting_data.xml rewrites the help of the password length."
+reason = "The configuration_setting_data.xml of base and fleet rewrite the help of the password length, of kept tokens and of enrolment links."
 
 [[accepted]]
 difference = '''modules_module.description: values changed'''

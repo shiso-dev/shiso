@@ -51,7 +51,7 @@ def test_operation_fields_follow_log_level(world, read_operation, role, level):
     data = api.get(f"/api/v1/models/operations.operation/{operation.pk}").json()
     assert data["status"] == "Waiting for approval"
     assert data["created_at"] and data["updated_at"] and data["summary"]
-    assert data["summary"] == data["title"] + "."
+    assert data["summary"] == data["title"]
     assert not data["title"].endswith(".")
     assert data["title"].startswith("Echo test")
     assert data["targets"][0]["production"] is False

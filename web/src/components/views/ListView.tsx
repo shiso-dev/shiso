@@ -54,6 +54,25 @@ function keepFromRow(event: React.SyntheticEvent) {
 const blank = (value: unknown) =>
   value == null || value === "" || (Array.isArray(value) && !value.length);
 
+/** A name with its own help: the "?" stays beside it also where the name is cut short. */
+function Helped({
+  text,
+  label,
+  children,
+}: {
+  text: unknown;
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (!text) return children;
+  return (
+    <span className={styles.helped}>
+      {children}
+      <HelpTip text={String(text)} label={label} />
+    </span>
+  );
+}
+
 export function ListView({
   node,
   rows,
@@ -394,43 +413,48 @@ export function ListView({
                   {/* a phone has no row of heads: the help stands beside the word */}
                   {col.help && <HelpTip text={col.help} label={col.label} />}
                 </span>
-                {col.field === labelField &&
-                (!col.widget || col.widget === "text") ? (
-                  <Link
-                    to={
-                      (routeField
-                        ? text(row[routeField])
-                        : `${route}/${row.id}`
-                      ).split("?")[0]
-                    }
-                    search={() =>
-                      Object.fromEntries(
-                        new URLSearchParams(
-                          (routeField ? text(row[routeField]) : "").split(
-                            "?",
-                          )[1] ?? "",
-                        ),
-                      )
-                    }
-                    onFocus={() => prefetch(row)}
-                    onClick={(event) => {
-                      if (
-                        event.button === 0 &&
-                        !event.ctrlKey &&
-                        !event.metaKey &&
-                        !event.shiftKey
-                      ) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        open(row, event.detail !== 0);
+                <Helped
+                  text={col.help_field && text(row[col.help_field])}
+                  label={recordName(row, col.field ?? "", col.context)}
+                >
+                  {col.field === labelField &&
+                  (!col.widget || col.widget === "text") ? (
+                    <Link
+                      to={
+                        (routeField
+                          ? text(row[routeField])
+                          : `${route}/${row.id}`
+                        ).split("?")[0]
                       }
-                    }}
-                  >
-                    {recordName(row, col.field ?? "", col.context)}
-                  </Link>
-                ) : (
-                  <FieldValue node={col} record={row} />
-                )}
+                      search={() =>
+                        Object.fromEntries(
+                          new URLSearchParams(
+                            (routeField ? text(row[routeField]) : "").split(
+                              "?",
+                            )[1] ?? "",
+                          ),
+                        )
+                      }
+                      onFocus={() => prefetch(row)}
+                      onClick={(event) => {
+                        if (
+                          event.button === 0 &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey
+                        ) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          open(row, event.detail !== 0);
+                        }
+                      }}
+                    >
+                      {recordName(row, col.field ?? "", col.context)}
+                    </Link>
+                  ) : (
+                    <FieldValue node={col} record={row} />
+                  )}
+                </Helped>
                 {col.field === labelField && below?.(row)}
               </div>
             </Cell>

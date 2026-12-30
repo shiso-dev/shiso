@@ -18,10 +18,16 @@ from base.configuration.values import explain, settings_value, type_of
 CHECKS: dict[str, Callable[[str, Any], None]] = {}
 # Pairs of times (this key, the key that overrules it): the first has no effect above the second.
 OVERRULED: list[tuple[str, str]] = []
+# What a module has to say about its setting's stored value besides its range; "" says nothing.
+WARNINGS: dict[str, Callable[[], str]] = {}
 
 
 def register_check(key: str, check: Callable[[str, Any], None]) -> None:
     CHECKS[key] = check
+
+
+def register_warning(key: str, say: Callable[[], str]) -> None:
+    WARNINGS[key] = say
 
 
 def register_overruled(key: str, by: str) -> None:
@@ -31,8 +37,9 @@ def register_overruled(key: str, by: str) -> None:
 
 
 def warning(setting: Setting) -> str:
-    """What the screen says about the stored value: outside the suggested range, overruled."""
-    texts = [setting.warning]
+    """What the screen says about the stored value: outside the suggested range, overruled, or
+    what its module says."""
+    texts = [setting.warning, WARNINGS.get(setting.key, lambda: "")()]
     for key, by in OVERRULED:
         if setting.key not in (key, by):
             continue

@@ -1,10 +1,11 @@
 """What fleet brings to the shell (`base/shell_parts.py`): servers and operations."""
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import Q, QuerySet
 from rest_framework.request import Request
+from rest_framework.serializers import ListSerializer
 
 from base.shell_parts import (
     SOON,
@@ -82,6 +83,15 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _operation_names(request: Request, operations: list[Any]) -> list[str]:
+    """The names as the list gives them, with only what the caller may see."""
+    many = OperationSerializer(operations, many=True, context={"request": request})
+    # the rows' own serializer, whose cached lookups then cover all of them
+    one = cast(ListSerializer[Any], many).child
+    assert isinstance(one, OperationSerializer)
+    return [one.get_title(operation) for operation in operations]
+
+
 def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
     items = []
     for host in view.get_queryset():
@@ -131,7 +141,7 @@ SEARCH = [
         "operations",
         OperationViewSet,
         sequence=60,
-        label=lambda operation: str(operation.get_action_type_display()),
+        labels=_operation_names,
         context=lambda operation: str(operation.status),
         text_id=True,
     ),

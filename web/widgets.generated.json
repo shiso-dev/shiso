@@ -30,6 +30,7 @@
   ],
   "view_widgets": [
     "chatter",
+    "notice",
     "problem_line"
   ],
   "icons": [

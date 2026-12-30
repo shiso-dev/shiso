@@ -5,7 +5,12 @@ import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
-import type { RecordData, ViewAction, ViewNode } from "../../lib/view-types";
+import type {
+  InputSchema,
+  RecordData,
+  ViewAction,
+  ViewNode,
+} from "../../lib/view-types";
 import { ActionButton } from "./ActionButton";
 import { FieldValue, view_widgets } from "./Fields";
 import {
@@ -66,7 +71,7 @@ function present(
   );
 }
 // The tables that show their own label as a caption.
-const CAPTIONED = new Set(["line_table", "capabilities"]);
+const CAPTIONED = new Set(["line_table", "capabilities", "detail_rows"]);
 /** A group that holds one such table is titled by the table itself: the heading is said once. */
 function namesItself(
   group: ViewNode,
@@ -94,9 +99,21 @@ function GroupFields({
   form?: RecordForm;
   creating?: boolean;
 }) {
-  const children =
+  const children = (
     node.children?.filter((child) => present(child, record, form, creating)) ??
-    [];
+    []
+  ).map((child) =>
+    // where the kind differs from record to record, the record says how it is typed in
+    form && child.input && child.input_field
+      ? {
+          ...child,
+          input: {
+            ...child.input,
+            ...(record[child.input_field] as Partial<InputSchema>),
+          },
+        }
+      : child,
+  );
   const value = (child: ViewNode) =>
     form && child.input ? (
       <FieldInput node={child} form={form} record={record} />
@@ -121,9 +138,14 @@ function GroupFields({
   const facts = children.filter((child) => !child.block);
   return (
     <>
-      {blocks.map((child) => (
-        <Fragment key={child.key}>{value(child)}</Fragment>
-      ))}
+      {blocks.map((child) => {
+        const Widget = view_widgets.get(child.widget ?? "");
+        return Widget ? (
+          <Widget key={child.key} node={child} record={record} />
+        ) : (
+          <Fragment key={child.key}>{value(child)}</Fragment>
+        );
+      })}
       {facts.length > 0 && (
         <FieldGroup>
           {facts.map((child) => (
@@ -236,6 +258,10 @@ export function FormView({
     .filter((child) => child.type === "group")
     .flatMap((group) => group.children ?? [])
     .find((item) => item.field === (node.title ?? "name") && item.help);
+  // a record may hold its own help (a setting); otherwise the title field's declared one
+  const titleHelpText = node.help_field
+    ? String(record[node.help_field] ?? "")
+    : titleHelp?.help;
   const titleNode = form?.nodes.find(
     (item) => item.field === (node.title ?? "name"),
   );
@@ -371,9 +397,12 @@ export function FormView({
                   />
                 </div>
               )}
-              {titleHelp && (
+              {titleHelpText && (
                 <span className={styles.titleHelp}>
-                  <HelpTip text={titleHelp.help!} label={titleHelp.label} />
+                  <HelpTip
+                    text={titleHelpText}
+                    label={titleHelp?.label ?? heading}
+                  />
                 </span>
               )}
             </div>
