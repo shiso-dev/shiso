@@ -339,7 +339,7 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 		}
 	}
 	// Last: a socket that Odoo's user cannot reach is said as that.
-	if err := s.databaseOfOdoo(ctx, *u, set, who); err != nil {
+	if u.noLogin, err = s.databaseOfOdoo(ctx, *u, set, who); err != nil {
 		return who, err
 	}
 	u.FilesRoot = s.filesRoot(store)
@@ -348,29 +348,30 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 }
 
 // databaseOfOdoo: the database is one that this Odoo serves, its role owns it, and it is an Odoo's. PostgreSQL is asked,
-// not only odoo.conf, which deployed code can write.
-func (s server) databaseOfOdoo(ctx context.Context, u backupUnit, set odooSettings, who accountOf) error {
+// not only odoo.conf, which deployed code can write. noLogin: nothing shows that the job can log in as that role.
+func (s server) databaseOfOdoo(ctx context.Context, u backupUnit, set odooSettings, who accountOf) (noLogin bool, err error) {
 	if !account.MatchString(set.Role) { // it goes into a question to PostgreSQL
-		return fmt.Errorf("the database role %q is not a name that can be used here", set.Role)
+		return false, fmt.Errorf("the database role %q is not a name that can be used here", set.Role)
 	}
 	asking, stop := context.WithTimeout(ctx, s.limit/2)
 	defer stop()
 	pg, err := s.databasesOf(asking, set, who)
 	if err != nil {
-		return err
+		return false, err
 	}
 	owned := slices.ContainsFunc(pg.databases, func(d databaseOf) bool { return d.name == u.Database && d.owned && !d.template })
 	if !owned || len(set.Databases) > 0 && !slices.Contains(set.Databases, u.Database) {
-		return fmt.Errorf("the database %q does not belong to the Odoo of %s: its role %s has to own it, and db_name has to name it when it names any", u.Database, u.Service, set.Role)
+		return false, fmt.Errorf("the database %q does not belong to the Odoo of %s: its role %s has to own it, and db_name has to name it when it names any", u.Database, u.Service, set.Role)
 	}
 	about, err := s.about(asking, pg.owner, set, u.Database)
 	if err != nil {
-		return fmt.Errorf("nobody can say whether the database %q is an Odoo's: %w", u.Database, err)
+		return false, fmt.Errorf("nobody can say whether the database %q is an Odoo's: %w", u.Database, err)
 	}
 	if !about.Odoo {
-		return fmt.Errorf("%q is no database of an Odoo's: it has no table ir_module_module that the database's owner owns", u.Database)
+		return false, fmt.Errorf("%q is no database of an Odoo's: it has no table ir_module_module that the database's owner owns", u.Database)
 	}
-	return nil
+	rules, err := s.readRules(asking, pg.owner, set)
+	return err != nil || !rules.letsIn(who.name, set.Role, u.Database), nil
 }
 
 // mayEnter asks, as who, whether he gets into the folder.
@@ -561,7 +562,12 @@ func (s server) checkFolder(u backupUnit, uid, gid string) error {
 		return err
 	}
 	if ours := owner == uid && group == gid; len(entries) > 0 && !ours {
-		return fmt.Errorf("--folder %s is not empty and not a backup folder of this environment", u.Folder)
+		if s.approve == nil {
+			return fmt.Errorf("--folder %s is not empty and not a backup folder of this environment", u.Folder)
+		}
+		// A move leaves the folders: the new SHISO can give an environment and a database the same numbers.
+		return withLines{fmt.Errorf("%s is not empty and not a backup folder of this environment. An earlier SHISO may have left it: move it away on the server, and check again. %s", u.Folder, seeLast),
+			linesFor([]reached{{lines: "mv " + u.Folder + " " + u.Folder + ".old"}})}
 	}
 	return s.sameDatabase(u)
 }
@@ -700,7 +706,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Service, u.User, u.Database, u.Socket, u.Port, u.Role, filepath.Join(u.FilesRoot, u.Filestore, u.Database), u.Folder, transfer, u.User,
 		transfer, u.Folder, RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	if u.Role != u.User {
+	if u.noLogin {
 		paste(out, linesFor([]reached{{lines: u.loginHint()}}))
 	}
 	ticks.say(out)

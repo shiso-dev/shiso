@@ -53,8 +53,9 @@ const (
 	diskPoll    = 2 * time.Second
 
 	partialPrefix = ".partial-"
-	// SendingMark is the empty file the transfer job puts into a finished backup while it reads it.
-	SendingMark = "being-sent"
+	// SendingMark and the name of a finished backup are the name of an empty file in the request folder: that backup is
+	// being sent. The user that sends can write nothing in a backup.
+	SendingMark = "being-sent-"
 
 	fenceApp    = "shiso-backup-fence"
 	locksApp    = "shiso-backup-locks"
@@ -310,7 +311,7 @@ func (j *Job) clear() error {
 				return copydb.FolderError(err)
 			}
 		case !finishedName.MatchString(e.Name()):
-		case beingSent(path):
+		case j.beingSent(path):
 			j.waiting = true
 		case strings.HasSuffix(e.Name(), copydb.NotCompleteSuffix):
 			j.oldNotComplete = append(j.oldNotComplete, path)
@@ -331,15 +332,15 @@ func (j *Job) ordered(name string) bool {
 // unsent is a complete backup of an earlier run that nobody is sending, "" when there is none.
 func (j *Job) unsent() string {
 	for _, path := range j.old {
-		if !beingSent(path) {
+		if !j.beingSent(path) {
 			return filepath.Base(path)
 		}
 	}
 	return ""
 }
 
-func beingSent(backup string) bool {
-	_, err := os.Lstat(filepath.Join(backup, SendingMark))
+func (j *Job) beingSent(backup string) bool {
+	_, err := os.Lstat(filepath.Join(j.Request, SendingMark+filepath.Base(backup)))
 	return !errors.Is(err, fs.ErrNotExist) // when in doubt it is
 }
 
@@ -349,7 +350,7 @@ func beingSent(backup string) bool {
 func (j *Job) remove(backups []string) (gone int) {
 	for _, path := range backups {
 		unfinished := filepath.Join(j.Folder, partialPrefix+rand.Text())
-		if !beingSent(path) && os.Rename(path, unfinished) == nil {
+		if !j.beingSent(path) && os.Rename(path, unfinished) == nil {
 			gone++
 			os.Chmod(unfinished, 0o700) // unfinished again: what a kill leaves of it is not the group's to read
 			j.reach("removing", 0)
