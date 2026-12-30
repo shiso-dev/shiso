@@ -56,7 +56,8 @@ def page(commit: Commit, person: Any = None) -> dict[str, Any]:
 
 @pytest.mark.parametrize("case", NESTED["cases"], ids=lambda case: case["name"])
 def test_the_rule_for_a_submodule_in_a_submodule(case: dict[str, Any]) -> None:
-    found = submodules.to_add(NESTED["main"], case["main_submodules"], case["outer"], case["inner"])
+    own = submodules.own_places(NESTED["main"], case["main_submodules"])
+    found = submodules.to_add(NESTED["main"], own, case["outer"], case["inner"])
     assert found == case["add"]
 
 

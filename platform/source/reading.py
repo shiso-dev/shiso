@@ -5,10 +5,11 @@ The Git service reads each repository alone; here the submodules join the main r
 as they will on the server. A commit whose submodule is no repository of the project, or not
 fetched, waits; it is read again when a repository of the project is added, changed or fetched."""
 
+import logging
 import re
 import time
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
 from typing import Any
@@ -25,19 +26,28 @@ from source import submodules as nesting
 from source.addresses import AddressRefused
 from source.commit_problems import few, problem, repositories, unreadable
 from source.git_client import Contents, GitServiceError, Link, Module, Requirement, Submodule
+from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
+from source.git_service.contents import MOST_MODULES
 from source.git_service.manifests import MOST_LINES
-from source.git_service.tree import above, in_module
+from source.git_service.rules import LARGEST_MESSAGE
+from source.git_service.tree import MOST_LINKS, above, in_module
 from source.models import Branch, Commit, CommitModule, CommitProblem, Repository
+
+logger = logging.getLogger(__name__)
 
 READ_SECONDS = 600  # for the commits of one look; what is left waits for the next one
 COMMIT_SECONDS = 300  # for one commit with its submodules
 CALL_SECONDS = 120  # for one repository of it
-MOST_COPIES = 20_000  # of modules, counted through all links
-LONGEST_WAY = 1000  # to a module, through links
+MOST_COPIES = 20_000  # of modules of a commit, counted through all links
+# Bytes of a module's folder: a row of the database's index over it holds 2,704.
+LONGEST_WAY = 2000
 MOST_PROBLEMS = 5000  # of a commit with its submodules
 # These say nothing about the commit; the next look tries again.
 PASSING = ("busy", "service", "no_copy")
-# After a read that took too long; then no more, so that a hostile commit holds no lane for ever.
+# These may go better another time: Git or the reader was ended, the answer did not fit, SHISO
+# failed. "error" is SHISO's own, of no service.
+RETRIED = ("time", "failed", "misfit", "error")
+# When to try again; then no more, so that a hostile commit holds no lane for ever.
 RETRY_AFTER = (timedelta(minutes=10), timedelta(hours=1), timedelta(hours=6), timedelta(hours=24))
 GONE = ("no_copy", "commit_gone", "loose")  # a submodule's commit that is not there
 
@@ -88,21 +98,38 @@ def shown_state(commit: Commit) -> str:
 
 
 def _read(commit: Commit) -> None:
-    tries, retry_at = 0, None
+    """Whatever goes wrong with one commit is a try of it, and holds no other one up."""
     try:
         found = _Whole(commit)
         modules, requirements, problems = found.joined()
-        submodules, waits = found.places, found.waits
+        state = "waiting" if found.waits else "ready"
+        state = "problems" if any(one.stops for one in problems) else state
+        read = {"state": state, "submodules": found.places, "requirements": requirements}
+        _store(commit, modules, problems, read | {"tries": 0, "retry_at": None})
     except GitServiceError as error:
-        if error.reason in PASSING:
-            return
-        tries = commit.tries
-        if error.reason == "time" and tries < len(RETRY_AFTER):
-            tries, retry_at = tries + 1, timezone.now() + RETRY_AFTER[tries]
-        modules, requirements, submodules, waits = [], [], [], False
-        problems = [unreadable(error.reason, retry_at is not None)]
-    stops = any(one.stops for one in problems)
-    state = "problems" if stops else "waiting" if waits else "ready"
+        if error.reason not in PASSING:
+            _give_up(commit, error.reason)
+    except Exception as error:
+        # Its text may hold what stands in the commit.
+        logger.error("commit %s could not be read: %s", commit.pk, type(error).__name__)
+        _give_up(commit, "error")
+
+
+def _give_up(commit: Commit, reason: str) -> None:
+    tries, retry_at = commit.tries, None
+    if reason in RETRIED and tries < len(RETRY_AFTER):
+        tries, retry_at = tries + 1, timezone.now() + RETRY_AFTER[tries]
+    read = {"state": "problems", "submodules": [], "requirements": []}
+    problems = [unreadable(reason, retry_at is not None)]
+    _store(commit, [], problems, read | {"tries": tries, "retry_at": retry_at})
+
+
+def _store(
+    commit: Commit,
+    modules: list[CommitModule],
+    problems: list[CommitProblem],
+    read: dict[str, Any],
+) -> None:
     for module in modules:
         module.commit = commit
     for one in problems:
@@ -116,10 +143,7 @@ def _read(commit: Commit) -> None:
         commit.problems.all().delete()
         CommitModule.objects.bulk_create(modules, batch_size=retention.BATCH_SIZE)
         CommitProblem.objects.bulk_create(problems, batch_size=retention.BATCH_SIZE)
-        same.update(
-            state=state, submodules=submodules, requirements=requirements,
-            tries=tries, retry_at=retry_at,
-        )  # fmt: skip
+        same.update(**read)
 
 
 def _join(*parts: str) -> str:
@@ -141,12 +165,13 @@ def packages(commit: Commit) -> list[dict[str, str]]:
             rule = one["rule"] + (f"; {one['condition']}" if one["condition"] else "")
             _, who = files.setdefault((normal(one["name"]), rule), (one["name"], []))
             who.append(one["file"])
+    named_in_files = {name for name, _ in files}
     needed: dict[str, tuple[str, list[str]]] = {}
     for module in commit.modules.all():
         for package in [] if module.hidden else module.python:
             needed.setdefault(normal(package), (package, []))[1].append(module.name)
     for name, (package, _) in needed.items():
-        if not any(named == name for named, _ in files):
+        if name not in named_in_files:
             shown = re.match(r"[A-Za-z0-9._-]+", package)
             files[(name, "")] = (shown[0] if shown else package, [])
     return [
@@ -179,11 +204,51 @@ class _Whole:
         self.problems: list[CommitProblem] = []
         self.places: list[dict[str, Any]] = []
         self.waits = False
+        # Of all answers together, each as often as it is used: what one repository may have.
+        self.bytes, self.modules = LARGEST_MESSAGE, MOST_MODULES
+        self.lines = MOST_REQUIREMENTS
+        self.answers: dict[tuple[Any, ...], Contents | str] = {}
         self.main = self._ask(self.repository, commit.number)
+        self._count(self.main)
+        self.addresses = {one.path: one.address for one in self.main.submodules}
+        self.own = nesting.own_places(self.repository.address, self.addresses.values())
         self.inner: dict[str, Contents] = {}
         known = repositories(self.repository.project_id)
         for submodule in self.main.submodules:
             self._submodule(submodule, known)
+
+    def _clock(self) -> None:
+        if time.monotonic() > self.end:
+            raise GitServiceError("time")
+
+    def _count(self, contents: Contents) -> None:
+        self.bytes -= contents.size
+        self.modules -= len(contents.modules)
+        self.lines -= len(contents.requirements)
+        if min(self.bytes, self.modules, self.lines) < 0:
+            raise GitServiceError("contents")
+
+    def _add(self, one: CommitProblem) -> None:
+        self._clock()
+        self.problems.append(one)
+        if len(self.problems) > MOST_PROBLEMS:
+            raise GitServiceError("contents")
+
+    def _ask_once(self, repository: Repository, number: str, folders: tuple[str, ...]) -> Contents:
+        """Of a submodule, however many paths the commit has it at."""
+        key = (repository.pk, number, folders)
+        if key not in self.answers:
+            try:
+                self.answers[key] = self._ask(repository, number, on_branch=True, folders=folders)
+            except GitServiceError as error:
+                if error.reason not in GONE:
+                    raise
+                self.answers[key] = error.reason
+        answer = self.answers[key]
+        if isinstance(answer, str):
+            raise GitServiceError(answer)
+        self._count(answer)
+        return answer
 
     def _ask(self, repository: Repository, number: str, **how: Any) -> Contents:
         seconds = int(min(CALL_SECONDS, self.end - time.monotonic()))
@@ -200,13 +265,14 @@ class _Whole:
             main = (self.repository.host, self.repository.path)
             where = nesting.place_of(submodule.address, main)
         except AddressRefused:
-            self.problems.append(problem("submodule_address", submodule.path))
+            self._add(problem("submodule_address", submodule.path))
             return
+        self._clock()
         found: bool | None = None
         enterprise = nesting.is_enterprise(where)
         if enterprise:
             found = False
-            self.problems.append(problem("submodule_enterprise", submodule.path))
+            self._add(problem("submodule_enterprise", submodule.path))
         elif repository := known.get(where):
             # Folders that a module of the main repository links to count as part of it.
             folders = tuple(sorted({
@@ -214,9 +280,7 @@ class _Whole:
                 if link.inside and link.submodule == submodule.path
             }))  # fmt: skip
             try:
-                self.inner[submodule.path] = self._ask(
-                    repository, submodule.commit, on_branch=True, folders=folders
-                )
+                self.inner[submodule.path] = self._ask_once(repository, submodule.commit, folders)
                 found = True
             except GitServiceError as error:
                 if error.reason not in GONE:
@@ -230,12 +294,16 @@ class _Whole:
 
     def joined(self) -> tuple[list[CommitModule], list[dict[str, Any]], list[CommitProblem]]:
         copies = list(self._loaded())
-        modules, first = [], dict[str, str]()
+        modules, first, room = [], dict[str, str](), LARGEST_MESSAGE
         for position, copy in enumerate(copies):
+            # Links show one module at many places, and each place is a row.
+            room -= _size(copy)
+            if room < 0 or position == MOST_MODULES:
+                raise GitServiceError("contents")
             hidden = copy.name in first
             if hidden:
                 about = {"name": copy.name, "first": first[copy.name]}
-                self.problems.append(problem("hidden", copy.folder, **about))
+                self._add(problem("hidden", copy.folder, **about))
             first.setdefault(copy.name, copy.folder)
             modules.append(
                 CommitModule(
@@ -259,16 +327,16 @@ class _Whole:
         self._into_modules()
         self._lines(requirements)
         self._unnamed([one for one in modules if not one.hidden], requirements)
-        if len(self.problems) > MOST_PROBLEMS:
-            raise GitServiceError("contents")
         return modules, [asdict(one) for one in requirements], self.problems
 
     def _loaded(self) -> Iterator[_Copy]:
         """In the order in which Odoo looks: the folders of the main repository, then the
         submodules by path. A module that is reached in two ways under one name is one copy."""
-        inner = {path: _copies(contents, path, []) for path, contents in self.inner.items()}
-        below = [copy for copies in inner.values() for copy in copies]
-        main = _copies(self.main, "", below)
+        inner, below = dict[str, list[_Copy]](), list[_Copy]()
+        for path, contents in self.inner.items():
+            inner[path] = _copies(contents, path, [], MOST_COPIES - len(below), self._clock)
+            below += inner[path]
+        main = _copies(self.main, "", below, MOST_COPIES - len(below), self._clock)
         seen = set()
         for copies in (main, *(inner[path] for path in sorted(inner))):
             for copy in sorted(copies, key=lambda one: (one.folder.rpartition("/")[0], one.name)):
@@ -280,14 +348,20 @@ class _Whole:
     def _into_modules(self) -> None:
         """A link into a module of a submodule: which modules lie in there, the submodule's own
         reading does not tell. Within one repository the Git service names such a link."""
+        modules = {
+            path: {module.folder for module in contents.modules}
+            for path, contents in self.inner.items()
+        }
         for link in _ways(self.main):
-            if contents := self.inner.get(link.submodule):
-                folders = {module.folder for module in contents.modules} - {link.to}
-                if in_module(link.to, folders):
-                    self.problems.append(problem("link_nested", link.path))
+            self._clock()
+            if folders := modules.get(link.submodule):
+                # Its own folder is the module it leads to; only one around it hides others.
+                if any(one != link.to and one in folders for one in above(link.to)):
+                    self._add(problem("link_nested", link.path))
 
     def _problems_of(self, base: str, contents: Contents, used: set[str]) -> None:
         for one in contents.problems:
+            self._clock()
             if one.module and _join(base, one.module) not in used:
                 continue
             if base and one.kind.startswith("submodule_"):
@@ -299,27 +373,27 @@ class _Whole:
             elif one.line:  # a typing mistake in a manifest
                 file, words = f"{file}, line {one.line}", f"{one.kind}_syntax"
             about = {"line": one.line, "mb": self.largest_mb, "lines": f"{MOST_LINES:,}"}
-            self.problems.append(problem(one.kind, file, words, **about))
+            self._add(problem(one.kind, file, words, **about))
         if base:
             for submodule in contents.submodules:
                 self._nested(base, submodule.path, submodule.address)
 
     def _nested(self, outer: str, inner: str, address: str) -> None:
-        own = {one.path: one.address for one in self.main.submodules}
-        add = nesting.to_add(self.repository.address, own.values(), own[outer], address)
+        self._clock()
+        add = nesting.to_add(self.repository.address, self.own, self.addresses[outer], address)
         path = _join(outer, inner)
         if add == nesting.ENTERPRISE:
-            self.problems.append(problem("submodule_enterprise", path))
+            self._add(problem("submodule_enterprise", path))
         elif add:
             words = "submodule_nested_unknown" if add == nesting.UNREADABLE else ""
             about = {"outer": outer, "path": path, "place": add}
-            self.problems.append(problem("submodule_nested", path, words, **about))
+            self._add(problem("submodule_nested", path, words, **about))
 
     def _lines(self, requirements: list[Requirement]) -> None:
         for one in requirements:
             for mark in one.marks:
                 file = f"{one.file}, line {one.line}"
-                self.problems.append(problem(f"line_{mark}", file, package=one.name))
+                self._add(problem(f"line_{mark}", file, package=one.name))
 
     def _unnamed(self, modules: list[CommitModule], requirements: list[Requirement]) -> None:
         named = {normal(one.name) for one in requirements if one.name}
@@ -331,7 +405,7 @@ class _Whole:
         for found in needed.values():
             who = few(sorted({module.name for module, _ in found}))
             about = {"modules": who, "package": found[0][1]}
-            self.problems.append(problem("package_unnamed", found[0][0].folder, **about))
+            self._add(problem("package_unnamed", found[0][0].folder, **about))
 
 
 def _ways(contents: Contents) -> list[Link]:
@@ -341,27 +415,42 @@ def _ways(contents: Contents) -> list[Link]:
     return [link for link in contents.links if not in_module(link.path, modules)]
 
 
-def _copies(contents: Contents, base: str, inner: list[_Copy]) -> list[_Copy]:
+def _size(copy: _Copy) -> int:
+    module = copy.module
+    texts = (copy.folder, *module.depends, *module.python, *module.system)
+    return sum(len(text.encode()) for text in texts)
+
+
+def _copies(
+    contents: Contents, base: str, inner: list[_Copy], most: int, clock: Callable[[], None]
+) -> list[_Copy]:
     """The modules of a repository where they lie, and where its links lead to them, however many
     follow each other. `inner`: those of its submodules, which its links can lead to as well."""
     leading = defaultdict(list)
     for link in _ways(contents):
         leading[_join(base, link.submodule, link.to)].append(_join(base, link.path))
-    found = {}
+    found: dict[str, _Copy] = {}
+
+    def keep(copy: _Copy) -> None:
+        # As many links on a way as Linux follows; a longer one Odoo cannot open either.
+        longer = len(copy.folder.encode()) > LONGEST_WAY or len(copy.via) > MOST_LINKS
+        if longer or len(found) >= most:
+            raise GitServiceError("contents")
+        found[copy.folder] = copy
+
     for module in contents.modules:
         folder = _join(base, module.folder)
-        found[folder] = _Copy(folder, folder, module)
+        keep(_Copy(folder, folder, module))
     todo = [*found.values(), *inner]
     while todo:
+        clock()
         copy = todo.pop()
         for folder in above(copy.folder):
             for path in leading.get(folder, []):
                 way = _join(path, copy.folder.removeprefix(folder).strip("/"))
                 if path in copy.via or way in found:  # round in a circle
                     continue
-                if len(way) > LONGEST_WAY or len(found) == MOST_COPIES:
-                    raise GitServiceError("contents")
-                found[way] = _Copy(way, copy.real, copy.module, copy.via | {path})
+                keep(_Copy(way, copy.real, copy.module, copy.via | {path}))
                 todo.append(found[way])
     return list(found.values())
 
