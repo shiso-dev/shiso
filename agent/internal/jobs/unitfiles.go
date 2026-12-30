@@ -230,11 +230,22 @@ func (s server) allRead(unit string, p properties, files, places []string, manag
 	return nil
 }
 
-// groupsOf are the numbers of all groups that code of this user can have: those of the user database, and those that
-// the unit of any of its services gives, with its drop-ins, by name or by number.
+// groupsOf are the numbers of all groups that code of this user can have, under any name of his number: those of the
+// user database, those that the unit of any of its services gives, with its drop-ins, by name or by number, and those
+// that a process of his has now.
 func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
-	text, err := s.run(ctx, 0, "id", "-G", "--", who.name)
-	if err != nil {
+	var groups []string
+	asked := map[string]bool{}
+	database := func(name string) error {
+		if asked[name] {
+			return nil
+		}
+		asked[name] = true
+		text, err := s.run(ctx, 0, "id", "-G", "--", name)
+		groups = append(groups, strings.Fields(text)...)
+		return err
+	}
+	if err := database(who.name); err != nil {
 		return nil, err
 	}
 	names, err := s.everyService(ctx)
@@ -245,13 +256,26 @@ func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	groups := strings.Fields(text)
+	accounts := map[string]accountOf{}
 	for _, p := range all {
-		if user := p.one("User"); user != who.name && user != who.uid {
+		// A process that nobody can see is said as that where the services are shown (sharedWith), and refuses nothing.
+		running, _ := s.running(p)
+		for _, r := range running {
+			if slices.Contains(r.uids, who.uid) {
+				groups = append(groups, r.gids...)
+			}
+		}
+		other := s.accountOfUnit(ctx, p, accounts)
+		if other.uid != who.uid {
 			continue
 		}
+		if err := database(other.name); err != nil {
+			return nil, err
+		}
 		for _, group := range strings.Fields(p.one("SupplementaryGroups") + " " + p.one("Group")) {
-			if _, err := strconv.Atoi(group); err != nil {
+			if n, err := strconv.Atoi(group); err == nil {
+				group = strconv.Itoa(n) // systemd takes 050 for 50
+			} else {
 				line, err := s.run(ctx, 0, "getent", "group", "--", group)
 				f := strings.Split(line, ":")
 				if err != nil || len(f) < 3 {

@@ -564,6 +564,7 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 	if err != nil {
 		return nil, nil, err
 	}
+	accounts := map[string]accountOf{}
 	for _, p := range all {
 		if p.one("Id") == unit || p.one("LoadState") != "loaded" {
 			continue
@@ -604,7 +605,7 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 		if known {
 			hidden = was
 		}
-		if hidden || unseen != nil && p.one("User") == who.name {
+		if hidden || unseen != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
 			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
 		}
 	}

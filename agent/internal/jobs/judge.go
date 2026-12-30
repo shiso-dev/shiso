@@ -161,6 +161,7 @@ type process struct {
 	pid  string
 	uids []string // the user it was started as, the one it acts as, and two it can become again
 	argv []string
+	gids []string // its groups, which it keeps also when the user database takes one away
 }
 
 // running are the processes of a unit, also those in groups below its own. One that ends meanwhile is left out;
@@ -199,12 +200,19 @@ func (s server) running(p properties) (all []process, err error) {
 		if m == nil {
 			return nil, fmt.Errorf("the user of a process of %s cannot be read", p.one("Id"))
 		}
-		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00")})
+		var gids []string
+		for _, g := range gidLines.FindAllSubmatch(status, -1) {
+			gids = append(gids, strings.Fields(string(g[1]))...)
+		}
+		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00"), gids})
 	}
 	return all, err
 }
 
-var uidLine = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+var (
+	uidLine  = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+	gidLines = regexp.MustCompile(`(?m)^(?:Gid|Groups):([\t 0-9]*)$`)
+)
 
 // ended drops the errors that mean that a process or a group is gone.
 func ended(err error) error {
@@ -443,6 +451,26 @@ func (s server) variables(l List, p properties, who accountOf) (own string, err 
 	return s.pythonPathOf(l, p, lines, string(environ), who)
 }
 
+// accountOfUnit is the user that systemd runs a unit as; without one it can take its name from the unit. Two names can
+// have one number, so users are compared by number. known keeps the answers.
+func (s server) accountOfUnit(ctx context.Context, p properties, known map[string]accountOf) accountOf {
+	user := p.one("User")
+	if user == "" && p.one("DynamicUser") == "yes" {
+		user = strings.TrimSuffix(p.one("Id"), ".service")
+	} else if user == "" {
+		user = "root"
+	}
+	if a, seen := known[user]; seen {
+		return a
+	}
+	a, err := s.account(ctx, user)
+	if err != nil {
+		a = accountOf{name: user} // a user that is not there runs nothing
+	}
+	known[user] = a
+	return a
+}
+
 // reached is one thing of another environment that the code of this one can reach.
 type reached struct {
 	what string // service:<unit>, database:<name>, or unknown
@@ -468,9 +496,10 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	accounts := map[string]accountOf{}
 	for _, p := range all {
 		unit := p.one("Id")
+		other := s.accountOfUnit(ctx, p, accounts)
 		// The unit counts here, and not what runs in it: one job of cron's that runs as Odoo's user gives nobody root's rights.
-		if user := p.one("User"); unit != l.systemd() && p.one("LoadState") == "loaded" && (user == who.name || user == who.uid) {
-			if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+		if unit != l.systemd() && p.one("LoadState") == "loaded" && other.uid == who.uid {
+			if err := s.equalToRoot(ctx, unit, p, other); err != nil {
 				return nil, fmt.Errorf("%w. It runs as the user of %s, so code that is deployed here could get there", err, l.systemd())
 			}
 		}
@@ -484,19 +513,6 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 		}
 		if unit == l.systemd() || p.one("LoadState") != "loaded" && len(running) == 0 {
 			continue
-		}
-		user := p.one("User")
-		if user == "" && p.one("DynamicUser") == "yes" {
-			user = strings.TrimSuffix(unit, ".service")
-		} else if user == "" {
-			user = "root"
-		}
-		other, seen := accounts[user]
-		if !seen {
-			if other, err = s.account(ctx, user); err != nil {
-				other = accountOf{name: user} // a user that is not there runs nothing
-			}
-			accounts[user] = other
 		}
 		// Below a manager, an init script or sudo the unit says root, and the processes say who it is.
 		if other.uid == who.uid || slices.ContainsFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) }) {
