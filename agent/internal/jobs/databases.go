@@ -38,9 +38,15 @@ func (r reach) text() string {
 	return string(b) + "\n"
 }
 
+// unnamed: there are more of them than a look names, so nobody can read them and say yes.
+func (f finding) unnamed() bool { return strings.HasPrefix(f.Unclear, "many-") }
+
 // covers: the finding is one of those that he read, or he read that a superuser reaches all of this PostgreSQL. A
 // PostgreSQL that moved is another server, so nothing of the file names it.
 func (r reach) covers(f finding) bool {
+	if f.unnamed() {
+		return false
+	}
 	return slices.Contains(r.Findings, f) ||
 		slices.ContainsFunc(r.Findings, func(o finding) bool { return o.Superuser && o.Server == f.Server })
 }
@@ -92,6 +98,9 @@ func (s server) databasesCommand(ctx context.Context, verb string, args []string
 	if len(found) == 0 {
 		_, err := fmt.Fprintf(out, "Nothing is in the way of environment %d that is not allowed already: nothing changes.\n", id)
 		return err
+	}
+	if at := slices.IndexFunc(found, func(r reached) bool { return r.beyond.unnamed() }); at >= 0 {
+		return fmt.Errorf("no yes can be given: %s. Close some of them first", found[at].text)
 	}
 	e := reach{Version: 1, Environment: id, Service: now.Service, User: now.User, Findings: findings(found), Since: s.now().UTC().Format(time.RFC3339)}
 	e.print(out, found)

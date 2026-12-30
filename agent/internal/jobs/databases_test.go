@@ -5,6 +5,7 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -173,5 +174,21 @@ func TestAllowDeployIsNotTyped(t *testing.T) {
 	err := Command(context.Background(), append([]string{"allow", "deploy"}, argsOf()...), strings.NewReader("yes\n"), &bytes.Buffer{})
 	if err == nil || err.Error() != usage || strings.Contains(usage, "allow deploy") || !strings.Contains(usage, "remove backup|deploy") {
 		t.Error(err)
+	}
+}
+
+// More than can be named cannot be read by anybody before he says yes, so no exception covers it.
+func TestNoExceptionForMoreThanCanBeNamed(t *testing.T) {
+	var doors []string
+	for i := range openMax + 2 {
+		doors = append(doors, fmt.Sprintf(`["x%02d",true,true]`, i))
+	}
+	w := newWorld(t)
+	w.doors(strings.Join(doors, ","))
+	w.rest = open
+	before := w.tree()
+	out, err := w.databases("yes", "allow", "--environment", "41", "--unit", odoo)
+	if err == nil || !strings.Contains(err.Error(), "more databases than") || strings.Contains(out, "Type yes") || w.tree() != before {
+		t.Errorf("%v\n%s", err, out)
 	}
 }
