@@ -436,7 +436,7 @@
       {
        "_type": "Button",
        "action": "reset_sign_in",
-       "confirm": "This removes their password and two-step codes and signs them out. They get a new link to set a password.",
+       "confirm": "This removes their password and two-step codes and signs them out. You get a new link to send them, with which they set a password.",
        "destructive": true,
        "dialog": "",
        "key": "reset_sign_in",

@@ -266,7 +266,9 @@ def test_a_value_the_browser_will_not_copy_is_selected(
     value = dialog.get_by_role("textbox", name=label, exact=True)
     expect(value).to_be_visible(timeout=ANSWER)
     dialog.get_by_role("button", name=copy, exact=True).click()
-    said = page.get_by_text(f"Could not copy. Select the {what} and copy it.", exact=True)
+    said = page.get_by_text(
+        f"Could not copy. The {what} is selected, copy it from there.", exact=True
+    )
     expect(said.first).to_be_visible()
     assert value.evaluate(SELECTED)
     expect(page.get_by_role("dialog")).to_have_count(1)  # no error window on top
@@ -350,7 +352,9 @@ def test_the_install_token_is_selected_and_stays_until_done(
     expect(install).to_be_visible(timeout=ANSWER)
     shown = page.get_by_role("dialog")
     shown.get_by_role("button", name="Copy token", exact=True).click()
-    said = page.get_by_text("Could not copy. Select the token and copy it.", exact=True)
+    said = page.get_by_text(
+        "Could not copy. The token is selected, copy it from there.", exact=True
+    )
     expect(said.first).to_be_visible()
     assert install.evaluate("code => getSelection().toString() === code.textContent")
     page.mouse.click(4, 4)
