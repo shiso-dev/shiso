@@ -56,6 +56,7 @@ ROLE_COLUMNS = (
     ("discover_hosts_label", "Run scans"),
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
+    ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
 ROLE_COLUMNS_HIDDEN = (
@@ -63,6 +64,7 @@ ROLE_COLUMNS_HIDDEN = (
     "add_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
+    "manage_connections_label",
     "mail_clear_history_label",
 )
 
@@ -141,6 +143,16 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "A server needs the level All.",
             )
             children.insert(keys.index("add_servers") + 1, clear)
+            # `manage_connections` is new with the test of a destination from a server (0121).
+            connections = dict(
+                clear,
+                field="manage_connections",
+                key="manage_connections",
+                label="Manage connections and secrets",
+                help="Test a backup destination from a server, which gives that server the login "
+                "of the storage.",
+            )
+            children.insert(keys.index("add_servers") + 2, connections)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

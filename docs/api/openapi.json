@@ -20890,6 +20890,9 @@
                     "configure_access": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
+                    "manage_connections": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
                     "discover_hosts": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
@@ -23278,6 +23281,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "manage_connections": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_connections_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "discover_hosts": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
@@ -23322,6 +23332,7 @@
                     "initiate_prod_deploy_label",
                     "key",
                     "mail_clear_history_label",
+                    "manage_connections_label",
                     "manage_source_label",
                     "name",
                     "overwrite_prod_label",

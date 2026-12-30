@@ -11,14 +11,14 @@ from django.core.exceptions import ValidationError
 from django.utils.crypto import salted_hmac
 
 from backup import actions
-from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
+from base.accounts.permission_keys import MANAGE_CONNECTIONS
 from base.backup_storage.connection import read_endpoint
 from base.backup_storage.models import Destination
 from base.backup_storage.services import destinations_for
 from base.tenancy.models import Environment
 from fleet.agents.job_answers import CURSOR, RUN, fits
-from fleet.operations import leases
+from fleet.operations import leases, services
 from fleet.operations.actions import Action
 
 TEST = "backup.destination.test"
@@ -28,7 +28,7 @@ LONGEST_SECONDS = 180
 GAP_SECONDS = 15
 KINDS = ("s3", "local")
 
-ADMINISTRATOR = "Only an administrator may test a destination from a server."
+REFUSAL = "Your role does not allow testing a destination from a server."
 # One text for another client's, an archived one and a missing one: nobody learns which it is.
 MISSING = "This environment has no such destination."
 NOT_FROM_A_SERVER = "This kind of destination cannot be tested from a server."
@@ -71,17 +71,11 @@ def _place(destination: Destination) -> str:
     return salted_hmac("backup.destination.test", text, algorithm="sha256").hexdigest()
 
 
-def _is_administrator(person: User) -> bool:
-    return AuthorityContext.for_user(person).is_administrator
-
-
 def _plan(
     targets: list[dict[str, Any]], arguments: dict[str, Any], viewer: User
 ) -> list[dict[str, Any]]:
     """The steps are read by all who see the operation, so they name the destination by its number
     and hold nothing of where an S3 storage is: its job is told that with the login."""
-    if not _is_administrator(viewer):
-        raise _refuse(ADMINISTRATOR)
     if len(targets) != 1:
         raise _refuse("Give exactly one environment.")
     environment_id = targets[0]["id"]
@@ -117,8 +111,8 @@ def _plan(
 
 
 def _secrets(operation: Any, task: Any) -> dict[str, str]:
-    """The login of this operation's destination and where it is, while the person is still an
-    administrator, the environment may still use it, and it is what the plan saw. {} else."""
+    """The login of this operation's destination and where it is, while the person still holds the
+    permission, the environment may still use it, and it is what the plan saw. {} else."""
     content = operation.plan_revisions.order_by("-number")[0].content
     step = next((e for e in content["effects"] if e["step_id"] == task.step_id), None)
     if step is None or task.type != START or step["args"]["kind"] != "s3":
@@ -127,7 +121,9 @@ def _secrets(operation: Any, task: Any) -> dict[str, str]:
     if (
         destination is None
         or _place(destination) != step["place"]
-        or not _is_administrator(operation.principal)
+        or not services.holds_capability(
+            operation.principal, MANAGE_CONNECTIONS, TEST, operation.targets
+        )
         or not (secret := destination.read_secret())
     ):
         return {}
@@ -180,6 +176,8 @@ ACTION = Action(
     plan=_plan,
     requires_approval=False,  # it changes nothing but a file of its own
     target_types=frozenset({"environment"}),
+    capability=MANAGE_CONNECTIONS,
+    refusal=REFUSAL,
     runs_plan=True,
     check_answer=_answer,
     secrets=_secrets,

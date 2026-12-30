@@ -4613,6 +4613,7 @@ export interface components {
             postgres_console?: components["schemas"]["PermissionLevel8Enum"];
             host_terminal?: components["schemas"]["PermissionLevel3Enum"];
             configure_access?: components["schemas"]["PermissionLevel3Enum"];
+            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
@@ -5313,6 +5314,8 @@ export interface components {
             readonly host_terminal_label: string;
             configure_access?: components["schemas"]["PermissionLevel3Enum"];
             readonly configure_access_label: string;
+            manage_connections?: components["schemas"]["PermissionLevel3Enum"];
+            readonly manage_connections_label: string;
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             readonly discover_hosts_label: string;
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];

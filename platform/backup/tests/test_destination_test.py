@@ -6,9 +6,9 @@ import logging
 from typing import Any
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 
-from base.accounts.models import User
+from base.accounts.models import PersonCapability, User
 from base.audit.models import AuditEvent
 from base.backup_storage.models import Destination
 from base.tenancy.models import Environment
@@ -122,12 +122,28 @@ def refusal(user: User, env: Environment, where: Any, key: str) -> str:
 
 
 @pytest.mark.parametrize("role", ["developer", "operations", "functional_consultant"])
-def test_only_an_administrator_starts_it(server: Server, world: Any, role: str) -> None:  # noqa: F811
+def test_no_role_but_administrator_starts_it_by_default(
+    server: Server,
+    world: Any,  # noqa: F811
+    role: str,
+) -> None:
     person = make_user("ann")
     grant(person, role, client=world.a)
     ours = destination(world.a)
-    assert "Only an administrator" in refusal(person, server.env, ours.pk, "k")
+    with pytest.raises(PermissionDenied, match="does not allow testing a destination"):
+        ask(person, server.env, ours.pk)
     assert not Operation.objects.filter(action_type=KEY).exists()
+    assert AuditEvent.objects.filter(action="operation.create_denied").exists()
+
+
+def test_the_permission_decides_it_for_a_person_of_any_role(server: Server, world: Any) -> None:  # noqa: F811
+    person = make_user("ann")
+    grant(person, "developer", client=world.a)
+    PersonCapability.objects.create(user=person, capability="manage_connections", level="all")
+    _, task = given(ask(person, server.env, destination(world.a).pk))
+    assert server.secrets(task).status_code == 200
+    PersonCapability.objects.all().delete()
+    assert server.secrets(task).status_code == 404
 
 
 def test_every_destination_that_is_not_for_it_answers_like_a_missing_one(
@@ -244,7 +260,7 @@ def test_nothing_is_given_when_the_destination_changed_after_the_start(
     assert server.secrets(task).status_code == 404
 
 
-def test_nothing_is_given_when_the_person_is_no_administrator_any_more(
+def test_nothing_is_given_when_the_person_lost_the_permission(
     server: Server,
     admin: User,
     world: Any,  # noqa: F811
