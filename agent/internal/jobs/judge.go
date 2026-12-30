@@ -36,7 +36,7 @@ func (p properties) one(key string) string { return strings.Join(p[key], " ") }
 // Every command of a unit, with its flags: the properties without Ex leave out "+", "!" and "!!".
 var commands = []string{"ExecConditionEx", "ExecStartPreEx", "ExecStartEx", "ExecStartPostEx", "ExecReloadEx", "ExecStopEx", "ExecStopPostEx"}
 
-var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,ControlGroup," + strings.Join(commands, ",")
+var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
 
 // units asks systemd about several services at once.
 func (s server) units(ctx context.Context, names ...string) ([]properties, error) {
@@ -338,8 +338,7 @@ var rootGroups = []string{"root", "docker", "lxd", "incus-admin", "disk", "sudo"
 var fullRights = regexp.MustCompile(`; flags=[^;]*\b(privileged|no-setuid|ambient)\b`)
 
 // equalToRoot is an error when code of this service could take over the server, or would be loaded as root.
-func (s server) equalToRoot(ctx context.Context, l List, p properties, who accountOf) error {
-	unit := l.systemd()
+func (s server) equalToRoot(ctx context.Context, unit string, p properties, who accountOf) error {
 	if who.uid == "0" {
 		return fmt.Errorf("%s runs as root: give the service a user of its own first", unit)
 	}
@@ -387,26 +386,14 @@ type unitLine struct{ file, text string }
 
 // unitLines are the lines of a unit's own files, its drop-ins but one, and its files with variables, without comments.
 func (s server) unitLines(p properties, but string) (lines []unitLine, err error) {
-	files := map[string]bool{p.one("FragmentPath"): true}
-	for _, f := range strings.Fields(p.one("DropInPaths")) {
-		if f != but {
-			files[f] = true
-		}
+	files, _, err := s.ofUnit(p)
+	if err != nil {
+		return nil, err
 	}
-	for _, line := range p["EnvironmentFiles"] {
-		pattern, rest, _ := strings.Cut(line, " (ignore_errors=")
-		if pattern == "" {
+	for _, f := range files {
+		if f == but {
 			continue
 		}
-		found, err := filepath.Glob(s.at(pattern))
-		if err != nil || len(found) == 0 && !strings.HasPrefix(rest, "yes") {
-			return nil, fmt.Errorf("the EnvironmentFile %s cannot be read", pattern)
-		}
-		for _, f := range found {
-			files[strings.TrimPrefix(f, s.root)] = true
-		}
-	}
-	for _, f := range slices.Sorted(maps.Keys(files)) {
 		text, _, err := s.readSmall(f, 0)
 		if err != nil {
 			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", f, p.one("Id"), err)
@@ -475,6 +462,12 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	accounts := map[string]accountOf{}
 	for _, p := range all {
 		unit := p.one("Id")
+		// The unit counts here, and not what runs in it: one job of cron's that runs as Odoo's user gives nobody root's rights.
+		if user := p.one("User"); unit != l.systemd() && p.one("LoadState") == "loaded" && (user == who.name || user == who.uid) {
+			if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+				return nil, fmt.Errorf("%w. It runs as the user of %s, so code that is deployed here could get there", err, l.systemd())
+			}
+		}
 		if slices.Contains(l.Also, unit) {
 			continue
 		}
@@ -671,7 +664,10 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.equalToRoot(ctx, *l, p, who); err != nil {
+	if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+		return nil, err
+	}
+	if err := s.unitIsRoots(ctx, unit, p, who); err != nil {
 		return nil, err
 	}
 	if l.PythonPath, err = s.variables(*l, p, who); err != nil {

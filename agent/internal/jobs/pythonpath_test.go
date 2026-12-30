@@ -290,7 +290,8 @@ func TestAnotherOdooLoadsCodeOfThisUser(t *testing.T) {
 		if os.Getuid() == 0 {
 			t.Skip("every folder here would be root's")
 		}
-		// Now all folders of this server are those of the service's user.
+		// Now all folders of this server are those of the service's user, and nobody looks for units in them.
+		w.unitPath = " "
 		w.users["odoo"] = strconv.Itoa(os.Getuid()) + " odoo"
 		w.runsAs("100", strconv.Itoa(os.Getuid()))
 		if out := w.mustAllow(argsOf()); !strings.Contains(out, "SHARED") || !strings.Contains(out, c.want) {

@@ -147,6 +147,24 @@ func TestServer6Setup(t *testing.T) {
 	if after := sh(t, everything); after != before {
 		t.Errorf("a look changed something:\n%s\n---\n%s", before, after)
 	}
+	// What systemd would learn from the reload of a setup, and does not say itself, and a unit that only this user can write.
+	for _, c := range []struct{ do, undo, want, reloaded string }{
+		{"mkdir -p /run/systemd/system/odoo-.service.d; printf '[Service]\\nUser=root\\n' >/run/systemd/system/odoo-.service.d/x.conf", "rm -r /run/systemd/system/odoo-.service.d", "has not read", "runs as root"},
+		{"install -o odoo -m 0644 /dev/null /etc/systemd/system/never-started.service", "rm /etc/systemd/system/never-started.service", "never-started.service", "never-started.service"},
+	} {
+		sh(t, c.do)
+		if _, err := command("no", rules()...); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.want, err)
+		}
+		// asksSetup lets systemd read all units before it asks.
+		if got := asksSetup(t, look); fmt.Sprint(got.Result["result"]) != "[refused]" || !strings.Contains(fmt.Sprint(got.Result["reason"]), c.reloaded) {
+			t.Errorf("%s: %v", c.reloaded, got)
+		}
+		sh(t, c.undo+"; systemctl daemon-reload")
+	}
+	if again := asksSetup(t, look); fmt.Sprint(again.Result) != fmt.Sprint(seen.Result) {
+		t.Errorf("not the same text after it was put right:\n%v", again)
+	}
 	o.Seen = setup.Sum(seen.Result[deploy.Text])
 	pid := pidOf(t, "odoo-17")
 	order := setup.Request{Environment: 41, Order: signSetup(t, o)}
