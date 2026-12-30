@@ -1668,7 +1668,7 @@ def submodule_address_vectors() -> dict:
         (main, "..", None),
     ]
     # A submodule inside a submodule is taken when the main repository has that repository as a
-    # submodule of its own; its folder then stays empty. `url` stands in the .gitmodules of the
+    # submodule of its own; no folder is made for it then. `url` stands in the .gitmodules of the
     # submodule `outer`, and a relative one begins there.
     tools = "git@git.example.com:other/tools.git"
     own = ["git@git.example.com:other/tools.git", "../web.git"]
