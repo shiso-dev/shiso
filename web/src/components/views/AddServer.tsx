@@ -1,7 +1,8 @@
 import { reportError } from "../../lib/error-routing";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
+import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
 import type {
   ModelConfig,
@@ -66,16 +67,15 @@ export default function AddServer({
   const command = issued
     ? `curl -fsSL ${issued.platform_url}/agent/v1/install.sh | sudo sh -s -- --url ${issued.platform_url}${issued.release_key ? ` --release-key ${issued.release_key}` : ""}`
     : "";
-  async function copy(value: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(value);
+  const commandShown = useRef<HTMLElement>(null);
+  const tokenShown = useRef<HTMLElement>(null);
+  async function copy(
+    value: string,
+    shown: RefObject<HTMLElement | null>,
+    what: string,
+  ) {
+    if (await copyText(value, shown.current, what.toLowerCase()))
       notify(`${what} copied.`);
-    } catch {
-      notify(
-        `Could not copy the ${what.toLowerCase()}. Select it and copy.`,
-        "error",
-      );
-    }
   }
   return (
     <DialogShell
@@ -117,8 +117,12 @@ export default function AddServer({
               <>
                 <p>Run this on the server as root:</p>
                 <div className={styles.command}>
-                  <code data-install-command>{command}</code>
-                  <Button onPress={() => void copy(command, "Command")}>
+                  <code ref={commandShown} data-install-command>
+                    {command}
+                  </code>
+                  <Button
+                    onPress={() => void copy(command, commandShown, "Command")}
+                  >
                     Copy command
                   </Button>
                 </div>
@@ -126,8 +130,12 @@ export default function AddServer({
                   The installer asks for this token. Paste it at the prompt:
                 </p>
                 <div className={styles.command}>
-                  <code data-install-token>{issued.token}</code>
-                  <Button onPress={() => void copy(issued.token, "Token")}>
+                  <code ref={tokenShown} data-install-token>
+                    {issued.token}
+                  </code>
+                  <Button
+                    onPress={() => void copy(issued.token, tokenShown, "Token")}
+                  >
                     Copy token
                   </Button>
                 </div>

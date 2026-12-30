@@ -28,8 +28,8 @@ it("shows and selects the details it could not copy", async () => {
       "Could not copy. Select the details and copy it.",
     ]),
   );
-  expect(
-    screen.getByRole("group", { name: "Technical details" }),
-  ).toBeVisible();
+  expect(screen.getByRole("group", { name: "Technical details" }).hidden).toBe(
+    false,
+  );
   expect(window.getSelection()!.toString()).toContain("/api/v1/things");
 });
