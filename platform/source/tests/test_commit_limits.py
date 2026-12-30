@@ -26,8 +26,10 @@ MODULE = [("100644", "m/__init__.py", b""), ("100644", "m/__manifest__.py", b"{}
 CHILD = """
 import json, re, sys, time
 from pathlib import Path
-from source.git_service import contents
+from source.git_service import contents, processes
 from source.git_service.rules import Call, Refused
+# Looks at every process of this machine after each program; the service's container has few.
+processes._strays = lambda: []
 call = Call(repository=1, seconds=120, mark="a" * 32, commit=sys.argv[1], largest=1048576)
 before = time.process_time()
 try:

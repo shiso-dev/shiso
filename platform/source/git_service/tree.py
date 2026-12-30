@@ -13,7 +13,7 @@ from source.git_service.rules import MANIFESTS, Refused
 MOST_LINKS = 40  # that Linux follows on one way
 LONGEST_LINK = 4096
 LONGEST_RESOLVED = 4096  # characters of a way, as much as Linux opens
-MOST_STEPS = 5_000_000  # parts of ways that one commit walks, through all its links
+MOST_STEPS = 2_000_000  # parts of ways that one commit walks, through all its links
 FILES = ("100644", "100755")
 LINK, SUBMODULE = "120000", "160000"
 LINE = re.compile(rb"([0-7]{6}) ([a-z]+) ([0-9a-f]{40}) +([0-9]+|-|BAD)\t(.+)", re.DOTALL)

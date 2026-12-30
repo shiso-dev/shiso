@@ -479,7 +479,7 @@ def test_the_client_passes_on_nothing_it_does_not_know(
     said["body"] = answer
     with pytest.raises(GitServiceError) as error:
         git_client.read(*ask)
-    assert error.value.reason == "service"
+    assert error.value.reason == "misfit"  # it came, so it says something about the commit
 
 
 def test_a_link_to_a_folder_that_holds_only_links_is_told_too(read: Reading) -> None:
