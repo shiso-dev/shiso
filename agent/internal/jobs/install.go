@@ -27,6 +27,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/parts"
 )
 
 const (
@@ -458,10 +459,8 @@ func checkFolder(u backupUnit, uid, gid string) error {
 }
 
 func outsideOurs(option, folder string) error {
-	for _, own := range []string{"/opt/shiso", stateDir, requestDir, listDir, helper.ClosedDir} {
-		if inside(folder, own) {
-			return fmt.Errorf("%s must be outside %s, which is SHISO's own", option, own)
-		}
+	if inside(folder, "/opt/shiso") || parts.Named(folder) {
+		return fmt.Errorf("%s: %s is SHISO's own, choose a folder outside it", option, folder)
 	}
 	return nil
 }
