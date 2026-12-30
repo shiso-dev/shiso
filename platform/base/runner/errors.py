@@ -30,9 +30,12 @@ class _Masked(DefaultFailureConverter):
     def to_failure(
         self, exception: BaseException, payload_converter: PayloadConverter, failure: Failure
     ) -> None:
-        super().to_failure(exception, payload_converter, failure)
-        failure.message = scrub_error_text(failure.message)
-        failure.stack_trace = scrub_error_text(failure.stack_trace)
+        # built aside: whatever raises on the way, nothing raw stands in the one that is sent
+        masked = Failure()
+        super().to_failure(exception, payload_converter, masked)
+        masked.message = scrub_error_text(masked.message)
+        masked.stack_trace = scrub_error_text(masked.stack_trace)
+        failure.CopyFrom(masked)
 
 
 # every worker connects with this

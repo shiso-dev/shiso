@@ -10,6 +10,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from base.audit.redaction import scrub_error_text
+
 
 class BundleError(Exception):
     pass
@@ -39,7 +41,7 @@ class Bundle:
         )
         if done.returncode != 0:
             shutil.rmtree(self.new, ignore_errors=True)
-            tail = (done.stderr or done.stdout).strip()[-500:]
+            tail = scrub_error_text((done.stderr or done.stdout).strip())[-500:]
             raise BundleError(f"The browser bundle did not build: {tail}")
 
     def switch(self) -> None:
