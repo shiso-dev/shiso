@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -26,11 +27,14 @@ type Result map[string][]string
 // Lists are the keys that can come several times, or never.
 var Lists = []string{"changed", "shared", "shared_text", "addons_path", "addons_path_ignored"}
 
+// FactsLists are those of an answer of `job run facts`.
+var FactsLists = []string{"folders", "modules"}
+
 // Text is the key of what the setup job shows: a list of lines. A check has none.
 const Text = "text"
 
 // Every key a result can have, in the order it is written.
-var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", Text}, Lists...)
+var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", "version", "fingerprint", "may_copy", "next", Text}, slices.Concat(Lists, FactsLists)...)
 
 // line is one line of the job's output. A result does not fit in one, so it comes in numbered parts, and the last line
 // says how many there were.
@@ -168,7 +172,7 @@ func (g *Gather) part(l line) error {
 	for _, k := range resultKeys {
 		known = known || k == l.Key
 	}
-	for _, k := range Lists {
+	for _, k := range slices.Concat(Lists, FactsLists) {
 		several = several || k == l.Key
 	}
 	values := g.Result[l.Key]
