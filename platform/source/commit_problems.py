@@ -271,7 +271,9 @@ def _by_version(environments: list[Environment], request: Request) -> dict[str, 
     versions = versions_of(environments, request) if environments else {}
     for environment in environments:
         if version := re.fullmatch(r"(\d+\.\d+)\b[^,]*", versions.get(environment.pk, "")):
-            found[version[1]].append(environment.name.removeprefix(f"{environment.project.name} / "))
+            found[version[1]].append(
+                environment.name.removeprefix(f"{environment.project.name} / ")
+            )
     return found
 
 
