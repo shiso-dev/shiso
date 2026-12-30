@@ -147,7 +147,8 @@
   --motion-ui: 120ms; /* hover, focus and tint changes */
   --motion-enter: 280ms; /* a dialog rising into place */
   --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --accent-shade: color-mix(in srgb, var(--accent) 16%, transparent); /* a part of an accent chip under the pointer */
+  /* a part of an accent chip under the pointer */
+  --accent-shade: color-mix(in srgb, var(--accent) 16%, transparent);
   --press-shade: 0.85; /* a button held down: darker than under the pointer */
   --column-min: 96px;
   --column-max: 1200px;
