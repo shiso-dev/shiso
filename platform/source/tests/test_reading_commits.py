@@ -230,7 +230,10 @@ def test_a_commit_that_is_only_in_a_pull_request_stops_a_deploy(world: Any, hold
     row = api_of("boss").get(f"{COMMITS}{commit.pk}").json()
     assert row["state"] == "waiting"
     (problem,) = row["problems"]
-    assert problem["text"] == "This commit is on no branch or tag of git.example.com/oca/web."
+    assert problem["text"] == (
+        f"The submodule's commit {SUB_COMMIT[:7]} is on no branch or tag of "
+        "git.example.com/oca/web."
+    )
     assert "Add the fork as its own repository" in problem["what_to_do"]
 
 

@@ -12,6 +12,7 @@ class CommitModule(models.Model):
     position = models.PositiveIntegerField()  # in the order in which Odoo looks for modules
     hidden = models.BooleanField(default=False)  # another copy comes first
     manifest = models.CharField(max_length=20)
+    broken = models.BooleanField(default=False)  # its manifest cannot be read
     version = models.CharField(max_length=200, blank=True)
     licence = models.CharField(max_length=200, blank=True)
     depends = models.JSONField(default=list)

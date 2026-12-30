@@ -3,6 +3,7 @@ are only compared; manifests and requirements.txt are read by a program of their
 (`manifests.py`). What the files say stays in memory: only numbers of objects go through a file."""
 
 import json
+import posixpath
 import re
 import socket
 import struct
@@ -352,10 +353,9 @@ class Commit:
         }
         for kind, found in (("compiled", compiled), ("lfs", pointing)):
             for home, paths in found.items():
-                if paths:
-                    self._problem(
-                        kind, min(paths), home if home in modules else "", count=len(paths)
-                    )
+                if paths:  # many files are named by the folder they all lie in
+                    file = paths[0] if len(paths) == 1 else posixpath.commonpath(paths)
+                    self._problem(kind, file, home if home in modules else "", count=len(paths))
 
     def _manifests(self, modules: dict[str, str]) -> list[dict[str, Any]]:
         files = {
@@ -367,7 +367,10 @@ class Commit:
         for (folder, name), (file, entry) in zip(modules.items(), files.items(), strict=True):
             said = read.get(file) or {}
             if not entry or said.get("wrong"):
-                self._problem("manifest", file, folder)
+                # The reader works on a hostile file: its number counts only as a line of it.
+                line = said.get("line")
+                fits = entry and type(line) is int and 0 < line <= entry.size + 1
+                self._problem("manifest", file, folder, line=int(line or 0) if fits else 0)
             elif file not in read:
                 self._problem("manifest_large", file, folder)
             elif not said:

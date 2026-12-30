@@ -48,7 +48,7 @@
       <search name="deliveries.filters">
         <field name="incident__subject"/>
         <field name="channel__name"/>
-        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="state" string="Status" context="{'group_by': 'state'}"/>
         <filter name="channel" string="Channel" context="{'group_by': 'channel'}"
                 label_field="channel_name"/>
         <filter name="message_kind" string="Message" context="{'group_by': 'message_kind'}"/>

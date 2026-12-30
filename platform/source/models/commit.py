@@ -30,6 +30,9 @@ class Commit(models.Model):
         max_length=10, choices=[(key, look[2]) for key, look in STATES.items()], default="unread"
     )
     asked_at = models.DateTimeField(null=True)  # since when it is to be read, the last time
+    # A read that took too long is tried again (`source.reading.RETRY_AFTER`).
+    tries = models.PositiveSmallIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True)
     # Rows of `source.reading.Place` and `git_client.Requirement`.
     submodules = models.JSONField(default=list)
     requirements = models.JSONField(default=list)

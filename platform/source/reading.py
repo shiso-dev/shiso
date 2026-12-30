@@ -5,12 +5,12 @@ The Git service reads each repository alone; here the submodules join the main r
 as they will on the server. A commit whose submodule is no repository of the project, or not
 fetched, waits; it is read again when a repository of the project is added, changed or fetched."""
 
-import posixpath
 import re
 import time
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, replace
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
@@ -21,10 +21,11 @@ from django.utils import timezone
 from base import retention
 from base.configuration.values import settings_value
 from source import git_client
-from source.addresses import AddressRefused, parse, place
-from source.commit_problems import few, problem, repositories
+from source import submodules as nesting
+from source.addresses import AddressRefused
+from source.commit_problems import few, problem, repositories, unreadable
 from source.git_client import Contents, GitServiceError, Link, Module, Requirement, Submodule
-from source.git_service.rules import REASONS, RELATIVE
+from source.git_service.manifests import MOST_LINES
 from source.git_service.tree import above, in_module
 from source.models import Branch, Commit, CommitModule, CommitProblem, Repository
 
@@ -36,7 +37,8 @@ LONGEST_WAY = 1000  # to a module, through links
 MOST_PROBLEMS = 5000  # of a commit with its submodules
 # These say nothing about the commit; the next look tries again.
 PASSING = ("busy", "service", "no_copy")
-WHY = {"time": "It took too long.", "answer": REASONS["contents"]}
+# After a read that took too long; then no more, so that a hostile commit holds no lane for ever.
+RETRY_AFTER = (timedelta(minutes=10), timedelta(hours=1), timedelta(hours=6), timedelta(hours=24))
 GONE = ("no_copy", "commit_gone", "loose")  # a submodule's commit that is not there
 
 
@@ -69,6 +71,8 @@ def read_due(repository: Repository) -> bool:
     due.filter(state="unread", number__in=followed.values("commit")).update(
         state="reading", asked_at=timezone.now()
     )
+    now = timezone.now()  # asked now, so a commit that is tried again waits behind the others
+    due.filter(retry_at__lte=now).update(state="reading", asked_at=now, retry_at=None)
     end = time.monotonic() + READ_SECONDS
     for commit in list(due.filter(state="reading").order_by("asked_at", "pk")):
         if time.monotonic() > end - COMMIT_SECONDS:
@@ -77,7 +81,14 @@ def read_due(repository: Repository) -> bool:
     return not due.filter(state="reading").exists()
 
 
+def shown_state(commit: Commit) -> str:
+    """Nothing is being read from a repository that does not work."""
+    stuck = commit.state == "reading" and commit.repository.state != "works"
+    return "unread" if stuck else commit.state
+
+
 def _read(commit: Commit) -> None:
+    tries, retry_at = 0, None
     try:
         found = _Whole(commit)
         modules, requirements, problems = found.joined()
@@ -85,9 +96,11 @@ def _read(commit: Commit) -> None:
     except GitServiceError as error:
         if error.reason in PASSING:
             return
-        why = WHY.get(error.reason, REASONS.get(error.reason, ""))
+        tries = commit.tries
+        if error.reason == "time" and tries < len(RETRY_AFTER):
+            tries, retry_at = tries + 1, timezone.now() + RETRY_AFTER[tries]
         modules, requirements, submodules, waits = [], [], [], False
-        problems = [problem("unreadable", "", why=why)]
+        problems = [unreadable(error.reason, retry_at is not None)]
     stops = any(one.stops for one in problems)
     state = "problems" if stops else "waiting" if waits else "ready"
     for module in modules:
@@ -103,7 +116,10 @@ def _read(commit: Commit) -> None:
         commit.problems.all().delete()
         CommitModule.objects.bulk_create(modules, batch_size=retention.BATCH_SIZE)
         CommitProblem.objects.bulk_create(problems, batch_size=retention.BATCH_SIZE)
-        same.update(state=state, submodules=submodules, requirements=requirements)
+        same.update(
+            state=state, submodules=submodules, requirements=requirements,
+            tries=tries, retry_at=retry_at,
+        )  # fmt: skip
 
 
 def _join(*parts: str) -> str:
@@ -159,6 +175,7 @@ class _Whole:
 
     def __init__(self, commit: Commit) -> None:
         self.repository, self.end = commit.repository, time.monotonic() + COMMIT_SECONDS
+        self.largest_mb = int(settings_value("source.largest_manifest_mb"))
         self.problems: list[CommitProblem] = []
         self.places: list[dict[str, Any]] = []
         self.waits = False
@@ -172,7 +189,7 @@ class _Whole:
         seconds = int(min(CALL_SECONDS, self.end - time.monotonic()))
         if seconds <= 0:
             raise GitServiceError("time")
-        largest = int(settings_value("source.largest_manifest_mb")) * 1024**2
+        largest = self.largest_mb * 1024**2
         return git_client.read(
             settings.SHISO_GIT_SERVICE, repository.pk, repository.mark, number, largest, seconds,
             **how,
@@ -180,7 +197,8 @@ class _Whole:
 
     def _submodule(self, submodule: Submodule, known: dict[tuple[str, str], Repository]) -> None:
         try:
-            where = _place(submodule.address, self.repository)
+            main = (self.repository.host, self.repository.path)
+            where = nesting.place_of(submodule.address, main)
         except AddressRefused:
             self.problems.append(problem("submodule_address", submodule.path))
             return
@@ -222,6 +240,14 @@ class _Whole:
                 )
             )  # fmt: skip
         used = {copy.real for copy in copies}
+        broken = {
+            _join(base, one.module)
+            for base, contents in (("", self.main), *self.inner.items())
+            for one in contents.problems
+            if one.kind.startswith("manifest")
+        }
+        for module, copy in zip(modules, copies, strict=True):
+            module.broken = copy.real in broken
         requirements: list[Requirement] = []
         for base, contents in (("", self.main), *self.inner.items()):
             self._problems_of(base, contents, used)
@@ -261,17 +287,27 @@ class _Whole:
             if one.module and _join(base, one.module) not in used:
                 continue
             if base and one.kind.startswith("submodule_"):
-                self._nested(base, one.file)
+                self._nested(base, one.file, "")
                 continue
-            file = _join(base, one.file) + (f" (and {one.count - 1} more)" if one.count > 1 else "")
-            self.problems.append(problem(one.kind, file))
+            file, words = _join(base, one.file), ""
+            if one.count > 1:
+                file = f"{file or 'the repository'} ({one.count} files)"
+            elif one.line:  # a typing mistake in a manifest
+                file, words = f"{file}, line {one.line}", f"{one.kind}_syntax"
+            about = {"line": one.line, "mb": self.largest_mb, "lines": f"{MOST_LINES:,}"}
+            self.problems.append(problem(one.kind, file, words, **about))
         if base:
             for submodule in contents.submodules:
-                self._nested(base, submodule.path)
+                self._nested(base, submodule.path, submodule.address)
 
-    def _nested(self, outer: str, inner: str) -> None:
-        about = {"outer": outer, "inner": inner}
-        self.problems.append(problem("submodule_nested", _join(outer, inner), **about))
+    def _nested(self, outer: str, inner: str, address: str) -> None:
+        own = {one.path: one.address for one in self.main.submodules}
+        add = nesting.to_add(self.repository.address, own.values(), own[outer], address)
+        if add:
+            path = _join(outer, inner)
+            words = "submodule_nested_unknown" if add == nesting.UNREADABLE else ""
+            about = {"outer": outer, "path": path, "place": add}
+            self.problems.append(problem("submodule_nested", path, words, **about))
 
     def _lines(self, requirements: list[Requirement]) -> None:
         for one in requirements:
@@ -335,13 +371,3 @@ def _requirements_of(base: str, contents: Contents, used: set[str]) -> list[Requ
         if file.rpartition("/")[0] in places:
             found.append(replace(one, file=file))
     return found
-
-
-def _place(address: str, main: Repository) -> tuple[str, str]:
-    """Host and path. An address like `../web.git` begins at the main repository's."""
-    if not RELATIVE.fullmatch(address):
-        return place(parse(address))
-    path = posixpath.normpath(f"{main.path}/{address}")
-    if path.startswith(("..", "/")) or path == ".":
-        raise AddressRefused(address)
-    return main.host, path.removesuffix(".git")

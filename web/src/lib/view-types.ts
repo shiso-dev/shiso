@@ -84,7 +84,12 @@ export interface ViewNode {
   /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
   dialog?: "operation" | "module" | "history";
   input?: InputSchema;
-  columns?: { name: string; label: string; input: InputSchema }[];
+  columns?: {
+    name: string;
+    label: string;
+    input: InputSchema;
+    weight?: number;
+  }[];
   weight?: number;
   phone_priority?: number;
   context?: string;

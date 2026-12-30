@@ -79,8 +79,21 @@ def manifest(data: bytes) -> dict[str, Any]:
             "python": _names(needs.get("python") or [], NEED),
             "system": _names(needs.get("bin") or [], NEED),
         }
-    except (ValueError, SyntaxError, TypeError, Wrong):
+    except SyntaxError:
+        return {"wrong": True} | _mistake(data.decode())
+    except (ValueError, TypeError, Wrong):
         return {"wrong": True}
+
+
+def _mistake(text: str) -> dict[str, int]:
+    """The line of a typing mistake. Code where data is expected is Python all right."""
+    try:
+        ast.parse(text.lstrip(" \t"))
+    except SyntaxError as error:
+        return {"line": error.lineno or 0}
+    except ValueError:
+        return {}
+    return {}
 
 
 def requirements(data: bytes) -> dict[str, Any]:

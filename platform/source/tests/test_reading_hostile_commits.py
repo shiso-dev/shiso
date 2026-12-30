@@ -282,7 +282,7 @@ def test_what_is_no_file_program_link_or_submodule_is_a_problem(read: Reading) -
 def test_a_large_file_that_is_only_a_pointer_is_named(read: Reading) -> None:
     found = read({"m": module(static={"film.mp4": LFS, "b.mp4": LFS}), "docs": {"a.mp4": LFS}})
     (problem,) = found.problems
-    assert (problem.kind, problem.file, problem.count) == ("lfs", "m/static/b.mp4", 2)
+    assert (problem.kind, problem.file, problem.count) == ("lfs", "m/static", 2)
 
 
 @pytest.mark.parametrize(

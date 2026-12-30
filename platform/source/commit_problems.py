@@ -13,28 +13,38 @@ from base.accounts.authority import visible_environments
 from base.accounts.scoping import authority_of
 from base.inheritance import compute
 from base.tenancy.models import Environment
+from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
+from source.git_service.contents import MOST_LISTED, MOST_MODULES
+from source.git_service.rules import REASONS
 from source.models import BranchCommit, Commit, CommitProblem, Repository
 
 STOPS, REMARK = "Stops a deploy", "Remark"
+# How the badge of each looks.
+LOOKS = {
+    STOPS: {"tone": "danger", "icon": "cross"},
+    REMARK: {"tone": "warning", "icon": "warning"},
+}
+# A larger limit reads no commit again, so the advice says from when it counts.
+RAISE_LIMIT = (
+    "Make it smaller, or ask an administrator to raise Maximum manifest size (MB) in Settings. "
+    "That counts from the next commit."
+)
 ONLY_DATA = "Write the manifest as one plain dictionary, without code."
 TO_SUBMODULE = "Add it to the project as a repository with the use Submodule."
 
 # By kind: whether it stops a deploy, the text and what to do. A text can name its details.
 KINDS: dict[str, tuple[bool, str, str]] = {
-    "unreadable": (True, "SHISO cannot read this commit. {why}", "Push a new commit."),
+    "unreadable": (True, "SHISO cannot read this commit. {why}", "{todo}"),
     "manifest": (True, "The manifest is not plain data, so Odoo cannot read it.", ONLY_DATA),
-    "manifest_large": (
-        True,
-        "The manifest is larger than the limit.",
-        "Make it smaller. An administrator can change the limit in Settings.",
+    "manifest_syntax": (
+        True, "Python cannot read the manifest: a mistake in line {line}.", "Correct it.",
     ),
+    "manifest_large": (True, "The manifest is larger than the limit of {mb} MB.", RAISE_LIMIT),
     "manifest_ended": (
         True, "Reading the manifest took too much memory or time.", ONLY_DATA,
     ),
     "requirements_large": (
-        True,
-        "This file is larger or longer than SHISO reads.",
-        "Make it smaller.",
+        True, "This file is larger than {mb} MB or has more than {lines} lines.", RAISE_LIMIT,
     ),
     "requirements_ended": (
         True, "Reading this file took too much memory or time.", "Make it smaller.",
@@ -77,8 +87,14 @@ KINDS: dict[str, tuple[bool, str, str]] = {
     ),
     "submodule_nested": (
         True,
-        "The submodule {outer} has a submodule of its own: {inner}.",
-        "Add {inner} to the main repository as a submodule.",
+        "The submodule {outer} has a submodule of its own, {place}, at {path}.",
+        "Add {place} to the main repository as a submodule.",
+    ),
+    "submodule_nested_unknown": (
+        True,
+        "The submodule {outer} has a submodule of its own at {path}, without an address that "
+        "SHISO accepts.",
+        "Use https://host/path or git@host:path in the .gitmodules of {outer}.",
     ),
     "hidden": (
         False, "Another copy of {name} comes first: {first}.", "Remove the copy you do not need.",
@@ -112,15 +128,16 @@ KINDS: dict[str, tuple[bool, str, str]] = {
 }  # fmt: skip
 
 NO_REPOSITORY = "{place} is no repository of this project."
-LOOSE = "This commit is on no branch or tag of {place}."
+LOOSE = "The submodule's commit {commit} is on no branch or tag of {place}."
 NOT_FETCHED = "SHISO has not fetched {place} yet."
 WAITS = "SHISO goes on when it has fetched the repository."
-FORK = "Push the commit to a branch there. Add the fork as its own repository if it is only there."
-OTHER_ODOO = "Made for Odoo {series}, and {environment} has Odoo {version}: {names}."
+FORK = "Push that commit to a branch there. Add the fork as its own repository if it is only there."
+RUNS_ON = "Odoo {version} runs on {environments}."
+OTHER_ODOO = "{names} {are} made for Odoo {series}. " + RUNS_ON
 OLD_MANIFEST = (
-    "The manifest is __openerp__.py, which Odoo {version} on {environment} does not read: {names}."
+    "The manifest is __openerp__.py, which Odoo {version} does not read: {names}. " + RUNS_ON
 )
-OTHER_VERSION = "Use the branch of the module for that version."
+OTHER_VERSION = "Use the module's branch for Odoo {version}."
 RENAME = "Rename it to __manifest__.py."
 SERIES = re.compile(
     r"(\d{1,2}\.0)\.\d+\.\d+(?:\.\d+)?"
@@ -129,16 +146,39 @@ LAST_WITH_OLD_MANIFEST = 18
 MOST_NAMED = 5
 
 
-def problem(kind: str, file: str, **details: Any) -> CommitProblem:
-    """Not saved, and without its commit."""
-    stops, text, _ = KINDS[kind]
-    return CommitProblem(kind=kind, file=file, text=text.format(**details), stops=stops)
+def problem(kind: str, file: str, words: str = "", **details: Any) -> CommitProblem:
+    """Not saved, and without its commit. `words`: the entry of KINDS, when not the kind's own."""
+    stops, text, todo = KINDS[words or kind]
+    return CommitProblem(
+        kind=kind, file=file, stops=stops,
+        text=text.format(**details), what_to_do=todo.format(**details),
+    )  # fmt: skip
 
 
-def _todo(kind: str) -> str:
-    """For a text with details, without them: the text beside it has them."""
-    words = KINDS[kind][2]
-    return words.format(inner="it")
+# Why a commit cannot be read, and what to do; of other reasons `REASONS` says why.
+PUSH = "Push a new commit."
+TOO_MUCH = (
+    "It holds more files or modules than SHISO can read.",
+    f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules and "
+    f"{MOST_REQUIREMENTS:,} lines of requirements.txt, and a list of files of "
+    f"{MOST_LISTED // 1024**2} MB.",
+)
+UNREADABLE = {
+    "contents": TOO_MUCH,
+    "answer": TOO_MUCH,
+    "time": (
+        "It took too long.",
+        "SHISO does not try it again. Make the commit smaller and push it.",
+    ),
+    "commit_gone": ("It is not in the repository any more.", PUSH),
+    "loose": ("It is on no branch or tag of the repository.", PUSH),
+}
+TRIES_AGAIN = "SHISO tries again by itself."
+
+
+def unreadable(reason: str, again: bool) -> CommitProblem:
+    why, todo = UNREADABLE.get(reason, (REASONS.get(reason, ""), PUSH))
+    return problem("unreadable", "", why=why, todo=TRIES_AGAIN if again else todo)
 
 
 def _row(file: str, text: str, todo: str, stops: bool) -> dict[str, str]:
@@ -148,9 +188,20 @@ def _row(file: str, text: str, todo: str, stops: bool) -> dict[str, str]:
 
 def shown(commit: Commit, request: Request) -> list[dict[str, str]]:
     """Everything a person should know about the commit, what stops a deploy first."""
-    rows = [_row(o.file, o.text, _todo(o.kind), o.stops) for o in commit.problems.all()]
+    rows = [_row(o.file, o.text, o.what_to_do, o.stops) for o in commit.problems.all()]
     rows += waiting(commit) + _for_environments(commit, request)
     return sorted(rows, key=lambda row: (row["effect"] != STOPS, row["file"], row["text"]))
+
+
+# The problems that leave a submodule unread, beside those of `waiting`.
+UNREAD = ("submodule_address", "submodule_path", "submodule_nested")
+
+
+def unread(commit: Commit) -> list[str]:
+    """The folders of the submodules whose modules are missing on this page."""
+    paths = [row["file"] for row in waiting(commit)]
+    paths += [one.file for one in commit.problems.all() if one.kind in UNREAD]
+    return sorted(set(paths))
 
 
 def waiting(commit: Commit) -> list[dict[str, str]]:
@@ -168,7 +219,8 @@ def waiting(commit: Commit) -> list[dict[str, str]]:
             continue
         else:
             text, todo = (LOOSE, FORK) if one["found"] is False else (NOT_FETCHED, WAITS)
-        rows.append(_row(one["path"], text.format(place=place), todo, True))
+        words = text.format(place=place, commit=one["commit"][:7])
+        rows.append(_row(one["path"], words, todo, True))
     return rows
 
 
@@ -178,6 +230,8 @@ def repositories(project: int) -> dict[tuple[str, str], Repository]:
 
 def versions_of(environments: Sequence[Environment], request: Request) -> dict[Any, str]:
     """The Odoo of each environment, as far as this person may see it."""
+    if "odoo_version" not in getattr(Environment, "_computed", {}):
+        return {}  # `discovery`, which brings it, is not installed
     return compute(environments, request, "odoo_version")["odoo_version"]
 
 
@@ -188,22 +242,29 @@ def _for_environments(commit: Commit, request: Request) -> list[dict[str, str]]:
     on = BranchCommit.objects.filter(commit=commit, gone=False).values("branch")
     seen = visible_environments(authority_of(request)).filter(code_branch__branch__in=on)
     environments = list(seen.order_by("name")) if modules else []
+    old = [one.name for one in modules if one.manifest == "__openerp__.py"]
     rows = []
+    for version, names in _by_version(environments, request).items():
+        words = {"version": version, "environments": few(names)}
+        todo = OTHER_VERSION.format(version=version)
+        for series, made in _by_series(modules, version).items():
+            are = "are" if len(made) > 1 else "is"
+            text = OTHER_ODOO.format(series=series, names=few(made), are=are, **words)
+            rows.append(_row("", text, todo, False))
+        if old and int(version.partition(".")[0]) > LAST_WITH_OLD_MANIFEST:
+            rows.append(_row("", OLD_MANIFEST.format(names=few(old), **words), RENAME, False))
+    return rows
+
+
+def _by_version(environments: list[Environment], request: Request) -> dict[str, list[str]]:
+    """The names of the environments with each Odoo. One whose Odoo is not known, or that has two,
+    says nothing."""
+    found = defaultdict(list)
     versions = versions_of(environments, request) if environments else {}
     for environment in environments:
-        found = re.fullmatch(r"(\d+)\.(\d+)\b[^,]*", versions[environment.pk])
-        if not found:  # not known, or two Odoos
-            continue
-        version = f"{found[1]}.{found[2]}"
-        words = {"version": version, "environment": environment.name}
-        for series, names in _by_series(modules, version).items():
-            text = OTHER_ODOO.format(series=series, names=few(names), **words)
-            rows.append(_row("", text, OTHER_VERSION, False))
-        old = [one.name for one in modules if one.manifest == "__openerp__.py"]
-        if old and int(found[1]) > LAST_WITH_OLD_MANIFEST:
-            text = OLD_MANIFEST.format(names=few(old), **words)
-            rows.append(_row("", text, RENAME, False))
-    return rows
+        if version := re.fullmatch(r"(\d+\.\d+)\b[^,]*", versions.get(environment.pk, "")):
+            found[version[1]].append(environment.name)
+    return found
 
 
 def _by_series(modules: Iterable[Any], version: str) -> dict[str, list[str]]:

@@ -4,7 +4,7 @@
     "summary": "The Git repositories that hold a project's modules",
     "author": "The SHISO Authors",
     "license": "LGPL-3.0-only",
-    "depends": ["base", "mail", "fleet", "discovery"],
+    "depends": ["base", "mail", "fleet"],
     "data": [
         "security/ir.model.access.csv",
         "security/source_repository_security.xml",

@@ -1,0 +1,16 @@
+{
+  "rule": "A submodule of a submodule is no problem when the main repository has the same repository (same host and path, relative addresses resolved, a trailing .git ignored) as a submodule of its own. The commit of the main repository then counts. `add` is what else must be added there: null when nothing, \"unreadable\" when the nested address cannot be read.",
+  "main": "git@github.com:acme/addons.git",
+  "cases": [
+    {"name": "the main repository has it", "main_submodules": ["https://github.com/OCA/web.git", "https://github.com/OCA/connector.git"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/OCA/connector.git", "add": null},
+    {"name": "a trailing .git does not matter", "main_submodules": ["https://github.com/OCA/connector"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/OCA/connector.git", "add": null},
+    {"name": "another spelling of the same repository", "main_submodules": ["git@GitHub.com:OCA/connector.git"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/OCA/connector", "add": null},
+    {"name": "relative in the nested one, from the outer one", "main_submodules": ["https://github.com/OCA/connector"], "outer": "https://github.com/OCA/web.git", "inner": "../connector.git", "add": null},
+    {"name": "relative in both", "main_submodules": ["../../OCA/connector.git"], "outer": "../../OCA/web.git", "inner": "../connector", "add": null},
+    {"name": "the main repository has it not", "main_submodules": ["https://github.com/OCA/web.git"], "outer": "https://github.com/OCA/web.git", "inner": "../connector.git", "add": "github.com/OCA/connector"},
+    {"name": "the same path on another host", "main_submodules": ["https://gitlab.com/OCA/connector"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/OCA/connector", "add": "github.com/OCA/connector"},
+    {"name": "paths keep their case", "main_submodules": ["https://github.com/oca/connector"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/OCA/connector", "add": "github.com/OCA/connector"},
+    {"name": "the main repository itself is not its own submodule", "main_submodules": ["https://github.com/OCA/web.git"], "outer": "https://github.com/OCA/web.git", "inner": "https://github.com/acme/addons", "add": "github.com/acme/addons"},
+    {"name": "a relative one that climbs out", "main_submodules": [], "outer": "https://github.com/OCA/web.git", "inner": "../../../x", "add": "unreadable"}
+  ]
+}

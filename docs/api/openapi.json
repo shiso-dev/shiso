@@ -14136,6 +14136,39 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "has_modules": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "has_packages": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "modules_count": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "add_repository": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "href": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "href"
+                            ]
+                        },
+                        "readOnly": true
+                    },
                     "modules": {
                         "type": "array",
                         "items": {
@@ -14166,12 +14199,16 @@
                     }
                 },
                 "required": [
+                    "add_repository",
                     "author",
                     "branch_names",
                     "committed_at",
+                    "has_modules",
+                    "has_packages",
                     "has_submodules",
                     "id",
                     "modules",
+                    "modules_count",
                     "modules_note",
                     "name",
                     "number",
@@ -15589,6 +15626,11 @@
                         },
                         "readOnly": true
                     },
+                    "newest_commit_state": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "code_state": {
                         "type": "string",
                         "nullable": true,
@@ -15645,6 +15687,7 @@
                     "logs",
                     "name",
                     "newest_commit",
+                    "newest_commit_state",
                     "observation",
                     "odoo_version",
                     "open_incidents",
@@ -18534,6 +18577,10 @@
                     "version": {
                         "type": "string"
                     },
+                    "depends": {
+                        "type": "string",
+                        "title": "Depends on"
+                    },
                     "folder": {
                         "type": "string"
                     },
@@ -18549,6 +18596,7 @@
                     }
                 },
                 "required": [
+                    "depends",
                     "folder",
                     "licence",
                     "name",
@@ -21598,6 +21646,9 @@
             "ProblemRow": {
                 "type": "object",
                 "properties": {
+                    "effect": {
+                        "type": "string"
+                    },
                     "text": {
                         "type": "string",
                         "title": "Problem"
@@ -21607,9 +21658,6 @@
                         "title": "Where"
                     },
                     "what_to_do": {
-                        "type": "string"
-                    },
-                    "effect": {
                         "type": "string"
                     }
                 },

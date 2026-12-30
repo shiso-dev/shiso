@@ -11,6 +11,7 @@ class CommitProblem(models.Model):
     kind = models.CharField(max_length=30)  # one of `commit_problems.KINDS`
     file = models.CharField(max_length=1050, blank=True)
     text = models.TextField()
+    what_to_do = models.TextField()
     stops = models.BooleanField()  # a deploy; else it is only a remark
 
     def __str__(self) -> str:

@@ -108,7 +108,7 @@
         <filter name="project" string="Project" context="{'group_by': 'project'}"
                 label_field="project_name"/>
         <filter name="use" string="Use" context="{'group_by': 'use'}"/>
-        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="state" string="Status" context="{'group_by': 'state'}"/>
         <filter name="main" string="Main" domain="[('use', '=', 'main')]"/>
         <filter name="submodule" string="Submodule" domain="[('use', '=', 'submodule')]"/>
         <filter name="works" string="Works" domain="[('state', '=', 'works')]"/>

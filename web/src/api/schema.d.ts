@@ -2707,6 +2707,13 @@ export interface components {
             readonly packages_note: string;
             readonly problems_note: string;
             readonly has_submodules: boolean;
+            readonly has_modules: boolean;
+            readonly has_packages: boolean;
+            readonly modules_count: number | null;
+            readonly add_repository: {
+                name: string;
+                href: string;
+            }[] | null;
             readonly modules: components["schemas"]["ModuleRow"][];
             readonly python_packages: components["schemas"]["PackageRow"][];
             readonly submodules: components["schemas"]["SubmoduleRow"][];
@@ -3066,6 +3073,7 @@ export interface components {
                 name: string;
                 href: string;
             }[] | null;
+            readonly newest_commit_state: string | null;
             readonly code_state: string | null;
             /** Format: date-time */
             readonly code_reached_at: string | null;
@@ -3796,6 +3804,8 @@ export interface components {
             /** Module */
             name: string;
             version: string;
+            /** Depends on */
+            depends: string;
             folder: string;
             licence: string;
             /** System programs */
@@ -4848,12 +4858,12 @@ export interface components {
             files?: string[];
         };
         ProblemRow: {
+            effect: string;
             /** Problem */
             text: string;
             /** Where */
             file: string;
             what_to_do: string;
-            effect: string;
         };
         Project: {
             readonly id: number;

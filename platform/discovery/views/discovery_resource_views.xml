@@ -70,7 +70,7 @@
       <search name="resources.filters">
         <field name="name"/>
         <filter name="kind" string="Kind" context="{'group_by': 'kind'}"/>
-        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="state" string="Status" context="{'group_by': 'state'}"/>
         <filter name="runtime" string="Odoo service" domain="[('kind', '=', 'runtime')]"/>
         <filter name="postgres_server" string="PostgreSQL server"
                 domain="[('kind', '=', 'postgres_server')]"/>

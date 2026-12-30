@@ -121,7 +121,10 @@ class CommitSerializer(ActionSerializer[Commit]):
     repository_address = serializers.CharField(source="repository.address", read_only=True)
     branch_names = serializers.SerializerMethodField()
     on_branch = serializers.BooleanField(read_only=True)
-    state_label = serializers.CharField(source="get_state_display", read_only=True)
+    state_label = serializers.SerializerMethodField()
+
+    def get_state_label(self, obj: Commit) -> str:
+        return Commit.STATES[reading.shown_state(obj)][2]
 
     def get_name(self, obj: Commit) -> str:
         return commit_name(obj.title, obj.number)
@@ -141,35 +144,48 @@ class CommitSerializer(ActionSerializer[Commit]):
         read_only_fields = fields
 
 
+def _column(label: str, weight: float = 1) -> serializers.CharField:
+    """A column of a table of the page, with its share of the width."""
+    return serializers.CharField(label=label, style={"weight": weight})
+
+
 class ModuleRowSerializer(serializers.Serializer[Any]):
-    name = serializers.CharField(label="Module")
-    version = serializers.CharField(label="Version")
-    folder = serializers.CharField(label="Folder")
-    licence = serializers.CharField(label="Licence")
-    system = serializers.CharField(label="System programs")
-    note = serializers.CharField(label="Note")
+    name = _column("Module", 2)
+    version = _column("Version", 1.3)
+    depends = _column("Depends on", 2)
+    folder = _column("Folder", 2)
+    licence = _column("Licence")
+    system = _column("System programs")
+    note = _column("Note", 2)
 
 
 class PackageRowSerializer(serializers.Serializer[Any]):
-    package = serializers.CharField(label="Package")
-    rule = serializers.CharField(label="Version")
-    asked_by = serializers.CharField(label="Asked by")
+    package = _column("Package")
+    rule = _column("Version")
+    asked_by = _column("Asked by", 2)
 
 
 class SubmoduleRowSerializer(serializers.Serializer[Any]):
-    path = serializers.CharField(label="Folder")
-    repository = serializers.CharField(label="Repository")
-    commit = serializers.CharField(label="Commit")
+    path = _column("Folder", 2)
+    repository = _column("Repository", 2)
+    commit = _column("Commit")
 
 
 class ProblemRowSerializer(serializers.Serializer[Any]):
-    text = serializers.CharField(label="Problem")
-    file = serializers.CharField(label="Where")
-    what_to_do = serializers.CharField(label="What to do")
-    effect = serializers.CharField(label="Effect")
+    effect = _column("Effect")
+    text = _column("Problem", 3)
+    file = _column("Where", 2)
+    what_to_do = _column("What to do", 3)
+
+    def to_representation(self, row: Any) -> dict[str, Any]:
+        """With the look of the badge, which is no column."""
+        look = commit_problems.LOOKS[row["effect"]]
+        return {**super().to_representation(row), "effect_look": look}
 
 
 NOT_LOADED = "Not loaded: another copy comes first"
+BROKEN = "Manifest cannot be read"
+WITHOUT = "Without the modules of {paths}: SHISO has not read {them}. The tab Problems says why."
 READS_NOW = "SHISO is reading this commit. This page shows what it finds."
 READS_LATER = "SHISO reads this commit once it reaches the repository again."
 NOT_READ = "SHISO could not read this commit. The tab Problems says why."
@@ -186,6 +202,12 @@ class CommitContentsSerializer(CommitSerializer):
     packages_note = serializers.CharField(source="rows.packages_note", read_only=True)
     problems_note = serializers.CharField(source="rows.problems_note", read_only=True)
     has_submodules = serializers.SerializerMethodField()
+    has_modules = serializers.BooleanField(source="rows.has_modules", read_only=True)
+    has_packages = serializers.BooleanField(source="rows.has_packages", read_only=True)
+    modules_count = serializers.IntegerField(
+        source="rows.modules_count", read_only=True, allow_null=True
+    )
+    add_repository = serializers.SerializerMethodField()
     modules = ModuleRowSerializer(source="rows.modules", many=True, read_only=True)
     python_packages = PackageRowSerializer(source="rows.packages", many=True, read_only=True)
     submodules = SubmoduleRowSerializer(source="rows.submodules", many=True, read_only=True)
@@ -194,8 +216,8 @@ class CommitContentsSerializer(CommitSerializer):
     class Meta(CommitSerializer.Meta):
         fields = [
             *CommitSerializer.Meta.fields, "reading", "modules_note", "packages_note",
-            "problems_note", "has_submodules", "modules", "python_packages", "submodules",
-            "problems",
+            "problems_note", "has_submodules", "has_modules", "has_packages", "modules_count",
+            "add_repository", "modules", "python_packages", "submodules", "problems",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -204,6 +226,17 @@ class CommitContentsSerializer(CommitSerializer):
 
     def get_has_submodules(self, obj: Commit) -> bool:
         return bool(obj.submodules)
+
+    @extend_schema_field(LINKS)
+    def get_add_repository(self, obj: Commit) -> list[dict[str, str]] | None:
+        """For whoever may add one, while a submodule is no repository of the project."""
+        project = obj.repository.project_id
+        known = commit_problems.repositories(project)
+        missing = any((one["host"], one["place"]) not in known for one in obj.submodules)
+        if not missing or not manages(authority_of(self.context["request"]), project):
+            return None
+        href = f"/repositories/new?project={project}&use={Repository.Use.SUBMODULE}"
+        return [{"name": "Add repository", "href": href}]
 
     def to_representation(self, obj: Commit) -> dict[str, Any]:
         """The tables, and for each without rows the line that stands in its place."""
@@ -214,12 +247,22 @@ class CommitContentsSerializer(CommitSerializer):
             "problems": (commit_problems.shown(obj, self.context["request"]), NO_PROBLEMS),
         }
         rows: dict[str, Any] = {}
+        missing = commit_problems.unread(obj)
+        unreadable = any(one.kind == "unreadable" for one in obj.problems.all())
+        unknown = obj.state == "reading" or unreadable
         for name, (found, nothing) in tables.items():
             if obj.state == "reading":
                 nothing = READS_NOW if self.get_reading(obj) else READS_LATER
-            elif any(one.kind == "unreadable" for one in obj.problems.all()):
+            elif unreadable:
                 nothing = NOT_READ
-            rows |= {name: found, f"{name}_note": "" if found else nothing}
+            note = "" if found else nothing
+            if missing and not unknown and name in ("modules", "packages"):
+                them = "this submodule" if len(missing) == 1 else "these submodules"
+                note = WITHOUT.format(paths=commit_problems.few(missing), them=them)
+            rows |= {name: found, f"{name}_note": note}
+        rows |= {f"has_{name}": bool(rows[name]) for name in ("modules", "packages")}
+        found_modules = len(rows["modules"])
+        rows["modules_count"] = None if unknown and not found_modules else found_modules
         obj.rows = rows  # type: ignore[attr-defined]
         return super().to_representation(obj)
 
@@ -227,9 +270,11 @@ class CommitContentsSerializer(CommitSerializer):
 def _module_rows(obj: Commit) -> list[dict[str, str]]:
     return [
         {
-            "name": one.name, "version": one.version, "folder": one.folder,
-            "licence": one.licence, "system": ", ".join(one.system),
-            "note": NOT_LOADED if one.hidden else "",
+            "name": one.name, "version": one.version, "depends": ", ".join(one.depends),
+            "folder": one.folder, "licence": one.licence, "system": ", ".join(one.system),
+            "note": "; ".join(
+                note for note, meant in ((NOT_LOADED, one.hidden), (BROKEN, one.broken)) if meant
+            ),
         }
         for one in obj.modules.all()
     ]  # fmt: skip

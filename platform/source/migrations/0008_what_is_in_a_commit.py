@@ -31,6 +31,16 @@ class Migration(migrations.Migration):
             name='submodules',
             field=models.JSONField(default=list),
         ),
+        migrations.AddField(
+            model_name='commit',
+            name='tries',
+            field=models.PositiveSmallIntegerField(default=0),
+        ),
+        migrations.AddField(
+            model_name='commit',
+            name='retry_at',
+            field=models.DateTimeField(null=True),
+        ),
         migrations.CreateModel(
             name='CommitProblem',
             fields=[
@@ -38,6 +48,7 @@ class Migration(migrations.Migration):
                 ('kind', models.CharField(max_length=30)),
                 ('file', models.CharField(blank=True, max_length=1050)),
                 ('text', models.TextField()),
+                ('what_to_do', models.TextField()),
                 ('stops', models.BooleanField()),
                 ('commit', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='problems', to='source.commit')),
             ],
@@ -51,6 +62,7 @@ class Migration(migrations.Migration):
                 ('position', models.PositiveIntegerField()),
                 ('hidden', models.BooleanField(default=False)),
                 ('manifest', models.CharField(max_length=20)),
+                ('broken', models.BooleanField(default=False)),
                 ('version', models.CharField(blank=True, max_length=200)),
                 ('licence', models.CharField(blank=True, max_length=200)),
                 ('depends', models.JSONField(default=list)),
