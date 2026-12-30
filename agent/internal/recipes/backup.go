@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/transfer"
 )
 
 // A backup runs for hours in a unit of its own, so no task waits for it. One starts it and says which
@@ -177,6 +179,13 @@ func StartBackup(ctx context.Context, h MemoryHost, unit, service, folder, remov
 			return refused(err), err
 		default:
 			given["memory_mb"], given["memory_limit_mb"] = set, limit
+		}
+	}
+	// A transfer that was cut off left its mark, which would keep that backup for ever.
+	if m := environmentOfBackup.FindStringSubmatch(unit); m != nil {
+		n, _ := strconv.ParseInt(m[1], 10, 64)
+		if err := ClearSendingMarks(ctx, h, transfer.Unit(n), folder); err != nil {
+			return refused(err), err
 		}
 	}
 	if err := request(folder, "remove-", remove); err != nil {

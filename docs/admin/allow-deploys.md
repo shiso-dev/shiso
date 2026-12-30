@@ -16,7 +16,10 @@ This is your yes for the whole server. The command says what SHISO, and whoever 
 |---|---|
 | `--approval-key` | The key whose signature an order must have. Two while SHISO changes from one key to another |
 | `--backup-folder` | Where the backups that SHISO sets up will lie, `/var/backups/shiso` without it. Backups that you allowed with `job allow backup` keep their own folder |
+| `--copies-to` | A folder of this server that backups may be copied to, such as a mounted disk. Give the option once for each folder. It must exist, belong to root and not be open to everybody, and lie outside the backup folder and outside `/home`, `/root`, `/usr` and `/boot`. Its disk needs access lists. Naming folders replaces the list. `--copies-to ''` empties it |
 | `--postgres-user` | The user as which PostgreSQL runs here, `postgres` without it |
+
+Where copies may go is agreed here, at the server: SHISO cannot add a folder. Setting up the backups of an environment also sets up the job that sends them to storage, under a user of its own. That user reads the finished backups of its environment and changes nothing there. It may write in the folders of `--copies-to`. The job goes with the last backup of the environment.
 
 Run it again to change one of them; what you do not name stays. When a key goes, nothing that it signed counts any more, for no environment. The yes is in `/etc/shiso-agent/server.json`. If that file is damaged, was changed by hand or belongs to somebody else, no order counts.
 

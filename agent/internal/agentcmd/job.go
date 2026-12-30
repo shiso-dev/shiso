@@ -28,6 +28,9 @@ func Job(ctx context.Context, args []string, getenv func(string) string, out io.
 	if len(args) > 1 && args[0] == "run" && args[1] == "restoretest" {
 		return restoretest.Run(ctx, args[2:], out)
 	}
+	if len(args) > 1 && args[0] == "run" && args[1] == "transfer" {
+		return jobs.RunTransfer(ctx, args[2:], out)
+	}
 	if len(args) < 2 || args[0] != "run" || args[1] != "backup" {
 		return ExitUsage
 	}

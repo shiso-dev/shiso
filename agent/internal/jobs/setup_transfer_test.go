@@ -45,7 +45,6 @@ func (w *world) mayWrite(folder string) bool {
 	return slices.ContainsFunc(list, func(e aclEntry) bool { return e.Tag == aclUser && e.ID == uint32(uid) && e.Perm == 7 })
 }
 
-
 func TestTheSetupOfABackupSetsUpTheTransferJob(t *testing.T) {
 	w := backupWorld(t)
 	if r := w.setsUp(backupOf("prod")); result(r) != "done" {

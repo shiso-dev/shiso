@@ -32,6 +32,10 @@ func setsUpOnHost(t *testing.T, o statement.Setup) {
 	}
 }
 
+func backupOnHost() statement.Setup {
+	return statement.Setup{Action: "allow", Part: "backup", Unit: "odoo-17.service", Backup: &statement.SetupBackup{Database: "prod", DatabaseNumber: 7}}
+}
+
 func TestServer7TicksAndBackup(t *testing.T) {
 	sh(t, "printf '{\"agent_id\":\""+setupAgent+"\",\"machine_id\":\"%s\"}\\n' $(cat /etc/machine-id) >/etc/shiso-agent/enrolled.json")
 	// The group of the backups that earlier tests allowed by hand.
@@ -60,7 +64,7 @@ func TestServer7TicksAndBackup(t *testing.T) {
 		into = "/var/backups/shiso/e41-d7"
 		who  = "shiso-transfer-41"
 	)
-	o := statement.Setup{Action: "allow", Part: "backup", Unit: "odoo-17.service", Backup: &statement.SetupBackup{Database: "prod", DatabaseNumber: 7}}
+	o := backupOnHost()
 	setsUpOnHost(t, o)
 
 	// While the job writes, its folder is its own: a lock on a table holds the dump.

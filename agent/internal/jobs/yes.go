@@ -45,6 +45,9 @@ type yes struct {
 	Postgres string   `json:"postgres_user"` // as whom PostgreSQL runs here: nobody else is believed to be it
 	// LowestNumber is the time of the yes, or of the last key that went. An order needs a higher number.
 	LowestNumber int64 `json:"lowest_number"`
+	// Copies are the folders of this server that backups may be copied to. Left out when there are none, so a yes of
+	// before them reads as it did.
+	Copies []string `json:"copies_to,omitempty"`
 }
 
 func (y yes) text() string {
@@ -61,6 +64,11 @@ func (y yes) check() error {
 	}
 	if y.Version != 1 || y.LowestNumber < 1 || !account.MatchString(y.Postgres) || strings.Contains(y.Postgres, "..") {
 		return errors.New("a value is not valid")
+	}
+	for _, c := range y.Copies {
+		if err := checkPath("--copies-to", c); err != nil {
+			return err
+		}
 	}
 	return checkBackups(y.Backups)
 }
@@ -206,13 +214,14 @@ func serverCommand(ctx context.Context, verb string, args []string, in io.Reader
 
 // allowServer writes the yes. What was chosen once stays until it is named again.
 func (s server) allowServer(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	var keys several
+	var keys, copies several
 	var folder, postgres string
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.Var(&keys, "approval-key", "")
 	f.StringVar(&folder, "backup-folder", "", "")
 	f.StringVar(&postgres, "postgres-user", "", "")
+	f.Var(&copies, "copies-to", "")
 	if err := f.Parse(args); err != nil || f.NArg() > 0 {
 		return errors.New(usage)
 	}
@@ -238,7 +247,11 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 	if postgres != "" {
 		now.Postgres = postgres
 	}
-	if !first && now.text() == old.text() && s.setupIsThere(ctx) {
+	if len(copies) > 0 { // what is named replaces the list; an empty value alone empties it
+		slices.Sort(copies)
+		now.Copies = slices.DeleteFunc(slices.Compact(copies), func(c string) bool { return c == "" })
+	}
+	if !first && now.text() == old.text() && s.setupIsThere(ctx) && s.transfersAreThere(ctx) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -263,6 +276,9 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 	if err := s.makeSetup(ctx); err != nil {
 		return fmt.Errorf("your yes is written, but the job that sets up environments is not ready: %w. Run this command again", err)
 	}
+	if err := s.remakeTransfers(ctx); err != nil {
+		return fmt.Errorf("your yes is written, but the transfer jobs are not ready: %w. Run this command again", err)
+	}
 	fmt.Fprintln(out, "\nSHISO may now work on this server.")
 	return nil
 }
@@ -279,6 +295,13 @@ func (s server) canAllow(ctx context.Context, now, old yes) error {
 		}
 		if err := s.parents(now.Backups + "/x"); err != nil {
 			return fmt.Errorf("--backup-folder: %w", err)
+		}
+	}
+	if !slices.Equal(now.Copies, old.Copies) || now.Backups != old.Backups {
+		for _, c := range now.Copies {
+			if err := s.checkCopies(c, now.Backups); err != nil {
+				return err
+			}
 		}
 	}
 	if now.Postgres != old.Postgres && now.Postgres != postgresDefault {
@@ -338,6 +361,16 @@ service for which "Start and stop" is switched on, to read a log for which "Logs
 or a test that is set up.
 
 `, address, y.Backups)
+	if len(y.Copies)+len(old.Copies) > 0 {
+		fmt.Fprintln(out, "Backups may also be copied to these folders of this server, in which the job of each environment may write:")
+		for _, c := range without(old.Copies, y.Copies) {
+			fmt.Fprintf(out, "- %s\n", c)
+		}
+		for _, c := range y.Copies {
+			fmt.Fprintf(out, "  %s\n", c)
+		}
+		fmt.Fprintln(out)
+	}
 	for _, k := range old.Keys {
 		if !slices.Contains(y.Keys, k) {
 			fmt.Fprintf(out, "- %s\n    this key goes: what it signed does not count any more\n", k)
@@ -356,6 +389,11 @@ This command installs %s/%s.service, which sets up what SHISO orders.
 To take your yes back: sudo shiso-agent job remove server
 With any other answer than yes nothing changes.
 `, y.Postgres, unitDir, setupName)
+}
+
+// without are those of all that are not in left.
+func without(all, left []string) []string {
+	return slices.DeleteFunc(slices.Clone(all), func(a string) bool { return slices.Contains(left, a) })
 }
 
 // removeServer takes the yes back. It works without SHISO, with a list that nobody can read and with a helper that does
@@ -541,6 +579,8 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeBackup(ctx, backupUnit{Name: name}, answer, out)
 	case "restoretest":
 		err = s.removeRestoreTest(ctx, restoreUnit{Name: name}, answer, out)
+	case "transfer":
+		err = s.removeTransfer(ctx, strings.TrimPrefix(name, "e"), answer, out)
 	}
 	if err == nil {
 		return nil

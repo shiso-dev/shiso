@@ -39,7 +39,7 @@ const (
        shiso-agent job last
        shiso-agent job remove server
        shiso-agent job remove databases --environment ID
-       shiso-agent job remove backup|deploy|restoretest --name N`
+       shiso-agent job remove backup|deploy|restoretest|transfer --name N`
 
 	agentUnit  = "shiso-agent.service"
 	helperUnit = "shiso-agent-helper.service"
@@ -84,7 +84,7 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		}
 		return nil
 	}
-	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" || args[0] == "allow" && (args[1] == "deploy" || args[1] == "restoretest") {
+	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" || args[0] == "allow" && args[1] != "backup" {
 		return errors.New(usage)
 	}
 	switch args[1] {
@@ -92,6 +92,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return deployCommand(ctx, args[2:], in, out)
 	case "restoretest":
 		return restoreCommand(ctx, args[2:], in, out)
+	case "transfer":
+		return transferCommand(ctx, args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -121,6 +123,22 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return errors.New(onTerminal(err))
 	}
 	return nil
+}
+
+// transferCommand is `job remove transfer --name eN`.
+func transferCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	f := flag.NewFlagSet("job", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	name := f.String("name", "", "")
+	err := f.Parse(args)
+	environment, ok := strings.CutPrefix(*name, "e")
+	if err != nil || f.NArg() > 0 || !ok || !environmentID.MatchString(environment) {
+		return errors.New(usage)
+	}
+	if _, err := ready(ctx, "shiso-job-transfer-"+*name); err != nil {
+		return err
+	}
+	return here.removeTransfer(ctx, environment, in, out)
 }
 
 // ready: root asks, the helper is there, and the job does not run now.
@@ -659,7 +677,8 @@ func (s server) allowBackup(ctx context.Context, u backupUnit, environment, agen
 		return fmt.Errorf("--environment %q is not the number of an environment in SHISO", environment)
 	}
 	unit := u.unit() + ".service"
-	before := s.see(filepath.Join(unitDir, unit), helper.DefaultConfig, linesPath)
+	transferUnit := filepath.Join(unitDir, "shiso-job-transfer-e"+environment+".service")
+	before := s.see(filepath.Join(unitDir, unit), transferUnit, helper.DefaultConfig, linesPath)
 	who, err := s.inspect(ctx, &u)
 	if err != nil {
 		return err
@@ -696,8 +715,19 @@ func (s server) allowBackup(ctx context.Context, u backupUnit, environment, agen
 	if err != nil {
 		return err
 	}
+	if err := s.idle(ctx, "shiso-job-transfer-e"+environment); err != nil {
+		return err
+	}
+	job, err := s.transferOf(ctx, environment, gid, "", &u)
+	if err != nil {
+		return err
+	}
+	store := filepath.Join(u.FilesRoot, u.Filestore)
+	if i := slices.IndexFunc(job.copies, func(c string) bool { return inside(c, store) || inside(store, c) }); i >= 0 {
+		return fmt.Errorf("--copies-to %s and the filestore %s cannot hold each other", job.copies[i], store)
+	}
 	text := u.render()
-	if !ticks.changes() && s.backupIsThere(ctx, u, gid, who, agentUser) {
+	if !ticks.changes() && s.backupIsThere(ctx, u, gid, who, agentUser) && s.transferIsThere(ctx, job) {
 		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -717,6 +747,7 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	if u.noLogin {
 		paste(out, linesFor([]reached{{lines: u.loginHint()}}))
 	}
+	job.say(out)
 	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
@@ -749,10 +780,14 @@ allows %s in %s, and restarts the helper. The unit, %s/%s:
 	if err := s.startable(ctx, unit); err != nil {
 		return err
 	}
+	job.gid = gid // the group may be new
+	if err := s.makeTransfer(ctx, job); err != nil {
+		return err
+	}
 	if err := s.writeTicks(ctx, ticks); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "\nSHISO can now start %s.\n", unit)
+	fmt.Fprintf(out, "\nSHISO can now start %s and %s.\n", unit, job.unit())
 	return nil
 }
 
@@ -992,7 +1027,27 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 			return err
 		}
 	}
+	// The transfer job of the environment goes with its last backup, and loses this folder otherwise.
+	var job transferJob
+	if _, _, gid, err := s.ownerOf(found.folder); err == nil {
+		if environment := s.transferWithGroup(ctx, gid); environment != "" {
+			if err := s.idle(ctx, "shiso-job-transfer-e"+environment); err != nil && !s.taking {
+				return err
+			}
+			var err error
+			if job, err = s.transferOf(ctx, environment, gid, u.unit(), nil); err != nil {
+				return err
+			}
+		}
+	}
 	fmt.Fprintf(out, "%s: %s.\nIts unit goes and SHISO can no longer start it. The backups in %s stay, with their user and group.\n", unit, found.description, found.folder)
+	switch {
+	case job.environment == "":
+	case len(job.backups) == 0:
+		fmt.Fprintf(out, "It is the last backup of environment %s here: %s goes too.\n", job.environment, job.unit())
+	default:
+		fmt.Fprintf(out, "%s is made anew, without this folder.\n", job.unit())
+	}
 	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
@@ -1003,6 +1058,16 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		return err
 	}
 	if err := s.unlist(ctx, unit); err != nil {
+		return err
+	}
+	switch {
+	case job.environment == "":
+	case len(job.backups) == 0:
+		err = s.dropTransfer(ctx, job.environment)
+	case !s.taking:
+		err = s.makeTransfer(ctx, job)
+	}
+	if err != nil {
 		return err
 	}
 	return s.writeTicks(ctx, ticks)
