@@ -197,4 +197,8 @@ ATTENTION = [
     ),
 ]
 
-SEARCH = [SearchKind("resource", "resources", ResourceViewSet, sequence=50)]
+SEARCH = [
+    SearchKind(
+        "resource", "resources", ResourceViewSet, sequence=50, openable=workspace.with_a_page
+    )
+]
