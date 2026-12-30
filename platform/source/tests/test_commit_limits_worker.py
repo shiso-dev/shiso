@@ -3,8 +3,10 @@ commit that goes wrong, which costs that commit a try and no other one anything.
 
 import json
 import random
+import re
 import time
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,7 +18,7 @@ from source.addresses import AddressRefused
 from source.git_client import GitServiceError, Link, Requirement, Submodule
 from source.models import Commit, CommitModule, CommitProblem, Repository
 from source.tests.checking_helpers import git, number, working  # noqa: F401
-from source.tests.repository_helpers import names  # noqa: F401
+from source.tests.repository_helpers import api_of, names  # noqa: F401
 from source.tests.test_reading_commits import (  # noqa: F401
     SUB,
     _roles,
@@ -271,3 +273,54 @@ def test_the_packages_of_many_modules_are_listed_at_once(
 def test_an_address_that_can_be_spelt_another_way_is_refused(address: str) -> None:
     with pytest.raises(AddressRefused):
         submodules.place_of(address, ("github.com", "acme/addons"))
+
+
+def test_a_folder_longer_than_its_column_is_named_at_once(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    """Under the limit in bytes, over the limit in characters."""
+    links = [Link("p/" + "q" * 498, "", ".f", False), Link("r" * 500, "", "p", False)]
+    holds[number("x")] = contents(modules=[module(".f/" + "m" * 490)], links=links)
+    first, second = asking(repository, "x"), asking(repository, "y")
+    assert reading.read_due(repository)
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.state, first.tries, second.state) == ("problems", 0, "ready")
+    assert "more files or modules" in told(first)[0]
+
+
+def _memory(name: str) -> int:
+    status = Path("/proc/self/status").read_text()
+    found = re.search(rf"{name}:\s+(\d+)", status)
+    assert found
+    return int(found[1]) // 1024
+
+
+def test_the_largest_commit_that_is_read_has_a_known_cost(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    """As many modules and as long an answer as are taken."""
+    names_ = [f"name_{n:03d}" for n in range(40)]
+    rows = [
+        {"folder": f"m{i}", "manifest": "__manifest__.py", "version": "18.0.1.0.0",
+         "licence": "LGPL-3", "depends": names_, "python": [], "system": names_[:20]}
+        for i in range(5000)
+    ]  # fmt: skip
+    commit = asking(repository, "x")
+    Path("/proc/self/clear_refs").write_text("5")  # the peak begins again at what is used now
+    before, started = _memory("VmRSS"), time.process_time()
+    holds[number("x")] = answered(modules=rows)
+    reading.read_due(repository)
+    grown, spent = _memory("VmHWM") - before, time.process_time() - started
+    commit.refresh_from_db()
+    assert commit.state == "ready"
+    api = api_of("boss")
+    started = time.process_time()
+    page = api.get(f"/api/v1/models/source.commit/{commit.pk}")
+    shown = time.process_time() - started
+    size = len(page.content) / 1024**2
+    print(f"worker +{grown} MB, {spent:.1f} s; page {size:.1f} MB, {shown:.1f} s")
+    assert page.status_code == 200
+    assert grown < 200 and spent < 30 and shown < 60

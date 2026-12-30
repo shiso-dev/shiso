@@ -173,7 +173,7 @@ TOO_MUCH = (
     f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules, "
     f"{MOST_REQUIREMENTS:,} lines of requirements.txt, {MOST_SUBMODULES} submodules, "
     f"{MOST_SYMLINKS:,} symbolic links, a list of files of {MOST_LISTED // 1024**2} MB and "
-    "folders of modules with paths of up to 2,000 bytes.",
+    "folders of modules with paths of up to 1,000 characters and 2,000 bytes.",
 )
 UNREADABLE = {
     "contents": TOO_MUCH,

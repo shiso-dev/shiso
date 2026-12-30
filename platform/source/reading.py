@@ -39,7 +39,9 @@ READ_SECONDS = 600  # for the commits of one look; what is left waits for the ne
 COMMIT_SECONDS = 300  # for one commit with its submodules
 CALL_SECONDS = 120  # for one repository of it
 MOST_COPIES = 20_000  # of modules of a commit, counted through all links
-# Bytes of a module's folder: a row of the database's index over it holds 2,704.
+# A module's folder: its column holds the characters, a row of the database's index over it 2,704
+# bytes.
+LONGEST_FOLDER = CommitModule._meta.get_field("folder").max_length or 0
 LONGEST_WAY = 2000
 MOST_PROBLEMS = 5000  # of a commit with its submodules
 # These say nothing about the commit; the next look tries again.
@@ -433,8 +435,8 @@ def _copies(
 
     def keep(copy: _Copy) -> None:
         # As many links on a way as Linux follows; a longer one Odoo cannot open either.
-        longer = len(copy.folder.encode()) > LONGEST_WAY or len(copy.via) > MOST_LINKS
-        if longer or len(found) >= most:
+        longer = len(copy.folder) > LONGEST_FOLDER or len(copy.folder.encode()) > LONGEST_WAY
+        if longer or len(copy.via) > MOST_LINKS or len(found) >= most:
             raise GitServiceError("contents")
         found[copy.folder] = copy
 
