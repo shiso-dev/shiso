@@ -1,5 +1,5 @@
-"""What a server says about databases and roles that belong to no Odoo names those of other clients, and
-without quotes: only an administrator reads it."""
+"""What a server says about databases and roles that belong to no Odoo names those of other clients,
+and without quotes: only an administrator reads it."""
 
 import pytest
 
@@ -9,8 +9,8 @@ pytestmark = pytest.mark.django_db
 
 GENERAL = "The server refused. An administrator can read why under the environment's readiness."
 REFUSED = (
-    "code that is deployed here could reach what belongs to no Odoo, or nobody can see it: {}. Close it, or allow "
-    "it on this server: sudo shiso-agent job allow databases --environment {}"
+    "code that is deployed here could reach what belongs to no Odoo, or nobody can see it: {}. "
+    "Close it, or allow it on this server: sudo shiso-agent job allow databases --environment {}"
 )
 
 
