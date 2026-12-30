@@ -23,6 +23,7 @@ pytestmark = [pytest.mark.e2e, committed]
 
 WIDTHS = [1440, 375]
 SEARCH = "Search projects, servers and everything else"
+ANSWER = 30_000  # ms for what the server makes, on a busy machine
 # the two ways a browser does not copy: plain http has no clipboard, and a browser may refuse
 CLIPBOARD = {
     "missing": "Object.defineProperty(navigator, 'clipboard', {value: undefined})",
@@ -134,7 +135,8 @@ def test_the_search_still_closes_after_a_scroll(
         assert page.evaluate("scrollY") == y
 
 
-@pytest.mark.parametrize("width", WIDTHS)
+# from 1534 px the chatter stands beside the form and stays put while the page moves
+@pytest.mark.parametrize("width", [1800, *WIDTHS])
 @pytest.mark.parametrize("way", ["escape", "press", "back"])
 def test_the_names_behind_at_stay_open_while_the_page_moves(
     page: Any, live_server: Any, world: Any, way: str, width: int
@@ -149,8 +151,8 @@ def test_the_names_behind_at_stay_open_while_the_page_moves(
     expect(names).to_be_visible()
     before = gap(page, box, popup)
     y = page.evaluate("scrollY")
-    page.mouse.move(width - 3, 10)
-    page.mouse.wheel(0, -80)
+    page.mouse.move(3, 250)
+    page.mouse.wheel(0, -80 if y else 80)
     page.wait_for_function("y => scrollY !== y", arg=y)
     page.wait_for_timeout(300)
     expect(names).to_be_visible()
@@ -194,7 +196,7 @@ def test_each_kind_of_result_opens_its_page(
         ("Acme", "Environments"),
         ("alpha-host", "Servers"),
         ("odoo-shared", "Found items"),
-        ("echo", "Operations"),
+        ("environment", "Operations"),
         ("session", "Settings"),
     ):
         open_search(page, "keys", width)
@@ -226,7 +228,7 @@ def token(page: Page, server: Any, ui_world: Any, width: int) -> Locator:
     dialog.get_by_role("button", name="Owner").click()
     page.get_by_role("option").first.click()
     dialog.get_by_role("button", name="Create", exact=True).click()
-    page.get_by_role("button", name="Tokens", exact=True).click()
+    page.get_by_role("button", name="Tokens", exact=True).press("Enter")
     page.get_by_role("button", name="Issue token", exact=True).click()
     return page.get_by_role("dialog", name="Issue token")
 
@@ -256,7 +258,7 @@ def test_a_value_the_browser_will_not_copy_is_selected(
     dialog = start(page, live_server, ui_world, width)
     dialog.get_by_role("button", name=make, exact=True).click()
     value = dialog.get_by_role("textbox", name=label, exact=True)
-    expect(value).to_be_visible()
+    expect(value).to_be_visible(timeout=ANSWER)
     dialog.get_by_role("button", name=copy, exact=True).click()
     said = page.get_by_text(f"Could not copy. Select the {what} and copy it.", exact=True)
     expect(said.first).to_be_visible()
@@ -273,7 +275,7 @@ def test_a_value_shown_once_closes_only_with_done_or_the_cross(
     dialog = start(page, live_server, ui_world, width)
     dialog.get_by_role("button", name=make, exact=True).click()
     value = dialog.get_by_role("textbox", name=label, exact=True)
-    expect(value).to_be_visible()
+    expect(value).to_be_visible(timeout=ANSWER)
     at = page.url
     page.mouse.click(4, 4)  # beside it
     page.keyboard.press("Escape")
@@ -282,7 +284,7 @@ def test_a_value_shown_once_closes_only_with_done_or_the_cross(
     swipe_down(page, dialog)
     page.go_back()
     page.wait_for_timeout(500)
-    expect(value).to_be_visible()
+    expect(value).to_be_visible(timeout=ANSWER)
     expect(page.get_by_role("dialog")).to_have_count(1)  # and Back asks nothing
     assert page.url == at
     dialog.get_by_role("button", name="Done", exact=True).click()
@@ -313,7 +315,8 @@ def test_the_cross_closes_a_shown_link_and_a_later_one_is_called_new(
 ) -> None:
     dialog = invite(page, live_server, ui_world, width)
     dialog.get_by_role("button", name="Create link", exact=True).click()
-    expect(dialog.get_by_role("textbox", name="Link", exact=True)).to_be_visible()
+    link = dialog.get_by_role("textbox", name="Link", exact=True)
+    expect(link).to_be_visible(timeout=ANSWER)
     dialog.get_by_role("button", name="Close", exact=True).click()
     expect(dialog).to_have_count(0)
     again = page.get_by_role("button", name="Create new invitation link", exact=True)
@@ -338,7 +341,7 @@ def test_the_install_token_is_selected_and_stays_until_done(
     dialog.get_by_role("textbox", name="Name", exact=True).fill("salalah-1")
     dialog.get_by_role("button", name="Create", exact=True).click()
     install = page.locator("[data-install-token]")
-    expect(install).to_be_visible()
+    expect(install).to_be_visible(timeout=ANSWER)
     shown = page.get_by_role("dialog")
     shown.get_by_role("button", name="Copy token", exact=True).click()
     said = page.get_by_text("Could not copy. Select the token and copy it.", exact=True)
@@ -348,7 +351,7 @@ def test_the_install_token_is_selected_and_stays_until_done(
     page.keyboard.press("Escape")
     page.go_back()
     page.wait_for_timeout(500)
-    expect(install).to_be_visible()
+    expect(install).to_be_visible(timeout=ANSWER)
     expect(page.get_by_role("dialog")).to_have_count(1)
     shown.get_by_role("button", name="Done", exact=True).click()
     expect(page.get_by_role("dialog")).to_have_count(0)

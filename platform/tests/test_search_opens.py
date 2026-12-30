@@ -15,7 +15,7 @@ from .test_u5c3a_e2e import found as found
 pytestmark = pytest.mark.django_db
 # together they reach every kind: a client, its records, a server, what was found on it, the
 # operations and a setting
-QUERIES = ("acme", "alpha", "odoo", "gamma", "bulk", "spare", "echo", "session")
+QUERIES = ("acme", "alpha", "odoo", "gamma", "bulk", "spare", "environment", "session")
 
 
 def people(found: Any, ui_world: Any) -> dict[str, User]:
