@@ -76,6 +76,7 @@ func inTheFetchUnit() map[string]bool {
 	}
 	starts := func(path string) bool { return exec.Command(path, "--version").Run() == nil }
 	copied, _ := os.ReadFile("/usr/bin/true")
+	written := func(path string) bool { return os.WriteFile(path, copied, 0o700) == nil && starts(path) } // as hostile code would
 	os.WriteFile("/tmp/copied", copied, 0o700)
 	os.WriteFile(fetchStore+"/copied", copied, 0o700)
 	_, _, ring := unix.Syscall(unix.SYS_IO_URING_SETUP, 1, 0, 0)
@@ -85,7 +86,7 @@ func inTheFetchUnit() map[string]bool {
 		"odoo.conf": read("/etc/odoo/odoo.conf"), "shadow": read("/etc/shadow"), "home": list("/home/git"), "opt": list("/opt/shiso"),
 		"records": list("/var/lib/shiso-deploy"), "other store": list(otherStore), "postgres socket": dial("unix", "/run/postgresql/.s.PGSQL.5432"),
 		"docker": dial("unix", "/run/docker.sock"), "write /etc": write("/etc/x"), "write /var": write("/var/lib/shiso-jobs/x"),
-		"write request": write(fetchRequest + "/x"), "program in /tmp": starts("/tmp/copied"), "program in the store": starts(fetchStore + "/copied"), "program in /usr/local": starts("/usr/local/bin/odoo-bin"),
+		"write request": write(fetchRequest + "/x"), "program in /tmp": starts("/tmp/copied"), "program in the store": starts(fetchStore + "/copied"), "program in /var/tmp": written("/var/tmp/copied"), "program in /dev/shm": written("/dev/shm/copied"), "program in /usr/local": starts("/usr/local/bin/odoo-bin"),
 		"io_uring": ring != syscall.EPERM, "rights": !strings.Contains(string(status), "CapEff:\t0000000000000000") || !strings.Contains(string(status), "NoNewPrivs:\t1"),
 		"store": write(fetchStore + "/probe"), "system program": starts("/usr/bin/git"), "network": dial("tcp", "127.0.0.1:22"), "names": names == nil,
 	}

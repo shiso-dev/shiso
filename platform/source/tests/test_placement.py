@@ -313,5 +313,7 @@ def test_a_submodule_in_a_submodule_says_what_to_add():
     }
     assert placement.checked(failed)["inner_name"] == "OCA/web"
     assert "Add OCA/web to the main repository" in placement.reason(failed, {})
-    nameless = {**failed, "inner_name": ""}
-    assert "Add its repository to the main repository" in placement.reason(nameless, {})
+    # No name: the address cannot be read, and adding anything would change nothing.
+    said = placement.reason({**failed, "inner_name": ""}, {})
+    assert "Correct the address of lib/web in the .gitmodules of tools" in said
+    assert "Add " not in said

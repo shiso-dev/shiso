@@ -293,7 +293,7 @@ func (g *rig) allow(main string, others ...string) {
 
 func (g *rig) request(commit string, repositories ...string) Request {
 	g.name++
-	return Request{ID: fmt.Sprintf("%032x", g.name), Environment: 7, Repository: g.config.List.Repository, Branch: "main", Commit: commit, Repositories: repositories, Gigabytes: 1, Minutes: 1}
+	return Request{ID: fmt.Sprintf("%032x", g.name), Environment: 7, Repository: g.config.List.Repository, Branch: "main", Commit: commit, Repositories: repositories, Gigabytes: 1, Minutes: 5}
 }
 
 // all asks for everything on the list.

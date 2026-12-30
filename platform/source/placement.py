@@ -174,6 +174,12 @@ def secrets(operation: Operation, task: AgentTask) -> dict[str, str]:
     return {f"KEY_{number}": key for number, key in enumerate(keys, start=1)}
 
 
+# Without an address to resolve, adding a repository would change nothing.
+NO_ADDRESS = (
+    "The submodule {folder} has a submodule of its own, {inner}, without an address that SHISO "
+    "can read. Correct the address of {inner} in the .gitmodules of {folder}."
+)
+
 NAMES = ("folder", "inner", "inner_name")  # what comes from a repository and may be shown
 
 
@@ -234,5 +240,7 @@ def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
         except AddressRefused:
             pass
     names = {key: said[key] if _name(said.get(key)) else "" for key in NAMES}
-    names["inner_name"] = names["inner_name"] or "its repository"
-    return REASONS[word].format(repository=name, **names).strip()
+    text = REASONS[word]
+    if word == "submodule_in_submodule" and not names["inner_name"]:
+        text = NO_ADDRESS
+    return text.format(repository=name, **names).strip()

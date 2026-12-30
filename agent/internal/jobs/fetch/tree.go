@@ -276,11 +276,7 @@ func (g *git) onlyOwn(ctx context.Context, files []entry, own map[string]bool, o
 		if hasItself(own, outer, urls[folder]) {
 			continue
 		}
-		name := modulePlace(outer, urls[folder])
-		if len(name) > maxName {
-			name = "" // a cut name is not one that a person can use
-		}
-		return &Failure{Word: moduleInModule, Inner: folder, InnerName: name}
+		return &Failure{Word: moduleInModule, Inner: folder, InnerName: modulePlace(outer, urls[folder])} // "" without an address
 	}
 	return nil
 }

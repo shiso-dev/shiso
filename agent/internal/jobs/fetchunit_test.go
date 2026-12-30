@@ -50,7 +50,7 @@ func TestAllowDeployMakesTheFetchJob(t *testing.T) {
 	unit := w.read(fetchFile41)
 	for _, line := range []string{"User=" + fetchUser41, "ExecStart=/usr/local/bin/shiso-agent job run fetch --environment 41 --name acme-prod --agent shiso-agent",
 		"KillMode=control-group", "RuntimeMaxSec=2h", "TimeoutStopSec=60", "LimitCORE=0", "MemoryMax=2G", "MemorySwapMax=0", "NoNewPrivileges=yes",
-		"NoExecPaths=/ /usr/local " + fetchStore41, "ProtectHome=yes", "TemporaryFileSystem=/run:ro /var:ro", "BindPaths=" + fetchStore41, "BindReadOnlyPaths=" + fetchAsked41,
+		"NoExecPaths=/ /usr/local /var/tmp " + fetchStore41, "ProtectHome=yes", "TemporaryFileSystem=/run:ro /var:ro", "BindPaths=" + fetchStore41, "BindReadOnlyPaths=" + fetchAsked41,
 		"BindReadOnlyPaths=-/run/systemd/resolve -/run/resolvconf -/run/NetworkManager", "-/etc/odoo/odoo.conf", "SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register"} {
 		if !strings.Contains(unit, line) {
 			t.Errorf("the unit lacks %q", line)
