@@ -1680,7 +1680,7 @@
          "reason": "Only an administrator can make this change."
         }
        },
-       "attention_count": 4,
+       "attention_count": 3,
        "city": "",
        "country": "",
        "created_at": "<time>",
@@ -2075,7 +2075,7 @@
          "reason": "Only an administrator can make this change."
         }
        },
-       "attention_count": 4,
+       "attention_count": 3,
        "city": "",
        "country": "",
        "created_at": "<time>",
@@ -2518,7 +2518,7 @@
          "reason": "Only an administrator can make this change."
         }
        },
-       "attention_count": 4,
+       "attention_count": 3,
        "city": "",
        "country": "",
        "created_at": "<time>",

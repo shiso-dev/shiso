@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePrefetch } from "../../lib/prefetch";
 import { useNavigate } from "@tanstack/react-router";
 import { listQuery } from "../../lib/view-data";
-import { addressOf, pagedCrumbs, rowHref } from "../../lib/navigation";
+import { addressOf, pagedCrumbs, records, rowHref } from "../../lib/navigation";
 import { useServices } from "../../lib/services";
 import { Icon } from "./Icon";
 import { text } from "./Fields";
@@ -31,7 +31,7 @@ export function RecordPager({ titleField }: { titleField: string }) {
   });
   const host = useRecordFrameHost("pager");
   if (!trail || !query.data || !host) return null;
-  const currentPage = query.data;
+  const currentPage = records(query.data);
   // The next or previous record on this page is known; read it before the click.
   function near(direction: number) {
     const row = trail && currentPage?.results[trail.index + direction];
@@ -62,8 +62,8 @@ export function RecordPager({ titleField }: { titleField: string }) {
         );
         next.searchParams.set("start", String(start));
         pageHref = trail.route + next.search;
-        page = await queryClient.fetchQuery(
-          listQuery(trail.endpoint, next.search),
+        page = records(
+          await queryClient.fetchQuery(listQuery(trail.endpoint, next.search)),
         );
         index = direction > 0 ? 0 : page.results.length - 1;
       }

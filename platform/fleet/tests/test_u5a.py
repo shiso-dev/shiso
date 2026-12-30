@@ -189,9 +189,7 @@ def test_clients_counts_are_constant_and_match_attention(world, django_assert_ma
         counts.append(len(queries))
         assert len(rows) == number
         for row in rows:
-            assert (
-                row["attention_count"]
-                == api.get("/api/v1/attention", {"client": row["id"]}).json()["count"]
-            )
+            lines = api.get("/api/v1/attention", {"client": row["id"]}).json()["results"]
+            assert row["attention_count"] == sum(line["count"] for line in lines)
     assert counts[0] == counts[1]
     print(f"Clients query counts (2, 20): {counts}")

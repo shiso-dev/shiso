@@ -77,7 +77,7 @@ it("tells a screen reader the order the rows really come in", () => {
     </ServicesContext.Provider>,
   );
   expect(container.querySelector("#attention-order")?.textContent).toBe(
-    "Incidents and failures first, then what can wait, such as approvals and out-of-date data, then the rest. Within each group, production comes first, then the oldest.",
+    "Incidents and failures first, then what can wait, such as approvals and out-of-date data, then the rest. Within each group, production comes first, then what is critical, then the oldest.",
   );
 });
 

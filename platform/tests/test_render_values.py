@@ -217,7 +217,8 @@ def test_one_server_state_reads_one_word_everywhere(users):  # noqa: F811
     listed = client.get("/api/v1/models/agents.host/").json()["results"]
     rows = {row["id"]: row for row in listed}
     queue = client.get("/api/v1/attention", {"page_size": 100}).json()["results"]
-    said = {row["label"]: row["status"] for row in queue if row["kind"] == "offline_host"}
+    servers = ("offline_host", "pending_host")
+    said = {row["label"]: row["status"] for row in queue if row["kind"] in servers}
     looks = looks_of("agents.Host", "card_status")
     measured = health.for_hosts(list(wanted.values()))
     for word, host in wanted.items():
