@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -141,27 +142,66 @@ func (s server) allRead(unit string, p properties, files, places []string, manag
 	unread := func(path string) error {
 		return fmt.Errorf("systemd has not read %s yet, and a setup would make it count. If you wrote it: systemctl daemon-reload. Then look again", path)
 	}
-	read := map[string]bool{} // the names of the drop-ins: the first of a name hides the others
-	for _, f := range files {
-		read[filepath.Base(f)] = true
+	isRead := func(info os.FileInfo) bool { // two names can lead to one folder, as /lib and /usr/lib do
+		return slices.ContainsFunc(files, func(f string) bool {
+			other, err := os.Stat(s.at(f))
+			return err == nil && os.SameFile(info, other)
+		})
 	}
-	folders := []string{unit + ".d", "service.d"}
-	for i, r := range strings.TrimSuffix(unit, ".service") {
-		if r == '-' {
-			folders = append(folders, unit[:i+1]+".service.d")
+	// The first unit file of the name counts.
+	for _, place := range places {
+		info, err := os.Stat(s.at(filepath.Join(place, unit)))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !isRead(info) {
+			return unread(filepath.Join(place, unit))
+		}
+		break
+	}
+	// Of drop-ins with one name the first counts too, in systemd's order: in each place those of the unit, then those of its
+	// families from the closest on, and after all places those for every service.
+	var folders []string
+	for _, place := range places {
+		folders = append(folders, filepath.Join(place, unit+".d"))
+		name := strings.TrimSuffix(unit, ".service")
+		for i := len(name) - 1; i >= 0; i-- {
+			if name[i] == '-' {
+				folders = append(folders, filepath.Join(place, name[:i+1]+".service.d"))
+			}
 		}
 	}
 	for _, place := range places {
-		for _, f := range folders {
-			entries, err := os.ReadDir(s.at(filepath.Join(place, f)))
-			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+		folders = append(folders, filepath.Join(place, "service.d"))
+	}
+	read, off := map[string]bool{}, map[string]string{} // by name: a read one came before, a switch-off did
+	for _, folder := range folders {
+		entries, err := os.ReadDir(s.at(folder))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, e := range entries {
+			path, name := filepath.Join(folder, e.Name()), e.Name()
+			if path != dropInPath(unit) && name == filepath.Base(dropInPath(unit)) {
+				return fmt.Errorf("%s has the name of the drop-in that SHISO writes, which would hide it: give it another name, run systemctl daemon-reload, and look again", path)
 			}
-			for _, e := range entries {
-				path := filepath.Join(place, f, e.Name())
-				if target, _ := os.Readlink(s.at(path)); target == devNull || !strings.HasSuffix(path, ".conf") || read[e.Name()] || s.ours(unit, path) {
-					continue
-				}
+			if !strings.HasSuffix(name, ".conf") || read[name] {
+				continue
+			}
+			if target, _ := os.Readlink(s.at(path)); target == devNull {
+				off[name] = cmp.Or(off[name], path)
+				continue
+			}
+			info, err := os.Stat(s.at(path))
+			switch {
+			case err == nil && isRead(info) && off[name] != "":
+				return unread(off[name])
+			case err == nil && isRead(info):
+				read[name] = true
+			case off[name] == "" && !s.ours(unit, path):
 				return unread(path)
 			}
 		}

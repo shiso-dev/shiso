@@ -86,6 +86,43 @@ func TestWhoCanWriteTheUnit(t *testing.T) {
 			w.write(dir+"/own.conf", "[Service]\nNice=1\n")
 			w.units[odoo]["DropInPaths"] = dir + "/own.conf"
 		}, ""},
+		"one that ours would hide": {func(w *world) {
+			w.write("/etc/systemd/system/service.d/shiso.conf", "[Service]\nUser=odoo\n")
+			w.units[odoo]["DropInPaths"] = "/etc/systemd/system/service.d/shiso.conf"
+		}, "/etc/systemd/system/service.d/shiso.conf"},
+		"one that would hide a read one of its name": {func(w *world) {
+			w.write("/usr/lib/systemd/system/"+odoo+".d/own.conf", "[Service]\nNice=2\n")
+			w.units[odoo]["DropInPaths"] = "/usr/lib/systemd/system/" + odoo + ".d/own.conf"
+			w.write(dir+"/own.conf", "[Service]\nUser=root\n")
+		}, "has not read"},
+		"one for a family that would hide one for all services": {func(w *world) {
+			w.write("/etc/systemd/system/service.d/own.conf", "[Service]\nNice=2\n")
+			w.units[odoo]["DropInPaths"] = "/etc/systemd/system/service.d/own.conf"
+			w.write("/usr/lib/systemd/system/odoo-.service.d/own.conf", "[Service]\nUser=root\n")
+		}, "has not read"},
+		"a read one that would be switched off": {func(w *world) {
+			w.write("/dev/null", "")
+			w.write("/usr/lib/systemd/system/"+odoo+".d/user.conf", "[Service]\nUser=odoo\n")
+			w.units[odoo]["DropInPaths"] = "/usr/lib/systemd/system/" + odoo + ".d/user.conf"
+			w.link("/dev/null", dir+"/user.conf")
+		}, "has not read"},
+		"a new unit file that would hide the read one": {func(w *world) {
+			w.write("/usr/lib/systemd/system/"+odoo, w.read(unitFile))
+			w.units[odoo]["FragmentPath"] = "/usr/lib/systemd/system/" + odoo
+			w.write(unitFile, "[Service]\nUser=root\n")
+		}, "has not read"},
+		"one that the read unit file hides": {func(w *world) {
+			w.write("/usr/lib/systemd/system/"+odoo, "[Service]\nUser=root\n")
+			w.units[odoo]["FragmentPath"] = unitFile
+		}, ""},
+		"a folder with two names": {func(w *world) {
+			w.write("/usr/lib/systemd/system/"+odoo, w.read(unitFile))
+			w.write("/usr/lib/systemd/system/"+odoo+".d/own.conf", "[Service]\nNice=1\n")
+			os.Remove(w.s.at(unitFile))
+			w.link("usr/lib", "/lib")
+			w.unitPath = "/etc/systemd/system /lib/systemd/system /usr/lib/systemd/system"
+			w.units[odoo]["FragmentPath"], w.units[odoo]["DropInPaths"] = "/usr/lib/systemd/system/"+odoo, "/usr/lib/systemd/system/"+odoo+".d/own.conf"
+		}, ""},
 		"one that is switched off": {func(w *world) { w.link("/dev/null", dir+"/off.conf"); w.write("/dev/null", "") }, ""},
 		"our own, which a setup wrote before it was cut off": {func(w *world) {
 			w.write(dropIn17, dropIn(odoo, ourPath, true))

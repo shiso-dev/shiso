@@ -142,6 +142,9 @@ func TestDeployRefusesAPythonPath(t *testing.T) {
 		if strings.Contains(name, "with") && strings.Contains(name, "command") || strings.Contains(name, "full rights") {
 			want = "full rights"
 		}
+		if strings.Contains(name, "takes away") {
+			want = "which would hide it"
+		}
 		w.refuses(name, want, argsOf())
 	}
 	w := newWorld(t) // of somebody else

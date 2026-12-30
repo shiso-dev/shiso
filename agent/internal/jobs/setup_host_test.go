@@ -211,3 +211,21 @@ func TestServer6Setup(t *testing.T) {
 	}
 	sh(t, "systemctl is-active shiso-agent-helper odoo-17")
 }
+
+// allRead relies on this order of systemd's: of drop-ins with one name, the first counts.
+func TestServer6TheOrderOfDropIns(t *testing.T) {
+	order := []string{"/etc/systemd/system/a-b-c.service.d", "/etc/systemd/system/a-b-.service.d", "/etc/systemd/system/a-.service.d", "/usr/lib/systemd/system/a-b-c.service.d",
+		"/usr/lib/systemd/system/a-.service.d", "/etc/systemd/system/service.d", "/usr/lib/systemd/system/service.d"}
+	sh(t, "printf '[Service]\\nExecStart=/bin/true\\n' >/etc/systemd/system/a-b-c.service")
+	defer sh(t, "rm -f /etc/systemd/system/a-b-c.service; systemctl daemon-reload")
+	for _, d := range order {
+		sh(t, "mkdir -p "+d+"; printf '[Service]\\nNice=1\\n' >"+d+"/zz-order.conf")
+		defer sh(t, "rm -f "+d+"/zz-order.conf; rmdir --ignore-fail-on-non-empty "+d)
+	}
+	for _, d := range order {
+		if got := sh(t, "systemctl daemon-reload; systemctl show -p DropInPaths --value a-b-c.service"); !strings.Contains(got, d+"/zz-order.conf") || strings.Count(got, "zz-order.conf") != 1 {
+			t.Errorf("not %s but %s", d, got)
+		}
+		sh(t, "rm "+d+"/zz-order.conf")
+	}
+}
