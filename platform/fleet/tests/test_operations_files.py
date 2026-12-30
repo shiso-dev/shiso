@@ -49,7 +49,8 @@ WORDS = list(dict.fromkeys(STATUS_WORDS.values()))
 
 PLAN_HELP = "\n".join(
     (
-        "What the operation does on the server, one line per change; + is added, − is removed.",
+        "What the operation does on the server, one line per change; "
+        "+\u00a0is added, −\u00a0is removed.",
         "Release in use: the version of the code that runs.",
         "Add-ons path: the folders Odoo loads modules from, in this order.",
         "Also affects: other environments that use the same files or service.",

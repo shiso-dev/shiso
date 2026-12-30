@@ -128,6 +128,8 @@
   --shadow-dialog:
     0 20px 48px rgba(16, 16, 20, 0.16), 0 4px 12px rgba(16, 16, 20, 0.06); /* 3: dialogs */
   --shadow-button-hover: var(--shadow-popover); /* the sign-in pages name it */
+  /* the edge of a box with more to scroll */
+  --scroll-shade: color-mix(in srgb, var(--text) 14%, transparent);
   --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --tap: 2.75rem; /* 44px touch target (feature 13); phone pages reach it through --control-height and --row-height */
   --focus-width: 2px;
@@ -152,6 +154,7 @@
   --column-last-min: 18.75rem;
   --column-status-min: 12rem;
   --tooltip-width: 16rem;
+  --tooltip-list-width: 30rem;
   --line-width: 1px;
   --space-half: 0.125rem;
   --search-width: 32rem;

@@ -32,6 +32,8 @@
       <xpath expr="//search" position="inside">
         <filter name="open_incidents" string="With open incidents"
                 domain="[('open_incidents', '!=', False)]"/>
+        <filter name="environment_problems" string="With a problem"
+                domain="[('environment_problems', '!=', False)]"/>
       </xpath>
     </field>
   </record>

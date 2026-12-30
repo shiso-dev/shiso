@@ -70,6 +70,7 @@ ADDED_PARTS = (
     "open_incidents",
     "environment_health",
     "not_checked",
+    "environment_problems",
     "odoo_version",
     "client_email",
     "client.environments",

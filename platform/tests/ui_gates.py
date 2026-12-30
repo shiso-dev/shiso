@@ -162,6 +162,58 @@ UI_GATES_JS = r"""() => {
 }"""
 
 
+# A help window holds its whole text: scrolled to its start and end, the first and the last line are
+# inside its box, and the box is on the screen.
+HELP_BOX_JS = r"""tip => {
+  const range = document.createRange();
+  range.selectNodeContents(tip);
+  const lines = () => [...range.getClientRects()].filter(r => r.width && r.height);
+  const box = tip.getBoundingClientRect(), faults = [];
+  const clip = ['auto', 'scroll'].includes(getComputedStyle(tip).overflowY);
+  tip.scrollTop = 0;
+  if (Math.min(...lines().map(r => r.top)) < box.top - 1) faults.push('text above its window');
+  tip.scrollTop = tip.scrollHeight;
+  const end = Math.max(...lines().map(r => r.bottom));
+  if (end > box.bottom + 1)
+    faults.push(`text ${Math.round(end - box.bottom)}px below its window`);
+  if (!clip && tip.scrollHeight > tip.clientHeight + 1) faults.push('text outside its window');
+  if (lines().some(r => r.left < box.left - 1 || r.right > box.right + 1))
+    faults.push('text beside its window');
+  if (box.top < 0 || box.left < 0 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1)
+    faults.push('window outside the screen');
+  tip.scrollTop = 0;
+  return faults;
+}"""
+
+
+NEXT_FRAME_JS = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
+
+def help_failures(page: Page) -> list[str]:
+    """Each help icon of the page (of its dialog, while one is open), opened and measured. A help
+    the test itself has open is measured and left as it is."""
+    tip = page.get_by_role("tooltip")
+    if tip.count():
+        return [f"help: {line}" for line in tip.first.evaluate(HELP_BOX_JS)]
+    dialog = page.locator("[role=dialog]:visible")
+    scope = dialog.last if dialog.count() else page.locator("body")
+    at = page.evaluate("() => [scrollX, scrollY]")
+    failures: list[str] = []
+    for icon in scope.locator("button[aria-label^='Help:']:visible").all():
+        label = icon.get_attribute("aria-label")
+        # a scroll closes the window: bring the icon into view and let its scroll event pass first
+        icon.scroll_into_view_if_needed()
+        page.evaluate(NEXT_FRAME_JS)
+        icon.click()
+        tip.wait_for()
+        failures += [f"help: {label}: {line}" for line in tip.evaluate(HELP_BOX_JS)]
+        page.keyboard.press("Escape")
+        tip.wait_for(state="detached")
+    page.mouse.move(0, 0)
+    page.evaluate("([x, y]) => { document.activeElement.blur(); scrollTo(x, y); }", at)
+    return failures
+
+
 def ui_gate_failures(page: Page, route: str) -> list[str]:
     """Violations on the current page. Placeholders named in UNBUILT are expected, not failures."""
     # a focus line fading in is mid-colour; the gates judge the settled page
@@ -169,7 +221,7 @@ def ui_gate_failures(page: Page, route: str) -> list[str]:
         "() => Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition)"
         ".map(a => a.finished.catch(() => 0)))"
     )
-    failures = list(page.evaluate(UI_GATES_JS))
+    failures = list(page.evaluate(UI_GATES_JS)) + help_failures(page)
     if route.split("?")[0] in UNBUILT:
         if not any(line.startswith("placeholder:") for line in failures):
             return [f"placeholder: {route} is built now; delete it from UNBUILT"]
