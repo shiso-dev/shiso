@@ -57,7 +57,7 @@ func pasteable(line string) bool {
 }
 
 // linesFor are all lines that help against these, for the server. Every line that is printed to be pasted goes through it.
-// Each is a command, or a comment or a \connect that psql takes before one.
+// Each is a command of SQL or of psql, or a comment.
 func linesFor(shared []reached) string {
 	var all []string
 	for _, r := range shared {
