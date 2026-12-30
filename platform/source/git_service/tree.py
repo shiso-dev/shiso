@@ -19,6 +19,10 @@ class Outside(Exception):
     """A way that leaves the repository, or goes in a circle."""
 
 
+class Deeper(Outside):
+    """A way through more folders than the caller follows."""
+
+
 @dataclass(frozen=True, slots=True)
 class Entry:
     mode: str
@@ -60,7 +64,7 @@ class Tree:
         """Where a path leads, step by step as Linux follows it: a submodule and the way in it, or
         "" and the way in this repository, where something need not be. In a submodule nobody here
         knows what is a link, so a way that goes up again counts as one that leaves. `deepest`: a
-        way through more folders than this counts as one that leaves too."""
+        way through more folders than this ends in `Deeper`."""
         todo, at, links = path.split("/")[::-1], list[str](), 0
         while todo:
             part = todo.pop()
@@ -72,7 +76,7 @@ class Tree:
                 continue
             at.append(part)
             if deepest and len(at) > deepest:
-                raise Outside
+                raise Deeper
             here = "/".join(at)
             entry = self.entries.get(here)
             if entry and entry.mode == SUBMODULE:

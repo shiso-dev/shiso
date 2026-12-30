@@ -39,12 +39,8 @@ BRANCH_CHOICE = {
 }
 
 
-# Why the row "To deploy" has no number of modules.
-NOT_READ = "Not read yet"
-CANNOT_SAY = {
-    "problems": "Cannot say: the commit has problems",
-    "waiting": "Cannot say: waiting for a submodule",
-}
+# In place of the number of modules in the row "To deploy"; the row "Commit status" says why.
+NOT_KNOWN = "Not known until the commit is ready"
 
 
 class RepositoryThread(MailThread):
@@ -159,7 +155,7 @@ class EnvironmentCode(Extends):
     @computed(schema=LINKS, detail_only=True)
     def code_to_deploy(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """What a deploy would bring. SHISO knows no running commit yet, so that is every module of
-        the newest one, or why it cannot say."""
+        the newest one, once that is ready."""
         found: dict[Any, Any] = {}
         for env in records:
             chosen = cls._chosen(env) if cls._repository(env, request) else None
@@ -171,13 +167,12 @@ class EnvironmentCode(Extends):
         from source.reading import shown_state
 
         if commit is None:
-            return {"name": NOT_READ, "href": f"/repositories/{chosen.repository_id}"}
-        state = shown_state(commit)
-        if state == "ready":
+            return {"name": NOT_KNOWN, "href": f"/repositories/{chosen.repository_id}"}
+        if shown_state(commit) == "ready":
             count = commit.modules.filter(hidden=False).count()
             words = f"All {count} modules" if count > 1 else "1 module" if count else "No modules"
         else:
-            words = CANNOT_SAY.get(state, NOT_READ)
+            words = NOT_KNOWN
         return {"name": words, "href": f"/commits/{commit.pk}"}
 
     @computed(schema=LINKS, detail_only=True)

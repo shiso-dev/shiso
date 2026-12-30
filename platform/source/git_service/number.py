@@ -34,6 +34,7 @@ TYPES = {"100644": "file", "100755": "program", "120000": "link"}
 MOST_FILES = 100_000
 MOST_PARTS = 64  # folders of a path
 LARGEST_TARGETS = 4 * 1024**2  # bytes of all links' targets that a comparison follows
+LARGEST_LISTS = 32 * 1024**2  # bytes of the lists of one commit, submodules included
 LARGEST_CODE = 5 * 1024**3  # what a server takes for one version
 
 File = tuple[bytes, str, str]  # path, type and the SHA-256 of its content
@@ -96,14 +97,15 @@ def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[Fil
 
 
 def _digests(
-    git: Git, where: str, files: list[tuple[bytes, str, str]]
+    git: Git, where: str, files: list[tuple[bytes, str, str]], *, targets: bool
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """The SHA-256 of each object, read in parts: a file can be larger than the memory. Each object
-    once, however many files have it. Also where each link's object points to."""
+    once, however many files have it. `targets`: also where each link's object points to."""
     numbers = list(dict.fromkeys(number for _, _, number in files))
     links = {number for _, kind, number in files if kind == "link"}
     found: dict[str, str] = {}
-    targets: dict[str, bytes] = {}
+    pointing: dict[str, bytes] = {}
+    kept = 0
     said = "".join(f"{number}\n" for number in numbers).encode()
     with git.stream(where, "cat-file", "--batch", said=said) as output:
         for number in numbers:
@@ -121,12 +123,15 @@ def _digests(
                     raise Refused("odd_entry")
                 total.update(part)
                 size -= len(part)
-                if number in links:
-                    targets[number] = targets.get(number, b"") + part
+                if targets and number in links:
+                    kept += len(part)
+                    if kept > LARGEST_TARGETS:
+                        raise Refused("contents")
+                    pointing[number] = pointing.get(number, b"") + part
             if output.read(1) != b"\n":
                 raise Refused("failed")
             found[number] = total.hexdigest()
-    return found, targets
+    return found, pointing
 
 
 def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
@@ -152,7 +157,7 @@ def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
         said = git.run(where, *listed, failures=git.NOT_THERE, most=LARGEST_LIST)
         files, submodules, size = records(said)
         del said
-        digests, targets = _digests(git, where, files)
+        digests, targets = _digests(git, where, files, targets=call.targets)
     found: dict[str, Any] = {
         "files": [[path.decode("latin-1"), kind, digests[one]] for path, kind, one in files],
         "submodules": [[path.decode("latin-1"), commit] for path, commit in submodules],
@@ -177,7 +182,7 @@ class _Commit:
     def __init__(self, starter: Lists, call: Call, targets: bool = False) -> None:
         self.starter, self.call, self.targets = starter, call, targets
         self.deadline = time.monotonic() + call.seconds
-        self.listed = self.size = 0
+        self.listed = self.size = self.said = 0
 
     def of(self, repository: int, mark: str, commit: str, on_branch: bool) -> Any:
         left = int(self.deadline - time.monotonic())
@@ -189,13 +194,18 @@ class _Commit:
         }  # fmt: skip
         inner = replace(self.call, repository=repository, seconds=left)
         answer = self.starter.call("/list", inner, json.dumps(body).encode())
+        self.said += len(answer)
+        if self.said > LARGEST_LISTS:
+            raise Refused("contents")
         found = json.loads(answer)
         del answer
         self.listed += len(found["files"])
         self.size += found["size"]
         if self.listed > MOST_FILES or self.size > LARGEST_CODE:
             raise Refused("contents")
-        files = [(path.encode("latin-1"), kind, digest) for path, kind, digest in found["files"]]
+        files = found.pop("files")
+        for at, (path, kind, digest) in enumerate(files):  # in place: each row once in memory
+            files[at] = (path.encode("latin-1"), kind, digest)
         links = {
             path.encode("latin-1"): target.encode("latin-1")
             for path, target in found.get("links", {}).items()

@@ -12,7 +12,7 @@ from django.conf import settings
 from source import git_client, reading
 from source.commit_problems import repositories
 from source.git_client import GitServiceError
-from source.git_service.rules import LARGEST_MESSAGE, MOST_SUBMODULES, Side
+from source.git_service.rules import LARGEST_MESSAGE, MOST_SUBMODULES, Side, is_folder
 from source.models import Commit
 
 NUMBER_SECONDS = 300  # as for reading a commit (`source.reading.COMMIT_SECONDS`)
@@ -179,10 +179,10 @@ def _changed_files(
         Side(commit.number, parts, [modules[name][0] for name in both])
         for commit, parts, modules in ((old, old_parts, before), (new, new_parts, after))
     ]
-    if (
-        sum(len(folder.encode()) + 4 for side in sides for folder in side.folders)
-        > LARGEST_QUESTION
-    ):
+    folders = [folder for side in sides for folder in side.folders]
+    size = sum(len(folder.encode()) + 4 for folder in folders)
+    # A module's folder can be longer than what the service takes, through links and submodules.
+    if size > LARGEST_QUESTION or not all(map(is_folder, folders)):
         return None
     repository = new.repository
     return git_client.compare(

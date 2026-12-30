@@ -5,7 +5,6 @@ is placed there, and links are followed, out of the module's folder and into sub
 behind a link is not missed. Everything is bounded; what cannot be judged is refused, never cut."""
 
 import os
-import sys
 import threading
 import time
 from bisect import bisect_left
@@ -15,8 +14,14 @@ from contextlib import contextmanager
 from typing import Any
 
 from source.git_service.number import MOST_FILES, MOST_PARTS, Lists, _Commit
-from source.git_service.rules import MOST_CHANGED, MOST_CHANGED_BYTES, Call, Refused
-from source.git_service.tree import LINK, MOST_LINKS, Entry, Outside, Tree
+from source.git_service.rules import (
+    LONGEST_NAME,
+    MOST_CHANGED,
+    MOST_CHANGED_BYTES,
+    Call,
+    Refused,
+)
+from source.git_service.tree import LINK, MOST_LINKS, Deeper, Entry, Outside, Tree
 
 # What the modules of one commit reach, counted through every link, and the bytes of those names.
 MOST_REACHED = 2 * MOST_FILES
@@ -53,13 +58,22 @@ class Turns:
 class _Files:
     """The files of one commit and its submodules, as one folder."""
 
-    def __init__(self, files: list[Any], links: dict[bytes, bytes], deadline: float) -> None:
+    def __init__(
+        self,
+        files: list[Any],
+        links: dict[bytes, bytes],
+        deadline: float,
+        same: dict[str, str],
+    ) -> None:
+        """`same`: of the call, so that what both commits hold is in memory once."""
         self.tree, self.deadline = Tree(b""), deadline
-        for path, kind, digest in files:
-            # interned: most files are the same in both commits
-            said = sys.intern(f"{kind} {digest}")
+        files.reverse()
+        while files:  # given up as they are taken: the other commit needs the room
+            path, kind, digest = files.pop()
+            said, name = f"{kind} {digest}", os.fsdecode(path)
+            said, name = same.setdefault(said, said), same.setdefault(name, name)
             mode = LINK if kind == "link" else "100644"
-            self.tree.entries[sys.intern(os.fsdecode(path))] = Entry(mode, said, 0)
+            self.tree.entries[name] = Entry(mode, said, 0)
         for path, target in links.items():
             self.tree.links[os.fsdecode(path)] = os.fsdecode(target)
         self.names = sorted(self.tree.entries)
@@ -68,15 +82,20 @@ class _Files:
     def _count(self, name: str) -> None:
         self.reached += 1
         self.named += len(name)
+        if len(name) > LONGEST_NAME:
+            raise Refused("contents")
         if self.reached > MOST_REACHED or self.named > MOST_NAMED_BYTES:
             raise Refused("contents")
         if time.monotonic() > self.deadline:
             raise Refused("time")
 
     def _way(self, path: str) -> str | None:
-        """Where a path leads, or None when it leads out or in a circle."""
+        """Where a path leads, or None when it leads out or in a circle. A way too deep to follow
+        could hold a change, so it is refused."""
         try:
             return self.tree.resolve(path, deepest=MOST_PARTS)[1]
+        except Deeper:
+            raise Refused("contents") from None
         except Outside:
             return None
 
@@ -115,9 +134,10 @@ def compare(starter: Lists, call: Call) -> dict[str, Any]:
     assert old is not None
     whole = _Commit(starter, call, targets=True)
     deadline = whole.deadline
-    before = _Files(*whole.gather(old.commit, old.parts, on_branch=False), deadline)
-    whole.listed = whole.size = 0  # the limits count for each commit
-    after = _Files(*whole.gather(call.commit, call.parts, on_branch=True), deadline)
+    same: dict[str, str] = {}
+    before = _Files(*whole.gather(old.commit, old.parts, on_branch=False), deadline, same)
+    whole.listed = whole.size = whole.said = 0  # the limits count for each commit
+    after = _Files(*whole.gather(call.commit, call.parts, on_branch=True), deadline, same)
     was = {folder.rpartition("/")[2]: folder for folder in old.folders}
     changed: dict[str, list[str]] = {}
     count = size = 0

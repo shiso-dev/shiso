@@ -84,13 +84,26 @@ def test_a_clock_stops_the_work_inside_a_module(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_the_largest_comparison_takes_less_than_100_mb() -> None:
-    files = [f"m{n % 100}/{n:06}" + "x" * 40 for n in range(number.MOST_FILES)]
-    lists = Lists(files)
+    """No file of the two commits is the same, neither in name nor in content."""
+    sides = []
+    for side in ("a", "b"):
+        rows = [
+            [f"m{n % 100}/{side}{n:06}" + "x" * 40, "file", f"{side}{n:063}"]
+            for n in range(number.MOST_FILES)
+        ]
+        said = {"files": rows, "submodules": [], "size": 1, "links": {}}
+        sides.append(json.dumps(said).encode())
+        del rows, said
+
+    class Both(Lists):
+        def call(self, path: str, call: Call, body: bytes) -> bytes:
+            return sides.pop(0)
+
     tracemalloc.start()
     try:
-        assert changes.compare(lists, call([f"m{n}" for n in range(100)])) == {"changed": {}}
-        _, peak = tracemalloc.get_traced_memory()
+        assert len(changes.compare(Both([]), call(["m1"]))["changed"]["m1"]) == 2000
     finally:
+        _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
     assert peak < 100 * MB
 

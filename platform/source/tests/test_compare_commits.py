@@ -193,3 +193,15 @@ def test_too_many_folders_to_ask_about_are_everything_new(
     monkeypatch.setattr(compare, "LARGEST_QUESTION", 1)
     assert compare.compare(old, new).everything_new
     assert service["asked"] == []
+
+
+def test_a_folder_too_long_to_ask_about_is_everything_new(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    service: Any,
+) -> None:
+    deep = "d" * 400 + "/" + "e" * 400 + "/shop"
+    old = read(world.a1, holds, contents(modules=[module(deep)]))
+    new = second(world, holds, old, contents(modules=[module(deep)]))
+    assert compare.compare(old, new).everything_new
+    assert service["asked"] == []

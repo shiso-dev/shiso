@@ -7,11 +7,12 @@ import pytest
 
 from base.tests.authority_helpers import world  # noqa: F401
 from source.models import Commit, CommitModule
-from source.tests.repository_helpers import api_of, names  # noqa: F401
+from source.tests.repository_helpers import api_of, names, of  # noqa: F401
 from source.tests.test_environment_branch import _roles, branch_of, choose, environment  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 ENVIRONMENTS = "/api/v1/models/tenancy.environment/"
+NOT_KNOWN = "Not known until the commit is ready"
 
 
 @pytest.fixture
@@ -60,26 +61,16 @@ def test_every_module_of_the_newest_commit(
     assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
 
 
-@pytest.mark.parametrize(
-    "state,words",
-    [
-        ("unread", "Not read yet"),
-        ("reading", "Not read yet"),
-        ("problems", "Cannot say: the commit has problems"),
-        ("waiting", "Cannot say: waiting for a submodule"),
-    ],
-)
-def test_what_shiso_cannot_say(boss: Any, world: Any, state: str, words: str) -> None:  # noqa: F811
+@pytest.mark.parametrize("state", ["unread", "reading", "problems", "waiting"])
+def test_what_shiso_cannot_say(boss: Any, world: Any, state: str) -> None:  # noqa: F811
     env, commit = prepared(boss, world, state)
-    assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
+    assert row(boss, env) == [{"name": NOT_KNOWN, "href": f"/commits/{commit.pk}"}]
 
 
 def test_a_branch_whose_newest_commit_is_not_here(boss: Any, world: Any) -> None:  # noqa: F811
     env, commit = prepared(boss, world, "ready")
     commit.delete()
-    assert row(boss, env) == [
-        {"name": "Not read yet", "href": f"/repositories/{commit.repository_id}"}
-    ]
+    assert row(boss, env) == [{"name": NOT_KNOWN, "href": f"/repositories/{commit.repository_id}"}]
 
 
 def test_no_branch_no_row_and_nobody_else_sees_it(boss: Any, world: Any) -> None:  # noqa: F811
@@ -87,3 +78,10 @@ def test_no_branch_no_row_and_nobody_else_sees_it(boss: Any, world: Any) -> None
     env, _ = prepared(boss, world, "ready", 1)
     other = api_of("other", "developer", client=world.b)
     assert other.get(f"{ENVIRONMENTS}{env.pk}").status_code == 404
+
+
+def test_whoever_does_not_see_the_repository_has_no_row(boss: Any, world: Any) -> None:  # noqa: F811
+    env, commit = prepared(boss, world, "ready", 2)
+    person = api_of("one", "developer", environment=env)
+    sees = person.get(of(commit.repository_id)).status_code == 200
+    assert (row(person, env) is not None) is sees
