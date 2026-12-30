@@ -701,6 +701,17 @@ def make_incidents(people: list[Any], days: int, sent_days: int, told_days: int)
         " unnest(%s::bigint[]) p WHERE k.at >= %s",
         channel.pk, admins, now - timedelta(days=sent_days),
     )  # fmt: skip
+    # The email queue keeps what it sent for 30 days (`base.mail_queue_retention_days`).
+    sql(
+        "INSERT INTO mail_server_outgoingmail (address, source, priority, state, attempts,"
+        " last_error, message_id, created_at, stopped_at)"
+        " SELECT u.email, '', 1, 'sent', 1, '',"
+        " '<' || i.id || '.' || k.kind || '.' || u.id || '@load.example>', k.at, k.at"
+        " FROM monitoring_incident i,"
+        " LATERAL (VALUES ('opened', i.opened_at), ('recovered', i.recovered_at)) k(kind, at),"
+        " accounts_user u WHERE u.id = ANY(%s::bigint[]) AND k.at >= %s",
+        admins, now - timedelta(days=30),
+    )  # fmt: skip
     sql(
         "INSERT INTO mail_message (model, record_id, author_id, kind, body, created_at)"
         " SELECT 'monitoring.incident', i.id, %s, 'tracking', k.body, k.at"

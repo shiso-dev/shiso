@@ -136,6 +136,9 @@ export interface InputSchema {
   columns?: { name: string; label: string; input: InputSchema }[];
   /** The model's own starting value for a new record (Odoo's `default_get`). */
   default?: string | number | boolean;
+  /** The fields this one is judged with: an edit that sends it sends them too, as the form shows
+   * them. */
+  judged_with?: string[];
   /** A lines input whose rows have no saved order: no Move up and Move down. */
   reorderable?: boolean;
 }

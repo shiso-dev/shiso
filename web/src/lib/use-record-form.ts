@@ -1,5 +1,5 @@
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { WriteError, writeJSON } from "../api/client";
+import { ApiError, WriteError, writeJSON } from "../api/client";
 import { formErrors, lineErrors } from "./form-errors";
 import { isNetworkError, plainError } from "../api/connection";
 import { createIntent } from "./intent";
@@ -31,12 +31,10 @@ export function formInputs(form: ViewNode) {
 
 /** What is sent: a password input left empty is left out, because the server never shows a secret
  * back and holds the stored one (an empty value would be refused, or would clear it). A date with a
- * time was typed in the person's own time zone and is sent as an exact moment; a time nobody
- * touched is sent as it was stored, to the last digit. */
+ * time was typed in the person's own time zone and is sent as an exact moment. */
 export function savedValues(
   nodes: ViewNode[],
   values: Record<string, unknown>,
-  stored?: RecordData,
 ) {
   const blank = nodes
     .filter((node) => node.input?.type === "password")
@@ -50,13 +48,17 @@ export function savedValues(
       .filter(([field]) => !blank.includes(field))
       .map(([field, value]) => [
         field,
-        !moments.includes(field)
-          ? value
-          : stored?.[field] && value === toLocalInput(stored[field])
-            ? stored[field]
-            : fromLocalInput(value),
+        moments.includes(field) ? fromLocalInput(value) : value,
       ]),
   );
+}
+
+/** A value as it is compared: a picked reference is text where the record holds a number, and an
+ * empty cell of a line is the same as no cell. */
+function compared(value: unknown): string {
+  return typeof value === "object" && value !== null
+    ? JSON.stringify(value, (_, part) => (part === "" ? undefined : part))
+    : String(value ?? "");
 }
 
 /** The state of one editable record form: values, validation, saving. The declared form draws
@@ -96,6 +98,8 @@ export function useRecordForm({
     ),
   );
   const [values, setValues] = useState<Record<string, unknown>>(initial);
+  /** What the server holds of this form: as it opened, then as it was last saved. */
+  const held = useRef<Record<string, unknown>>(initial);
   const [errors, setErrors] = useState<ReturnType<typeof formErrors>>({
     fields: {},
     alert: [],
@@ -110,14 +114,45 @@ export function useRecordForm({
   /** The last save was refused in the error dialog (not on the fields): nothing to review here. */
   const reported = useRef(false);
   const done = useRef(false);
+  /** Fields of a save that got no answer: the server may hold them, so they are sent until a save
+   * is answered, also when the person has taken the change back. */
+  const unanswered = useRef(new Set<string>());
   /** The save that is on its way: whoever asks for another gets this one. */
   const running = useRef<Promise<RecordData | null>>(null);
   const prefix = useId();
   // words a record field has not taken are a change too: they are not left behind silently
   const words = useSyncExternalStore(watchWords, () => holdsWords(prefix));
+  /** Of what would be sent, the fields the person changed: compared as sent, so a moment by the
+   * moment it is. Never compared with the record as read since: that holds what others saved, and
+   * would be written back over it. */
+  function changes(now: Record<string, unknown>) {
+    const was = savedValues(nodes, held.current);
+    return Object.fromEntries(
+      Object.entries(savedValues(nodes, now)).filter(
+        ([field, value]) =>
+          unanswered.current.has(field) ||
+          compared(value) !== compared(was[field]),
+      ),
+    );
+  }
+  /** What an edit sends: the changes, and what a changed field is judged with, as the form shows
+   * it, so the server never takes it from a record the person has not seen. */
+  function edit(now: Record<string, unknown>) {
+    const changed = changes(now);
+    const along = new Set(
+      nodes
+        .filter((node) => node.field! in changed)
+        .flatMap((node) => node.input?.judged_with ?? []),
+    );
+    const body = Object.fromEntries(
+      Object.entries(savedValues(nodes, now)).filter(
+        ([field]) => field in changed || along.has(field),
+      ),
+    );
+    return { changed, body };
+  }
   const dirty =
-    !done.current &&
-    (words || JSON.stringify(values) !== JSON.stringify(initial));
+    !done.current && (words || Object.keys(changes(values)).length > 0);
   // Navigation guards read the latest answers without being rebuilt on every keystroke.
   const latest = useRef({ dirty, values });
   latest.current = { dirty, values };
@@ -145,8 +180,13 @@ export function useRecordForm({
     setPending(true);
     setErrors({ fields: {}, alert: [] });
     setRawErrors({});
+    const now = latest.current.values;
+    let changed: Record<string, unknown> = {};
     try {
-      const sent = savedValues(nodes, latest.current.values, record);
+      // a new record sends everything, an edit only what was changed and what goes along
+      let sent: Record<string, unknown>;
+      if (record) ({ changed, body: sent } = edit(now));
+      else sent = savedValues(nodes, now);
       const result = await writeJSON<RecordData>(
         record ? recordPath(config.endpoint, record.id) : config.endpoint,
         record ? "PATCH" : "POST",
@@ -155,6 +195,8 @@ export function useRecordForm({
         intent.current.keyFor(sent),
       );
       intent.current.clear();
+      held.current = now;
+      unanswered.current.clear();
       done.current = true;
       latest.current.dirty = false;
       // The answer to a save lacks what only a read computes (tabs, the warning line): those
@@ -168,11 +210,16 @@ export function useRecordForm({
       });
       return result;
     } catch (error) {
-      if (isNetworkError(error)) {
+      const offline = isNetworkError(error);
+      // a proxy can give up on a save the server has carried out, so 500 and up is no answer
+      // either: the fields are sent again, and the same request keeps its key
+      if (offline || (error instanceof ApiError && error.status >= 500)) {
+        for (const field of Object.keys(changed)) unanswered.current.add(field);
+      } else intent.current.clear(); // refused: what is sent next is a new request
+      if (offline) {
         waiting.current = true;
         return null;
       }
-      intent.current.clear(); // refused: what is sent next is a new request
       if (reportError(error, { fields: true }) !== "fields") {
         reported.current = true;
         return null;

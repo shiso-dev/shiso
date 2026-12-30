@@ -154,6 +154,11 @@ class MaintenanceWindowSerializer(ActionSerializer[MaintenanceWindow]):
             "id", "environment", "environment_name", "project", "project_name", "starts_at",
             "ends_at", "reason", "created_by", "actions",
         ]  # fmt: skip
+        # not the other way: a time sent along would lose its seconds
+        judged_with = {
+            "starts_at": ["environment", "project"],
+            "ends_at": ["environment", "project"],
+        }
 
 
 class AlertMuteSerializer(serializers.ModelSerializer[AlertMute]):

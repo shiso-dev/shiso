@@ -95,6 +95,8 @@ class SettingSerializer(SettingListSerializer):
         return value
 
     def update(self, instance: Setting, validated_data: dict[str, Any]) -> Setting:
+        if "value" not in validated_data:  # nothing was changed
+            return instance
         return services.change(self.context["request"].user, instance, validated_data["value"])
 
 

@@ -8,10 +8,10 @@ class MonitoringConfig(AppConfig):
     def ready(self) -> None:
         from base.accounts import permission_files
         from base.configuration import services as configuration
+        from base.mail_server import queue
         from monitoring import (  # noqa: F401  (register the model APIs)
             alert_api,
             channels,
-            delivery,
             heartbeat,
             incident_api,
             permission_keys,
@@ -19,8 +19,8 @@ class MonitoringConfig(AppConfig):
         )
 
         channels.load()
-        configuration.register_check(
-            "monitoring.delivery_retry_minutes", delivery.check_retry_minutes
-        )
+        from monitoring.channels import email
+
+        queue.register(email.SOURCE, email.compose, email.settled)
         configuration.register_check("monitoring.heartbeat_channel", heartbeat.check_channel)
         permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))
