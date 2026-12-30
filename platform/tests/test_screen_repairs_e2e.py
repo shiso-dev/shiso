@@ -11,7 +11,7 @@ from base.tests.outbox_helpers import committed
 from fleet.operations.models import Operation
 
 from .test_frame_and_trail_e2e import box, go, start
-from .test_screen_details_e2e import RIGHT_END
+from .test_screen_details_e2e import RIGHT_END, answering
 from .test_u4a_e2e import ui_world as ui_world
 from .test_web_e2e import page as page  # noqa: PLC0414
 
@@ -142,3 +142,41 @@ def test_a_held_secondary_button_is_darker(page, live_server, ui_world, scheme):
     page.mouse.up()
     reader.close()
     assert down <= over * 0.9, (over, down)
+
+
+STANDS_OUT = """([part, ground]) => {
+  // the browser itself turns any colour into the red, green and blue the screen shows
+  const pen = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const painted = (...colours) => {
+    for (const c of colours) { pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); }
+    return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255).map(
+      v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  };
+  const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  const [a, b] = [light(painted(ground, ...part)), light(painted(ground))];
+  return Math.max(a, b) / Math.min(a, b);
+}"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_quiet_count_and_the_end_of_a_chip_are_seen(page, live_server, ui_world, scheme):
+    start(page, live_server, ui_world)
+    page.emulate_media(color_scheme=scheme)
+    answering(page, 0)
+    go(page, live_server, "/environments?view=list&filter=not_checked")
+
+    def ground(locator: Any) -> str:
+        found: str = locator.evaluate("e => getComputedStyle(e).backgroundColor")
+        return found
+
+    pill = page.locator("header").get_by_role("link", name="Attention, 0").locator("span").last
+    header = ground(page.locator("header"))
+    assert page.evaluate(STANDS_OUT, [[ground(pill)], header]) >= 1.1, (ground(pill), header)
+    chip = page.locator("[class*=searchBox] [class*=filterChip]").first
+    field = ground(page.locator("[class*=searchBox]").first)
+    at_rest = page.evaluate(STANDS_OUT, [[ground(chip)], field])
+    cross = chip.get_by_role("button")
+    cross.hover()
+    page.wait_for_timeout(300)
+    pointed = page.evaluate(STANDS_OUT, [[ground(chip), ground(cross)], field])
+    assert pointed > at_rest, (ground(chip), ground(cross), field)
