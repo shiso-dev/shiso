@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"reflect"
 	"regexp"
 	"strings"
 )
@@ -81,6 +82,11 @@ func verbRefused(verb, u string) bool {
 	return strings.HasPrefix(u, "shiso-") && !copyUnitRe.MatchString(u) && !(verb == "start" && jobUnitRe.MatchString(u))
 }
 
+// memoryUnitRe has the kinds of jobs whose memory SHISO may lower. A deploy or a restore is none of them.
+var memoryUnitRe = regexp.MustCompile(`^` + jobPrefix + `(backup|transfer|restoretest)-[a-z0-9][a-z0-9-]{0,39}\.service$`)
+
+const minMemoryMB = 256
+
 // unitMemoryMB is the memory that the unit of each kind of job has, in jobs/unit.go and
 // jobs/restoretest.go. SHISO may ask for less and never for more.
 var unitMemoryMB = map[string]int{"backup": 2048, "transfer": 2048, "restoretest": 1024}
@@ -109,7 +115,7 @@ func contains(list []string, s string) bool {
 func (c serviceCtl) run(ctx context.Context, req Request) Response {
 	verb := serviceVerbs[req.Type]
 	if verb == "" {
-		return fail(CodeRefused, "unknown request type")
+		return fail(CodeRefused, UnknownType)
 	}
 	if strings.HasPrefix(req.Type, "docker.") {
 		return c.container(ctx, verb, req)
@@ -135,7 +141,43 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 		return *refusal
 	}
 	// --no-block: the agent waits for the state it wants, so this call cannot outlast the helper's own limit.
-	cmd := exec.CommandContext(ctx, c.systemctl, "--no-pager", "--no-ask-password", "--no-block", verb, "--", u)
+	return c.change(ctx, "--no-block", verb, "--", u)
+}
+
+// memory gives the next run of a job less memory than its unit says, never more. The value stays until
+// the server restarts, so it is asked for before every start. What it may do is decided here alone: the
+// unit has to be one of the kinds above, by its only name, and at rest.
+func (c serviceCtl) memory(ctx context.Context, req Request) Response {
+	if !reflect.DeepEqual(req, Request{Type: req.Type, Unit: req.Unit, Limit: req.Limit}) {
+		return fail(CodeRefused, "this request takes a unit and a limit and nothing else")
+	}
+	kind := memoryUnitRe.FindStringSubmatch(req.Unit)
+	if kind == nil || !contains(c.allowUnits, req.Unit) {
+		return fail(CodeRefused, UnitNotAllowed)
+	}
+	if req.Limit < minMemoryMB {
+		return fail(CodeRefused, fmt.Sprintf("the memory of a job is a number of MB, at least %d", minMemoryMB))
+	}
+	p, err := c.show(ctx, req.Unit, "Id,Names,LoadState,ActiveState")
+	switch {
+	case err != nil:
+		return fail(CodeUnavailable, "cannot read the unit's state")
+	case p["Id"] != req.Unit || p["Names"] != req.Unit || p["LoadState"] != "loaded":
+		return fail(CodeRefused, UnitNotAllowed+": there is no such unit, or it has another name")
+	case p["ActiveState"] != "inactive" && p["ActiveState"] != "failed":
+		return fail(CodeRefused, "the job is running")
+	}
+	most := unitMemoryMB[kind[1]]
+	set := min(req.Limit, most)
+	if resp := c.change(ctx, "--runtime", "set-property", "--", req.Unit, fmt.Sprintf("MemoryMax=%dM", set)); !resp.OK {
+		return resp
+	}
+	return Response{OK: true, MemoryMB: set, LimitMB: most}
+}
+
+// change runs one systemctl that changes something. Its output stays here.
+func (c serviceCtl) change(ctx context.Context, args ...string) Response {
+	cmd := exec.CommandContext(ctx, c.systemctl, append([]string{"--no-pager", "--no-ask-password"}, args...)...)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 	cmd.Stdout, cmd.Stderr = &capped{max: 4 << 10}, &capped{max: 4 << 10}
 	if err := cmd.Run(); err != nil {
@@ -197,29 +239,36 @@ func (c serviceCtl) container(ctx context.Context, verb string, req Request) Res
 // is an alias (Id differs, so allow_units must name the real unit) or when the Id or any name is on
 // the refusal list for this verb; "" when the unit may be acted on. The error is "could not ask systemd".
 func (c serviceCtl) resolve(ctx context.Context, verb, u string) (string, error) {
-	cmd := exec.CommandContext(ctx, c.systemctl, "--no-pager", "--no-ask-password", "show", "--property=Id,Names", "--", u)
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
-	out := &capped{max: 4 << 10}
-	cmd.Stdout = out
-	if err := cmd.Run(); err != nil {
+	p, err := c.show(ctx, u, "Id,Names")
+	if err != nil {
 		return "", err
 	}
-	var id string
-	var names []string
-	for _, line := range strings.Split(out.buf.String(), "\n") {
-		if v, ok := strings.CutPrefix(line, "Id="); ok {
-			id = v
-		} else if v, ok := strings.CutPrefix(line, "Names="); ok {
-			names = strings.Fields(v)
-		}
-	}
+	id := p["Id"]
 	if id != u {
 		return UnitNotAllowed + ": name the unit itself, not an alias", nil
 	}
-	for _, n := range append(names, id) {
+	for _, n := range append(strings.Fields(p["Names"]), id) {
 		if verbRefused(verb, n) {
 			return UnitNotAllowed, nil
 		}
 	}
 	return "", nil
+}
+
+// show is what systemd says about a unit, by the names of the properties.
+func (c serviceCtl) show(ctx context.Context, u, properties string) (map[string]string, error) {
+	cmd := exec.CommandContext(ctx, c.systemctl, "--no-pager", "--no-ask-password", "show", "--property="+properties, "--", u)
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
+	out := &capped{max: 4 << 10}
+	cmd.Stdout = out
+	if err := cmd.Run(); err != nil {
+		return nil, err
+	}
+	p := map[string]string{}
+	for _, line := range strings.Split(out.buf.String(), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			p[k] = v
+		}
+	}
+	return p, nil
 }

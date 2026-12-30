@@ -1,7 +1,7 @@
 // Package helper is the privileged read-only helper (decision 0022) and the small client the
 // unprivileged agent uses to talk to it. The helper runs as root, so every byte of a request is
-// hostile: the server accepts six fixed request types, validates each against an allow-list and
-// performs no mutation of any kind.
+// hostile: the server accepts a fixed set of request types and checks each against its own rules. What
+// changes something on the server is in service.go.
 //
 // Wire format: one connection carries one request and one response, each a single JSON object.
 package helper
@@ -37,6 +37,9 @@ const (
 	TypeDockerStart    = "docker.start"
 	TypeDockerStop     = "docker.stop"
 
+	// The memory of the next run of one of SHISO's jobs, in service.go.
+	TypeJobMemory = "job.memory"
+
 	// Log reading: read-only, bounded, in logs.go.
 	TypeDockerLogs  = "docker.logs"
 	TypeJournalRead = "journal.read"
@@ -60,12 +63,13 @@ type Request struct {
 	Type       string   `json:"type"`
 	Path       string   `json:"path,omitempty"`       // file.read: absolute file path; dir.list: absolute directory; docker.get: Engine API path
 	Method     string   `json:"method,omitempty"`     // docker.get: absent or "GET"
-	Unit       string   `json:"unit,omitempty"`       // systemd.show, odoo_service.*; file.read: path is a drop-in of this unit
+	Unit       string   `json:"unit,omitempty"`       // systemd.show, odoo_service.*, job.memory; file.read: path is a drop-in of this unit
 	Container  string   `json:"container,omitempty"`  // docker.restart|start|stop, docker.logs: a container name on that request's list
 	Properties []string `json:"properties,omitempty"` // systemd.show
 
 	// Log requests. Since and Until are Unix seconds; Limit is lines (docker.logs, journal.read) or
-	// bytes (file.tail); Offset -1 means the last Limit bytes of the file.
+	// bytes (file.tail); Offset -1 means the last Limit bytes of the file. For job.memory Limit is MB: a
+	// field of its own would make an older helper refuse the request as malformed, not as unknown.
 	Since  int64  `json:"since,omitempty"`
 	Until  int64  `json:"until,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
@@ -95,6 +99,10 @@ type Response struct {
 	Size       int64  `json:"size,omitempty"`
 	Start      int64  `json:"start,omitempty"`
 	Generation string `json:"generation,omitempty"`
+
+	// job.memory, in MB: what was set, and the most that this kind of job may have.
+	MemoryMB int `json:"memory_mb,omitempty"`
+	LimitMB  int `json:"limit_mb,omitempty"`
 }
 
 // UnknownType is the message for a type that this helper does not know: it may be older than the agent.

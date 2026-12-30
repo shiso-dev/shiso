@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
@@ -12,11 +13,11 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/recipes"
 )
 
-// The core.backup.* tasks (v1). Args of start: {"unit"} and, when an older backup shall go, {"remove"}; of cancel: {"unit", "invocation_id"}; of
+// The core.backup.* tasks (v1). Args of start: {"unit"}, when an older backup shall go {"remove"}, and {"memory_mb"} for the memory of the run; of cancel: {"unit", "invocation_id"}; of
 // status: {"unit", "invocation_id", "cursor"}, the last two as start answered them. The resource of start
 // and cancel is the Odoo service's own, as for core.service.*: nothing restarts it during a backup.
 
-var backupHost = func() recipes.JobHost { return helper.Client{} }
+var backupHost = func() recipes.MemoryHost { return helper.Client{} }
 
 const backupWait = 30 * time.Second // for the job's first line
 
@@ -29,13 +30,20 @@ func backupStartArgs(args map[string]any) error {
 	unit, _ := args["unit"].(string)
 	remove, given := args["remove"]
 	name, _ := remove.(string)
+	memory, limited := args["memory_mb"]
+	_, whole := memory.(int64)
+	for k := range args {
+		if !slices.Contains([]string{"unit", "remove", "memory_mb"}, k) {
+			return fmt.Errorf("this type takes unit, remove and memory_mb only")
+		}
+	}
 	switch {
 	case !jobs.IsBackupUnit(unit):
 		return fmt.Errorf("unit is not the unit of a backup job")
 	case given && !backup.IsFinished(name):
 		return fmt.Errorf("remove is not the name of a backup")
-	case len(args) > 2 || len(args) == 2 && !given:
-		return fmt.Errorf("this type takes unit and remove only")
+	case limited && !whole: // how much is enough is the helper's to say
+		return fmt.Errorf("memory_mb is not a whole number")
 	}
 	return nil
 }
@@ -72,7 +80,12 @@ func backupType(name string, mutation bool, names []string, run func(ctx context
 func backupStart() Type {
 	t := backupType("core.backup.start", true, nil, func(ctx context.Context, unit, service string, args map[string]any) (map[string]any, error) {
 		remove, _ := args["remove"].(string)
-		return recipes.StartBackup(ctx, backupHost(), unit, service, jobs.RequestFolder(unit), remove, 0, backupWait, servicePoll)
+		var memory *int
+		if mb, given := args["memory_mb"].(int64); given {
+			whole := int(mb)
+			memory = &whole
+		}
+		return recipes.StartBackup(ctx, backupHost(), unit, service, jobs.RequestFolder(unit), remove, memory, backupWait, servicePoll)
 	})
 	t.ValidateArgs = backupStartArgs
 	return t

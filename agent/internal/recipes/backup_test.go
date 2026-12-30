@@ -107,11 +107,11 @@ func start(h *unitHost) (map[string]any, error) {
 }
 
 func startWith(h *unitHost, folder, remove string) (map[string]any, error) {
-	return startMemory(h, folder, remove, 0)
+	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, nil, 200*time.Millisecond, time.Millisecond)
 }
 
 func startMemory(h *unitHost, folder, remove string, mb int) (map[string]any, error) {
-	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, mb, 200*time.Millisecond, time.Millisecond)
+	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, &mb, 200*time.Millisecond, time.Millisecond)
 }
 
 func status(h *unitHost, run, cursor string) map[string]any {
@@ -191,13 +191,13 @@ func TestAnOlderHelperStartsWithTheUnitsOwnMemory(t *testing.T) {
 
 // Without the memory that SHISO asked for nothing starts, and no order is left for a later run.
 func TestAMemoryThatIsRefusedStartsNothing(t *testing.T) {
-	for word, answer := range map[any]error{
+	for word, answer := range map[any]error{ // 0 is a number like any other: the helper refuses it
 		"job_not_allowed": &helper.Error{Code: helper.CodeRefused, Message: helper.UnitNotAllowed},
 		nil:               &helper.Error{Code: helper.CodeUnavailable, Message: "cannot run systemctl"},
 	} {
 		h, dir := newUnit(), t.TempDir()
 		h.memory = answer
-		out, err := startMemory(h, dir, "20261223T101634Z-cgkwdxpx", 1024)
+		out, err := startMemory(h, dir, "20261223T101634Z-cgkwdxpx", 0)
 		if err == nil || out["error"] != word || out["may_run"] != nil || slices.Contains(h.verbs, "start "+job) || len(orders(t, dir)) != 0 {
 			t.Errorf("%v: %v %v, asked for %v", word, out, err, h.verbs)
 		}
