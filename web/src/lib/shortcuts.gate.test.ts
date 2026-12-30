@@ -10,6 +10,8 @@ const ALLOWED: Record<string, string> = {
   "lib/shortcuts.ts": "the registry: its one window listener",
   "components/SessionTimeout.tsx":
     "any key counts as the person being active; acts on no key",
+  "components/ui/Tooltip.tsx":
+    "Escape closes and the arrows scroll an open help, also inside a dialog, which the registry leaves alone; they work on the window, not on SHISO",
   "components/views/CardView.tsx":
     "ctrl/meta on a click opens a new tab; not a key",
   "components/views/ListView.tsx":

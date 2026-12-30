@@ -703,6 +703,10 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	if err := s.equalToRoot(ctx, unit, p, who); err != nil {
 		return nil, err
 	}
+	// The user of an Odoo has a number of its own, so that a rule of PostgreSQL means this user and no other.
+	if first, err := s.account(ctx, who.uid); err != nil || first.name != who.name {
+		return nil, errors.Join(err, fmt.Errorf("the user %q of %s shares its number with %q: give it a number of its own", who.name, unit, first.name))
+	}
 	if err := s.unitIsRoots(ctx, unit, p, who); err != nil {
 		return nil, err
 	}

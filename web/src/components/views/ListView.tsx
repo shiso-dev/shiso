@@ -69,6 +69,7 @@ export function ListView({
   describedBy,
   selection,
   nameFirst = false,
+  below,
 }: {
   node: ViewNode;
   rows: RecordData[];
@@ -86,6 +87,8 @@ export function ListView({
   selection?: Selection;
   /** A list searched for one name: that column is whole, the others give way. */
   nameFirst?: boolean;
+  /** A small line under a record's name, such as what is wrong with it. */
+  below?: (record: RecordData) => React.ReactNode;
 }) {
   const columns = node.children ?? NO_COLUMNS;
   // Tokens do not change while the list is shown: read them once, not on every render.
@@ -428,6 +431,7 @@ export function ListView({
                 ) : (
                   <FieldValue node={col} record={row} />
                 )}
+                {col.field === labelField && below?.(row)}
               </div>
             </Cell>
           ))}
@@ -444,6 +448,7 @@ export function ListView({
       prefetch,
       open,
       hasControl,
+      below,
     ],
   );
   return (

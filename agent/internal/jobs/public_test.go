@@ -77,7 +77,7 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client-b","lines":"REVOKE a; REVOKE b;"}`}
 	const said = `the database "else" is open: whoever can log in to this PostgreSQL may create things in it that others then run and has a right on 7 of its tables. ` +
 		`Once it is closed, only its owner "client-b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them.`
-	const lines = `Its administrator closes it with these lines, connected to this database: REVOKE a; REVOKE b; And so for each other table.`
+	const lines = "-- Its administrator closes it with these lines, connected to this database:\n    \\connect else\n    REVOKE a; REVOKE b;\n    -- And so for each other table."
 	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n    "+lines+"\n") {
 		t.Errorf("%s", out)
 	}
@@ -146,10 +146,10 @@ func TestManyOpenDatabases(t *testing.T) {
 func TestThePlaceOfAQuestion(t *testing.T) {
 	w := newWorld(t)
 	for name, want := range map[string]string{
-		"prod":                    `dbname='prod' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"prod":                    `dbname='prod' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
 	} {
 		w.calls = nil
 		var answer struct{ Create bool }
@@ -163,7 +163,7 @@ func TestThePlaceOfAQuestion(t *testing.T) {
 	w.calls = nil
 	w.mustAllow(argsOf())
 	for _, call := range w.calls {
-		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
+		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
 			t.Errorf("asked without it: %s", call)
 		}
 	}

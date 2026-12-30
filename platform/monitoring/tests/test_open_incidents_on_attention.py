@@ -83,9 +83,8 @@ def test_production_incident_comes_above_a_staging_one_and_both_above_soon_items
     order = [row["label"] for row in listed]
     assert "prod down" in order and "stg down" in order
     assert order.index("prod down") < order.index("stg down")
-    # a staging environment that was never checked is a "soon" item: an incident outranks it
-    soon = [i for i, row in enumerate(listed) if row["kind"] == "unknown_environment"
-            and row["label"] == "A2-stg"]  # fmt: skip
+    # the environments that were never checked are one line for later: an incident outranks it
+    soon = [i for i, row in enumerate(listed) if row["kind"] == "unknown_environment"]
     assert soon and order.index("stg down") < soon[0]
 
 

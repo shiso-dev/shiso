@@ -36,6 +36,16 @@ var All = []Part{
 	}},
 }
 
+// Paths are all of them. A * at the end is left away.
+func Paths() (all []string) {
+	for _, p := range All {
+		for _, own := range append(append([]string{}, p.Deleted...), p.Stays...) {
+			all = append(all, strings.TrimSuffix(own, "*"))
+		}
+	}
+	return all
+}
+
 // Named reports whether a part has the path or a folder above it. /opt/shiso itself only leads to one.
 func Named(path string) bool {
 	for _, p := range All {

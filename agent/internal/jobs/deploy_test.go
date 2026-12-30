@@ -44,6 +44,7 @@ type world struct {
 	s      server
 	units  map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
 	users  map[string]string            // name: "uid groups..."
+	groups map[string]string            // the group database: name or number: number
 	sudo   string
 	pg     string            // the answer of PostgreSQL about the role, "" for none
 	inside map[string]string // and of one database about everybody, "" for none
@@ -137,7 +138,11 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 	case "systemctl":
 		return w.systemctl(args)
 	case "getent":
-		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 {
+		if gid, ok := w.groups[last]; ok && args[0] == "group" {
+			return fmt.Sprintf("%s:x:%s:\n", last, gid), nil
+		}
+		_, number := strconv.Atoi(last) // getent takes a number for a number, and answers with the name
+		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 && number != nil {
 			gid := f[0]
 			if w.comments[last] != "" { // a test is not root: the group of what it makes is its own
 				gid = strconv.Itoa(os.Getgid())
@@ -145,6 +150,9 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 			return fmt.Sprintf("%s:x:%s:%s:%s:/var/lib/%s:/bin/false\n", last, f[0], gid, w.comments[last], last), nil
 		}
 		for _, name := range slices.Sorted(maps.Keys(w.users)) {
+			if _, odd := strconv.Atoi(name); odd == nil {
+				continue
+			}
 			if f := strings.Fields(w.users[name]); args[0] == "passwd" && f[0] == last { // by its number
 				return fmt.Sprintf("%s:x:%s:%s::/var/lib/%s:/bin/false\n", name, last, last, name), nil
 			}

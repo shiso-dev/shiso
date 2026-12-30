@@ -10,6 +10,7 @@ import styles from "./Views.module.css";
 export default function SearchPanel({
   filters,
   triggerRef,
+  container,
   groups,
   params,
   node,
@@ -24,6 +25,8 @@ export default function SearchPanel({
 }: {
   filters: ViewNode[];
   triggerRef: React.RefObject<HTMLDivElement | null>;
+  /** Where the panel is drawn when the list's bar is hosted in the page's top line. */
+  container: HTMLElement | null;
   groups: NonNullable<ViewNode["group_by"]>;
   params: URLSearchParams;
   node?: ViewNode;
@@ -53,6 +56,14 @@ export default function SearchPanel({
       ref={popover}
       triggerRef={triggerRef}
       isNonModal
+      // react-aria closes a non-modal popover when the page scrolls. So the popover is told it is
+      // open (the panel is only drawn then), and every close it asks for passes except that one.
+      isOpen
+      onOpenChange={() => {
+        if (window.event?.type !== "scroll") dismiss();
+      }}
+      // Drawn inside the list's bar, so it moves or stays stuck with its box, in the same frame.
+      UNSTABLE_portalContainer={container ?? undefined}
       className={`${styles.popover} ${styles.toolsPopover} ${styles.searchPopover}`}
       placement="bottom start"
       // the library's own number would put the panel above a window opened from a field in it

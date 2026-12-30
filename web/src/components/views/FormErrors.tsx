@@ -32,6 +32,7 @@ export function useFocusProblems(
   focusFirst: boolean | "unless typing" = false,
 ) {
   useEffect(() => {
+    const before = document.activeElement;
     const invalid = root.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
@@ -43,7 +44,15 @@ export function useFocusProblems(
       (focusFirst && !inField(document.activeElement))
     )
       // after `lib/redraw` has put the page back where it was
-      requestAnimationFrame(() => focusInView(root.current));
+      requestAnimationFrame(() => {
+        const now = document.activeElement;
+        // the person has gone on by then: only the opener and what is around the form give way
+        if (
+          now?.contains(root.current) ||
+          (now === before && !root.current?.contains(now))
+        )
+          focusInView(root.current);
+      });
     // Only a new set of messages (or the first draw) moves focus.
   }, [form.errors, root, focusFirst]);
 }

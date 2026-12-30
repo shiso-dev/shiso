@@ -1,6 +1,9 @@
 """What a server says about databases and roles that belong to no Odoo names those of other clients,
 and without quotes: only an administrator reads it."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from .deploy_check_helpers import World
@@ -8,10 +11,9 @@ from .deploy_check_helpers import World
 pytestmark = pytest.mark.django_db
 
 GENERAL = "The server refused. An administrator can read why under the environment's readiness."
-REFUSED = (
-    "code that is deployed here could reach what belongs to no Odoo, or nobody can see it: {}. "
-    "Close it, or allow it on this server: sudo shiso-agent job allow databases --environment {}"
-)
+# The agent's own test reads the same file, so the words cannot change on one side only.
+VECTOR = Path(__file__).resolve().parents[2] / "docs" / "protocol" / "vectors" / "beyond-odoo.json"
+REFUSED = json.loads(VECTOR.read_text(encoding="utf-8"))["refusal"]
 
 
 @pytest.mark.parametrize(
@@ -25,7 +27,7 @@ REFUSED = (
 )
 def test_who_else_is_on_the_server_reads_only_an_administrator(monkeypatch, found):
     world = World(monkeypatch)
-    said = REFUSED.format(found, world.env.pk)
+    said = REFUSED.format(found=found, environment=world.env.pk)
     operation, verdict = world.check(world.refused(said))
     assert verdict == {"outcome": "failed", "reason": GENERAL}
     assert "beta_books" not in str(operation.result)

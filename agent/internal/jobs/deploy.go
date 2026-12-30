@@ -366,6 +366,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err != nil {
 		return w, err
 	}
+	if err := s.noForeignRelease(l); err != nil {
+		return w, err
+	}
 	fingerprint, err := s.readOwn(l.stateFolder() + "/" + deploy.FingerprintFile)
 	if err != nil || !deploy.IsFingerprintKey(fingerprint) {
 		fingerprint = []byte(deploy.NewFingerprintKey())
@@ -401,6 +404,22 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	w.unread, err = s.unread(ctx, unit, fetching.unit, l.systemd(), agentUnit)
 	return w, err
+}
+
+// noForeignRelease: a link "current" has to be of a deploy that this agent made, not of an earlier SHISO.
+func (s server) noForeignRelease(l List) error {
+	link := l.folder() + "/current"
+	if _, err := os.Lstat(s.at(link)); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	state, err := s.readState(l)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err == nil && (state.Current != nil || state.Change != nil) {
+		return nil
+	}
+	return fmt.Errorf("%s is there, and no deploy of this agent made it. Take its folder out of addons_path in %s if it stands there, remove the link with sudo rm %s, and run this command again", link, l.Conf, link)
 }
 
 // unread: systemd still works with older text of one of these units, because a run of the command was cut off.
@@ -477,8 +496,8 @@ This Odoo gets a drop-in, and is not restarted now:
 		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
 		for _, who := range shared {
 			fmt.Fprintf(out, "  %s\n", plain(who.text))
-			if who.lines != "" {
-				paste(out, "    "+plain(who.lines))
+			if lines := linesFor([]reached{who}); lines != "" {
+				paste(out, "    "+strings.ReplaceAll(lines, "\n", "\n    "))
 			}
 		}
 	}
@@ -562,6 +581,9 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		if l.PythonPath != "" {
 			fmt.Fprintf(out, "Of yours the drop-in holds, behind the packages of the release: %s\n", l.PythonPath)
 		}
+	}
+	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
+		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
 	}
 	whole, err := s.agreed(before, in, out)
 	if err != nil {

@@ -41,6 +41,11 @@ func (r reach) text() string {
 // unnamed: there are more of them than a look names, so nobody can read them and say yes.
 func (f finding) unnamed() bool { return strings.HasPrefix(f.Unclear, "many-") }
 
+// unbounded: what nobody could look at is not one database, so more can come into reach behind it.
+func (f finding) unbounded() bool {
+	return f.Unclear != "" && f.Unclear != "database" && f.Unclear != "open" && !strings.HasPrefix(f.Unclear, "foreign ")
+}
+
 // covers: the finding is one of those that he read, or he read that a superuser reaches all of this PostgreSQL. A
 // PostgreSQL that moved is another server, so nothing of the file names it.
 func (r reach) covers(f finding) bool {
@@ -62,6 +67,10 @@ func (s server) readReach(environment int64) (reach, error) {
 		return reach{}, fmt.Errorf("%s is not an exception that this version of the agent wrote: take it away with: sudo shiso-agent job remove databases --environment %d", reachPath(environment), environment)
 	}
 	return r, nil
+}
+
+func takeBack(environment int64) string {
+	return fmt.Sprintf("sudo shiso-agent job remove databases --environment %d", environment)
 }
 
 // databasesCommand is `job allow databases` and `job remove databases`.
@@ -123,7 +132,7 @@ func (s server) databasesCommand(ctx context.Context, verb string, args []string
 	if err := replaceFile(s.at(reachPath(id)), e.text()); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "\nAllowed. To take it back: sudo shiso-agent job remove databases --environment %d\n", id)
+	_, err = fmt.Fprintf(out, "\nAllowed. To take it back: %s\n", takeBack(id))
 	return err
 }
 
@@ -160,8 +169,8 @@ func (e reach) print(out io.Writer, found []reached) {
 	fmt.Fprintf(out, "The code of environment %d (%s) can reach what belongs to no Odoo, or nobody can see what it reaches:\n", e.Environment, strings.TrimPrefix(e.Service, "systemd:"))
 	for _, r := range found {
 		fmt.Fprintf(out, "  - %s\n", plain(r.text))
-		if r.lines != "" {
-			fmt.Fprintf(out, "    %s\n", plain(r.lines))
+		if lines := linesFor([]reached{r}); lines != "" {
+			fmt.Fprintf(out, "    %s\n", strings.ReplaceAll(lines, "\n", "\n    "))
 		}
 	}
 	var names []string
@@ -176,9 +185,15 @@ func (e reach) print(out io.Writer, found []reached) {
 		what = strings.Join(slices.Compact(names), ", ") + " and whatever else stands above"
 	}
 	fmt.Fprintf(out, "\nWith your yes SHISO may deploy here all the same. Whoever takes over SHISO can then read and change %s.\n", what)
-	if slices.ContainsFunc(e.Findings, func(f finding) bool { return f.Superuser }) {
+	super := slices.ContainsFunc(e.Findings, func(f finding) bool { return f.Superuser })
+	unseen := slices.ContainsFunc(e.Findings, finding.unbounded)
+	if super {
 		fmt.Fprintln(out, "A role here is a superuser: your yes covers that whole PostgreSQL, now and later, and the programs of its user.")
-	} else {
+	}
+	if unseen {
+		fmt.Fprintln(out, "Where nobody can say who may log in, or what is there, your yes covers whatever that allows, now and later.")
+	}
+	if !super && !unseen {
 		fmt.Fprintln(out, "If one more database comes into reach, SHISO is refused again.")
 	}
 	fmt.Fprintln(out, "Better is to close it. Then this yes is not needed.")

@@ -37,6 +37,7 @@ ATTENTION_KINDS = (
     "operation_needs_attention",
     "rejected_operation",
     "offline_host",
+    "pending_host",
     "stale_environment",
     "unknown_environment",
     "open_proposal",
@@ -62,7 +63,7 @@ URGENT_KINDS = {
     "foreign_backup",
     "enterprise_ended",
 }
-LATER_KINDS = {"open_proposal", "unassigned_database"}
+LATER_KINDS = {"unknown_environment", "open_proposal", "unassigned_database"}
 
 
 # --- everything loaded: as before ----------------------------------------------------------------
@@ -281,10 +282,10 @@ ATTENTION = [AttentionSource(lambda request, view: [], {kinds})]
     assert "part_empty" in refusal([module("part_empty", shell=empty)])
 
 
-def test_a_source_names_a_viewset_or_a_permission_not_both(module):
+def test_a_source_may_name_a_viewset_and_a_permission(module):
     both = ', viewset=ProjectViewSet, permission="add_servers"'
-    text = refusal([module("part_both", shell=VIEWSET + SOURCE.format(kind="both", who=both))])
-    assert "part_both" in text
+    made = module("part_both", shell=VIEWSET + SOURCE.format(kind="both", who=both))
+    assert [s.permission for s in shell_parts.build([made], CORE).attention] == ["add_servers"]
 
 
 def test_a_source_with_an_unknown_permission_is_named(module):

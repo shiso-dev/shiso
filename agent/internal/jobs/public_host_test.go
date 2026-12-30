@@ -84,8 +84,13 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 				}
 			}
 			all = append(all, name)
-			_, lines[name], _ = strings.Cut(r.lines, "connected to this database: ")
-			lines[name] = strings.TrimSuffix(lines[name], " And so for each other table.")
+			var sql []string // the commands, without the comments and the \connect of psql
+			for _, line := range strings.Split(r.lines, "\n") {
+				if line != "" && !strings.HasPrefix(line, "-- ") && !strings.HasPrefix(line, `\connect `) {
+					sql = append(sql, line)
+				}
+			}
+			lines[name] = strings.Join(sql, " ")
 			if lines[name] == "" {
 				t.Errorf("no lines: %s", r.text)
 			}

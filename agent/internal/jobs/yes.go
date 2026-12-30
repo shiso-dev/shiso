@@ -172,6 +172,9 @@ func (s server) lockServer() (*os.File, error) {
 		return nil, err
 	}
 	for end := time.Now().Add(s.patience); ; time.Sleep(50 * time.Millisecond) {
+		if s.beforeLock != nil {
+			s.beforeLock()
+		}
 		err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 		if err == nil {
 			return f, nil
@@ -243,6 +246,8 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 		return err
 	}
 	now.print(out, old, s.address())
+	// A setup holds the lock while it runs.
+	s.beforeLock = func() { s.systemctl(ctx, "stop", "--", setupName+".service") }
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
 		return err

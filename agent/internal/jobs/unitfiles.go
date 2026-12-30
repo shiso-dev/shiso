@@ -230,16 +230,50 @@ func (s server) allRead(unit string, p properties, files, places []string, manag
 	return nil
 }
 
+// groupsOf are the numbers of all groups that code of this user can have: those of the user database, and those that
+// the unit of any of its services gives, with its drop-ins, by name or by number.
+func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
+	text, err := s.run(ctx, 0, "id", "-G", "--", who.name)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.everyService(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.units(ctx, names...)
+	if err != nil {
+		return nil, err
+	}
+	groups := strings.Fields(text)
+	for _, p := range all {
+		if user := p.one("User"); user != who.name && user != who.uid {
+			continue
+		}
+		for _, group := range strings.Fields(p.one("SupplementaryGroups") + " " + p.one("Group")) {
+			if _, err := strconv.Atoi(group); err != nil {
+				line, err := s.run(ctx, 0, "getent", "group", "--", group)
+				f := strings.Split(line, ":")
+				if err != nil || len(f) < 3 {
+					return nil, fmt.Errorf("there is no group %q, which %s names", group, p.one("Id"))
+				}
+				group = f[2]
+			}
+			groups = append(groups, group)
+		}
+	}
+	return groups, nil
+}
+
 var errCanWrite = errors.New("this user can write it")
 
 // writesNoUnit: this Odoo's user can write no unit of the server at all, of whatever type and whoever it belongs to, and
 // none that is not started. Whether another user can is not asked: the yes for the server says so.
 func (s server) writesNoUnit(ctx context.Context, places []string, who accountOf) error {
-	text, err := s.run(ctx, 0, "id", "-G", "--", who.name)
+	groups, err := s.groupsOf(ctx, who)
 	if err != nil {
 		return err
 	}
-	groups := strings.Fields(text)
 	can := func(path string) error {
 		err := s.walk(path, func(at string, info os.FileInfo) error {
 			st, mode := info.Sys().(*syscall.Stat_t), info.Mode()
