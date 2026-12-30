@@ -43,7 +43,7 @@ func TestABlockOfLines(t *testing.T) {
 	w := newWorld(t)
 	w.doors(`["else",true,true]`)
 	w.inside = map[string]string{"else": openWith("public")}
-	const want = `    -- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
+	const want = `    -- In psql, as the user postgres, which PostgreSQL runs as here. Its administrator closes it with these lines:
     \connect "dbname='else' host='/run/postgresql' port='5432'" \\
     \set here false \\
     SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset \\
@@ -95,5 +95,20 @@ func TestAnErrorTextOfPsqlIsGivenForPostgresOnly(t *testing.T) {
 		if strings.Contains(refusal, "accepting connections") != said {
 			t.Errorf("%s:\n%s", name, refusal)
 		}
+	}
+}
+
+// The first comment names the user that PostgreSQL runs as on this server, which the yes for it says.
+func TestTheLinesNameTheUserOfPostgres(t *testing.T) {
+	w := newWorld(t)
+	w.users["pgsql"] = w.users["postgres"]
+	delete(w.users, "postgres")
+	y := yesFor(signerA)
+	y.Postgres = "pgsql"
+	w.write(yesPath, y.text())
+	w.doors(`["else",true,true]`)
+	w.inside = map[string]string{"else": openWith("public")}
+	if out := w.mustAllow(argsOf()); !strings.Contains(out, "-- In psql, as the user pgsql, which PostgreSQL runs as here. ") {
+		t.Errorf("%s", out)
 	}
 }

@@ -30,7 +30,7 @@ if [ -z "$bin" ]; then
 fi
 
 docker build -q --build-arg "BASE_IMAGE=$base" -t "$name-base" deploy/dev/hosts >/dev/null
-printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql %s && rm -rf /var/lib/apt/lists/*\n' "$name-base" "${BACKUP_UNIT_PACKAGES:-}" |
+printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends postgresql git openssh-client ca-certificates %s && rm -rf /var/lib/apt/lists/*\n' "$name-base" "${BACKUP_UNIT_PACKAGES:-}" |
   docker build -q -t "$name" - >/dev/null
 docker run -d --name "$name" --privileged --cpus 2 --memory 2g --tmpfs /run --tmpfs /run/lock --tmpfs /tmp --stop-signal SIGRTMIN+3 "$name" >/dev/null
 # A command that enters while systemd starts can keep it from handing out memory limits, and then the

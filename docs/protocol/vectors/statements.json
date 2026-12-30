@@ -2129,6 +2129,15 @@
       "error": "bad_statement"
     },
     {
+      "id": "setup-repository-over-ssh-without-a-user",
+      "now": "2026-10-21T12:00:05Z",
+      "server": {},
+      "text": "{\"agent_id\":\"00000000-0000-4000-8000-00000000000a\",\"approved_by\":\"user:12\",\"authority\":\"person_with_code\",\"environment\":41,\"environment_kind\":\"production\",\"expires_at\":\"2026-10-21T13:00:00Z\",\"kind\":\"setup\",\"machine_id\":\"0123456789abcdef0123456789abcdef\",\"number\":1792584000000,\"operation_id\":\"00000000-0000-4000-8000-0000000000c1\",\"plan_digest\":\"64879f7d6b960a01909762d911a32d4582c20010c5641ee90278b644a9e3b525\",\"service\":\"systemd:odoo-17.service\",\"setup\":{\"action\":\"allow\",\"control\":true,\"deploy\":{\"accepts_rules\":false,\"also\":[\"acme-web.service\"],\"host_keys\":[\"git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"],\"repository\":\"ssh://git.example.com/a/b\",\"submodules\":[\"git@git.example.com:OCA/server-tools.git\"]},\"logs\":false,\"part\":\"deploy\",\"seen\":\"d4a20df023efacf3fde851f4ba4def99da5e87d565d5ae85dc6fbbb2ff928af7\",\"unit\":\"odoo-17.service\"},\"version\":1}",
+      "signature": "Kicgy6k2nVArDbnvUX/QQD5kMAIOV60Vrt8XX+WwDSUGzgyFemcxhzqFNsYnhtlCGkHP7bGasddPPiJWxogpDQ==",
+      "well_formed": false,
+      "error": "bad_statement"
+    },
+    {
       "id": "setup-repository-is-a-program",
       "now": "2026-10-21T12:00:05Z",
       "server": {},

@@ -141,7 +141,12 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		}
 		s.others = strconv.Itoa(len(others))
 	}
-	if len(w.changed) == 0 && !w.unread {
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
+	if err != nil {
+		return err
+	}
+	ticks.say(out)
+	if len(w.changed) == 0 && !w.unread && !ticks.changes() {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -162,7 +167,10 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if w, err = s.plan(ctx, l, old, agent); err != nil {
 		return err
 	}
-	return s.make(ctx, w, out)
+	if err := s.make(ctx, w, out); err != nil {
+		return err
+	}
+	return s.writeTicks(ctx, ticks)
 }
 
 // beside compares the list with those that are there: one environment has one service and one name here.
@@ -314,6 +322,7 @@ type work struct {
 	files   []file
 	changed []string // the paths that are not yet as they will be
 	unread  bool     // systemd has not read the units since they changed
+	fetch   fetchJob
 }
 
 func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
@@ -363,6 +372,11 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 			return w, fmt.Errorf("%s is a link or a file, or somebody other than root can write there", f.path)
 		}
 	}
+	fetching, changed, err := s.planFetch(ctx, l, agent, agentUser)
+	if err != nil {
+		return w, err
+	}
+	w.fetch, w.changed = fetching, append(w.changed, changed...)
 	state, err := s.state(l, old)
 	if err != nil {
 		return w, err
@@ -379,6 +393,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		return w, err
 	}
 	allowed, err := listed(string(conf), unit, true, l.readable())
+	if err == nil {
+		allowed, err = listed(allowed, fetching.unit, true, nil)
+	}
 	if err != nil {
 		return w, err
 	}
@@ -387,7 +404,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -400,7 +417,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, fetching.unit, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -522,6 +539,9 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 			return err
 		}
 	}
+	if err := s.makeFetch(ctx, w.fetch); err != nil {
+		return err
+	}
 	for _, f := range w.files {
 		if f.path == helper.DefaultConfig || !slices.Contains(w.changed, f.path) {
 			continue // startable writes it, and takes it back when the helper does not start with it
@@ -529,6 +549,9 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 		if err := writeFile(s.at(f.path), f.text, f.mode); err != nil {
 			return err
 		}
+	}
+	if err := s.startable(ctx, w.fetch.unit); err != nil {
+		return err
 	}
 	if err := s.startable(ctx, unit, w.list.readable()...); err != nil {
 		return err
@@ -552,11 +575,11 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
-	if err := s.free(ctx, l); err != nil {
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil {
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -577,6 +600,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
 		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
 	}
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
+	if err != nil {
+		return err
+	}
+	ticks.say(out)
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -587,7 +615,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer lock.Close()
-	if err := s.free(ctx, l); err != nil { // the question may have waited for hours
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil { // the question may have waited for hours
 		return err
 	}
 	if s.pythonPathAfter(l) != python {
@@ -609,7 +637,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := s.unlist(ctx, unit); err != nil {
+	if err := errors.Join(s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
