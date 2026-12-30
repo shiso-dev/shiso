@@ -40,7 +40,7 @@ The wrong service? What Odoo needs for its next start stays with the first one, 
 
 While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. The same holds while a change of the release was cut off, for example by a power cut: the server names the service to start, which puts back what ran before.
 
-On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste, and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
+On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user `postgres` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
 
 After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and set up the environment again. If the agent was not updated since, find out first who changed the file.
 
@@ -164,14 +164,23 @@ This is about what the code of this environment reaches. Whether another one rea
 
 Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and `template1` count only while another role can connect to them.
 
-Close each database to the others, as PostgreSQL's administrator. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
+Close each database to the others, as PostgreSQL's administrator: in `psql`, as the user `postgres`, never in a shell. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 
 ```sql
-\c acme_prod
-REVOKE CONNECT, TEMPORARY ON DATABASE "acme_prod" FROM PUBLIC;
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT ALL ON SCHEMA public TO "acme";
+\connect "dbname='acme_prod' host='/run/postgresql' port='5432'"
+\set here false
+SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'acme_prod' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset
+\if :here
+REVOKE CONNECT, TEMPORARY ON DATABASE acme_prod FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT ALL ON SCHEMA public TO acme;
+\else
+\echo not connected to this database, nothing changed
+\endif
+\connect "dbname='postgres' host='/run/postgresql' port='5432'"
 ```
+
+The commands run only when `psql` reached that database on that port. When it prints `not connected to this database, nothing changed`, see why, and paste the block again. Each block ends in the database `postgres`.
+
+Lines are printed only when the names of the database, its owner, the schema and the table hold nothing but the letters A to Z, digits, space, `_`, `.` and `-`, do not begin with `-` or a space and do not end with a space, and when the path of the socket folder is as plain. For any other name, take the rights of `PUBLIC` away by hand.
 
 The owner of the database keeps all rights. Look first whether the Odoo of that database logs in as its owner (`\l` shows the owner), because otherwise it cannot connect afterwards. Make its role the owner, or give it rights of its own before you run the lines: `GRANT CONNECT, TEMPORARY ON DATABASE "acme_prod" TO` its name, and `GRANT ALL ON SCHEMA public TO` its name.
 
@@ -185,6 +194,8 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 \c template1
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ```
+
+By hand, look at the line `You are now connected` after each `\c`: when it fails, `psql` stays in the database that it was in.
 
 If somebody gave `PUBLIC` a right on tables, the command names one of them, with the line that takes it back. `\dp *.*` lists them all: `PUBLIC` is the entry that begins with `=`. For a whole schema:
 
