@@ -45,6 +45,8 @@ const (
 	helperUnit = "shiso-agent-helper.service"
 	systemPath = "/usr/sbin:/usr/bin:/sbin:/bin" // where programs are looked for, whoever calls
 	maxOutput  = 16 << 20                        // of a program that is asked something
+	// transferComment stands in passwd by a user that this program made for an environment's backups.
+	transferComment = "SHISO transfer"
 	// agentDropIn lets the agent, whose unit an update does not change, write requests for the jobs.
 	agentDropIn     = unitDir + "/shiso-agent.service.d/shiso-jobs.conf"
 	agentDropInText = "[Service]\nReadWritePaths=-" + requestDir + "\n"

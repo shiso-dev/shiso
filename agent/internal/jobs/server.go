@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
 	"time"
 
@@ -20,6 +21,11 @@ type server struct {
 	limit  time.Duration // how long looking at the rules may take
 	// patience is how long a start of the deploy job waits for the lock of its environment, and a command for that of the server.
 	patience time.Duration
+	// The next three are nil but in the tests, which are not root: chown gives a folder away, owner says whose a file
+	// is, and reach asks whether a user can get into a folder.
+	chown func(path string, fd, uid, gid int) error
+	owner func(path string, info fs.FileInfo) (uid, gid string)
+	reach func(who accountOf, path string) error
 	// taking: removeServer runs the other commands, after its own question and with the lock.
 	taking bool
 	// approve answers in place of an administrator: the setup job has it. It has the lock of the server too.

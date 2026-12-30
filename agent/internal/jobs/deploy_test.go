@@ -60,6 +60,8 @@ type world struct {
 	calls      []string
 	broken     bool // the helper does not start
 	repairs    bool // the deploy job puts a change back that was cut off
+	comments   map[string]string    // of users
+	owned      map[string][2]string // who owns what was given away, which a test cannot do on its disk
 	// what happens on this server when systemd starts or stops a unit
 	starts, stopped func(unit string)
 	unitPath        string    // where systemd looks for units; "": the usual folders
@@ -71,7 +73,7 @@ func newWorld(t *testing.T) *world {
 	os.Chmod(t.TempDir(), 0o755)
 	root := t.TempDir()
 	os.Chmod(root, 0o755)
-	w := &world{t: t, units: map[string]map[string]string{}, sudo: "User odoo is not allowed to run sudo on host.",
+	w := &world{t: t, units: map[string]map[string]string{}, groups: map[string]string{}, comments: map[string]string{}, owned: map[string][2]string{}, sudo: "User odoo is not allowed to run sudo on host.",
 		users: map[string]string{"odoo": "4041 odoo", "other": "4042 other", "postgres": strconv.Itoa(os.Getuid()) + " postgres", "root": "0 root",
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
@@ -142,7 +144,7 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 		}
 		_, number := strconv.Atoi(last) // getent takes a number for a number, and answers with the name
 		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 && number != nil {
-			return fmt.Sprintf("%s:x:%s:%s::/var/lib/%s:/bin/false\n", last, f[0], f[0], last), nil
+			return fmt.Sprintf("%s:x:%s:%s:%s:/var/lib/%s:/bin/false\n", last, f[0], f[0], w.comments[last], last), nil
 		}
 		for _, name := range slices.Sorted(maps.Keys(w.users)) {
 			if _, odd := strconv.Atoi(name); odd == nil {
@@ -162,6 +164,13 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 			return groups + "\n", nil
 		}
 		return strings.Join(strings.Fields(w.users[last])[1:], " ") + "\n", nil
+	case "useradd":
+		uid := strconv.Itoa(5000 + len(w.users))
+		w.users[last], w.groups[last] = uid+" "+last, uid
+		if i := slices.Index(args, "--comment"); i >= 0 {
+			w.comments[last] = args[i+1]
+		}
+		return "", nil
 	case "sudo":
 		if w.sudo == "" {
 			return "", exec.ErrNotFound
