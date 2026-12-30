@@ -90,8 +90,15 @@ export default function SearchPanel({
           {search && (
             <div
               className={styles.searchSuggestions}
-              // the arrows walk them; up from the first goes back to the box
+              // the arrows walk them; up from the first goes back to the box, and so does
+              // typing: the key then lands there
               onKeyDown={(event) => {
+                const box = triggerRef.current?.querySelector("input");
+                if (
+                  event.key.length === 1 ||
+                  ["Backspace", "Delete"].includes(event.key)
+                )
+                  box?.focus({ preventScroll: true });
                 if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
                 event.preventDefault();
                 const buttons = [
@@ -100,10 +107,7 @@ export default function SearchPanel({
                 const next =
                   buttons.indexOf(event.target as HTMLButtonElement) +
                   (event.key === "ArrowDown" ? 1 : -1);
-                if (next < 0)
-                  triggerRef.current
-                    ?.querySelector("input")
-                    ?.focus({ preventScroll: true });
+                if (next < 0) box?.focus({ preventScroll: true });
                 else buttons[next]?.focus();
               }}
             >

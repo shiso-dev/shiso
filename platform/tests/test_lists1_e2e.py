@@ -346,6 +346,8 @@ def answer(page: Page, held: list[Route]) -> None:
     for route in held:
         try:
             route.continue_()
+            # served before the test ends, or it runs into the next test's database
+            route.request.response()
         except Exception:  # the page gave the request up
             pass
 
@@ -429,8 +431,222 @@ def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, u
         assert at["field"]["right"] <= at["arrow"]["left"] + 1, (number, at)
         last = tags[-1]
         if at["field"]["middle"] - last["middle"] > 1:
-            assert at["end"] - last["right"] - at["gap"] < 96, (number, "wrapped early", at)
+            assert at["end"] - last["right"] - at["gap"] < 64, (number, "wrapped early", at)
         if width == 375:
             for target in [at["arrow"], *at["crosses"]]:
                 assert min(target["width"], target["height"]) >= 44, (number, at)
     assert abs(heights[1] - heights[0]) < 0.5, heights
+
+
+ALL = "All fields: "
+
+
+@pytest.mark.parametrize(
+    ("route", "width"), [("attention", 1440), ("environments", 1440), ("environments", 375)]
+)
+def test_every_search_is_a_tag(page: Page, live_server, ui_world, route, width):
+    make_incident(environment=ui_world["prod"], subject="Acme is down")
+    beta = Environment.objects.get(name="Beta ERP / Production")
+    make_incident(environment=beta, subject="Beta is down")
+    # an old link opens with its tag
+    box = start(page, live_server, ui_world, f"{route}?page_size=100&search=beta", width)
+    main = page.locator("main table")
+    expect(chip(page, f"{ALL}beta")).to_be_visible()
+    expect(box).to_have_value("")
+    # a second word, by Enter: either of the two
+    box.press_sequentially("acme")
+    box.press("Enter")
+    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    expect(box).to_have_value("")
+    expect(main).to_contain_text("Acme")
+    expect(main).to_contain_text("Beta")
+    assert query(page)["search"] == ["beta\nacme"]
+    both = page.url
+    page.reload()
+    expect(chip(page, f"{ALL}beta")).to_be_visible()
+    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    expect(box).to_have_value("")
+    # Backspace takes the last one, Back brings it
+    box.press("Backspace")
+    expect(chip(page, f"{ALL}acme")).to_have_count(0)
+    expect(main).not_to_contain_text("Acme is down")
+    page.go_back()
+    expect(page).to_have_url(both)
+    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    chip(page, f"{ALL}acme").click()
+    expect(main).not_to_contain_text("Acme is down")
+    # the suggestion makes the same tag, and a field's tag must match as well
+    box.fill("is down" if route == "attention" else "production")
+    page.get_by_role("button", name="Search all fields for:").click()
+    expect(box).to_have_value("")
+    search_by(page, box, "client", "zzz")
+    expect(chip(page, "Client: zzz")).to_be_visible()
+    expect(main).not_to_contain_text("Beta")
+    chip(page, "Client: zzz").click()
+    expect(main).to_contain_text("Beta")
+
+
+def test_a_search_of_all_fields_stays_in_a_saved_filter(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments")
+    box.fill("beta")
+    box.press("Enter")
+    expect(page.locator("main table tbody tr")).to_have_count(1)
+    page.get_by_role("button", name="Search options").click()
+    page.get_by_role("button", name="Save current search").click()
+    page.get_by_label("Favourite name").fill("Beta")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("button", name="Beta", exact=True)).to_be_visible()
+    page.goto(live_server.url + "/environments")
+    page.get_by_role("button", name="Search options").click()
+    page.get_by_role("button", name="Beta", exact=True).click()
+    expect(chip(page, f"{ALL}beta")).to_be_visible()
+    expect(box).to_have_value("")
+    expect(page.locator("main table tbody tr")).to_have_count(1)
+
+
+def test_typing_goes_on_in_the_box_from_a_marked_suggestion(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments")
+    box.click()
+    box.press_sequentially("acme")
+    marked = page.get_by_role("button", name="Search all fields for:")
+    for key, value in (("x", "acmex"), ("Backspace", "acme"), ("Delete", "acme"), ("y", "acmey")):
+        page.keyboard.press("ArrowDown")
+        expect(marked).to_be_focused()
+        page.keyboard.press(key)
+        expect(box).to_be_focused()
+        expect(box).to_have_value(value)
+
+
+@LISTS
+def test_the_tag_stands_while_the_answer_is_held(page: Page, live_server, ui_world, route):
+    box = start(page, live_server, ui_world, f"{route}?page_size=100")
+    rows = page.locator("main tbody")
+    before = rows.inner_text()
+    held = held_back(page)
+    by = "Item" if route == "attention" else "Name"
+    search_by(page, box, "client", "acme")
+    expect(chip(page, "Client: acme")).to_be_visible(timeout=5000)
+    assert rows.inner_text() == before
+    box.press_sequentially("zzz")
+    box.press("Enter")
+    expect(chip(page, f"{ALL}zzz")).to_be_visible(timeout=5000)
+    search_by(page, box, by.lower(), "production")
+    expect(chip(page, f"{by}: production")).to_be_visible(timeout=5000)
+    # one tag for each press, and the cross, on tags that have no answer yet
+    box.press("Backspace")
+    box.press("Backspace")
+    expect(chip(page, f"{by}: production")).to_have_count(0, timeout=5000)
+    expect(chip(page, f"{ALL}zzz")).to_have_count(0, timeout=5000)
+    search_by(page, box, "client", "zzz")
+    chip(page, "Client: zzz").click()
+    expect(chip(page, "Client: zzz")).to_have_count(0, timeout=5000)
+    box.press_sequentially("zzz")
+    box.press("Enter")
+    chip(page, f"{ALL}zzz").click()
+    expect(chip(page, f"{ALL}zzz")).to_have_count(0, timeout=5000)
+    answer(page, held)
+    expect(chip(page, "Client: acme")).to_be_visible()
+    expect(chip(page, f"{by}: production")).to_have_count(0)
+    expect(page).to_have_url(re.compile(r"search=acme&"))
+
+
+@LISTS
+def test_a_search_that_fails_keeps_its_tag(page: Page, live_server, ui_world, route):
+    box = start(page, live_server, ui_world, route)
+    asked = re.compile(r"/api/v1/(attention|models/tenancy\.environment/)\?.*search=")
+    page.route(asked, lambda request: request.fulfill(status=500, json={}))
+    box.fill("acme")
+    box.press("Enter")
+    expect(
+        page.get_by_text(re.compile("did not load|went wrong|[Cc]ould not")).first
+    ).to_be_visible()
+    expect(chip(page, f"{ALL}acme")).to_be_visible()
+
+
+@pytest.mark.parametrize("route", ["attention", "environments"])
+def test_two_short_tags_stay_on_one_line(page: Page, live_server, ui_world, route):
+    words, fields = ("down", "client,label")
+    if route == "environments":
+        words, fields = ("erp", "client__name,project__name")
+    start(page, live_server, ui_world, route)
+    box = page.locator("#list-search").locator("xpath=..")
+    plain = box.bounding_box()
+    page.goto(f"{live_server.url}/{route}?search=acme%0A{words}&search_field={fields}")
+    expect(box.locator(":scope > span")).to_have_count(2)
+    tagged = box.bounding_box()
+    assert plain and tagged and abs(plain["height"] - tagged["height"]) < 0.5, (plain, tagged)
+
+
+@pytest.mark.parametrize("width", [1440, 1100])
+def test_the_keyboard_reads_a_cut_item_whole(page: Page, live_server, ui_world, width):
+    make_incident(environment=ui_world["prod"], subject=LONG)
+    start(page, live_server, ui_world, "attention", width)
+    link = page.locator("main tbody").get_by_role("link", name=re.compile("A very long"))
+    expect(link).to_be_visible()
+    cell = page.locator("main tbody td[data-column=label] > div").filter(
+        has=page.get_by_role("link", name=re.compile("A very long"))
+    )
+    page.get_by_role("button", name="Search options").focus()
+    for _ in range(30):
+        page.keyboard.press("Tab")
+        if page.evaluate("!!document.activeElement.closest('main tbody')"):
+            break
+    for _ in range(8):
+        if link.evaluate("element => element === document.activeElement"):
+            break
+        page.keyboard.press("ArrowRight")
+    expect(link).to_be_focused()
+    tip = page.get_by_role("tooltip")
+    expect(tip).to_contain_text(LONG.strip())
+    # back to the row itself: its cut text shows too
+    for _ in range(8):
+        if page.evaluate("document.activeElement.matches('tr')"):
+            break
+        page.keyboard.press("ArrowLeft")
+    assert page.evaluate("document.activeElement.matches('tr')")
+    expect(tip).to_contain_text(LONG.strip())
+    title = cell.get_attribute("title") or ""
+    if cell.locator("small").count():
+        assert "\n" in title and title.split("\n")[0].strip() == LONG.strip(), title
+    page.keyboard.press("Escape")
+    expect(tip).to_have_count(0)
+
+
+def test_back_before_the_answer_takes_the_tag_away(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments")
+    held_back(page)
+    box.fill("acme")
+    box.press("Enter")
+    expect(chip(page, f"{ALL}acme")).to_be_visible()
+    page.go_back()
+    expect(chip(page, f"{ALL}acme")).to_have_count(0)
+
+
+def test_the_tooltip_stays_on_a_row_the_arrows_scroll_to(page: Page, live_server, ui_world):
+    for index in range(20):
+        make_incident(environment=ui_world["envs"][index], subject=f"{LONG}{index:02}")
+    start(page, live_server, ui_world, "attention", 1440, 500)
+    page.get_by_role("button", name="Search options").focus()
+    for _ in range(30):
+        page.keyboard.press("Tab")
+        if page.evaluate("!!document.activeElement.closest('main tbody')"):
+            break
+    for _ in range(15):
+        page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.matches('tr') && scrollY > 0")
+    page.wait_for_timeout(600)
+    expect(page.get_by_role("tooltip")).to_contain_text("A very long")
+
+
+def test_a_search_saved_before_its_answer_is_saved_whole(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments")
+    held = held_back(page)
+    box.fill("beta")
+    box.press("Enter")
+    page.get_by_role("button", name="Search options").click()
+    page.get_by_role("button", name="Save current search").click()
+    page.get_by_label("Favourite name").fill("Beta")
+    with page.expect_request(lambda request: request.method == "POST") as saved:
+        page.get_by_role("button", name="Save", exact=True).click()
+    assert (saved.value.post_data_json or {}).get("search") == "beta"
+    answer(page, held)

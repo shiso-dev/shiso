@@ -630,9 +630,9 @@
 }
 /* As high as the one-line box, taking a tag's height in its line. */
 .searchBox input {
-  flex: 1 1 6rem;
-  inline-size: 6rem;
-  min-inline-size: 3rem;
+  flex: 1 1 4rem;
+  inline-size: 4rem;
+  min-inline-size: 4rem;
   min-block-size: var(--control-compact);
   margin-block: calc(-1 * var(--tag-space));
   border: 0;
@@ -641,6 +641,10 @@
   color: var(--text);
   font: inherit;
   font-size: var(--text-input);
+}
+/* the hidden clear cross of an empty field would cut "Search…" at the field's smallest width */
+.searchBox input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
 }
 .searchBox > .iconButton {
   position: absolute;

@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { Button, DialogTrigger } from "react-aria-components";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ListPage, ViewNode } from "../../lib/view-types";
@@ -142,13 +149,20 @@ export function ListToolbar({
   const host = useRecordFrameHost("bar");
   const [asked, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
-  // A search by one field is a tag; the box holds the other one.
+  // Every search is a tag. A list with a kind of search of its own that stays in the box (the
+  // logs' regular expression) has no tags: its box holds the one search.
+  const boxed = node?.search_options?.some((option) => option.in_box);
   const fieldOf = (key: string) =>
     node?.search_options?.find((field) => field.key === key && !field.in_box);
+  const isTag = ([field]: Term) => (field ? Boolean(fieldOf(field)) : !boxed);
   const terms = readTerms(params);
-  const tags = terms.filter(([field]) => fieldOf(field));
-  const typed = terms.find(([field]) => !fieldOf(field))?.[1] ?? "";
+  const typed = terms.find((term) => !isTag(term))?.[1] ?? "";
   const [search, setSearch] = useState(typed);
+  // The searches sent to the address and not yet shown by it: the screen shows the address before
+  // them while it loads (0175), so their tags and the next search build on these.
+  const [sent, setSent] = useState<Term[] | null>(null);
+  const standing = sent ?? terms;
+  const tags = standing.filter(isTag);
   // A list without filters, groupings or favourites (Attention) has a panel only for a typed term.
   const options =
     filters.length > 0 ||
@@ -190,23 +204,29 @@ export function ListToolbar({
     },
     open,
   );
-  // The searches sent to the address and not yet shown by it: the screen shows the address before
-  // them while it loads (0175), so the next search builds on these.
-  const sent = useRef<Term[] | null>(null);
   const sendTerms = (next: Term[]) => {
-    sent.current = next;
+    setSent(next);
     change({ ...writeTerms(next), favorite: undefined });
   };
+  // Every other change takes the searches still on their way along.
+  const changeKeeping: Props["change"] = (values) =>
+    change({ ...(sent && writeTerms(sent)), ...values });
+  // Back or Forward gives them up, also where the address on screen stays the same.
+  useEffect(() => {
+    const giveUp = () => setSent(null);
+    window.addEventListener("popstate", giveUp);
+    return () => window.removeEventListener("popstate", giveUp);
+  }, []);
   // Any change of the address puts its own search back in the field, except our own arriving:
   // what was typed meanwhile stays.
   const address = params.toString();
   const shown = params.get("search") ?? "";
-  useEffect(() => {
-    const own =
-      sent.current && (writeTerms(sent.current).search ?? "") === shown;
-    sent.current = null;
+  const arrived = useEffectEvent(() => {
+    const own = sent && (writeTerms(sent).search ?? "") === shown;
+    setSent(null);
     if (!own) setSearch(typed);
-  }, [address, typed, shown]);
+  });
+  useEffect(() => arrived(), [address]);
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
   // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
   const linked: Facet[] = node?.address_filters
@@ -223,7 +243,8 @@ export function ListToolbar({
               node.filter_options,
             )[0],
           icon: "filter",
-          remove: () => change({ [key]: undefined, favorite: undefined }),
+          remove: () =>
+            changeKeeping({ [key]: undefined, favorite: undefined }),
           record: of && { of, id: value },
         };
       })
@@ -232,13 +253,11 @@ export function ListToolbar({
     ...linked,
     ...tags.map(([field, text], index) => ({
       key: `filter:term${index}`,
-      label: `${fieldOf(field)!.label}: ${text}`,
+      label: `${fieldOf(field)?.label ?? "All fields"}: ${text}`,
       icon: "filter",
       remove: () =>
         sendTerms(
-          (sent.current ?? terms).filter(
-            ([at, value]) => at !== field || value !== tags[index]![1],
-          ),
+          standing.filter(([at, value]) => at !== field || value !== text),
         ),
     })),
     ...active.map((key) => ({
@@ -246,7 +265,7 @@ export function ListToolbar({
       label: filters.find((filter) => filter.key === key)?.label ?? key,
       icon: "filter",
       remove: () =>
-        change({
+        changeKeeping({
           filter: active.filter((item) => item !== key).join(",") || undefined,
           favorite: undefined,
         }),
@@ -263,7 +282,7 @@ export function ListToolbar({
               : undefined,
             icon: "filter",
             remove: () =>
-              change({
+              changeKeeping({
                 domain: removeLeaf(params.get("domain")!, index),
                 favorite: undefined,
               }),
@@ -280,7 +299,7 @@ export function ListToolbar({
               )?.label ?? "Group",
             icon: "group",
             remove: () =>
-              change({
+              changeKeeping({
                 group_by: undefined,
                 expanded: undefined,
                 favorite: undefined,
@@ -294,18 +313,23 @@ export function ListToolbar({
             key: "favorite",
             label: params.get("favorite")!,
             icon: "star",
-            remove: () => change({ favorite: undefined }),
+            remove: () => changeKeeping({ favorite: undefined }),
           },
         ]
       : []),
   ];
+  // The panel saves and marks what the tags show, also before the address does.
+  const standingParams = new URLSearchParams(params);
+  for (const [key, value] of Object.entries(sent ? writeTerms(sent) : {}))
+    if (value) standingParams.set(key, value);
+    else standingParams.delete(key);
   function commit(field = "") {
     const added: Term[] = search.trim() ? [[field, search]] : [];
-    const kept = (sent.current ?? terms).filter(
-      ([at, text]) => fieldOf(at) && (at !== field || text !== added[0]?.[1]),
+    const kept = tags.filter(
+      ([at, text]) => at !== field || text !== added[0]?.[1],
     );
     sendTerms([...kept, ...added]);
-    if (fieldOf(field)) setSearch("");
+    if (!boxed) setSearch("");
     setOpen(false);
     input.current?.focus();
   }
@@ -367,7 +391,11 @@ export function ListToolbar({
               if (event.key === "Enter") {
                 event.preventDefault();
                 // correcting a refused search keeps its kind (a regular expression)
-                commit(searchError ? (params.get("search_field") ?? "") : "");
+                commit(
+                  boxed && searchError
+                    ? (params.get("search_field") ?? "")
+                    : "",
+                );
               }
               if (event.key === "ArrowDown") {
                 event.preventDefault();
@@ -402,7 +430,7 @@ export function ListToolbar({
               container={layer}
               filters={filters}
               groups={groups}
-              params={params}
+              params={standingParams}
               node={node}
               model={model}
               search={search}
@@ -410,7 +438,9 @@ export function ListToolbar({
               close={() => setOpen(false)}
               dismiss={() => setOpen(false)}
               searchFor={commit}
-              change={(values) => change({ favorite: undefined, ...values })}
+              change={(values) =>
+                changeKeeping({ favorite: undefined, ...values })
+              }
               applySaved={applySaved}
             />
           </Suspense>
@@ -430,7 +460,7 @@ export function ListToolbar({
           start={start}
           size={Number(params.get("page_size") ?? startData.page_size)}
           step={step}
-          resize={(page_size) => change({ page_size })}
+          resize={(page_size) => changeKeeping({ page_size })}
         />
         {viewChoice}
       </div>
