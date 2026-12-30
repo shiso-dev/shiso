@@ -104,6 +104,19 @@ it("keeps the old chart until the new range is there, and says so if it fails", 
   expect(screen.getByRole("alert").textContent).toContain("CPU load");
 });
 
+it("names a chart while its readings are on their way", async () => {
+  read.mockImplementation((path: string) =>
+    path.includes("series") ? new Promise(() => {}) : Promise.resolve(host()),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  await later(0);
+  expect(screen.getByText("CPU load")).toBeTruthy();
+});
+
 it("waits at most a second for the charts of an arriving page", async () => {
   read.mockImplementation(() => new Promise(() => {}));
   await panel();

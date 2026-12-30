@@ -101,7 +101,10 @@ function Chart({ chart, range }: { chart: Data; range: string }) {
           Could not load {label}.
         </ErrorNotice>
       ) : (
-        <Pending />
+        <>
+          <span className={styles.name}>{label}</span>
+          <Pending />
+        </>
       )}
     </div>
   );

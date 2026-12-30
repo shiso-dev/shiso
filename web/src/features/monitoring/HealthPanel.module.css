@@ -18,8 +18,14 @@
 
 .muted,
 .label,
+.name,
 .detail {
   color: var(--text-muted);
+}
+
+/* a chart's name before its readings, as SeriesChart writes it */
+.name {
+  font-size: var(--text-13);
 }
 
 .advice {
