@@ -140,8 +140,13 @@ func (t ticking) print(out io.Writer) {
 		return no
 	}
 	fmt.Fprintf(out, "\nThe service %s, for environment %d:\n", t.unit, t.environment)
-	fmt.Fprintf(out, "  Start and stop   %s\n", said(t.on[controlList], "SHISO may start, stop and restart it.", "SHISO may not start or stop it."))
-	fmt.Fprintf(out, "  Logs             %s\n", said(t.on[logList], "SHISO may read its log, which can hold names and email addresses of customers.", "SHISO may not read its log."))
+	byHand := func(list, otherwise, still string) string {
+		return said(slices.Contains(t.byHand, list), still, otherwise)
+	}
+	fmt.Fprintf(out, "  Start and stop   %s\n", said(t.on[controlList], "SHISO may start, stop and restart it.",
+		byHand(controlList, "SHISO may not start or stop it.", "SHISO still may start, stop and restart it: see below.")))
+	fmt.Fprintf(out, "  Logs             %s\n", said(t.on[logList], "SHISO may read its log, which can hold names and email addresses of customers.",
+		byHand(logList, "SHISO may not read its log.", "SHISO still may read its log: see below.")))
 	if t.on[controlList] || t.on[logList] {
 		fmt.Fprintln(out, "Whoever takes over the program shiso-agent on this server can do this without SHISO and without a code.")
 	}
@@ -291,17 +296,22 @@ func (s server) anOdooService(ctx context.Context, unit string) error {
 	return noOdoo
 }
 
+// checkedTicks are the planned ones. The service is looked at only when a line is to come: to take one away it may be
+// stopped or gone.
+func (s server) checkedTicks(ctx context.Context, environment int64, o statement.Setup) (ticking, error) {
+	t, err := s.plannedTicks(environment, o)
+	if err != nil || len(t.after) == 0 {
+		return t, err
+	}
+	return t, errors.Join(s.othersService(environment, o.Unit), s.anOdooService(ctx, o.Unit))
+}
+
 // ticksOfDeploy are the ticks that stand under an order for deploys, said after its text. A command has none.
 func (s server) ticksOfDeploy(ctx context.Context, l List, out io.Writer) (ticking, error) {
 	if s.ticks == nil {
 		return ticking{}, nil
 	}
-	if s.ticks.Control || s.ticks.Logs {
-		if err := errors.Join(s.othersService(l.Environment, s.ticks.Unit), s.anOdooService(ctx, s.ticks.Unit)); err != nil {
-			return ticking{}, err
-		}
-	}
-	t, err := s.plannedTicks(l.Environment, *s.ticks)
+	t, err := s.checkedTicks(ctx, l.Environment, *s.ticks)
 	if err == nil && (t.changes() || t.on[controlList] || t.on[logList]) {
 		t.print(out)
 	}
@@ -312,12 +322,7 @@ func (s server) ticksOfDeploy(ctx context.Context, l List, out io.Writer) (ticki
 // may be gone.
 func (s server) allowService(ctx context.Context, environment int64, o statement.Setup, out io.Writer) error {
 	before := s.see(helper.DefaultConfig, linesPath)
-	if o.Control || o.Logs {
-		if err := errors.Join(s.othersService(environment, o.Unit), s.anOdooService(ctx, o.Unit)); err != nil {
-			return err
-		}
-	}
-	t, err := s.plannedTicks(environment, o)
+	t, err := s.checkedTicks(ctx, environment, o)
 	if err != nil {
 		return err
 	}

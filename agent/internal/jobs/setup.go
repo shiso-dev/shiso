@@ -177,7 +177,7 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 		if there == nil || there.systemd() != o.Unit {
 			return fmt.Errorf("deploys to %s are not set up for environment %d", o.Unit, environment)
 		}
-		// The order that takes deploys away leaves the ticks: the part "service" changes them alone.
+		s.ticks = &o
 		return s.removeDeploy(ctx, []string{"--name", name}, strings.NewReader(""), out)
 	}
 	args := []string{"--name", name, "--environment", fmt.Sprint(environment), "--kind", kind, "--unit", o.Unit, "--repository", o.Deploy.Repository}

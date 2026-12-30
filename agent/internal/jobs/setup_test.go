@@ -156,6 +156,8 @@ func TestALookChangesNothing(t *testing.T) {
 		"refused":              {false, other, "refused"},
 		"nothing to take away": {false, noDeploys(), "refused"},
 		"with a tick":          {false, withTick, "ready"},
+		"a tick alone":         {false, ticked(true, false), "ready"},
+		"no tick to take away": {false, ticked(false, false), "nothing"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := readyWorld(t)

@@ -77,21 +77,22 @@ func TestTheTextNamesEachTick(t *testing.T) {
 
 func TestNoTickForAServiceThatIsNoOdooOfThisEnvironment(t *testing.T) {
 	for name, c := range map[string]struct {
+		want    string
 		unit    string
 		prepare func(w *world)
 	}{
-		"ssh":   {"ssh.service", func(w *world) { w.service("ssh.service", "other", "/usr/sbin/sshd -D") }},
-		"cron":  {"cron.service", func(w *world) { w.service("cron.service", "other", "/usr/sbin/cron -f") }},
-		"nginx": {"nginx.service", func(*world) {}},
-		"a web server with a settings file of Odoo's form": {"web.service", func(w *world) {
+		"ssh":   {"is not an Odoo", "ssh.service", func(w *world) { w.service("ssh.service", "other", "/usr/sbin/sshd -D") }},
+		"cron":  {"is not an Odoo", "cron.service", func(w *world) { w.service("cron.service", "other", "/usr/sbin/cron -f") }},
+		"nginx": {"runs as root", "nginx.service", func(*world) {}},
+		"a web server with a settings file of Odoo's form": {"is not an Odoo", "web.service", func(w *world) {
 			w.service("web.service", "other", "/usr/bin/web -c /etc/odoo/odoo.conf")
 		}},
-		"no Odoo database":                   {odoo, func(w *world) { w.about = map[string]string{"prod": aboutOther} }},
-		"root":                               {odoo, func(w *world) { w.units[odoo]["User"] = "root" }},
-		"a root group":                       {odoo, func(w *world) { w.users["odoo"] = "4041 odoo docker" }},
-		"a changed unit file":                {odoo, func(w *world) { w.units[odoo]["NeedDaemonReload"] = "yes" }},
-		"the service of another environment": {odoo, func(w *world) { w.other("e42", 42, odoo, "else") }},
-		"the ticks of another environment": {odoo, func(w *world) {
+		"no Odoo database":                   {"is not an Odoo", odoo, func(w *world) { w.about = map[string]string{"prod": aboutOther} }},
+		"root":                               {"runs as root", odoo, func(w *world) { w.units[odoo]["User"] = "root" }},
+		"a root group":                       {"docker", odoo, func(w *world) { w.users["odoo"] = "4041 odoo docker" }},
+		"a changed unit file":                {"read", odoo, func(w *world) { w.units[odoo]["NeedDaemonReload"] = "yes" }},
+		"the service of another environment": {"environment 42", odoo, func(w *world) { w.other("e42", 42, odoo, "else") }},
+		"the ticks of another environment": {"environment 42", odoo, func(w *world) {
 			w.write(linesPath, `{"version":1,"lines":[{"environment":42,"unit":"`+odoo+`","list":"allow_units"}]}`+"\n")
 		}},
 	} {
@@ -101,7 +102,7 @@ func TestNoTickForAServiceThatIsNoOdooOfThisEnvironment(t *testing.T) {
 			o := ticked(true, true)
 			o.Unit = c.unit
 			before := w.read(helper.DefaultConfig)
-			if r := w.looks(o); r["result"][0] != "refused" {
+			if r := w.looks(o); r["result"][0] != "refused" || !strings.Contains(result(r), c.want) {
 				t.Fatal(result(r), r[deploy.Text])
 			}
 			if w.read(helper.DefaultConfig) != before {
@@ -114,10 +115,11 @@ func TestNoTickForAServiceThatIsNoOdooOfThisEnvironment(t *testing.T) {
 func TestALineWrittenByHandStays(t *testing.T) {
 	w := readyWorld(t)
 	w.byHand("allow_units")
-	if r := w.setsUp(ticked(true, true)); result(r) != "done" {
-		t.Fatal(result(r))
-	}
+	w.setsUp(ticked(false, true))
 	w.nextNumber()
+	if said := strings.Join(w.looks(ticked(false, false))[deploy.Text], "\n"); strings.Contains(said, "may not start or stop") || !strings.Contains(said, "still may start") {
+		t.Error("the text of a line by hand:", said)
+	}
 	if r := w.setsUp(ticked(false, false)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
@@ -152,6 +154,35 @@ func TestAHelperThatDoesNotStartKeepsItsOldListsAndTheRecord(t *testing.T) {
 	}
 	if w.read(helper.DefaultConfig) != before || strings.Contains(w.read(linesPath), odoo) {
 		t.Error(w.read(helper.DefaultConfig), w.read(linesPath))
+	}
+}
+
+func TestLogsAreTakenAwayFromAServiceThatStands(t *testing.T) {
+	w := readyWorld(t)
+	w.setsUp(ticked(true, true))
+	w.stop(odoo)
+	w.nextNumber()
+	if r := w.setsUp(ticked(true, false)); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	if control, logs := w.mayBe(odoo); !control || logs {
+		t.Errorf("control %v, logs %v", control, logs)
+	}
+}
+
+func TestTheTicksWhenDeploysGo(t *testing.T) {
+	w := readyWorld(t)
+	o := deploys()
+	o.Control, o.Logs = true, true
+	if r := w.setsUp(o); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	w.nextNumber()
+	if r := w.setsUp(noDeploys()); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	if control, logs := w.mayBe(odoo); control || logs {
+		t.Errorf("control %v, logs %v", control, logs)
 	}
 }
 

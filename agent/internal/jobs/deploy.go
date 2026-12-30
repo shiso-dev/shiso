@@ -577,6 +577,10 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
 		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
 	}
+	ticks, err := s.ticksOfDeploy(ctx, l, out)
+	if err != nil {
+		return err
+	}
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -609,7 +613,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := s.unlist(ctx, unit); err != nil {
+	if err := errors.Join(s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again
