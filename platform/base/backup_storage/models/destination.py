@@ -68,7 +68,8 @@ class Destination(models.Model):
     def place(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in self.PLACE}
 
-    # What names a store on it: `stays_because` guards these.
+    # Whose and where a store on it is: `stays_because` guards these. The rest of `PLACE` says how
+    # to ask (a login must stay replaceable), and the kind never changes.
     STAYS = ("client", "endpoint", "bucket", "folder")
 
     def stays_because(self) -> str:
