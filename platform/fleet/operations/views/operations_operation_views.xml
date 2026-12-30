@@ -95,7 +95,7 @@
       <search name="operations.filters">
         <field name="targets"/>
         <filter name="status" string="Status" context="{'group_by': 'status'}"/>
-        <filter name="state" string="Status" context="{'group_by': 'state'}"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="action_type" string="Operation type" context="{'group_by': 'action_type'}"/>
         <filter name="action_version" string="Version" context="{'group_by': 'action_version'}"/>
         <filter name="created_at" string="Requested" context="{'group_by': 'created_at'}"/>

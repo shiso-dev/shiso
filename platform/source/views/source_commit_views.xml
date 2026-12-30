@@ -85,7 +85,7 @@
         <filter name="committed_at" string="Date" context="{'group_by': 'committed_at'}"/>
         <filter name="repository" string="Repository" context="{'group_by': 'repository'}"
                 label_field="repository_address"/>
-        <filter name="state" string="Status" context="{'group_by': 'state'}"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="problems" string="Has problems" domain="[('state', '=', 'problems')]"/>
         <filter name="waiting" string="Waiting for a submodule" domain="[('state', '=', 'waiting')]"/>
         <filter name="on_branch" string="On a branch" domain="[('on_branch', '=', True)]"/>
