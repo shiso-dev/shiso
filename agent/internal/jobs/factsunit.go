@@ -1,0 +1,220 @@
+package jobs
+
+// The unit of the facts job of an environment, which setting up deploys makes beside the deploy job. It runs as
+// Odoo's user, with what the start command of the service says of Python and folders.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"text/template"
+
+	"github.com/shiso-dev/shiso/agent/internal/discover"
+)
+
+// factsJob is what setting up deploys makes for the facts.
+type factsJob struct {
+	unit, text string
+	gid        string // the group of Odoo's user, which may enter the request folder
+}
+
+// planFacts writes the unit from what root wrote of the service: never from the running process, whose command
+// line Odoo's user can rewrite.
+func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
+	units, err := s.units(ctx, l.systemd())
+	if err != nil {
+		return f, err
+	}
+	p := units[0]
+	if err := s.idle(ctx, factsName(l.Environment)); err != nil {
+		return f, err
+	}
+	who, err := s.account(ctx, l.User)
+	if err != nil {
+		return f, err
+	}
+	lines := startLines(p)
+	at := slices.IndexFunc(lines, func(argv []string) bool { return configPath(argv) == l.Conf })
+	if at < 0 {
+		return f, fmt.Errorf("the start line of %s does not name %s: write -c %s in ExecStart, restart it, and set it up again", l.systemd(), l.Conf, l.Conf)
+	}
+	argv := lines[at]
+	python, script, err := s.startOf(l, argv)
+	if err != nil {
+		return f, err
+	}
+	command := []string{"--python", python, "--odoo", script}
+	// Only the folders: the start command can hold a password.
+	for _, o := range []struct {
+		name  string
+		given []string
+	}{{"--addons-path", longOption(argv, "--addons-path")}, {"--data-dir", []string{option(argv, "-D", "--data-dir")}}} {
+		if len(o.given) == 0 || o.name == "--data-dir" && o.given[0] == "" {
+			continue
+		}
+		value := o.given[len(o.given)-1] // Odoo takes the last
+		parts := []string{value}
+		if o.name == "--addons-path" {
+			parts = strings.Split(value, ",")
+		}
+		for _, part := range parts {
+			if err := checkPath(o.name+" in the start command of "+l.systemd(), part); err != nil {
+				return f, err
+			}
+		}
+		command = append(command, o.name, value)
+	}
+	var files []string
+	for _, line := range p["EnvironmentFiles"] {
+		path, rest, _ := strings.Cut(line, " (ignore_errors=")
+		if path == "" {
+			continue
+		}
+		if err := checkPath("the EnvironmentFile of "+l.systemd(), strings.ReplaceAll(path, "*", "x")); err != nil {
+			return f, err
+		}
+		if strings.HasPrefix(rest, "yes") {
+			path = "-" + path
+		}
+		files = append(files, path)
+	}
+	groups := []string{who.gid} // also when the service names another group as its own
+	for _, g := range append(strings.Fields(p.one("Group")), strings.Fields(p.one("SupplementaryGroups"))...) {
+		if !account.MatchString(g) {
+			return f, fmt.Errorf("the group %q of %s is not a name that can be used here", g, l.systemd())
+		}
+		groups = append(groups, g)
+	}
+	conf, err := s.readConf(l.Conf)
+	if err != nil {
+		return f, err
+	}
+	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid}
+	var b strings.Builder
+	if err := factsTemplate.Execute(&b, map[string]any{"L": l, "Groups": strings.Join(slices.Compact(groups), " "), "Files": files, "Command": strings.Join(command, " "),
+		// facts.py asks the host that odoo.conf names, as Odoo does; the list's socket only without one.
+		"PythonPath": l.pythonPath(),
+		"Loopback":   slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, discover.ParseOptions(conf)["db_host"])}); err != nil {
+		panic(err) // the template and the fields are both compiled in
+	}
+	f.text = b.String()
+	return f, nil
+}
+
+// removeFacts takes the facts job of an environment away. All of it may be gone already.
+func (s server) removeFacts(ctx context.Context, environment int64) error {
+	unit := factsName(environment) + ".service"
+	if err := errors.Join(os.RemoveAll(s.at(RequestFolder(unit))), gone(os.Remove(s.at(filepath.Join(unitDir, unit))))); err != nil {
+		return err
+	}
+	return s.unlist(ctx, unit)
+}
+
+var interpreter = regexp.MustCompile(`^python[0-9.]*$`)
+
+// startOf is the interpreter and the start script of a start line: "python3 odoo-bin …", or a script that is
+// run by itself and names its Python in its first line.
+func (s server) startOf(l List, argv []string) (python, script string, err error) {
+	unknown := fmt.Errorf("SHISO cannot say with which Python and start script %s starts: write both in full in ExecStart, as ExecStart=/full/path/python3 /full/path/odoo-bin -c %s, restart it, and set it up again", l.systemd(), l.Conf)
+	python, rest := argv[0], argv[1:]
+	isPython := interpreter.MatchString(filepath.Base(python))
+	for isPython && len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
+		if strings.HasPrefix(rest[0], "-m") {
+			return "", "", fmt.Errorf("%s starts Odoo with python -m: write the start script in ExecStart instead, as ExecStart=%s /full/path/odoo-bin -c %s, restart it, and set it up again", l.systemd(), python, l.Conf)
+		}
+		rest = rest[1:]
+	}
+	switch {
+	case len(rest) > 0 && filepath.IsAbs(rest[0]):
+		script = rest[0]
+	case isPython:
+		return "", "", unknown
+	default:
+		script = python
+		text, _, err := s.readSmall(script, 0)
+		if err != nil {
+			return "", "", errors.Join(unknown, err)
+		}
+		first, _, _ := strings.Cut(string(text), "\n")
+		words, isScript := strings.CutPrefix(first, "#!")
+		switch f := strings.Fields(words); {
+		case !isScript || len(f) == 0:
+			return "", "", unknown
+		case filepath.Base(f[0]) == "env" && len(f) == 2 && interpreter.MatchString(f[1]):
+			python = f[1] // found on the PATH, as the service finds it
+		case filepath.IsAbs(f[0]) && interpreter.MatchString(filepath.Base(f[0])):
+			python = f[0]
+		default:
+			return "", "", unknown
+		}
+	}
+	for _, path := range []string{python, script} {
+		if path == python && interpreter.MatchString(path) {
+			continue // a bare name of env's
+		}
+		if checkPath("the start line of "+l.systemd(), path) != nil {
+			return "", "", unknown
+		}
+	}
+	return python, script, nil
+}
+
+// It runs as Odoo's user and reads what that Odoo reads. Nothing can be written but a /tmp of its own, which goes with
+// it: Odoo may try to make folders in its data_dir, and goes on when it cannot. The database has a socket, so there is
+// no network, unless odoo.conf names a loopback address. PYTHONPATH is what the service gets.
+// shortcut: no MemoryDenyWriteExecute, which Python's ffi can need; add it once a real Odoo ran under it.
+var factsTemplate = template.Must(template.New("facts").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
+[Unit]
+Description=SHISO facts for environment {{.L.Environment}}
+
+[Service]
+Type=exec
+User={{.L.User}}
+SupplementaryGroups={{.Groups}}
+{{range .Files}}EnvironmentFile={{.}}
+{{end}}Environment=PYTHONPATH={{.PythonPath}}
+ExecStart=/usr/local/bin/shiso-agent job run facts --environment {{.L.Environment}} --name {{.L.Name}} {{.Command}}
+RuntimeMaxSec=1min
+TimeoutStopSec=10
+MemoryMax=1G
+MemorySwapMax=0
+TasksMax=64
+KillMode=control-group
+UMask=0077
+LimitCORE=0
+
+ProtectSystem=strict
+ProtectHome=read-only
+TemporaryFileSystem=/run:ro
+BindReadOnlyPaths={{.L.Socket}}
+InaccessiblePaths=-/dev/shm
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+{{if .Loopback}}IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+{{else}}PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+{{end}}NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+`))
