@@ -25,6 +25,7 @@ from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset, ref
 from fleet.operations.services import create_operation
 from source import services
 from source.addresses import AddressRefused, ip_of, parse, place
+from source.git_service.rules import read_address
 from source.models import EnvironmentBranch, Repository
 from source.operations import FETCH, VERIFY, VERIFY_FIRST, busy, with_open_check
 from source.permission_keys import MANAGE_SOURCE
@@ -73,7 +74,8 @@ def _delete_check(ctx: AuthorityContext, repository: Repository) -> str | None:
 def _new_key_check(ctx: AuthorityContext, repository: Repository) -> str | None:
     if refused := _check(ctx, repository):
         return refused
-    return None if parse(repository.address).ssh else NO_KEY_NEEDED
+    # Only the form: a stored address that SHISO no longer takes must not break the page.
+    return None if read_address(repository.address).ssh else NO_KEY_NEEDED
 
 
 def _confirm_check(ctx: AuthorityContext, repository: Repository) -> str | None:

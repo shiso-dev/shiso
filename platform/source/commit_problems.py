@@ -13,8 +13,8 @@ from base.accounts.authority import visible_environments
 from base.accounts.scoping import authority_of
 from base.inheritance import compute
 from base.tenancy.models import Environment
+from source.git_service.contents import ABOUT_FILES, MOST_MODULES, MOST_SYMLINKS
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
-from source.git_service.contents import MOST_LISTED, MOST_MODULES, MOST_SYMLINKS
 from source.git_service.rules import MOST_SUBMODULES, REASONS
 from source.models import BranchCommit, Commit, CommitProblem, Repository
 from source.submodules import is_enterprise
@@ -172,7 +172,7 @@ TOO_MUCH = (
     "It holds more files or modules than SHISO can read.",
     f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules, "
     f"{MOST_REQUIREMENTS:,} lines of requirements.txt, {MOST_SUBMODULES} submodules, "
-    f"{MOST_SYMLINKS:,} symbolic links, a list of files of {MOST_LISTED // 1024**2} MB and "
+    f"{MOST_SYMLINKS:,} symbolic links, about {ABOUT_FILES:,} files, and "
     "folders of modules with paths of up to 1,000 characters and 2,000 bytes.",
 )
 UNREADABLE = {
@@ -295,6 +295,7 @@ def _by_series(modules: Iterable[Any], version: str) -> dict[str, list[str]]:
     return found
 
 
-def few(names: list[str]) -> str:
-    more = len(names) - MOST_NAMED
+def few(names: list[str], count: int | None = None) -> str:
+    """The first of `names`. `count` when there are more than these."""
+    more = (len(names) if count is None else count) - MOST_NAMED
     return ", ".join(names[:MOST_NAMED]) + (f" and {more} more" if more > 0 else "")

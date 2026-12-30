@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
+from itertools import islice
 from typing import Any
 
 from django.conf import settings
@@ -25,7 +26,7 @@ from base.configuration.values import settings_value
 from source import git_client
 from source import submodules as nesting
 from source.addresses import AddressRefused
-from source.commit_problems import few, problem, repositories, unreadable
+from source.commit_problems import MOST_NAMED, few, problem, repositories, unreadable
 from source.git_client import Contents, GitServiceError, Link, Module, Requirement, Submodule
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
 from source.git_service.contents import MOST_MODULES
@@ -45,6 +46,7 @@ MOST_COPIES = 20_000  # of modules of a commit, counted through all links
 LONGEST_FOLDER = CommitModule._meta.get_field("folder").max_length or 0
 LONGEST_WAY = 2000
 MOST_PROBLEMS = 5000  # of a commit with its submodules
+LONGEST_NAMED = 40  # characters of a file or module that asks for a package
 # These say nothing about the commit; the next look tries again.
 PASSING = ("busy", "service", "no_copy")
 # These may go better another time: Git or the reader was ended, the answer did not fit, SHISO
@@ -87,7 +89,9 @@ def read_due(repository: Repository) -> bool:
     now = timezone.now()  # asked now, so a commit that is tried again waits behind the others
     due.filter(retry_at__lte=now).update(state="reading", asked_at=now, retry_at=None)
     end = time.monotonic() + READ_SECONDS
-    for commit in list(due.filter(state="reading").order_by("asked_at", "pk")):
+    # All are held until the last is read, without what a reading makes anew.
+    waiting = due.filter(state="reading").defer("submodules", "requirements")
+    for commit in list(waiting.order_by("asked_at", "pk")):
         if time.monotonic() > end - COMMIT_SECONDS:
             break
         _read(commit)
@@ -169,19 +173,27 @@ def packages(commit: Commit) -> list[dict[str, str]]:
             _, who = files.setdefault((named[one["name"]], rule), (one["name"], []))
             who.append(one["file"])
     named_in_files = {name for name, _ in files}
-    needed: dict[str, tuple[str, list[str]]] = {}
+    needed: dict[str, tuple[str, dict[str, None]]] = {}  # each module once
     for module in commit.modules.all():
         for package in [] if module.hidden else module.python:
-            needed.setdefault(named[package], (package, []))[1].append(module.name)
+            needed.setdefault(named[package], (package, {}))[1][module.name] = None
     for name, (package, _) in needed.items():
         if name not in named_in_files:
             shown = re.match(r"[A-Za-z0-9._-]+", package)
             files[(name, "")] = (shown[0] if shown else package, [])
-    return [
-        {"package": package, "rule": rule,
-         "asked_by": few(list(dict.fromkeys([*who, *needed.get(name, ("", []))[1]])))}
-        for (name, rule), (package, who) in sorted(files.items())
-    ]  # fmt: skip
+    # A package can have very many rules: what its modules add to each is worked out once.
+    modules = {name: (list(islice(who, MOST_NAMED)), len(who)) for name, (_, who) in needed.items()}
+    rows = []
+    for (name, rule), (package, who) in sorted(files.items()):
+        listed, (first, count) = list(dict.fromkeys(who)), modules.get(name, ([], 0))
+        named_first = [_short(one) for one in [*listed, *first][:MOST_NAMED]]
+        asked_by = few(named_first, len(listed) + count)
+        rows.append({"package": package, "rule": rule, "asked_by": asked_by})
+    return rows
+
+
+def _short(name: str) -> str:
+    return name if len(name) <= LONGEST_NAMED else f"{name[: LONGEST_NAMED - 1]}\u2026"
 
 
 class _Normal(dict[str, str]):
@@ -411,16 +423,15 @@ class _Whole:
     def _unnamed(self, modules: list[CommitModule], requirements: list[Requirement]) -> None:
         names = _Normal()
         named = {names[one.name] for one in requirements if one.name}
-        needed = defaultdict(list)
+        needed: dict[str, tuple[str, str, dict[str, None]]] = {}  # each module once
         for module in modules:
             self._clock()
             for package in module.python:
-                if names[package] not in named:
-                    needed[names[package]].append((module, package))
-        for found in needed.values():
-            who = few(sorted({module.name for module, _ in found}))
-            about = {"modules": who, "package": found[0][1]}
-            self._add(problem("package_unnamed", found[0][0].folder, **about))
+                if (name := names[package]) not in named:
+                    needed.setdefault(name, (module.folder, package, {}))[2][module.name] = None
+        for folder, package, asking in needed.values():
+            about = {"modules": few(sorted(asking)), "package": package}
+            self._add(problem("package_unnamed", folder, **about))
 
 
 def _ways(contents: Contents) -> list[Link]:
