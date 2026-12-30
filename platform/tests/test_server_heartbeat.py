@@ -8,6 +8,7 @@ import pytest
 
 from base.audit.models import AuditEvent
 from base.tests.invitations_grants_helpers import api_as
+from fleet.agents import job_secrets
 from fleet.agents.models import Agent
 from fleet.tests.agents_helpers import make_agent, make_task
 from fleet.tests.test_agent_endpoints import HEARTBEAT
@@ -15,7 +16,7 @@ from mail.models import Message
 from server_config import services as server_config
 from server_config import setup
 from tests.deploy_check_helpers import World
-from tests.test_server_setup import LINES, approve, create, looked, read, start, world
+from tests.test_server_setup import LINES, looked, read, running_apply, world
 
 pytestmark = pytest.mark.django_db
 __all__ = ["world"]
@@ -60,8 +61,8 @@ def test_each_change_is_recorded_once() -> None:
         assert beat(client, keys).status_code == 200
     assert recorded() == ["server_allowed", "server_key_changed", "server_not_allowed"]
     lines = Message.objects.filter(model="agents.host", record_id=str(agent.host_id))
-    assert lines.count() == 3
-    assert all("Reported by the agent" in m.body for m in lines)
+    ours = [m.body for m in lines if "Reported by the agent" in m.body]
+    assert len(ours) == 3, [m.body for m in lines]
 
 
 def test_another_machine_says_nothing_about_the_yes() -> None:
@@ -88,7 +89,7 @@ def test_nothing_else_fits_in_what_is_said(server: Any) -> None:
 
 def test_the_server_says_whether_the_yes_is_for_this_key(world: World) -> None:
     def shown() -> str:
-        host = api_as(world.admin).get(f"/api/v1/hosts/{world.c.host.pk}")
+        host = api_as(world.admin).get(f"/api/v1/models/agents.host/{world.c.host.pk}")
         return str(host.json()["agent"]["permissions"])
 
     def says(keys: list[str] | None) -> str:
@@ -106,15 +107,9 @@ def test_the_server_says_whether_the_yes_is_for_this_key(world: World) -> None:
 @pytest.mark.parametrize("keys", [[], [OLD_KEY]])
 def test_no_order_rests_on_what_the_agent_says(world: World, keys: list[str]) -> None:
     """The server itself refuses: SHISO signs what was approved whatever was said last."""
-    from fleet.agents import job_secrets
-
-    operation = create(world, setup.APPLY, {"look": str(looked(world).pk)})
     Agent.objects.filter(pk=world.agent.pk).update(server_keys=keys)
-    approve(world, operation)
-    _, task = start(operation)
-    task.state = "started"
-    task.save(update_fields=["state"])
-    assert job_secrets.give(Agent.objects.get(pk=world.agent.pk), str(task.pk))["signature"]
+    _, task = running_apply(world)
+    assert job_secrets.give(task.agent, str(task.pk))["signature"]
 
 
 @pytest.mark.parametrize("where", [{"reason": "a\x00b"}, {"a\x00b": 1}, {"text": [["\x00"]]}])

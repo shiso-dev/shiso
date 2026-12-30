@@ -537,6 +537,18 @@
    "operation",
    "part"
   ],
+  "server_config.server_allowed": [
+   "agent_id",
+   "public_keys"
+  ],
+  "server_config.server_key_changed": [
+   "agent_id",
+   "public_keys"
+  ],
+  "server_config.server_not_allowed": [
+   "agent_id",
+   "public_keys"
+  ],
   "server_config.signing_key_replaced": [
    "public_key"
   ],
