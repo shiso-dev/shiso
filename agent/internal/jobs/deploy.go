@@ -134,7 +134,11 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
-	if len(w.changed) == 0 && !w.unread {
+	ticks, err := s.ticksOfDeploy(ctx, l, out)
+	if err != nil {
+		return err
+	}
+	if len(w.changed) == 0 && !w.unread && !ticks.changes() {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
 	}
@@ -155,7 +159,10 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if w, err = s.plan(ctx, l, old, agent); err != nil {
 		return err
 	}
-	return s.make(ctx, w, out)
+	if err := s.make(ctx, w, out); err != nil {
+		return err
+	}
+	return s.writeTicks(ctx, ticks)
 }
 
 // beside compares the list with those that are there: one environment has one service and one name here.

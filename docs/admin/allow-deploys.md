@@ -44,6 +44,10 @@ On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-age
 
 After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and set up the environment again. If the agent was not updated since, find out first who changed the file.
 
+## Start and stop, and logs
+
+Two ticks in the setup of an environment, one for starting, stopping and restarting its Odoo service and one for reading its log. SHISO writes them into `allow_units` and `allow_log_units` of `/etc/shiso-agent/helper.toml`, only for a service that is an Odoo with a database on this server, does not run as root and belongs to no other environment. Which lines it wrote stands in `/etc/shiso-agent/lines.json`. Taking a tick away, or `sudo shiso-agent job remove server`, removes those lines and leaves the ones you wrote yourself. A service that is ticked can be started and stopped by whoever takes over the program `shiso-agent` on this server, without an order and without a code.
+
 ## When a deploy is refused
 
 A deploy, and its setup, is refused when the code of the environment could reach what belongs to no Odoo, or when nobody can look. That is:

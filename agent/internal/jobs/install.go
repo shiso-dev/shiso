@@ -680,7 +680,13 @@ func (s server) listUnit(ctx context.Context, unit string, allow bool, readable 
 	if err != nil {
 		return err
 	}
-	if after != string(before) {
+	return s.putConfig(ctx, string(before), after)
+}
+
+// putConfig writes the helper's configuration and restarts it. When it does not come back, it gets the old one again.
+func (s server) putConfig(ctx context.Context, before, after string) error {
+	conf := s.at(helper.DefaultConfig)
+	if after != before {
 		if err := replaceFile(conf, after); err != nil {
 			return err
 		}
@@ -689,7 +695,7 @@ func (s server) listUnit(ctx context.Context, unit string, allow bool, readable 
 		return err
 	}
 	if err := s.restartHelper(ctx); err != nil {
-		return errors.Join(err, replaceFile(conf, string(before)), s.restartHelper(ctx))
+		return errors.Join(err, replaceFile(conf, before), s.restartHelper(ctx))
 	}
 	return nil
 }

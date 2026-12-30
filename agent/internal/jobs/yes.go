@@ -493,20 +493,33 @@ func (s server) unlistAll(ctx context.Context, units []string) error {
 			after, err = helper.EditUnits(after, unit, false)
 		}
 	}
+	// The lines of the ticks name services of clients: they go from the lists, and are never stopped.
+	ticks, unknown := s.tickLines()
+	for _, l := range ticks {
+		if err == nil {
+			after, err = helper.EditList(after, l.List, l.Unit, false)
+		}
+	}
 	if err == nil && after != string(before) {
 		err = replaceFile(conf, after)
 	}
+	if unknown != nil {
+		unknown = fmt.Errorf("which services SHISO was allowed to start, stop or read is not known (%w): look at allow_units and allow_log_units in %s", unknown, helper.DefaultConfig)
+	}
+	if err == nil && unknown == nil {
+		unknown = gone(os.Remove(s.at(linesPath)))
+	}
 	if noHelper != nil {
-		return nil
+		return unknown
 	}
 	if err != nil {
 		_, off := s.systemctl(ctx, "disable", "--now", helperUnit)
-		return errors.Join(fmt.Errorf("%s could not be changed (%w), so the helper is switched off. When the file is right: systemctl enable --now %s", helper.DefaultConfig, err, helperUnit), off)
+		return errors.Join(unknown, fmt.Errorf("%s could not be changed (%w), so the helper is switched off. When the file is right: systemctl enable --now %s", helper.DefaultConfig, err, helperUnit), off)
 	}
 	if err := s.restartHelper(ctx); err != nil {
-		return fmt.Errorf("the helper does not start (%w). It starts no job of SHISO's any more. See: journalctl -u %s", err, helperUnit)
+		return errors.Join(unknown, fmt.Errorf("the helper does not start (%w). It starts no job of SHISO's any more. See: journalctl -u %s", err, helperUnit))
 	}
-	return nil
+	return unknown
 }
 
 var deployLine = regexp.MustCompile(`^SHISO deploy to (\S+): environment ([1-9][0-9]{0,15})$`)

@@ -150,14 +150,14 @@ func (s server) obey(ctx context.Context, r setup.Request) deploy.Result {
 
 // part runs the function of a command with arguments that this program builds.
 func (s server) part(ctx context.Context, environment int64, kind string, o statement.Setup, out io.Writer) error {
-	switch {
-	case environment == 0 || o.Part != "deploy":
-		return errors.New("this version of the agent sets up deploys and nothing else from SHISO: update the agent")
-	case o.Control || o.Logs:
-		return errors.New("this version of the agent cannot set up \"Start and stop\" or \"Logs\": take the tick away, or update the agent")
+	if environment == 0 || o.Part != "deploy" && o.Part != "service" {
+		return errors.New("this version of the agent sets up deploys and the two ticks, and nothing else from SHISO: update the agent")
 	}
 	if err := s.agentAsIs(ctx); err != nil {
 		return err
+	}
+	if o.Part == "service" {
+		return s.allowService(ctx, environment, o, out)
 	}
 	name := fmt.Sprintf("e%d", environment)
 	lists, err := s.lists()
@@ -177,6 +177,7 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 		if there == nil || there.systemd() != o.Unit {
 			return fmt.Errorf("deploys to %s are not set up for environment %d", o.Unit, environment)
 		}
+		// The order that takes deploys away leaves the ticks: the part "service" changes them alone.
 		return s.removeDeploy(ctx, []string{"--name", name}, strings.NewReader(""), out)
 	}
 	args := []string{"--name", name, "--environment", fmt.Sprint(environment), "--kind", kind, "--unit", o.Unit, "--repository", o.Deploy.Repository}
@@ -192,6 +193,7 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 	if err != nil {
 		return err
 	}
+	s.ticks = &o
 	return s.allowDeploy(ctx, args, conf.AgentUser, strings.NewReader(""), out)
 }
 

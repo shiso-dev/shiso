@@ -150,12 +150,12 @@ func TestALookChangesNothing(t *testing.T) {
 		ask   statement.Setup
 		want  string
 	}{
-		"the first time":            {false, deploys(), "ready"},
-		"nothing to do":             {true, deploys(), "nothing"},
-		"take away":                 {true, noDeploys(), "ready"},
-		"refused":                   {false, other, "refused"},
-		"nothing to take away":      {false, noDeploys(), "refused"},
-		"with a tick":               {false, withTick, "ready"},
+		"the first time":       {false, deploys(), "ready"},
+		"nothing to do":        {true, deploys(), "nothing"},
+		"take away":            {true, noDeploys(), "ready"},
+		"refused":              {false, other, "refused"},
+		"nothing to take away": {false, noDeploys(), "refused"},
+		"with a tick":          {false, withTick, "ready"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := readyWorld(t)

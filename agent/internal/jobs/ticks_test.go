@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -29,9 +30,25 @@ func (w *world) mayBe(unit string) (control, logs bool) {
 	return strings.Contains(strings.Join(conf.AllowUnits, " ")+" ", unit+" "), strings.Contains(strings.Join(conf.AllowLogUnits, " ")+" ", unit+" ")
 }
 
+// nextNumber lets a second order come after a first one: the clock of the tests stands still.
+func (w *world) nextNumber() {
+	now := w.s.now().Add(time.Millisecond)
+	w.s.now = func() time.Time { return now }
+}
+
+// byHand adds a line as somebody would.
+func (w *world) byHand(list string) {
+	text, err := helper.EditList(w.read(helper.DefaultConfig), list, odoo, true)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.write(helper.DefaultConfig, text)
+}
+
 func TestTheTicksAreTwo(t *testing.T) {
 	w := readyWorld(t)
 	for _, c := range [][2]bool{{true, false}, {false, true}, {true, true}, {false, false}} {
+		w.nextNumber()
 		if r := w.setsUp(ticked(c[0], c[1])); result(r) != "done" {
 			t.Fatal(c, result(r))
 		}
@@ -63,16 +80,16 @@ func TestNoTickForAServiceThatIsNoOdooOfThisEnvironment(t *testing.T) {
 		unit    string
 		prepare func(w *world)
 	}{
-		"ssh":           {"ssh.service", func(w *world) { w.service("ssh.service", "other", "/usr/sbin/sshd -D") }},
-		"cron":          {"cron.service", func(w *world) { w.service("cron.service", "other", "/usr/sbin/cron -f") }},
-		"nginx":         {"nginx.service", func(*world) {}},
+		"ssh":   {"ssh.service", func(w *world) { w.service("ssh.service", "other", "/usr/sbin/sshd -D") }},
+		"cron":  {"cron.service", func(w *world) { w.service("cron.service", "other", "/usr/sbin/cron -f") }},
+		"nginx": {"nginx.service", func(*world) {}},
 		"a web server with a settings file of Odoo's form": {"web.service", func(w *world) {
 			w.service("web.service", "other", "/usr/bin/web -c /etc/odoo/odoo.conf")
 		}},
-		"no Odoo database": {odoo, func(w *world) { w.about = map[string]string{"prod": aboutOther} }},
-		"root":             {odoo, func(w *world) { w.units[odoo]["User"] = "root" }},
-		"a root group":     {odoo, func(w *world) { w.users["odoo"] = "4041 odoo docker" }},
-		"a changed unit file": {odoo, func(w *world) { w.units[odoo]["NeedDaemonReload"] = "yes" }},
+		"no Odoo database":                   {odoo, func(w *world) { w.about = map[string]string{"prod": aboutOther} }},
+		"root":                               {odoo, func(w *world) { w.units[odoo]["User"] = "root" }},
+		"a root group":                       {odoo, func(w *world) { w.users["odoo"] = "4041 odoo docker" }},
+		"a changed unit file":                {odoo, func(w *world) { w.units[odoo]["NeedDaemonReload"] = "yes" }},
 		"the service of another environment": {odoo, func(w *world) { w.other("e42", 42, odoo, "else") }},
 		"the ticks of another environment": {odoo, func(w *world) {
 			w.write(linesPath, `{"version":1,"lines":[{"environment":42,"unit":"`+odoo+`","list":"allow_units"}]}`+"\n")
@@ -96,10 +113,11 @@ func TestNoTickForAServiceThatIsNoOdooOfThisEnvironment(t *testing.T) {
 
 func TestALineWrittenByHandStays(t *testing.T) {
 	w := readyWorld(t)
-	w.write(helper.DefaultConfig, w.read(helper.DefaultConfig)+"allow_units = [\""+odoo+"\"]\n")
+	w.byHand("allow_units")
 	if r := w.setsUp(ticked(true, true)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
+	w.nextNumber()
 	if r := w.setsUp(ticked(false, false)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
@@ -113,6 +131,7 @@ func TestATickIsTakenAwayFromAServiceThatIsGone(t *testing.T) {
 	w.setsUp(ticked(true, true))
 	w.stop(odoo)
 	w.pg = ""
+	w.nextNumber()
 	if r := w.setsUp(ticked(false, false)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
@@ -148,6 +167,7 @@ func TestTheTicksComeWithDeploys(t *testing.T) {
 		t.Errorf("control %v, logs %v", control, logs)
 	}
 	o.Logs = true
+	w.nextNumber()
 	if r := w.setsUp(o); result(r) != "done" {
 		t.Fatal("only a tick changed: ", result(r))
 	}
@@ -159,7 +179,7 @@ func TestTheTicksComeWithDeploys(t *testing.T) {
 // Taking the yes back takes the lines of the ticks, and leaves those written by hand. No Odoo is stopped for it.
 func TestRemoveServerTakesTheLinesOfTheTicks(t *testing.T) {
 	w := readyWorld(t)
-	w.write(helper.DefaultConfig, w.read(helper.DefaultConfig)+"allow_log_units = [\""+odoo+"\"]\n")
+	w.byHand("allow_log_units")
 	if r := w.setsUp(ticked(true, true)); result(r) != "done" {
 		t.Fatal(result(r))
 	}
