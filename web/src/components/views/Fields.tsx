@@ -303,13 +303,16 @@ const isTarget = (value: unknown, hide: string[]) =>
   !hide.includes("id") &&
   Object.keys(value).sort().join() === "id,type" &&
   typeof value.id === "number";
+/** What a view shows of an object. */
+const shownRows = (value: Record<string, unknown>, hide: string[]) =>
+  Object.entries(value).filter(([key]) => !hide.includes(key));
 /** What has rows of its own stands under its label, not beside it. */
 const isGroup = (value: unknown, hide: string[]): boolean =>
   Array.isArray(value)
     ? value.some((item) => isGroup(item, hide))
     : isObject(value) &&
       !isTarget(value, hide) &&
-      Object.keys(value).length > 0;
+      shownRows(value, hide).length > 0;
 
 /** An object as rows of a label and its value. One grid holds a section, so all its values start
  * at one place; what is nested indents its labels only. */
@@ -345,7 +348,7 @@ function Rows({
     return `${TYPES[type] ?? readable(type)}, ID ${id}`;
   }
   if (isObject(value)) {
-    const rows = Object.entries(value).filter(([key]) => !hide.includes(key));
+    const rows = shownRows(value, hide);
     if (rows.length === 0) return "None";
     return (
       <dl className={styles.detailRows}>

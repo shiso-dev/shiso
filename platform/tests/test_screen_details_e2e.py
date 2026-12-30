@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from base.tests.outbox_helpers import committed
+from fleet.operations.models import Operation, PlanRevision
 
 from .test_frame_and_trail_e2e import box, go, start
 from .test_u4a_e2e import ui_world as ui_world
@@ -61,6 +62,11 @@ def test_a_tab_has_a_soft_ring_for_the_keyboard_and_none_for_the_mouse(page, liv
     )
     assert ring != "none" and radius != "0px"
     assert float(bottom.removesuffix("px")) >= 2  # clear of the line under the chosen tab
+    for name in ("Plan", "Technical details"):  # the mouse, after the keyboard
+        other = page.get_by_role("tab", name=name)
+        other.click()
+        assert style(other, "outlineStyle") == ["none"]
+        assert style(other, "boxShadow", pseudo="::before") == ["none"]
 
 
 SECTIONS = """() => [...document.querySelectorAll('[role=tabpanel] section[aria-label]')].map(s => {
@@ -89,12 +95,22 @@ SECTIONS = """() => [...document.querySelectorAll('[role=tabpanel] section[aria-
 
 def test_technical_details_line_up(page, live_server, ui_world):
     start(page, live_server, ui_world)
+    operation = ui_world["operations"][0]
+    # a result, a list of two, and an object of which the plan view shows nothing
+    Operation.objects.filter(pk=operation.pk).update(
+        result={"checks": [{"name": "disk"}, {"name": "memory"}], "exit_code": 0}
+    )
+    revision = PlanRevision.objects.filter(operation=operation).get()
+    content = {**revision.content, "where": {"host_id": 3}}
+    PlanRevision.objects.filter(pk=revision.pk).update(content=content)
     go(page, live_server, f"/operations/{ui_world['operations'][0].pk}?view=form")
     page.get_by_role("tab", name="Technical details").click()
     expect(page.get_by_text("Digest")).to_be_visible()
     sections: list[dict[str, Any]] = page.evaluate(SECTIONS)
     named = {s["name"]: s for s in sections}
-    assert {"Plan identifiers", "Latest plan"} <= set(named)
+    assert {"Plan identifiers", "Latest plan", "Result"} <= set(named)
+    assert [r["value"] is None for r in named["Result"]["rows"]].count(True) == 1  # "Checks"
+    assert "WhereNone" in named["Latest plan"]["text"]
     for section in sections:
         assert section["heading"].startswith(section["name"]), section
         assert section["over"] and not section["bullets"], section
@@ -169,3 +185,14 @@ def test_a_page_with_a_side_list_ends_where_its_header_does(page, live_server, u
         .filter(e => e.getBoundingClientRect().width).map(right)];
     }""")
     assert header.count() == 1 and max(ends) - min(ends) <= 1, ends
+
+
+def test_the_narrowest_header_holds_three_digits_in_one_row(page, live_server, ui_world):
+    start(page, live_server, ui_world)
+    page.set_viewport_size({"width": 320, "height": 900})
+    go(page, live_server, "/projects?view=list")
+    attention = page.get_by_role("link", name="Attention")
+    attention.locator("span").last.evaluate("e => { e.textContent = '295'; }")
+    account = box(page.get_by_role("button", name="Account menu"))
+    assert account["y"] < box(attention)["y"] + box(attention)["height"]  # one row
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
