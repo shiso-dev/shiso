@@ -34,17 +34,23 @@ func (j Job) restic(ctx context.Context, c *client) error {
 	store := strings.TrimPrefix(c.folder+"/"+name(), "/")
 	cmd := exec.CommandContext(ctx, j.Restic, "-r", "s3:https://"+c.host+"/"+c.bucket+"/"+store, "-o", "s3.bucket-lookup=path", "--no-cache", "cat", "config")
 	cmd.WaitDelay = 5 * time.Second
-	// From nothing: restic finds the storage through the forwarder, and the login is in no argument.
-	cmd.Env = []string{"HOME=/nonexistent", "HTTPS_PROXY=http://" + way, "AWS_ACCESS_KEY_ID=" + c.keyID,
-		"AWS_SECRET_ACCESS_KEY=" + c.secret, "AWS_DEFAULT_REGION=" + c.region, "RESTIC_PASSWORD=" + rand.Text()}
-	if trust := os.Getenv("SSL_CERT_FILE"); trust != "" {
-		cmd.Env = append(cmd.Env, "SSL_CERT_FILE="+trust)
-	}
+	cmd.Env = c.environment(way, rand.Text())
 	var exit *exec.ExitError
 	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != noStore { // nothing it prints is read
 		return &failure{word: resticFailed}
 	}
 	return nil
+}
+
+// environment is restic's whole environment, made from nothing: it finds the storage through the forwarder, and the login
+// is in no argument.
+func (c *client) environment(way, password string) []string {
+	env := []string{"HOME=/nonexistent", "HTTPS_PROXY=http://" + way, "AWS_ACCESS_KEY_ID=" + c.keyID,
+		"AWS_SECRET_ACCESS_KEY=" + c.secret, "AWS_DEFAULT_REGION=" + c.region, "RESTIC_PASSWORD=" + password}
+	if trust := os.Getenv("SSL_CERT_FILE"); trust != "" {
+		env = append(env, "SSL_CERT_FILE="+trust)
+	}
+	return env
 }
 
 func (c *client) hostPort() string {
