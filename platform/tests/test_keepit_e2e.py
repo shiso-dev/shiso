@@ -233,6 +233,7 @@ def token(page: Page, server: Any, ui_world: Any, width: int) -> Locator:
     dialog.get_by_role("button", name="Owner").click()
     page.get_by_role("option").first.click()
     dialog.get_by_role("button", name="Create", exact=True).click()
+    expect(dialog).to_have_count(0, timeout=ANSWER)  # a key pressed under it is lost
     page.get_by_role("button", name="Tokens", exact=True).press("Enter")
     page.get_by_role("button", name="Issue token", exact=True).click()
     return page.get_by_role("dialog", name="Issue token")
