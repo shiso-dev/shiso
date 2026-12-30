@@ -158,12 +158,12 @@ func TestCopyFoldersAreAgreedAtTheServer(t *testing.T) {
 		"inside the backup folder": {"/var/backups/shiso/x", "backup folder"},
 		"above the backup folder":  {"/var/backups", "backup folder"},
 		"SHISO's own":              {"/etc/shiso-agent", "SHISO"},
-		"below home":               {"/home/x", "read-only"},
+		"below home":               {"/home/deploy/x", "read-only"},
 		"a link":                   {"/srv/link", "link"},
 		"open to everybody":        {"/srv/open", "everybody"},
 	} {
 		w.write("/var/backups/shiso/x/a", "")
-		w.write("/home/x/a", "")
+		w.write("/home/deploy/x/a", "")
 		w.write("/srv/open/a", "")
 		w.write("/srv/real/a", "")
 		os.Chmod(w.s.at("/srv/open"), 0o777)
