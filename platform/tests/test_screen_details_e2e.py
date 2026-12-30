@@ -256,12 +256,9 @@ def test_the_narrowest_header_holds_three_digits_in_one_row(page, live_server, u
 
 def test_a_button_in_the_search_field_has_room_round_its_tint(page, live_server, ui_world):
     start(page, live_server, ui_world)
-    go(page, live_server, "/projects?view=list")
+    go(page, live_server, "/environments?view=list&filter=not_checked")  # a chip
     words = page.locator("[class*=searchBox] input")
-    words.fill("Acme")
-    words.press("Enter")  # a chip, with its cross
     expect(page.locator("[class*=searchBox] [class*=filterChip] button")).to_have_count(1)
-    words.blur()
     arrow = page.get_by_role("button", name="Search options")
     for width in (1280, 375):
         page.set_viewport_size({"width": width, "height": 900})
@@ -315,6 +312,7 @@ def pressed(page: Page, button: Locator) -> None:
     down = style(button, *PRESSED)
     page.mouse.move(0, 600)  # let go elsewhere, so nothing happens
     page.mouse.up()
+    page.keyboard.press("Escape")  # a menu opens already on the way down
     assert down != over, (button, over)
     if "0px 0px 0px 1px" in over[1]:
         assert "0px 0px 0px 1px" in down[1], (over, down)
