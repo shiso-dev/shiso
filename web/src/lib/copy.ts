@@ -11,15 +11,22 @@ export async function copyText(
     await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    select(typeof shown === "function" ? shown() : shown);
-    notify(`Could not copy. Select the ${what} and copy it.`, "error");
+    const selected = select(typeof shown === "function" ? shown() : shown);
+    notify(
+      selected
+        ? `Could not copy. The ${what} is selected, copy it from there.`
+        : `Could not copy. Select the ${what} and copy it.`,
+      "error",
+    );
     return false;
   }
 }
 
+/** Whether there was something to select. */
 function select(shown: Element | null) {
   if (shown instanceof HTMLInputElement) {
     shown.focus();
     shown.select();
   } else if (shown) window.getSelection()?.selectAllChildren(shown);
+  return Boolean(shown);
 }

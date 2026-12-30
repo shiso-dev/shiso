@@ -787,8 +787,6 @@ body:has([data-not-found]) .recordCreate:empty {
 .search .searchPopover {
   left: auto !important;
   inset-inline-end: 0;
-  /* on a phone as wide as the field, which keeps the same room at both sides */
-  max-inline-size: calc(100vw - 2 * var(--space-3));
 }
 .searchResults {
   padding: var(--space-3);
@@ -894,6 +892,11 @@ body:has([data-not-found]) .recordCreate:empty {
     order: 3;
     flex-basis: 100%;
     margin: 0;
+  }
+  /* as wide as the field */
+  .search .searchPopover {
+    inline-size: 100%;
+    max-inline-size: 100%;
   }
   .searchField {
     position: static;

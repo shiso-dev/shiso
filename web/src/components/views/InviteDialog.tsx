@@ -15,23 +15,26 @@ import {
 import { text } from "./Fields";
 import { recordPath } from "../../api/model-path";
 
-/** Create invitation link: issues the person's sign-up link. The link exists only in this dialog's
- * state: it is shown once, never put in the query cache, and gone when the dialog closes. */
+/** Create invitation link: issues the person's sign-up link. Also shows the `newSignIn` link a
+ * confirmed Reset sign-in answered with. A link exists only in React state: it is shown once, never
+ * put in the query cache, and gone when the dialog closes. */
 export default function InviteDialog({
   config,
   record,
   again,
+  newSignIn = "",
   close,
 }: {
   config: ModelConfig;
   record: RecordData;
   again: boolean;
+  newSignIn?: string;
   close: () => void;
 }) {
   const { queryClient, startData } = useServices();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [link, setLink] = useState("");
+  const [link, setLink] = useState(newSignIn);
   // the window keeps the heading it opened with: making the link turns the person into one invited
   const [anew] = useState(again);
   const [copied, setCopied] = useState(false);
@@ -60,9 +63,26 @@ export default function InviteDialog({
   const name = text(record.display_name);
   return (
     // the link is shown once: nothing but Done and the cross closes it
-    <DialogShell dismissable={!pending && !link} close={close}>
+    <DialogShell
+      dismissable={!pending && !link}
+      close={close}
+      // the first link puts another button where the opener was
+      restoreFocus={({ defaultTarget }) =>
+        (!newSignIn &&
+          document.querySelector<HTMLElement>(
+            '[data-action="send_invitation_again"]',
+          )) ||
+        defaultTarget
+      }
+    >
       <DialogHeader
-        title={anew ? "New invitation link" : "Invitation link"}
+        title={
+          newSignIn
+            ? "New sign-in link"
+            : anew
+              ? "New invitation link"
+              : "Invitation link"
+        }
         close={close}
         disabled={pending}
       />

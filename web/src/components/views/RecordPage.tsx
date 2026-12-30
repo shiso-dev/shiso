@@ -148,6 +148,8 @@ export function RecordPage({
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
   const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
+  // a link shown once: never in the query cache
+  const [signInLink, setSignInLink] = useState("");
   // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
   const opened = useRef(false);
   useEffect(() => {
@@ -345,16 +347,19 @@ export function RecordPage({
       pending.current = false;
     }
   }
-  /** The verb's own handler, or else the plain call of its action. */
+  /** The verb's own handler, or else the plain call of its action. A link the server answers with
+   * is shown to the person who asked: it cannot be fetched again. */
   async function send(verb: string, record: RecordData) {
     const handler = actions.get(verb);
     if (handler) await handler(record, services, config.endpoint);
-    else
-      await writeJSON(
+    else {
+      const answer = await writeJSON<{ activation_url?: string } | undefined>(
         recordPath(config.endpoint, record.id, verb),
         "POST",
         services.startData.csrf_token,
       );
+      if (answer?.activation_url) setSignInLink(answer.activation_url);
+    }
   }
   /** Lists keep data for STALE_FRESH_MS (U5r3a): refresh them too, as a form save does. After a
    * deletion, not the record nor its chatter, which are still drawn: reading them would be a 404. */
@@ -557,6 +562,17 @@ export function RecordPage({
             record={data}
             again={Boolean(data.actions?.send_invitation_again)}
             close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {signInLink && dialog !== "confirm" && (
+        <Suspense fallback={null}>
+          <InviteDialog
+            config={config}
+            record={data}
+            again={false}
+            newSignIn={signInLink}
+            close={() => setSignInLink("")}
           />
         </Suspense>
       )}

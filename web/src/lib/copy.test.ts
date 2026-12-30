@@ -28,7 +28,9 @@ it.each([
   expect(await copyText("abc", input, "link")).toBe(false);
   expect(document.activeElement).toBe(input);
   expect([input.selectionStart, input.selectionEnd]).toEqual([0, 3]);
-  expect(said()).toEqual(["Could not copy. Select the link and copy it."]);
+  expect(said()).toEqual([
+    "Could not copy. The link is selected, copy it from there.",
+  ]);
 });
 
 it("selects the words of anything else", async () => {
@@ -38,6 +40,12 @@ it("selects the words of anything else", async () => {
   await copyText("ssh-ed25519 AAAA", code, "public key");
   expect(window.getSelection()!.toString()).toBe("ssh-ed25519 AAAA");
   expect(said()).toEqual([
-    "Could not copy. Select the public key and copy it.",
+    "Could not copy. The public key is selected, copy it from there.",
   ]);
+});
+
+it("asks to select it where nothing could be selected", async () => {
+  vi.stubGlobal("navigator", {});
+  await copyText("abc", () => null, "token");
+  expect(said()).toEqual(["Could not copy. Select the token and copy it."]);
 });
