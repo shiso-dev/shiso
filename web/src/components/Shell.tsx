@@ -1,4 +1,5 @@
 import { endPrefetching, usePrefetch } from "../lib/prefetch";
+import { shortCount } from "../lib/limits";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -171,6 +172,12 @@ function ShellFrame() {
       current: current?.key === item.key,
       section: item.section,
     }));
+  const waiting = attention.data?.count;
+  // The exact number, where the badge is cut at two digits.
+  const counted = (item: (typeof items)[number]) =>
+    item.action?.tag === "attention" && waiting !== undefined
+      ? `${item.label}, ${waiting}`
+      : undefined;
   const link = (item: (typeof items)[number]) => (
     <Link
       key={item.key}
@@ -178,6 +185,8 @@ function ShellFrame() {
       {...prefetch.onPath(item.route)}
       search={() => item.action.parameters}
       className={styles.navLink}
+      aria-label={counted(item)}
+      title={counted(item)}
       aria-current={current?.key === item.key ? "page" : undefined}
       state={{
         navigationKind: "menu",
@@ -194,12 +203,18 @@ function ShellFrame() {
         item.label
       )}
       {item.action?.tag === "attention" &&
-        // The count keeps its place when there is none, so nothing on the right moves.
-        (attention.data && attention.data.count > 0 ? (
-          <span className={styles.count}>{attention.data.count}</span>
-        ) : (
+        // The count always stands here, two digits wide, so nothing on the right moves. Until it
+        // is read its place is kept and it claims nothing.
+        (waiting === undefined ? (
           <span className={styles.count} data-pending="" aria-hidden="true">
-            00
+            0
+          </span>
+        ) : (
+          <span
+            className={styles.count}
+            data-quiet={waiting === 0 || undefined}
+          >
+            {shortCount(waiting)}
           </span>
         ))}
     </Link>

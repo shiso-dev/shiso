@@ -64,7 +64,9 @@ def test_search_caps_all_six_kinds_and_canonical_routes(world):
     # Operations are searched by what they apply to, not their private idempotency key.
     from fleet.operations.models import Operation
 
-    Operation.objects.update(targets=[{"type": "environment", "id": "Zebra"}])
+    for operation in Operation.objects.all():
+        targets = [{**target, "note": "Zebra"} for target in operation.targets]
+        Operation.objects.filter(pk=operation.pk).update(targets=targets)
     api = api_as(world.admin)
     response = api.get(URL, {"q": "Zebra"})
     assert response.status_code == 200
@@ -72,7 +74,13 @@ def test_search_caps_all_six_kinds_and_canonical_routes(world):
     assert Counter(r["kind"] for r in hits) == {k: 10 for k, _, _ in KINDS if k != "setting"}
     # An operation reads as on every other screen, not by its stored codes.
     said = {(r["label"], r["context"]) for r in hits if r["kind"] == "operation"}
-    shown = {(o.get_action_type_display(), STATUS_WORDS[o.state]) for o in Operation.objects.all()}
+    shown = {
+        (
+            api.get(f"/api/v1/models/operations.operation/{o.pk}").json()["title"],
+            STATUS_WORDS[o.state],
+        )
+        for o in Operation.objects.all()
+    }
     assert said and said <= shown
     routes = {kind: route for kind, route, _ in KINDS}
     for hit in hits:

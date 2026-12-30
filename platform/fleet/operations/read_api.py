@@ -86,7 +86,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         }
 
     def get_summary(self, obj: Operation) -> str:
-        return f"{self.get_title(obj)}."
+        return self.get_title(obj)
 
     @extend_schema_field(
         inline_serializer(

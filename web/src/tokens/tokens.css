@@ -124,7 +124,7 @@
   --shadow-card:
     0 1px 2px rgba(16, 16, 20, 0.05), 0 1px 1px rgba(16, 16, 20, 0.03); /* 1: resting cards */
   --shadow-popover:
-    0 4px 12px rgba(16, 16, 20, 0.08), 0 1px 3px rgba(16, 16, 20, 0.05); /* 2: menus, popovers, the hover lift */
+    0 4px 12px rgba(16, 16, 20, 0.08), 0 1px 3px rgba(16, 16, 20, 0.05); /* 2: menus, popovers, a button under the pointer */
   --shadow-dialog:
     0 20px 48px rgba(16, 16, 20, 0.16), 0 4px 12px rgba(16, 16, 20, 0.06); /* 3: dialogs */
   --shadow-button-hover: var(--shadow-popover); /* the sign-in pages name it */
@@ -147,7 +147,9 @@
   --motion-ui: 120ms; /* hover, focus and tint changes */
   --motion-enter: 280ms; /* a dialog rising into place */
   --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --button-lift: -1px; /* the one hover every button shares */
+  /* a part of an accent chip under the pointer */
+  --accent-shade: color-mix(in srgb, var(--accent) 16%, transparent);
+  --press-shade: 0.85; /* a button held down: darker than under the pointer */
   --column-min: 96px;
   --column-max: 1200px;
   --column-initial: 12.5rem;
@@ -161,7 +163,7 @@
   --search-popup-width: 28rem;
   --search-popup-height: 28rem;
   --account-width: 12rem;
-  --count-width: 1.875rem; /* the Attention count's pill, two digits wide */
+  --count-width: 1.875rem; /* the Attention count's pill: two digits, and "99+" */
   --workspace-pane: 14rem;
   --toast-progress-size: 0.1875rem;
   --toast-duration: 4s; /* the countdown bar; TOAST_MS in lib/limits.ts is the same time */
