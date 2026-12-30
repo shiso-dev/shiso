@@ -17,7 +17,7 @@ afterEach(() => getNotifications().items.forEach((item) => dismiss(item.id)));
 
 it.each([
   [true, "Public key copied."],
-  [false, "Could not copy the public key. Select it and copy."],
+  [false, "Could not copy. Select the public key and copy it."],
 ])("copies the value and says what happened", async (works, message) => {
   const user = userEvent.setup();
   const write = vi
