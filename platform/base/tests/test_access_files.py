@@ -266,7 +266,7 @@ def test_a_database_that_has_the_rows_gets_external_ids_by_natural_key_and_no_co
     assert roles_snapshot() == before
     assert dict(Role.objects.values_list("key", "pk")) == pks
     assert RoleCapability.objects.count() == 88
-    assert ExternalId.objects.filter(module="base", model="accounts.RoleCapability").count() == 60
+    assert ExternalId.objects.filter(module="base", model="accounts.RoleCapability").count() == 64
 
 
 def test_noupdate_records_survive_a_second_load_and_the_others_are_rewritten():

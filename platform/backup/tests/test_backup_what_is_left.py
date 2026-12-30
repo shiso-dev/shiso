@@ -329,7 +329,9 @@ def heard_too_late(boss: Any, env: Any) -> Operation:
     answer(question, finished(RUN, OLDER))
     ResourceLease.objects.filter(operation=operation).update(expires_at=timezone.now())
     leases.expire_leases()
-    leases.reconcile(boss, ResourceLease.objects.get(operation=operation).resource, "it is free")
+    # Not the turn on the server: that one is never flagged.
+    held = ResourceLease.objects.exclude(resource__startswith=leases.TURN).get(operation=operation)
+    leases.reconcile(boss, held.resource, "it is free")
     return operation
 
 
