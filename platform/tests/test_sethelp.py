@@ -102,3 +102,20 @@ def test_a_view_that_names_an_unknown_field_fails(part, attribute, message):
         broken = replace(model, form=replace(form, children=(header, group, *rest)))
     errors = validate(broken, {**models, MODEL: broken})
     assert any(message in error for error in errors), errors
+
+
+def test_every_yes_or_no_setting_says_what_on_does():
+    helps = list(Setting.objects.filter(type="bool").values_list("help", flat=True))
+    assert len(helps) >= 3 and all(text.startswith("On: ") for text in helps), helps
+
+
+def test_no_help_starts_in_the_middle_of_a_thought():
+    assert not Setting.objects.filter(help__startswith="Also").exists()
+    kept = Setting.objects.get(key="base.token_retention_days").help
+    assert kept.startswith("How long a token that no longer works stays listed")
+
+
+def test_the_enrolment_link_has_one_name():
+    setting = Setting.objects.get(key="fleet.enrollment_link_minutes")
+    assert "link" in setting.label and "link" in setting.help
+    assert "token" not in setting.help

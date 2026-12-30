@@ -39,6 +39,8 @@
 
 :root {
   color-scheme: light;
+  /* every tick box, inherited by the whole app */
+  accent-color: var(--accent);
 
   /* Neutrals (b.css: --surface, --bg, --sunken, --raised, --hover, --select, --line, --line-strong) */
   --surface: #ffffff; /* cards, panels, inputs */
@@ -292,4 +294,9 @@
   --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.65);
   --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* a tick box starts where the other values of its column start */
+input[type="checkbox"] {
+  margin-inline-start: 0;
 }

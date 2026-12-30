@@ -32,8 +32,8 @@ KEY = "fleet.approver_must_differ"
 SENTENCE = "Waits for somebody else who may approve, because you asked for it."
 FEW = (
     "Fewer than two people can approve everywhere. "
-    "Then nobody may be able to approve an operation that somebody asked for. "
-    "Give somebody else the permission to approve, or switch this off."
+    "Then an operation that the only approver asks for cannot be approved. "
+    "Give somebody else the permission to approve everywhere, or switch this off."
 )
 NOBODY = action_reasons.SELF_APPROVAL_NOBODY
 

@@ -15,6 +15,9 @@ from base.tests.outbox_helpers import committed
 from fleet.tests.operations_helpers import create
 
 from .test_u4a_e2e import authenticate
+from .test_u4a_e2e import ui_world as ui_world
+from .test_u5c3a_e2e import found as found
+from .test_u5c3a_e2e import open_discovery, tick
 from .test_web_e2e import page as page  # noqa: F401
 
 pytestmark = [pytest.mark.e2e, committed]
@@ -65,7 +68,7 @@ def test_a_yes_or_no_setting_is_a_tick_box_with_its_help(page, live_server, admi
     box.press("Space")  # by keyboard
     save(page)
     assert Setting.objects.get(key=KEY).value == "true"
-    way_out = "Give somebody else the permission to approve, or switch this off."
+    way_out = "Give somebody else the permission to approve everywhere, or switch this off."
     expect(page.get_by_text(way_out)).to_be_visible()
     expect(page.get_by_text("Yes", exact=True)).to_be_visible()
     edit(page)
@@ -108,3 +111,35 @@ def test_the_approvals_tab_tells_the_requester_who_can_help(page, live_server, a
     page.reload()
     tab.click()
     expect(page.get_by_role("tabpanel").get_by_text(action_reasons.SELF_APPROVAL)).to_be_visible()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_forms_tick_box_is_accent_and_stands_with_the_values(page, live_server, admin, scheme):  # noqa: F811
+    page.emulate_media(color_scheme=scheme)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{live_server.url}/configuration/{Setting.objects.get(key=KEY).pk}")
+    edit(page)
+    box = page.get_by_role("checkbox", name="Value", exact=True)
+    accent = accent_of(page)
+    assert box.evaluate("e => getComputedStyle(e).accentColor") == accent
+    values = page.get_by_text("No", exact=True)  # the Default, read-only in the same column
+    assert abs(box.bounding_box()["x"] - values.bounding_box()["x"]) <= 1
+
+
+def accent_of(page: Page) -> str:  # noqa: F811
+    return str(
+        page.evaluate(
+            """() => { const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = "var(--accent)";
+        const colour = getComputedStyle(probe).color; probe.remove(); return colour; }"""
+        )
+    )
+
+
+def test_a_lists_tick_box_has_the_accent_colour(page, live_server, found, ui_world):  # noqa: F811
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_discovery(page, live_server)
+    row = tick(page, "odoo-gamma")
+    mark = row.locator("label span[aria-hidden='true']")
+    assert mark.evaluate("e => getComputedStyle(e).backgroundColor") == accent_of(page)
