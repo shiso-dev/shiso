@@ -752,7 +752,15 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 		outside = append(outside, s.otherLogins(asking, *l, who)...)
 	}
 	said := map[string]bool{} // two roles can meet the same open database
-	outside = slices.DeleteFunc(outside, func(r reached) bool { again := said[r.text]; said[r.text] = true; return again })
+	outside = slices.DeleteFunc(outside, func(r reached) bool {
+		key := r.text
+		if r.beyond != nil {
+			key += "\x00" + r.beyond.Server
+		}
+		again := said[key]
+		said[key] = true
+		return again
+	})
 	if err := s.refuseBeyond(*l, who, outside); err != nil {
 		return nil, err
 	}
@@ -831,13 +839,14 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 // ownDatabases judges those of the list. At least one has to be an Odoo's, or this is no Odoo; each of the others
 // is a finding, whatever db_name says: deployed code can write odoo.conf.
 func (s server) ownDatabases(ctx context.Context, pg cluster, set odooSettings, l List) (found []reached, err error) {
-	odoos := 0
+	odoos, unanswered := 0, 0
 	for _, name := range l.Databases {
 		called, line := calledLike(name)
 		at := finding{Server: s.serverOf(set), Role: l.Role, Database: name}
 		a, err := s.about(ctx, pg.owner, set, name)
 		switch {
 		case err != nil:
+			unanswered++
 			at.Unclear = "database"
 			found = append(found, reached{what: "unknown", text: fmt.Sprintf("nobody can say whether the database %s is an Odoo's: %v", called, err), lines: line, beyond: &at})
 			continue
@@ -850,7 +859,7 @@ func (s server) ownDatabases(ctx context.Context, pg cluster, set odooSettings, 
 			found = append(found, s.foreignLogin(set, l.Role, name, a.Foreign))
 		}
 	}
-	if odoos == 0 && len(beyondOdoo(found)) == len(l.Databases) && !slices.ContainsFunc(found, func(r reached) bool { return r.beyond.Unclear != "" }) {
+	if odoos == 0 && unanswered == 0 { // no exception covers this
 		return nil, fmt.Errorf("none of the databases of %s is an Odoo's: it has no table ir_module_module that the database's owner owns", l.systemd())
 	}
 	return found, nil

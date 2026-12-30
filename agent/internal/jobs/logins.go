@@ -103,7 +103,8 @@ func (s server) outsideDatabase(ctx context.Context, pg cluster, set odooSetting
 	return []reached{r}
 }
 
-var socketName = regexp.MustCompile(`^(/.*)/\.s\.PGSQL\.([0-9]{1,5})$`)
+// A line of /proc/net/unix: six fields, the number of the inode padded with spaces, and the path, which can hold one.
+var socketLine = regexp.MustCompile(`^\S+ (?:\S+ ){5} *[0-9]+ (/.*)/\.s\.PGSQL\.([0-9]{1,5})$`)
 
 // sockets are those of every PostgreSQL that listens here, also one that no package knows of.
 func (s server) sockets() (all []odooSettings, err error) {
@@ -112,11 +113,7 @@ func (s server) sockets() (all []odooSettings, err error) {
 		return nil, err
 	}
 	for _, line := range strings.Split(string(text), "\n") {
-		f := strings.SplitN(line, " ", 8) // the path is the last, and can hold a space
-		if len(f) != 8 {
-			continue
-		}
-		if m := socketName.FindStringSubmatch(strings.TrimLeft(f[7], " ")); m != nil {
+		if m := socketLine.FindStringSubmatch(line); m != nil {
 			port, _ := strconv.Atoi(m[2])
 			all = append(all, odooSettings{Socket: s.realFolder(m[1]), Port: port})
 		}
@@ -140,41 +137,78 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 		unclear(l.database(), "", "postgres-user", err.Error())
 		return found
 	}
+	var asked []fs.FileInfo
+	listed := !filepath.IsAbs(l.Socket) // a server elsewhere has no socket here
 	for _, set := range all {
 		path := fmt.Sprintf("%s/.s.PGSQL.%d", set.Socket, set.Port)
 		at := s.serverOf(set)
 		main := at == s.serverOf(l.database())
-		info, err := os.Stat(s.at(path))
-		hidden := err != nil
+		info, err := os.Lstat(s.at(path)) // a link is not followed: whoever made it chooses where it leads
+		hidden := errors.Is(err, fs.ErrNotExist)
 		if hidden { // the job has a /tmp of its own
-			if info, err = os.Lstat(s.at("/proc/1/root" + path)); err != nil {
-				continue // nothing listens there any more
+			info, err = os.Lstat(s.at("/proc/1/root" + path))
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // nothing listens there any more
+		}
+		listed = listed || main
+		if err != nil {
+			unclear(set, "", "socket", fmt.Sprintf("a PostgreSQL at port %d cannot be looked at", set.Port))
+			continue
+		}
+		owner := strconv.Itoa(int(info.Sys().(*syscall.Stat_t).Uid))
+		shown := strconv.Quote(path)
+		if checkPath("socket", path) != nil { // any user chooses it, and it could be a line to paste
+			shown = fmt.Sprintf("of port %d in a folder with an odd name", set.Port)
+		}
+		why, wrong := "", ""
+		switch {
+		case info.Mode()&fs.ModeSocket == 0:
+			why, wrong = "socket-owner", "is not a socket"
+		case owner != postgres.uid:
+			why, wrong = "socket-owner", "is not one of PostgreSQL's user "+postgres.name
+		case !hidden:
+			if holder, safe := s.socketFolder(set.Socket, postgres.uid); !safe {
+				why, wrong, owner = "socket-folder", "lies in a folder that anybody can change, or somebody else", holder
 			}
 		}
-		if owner := strconv.Itoa(int(info.Sys().(*syscall.Stat_t).Uid)); owner != postgres.uid {
+		switch {
+		case wrong != "" && main: // the look at the databases of the list says so
+		case wrong != "":
 			// Any user can make such a socket, and it must not hold up his neighbours.
-			shown := strconv.Quote(path)
-			if checkPath("socket", path) != nil { // any user chooses it, and it could be a line to paste
-				shown = fmt.Sprintf("of port %d in a folder with an odd name", set.Port)
-			}
-			text := fmt.Sprintf("the socket %s is not one of PostgreSQL's user %s, so it was not asked", shown, postgres.name)
-			switch {
-			case main: // the look at the databases of the list says so
-			case s.ofOdoo(ctx, owner, who):
+			text := fmt.Sprintf("the socket %s %s, so it was not asked", shown, wrong)
+			if s.ofOdoo(ctx, owner, who) {
 				found = append(found, reached{what: "unknown", text: text})
-			default:
-				unclear(set, "", "socket-owner", text+": "+"nobody can say what answers there")
+			} else {
+				unclear(set, "", why, text+": nobody can say what answers there")
 			}
-			continue
-		}
-		if hidden {
+		case hidden:
 			unclear(set, "", "hidden", fmt.Sprintf("the PostgreSQL at %s cannot be seen from here", at))
-			continue
+		case !slices.ContainsFunc(asked, func(o fs.FileInfo) bool { return os.SameFile(o, info) }):
+			asked = append(asked, info)
+			uid, _ := strconv.Atoi(postgres.uid)
+			found = append(found, s.loginsOn(ctx, cluster{owner: uid}, set, l, who, main)...)
 		}
-		uid, _ := strconv.Atoi(postgres.uid)
-		found = append(found, s.loginsOn(ctx, cluster{owner: uid}, set, l, who, main)...)
+	}
+	if !listed {
+		unclear(l.database(), "", "no-socket", fmt.Sprintf("the socket of the PostgreSQL at %s is not among those that listen, so nobody can say who else may log in there", s.serverOf(l.database())))
 	}
 	return found
+}
+
+// socketFolder: only PostgreSQL's user or root can put another socket in the place of this one. It also gives whose
+// folder it is.
+func (s server) socketFolder(dir, postgres string) (holder string, safe bool) {
+	info, err := os.Lstat(s.at(dir))
+	if err != nil || !info.IsDir() {
+		return "", false
+	}
+	holder = strconv.Itoa(int(info.Sys().(*syscall.Stat_t).Uid))
+	ours := holder == strconv.Itoa(s.uid)
+	if info.Mode()&fs.ModeSticky != 0 && ours { // /tmp: whoever made a file there is the only one who can replace it
+		return holder, true
+	}
+	return holder, info.Mode().Perm()&0o002 == 0 && s.parents(dir) == nil && (ours || holder == postgres)
 }
 
 // database is where the list says that its databases are.
@@ -265,7 +299,13 @@ func (s server) loginsOn(ctx context.Context, pg cluster, set odooSettings, l Li
 			}
 		}
 		set.Role = role
-		found = append(found, s.openToAll(ctx, c, set, &List{Databases: listed})...)
+		open := s.openToAll(ctx, c, set, &List{Databases: listed})
+		if !main { // the same names can be on two servers
+			for i := range open {
+				open[i].text = fmt.Sprintf("on the PostgreSQL at %s: %s", at, open[i].text)
+			}
+		}
+		found = append(found, open...)
 	}
 	return found
 }

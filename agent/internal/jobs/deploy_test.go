@@ -296,7 +296,7 @@ func loginsOf(rules ...string) string {
 }
 
 func unixSocket(path string) string {
-	return "0000000000000000: 00000002 00000000 00010000 0001 01 1234 " + path + "\n"
+	return "0000000000000000: 00000002 00000000 00010000 0001 01  1234 " + path + "\n"
 }
 
 func answered(text string) (string, error) {

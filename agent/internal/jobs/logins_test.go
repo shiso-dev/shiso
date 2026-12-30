@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -192,4 +193,60 @@ func (w *world) socket(dir string, port int) {
 	if err := unix.Mknod(w.s.at(fmt.Sprintf("%s/.s.PGSQL.%d", dir, port)), unix.S_IFSOCK|0o777, 0); err != nil {
 		w.t.Fatal(err)
 	}
+}
+
+// The socket of the list has to be among those that listen: else nobody looked for other roles there.
+func TestTheSocketOfTheListIsNotAmongThoseThatListen(t *testing.T) {
+	w := newWorld(t)
+	w.write("/proc/net/unix", "x\n")
+	w.refuses("not found", "is not among those that listen", argsOf())
+}
+
+// The same database name on two PostgreSQL servers is two findings: the exception for one says nothing about the other.
+func TestTheSameDatabaseOnTwoServers(t *testing.T) {
+	w := newWorld(t)
+	w.doors(`["accounting",true,true],["prod",true,true]`)
+	w.about = map[string]string{"accounting": aboutOther}
+	w.inside = map[string]string{"accounting": open}
+	w.excuse()
+	w.mustAllow(argsOf())
+	w.second(peerForAll, rule("acme", "trust"))
+	w.logins["/run/postgresql"] = loginsOf(peerForAll)
+	w.roles = map[string]string{pg5433 + " odoo": noDatabases, pg5433 + " acme": `{"found":true,"databases":[],"doors":[["accounting",true,true]]}`}
+	if got := w.checked(); got["result"][0] != "refused" || !strings.Contains(got["reason"][0], pg5433) {
+		t.Error(got)
+	}
+}
+
+// A neighbour replaces the socket he made by a link to the real one: it is not PostgreSQL's, whatever it leads to,
+// and the server behind it is not judged again under his name.
+func TestALinkToTheSocketOfPostgreSQL(t *testing.T) {
+	w := newWorld(t)
+	w.folder("/srv/b", 0o755)
+	os.Symlink(w.s.at("/run/postgresql/.s.PGSQL.5432"), w.s.at("/srv/b/.s.PGSQL.5432"))
+	w.write("/proc/net/unix", "x\n"+unixSocket("/run/postgresql/.s.PGSQL.5432")+unixSocket("/srv/b/.s.PGSQL.5432"))
+	w.users["shiso-agent"] = "9998 shiso-agent" // else what is this test's user's is only shown
+	w.refuses("a link", "is not a socket", argsOf())
+	for _, call := range w.calls {
+		if strings.Contains(call, "-h /srv/b") {
+			t.Error("asked:", call)
+		}
+	}
+}
+
+// A folder that anybody can change is not asked either.
+func TestASocketInAFolderThatAnybodyCanChange(t *testing.T) {
+	w := newWorld(t)
+	w.socket("/srv/pg2", 5433)
+	os.Chmod(w.s.at("/srv/pg2"), 0o777)
+	w.write("/proc/net/unix", "x\n"+unixSocket("/run/postgresql/.s.PGSQL.5432")+unixSocket("/srv/pg2/.s.PGSQL.5433"))
+	w.users["shiso-agent"] = "9998 shiso-agent" // else what is this test's user's is only shown
+	w.refuses("open folder", "anybody can change", argsOf())
+}
+
+// A login for a foreign server does not turn "no Odoo" into something that an exception can allow.
+func TestNoDatabaseIsAnOdoosAndOneKeepsAForeignLogin(t *testing.T) {
+	w := newWorld(t)
+	w.about = map[string]string{"prod": `{"odoo":false,"empty":false,"foreign":"other"}`}
+	w.refuses("no Odoo", "none of the databases", argsOf())
 }

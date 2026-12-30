@@ -117,6 +117,24 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 		do("shiso_a", "shiso_a", "CREATE TABLE still_works (id int)") // Odoo makes tables with every module
 	}
 	is("nothing is open", "")
+	// "postgres" as PostgreSQL makes it is empty, and shown when it is open; with a table of somebody's it is refused.
+	refusedFor := func() bool {
+		l := List{Name: "a", Service: "systemd:a.service", Role: set.Role, Socket: set.Socket, Port: set.Port}
+		outside, err := s.readDatabases(t.Context(), &l, set, accountOf{name: "shiso_a", uid: "4041"}, false)
+		if err != nil || len(outside) != 1 {
+			t.Fatal(err, outside)
+		}
+		return outside[0].beyond != nil
+	}
+	do("postgres", "postgres", "GRANT CREATE ON SCHEMA public TO PUBLIC")
+	if refusedFor() {
+		t.Error("an empty postgres is refused")
+	}
+	do("postgres", "postgres", "CREATE TABLE public.shiso_kept (id int)")
+	if !refusedFor() {
+		t.Error("a postgres with a table is not refused")
+	}
+	do("postgres", "postgres", "DROP TABLE public.shiso_kept", "REVOKE CREATE ON SCHEMA public FROM PUBLIC")
 	// Whoever made his Odoo's role a superuser comes in everywhere, and would run what our role leaves there.
 	do("postgres", "postgres", "GRANT CREATE ON SCHEMA public TO PUBLIC", "ALTER ROLE shiso_b SUPERUSER")
 	is("the neighbour is a superuser", "postgres")
