@@ -51,6 +51,17 @@ func texts(shared []reached) (all []string) {
 	return all
 }
 
+// linesFor are all lines that help against these, for the server.
+func linesFor(shared []reached) string {
+	var all []string
+	for _, r := range shared {
+		if r.lines != "" {
+			all = append(all, plain(r.lines))
+		}
+	}
+	return strings.Join(all, "\n")
+}
+
 // orderFacts is what the server's own files say about its environment, for the check of an order: there are none when
 // what judge found (now) is not what the administrator said yes to, or when he did not say yes for this server: then an
 // order meets no key. It leaves out what is read where the order is used: the agent, the machine, and whether the
@@ -204,7 +215,11 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 	}
 	for _, other := range shared {
 		r["shared"] = append(r["shared"], plain(other.what))
-		r["shared_text"] = append(r["shared_text"], plain(other.text))
+		text := plain(other.text)
+		if other.lines != "" {
+			text += " Its administrator finds the lines for this on the server, after a new look at the setup in SHISO: sudo shiso-agent job last"
+		}
+		r["shared_text"] = append(r["shared_text"], text)
 	}
 	s.addons(ctx, l, now, e, s.limit-time.Since(start), r)
 	return r

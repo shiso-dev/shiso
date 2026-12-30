@@ -56,7 +56,9 @@ func deploys() statement.Setup {
 		Submodules: []string{}, HostKeys: []string{hostKey}}}
 }
 
-func noDeploys() statement.Setup { return statement.Setup{Action: "remove", Part: "deploy", Unit: odoo} }
+func noDeploys() statement.Setup {
+	return statement.Setup{Action: "remove", Part: "deploy", Unit: odoo}
+}
 
 // orderFor is a whole order for environment 41, as SHISO would sign it.
 func (w *world) orderFor(o statement.Setup) statement.Statement {
@@ -121,7 +123,9 @@ func (w *world) setsUp(o statement.Setup) deploy.Result {
 	return w.orders(w.orderFor(o))
 }
 
-func result(r deploy.Result) string { return strings.Join(append(slices.Clone(r["result"]), r["reason"]...), ": ") }
+func result(r deploy.Result) string {
+	return strings.Join(append(slices.Clone(r["result"]), r["reason"]...), ": ")
+}
 
 // besides is the server without what a look may change: its request and the last text.
 func (w *world) besides() string {
@@ -234,11 +238,17 @@ func TestASetupWritesWhatWasRead(t *testing.T) {
 // 16: what changes between the look and the order.
 func TestASetupAfterAChange(t *testing.T) {
 	for name, change := range map[string]func(*world){
-		"the user":        func(w *world) { w.service(odoo, "other", "/usr/bin/python3 /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf") },
-		"the database":    func(w *world) { w.write("/etc/odoo/odoo.conf", "[options]\ndb_name = else\n"); w.pg = `{"found":true,"databases":[["else",true,true],["prod",true,true]]}` },
-		"a neighbour":     func(w *world) { w.service("web.service", "odoo", "/usr/bin/web") },
-		"no more db_name": func(w *world) { w.write("/etc/odoo/odoo.conf", "[options]\n"); w.pg = `{"found":true,"databases":[["else",true,true],["prod",true,true]]}` },
-		"PYTHONPATH":      func(w *world) { w.sets("Environment=PYTHONPATH=/opt/mine", "/opt/mine") },
+		"the user": func(w *world) { w.service(odoo, "other", "/usr/bin/python3 /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf") },
+		"the database": func(w *world) {
+			w.write("/etc/odoo/odoo.conf", "[options]\ndb_name = else\n")
+			w.pg = `{"found":true,"databases":[["else",true,true],["prod",true,true]]}`
+		},
+		"a neighbour": func(w *world) { w.service("web.service", "odoo", "/usr/bin/web") },
+		"no more db_name": func(w *world) {
+			w.write("/etc/odoo/odoo.conf", "[options]\n")
+			w.pg = `{"found":true,"databases":[["else",true,true],["prod",true,true]]}`
+		},
+		"PYTHONPATH": func(w *world) { w.sets("Environment=PYTHONPATH=/opt/more", "/opt/more") },
 	} {
 		w := readyWorld(t)
 		o := deploys()
@@ -265,11 +275,16 @@ func TestOrdersThatDoNotCount(t *testing.T) {
 		"another environment": {func(s *statement.Statement, _ *setup.Request) { s.Environment = 42 }, "for another environment"},
 		"expired":             {func(s *statement.Statement, _ *setup.Request) { s.ExpiresAt = "2027-01-01T00:00:00Z" }, "expired"},
 		"an old number":       {func(s *statement.Statement, _ *setup.Request) { s.Number = 5 }, "newer order"},
-		"a number far ahead":  {func(s *statement.Statement, _ *setup.Request) { s.Number = 1<<63 - 1 }, "number"},
+		"a number far ahead":  {func(s *statement.Statement, _ *setup.Request) { s.Number = 1<<53 - 1 }, "number"},
 		"without the code":    {func(s *statement.Statement, _ *setup.Request) { s.Authority = "person" }, "needs a person with the code"},
 		"by a rule":           {func(s *statement.Statement, _ *setup.Request) { s.Authority = "rule" }, "needs a person with the code"},
-		"a folder more":       {func(s *statement.Statement, _ *setup.Request) { s.Setup.Backup = &statement.SetupBackup{Database: "prod", DatabaseNumber: 1} }, "not valid"},
-		"a line break":        {func(s *statement.Statement, _ *setup.Request) { s.Setup.Unit = "a\nb.service"; s.Service = "systemd:a\nb.service" }, "not valid"},
+		"a folder more": {func(s *statement.Statement, _ *setup.Request) {
+			s.Setup.Backup = &statement.SetupBackup{Database: "prod", DatabaseNumber: 1}
+		}, "not valid"},
+		"a line break": {func(s *statement.Statement, _ *setup.Request) {
+			s.Setup.Unit = "a\nb.service"
+			s.Service = "systemd:a\nb.service"
+		}, "not valid"},
 	} {
 		w := readyWorld(t)
 		o := deploys()
@@ -330,8 +345,8 @@ func TestTheSetupJobTakesOnlyItsRequests(t *testing.T) {
 		"with a space":   good.Text() + " ",
 	} {
 		w := readyWorld(t)
-		w.write(setupAsked+"/request.json", text)
 		before := w.besides()
+		w.write(setupAsked+"/request.json", text)
 		var out bytes.Buffer
 		if code := w.s.runSetup(&out); code == 0 || !strings.Contains(out.String(), "bad_request") {
 			t.Errorf("%s: %s", name, out.String())
@@ -491,7 +506,7 @@ func TestLinesToPasteStayOnTheServer(t *testing.T) {
 	}
 	var out bytes.Buffer
 	if err := w.s.last(&out); err != nil || !strings.Contains(out.String(), line) || !strings.Contains(out.String(), `"REVOKE ALL"`) ||
-		!strings.HasPrefix(out.String(), "2027-01-15T08:00:00Z, environment 41, deploy") {
+		!strings.HasPrefix(out.String(), "2027-01-15T08:00:00Z, ") || !strings.Contains(strings.Split(out.String(), "\n")[0], ", environment 41, deploy, allow, "+odoo) {
 		t.Errorf("%v\n%s", err, out.String())
 	}
 	if info, err := os.Lstat(w.s.at(lastText)); err != nil || info.Mode().Perm() != 0o600 {

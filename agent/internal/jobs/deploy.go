@@ -108,6 +108,9 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err != nil {
 		return err
 	}
+	if old != nil && s.unitLost(*old) {
+		return s.putBack(ctx, *old, before, in, out)
+	}
 	services := []List{l}
 	if old != nil {
 		services = append(services, *old) // it may name another service
@@ -126,7 +129,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		case strings.HasPrefix(l.systemd(), "shiso-copy-"):
 			return errors.New("--accept-rules: a staging copy (shiso-copy-) holds real data, so it always needs a person")
 		case len(shared) > 0:
-			return fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(texts(shared), "; "))
+			return withLines{fmt.Errorf("--accept-rules: the code of this environment can reach another one, so it always needs a person: %s", strings.Join(texts(shared), "; ")), linesFor(shared)}
 		}
 	}
 	if err := l.check(); err != nil {
@@ -136,7 +139,7 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 	if err != nil {
 		return err
 	}
-	w.print(out, old, texts(shared))
+	w.print(out, old, shared)
 	if len(w.changed) == 0 && !w.unread {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
@@ -187,6 +190,17 @@ func (s server) beside(l List) (old *List, err error) {
 // for hours. It is an error while a change of the release is unfinished: the job that puts it back needs its list and
 // its unit as they are.
 func (s server) lock(l List) (*os.File, error) {
+	lock, err := s.lockRecords(l)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.finished(l); err != nil {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
+}
+
+func (s server) lockRecords(l List) (*os.File, error) {
 	if err := s.ownFolder(l.stateFolder(), strconv.Itoa(s.uid), strconv.Itoa(s.gid), 0o700); err != nil {
 		return nil, err
 	}
@@ -195,14 +209,42 @@ func (s server) lock(l List) (*os.File, error) {
 		return nil, err
 	}
 	defer records.Close()
-	lock, err := deploy.Lock(records, 0)
+	return deploy.Lock(records, 0)
+}
+
+// unitLost: a change of the release was cut off, and the unit that would put it back is gone.
+func (s server) unitLost(l List) bool {
+	if _, err := os.Lstat(s.at(unitDir + "/" + l.unitName() + ".service")); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	_, open := os.Lstat(s.at(helper.ClosedMark(l.Service)))
+	return open == nil || s.finished(l) != nil
+}
+
+// putBack writes that unit once more, as its list says, and starts it. Nothing else can be looked at before: the Odoo can
+// still be closed.
+func (s server) putBack(ctx context.Context, l List, before seen, in io.Reader, out io.Writer) error {
+	unit := l.unitName() + ".service"
+	fmt.Fprintf(out, `A change of the release of environment %d was cut off, and %s, which puts back what ran before, is gone.
+This writes that unit as it was and starts it, and changes nothing else. Then look again.
+`, l.Environment, unit)
+	whole, err := s.agreed(before, in, out)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.finished(l); err != nil {
-		return nil, errors.Join(err, lock.Close())
+	defer whole.Close()
+	confFolder, _ := s.confFolder(l)
+	if err := replaceFile(s.at(unitDir+"/"+unit), l.render(confFolder)); err != nil {
+		return err
 	}
-	return lock, nil
+	if _, err := s.systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	_, started := s.systemctl(ctx, "start", "--wait", "--", unit)
+	if left := errors.Join(s.free(ctx, l), s.finished(l)); left != nil {
+		return errors.Join(left, started)
+	}
+	return nil
 }
 
 func (s server) finished(l List) error {
@@ -400,38 +442,41 @@ func (l List) lines() (all [][2]string) {
 	return all
 }
 
-// print is the whole list the first time, and later only what changes.
-func (w work) print(out io.Writer, old *List, shared []string) {
+// print is the whole list each time, with its changes marked: SHISO shows this one text and no history.
+func (w work) print(out io.Writer, old *List, shared []reached) {
 	line := func(sign string, l [2]string) { fmt.Fprintf(out, "%s%-16s %s\n", sign, l[0], l[1]) }
-	now := w.list.lines()
-	if old == nil {
-		fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders signed with the key of the yes for this server, and nothing else:\n\n")
-		for _, l := range now {
-			line("  ", l)
+	now, was := w.list.lines(), w.list.lines()
+	fmt.Fprintf(out, "SHISO may deploy to this Odoo, with orders signed with the key of the yes for this server, and nothing else:\n\n")
+	if old != nil {
+		was = old.lines()
+	}
+	for _, l := range was {
+		if !slices.Contains(now, l) {
+			line("- ", l)
 		}
+	}
+	for _, l := range now {
+		if slices.Contains(was, l) {
+			line("  ", l)
+		} else {
+			line("+ ", l)
+		}
+	}
+	if old == nil {
 		fmt.Fprintf(out, `
 Compare the keys of the Git hosts with those that the hosts publish.
 This Odoo gets a drop-in, and is not restarted now:
 
 %s
 `, dropIn(w.list.systemd(), w.list.pythonPath(), true))
-	} else {
-		was := old.lines()
-		for _, l := range was {
-			if !slices.Contains(now, l) {
-				line("- ", l)
-			}
-		}
-		for _, l := range now {
-			if !slices.Contains(was, l) {
-				line("+ ", l)
-			}
-		}
 	}
 	if len(shared) > 0 {
 		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
 		for _, who := range shared {
-			fmt.Fprintf(out, "  %s\n", plain(who))
+			fmt.Fprintf(out, "  %s\n", plain(who.text))
+			if who.lines != "" {
+				paste(out, "    "+plain(who.lines))
+			}
 		}
 	}
 	if len(w.changed) > 0 {

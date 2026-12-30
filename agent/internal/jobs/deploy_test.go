@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -220,7 +221,7 @@ func (w *world) systemctl(args []string) (string, error) {
 		}
 		link := w.s.at("/etc/systemd/system/multi-user.target.wants/" + args[len(args)-1])
 		if args[0] == "disable" {
-			return "", os.Remove(link)
+			return "", gone(os.Remove(link))
 		}
 		os.MkdirAll(filepath.Dir(link), 0o755)
 		return "", os.Symlink("../"+args[len(args)-1], link)
@@ -379,7 +380,7 @@ func TestDeployRefusesAConfigurationElsewhere(t *testing.T) {
 }
 
 // Case 3.
-func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
+func TestDeployAsksAndMarksWhatChanges(t *testing.T) {
 	w := newWorld(t)
 	before := w.tree()
 	out, err := w.allow("no", argsOf())
@@ -399,7 +400,7 @@ func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
 		t.Errorf("the same again: %v\n%s", err, out)
 	}
 	out, err = w.allow("no", argsOf("--submodule", "git@git.example.com:OCA/web.git"))
-	if err == nil || !strings.Contains(out, "OCA/web.git") || !strings.Contains(out, "OCA/server-tools.git") || strings.Contains(out, signerA) || strings.Contains(out, "acme/odoo.git") || w.tree() != before {
+	if err == nil || !regexp.MustCompile(`(?m)^\+ submodule .*OCA/web.git$`).MatchString(out) || !regexp.MustCompile(`(?m)^- submodule .*OCA/server-tools.git$`).MatchString(out) || strings.Contains(out, signerA) || !regexp.MustCompile(`(?m)^  code from .*acme/odoo.git$`).MatchString(out) || w.tree() != before {
 		t.Errorf("one change: %v\n%s", err, out)
 	}
 	// A file that somebody changed is a change too, though the list is the same.

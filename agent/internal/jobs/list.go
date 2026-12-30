@@ -295,8 +295,8 @@ func (s server) state(l List, old *List) (string, error) {
 		return "", err
 	}
 	last := facts.LastNumber
-	const hour = 60 * 60 * 1000
-	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+hour) {
+	const ahead = 70 * 60 * 1000 // the most that an order can be
+	if now := s.now().UnixMilli(); old == nil && (last < now || last > now+ahead) {
 		facts.LastNumber = now
 	}
 	return facts.Text(), nil

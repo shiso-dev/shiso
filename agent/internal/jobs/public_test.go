@@ -65,16 +65,16 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	// What is said, and that it counts.
 	w := newWorld(t)
 	w.doors(everywhere)
-	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client b","lines":"REVOKE a; REVOKE b;"}`}
+	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client-b","lines":"REVOKE a; REVOKE b;"}`}
 	const said = `the database "else" is open: whoever can log in to this PostgreSQL may create things in it that others then run and has a right on 7 of its tables. ` +
-		`Once it is closed, only its owner "client b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them. ` +
-		`Its administrator closes it with these lines, connected to this database: REVOKE a; REVOKE b; And so for each other table.`
-	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n") {
+		`Once it is closed, only its owner "client-b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them.`
+	const lines = `Its administrator closes it with these lines, connected to this database: REVOKE a; REVOKE b; And so for each other table.`
+	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n    "+lines+"\n") {
 		t.Errorf("%s", out)
 	}
 	w.pg = strings.Replace(w.pg, `["theirs",true,false]`, `["theirs",false,false]`, 1)
 	w.refuses("without a person", said, staging())
-	if got := w.checked(); fmt.Sprint(got["shared"], got["shared_text"]) != "[database:else] ["+said+"]" {
+	if got := w.checked(); fmt.Sprint(got["shared"], got["shared_text"]) != "[database:else] ["+said+" Its administrator finds the lines for this on the server, after a new look at the setup in SHISO: sudo shiso-agent job last]" {
 		t.Errorf("%v", got)
 	}
 }
