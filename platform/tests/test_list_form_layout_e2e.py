@@ -88,11 +88,12 @@ CELLS = """() => {
       }
       const box = td.querySelector('[class*=checkbox]');
       const badge = cell.querySelector('[data-tone]');
-      const first = box ?? badge ?? texts(cell)[0];
-      if (first) {
-        const r = first.nodeType === 3 ? rectOf(first) : first.getBoundingClientRect();
-        if (r.height) centres.push([column, (r.top + r.bottom) / 2]);
-      }
+      // the box around all that the cell shows: a name with a small line under it is one block
+      const shown = [...(box ? [box] : badge ? [badge] : []).map((e) => e.getBoundingClientRect()),
+        ...texts(cell).map(rectOf)].filter((r) => r.height);
+      if (shown.length)
+        centres.push([column, (Math.min(...shown.map((r) => r.top)) +
+          Math.max(...shown.map((r) => r.bottom))) / 2]);
     }
     const ys = centres.map((c) => c[1]);
     if (!phone && ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 1)

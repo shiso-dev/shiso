@@ -6,8 +6,11 @@ from typing import Any
 
 from django.db.models import Prefetch, Q, QuerySet
 from django.utils import timezone
+from rest_framework.request import Request
 
+from base.accounts.list_permissions import list_view
 from base.configuration.values import settings_value
+from base.inheritance import once
 from discovery.models import Relation, Resource, Scan
 from fleet.agents.models import Agent, Host
 from fleet.agents.services import is_live, sample_interval
@@ -165,3 +168,18 @@ def environment_resources(ids: list[int]) -> dict[int, list[Resource]]:
         if env in grouped and pk in by_id:
             grouped[env][pk] = by_id[pk]
     return {pk: list(rows.values()) for pk, rows in grouped.items()}
+
+
+def observed_environments(request: Request) -> list[tuple[Any, dict[str, Any]]]:
+    """Each environment the caller may list, with its observation: the one reading behind the
+    "Out of date" and "Not checked yet" rows of Attention and the list's filter."""
+    from base.tenancy.api import EnvironmentViewSet
+
+    def read() -> list[tuple[Any, dict[str, Any]]]:
+        view = list_view(request, EnvironmentViewSet)
+        environments = list(view.get_queryset()) if view is not None else []
+        grouped = environment_resources([env.pk for env in environments])
+        sampled = sampled_for([r for rows in grouped.values() for r in rows])
+        return [(env, observation(grouped[env.pk], sampled=sampled)) for env in environments]
+
+    return once(request, ("observed_environments",), read)

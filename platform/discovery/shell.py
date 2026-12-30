@@ -7,6 +7,7 @@ from typing import Any
 from django.db.models import QuerySet
 from rest_framework.request import Request
 
+from base.accounts.models import ADMINISTRATOR
 from base.shell import environment_address
 from base.shell_parts import (
     LATER,
@@ -23,36 +24,42 @@ from discovery import adoption, workspace
 from discovery.api import ProposalViewSet, ResourceViewSet
 from discovery.attention import separations
 from discovery.models import DriftProposal, Resource
-from discovery.observation import environment_resources, observation, sampled_for
+from discovery.observation import observed_environments
 from fleet.permission_keys import DISCOVER_HOSTS
 
 
-def _unchecked_environments(view: Any) -> list[tuple[Environment, dict[str, Any]]]:
-    """The environments whose last check is too old or missing, each with its observation."""
-    environments = list(view.get_queryset())
-    grouped = environment_resources([env.pk for env in environments])
-    sampled = sampled_for([r for rows in grouped.values() for r in rows])
-    observed = [(env, observation(grouped[env.pk], sampled=sampled)) for env in environments]
-    return [(env, obs) for env, obs in observed if obs["freshness"] in ("stale", "unknown")]
+def _environments(request: Request, freshness: str) -> list[tuple[Environment, dict[str, Any]]]:
+    return [(env, o) for env, o in observed_environments(request) if o["freshness"] == freshness]
 
 
-def _environment_clients(request: Request, view: Any) -> Iterable[int | None]:
-    return [env.client_id for env, _ in _unchecked_environments(view)]
-
-
-def _environment_items(request: Request, view: Any) -> list[dict[str, Any]]:
+def _environment_items(
+    request: Request, kind: AttentionKind, freshness: str
+) -> list[dict[str, Any]]:
     return [
         attention_item(
-            f"{obs['freshness']}_environment",
+            f"{freshness}_environment",
             env,
             env.name,
             obs["observed_at"] or env.client.created_at,
             environment_address(env),
             {env.client_id},
             env.kind == "production",
+            kind.list_detail,  # one alone says what the line of several says
         )
-        for env, obs in _unchecked_environments(view)
+        for env, obs in _environments(request, freshness)
     ]
+
+
+def _environment_source(
+    kind: AttentionKind, freshness: str, permission: str = ""
+) -> AttentionSource:
+    return AttentionSource(
+        lambda request, view: _environment_items(request, kind, freshness),
+        (kind,),
+        viewset=EnvironmentViewSet,
+        permission=permission,
+        clients=lambda request, view: [e.client_id for e, _ in _environments(request, freshness)],
+    )
 
 
 def _open_proposals(view: Any) -> QuerySet[DriftProposal]:
@@ -102,8 +109,10 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
                 )
             )
     shared = separations(view)
-    names = workspace.environment_targets(
-        {m["environment"] for _, members in shared for m in members}
+    seen = {m["environment"] for _, members in shared for m in members}
+    names = workspace.environment_targets(seen)
+    production = set(
+        Environment.objects.filter(pk__in=seen, kind="production").values_list("pk", flat=True)
     )
     for resource, members in shared:
         label = _separation_label(resource, [names[m["environment"]]["name"] for m in members])
@@ -111,7 +120,13 @@ def _resource_items(request: Request, view: Any) -> list[dict[str, Any]]:
         clients = {m["client"] for m in members}
         items.append(
             attention_item(
-                resource.derived["isolation"], resource, label, resource.first_seen, route, clients
+                resource.derived["isolation"],
+                resource,
+                label,
+                resource.first_seen,
+                route,
+                clients,
+                any(m["environment"] in production for m in members),
             )
         )
     return items
@@ -139,14 +154,24 @@ def _resource_route(ctx: Any, resource: Any) -> str:
 
 
 ATTENTION = [
-    AttentionSource(
-        _environment_items,
-        (
-            AttentionKind("stale_environment", "Out of date", SOON, "warning", "clock"),
-            AttentionKind("unknown_environment", "Not checked yet", SOON, "neutral", "unknown"),
+    _environment_source(
+        AttentionKind("stale_environment", "Out of date", SOON, "warning", "clock"), "stale"
+    ),
+    # a line only an administrator can act on; it opens the list filtered to exactly these
+    _environment_source(
+        AttentionKind(
+            "unknown_environment",
+            "Not checked yet",
+            LATER,
+            "neutral",
+            "unknown",
+            list_route="/environments?filter=not_checked",
+            list_items="environments",
+            list_detail="A part is not adopted or no longer found: scan the server, "
+            "then adopt what was found.",
         ),
-        viewset=EnvironmentViewSet,
-        clients=_environment_clients,
+        "unknown",
+        ADMINISTRATOR,
     ),
     AttentionSource(
         _proposal_items,

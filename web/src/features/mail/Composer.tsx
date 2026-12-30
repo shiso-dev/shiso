@@ -189,7 +189,10 @@ export function Composer({
       );
       await changed();
       setDraft(null);
-      sent();
+      const now = document.activeElement;
+      // not from a person who has gone on while it was sent
+      if (now === document.body || box.current?.parentElement?.contains(now))
+        sent();
       announce(words.done);
     } catch (error) {
       // a lost answer is asked for again with the same key; a refusal ends that try

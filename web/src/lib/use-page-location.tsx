@@ -5,7 +5,7 @@ import {
   type ParsedLocation,
 } from "@tanstack/react-router";
 
-const PageLocation = createContext<ParsedLocation | null>(null);
+export const PageLocation = createContext<ParsedLocation | null>(null);
 
 /** Decision 0175: while the router loads the next page, the current screen stays on view, but
  * `useLocation` already names the next one. This keeps the location of the screen that is

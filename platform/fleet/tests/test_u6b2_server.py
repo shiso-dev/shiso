@@ -66,4 +66,4 @@ def test_attention_item_for_the_requester_names_the_reason(world):
         if row["kind"] == "rejected_operation"
     ]
     assert item["route"] == f"/operations/{op.pk}"
-    assert REASON in item["label"]
+    assert REASON in item["detail"]

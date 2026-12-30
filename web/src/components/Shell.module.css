@@ -323,6 +323,10 @@
     padding-block: var(--space-3);
     background: var(--surface-subtle);
   }
+  /* The open search panel is inside the line: above the table's own stuck parts. */
+  .controlPanel[data-list]:has([role="dialog"]) {
+    z-index: var(--layer-popover);
+  }
   .content {
     --page-top: calc(var(--topbar-height) + var(--bar-height, 0rem));
   }

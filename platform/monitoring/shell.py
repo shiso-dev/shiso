@@ -7,6 +7,7 @@ from django.db.models import QuerySet
 from rest_framework.request import Request
 
 from base.shell_parts import URGENT, AttentionKind, AttentionSource, attention_item
+from base.view_engine.looks import look
 from monitoring.incident_api import IncidentViewSet
 from monitoring.models import Incident
 
@@ -21,8 +22,11 @@ def _incident_clients(request: Request, view: Any) -> Iterable[int | None]:
 
 
 def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
-    return [
-        attention_item(
+    items = []
+    for incident in _open_incidents(view).select_related("environment", "rule"):
+        # its severity's word, colour and icon, as in the list of incidents
+        shown = look("monitoring.Incident", "severity", incident.severity)
+        item = attention_item(
             "open_incident",
             incident,
             incident.subject,
@@ -30,16 +34,16 @@ def _incident_items(request: Request, view: Any) -> list[dict[str, Any]]:
             f"/incidents/{incident.pk}",
             {incident.environment.client_id} if incident.environment else set(),
             incident.environment is not None and incident.environment.kind == "production",
-            detail=incident.rule.label,
+            detail=f"{shown['label']} \u00b7 {incident.rule.label}",
         )
-        for incident in _open_incidents(view).select_related("environment", "rule")
-    ]
+        items.append({**item, "tone": shown["tone"], "icon": shown["icon"]})
+    return items
 
 
 ATTENTION = [
     AttentionSource(
         _incident_items,
-        (AttentionKind("open_incident", "Open incident", URGENT, "danger", "warning"),),
+        (AttentionKind("open_incident", "Open incident", URGENT, "danger", "warning", first=True),),
         viewset=IncidentViewSet,
         clients=_incident_clients,
     )
