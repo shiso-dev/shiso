@@ -60,7 +60,7 @@ A deploy, and its setup, is refused when the code of the environment could reach
 - rules that cannot be read for sure: a line with a mistake, an included file, a regular expression, another method than a password, `trust`, `peer`, `ident` or `reject`, or a file that changed and was not loaded;
 - a PostgreSQL that does not answer or is on another server.
 
-A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing.
+A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing, also when the server's own PostgreSQL listens on the same path.
 
 Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 
