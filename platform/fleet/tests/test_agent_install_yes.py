@@ -11,6 +11,7 @@ import termios
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -125,6 +126,7 @@ class Asked:
             text=True, preexec_fn=own_the_terminal, env={**os.environ, "DIR": str(tmp_path)},
         )  # fmt: skip
         self.shown = ""
+        self.hung_up = False
 
     def close(self) -> None:
         """Whatever a failed test left waiting at the terminal would hold up the whole run."""
@@ -132,12 +134,12 @@ class Asked:
             os.killpg(self.process.pid, signal.SIGKILL)
             self.process.wait()
         os.close(self.slave)
-        if self.master is not None:
+        if not self.hung_up:
             os.close(self.master)
 
     def hang_up(self) -> None:
         os.close(self.master)
-        self.master = None
+        self.hung_up = True
 
     def wait_for_the_question(self) -> None:
         until = time.monotonic() + 30
@@ -166,7 +168,7 @@ class Asked:
 def ask(tmp_path) -> Iterator[Callable[..., Asked]]:
     made: list[Asked] = []
 
-    def one(**options: object) -> Asked:
+    def one(**options: Any) -> Asked:
         made.append(Asked(tmp_path, **options))
         return made[-1]
 
