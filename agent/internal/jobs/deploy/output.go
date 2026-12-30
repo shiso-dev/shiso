@@ -26,8 +26,11 @@ type Result map[string][]string
 // Lists are the keys that can come several times, or never.
 var Lists = []string{"changed", "shared", "shared_text", "addons_path", "addons_path_ignored"}
 
+// Text is the key of what the setup job shows: a list of lines. A check has none.
+const Text = "text"
+
 // Every key a result can have, in the order it is written.
-var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint"}, Lists...)
+var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", Text}, Lists...)
 
 // line is one line of the job's output. A result does not fit in one, so it comes in numbered parts, and the last line
 // says how many there were.
@@ -161,7 +164,7 @@ func (g *Gather) Add(text string) (ended bool, err error) {
 }
 
 func (g *Gather) part(l line) error {
-	known, several := false, false
+	known, several := false, l.Key == Text
 	for _, k := range resultKeys {
 		known = known || k == l.Key
 	}

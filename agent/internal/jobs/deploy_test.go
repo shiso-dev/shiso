@@ -51,6 +51,8 @@ type world struct {
 	calls      []string
 	broken     bool // the helper does not start
 	repairs    bool // the deploy job puts a change back that was cut off
+	// what happens on this server when systemd starts or stops a unit
+	starts, stopped func(unit string)
 }
 
 func newWorld(t *testing.T) *world {
@@ -202,8 +204,13 @@ func (w *world) systemctl(args []string) (string, error) {
 	case "start":
 		if unit := args[len(args)-1]; w.repairs && unit == filepath.Base(unit41) {
 			w.start()
+		} else if w.starts != nil {
+			w.starts(unit)
 		}
 	case "stop":
+		if w.stopped != nil {
+			w.stopped(args[len(args)-1])
+		}
 		if unit := w.units[args[len(args)-1]]; unit != nil {
 			unit["ActiveState"] = "inactive"
 		}

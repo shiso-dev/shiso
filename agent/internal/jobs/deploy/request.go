@@ -43,19 +43,28 @@ func NewCheck(id string) string {
 // whileReading lets the tests change the file.
 var whileReading = func() {}
 
-// Take reads the request and deletes it, whatever it is, before anybody judges it: nothing waits there for the next
+// TakeFile reads the request and deletes it, whatever it is, before anybody judges it: nothing waits there for the next
 // start. The folder belongs to the agent, so its name can be a link, a pipe or a folder, and can change at any moment.
-// found is false when there is none. A request with an error can still have the ID that its answer has to carry.
-func Take(folder *os.Root) (r Request, found bool, err error) {
-	raw, err := readRequest(folder)
+// found is false when there is none.
+func TakeFile(folder *os.Root) (raw []byte, found bool, err error) {
+	raw, err = readRequest(folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return r, false, nil
+		return nil, false, nil
 	}
 	if gone := folder.RemoveAll(RequestFile); gone != nil {
-		return Request{}, true, errors.Join(ErrBadRequest, gone)
+		return nil, true, errors.Join(ErrBadRequest, gone)
 	}
 	if err != nil {
-		return Request{}, true, errors.Join(ErrBadRequest, err)
+		return nil, true, errors.Join(ErrBadRequest, err)
+	}
+	return raw, true, nil
+}
+
+// Take reads the request for a check. A request with an error can still have the ID that its answer has to carry.
+func Take(folder *os.Root) (r Request, found bool, err error) {
+	raw, found, err := TakeFile(folder)
+	if err != nil || !found {
+		return r, found, err
 	}
 	known := json.Unmarshal(raw, &r) == nil
 	if !requestID.MatchString(r.ID) {
