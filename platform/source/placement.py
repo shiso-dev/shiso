@@ -1,0 +1,230 @@
+"""A commit on a client's server: the step that lets the server fetch it (`core.fetch.start`), the
+keys its job gets, and what SHISO believes of the job's answers.
+
+No operation of this module has the step. One that deploys names it in its plan, together with
+`secrets` and `checked` in its action. The server allows only the addresses on its own list, so
+SHISO sends which repositories to fetch and can add none."""
+
+from collections.abc import Sequence
+from typing import Any
+
+from django.core.exceptions import ValidationError
+
+from base.accounts.scoping import Conflict
+from base.configuration.values import settings_value
+from base.tenancy.models import Environment
+from base.vault import services as vault
+from base.vault.models import Secret
+from fleet.agents.job_answers import CURSOR, RUN, fits
+from fleet.agents.job_secrets import MAX_VALUES
+from fleet.agents.models import AgentTask
+from fleet.operations.models import Operation
+from source import services
+from source.addresses import AddressRefused, parse, place
+from source.models import Repository
+from source.operations import VERIFY_FIRST
+
+START, STATUS = "core.fetch.start", "core.fetch.status"
+LONGEST_MINUTES = 115  # the unit on the server ends after two hours, whatever the setting says
+SPARE_MINUTES = 10  # to start, to write the files and to stop
+GAP_SECONDS = 300
+MOST = 2**53 - 1  # the largest number of the agent's protocol
+LONGEST_NAME = 150  # bytes, as the job cuts it (agent/internal/jobs/fetch/output.go)
+RESULTS = ("fetched", "ready", "already_there")
+NOT_READABLE = "The server's answer about this fetch cannot be right."
+
+SET_UP = "Set up deploys for this environment on the server again."
+INSTALL = "apt-get install -y git openssh-client ca-certificates"
+# Each word that the job, its agent or SHISO itself can give for a fetch that failed. What a Git
+# host says never leaves the server.
+REASONS: dict[str, str] = {
+    # SHISO's own
+    "agent_too_old": "The agent on the server is too old to fetch code. Update it first.",
+    "not_started": "The fetch did not start. The agent on the server may be offline.",
+    "unknown": "The fetch failed for a reason that this version of SHISO does not know.",
+    # the agent's
+    "job_not_allowed": f"The server does not allow this environment to fetch code. {SET_UP}",
+    "busy": "The server is still fetching code for this environment. Try again later.",
+    "time_limit": "The fetch took longer than two hours and was stopped.",
+    "memory_limit": "The fetch needed more memory than its job may use and was stopped.",
+    "ended_without_result": "The fetch ended without a word, as after a restart of the server.",
+    # the job's
+    "bad_request": "The server could not read what SHISO asked for. Update its agent.",
+    "bad_list": f"The server cannot read which repositories it may fetch. {SET_UP}",
+    "other_environment": f"The server allows this fetch for another environment only. {SET_UP}",
+    "not_allowed": (
+        f"The server does not allow the repository {{repository}} for this environment. {SET_UP}"
+    ),
+    "enterprise": "Odoo Enterprise is not fetched together with a project's code.",
+    "no_host_key": (
+        f"The server knows no host key for the Git host of the repository {{repository}}. {SET_UP}"
+    ),
+    "programs_missing": f"The server has not all the programs it needs. Run there: {INSTALL}",
+    "no_keys": "The server did not get the keys of the repositories in time. Try again.",
+    "key": "The key of the repository {repository} cannot be read. Make a new one.",
+    "disk_full": "The disk of the server is too full. A tenth of it has to stay free.",
+    "stopped": "The fetch was stopped on the server.",
+    "time": "The fetch took longer than the limit in the settings.",
+    "size": "The repository {repository} is larger than the limit in the settings.",
+    "version_size": "The files of this commit take more than 5 GB.",
+    "cannot_write": f"The server cannot write into the folder for fetched code. {SET_UP}",
+    "failed": "Git could not fetch the repository {repository} on the server.",
+    "old_form": (
+        "The Git host of the repository {repository} only offers an outdated form of HTTPS."
+    ),
+    "sha256": "The repository {repository} uses SHA-256 numbers, which SHISO does not support.",
+    "answer": "The repository {repository} has more branches than the server can read.",
+    "branch_gone": "The branch is gone from the Git host.",
+    "commit_not_on_branch": "The commit is not on this branch any more.",
+    "bad_tree": "The commit has a file or folder that no release may hold. {folder}",
+    "bad_gitmodules": "The file .gitmodules cannot be read. {folder}",
+    "submodule_no_address": "The submodule {folder} has no address in .gitmodules.",
+    "submodule_not_allowed": f"The server does not allow the submodule {{folder}}. {SET_UP}",
+    "submodule_not_fetched": "The repository of the submodule {folder} was not fetched.",
+    "submodule_commit": "The commit of the submodule {folder} is on no branch or tag.",
+    "submodule_in_submodule": (
+        "The submodule {folder} has a submodule of its own, {inner}. SHISO supports one level."
+    ),
+    "host_unknown": (
+        "The server does not trust the key or certificate that the Git host of the repository "
+        f"{{repository}} shows. If the host has a new key: {SET_UP}"
+    ),
+    "redirect": "The repository {repository} has moved. Use the new address.",
+    "key_refused": "The Git host refused the key of the repository {repository}. Add it there.",
+    "not_found": (
+        "The repository {repository} was not found, or its key is not added at the Git host."
+    ),
+    "unreachable": "The server cannot reach the Git host of the repository {repository}.",
+}
+
+
+def fetch_steps(
+    environment: Environment,
+    host_id: int,
+    branch: str,
+    commit: str,
+    submodules: Sequence[Repository],
+) -> list[dict[str, Any]]:
+    """The steps that bring `commit` and its submodules to the server. A job gets a limited number
+    of keys, so many repositories take several runs. The one that fetches the main repository writes
+    the files, and is the last."""
+    project = environment.project
+    main = Repository.objects.filter(project=project, use=Repository.Use.MAIN).first()
+    if main is None or any(one.project_id != project.pk for one in submodules):
+        raise ValidationError("The project has no such repository.")
+    repositories = [*submodules, main]
+    if any(one.state in Repository.NEEDS_PERSON for one in repositories):
+        raise Conflict(VERIFY_FIRST)
+    minutes = min(int(settings_value("source.longest_fetch_minutes", project)), LONGEST_MINUTES)
+    asked = {
+        "unit": f"shiso-job-fetch-e{environment.pk}.service",
+        "repository": main.address,
+        "branch": branch,
+        "commit": commit,
+        "gigabytes": int(settings_value("source.largest_repository_gb", project)),
+        "minutes": minutes,
+    }
+    runs = [repositories[n : n + MAX_VALUES] for n in range(0, len(repositories), MAX_VALUES)]
+    return [
+        {
+            "effect": "agent_task",
+            "step_id": f"fetch-{number}",
+            "task_type": START,
+            "args": {**asked, "repositories": [one.address for one in run]},
+            "resource": f"environment:{environment.pk}",
+            "host_id": host_id,
+            "watch": {
+                "task_type": STATUS,
+                "longest_seconds": 60 * (minutes + SPARE_MINUTES),
+                "gap_seconds": GAP_SECONDS,
+            },
+        }
+        for number, run in enumerate(runs, start=1)
+    ]
+
+
+def secrets(operation: Operation, task: AgentTask) -> dict[str, str]:
+    """`Action.secrets`: the keys of this task's repositories, KEY_1 for the first one that is read
+    over SSH, and so on. All or none: a repository that changed since the plan gives nothing."""
+    if task.type != START:
+        return {}
+    environments = [t["id"] for t in operation.targets if t["type"] == "environment"]
+    environment = Environment.objects.filter(
+        pk__in=[pk for pk in environments if task.resource == f"environment:{pk}"]
+    ).first()
+    if environment is None:
+        return {}
+    found = {one.address: one for one in Repository.objects.filter(project=environment.project_id)}
+    keys: list[str] = []
+    for address in task.args["repositories"]:
+        repository = found.get(address)
+        if repository is None or repository.state in Repository.NEEDS_PERSON:
+            return {}
+        if parse(address).ssh:
+            name = services.key_name(repository.pk)
+            if not Secret.objects.filter(name=name).exists():
+                return {}
+            keys.append(vault.get(name))
+            if services._public_half(keys[-1]) != repository.public_key:
+                return {}
+    return {f"KEY_{number}": key for number, key in enumerate(keys, start=1)}
+
+
+def _name(value: Any) -> bool:
+    """The folder of a submodule comes from a repository; the job makes it safe to show, and SHISO
+    does not rely on it."""
+    return (
+        isinstance(value, str) and value.isprintable() and 0 < len(value.encode()) <= LONGEST_NAME
+    )
+
+
+def _number(value: Any) -> bool:
+    return type(value) is int and 0 <= value <= MOST
+
+
+def checked(output: dict[str, Any]) -> dict[str, Any]:
+    """`Action.check_answer`: of an answer about a run only what SHISO knows."""
+    state = output.get("state")
+    kept = {
+        key: output[key]
+        for key, form in (("invocation_id", RUN), ("cursor", CURSOR))
+        if fits(form, output.get(key))
+    }
+    if state == "running":
+        return {"state": state, **kept}
+    if state == "failed":
+        word = output.get("error")
+        kept["error"] = word if isinstance(word, str) and word in REASONS else "unknown"
+        if _number(output.get("repository")):
+            kept["repository"] = output["repository"]
+        names = {key: output[key] for key in ("folder", "inner") if _name(output.get(key))}
+        return {"state": state, **kept, **names}
+    counts = {key: output.get(key, 0) for key in ("files", "bytes")}
+    if (
+        state != "done"
+        or output.get("result") not in RESULTS
+        or not all(map(_number, counts.values()))
+    ):
+        raise ValidationError(NOT_READABLE)
+    return {"state": state, **kept, "result": output["result"], **counts}
+
+
+def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
+    """Why a fetch failed, for a person: from the answer about its run, or from the start that
+    failed. `args` are those of the step."""
+    said = output if isinstance(output, dict) else {}
+    word = said.get("error")
+    if error_code.startswith("unsupported"):
+        word = "agent_too_old"
+    elif not isinstance(word, str) or word not in REASONS:
+        word = "not_started"
+    number = said.get("repository")
+    repositories = args.get("repositories", [])
+    name = "of this project"
+    if type(number) is int and 0 < number <= len(repositories):
+        try:
+            name = place(parse(repositories[number - 1]))[1]  # never the address: it names a user
+        except AddressRefused:
+            pass
+    names = {key: said[key] if _name(said.get(key)) else "" for key in ("folder", "inner")}
+    return REASONS[word].format(repository=name, **names).strip()
