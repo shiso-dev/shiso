@@ -7,7 +7,7 @@ import pytest
 
 from base.accounts import action_reasons
 from base.accounts import services as account_services
-from base.accounts.models import Role, User
+from base.accounts.models import Grant, PersonCapability, Role, User
 from base.configurable import PROTECTS_SHISO
 from base.configuration import services as configuration
 from base.configuration.models import Setting
@@ -15,7 +15,7 @@ from base.configuration.values import forget, settings_value
 from base.tests.approvals_helpers import URL, events, grant
 from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
-from base.tests.mfa_helpers import clock, code_at
+from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.operations_helpers import client_target, env_target
 from base.tests.production_approval_code_helpers import setup as setup
 from fleet.operations import approvals, services
@@ -29,11 +29,13 @@ from .u6b1_retry_helpers import agent_operation, stuck
 pytestmark = pytest.mark.django_db
 
 KEY = "fleet.approver_must_differ"
-SENTENCE = "You asked for this operation, so someone else must approve it."
+SENTENCE = "Waits for somebody else who may approve, because you asked for it."
 FEW = (
-    "Fewer than two administrators can approve. "
-    "An administrator's own request may then have nobody to approve it."
+    "Fewer than two people can approve everywhere. "
+    "Then nobody may be able to approve an operation that somebody asked for. "
+    "Give somebody else the permission to approve, or switch this off."
 )
+NOBODY = action_reasons.SELF_APPROVAL_NOBODY
 
 
 @pytest.fixture(autouse=True)
@@ -84,7 +86,7 @@ def test_s1_an_own_production_request_is_refused_before_the_code(setup, monkeypa
     with clock():
         response = act(admin, op, "approve", plan_revision=1, **({"code": code} if code else {}))
     assert response.status_code == 403, response.content
-    assert SENTENCE in response.content.decode()
+    assert response.json()["detail"] == NOBODY  # nobody else is there
     assert not Approval.objects.exists()
     assert state(op) == "waiting_for_approval"
     assert events("approval.denied").count() == 1
@@ -245,6 +247,35 @@ def test_t11_with_fewer_than_two_approving_administrators_it_saves_and_warns(wor
     assert warned(admin) == FEW
     make_admin("second")
     assert warned(admin) == ""
+
+
+def test_a_person_with_the_permission_counts_whatever_the_role(world):
+    admin = make_admin()
+    switch(True)
+    other = make_user("approving-developer")
+    add_totp(other)
+    grant(other, "developer", client=world.a)
+    grant(other, "developer", client=world.b)
+    assert warned(admin) == FEW  # the role does not approve
+    PersonCapability.objects.create(user=other, capability="approve_prod_change", level="all")
+    assert warned(admin) == ""
+    Grant.objects.filter(user=other, client=world.b).delete()
+    assert warned(admin) == FEW  # not everywhere any more
+
+
+def test_the_requester_is_told_who_can_approve_and_how_to_get_out(world):
+    admin = make_admin()
+    op = create(admin, [client_target(world.a)], "k")
+    switch(True)
+
+    def said() -> tuple[str, str]:
+        shown = api_as(admin).get(f"{URL}{op.pk}").json()
+        return shown["approval_note"], shown["actions"]["approve"]["reason"]
+
+    assert said() == (NOBODY, NOBODY)
+    assert approve(admin, op).status_code == 403
+    make_admin("second")
+    assert said() == (SENTENCE, SENTENCE)
 
 
 def test_t12_switching_it_is_audited_with_old_and_new():

@@ -83,7 +83,7 @@
     <record id="configuration_setting_approver_must_differ" model="configuration.Setting">
       <field name="key">fleet.approver_must_differ</field>
       <field name="label">The approver must be someone else</field>
-      <field name="help">Nobody approves an operation they asked for themselves, administrators included. The owner of a service account counts as having asked for what it asks. It applies to operations that are waiting too; one that is already running goes on to its end.</field>
+      <field name="help">Nobody approves an operation they asked for themselves. The owner of a service account counts as having asked for what it asks. It applies to operations that are waiting too; one that is already running goes on to its end.</field>
       <field name="type">bool</field>
       <field name="default">false</field>
       <field name="sensitive" eval="True"/>

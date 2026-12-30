@@ -17,12 +17,13 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from base.accounts import action_reasons as reasons
-from base.accounts import permission_keys
+from base.accounts import permission_files, permission_keys
 from base.accounts.authority import AuthorityContext, covers_targets, has_capability
 from base.accounts.models import User
-from base.accounts.services import administrator_grants, has_totp, system_actors
+from base.accounts.services import has_totp, system_actors
 from base.audit import services as audit
 from base.configuration import values
+from base.tenancy.models import Environment
 from fleet.operations import outbox, services
 from fleet.operations.actions import (
     ACTIONS,
@@ -40,8 +41,9 @@ APPROVE = permission_keys.APPROVE_PROD_CHANGE
 NOT_STARTED = (S.WAITING_FOR_APPROVAL, S.QUEUED)
 MUST_DIFFER = "fleet.approver_must_differ"
 FEW_APPROVERS = (
-    "Fewer than two administrators can approve. "
-    "An administrator's own request may then have nobody to approve it."
+    "Fewer than two people can approve everywhere. "
+    "Then nobody may be able to approve an operation that somebody asked for. "
+    "Give somebody else the permission to approve, or switch this off."
 )
 
 
@@ -69,19 +71,39 @@ def _requester_ids(operation: Operation) -> tuple[int | None, ...]:
     return (operation.principal_id, operation.principal.service_account_owner_id)
 
 
+def _approvers(excluded: tuple[int | None, ...] = ()) -> list[AuthorityContext]:
+    """Every person who holds the permission to approve somewhere, by role or own exception."""
+    people = User.objects.filter(is_active=True, is_service_account=False)
+    people = people.exclude(pk__in=system_actors()).exclude(pk__in=[pk for pk in excluded if pk])
+    held = AuthorityContext.for_people(people, APPROVE).values()
+    return [ctx for ctx in held if ctx.holds(APPROVE, permission_files.ASSIGNED)]
+
+
 def few_approvers_warning() -> str:
     """Said on the setting's form; nothing is refused (decision 0173)."""
     if not values.settings_value(MUST_DIFFER):
         return ""
-    people = administrator_grants().filter(user__is_service_account=False)
-    count = people.exclude(user__in=system_actors()).values("user").distinct().count()
+    pks = Environment.objects.values_list("pk", flat=True)
+    everywhere = [{"type": "environment", "id": pk} for pk in pks]
+    # with no environment yet, only a right over everything is a right everywhere
+    count = sum(c.is_administrator or covers_targets(c, everywhere) for c in _approvers())
     return FEW_APPROVERS if count < 2 else ""
 
 
 def check_approve(ctx: AuthorityContext, operation: Operation) -> str | None:
     if reason := check_decide(ctx, operation):
         return reason
-    return reasons.SELF_APPROVAL if is_own_request(ctx.user_id, operation) else None
+    return own_request_reason(operation) if is_own_request(ctx.user_id, operation) else None
+
+
+def own_request_reason(operation: Operation) -> str:
+    """Why the requester cannot approve, and whether somebody else can."""
+    # shortcut: asks every approver in turn, only for the requester's own rows while the setting is
+    # on; keep the answer per page if lists of own operations get slow.
+    others = _approvers(_requester_ids(operation))
+    if any(check_decide(ctx, operation) is None for ctx in others):
+        return reasons.SELF_APPROVAL
+    return reasons.SELF_APPROVAL_NOBODY
 
 
 def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
@@ -235,7 +257,8 @@ def approve_operation(
     operation = Operation.objects.select_for_update().get(pk=operation.pk)  # serialises approvers
     values.forget()  # switched on by another process a moment ago
     if reason := check_approve(approval_context(actor), operation):
-        if reason in (reasons.APPROVAL, reasons.SELF_APPROVAL):
+        own = (reasons.SELF_APPROVAL, reasons.SELF_APPROVAL_NOBODY)
+        if reason in (reasons.APPROVAL, *own):
             raise PermissionDenied(reason)
         raise OperationConflict(reason)
     revision = services.latest_revision(operation)
