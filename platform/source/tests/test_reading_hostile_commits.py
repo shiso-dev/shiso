@@ -271,6 +271,19 @@ def test_a_list_of_submodules_reads_no_other_file(read: Reading, tmp_path: Path)
     assert "submodule_address" in kinds(found).values() and found.submodules == []
 
 
+LONG = ["s/" + "\u00e9" * 480 + f"{i}" for i in range(9000)]
+
+
+def test_folders_with_letters_outside_ascii_are_asked_for(read: Reading) -> None:
+    assert [one.folder for one in read({"m": module()}, folders=tuple(LONG[:4000])).modules]
+
+
+def test_a_question_too_large_for_the_service_is_not_sent() -> None:
+    with pytest.raises(GitServiceError) as error:
+        git_client.read("http://nowhere.invalid", 1, MARK, COMMIT, MB, 5, folders=tuple(LONG))
+    assert error.value.reason == "contents"
+
+
 # --- what a commit may not hold ---
 
 

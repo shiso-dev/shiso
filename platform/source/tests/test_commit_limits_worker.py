@@ -290,6 +290,93 @@ def test_a_folder_longer_than_its_column_is_named_at_once(
     assert "more files or modules" in told(first)[0]
 
 
+def linked(holds: Any, repository: Repository, places: int, long: int, **needs: Any) -> Commit:  # noqa: F811
+    """One module at many places, each a link with a long name."""
+    links = [Link(f"l{i:0{long - 1}d}", "", "a/m", False) for i in range(places)]
+    holds[number("x")] = contents(modules=[module("a/m", **needs)], links=links)
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    return commit
+
+
+def test_a_package_names_a_few_of_the_modules_that_ask_for_it(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    commit = linked(holds, repository, 1500, 200, python=[str(n) for n in range(500)])
+    assert commit.state == "ready"
+    page = api_of("boss").get(f"/api/v1/models/source.commit/{commit.pk}")
+    assert len(page.content) < 10 * 1024**2
+    asked = page.json()["python_packages"]
+    assert len(asked) == 500 and asked[0]["asked_by"].endswith("and 1495 more")
+
+
+def test_module_rows_count_as_they_are_written(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+) -> None:
+    names_ = ["a"] * 500
+    commit = linked(holds, repository, 4900, 5, depends=names_, python=names_, system=names_)
+    assert commit.state == "problems" and "more files or modules" in told(commit)[0]
+
+
+def test_the_texts_of_problems_have_an_end_together(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    repository: Repository,
+) -> None:
+    working(world.a1, address=SUB, use="submodule")
+    inner = [Submodule(f"n{i:03d}" + "n" * 490, f"../{'r' * 490}", "c" * 40) for i in range(199)]
+    holds[number("sub")] = contents(submodules=inner)
+    paths = [Submodule(f"s{i:02d}" + "s" * 400, SUB, number("sub")) for i in range(25)]
+    holds[number("x")] = contents(submodules=paths)
+    commit = asking(repository, "x")
+    reading.read_due(repository)
+    commit.refresh_from_db()
+    assert commit.state == "problems" and "more files or modules" in told(commit)[0]
+
+
+def test_a_package_name_is_worked_out_once(
+    repository: Repository,
+    holds: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    worked, real = list[str](), reading.normal
+
+    def counted(name: str) -> str:
+        worked.append(name)
+        return real(name)
+
+    monkeypatch.setattr(reading, "normal", counted)
+    commit = linked(holds, repository, 100, 5, python=[f"p{n}" for n in range(50)])
+    assert len(worked) == 50
+    worked.clear()
+    reading.packages(commit)
+    assert len(worked) == 50
+
+
+# The cases that the server's job holds to as well.
+@pytest.mark.parametrize(
+    "address",
+    ["../x//../y", "../../odoo/enterprise//..", "../x/../y", "../x/./y", "./x//y", "../web//"],
+)
+def test_a_relative_address_goes_down_only_after_it_went_up(address: str) -> None:
+    with pytest.raises(AddressRefused):
+        submodules.place_of(address, ("git.example.com", "org/main"))
+
+
+@pytest.mark.parametrize(
+    ("address", "path"),
+    [(".././../other/web/", "other/web"), ("./web.git", "org/main/web"), ("../web/", "org/web")],
+)
+def test_a_relative_address_may_go_up_in_steps_and_end_with_a_slash(
+    address: str, path: str
+) -> None:
+    where = ("git.example.com", path)
+    assert submodules.place_of(address, ("git.example.com", "org/main")) == where
+
+
 def _memory(name: str) -> int:
     status = Path("/proc/self/status").read_text()
     found = re.search(rf"{name}:\s+(\d+)", status)

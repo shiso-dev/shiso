@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 import source
-from source.git_service import contents, manifests
+from source.git_service import contents, manifests, tree
 from source.git_service.rules import Refused
 
 PLATFORM = str(Path(source.__file__).resolve().parents[1])
@@ -141,11 +141,12 @@ def test_modules_in_modules_at_any_depth_take_little_memory(measure: Any) -> Non
     assert found["peak"] < 100 and found["cpu"] < 10
 
 
-def test_the_largest_list_of_files_has_a_known_cost(measure: Any) -> None:
-    blob = b""
-    found = measure([("100644", f"m/{one // 500}/{one:06d}", blob) for one in range(440_000)])
-    assert found["reason"] in ("", "contents")
-    assert found["peak"] < 300 and found["cpu"] < 30
+@pytest.mark.parametrize(("count", "reason"), [(215_000, ""), (240_000, "contents")])
+def test_the_largest_list_of_files_has_a_known_cost(measure: Any, count: int, reason: str) -> None:
+    """Just below 16 MB of list, and just above."""
+    found = measure([("100644", f"m/{one // 500}/{one:06d}", b"") for one in range(count)])
+    assert found["reason"] == reason
+    assert found["peak"] < 150 and found["cpu"] < 30
 
 
 @pytest.mark.parametrize(
@@ -275,6 +276,37 @@ def test_a_reader_that_runs_past_the_calls_time_is_the_calls_time(
         with pytest.raises(Refused) as refused:
             reader.read("manifest", b"{}")
     assert refused.value.reason == "time"
+
+
+def test_a_reader_that_did_not_answer_in_time_says_nothing_about_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader ends itself after its seconds, so silence past twice that is the machine's."""
+    _reader_that_is(tmp_path, monkeypatch, "import time\ntime.sleep(60)\n")
+    monkeypatch.setattr(manifests, "SECONDS", 0.5)
+    with contents.Reader(tmp_path, time.monotonic() + 30) as reader:
+        with pytest.raises(Refused) as refused:
+            reader.read("manifest", b"{}")
+    assert refused.value.reason == "failed"
+
+
+def test_a_gitmodules_that_git_cannot_read_gives_no_address(measure: Any) -> None:
+    files = [("100644", ".gitmodules", b'[submodule "x\n'), ("160000", "x", b"c" * 40)]
+    assert measure(files)["kinds"] == ["submodule_address"]
+
+
+def test_git_that_was_ended_says_nothing_about_gitmodules(tmp_path: Path) -> None:
+    class Ended:
+        def run(self, *_: str, **__: Any) -> bytes:
+            raise Refused("failed")
+
+    commit = contents.Commit.__new__(contents.Commit)
+    commit.git, commit.where = Ended(), ""  # type: ignore[assignment]
+    entry = tree.Entry("100644", "c" * 40, 10)
+    commit.tree = type("Listed", (), {"entries": {".gitmodules": entry}})()
+    with pytest.raises(Refused) as refused:
+        commit._addresses()
+    assert refused.value.reason == "failed"
 
 
 def test_the_process_of_a_call_is_ended_before_others_when_memory_runs_out(tmp_path: Path) -> None:
