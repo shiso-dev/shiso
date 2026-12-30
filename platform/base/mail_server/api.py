@@ -3,16 +3,21 @@ access file). The password goes to the vault and is in no response, list or audi
 
 from typing import Any, cast
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.request import Request
 
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.models import User
+from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.audit.redaction import scrub_error_text
 from base.mail_server import services
 from base.mail_server.models import MailServer
 from base.view_engine.model_api import ModelAction, ModelAPI, RetiredRule, model_viewset
+
+CHANGED = "Somebody else has just changed this mail server. Look at it again before you save."
 
 
 class MailServerSerializer(ActionSerializer[MailServer]):
@@ -62,9 +67,11 @@ class MailServerSerializer(ActionSerializer[MailServer]):
 
     def update(self, instance: MailServer, validated_data: dict[str, Any]) -> MailServer:
         password = validated_data.pop("password", "")
-        server = super().update(instance, validated_data)
-        if password:
-            server.set_password(password, self.context["request"].user)
+        with transaction.atomic():
+            instance = _locked_as_judged(instance, validated_data, password)
+            server = super().update(instance, validated_data)
+            if password:
+                server.set_password(password, self.context["request"].user)
         return server
 
     class Meta:
@@ -74,10 +81,25 @@ class MailServerSerializer(ActionSerializer[MailServer]):
             "sequence", "active", "password", "has_password", "actions",
         ]  # fmt: skip
         read_only_fields = ["active"]  # Archive and Unarchive are the one way
+        judged_with = {"password": ["host", "port", "security", "user"]}
         extra_kwargs = {
             "timeout": {"min_value": 1, "max_value": services.MAX_TIMEOUT},
             "port": {"min_value": 1, "max_value": 65535},
         }
+
+
+def _locked_as_judged(server: MailServer, data: dict[str, Any], password: str) -> MailServer:
+    """The row, locked; 409 when it is not what `validate` has judged."""
+    judged = (server.host, server.security)
+    host, security = data.get("host", judged[0]), data.get("security", judged[1])
+    server = get_object_or_404(MailServer.objects.select_for_update(), pk=server.pk)
+    # a password stored meanwhile must not follow a new host, or be sent in the clear
+    stored = not password and server.has_password()
+    if (server.host, server.security) != judged or (
+        stored and (host != judged[0] or services.sends_password_in_clear(host, security, True))
+    ):
+        raise Conflict(CHANGED)
+    return server
 
 
 def _state_check(active: bool) -> Any:

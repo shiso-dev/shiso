@@ -468,6 +468,11 @@
    "cutoff",
    "days"
   ],
+  "retention.mail_queue_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
   "retention.notifications_pruned": [
    "count",
    "cutoff",

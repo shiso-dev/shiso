@@ -293,10 +293,7 @@ it("saves a changed record before following a breadcrumb", async () => {
   await user.click(within(crumbs).getByRole("link", { name: "Clients" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/clients"));
   expect(writes).toEqual([
-    {
-      method: "PATCH",
-      body: { name: "Renamed client", slug: "client-1", parent: null },
-    },
+    { method: "PATCH", body: { name: "Renamed client" } },
   ]);
   expect(
     await screen.findByRole("link", { name: "Renamed client" }),

@@ -117,6 +117,11 @@ class DestinationSerializer(ActionSerializer[Destination]):
             "id", "active", "protection", "protection_reason", "protection_seen_at", "tested_at",
             "test_ok", "test_result",
         ]  # fmt: skip
+        judged_with = {
+            "secret_key": ["endpoint", "access_key_id", "allow_private"],
+            "allow_private": ["endpoint"],
+            "endpoint": ["allow_private"],
+        }
 
     def validate_secret_key(self, value: str) -> str:
         if not value.isprintable():
