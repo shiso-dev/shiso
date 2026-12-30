@@ -64,6 +64,11 @@ type Facts struct {
 	Out          io.Writer
 }
 
+// ValidQuestion says whether the job knows the question, and whether a page can begin at from.
+func ValidQuestion(question, from string) bool {
+	return (question == Modules || question == OwnModules) && pageFrom.MatchString(from)
+}
+
 // NewFacts is the text of a request for one page. from is where the page begins, "" for the first.
 func NewFacts(id, question, from string) string {
 	b, _ := json.Marshal(Request{ID: id, Request: question, From: from, Version: 1})
@@ -83,7 +88,7 @@ func (f Facts) Run() int {
 	if requestID.MatchString(r.ID) {
 		out.Start(r.ID)
 	}
-	if !known || !requestID.MatchString(r.ID) || r.Request != Modules && r.Request != OwnModules || !pageFrom.MatchString(r.From) ||
+	if !known || !requestID.MatchString(r.ID) || !ValidQuestion(r.Request, r.From) ||
 		NewFacts(r.ID, r.Request, r.From) != string(raw) {
 		out.Fail("bad_request")
 		return 1
@@ -175,7 +180,7 @@ func (a said) page(question, from string, databases []string) (Result, error) {
 		for _, folder := range a.Own {
 			found, err := os.ReadDir(folder)
 			if err != nil {
-				return nil, errors.New("Odoo's own folder cannot be read")
+				return nil, errors.New("the folder of Odoo's own modules cannot be read")
 			}
 			for i, m := range found {
 				if !isModule(folder, m.Name()) {

@@ -1034,7 +1034,7 @@ def task_type_vectors() -> dict:
     """The v1 task types and the noop.marker limits: the platform (fleet.agents.tasks,
     fleet.operations.actions) and the agent (agent/internal/taskrun) both test against this."""
     observe = ["host.facts", "discover.systemd", "discover.compose", "discover.odoo_files"]
-    observe += ["discover.edge", "core.backup.status", "core.deploy.check"]
+    observe += ["discover.edge", "core.backup.status", "core.deploy.check", "core.deploy.facts"]
     observe += ["core.fetch.status"]
     mutate = ["core.service.restart", "core.service.start", "core.service.stop", "noop.marker"]
     mutate += ["core.backup.start", "core.backup.cancel"]

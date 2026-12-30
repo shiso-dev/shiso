@@ -3,6 +3,7 @@ package jobs
 import (
 	"flag"
 	"io"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -16,6 +17,11 @@ const factsLimit = 45 * time.Second
 func factsName(environment int64) string {
 	return "shiso-job-facts-e" + strconv.FormatInt(environment, 10)
 }
+
+var factsUnit = regexp.MustCompile(`^shiso-job-facts-e[1-9][0-9]{0,18}\.service$`)
+
+// IsFactsUnit: the exact name of a facts job's unit. Nobody allows one by itself: it comes with the deploys.
+func IsFactsUnit(unit string) bool { return factsUnit.MatchString(unit) }
 
 // RunFacts is `job run facts`: the body of the unit, which runs as Odoo's user with the service's settings.
 func RunFacts(args []string, out io.Writer) int { return here.runFacts(args, out) }

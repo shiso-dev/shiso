@@ -22,6 +22,19 @@ var checking sync.Map
 // CheckDeploy leaves a request for the deploy job of one environment, starts it, and reads its answer from the
 // journal to its end. The job changes nothing for it. While the job does something else, the answer is "busy".
 func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll time.Duration) (map[string]any, error) {
+	return askJob(ctx, h, unit, folder, question{text: deploy.NewCheck, mode: 0o600, read: asOutput}, wait, poll)
+}
+
+// question is what one of the jobs that only answer is asked: the text of the request for an ID, who besides the agent
+// may read its file, and what the answer has to be.
+type question struct {
+	text func(id string) string
+	mode os.FileMode
+	read func(deploy.Result) (map[string]any, error, error)
+}
+
+// askJob leaves a request, starts the unit, waits, and gathers the lines that answer this request.
+func askJob(ctx context.Context, h JobHost, unit, folder string, q question, wait, poll time.Duration) (map[string]any, error) {
 	busy := map[string]any{"result": "busy"}
 	if _, asked := checking.LoadOrStore(unit, true); asked {
 		return busy, nil
@@ -42,8 +55,8 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 	rand.Read(random) // never fails
 	id := hex.EncodeToString(random)
 	request := filepath.Join(folder, deploy.RequestFile)
-	defer os.Remove(request) // the job has taken it, but for one that did not start
-	if err := errors.Join(os.WriteFile(request+".new", []byte(deploy.NewCheck(id)), 0o600), os.Rename(request+".new", request)); err != nil {
+	defer os.Remove(request) // the deploy job has taken it already, the facts job cannot
+	if err := leave(request, q.text(id), q.mode); err != nil {
 		return nil, err
 	}
 	if err := h.ServiceAction(ctx, "start", unit); err != nil {
@@ -55,12 +68,12 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 		if err != nil {
 			return nil, err
 		}
-		answer, why, err := answerTo(ctx, h, unit, cursor, id)
+		answer, started, why, err := answerTo(ctx, h, unit, cursor, id, q.read)
 		if err != nil || answer != nil {
 			return answer, err
 		}
 		if !running(p) {
-			if _, err := os.Lstat(request); err == nil && ended == 0 { // it was running already when it was started, without our request
+			if _, err := os.Lstat(request); err == nil && ended == 0 && !started { // it was running already when it was started, without our request
 				if err := h.ServiceAction(ctx, "start", unit); err != nil {
 					return nil, err
 				}
@@ -68,7 +81,7 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 			ended++
 		}
 		if ended >= polls || time.Now().After(deadline) {
-			return nil, errors.Join(fmt.Errorf("no answer from the deploy job (%s, exit status %s)", p["Result"], p["ExecMainStatus"]), why)
+			return nil, errors.Join(fmt.Errorf("no answer from the job (%s, exit status %s)", p["Result"], p["ExecMainStatus"]), why)
 		}
 		select {
 		case <-time.After(poll):
@@ -78,8 +91,9 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 	}
 }
 
-// answerTo looks for the run that answers this request. Without a whole answer yet it gives nil, and why.
-func answerTo(ctx context.Context, h JobHost, unit, cursor, id string) (answer map[string]any, why, err error) {
+// answerTo looks for the run that answers this request. Without a whole answer yet it gives nil, and why. started says
+// that a run has taken it.
+func answerTo(ctx context.Context, h JobHost, unit, cursor, id string, as func(deploy.Result) (map[string]any, error, error)) (answer map[string]any, started bool, why, err error) {
 	var runs []string
 	lines := map[string][]string{}
 	if _, err := read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
@@ -89,7 +103,7 @@ func answerTo(ctx context.Context, h JobHost, unit, cursor, id string) (answer m
 		lines[o.run] = append(lines[o.run], o.text)
 		return true
 	}); err != nil {
-		return nil, nil, err
+		return nil, false, nil, err
 	}
 	for _, run := range runs {
 		g := deploy.Gather{ID: id}
@@ -97,16 +111,18 @@ func answerTo(ctx context.Context, h JobHost, unit, cursor, id string) (answer m
 			ended, err := g.Add(text)
 			if err != nil {
 				if why = err; i > 0 {
-					return nil, nil, err // our run, and what it said is no answer
+					return nil, true, nil, err // our run, and what it said is no answer
 				}
 				break
 			}
+			started = true
 			if ended {
-				return asOutput(g.Result)
+				answer, why, err = as(g.Result)
+				return answer, true, why, err
 			}
 		}
 	}
-	return nil, why, nil
+	return nil, started, why, nil
 }
 
 func asOutput(r deploy.Result) (map[string]any, error, error) {
