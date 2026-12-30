@@ -71,7 +71,7 @@ class BackupSerializer(ActionSerializer[Backup]):
 
 
 class BackupDetailSerializer(BackupSerializer):
-    """With the command and the memory, which cost queries of their own."""
+    """With the command, which costs queries of its own."""
 
     command = serializers.SerializerMethodField()
 

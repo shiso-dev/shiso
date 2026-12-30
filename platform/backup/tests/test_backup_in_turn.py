@@ -88,7 +88,7 @@ def close(operation: Operation, verdict: dict[str, str]) -> None:
 
 def starts(operation: Operation) -> list[AgentTask]:
     rows = AgentTask.objects.filter(operation=operation, type="core.backup.start")
-    return list(rows.order_by("issued_at", "step_id"))
+    return list(rows)
 
 
 def shown(user: Any, operation: Operation) -> dict[str, Any]:
@@ -332,8 +332,9 @@ def test_an_older_agent_gets_the_same_start_once_without_the_value(server, boss,
     step = begin(operation)[0]
     assert step["args"]["remove"] == NAME
     assert run(operation, step)["outcome"] == "succeeded"
-    refused, second = starts(operation)
-    assert second.args == step["args"] and second.step_id == "step-1"
+    by_step = {task.step_id: task for task in starts(operation)}
+    refused, second = by_step["step-1.refused-1"], by_step["step-1"]
+    assert second.args == step["args"]
     assert refused.args == {**step["args"], "memory_mb": 2048}
     assert second.fencing_generation == refused.fencing_generation
     assert run(operation, step)["outcome"] == "succeeded" and len(starts(operation)) == 2
