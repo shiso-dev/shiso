@@ -99,6 +99,8 @@ The installer needs OpenSSL 3.0 or newer to check the release signature. It does
 
 Other systems are not tested. `scripts/acceptance/install_openssl.sh` runs these checks on the distributions' own images; name an image to try another one.
 
+Before deploys can be set up, a server needs `git`, `openssh-client` and `ca-certificates`, with which the code is fetched: `apt-get install -y git openssh-client ca-certificates`. Without them the setup is refused, and `shiso-agent job last` on the server says what is missing.
+
 ### The service unit
 
 The unit sets these:

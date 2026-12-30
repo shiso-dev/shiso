@@ -34,7 +34,7 @@ func TestRelativeSubmoduleAddresses(t *testing.T) {
 		Nested []struct {
 			Main, Outer, URL string
 			Submodules       []string
-			Accepted         bool
+			Error            string
 		}
 	}
 	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.Cases) == 0 {
@@ -60,7 +60,7 @@ func TestRelativeSubmoduleAddresses(t *testing.T) {
 		for _, url := range c.Submodules {
 			own[modulePlace(main, url)] = true
 		}
-		if got := hasItself(own, outer, c.URL); got != c.Accepted {
+		if got, _ := nestedWord(own, outer, c.URL); got != c.Error {
 			t.Errorf("%q in %s: %v", c.URL, c.Outer, got)
 		}
 	}

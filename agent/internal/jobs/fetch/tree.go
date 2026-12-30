@@ -273,10 +273,9 @@ func (g *git) onlyOwn(ctx context.Context, files []entry, own map[string]bool, o
 		urls = nil // no address of it can be read
 	}
 	for _, folder := range inner {
-		if hasItself(own, outer, urls[folder]) {
-			continue
+		if word, place := nestedWord(own, outer, urls[folder]); word != "" {
+			return &Failure{Word: word, Inner: folder, InnerName: place} // "" without an address
 		}
-		return &Failure{Word: moduleInModule, Inner: folder, InnerName: modulePlace(outer, urls[folder])} // "" without an address
 	}
 	return nil
 }

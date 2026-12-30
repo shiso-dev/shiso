@@ -121,7 +121,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "git@git.example.com:org/web.git",
-      "accepted": true
+      "error": null
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -131,7 +131,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "ssh://git@git.example.com/org/web",
-      "accepted": true
+      "error": null
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -141,7 +141,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "https://git.example.com/org/web.git",
-      "accepted": true
+      "error": null
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -151,7 +151,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "../../org/web.git",
-      "accepted": true
+      "error": null
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -161,7 +161,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "../tools.git",
-      "accepted": true
+      "error": null
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -171,7 +171,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "../web.git",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -181,7 +181,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "git@other.example.com:org/web.git",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -191,7 +191,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "git@git.example.com:org/other.git",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -201,7 +201,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "git@git.example.com:org/main.git",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -211,7 +211,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "../../../org/web.git",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -221,7 +221,7 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "",
-      "accepted": false
+      "error": "submodule_in_submodule"
     },
     {
       "main": "git@git.example.com:org/main.git",
@@ -231,7 +231,27 @@
       ],
       "outer": "git@git.example.com:other/tools.git",
       "url": "ext::sh -c x",
-      "accepted": false
+      "error": "submodule_in_submodule"
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "submodules": [
+        "git@git.example.com:other/tools.git",
+        "../web.git"
+      ],
+      "outer": "git@git.example.com:other/tools.git",
+      "url": "git@github.com:odoo/enterprise.git",
+      "error": "enterprise"
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "submodules": [
+        "git@git.example.com:other/tools.git",
+        "../web.git"
+      ],
+      "outer": "git@git.example.com:other/tools.git",
+      "url": "https://github.com/Odoo/Enterprise",
+      "error": "enterprise"
     }
   ]
 }

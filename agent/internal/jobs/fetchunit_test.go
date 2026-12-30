@@ -170,6 +170,9 @@ func TestTheRemovalOfTheServerTakesAFetchJobWithoutADeploy(t *testing.T) {
 	if err := w.s.removeServer(context.Background(), strings.NewReader("yes\n"), &out); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
+	if !strings.Contains(out.String(), "The fetch jobs, their users and the code that they fetched are removed; other users and groups stay.") {
+		t.Errorf("the administrator is not told what goes:\n%s", out.String())
+	}
 	w.fetchGone(t)
 }
 

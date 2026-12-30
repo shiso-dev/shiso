@@ -116,8 +116,14 @@ func modulePlace(main address, url string) string {
 	return main.host + "/" + strings.TrimSuffix(p, ".git")
 }
 
-// hasItself says whether a submodule of the submodule `outer` is a repository that the main one has as a submodule of
-// its own. `own` holds the places of those, and never "".
-func hasItself(own map[string]bool, outer address, url string) bool {
-	return own[modulePlace(outer, url)]
+// nestedWord is why a submodule of the submodule `outer` refuses the commit, "" when the main repository has that
+// repository as a submodule of its own, and the place that the address means. `own` holds those places, and never "".
+func nestedWord(own map[string]bool, outer address, url string) (word, place string) {
+	switch place = modulePlace(outer, url); {
+	case isEnterprise(place):
+		return enterprise, place // adding it to the main repository would only be refused there
+	case own[place]:
+		return "", place
+	}
+	return moduleInModule, place
 }

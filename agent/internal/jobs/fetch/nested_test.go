@@ -82,3 +82,17 @@ func TestASubmoduleInASubmoduleWithoutOneAddress(t *testing.T) {
 		}
 	}
 }
+
+// Odoo Enterprise has a job of its own: adding it to the main repository would only be refused there.
+func TestOdooEnterpriseInASubmodule(t *testing.T) {
+	g := newRig(t)
+	main, tools := newRepo(t, "main"), newRepo(t, "tools")
+	tools.gitmodules(section("e", "enterprise", "git@github.com:odoo/enterprise.git"))
+	tools.link("enterprise", strings.Repeat("a", 40))
+	main.gitmodules(section("t", "tools", tools.ssh()))
+	main.link("tools", tools.push(""))
+	g.allow(main.ssh(), tools.ssh())
+	if l := g.wantFailed(g.all(main.push("")), enterprise); l.Folder != "tools" {
+		t.Errorf("it names %q", l.Folder)
+	}
+}
