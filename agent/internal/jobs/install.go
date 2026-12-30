@@ -37,6 +37,7 @@ const (
              [--host-key "HOST TYPE KEY"]... [--also OTHER.service]... [--accept-rules]
        shiso-agent job allow restoretest --name N --environment ID --unit U.service --code FOLDER [--code FOLDER]...
        shiso-agent job list
+       shiso-agent job last
        shiso-agent job remove server
        shiso-agent job remove backup|deploy|restoretest --name N`
 
@@ -59,6 +60,12 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	}
 	if len(args) == 1 && args[0] == "list" {
 		return list(out)
+	}
+	if len(args) == 1 && args[0] == "last" {
+		if err := asRoot(); err != nil {
+			return err
+		}
+		return here.last(out)
 	}
 	if len(args) > 1 && args[1] == "server" && (args[0] == "allow" || args[0] == "remove") {
 		return serverCommand(ctx, args[0], args[2:], in, out)

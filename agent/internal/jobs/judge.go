@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,7 @@ func (p properties) one(key string) string { return strings.Join(p[key], " ") }
 // Every command of a unit, with its flags: the properties without Ex leave out "+", "!" and "!!".
 var commands = []string{"ExecConditionEx", "ExecStartPreEx", "ExecStartEx", "ExecStartPostEx", "ExecReloadEx", "ExecStopEx", "ExecStopPostEx"}
 
-var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,ControlGroup," + strings.Join(commands, ",")
+var asked = "Id,LoadState,MainPID,User,Group,SupplementaryGroups,DynamicUser,AmbientCapabilities,EnvironmentFiles,FragmentPath,DropInPaths,NeedDaemonReload,ControlGroup," + strings.Join(commands, ",")
 
 // units asks systemd about several services at once.
 func (s server) units(ctx context.Context, names ...string) ([]properties, error) {
@@ -184,7 +185,7 @@ func (s server) running(p properties) (all []process, err error) {
 		}
 	}
 	kept := 0
-	for pid := range pids {
+	for _, pid := range slices.Sorted(maps.Keys(pids)) {
 		status, _, err1 := s.readSmall("/proc/"+pid+"/status", 0)
 		argv, _, err2 := s.readSmall("/proc/"+pid+"/cmdline", 0)
 		if failed := errors.Join(ended(err1), ended(err2)); failed != nil || err1 != nil || err2 != nil {
@@ -337,8 +338,7 @@ var rootGroups = []string{"root", "docker", "lxd", "incus-admin", "disk", "sudo"
 var fullRights = regexp.MustCompile(`; flags=[^;]*\b(privileged|no-setuid|ambient)\b`)
 
 // equalToRoot is an error when code of this service could take over the server, or would be loaded as root.
-func (s server) equalToRoot(ctx context.Context, l List, p properties, who accountOf) error {
-	unit := l.systemd()
+func (s server) equalToRoot(ctx context.Context, unit string, p properties, who accountOf) error {
 	if who.uid == "0" {
 		return fmt.Errorf("%s runs as root: give the service a user of its own first", unit)
 	}
@@ -386,26 +386,14 @@ type unitLine struct{ file, text string }
 
 // unitLines are the lines of a unit's own files, its drop-ins but one, and its files with variables, without comments.
 func (s server) unitLines(p properties, but string) (lines []unitLine, err error) {
-	files := map[string]bool{p.one("FragmentPath"): true}
-	for _, f := range strings.Fields(p.one("DropInPaths")) {
-		if f != but {
-			files[f] = true
-		}
+	files, _, err := s.ofUnit(p)
+	if err != nil {
+		return nil, err
 	}
-	for _, line := range p["EnvironmentFiles"] {
-		pattern, rest, _ := strings.Cut(line, " (ignore_errors=")
-		if pattern == "" {
+	for _, f := range files {
+		if f == but {
 			continue
 		}
-		found, err := filepath.Glob(s.at(pattern))
-		if err != nil || len(found) == 0 && !strings.HasPrefix(rest, "yes") {
-			return nil, fmt.Errorf("the EnvironmentFile %s cannot be read", pattern)
-		}
-		for _, f := range found {
-			files[strings.TrimPrefix(f, s.root)] = true
-		}
-	}
-	for f := range files {
 		text, _, err := s.readSmall(f, 0)
 		if err != nil {
 			return nil, fmt.Errorf("%s, a file of %s, cannot be read: %w", f, p.one("Id"), err)
@@ -456,6 +444,8 @@ func (s server) variables(l List, p properties, who accountOf) (own string, err 
 type reached struct {
 	what string // service:<unit>, database:<name>, or unknown
 	text string
+	// lines help against it, and are for an administrator at the server: they are never sent to SHISO.
+	lines string
 }
 
 // sharedWith names whoever else the code of this service can reach.
@@ -472,12 +462,18 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	accounts := map[string]accountOf{}
 	for _, p := range all {
 		unit := p.one("Id")
+		// The unit counts here, and not what runs in it: one job of cron's that runs as Odoo's user gives nobody root's rights.
+		if user := p.one("User"); unit != l.systemd() && p.one("LoadState") == "loaded" && (user == who.name || user == who.uid) {
+			if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+				return nil, fmt.Errorf("%w. It runs as the user of %s, so code that is deployed here could get there", err, l.systemd())
+			}
+		}
 		if slices.Contains(l.Also, unit) {
 			continue
 		}
 		running, err := s.running(p)
 		if err != nil {
-			shared = append(shared, reached{"service:" + unit, fmt.Sprintf("%s: nobody can say as whom it runs: %v", unit, err)})
+			shared = append(shared, reached{what: "service:" + unit, text: fmt.Sprintf("%s: nobody can say as whom it runs: %v", unit, err)})
 			continue
 		}
 		if unit == l.systemd() || p.one("LoadState") != "loaded" && len(running) == 0 {
@@ -499,7 +495,7 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 		// Below a manager, an init script or sudo the unit says root, and the processes say who it is.
 		if other.uid == who.uid || slices.ContainsFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) }) {
 			if !s.ownBackup(unit, l.systemd(), p) {
-				shared = append(shared, reached{"service:" + unit, fmt.Sprintf("%s runs as the same user %s", unit, who.name)})
+				shared = append(shared, reached{what: "service:" + unit, text: fmt.Sprintf("%s runs as the same user %s", unit, who.name)})
 			}
 			continue
 		}
@@ -509,7 +505,7 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 			why = s.loadsCodeOf(who, p, running)
 		}
 		if why != "" {
-			shared = append(shared, reached{"service:" + unit, unit + " " + why})
+			shared = append(shared, reached{what: "service:" + unit, text: unit + " " + why})
 		}
 	}
 	lists, err := s.lists()
@@ -519,7 +515,7 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	for _, other := range lists {
 		for _, d := range other.Databases {
 			if other.Environment != l.Environment && other.Socket == l.Socket && other.Port == l.Port && slices.Contains(l.Databases, d) {
-				shared = append(shared, reached{"service:" + other.systemd(), fmt.Sprintf("the database %s is on the list of %s too", d, other.unitName())})
+				shared = append(shared, reached{what: "service:" + other.systemd(), text: fmt.Sprintf("the database %s is on the list of %s too", d, other.unitName())})
 			}
 		}
 	}
@@ -668,7 +664,10 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.equalToRoot(ctx, *l, p, who); err != nil {
+	if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+		return nil, err
+	}
+	if err := s.unitIsRoots(ctx, unit, p, who); err != nil {
 		return nil, err
 	}
 	if l.PythonPath, err = s.variables(*l, p, who); err != nil {
@@ -722,7 +721,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		if len(set.Databases) > 0 {
 			l.Databases = slices.Clone(set.Databases)
 		}
-		return []reached{{"unknown", "the database server or its port is not the one that the administrator said yes to, so it was not asked"}}, nil
+		return []reached{{what: "unknown", text: "the database server or its port is not the one that the administrator said yes to, so it was not asked"}}, nil
 	}
 	pg, asking := s.databasesOf(ctx, set, who)
 	all := pg.databases
@@ -731,7 +730,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		if len(l.Databases) == 0 {
 			return nil, fmt.Errorf("%w. Name the databases of this environment in db_name of %s", asking, l.Conf)
 		}
-		return []reached{{"unknown", asking.Error()}}, nil
+		return []reached{{what: "unknown", text: asking.Error()}}, nil
 	}
 	if !pg.found {
 		return nil, fmt.Errorf("PostgreSQL does not know the role %s of %s", l.Role, l.systemd())
@@ -752,15 +751,17 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		}
 	}
 	for _, d := range all {
+		called, line := calledLike(d.name)
+		what := "database:" + strings.Trim(called, `"`)
 		switch listed := slices.Contains(l.Databases, d.name); {
 		case listed && !d.owned:
-			outside = append(outside, reached{"database:" + d.name, fmt.Sprintf("the database %q, which db_name names, does not belong to the role %s", d.name, l.Role)})
+			outside = append(outside, reached{what: what, text: fmt.Sprintf("the database %s, which db_name names, does not belong to the role %s", called, l.Role), lines: line})
 		case !listed && d.reached:
-			outside = append(outside, reached{"database:" + d.name, fmt.Sprintf("the role %s reaches the database %q too", l.Role, d.name)})
+			outside = append(outside, reached{what: what, text: fmt.Sprintf("the role %s reaches the database %s too", l.Role, called), lines: line})
 		}
 	}
 	if len(set.Databases) == 0 && len(l.Databases) > 1 {
-		outside = append(outside, reached{"unknown", fmt.Sprintf("%s has no db_name, so this Odoo serves all %d databases of its role, and one can belong to somebody else", l.Conf, len(l.Databases))})
+		outside = append(outside, reached{what: "unknown", text: fmt.Sprintf("%s has no db_name, so this Odoo serves all %d databases of its role, and one can belong to somebody else", l.Conf, len(l.Databases))})
 	}
 	return append(outside, s.openToAll(ctx, pg, set, l)...), nil
 }

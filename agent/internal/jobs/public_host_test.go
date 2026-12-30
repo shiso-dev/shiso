@@ -75,8 +75,13 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 			if !is {
 				t.Fatalf("%v", outside)
 			}
+			for _, o := range odd { // SHISO gets a number, and the lines on the server say what it stands for
+				if shown, line := calledLike(o); shown == name && strings.Contains(r.lines, line) {
+					name = o
+				}
+			}
 			all = append(all, name)
-			_, lines[name], _ = strings.Cut(r.text, "connected to this database: ")
+			_, lines[name], _ = strings.Cut(r.lines, "connected to this database: ")
 			lines[name] = strings.TrimSuffix(lines[name], " And so for each other table.")
 			if lines[name] == "" {
 				t.Errorf("no lines: %s", r.text)

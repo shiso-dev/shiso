@@ -528,7 +528,7 @@ func TestNoCommandAsksWithoutTheLock(t *testing.T) {
 		}
 		asks += strings.Count(string(raw), ".agreed(")
 	}
-	if asks != 7 { // allow and remove of three kinds of jobs, and allow server
+	if asks != 8 { // allow and remove of three kinds of jobs, the unit of a deploy job that is gone, and allow server
 		t.Errorf("%d commands ask", asks)
 	}
 }

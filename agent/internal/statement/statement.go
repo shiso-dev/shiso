@@ -9,6 +9,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -319,21 +320,27 @@ func first(checks []check) error {
 func commonForm(s Statement) error {
 	_, known := kinds[s.Kind]
 	end, err := time.Parse(timeFormat, s.ExpiresAt)
-	return first([]check{
+	return first(append(placeForm(s), []check{
 		{"version", s.Version == 1},
 		{"kind", known},
 		{"number", s.Number >= 1},
 		{"agent_id", uuidRe.MatchString(s.AgentID)},
 		{"machine_id", machineRe.MatchString(s.MachineID)},
-		{"environment", s.Environment >= 1 || forServer(s)},
-		{"environment_kind", slices.Contains([]string{production, "staging", "development"}, s.EnvironmentKind)},
-		{"service", serviceRe.MatchString(s.Service) || s.Environment == 0 && postgresRe.MatchString(strings.TrimPrefix(s.Service, "systemd:"))},
 		{"authority", slices.Contains([]string{byRule, "person", withCode}, s.Authority)},
 		{"approved_by", approvedByRe.MatchString(s.ApprovedBy)},
 		{"operation_id", uuidRe.MatchString(s.OperationID)},
 		{"plan_digest", sha256Re.MatchString(s.PlanDigest)},
 		{"expires_at", err == nil && end.Format(timeFormat) == s.ExpiresAt},
-	})
+	}...))
+}
+
+// placeForm looks at what the order is for.
+func placeForm(s Statement) []check {
+	return []check{
+		{"environment", s.Environment >= 1 || forServer(s)},
+		{"environment_kind", slices.Contains([]string{production, "staging", "development"}, s.EnvironmentKind)},
+		{"service", serviceRe.MatchString(s.Service) || s.Environment == 0 && postgresRe.MatchString(strings.TrimPrefix(s.Service, "systemd:"))},
+	}
 }
 
 // forServer: the one order that belongs to no environment. It starts and stops a service that serves the whole server.
@@ -361,6 +368,17 @@ func setupForm(s Statement) error {
 		{"setup.restoretest", (o.RestoreTest != nil) == (o.Part == partRestoreTest && allow) &&
 			(o.RestoreTest == nil || len(o.RestoreTest.Code) > 0 && ascending(o.RestoreTest.Code, ValidFolder))},
 	})
+}
+
+// ValidSetup says whether an order could ask for this. A look asks for the same and is signed by nobody, because it
+// changes nothing; so it has no text yet that somebody read.
+func ValidSetup(environment int64, kind string, o Setup) error {
+	if o.Seen != "" {
+		return refuse("setup.seen")
+	}
+	o.Seen = strings.Repeat("0", 64)
+	s := Statement{Environment: environment, EnvironmentKind: kind, Service: "systemd:" + o.Unit, Setup: &o}
+	return errors.Join(first(placeForm(s)), setupForm(s))
 }
 
 func (d SetupDeploy) valid(unit string) bool {

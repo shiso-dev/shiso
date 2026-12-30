@@ -19,6 +19,9 @@ func Job(ctx context.Context, args []string, getenv func(string) string, out io.
 	if len(args) > 1 && args[0] == "run" && args[1] == "deploy" {
 		return jobs.RunDeploy(args[2:], out)
 	}
+	if len(args) == 2 && args[0] == "run" && args[1] == "setup" {
+		return jobs.RunSetup(out)
+	}
 	if len(args) > 1 && args[0] == "run" && args[1] == "restoretest" {
 		return restoretest.Run(ctx, args[2:], out)
 	}

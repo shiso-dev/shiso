@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +72,17 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 	return nil
 }
 
+// calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
+// Odoo's could be a line to paste: then it is a number there, and the name stands among the lines for the server.
+func calledLike(name string) (shown, line string) {
+	if (database.MatchString(name) || account.MatchString(name)) && !strings.Contains(name, "..") {
+		return strconv.Quote(name), ""
+	}
+	sum := sha256.Sum256([]byte(name))
+	shown = fmt.Sprintf("number-%x", sum[:6])
+	return shown, fmt.Sprintf("%s is called %q. ", shown, name)
+}
+
 // openToAll names the databases in which every role meets every other one: those of other environments that the role can
 // connect to, and, when there is another role that can, those of the list, "postgres" and "template1".
 func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *List) (open []reached) {
@@ -89,7 +101,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			continue
 		}
 		if len(open) == openMax || ctx.Err() != nil {
-			return append(open, reached{"unknown", "this role can connect to more databases than can be asked or named here. Take the right to connect to those of others away from PUBLIC, and look again"})
+			return append(open, reached{what: "unknown", text: "this role can connect to more databases than can be asked or named here. Take the right to connect to those of others away from PUBLIC, and look again"})
 		}
 		var may struct {
 			Create bool
@@ -97,13 +109,14 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			Owner  string // "" when the lines leave the way in as it is
 			Lines  string
 		}
-		what := "database:" + d.name
+		called, line := calledLike(d.name)
+		what := "database:" + strings.Trim(called, `"`)
 		if d.busy {
-			open = append(open, reached{what, fmt.Sprintf("nobody can say who may use the database %q: it is being renamed, copied or dropped. Wait until that has ended, and look again", d.name)})
+			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: it is being renamed, copied or dropped. Wait until that has ended, and look again", called), lines: line})
 			continue
 		}
 		if err := s.ask(ctx, pg.owner, set, d.name, everybodyQuery, &may); err != nil {
-			open = append(open, reached{what, fmt.Sprintf("nobody can say who may use the database %q: %v", d.name, err)})
+			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: %v", called, err), lines: line})
 			continue
 		}
 		var can []string
@@ -116,19 +129,22 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 		if len(can) == 0 {
 			continue
 		}
-		text := fmt.Sprintf("the database %q is open: whoever can log in to this PostgreSQL %s.", d.name, strings.Join(can, " and "))
+		text := fmt.Sprintf("the database %s is open: whoever can log in to this PostgreSQL %s.", called, strings.Join(can, " and "))
 		if may.Owner != "" { // an Odoo can use a database only through PUBLIC, when somebody made it by hand
-			text += fmt.Sprintf(" Once it is closed, only its owner %q and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", may.Owner)
+			owner, more := calledLike(may.Owner)
+			line += more
+			text += fmt.Sprintf(" Once it is closed, only its owner %s and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", owner)
 		}
-		switch {
-		case plain(may.Lines) != may.Lines: // shown as another letter, a line could close another database
-			text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown: its administrator takes the rights of PUBLIC away by hand."
-		case may.Tables > 1:
-			text += " Its administrator closes it with these lines, connected to this database: " + may.Lines + " And so for each other table."
-		default:
-			text += " Its administrator closes it with these lines, connected to this database: " + may.Lines
+		way := reached{what: what, text: text, lines: line}
+		if plain(may.Lines) != may.Lines { // shown as another letter, a line could close another database
+			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown: its administrator takes the rights of PUBLIC away by hand."
+		} else {
+			way.lines += "Its administrator closes it with these lines, connected to this database: " + may.Lines
+			if may.Tables > 1 {
+				way.lines += " And so for each other table."
+			}
 		}
-		open = append(open, reached{what, text})
+		open = append(open, way)
 	}
 	return open
 }

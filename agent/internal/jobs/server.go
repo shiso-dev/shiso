@@ -20,6 +20,8 @@ type server struct {
 	patience time.Duration
 	// taking: removeServer runs the other commands, after its own question and with the lock.
 	taking bool
+	// approve answers in place of an administrator: the setup job has it. It has the lock of the server too.
+	approve func() error
 }
 
 var here = server{run: run, now: time.Now, settle: time.Second, limit: lookLimit, patience: 10 * time.Second}

@@ -6,6 +6,7 @@ package jobs
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,6 +53,10 @@ type world struct {
 	calls      []string
 	broken     bool // the helper does not start
 	repairs    bool // the deploy job puts a change back that was cut off
+	// what happens on this server when systemd starts or stops a unit
+	starts, stopped func(unit string)
+	unitPath        string    // where systemd looks for units; "": the usual folders
+	loaded          time.Time // when systemd read its units last; zero: after everything that is there
 }
 
 func newWorld(t *testing.T) *world {
@@ -132,6 +138,13 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 		}
 		return "", fmt.Errorf("getent: exit status 2")
 	case "id":
+		if args[0] == "-G" {
+			groups := strings.Fields(w.users[last])[0]
+			if strings.HasSuffix(w.users[last], " staff") {
+				groups += " " + strconv.Itoa(os.Getgid())
+			}
+			return groups + "\n", nil
+		}
 		return strings.Join(strings.Fields(w.users[last])[1:], " ") + "\n", nil
 	case "sudo":
 		if w.sudo == "" {
@@ -166,6 +179,15 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 func (w *world) systemctl(args []string) (string, error) {
 	switch args[0] {
 	case "show":
+		if !slices.Contains(args, "--") { // systemd itself
+			var up unix.Timespec
+			unix.ClockGettime(unix.CLOCK_MONOTONIC, &up)
+			at := time.Duration(up.Nano()) + 2*time.Second
+			if !w.loaded.IsZero() {
+				at -= time.Since(w.loaded) + 2*time.Second
+			}
+			return fmt.Sprintf("UnitPath="+cmp.Or(w.unitPath, "/etc/systemd/system /run/systemd/system /usr/lib/systemd/system /nothing")+"\nUnitsLoadTimestampMonotonic=%d\n", at.Microseconds()), nil
+		}
 		var b strings.Builder
 		want := strings.Split(strings.TrimPrefix(args[1], "--property="), ",")
 		for i, unit := range args[slices.Index(args, "--")+1:] {
@@ -202,8 +224,13 @@ func (w *world) systemctl(args []string) (string, error) {
 	case "start":
 		if unit := args[len(args)-1]; w.repairs && unit == filepath.Base(unit41) {
 			w.start()
+		} else if w.starts != nil {
+			w.starts(unit)
 		}
 	case "stop":
+		if w.stopped != nil {
+			w.stopped(args[len(args)-1])
+		}
 		if unit := w.units[args[len(args)-1]]; unit != nil {
 			unit["ActiveState"] = "inactive"
 		}
@@ -213,7 +240,7 @@ func (w *world) systemctl(args []string) (string, error) {
 		}
 		link := w.s.at("/etc/systemd/system/multi-user.target.wants/" + args[len(args)-1])
 		if args[0] == "disable" {
-			return "", os.Remove(link)
+			return "", gone(os.Remove(link))
 		}
 		os.MkdirAll(filepath.Dir(link), 0o755)
 		return "", os.Symlink("../"+args[len(args)-1], link)
@@ -372,7 +399,7 @@ func TestDeployRefusesAConfigurationElsewhere(t *testing.T) {
 }
 
 // Case 3.
-func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
+func TestDeployAsksAndMarksWhatChanges(t *testing.T) {
 	w := newWorld(t)
 	before := w.tree()
 	out, err := w.allow("no", argsOf())
@@ -392,7 +419,7 @@ func TestDeployAsksAndPrintsOnlyWhatChanges(t *testing.T) {
 		t.Errorf("the same again: %v\n%s", err, out)
 	}
 	out, err = w.allow("no", argsOf("--submodule", "git@git.example.com:OCA/web.git"))
-	if err == nil || !strings.Contains(out, "OCA/web.git") || !strings.Contains(out, "OCA/server-tools.git") || strings.Contains(out, signerA) || strings.Contains(out, "acme/odoo.git") || w.tree() != before {
+	if err == nil || !regexp.MustCompile(`(?m)^\+ submodule .*OCA/web.git$`).MatchString(out) || !regexp.MustCompile(`(?m)^- submodule .*OCA/server-tools.git$`).MatchString(out) || strings.Contains(out, signerA) || !regexp.MustCompile(`(?m)^  code from .*acme/odoo.git$`).MatchString(out) || w.tree() != before {
 		t.Errorf("one change: %v\n%s", err, out)
 	}
 	// A file that somebody changed is a change too, though the list is the same.
@@ -454,7 +481,12 @@ func TestDeployShared(t *testing.T) {
 			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = /run/pg\ndb_name = prod\n")
 		}, "cannot be asked"},
 		"a folder others write in": {func(w *world) { os.Chmod(w.s.at("/run/postgresql"), 0o777) }, "cannot be asked"},
-		"below such a folder":      {func(w *world) { os.Chmod(w.s.at("/run"), 0o777) }, "cannot be asked"},
+		"below such a folder": {func(w *world) {
+			w.folder("/srv/pg", 0o755)
+			os.Rename(w.s.at("/run/postgresql/.s.PGSQL.5432"), w.s.at("/srv/pg/.s.PGSQL.5432"))
+			os.Chmod(w.s.at("/srv"), 0o777)
+			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = /srv/pg\ndb_name = prod\n")
+		}, "cannot be asked"},
 		"the socket is a link": {func(w *world) {
 			p := w.s.at("/run/postgresql/.s.PGSQL.5432")
 			os.Rename(p, p+"1")
