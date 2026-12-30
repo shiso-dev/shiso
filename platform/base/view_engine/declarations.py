@@ -70,7 +70,8 @@ class Button(Node):
     # The fields of the form that the question shows with it ("offered_fingerprint"), as far as the
     # record has them: what a person confirms stands in the window.
     confirm_fields: str = ""
-    # The dialog a click opens in place of acting at once: "operation", "module" or "history".
+    # The dialog a click opens in place of acting at once: "operation", "module", "history" or
+    # "allow_operations".
     dialog: str = ""
 
 

@@ -30,6 +30,8 @@ class Agent(models.Model):
     # The approval keys of the server's yes as the agent last said them: [] is no yes, null is that
     # it never said. For people to read; no order rests on it.
     server_keys = models.JSONField(null=True, blank=True)
+    # since when it has said a yes; another key is not a new yes
+    server_keys_since = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

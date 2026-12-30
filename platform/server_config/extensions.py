@@ -1,13 +1,39 @@
 """What server configuration adds to the agent (decision 0163): the yes for the server, which the
 agent reports, held against SHISO's own key. It is for people to read only."""
 
-from cryptography.fernet import InvalidToken
+from typing import Any
 
+from cryptography.fernet import InvalidToken
+from rest_framework.request import Request
+
+from base.accounts.authority import AuthorityContext
 from base.audit import services as audit
 from base.inheritance import Extends
 from base.vault.models import Secret
+from base.view_engine.model_api import ModelAction
 from mail.models import Message
-from server_config import services
+from server_config import services, setup
+
+ALLOW_REFUSED = "You do not have permission to allow operations on a server."
+ALLOW_COMMAND = "sudo shiso-agent job allow server --approval-key {}"
+
+
+def _check_allow(ctx: AuthorityContext, host: Any) -> str | None:
+    return None if setup.manages_servers(ctx) else ALLOW_REFUSED
+
+
+def _run_allow(request: Request, host: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """The line that is typed on the server, with SHISO's key. The key is no secret."""
+    key = services.public_key()
+    return {"command": ALLOW_COMMAND.format(key), "key": key}
+
+
+class HostYes(Extends):
+    _inherit = "agents.Host"
+
+    record_actions = (
+        ModelAction(key="allow_operations", check=_check_allow, run=_run_allow, operation="read"),
+    )
 
 
 class AgentServerYes(Extends):

@@ -2884,6 +2884,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "allow_operations",
                                 "clear_history",
                                 "enrollment-tokens",
                                 "revoke",
@@ -16745,6 +16746,10 @@
                         },
                         "readOnly": true
                     },
+                    "agent_permissions": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "sole_client": {
                         "type": "integer",
                         "readOnly": true,
@@ -17027,6 +17032,7 @@
                     "actions",
                     "agent",
                     "agent_key_since",
+                    "agent_permissions",
                     "agent_version",
                     "can_view_logs",
                     "card_status",

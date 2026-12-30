@@ -3370,6 +3370,7 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly agent_permissions: string;
             readonly sole_client: number | null;
             readonly client_count: number;
             readonly scanned: boolean;
@@ -7161,7 +7162,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history" | "enrollment-tokens" | "revoke" | "scan";
+                action: "allow_operations" | "clear_history" | "enrollment-tokens" | "revoke" | "scan";
                 id: number;
             };
             cookie?: never;

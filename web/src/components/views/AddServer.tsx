@@ -26,6 +26,16 @@ interface Issued {
   platform_url: string;
   /** The public key the installer checks the release signature against (one, or two joined by a comma). */
   release_key: string | null;
+  /** SHISO's key for orders: with it the installer asks for the yes of the server's admin. */
+  approval_key: string | null;
+}
+
+function installCommand(issued: Issued) {
+  const { platform_url: url, release_key, approval_key } = issued;
+  const keys = Object.entries({ release: release_key, approval: approval_key })
+    .map(([name, key]) => (key ? ` --${name}-key ${key}` : ""))
+    .join("");
+  return `curl -fsSL ${url}/agent/v1/install.sh | sudo sh -s -- --url ${url}${keys}`;
 }
 
 /** Add server: the engine's create form, then the one-line install command (decision 0029:
@@ -63,9 +73,7 @@ export default function AddServer({
       setPending(false);
     }
   }
-  const command = issued
-    ? `curl -fsSL ${issued.platform_url}/agent/v1/install.sh | sudo sh -s -- --url ${issued.platform_url}${issued.release_key ? ` --release-key ${issued.release_key}` : ""}`
-    : "";
+  const command = issued ? installCommand(issued) : "";
   async function copy(value: string, what: string) {
     try {
       await navigator.clipboard.writeText(value);

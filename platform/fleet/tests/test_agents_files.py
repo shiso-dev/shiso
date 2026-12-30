@@ -38,6 +38,19 @@ FLEET = Path(__file__).resolve().parents[1]
 AGENTS = FLEET / "agents"
 
 
+def without_the_yes(node: Any) -> Any:
+    if isinstance(node, dict):
+        return {k: without_the_yes(v) for k, v in node.items()}
+    if not isinstance(node, list):
+        return node
+    added = ("agent_permissions", "allow_operations")
+    return [
+        without_the_yes(item)
+        for item in node
+        if not (isinstance(item, dict) and item.get("key") in added)
+    ]
+
+
 def test_the_views_equal_the_snapshot_after_the_rename_map():
     if WRITE:
         VIEWS_FILE.write_text(dump(views_snapshot(declarations())), encoding="utf-8")
@@ -56,7 +69,9 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     )
     # A server's own page also carries its own values of settings.
     expected[MODEL]["detail_serializer"] = "fleet.agents.api.HostDetailSerializer"
-    assert dump(views_snapshot(declarations())) == dump(expected)
+    # The server's yes came after the XML move (`server_config`): tests/test_server_setup_screens.
+    expected[MODEL]["verbs"].append("allow_operations")
+    assert dump(without_the_yes(views_snapshot(declarations()))) == dump(expected)
     assert entries(renames)[0] == used, "rename entries that matched nothing"
 
 

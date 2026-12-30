@@ -410,8 +410,12 @@ def _keep_server_keys(agent: Agent, keys: list[str]) -> None:
         Agent.objects.select_for_update().values_list("server_keys", flat=True).get(pk=agent.pk)
     )
     if before != keys:
-        Agent.objects.filter(pk=agent.pk).update(server_keys=keys)
-        agent.server_keys = keys
+        changes: dict[str, Any] = {"server_keys": keys}
+        if not (keys and before):
+            changes["server_keys_since"] = timezone.now() if keys else None
+        Agent.objects.filter(pk=agent.pk).update(**changes)
+        for name, value in changes.items():
+            setattr(agent, name, value)
         agent.on_server_keys(before)
 
 

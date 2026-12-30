@@ -65,6 +65,9 @@ const InviteDialog = lazy(later(() => import("./InviteDialog")));
 const OperationDialog = lazy(later(() => import("./OperationDialogs")));
 const ModuleDialog = lazy(later(() => import("./ModuleDialog")));
 const HistoryDialog = lazy(later(() => import("./HistoryDialog")));
+const AllowOperationsDialog = lazy(
+  later(() => import("./AllowOperationsDialog")),
+);
 
 /** The confirmed verbs that offer Undo, each with the verb that takes it back. */
 const REVERSE: Record<string, string> = {
@@ -141,7 +144,7 @@ export function RecordPage({
   useLayoutEffect(releasePage, [editing]);
   useLayoutEffect(() => forgetPage, []);
   const [dialog, setDialog] = useState<
-    "confirm" | "adopt" | "invite" | "operation" | "module" | "history" | null
+    "confirm" | "adopt" | "invite" | NonNullable<ViewNode["dialog"]> | null
   >(null);
   // The button waiting for its confirmation (decision 0176, Q8), and the record as the page showed
   // it then: that is what the person confirms, whatever is read while the dialog is open.
@@ -573,6 +576,15 @@ export function RecordPage({
             config={config}
             record={data}
             name={name}
+            close={() => setDialog(null)}
+          />
+        </Suspense>
+      )}
+      {dialog === "allow_operations" && (
+        <Suspense fallback={null}>
+          <AllowOperationsDialog
+            endpoint={config.endpoint}
+            record={data}
             close={() => setDialog(null)}
           />
         </Suspense>

@@ -86,6 +86,12 @@ def register_part(name: str, part: Part) -> None:
     PARTS[name] = part
 
 
+def manages_servers(ctx: AuthorityContext) -> bool:
+    """The right over every server, held by a person: what the server's own words and the yes
+    for it ask for."""
+    return ctx.holds(MANAGE_SERVERS, "all") and not ctx.user().is_service_account
+
+
 def text_sum(lines: list[str]) -> str:
     """The number of a text, as the server makes it: each line with a line break behind it."""
     return hashlib.sha256("".join(f"{line}\n" for line in lines).encode()).hexdigest()

@@ -14,6 +14,8 @@ from uuid import uuid4
 from django.conf import settings
 from django.db import transaction
 from django.db.models import QuerySet
+from django.utils.dateformat import format as format_date
+from django.utils.timezone import localtime
 from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -175,9 +177,32 @@ class HostSerializer(ActionSerializer[Host]):
         return services.host_word(host)
 
 
+# what `_permissions` finds, in the words of the server's page
+PERMISSION_WORDS = {
+    "allowed": "Operations allowed",
+    "monitoring": "Monitoring only",
+    "key_outdated": "Key outdated",
+}
+
+
 class HostDetailSerializer(RecordSettings, HostSerializer):
     """The server's own page and what saves it. Whoever may add servers edits one, but only an
     administrator its settings."""
+
+    agent_permissions = serializers.SerializerMethodField()
+
+    class Meta(HostSerializer.Meta):
+        fields = [*HostSerializer.Meta.fields, "agent_permissions"]
+
+    def get_agent_permissions(self, host: Host) -> str:
+        agent = latest_agent(host)
+        if agent is None or agent.revoked_at is not None:
+            return ""
+        said = _permissions(agent, self._approval_key)
+        words = PERMISSION_WORDS.get(said, "")
+        if said != "allowed" or agent.server_keys_since is None:
+            return words
+        return f"{words} since {format_date(localtime(agent.server_keys_since), 'j F Y')}"
 
 
 class HostCreateSerializer(serializers.Serializer[Any]):
@@ -209,6 +234,7 @@ def run_enrollment_token(request: Request, host: Host, data: dict[str, Any]) -> 
             "expires_at": token.expires_at,
             "platform_url": settings.SHISO_BASE_URL,
             "release_key": services.pinned_release_key(),
+            "approval_key": Agent.approval_key(),
         },
         status=status.HTTP_201_CREATED,
         headers={"Cache-Control": "no-store"},
