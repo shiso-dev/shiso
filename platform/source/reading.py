@@ -5,6 +5,7 @@ The Git service reads each repository alone; here the submodules join the main r
 as they will on the server. A commit whose submodule is no repository of the project, or not
 fetched, waits; it is read again when a repository of the project is added, changed or fetched."""
 
+import json
 import logging
 import re
 import time
@@ -161,26 +162,34 @@ def normal(package: str) -> str:
 def packages(commit: Commit) -> list[dict[str, str]]:
     """The Python packages a commit asks for: each with its version rule, and by which files and
     modules."""
-    files: dict[tuple[str, str], tuple[str, list[str]]] = {}
+    named, files = _Normal(), dict[tuple[str, str], tuple[str, list[str]]]()
     for one in commit.requirements:
         if one["name"]:
             rule = one["rule"] + (f"; {one['condition']}" if one["condition"] else "")
-            _, who = files.setdefault((normal(one["name"]), rule), (one["name"], []))
+            _, who = files.setdefault((named[one["name"]], rule), (one["name"], []))
             who.append(one["file"])
     named_in_files = {name for name, _ in files}
     needed: dict[str, tuple[str, list[str]]] = {}
     for module in commit.modules.all():
         for package in [] if module.hidden else module.python:
-            needed.setdefault(normal(package), (package, []))[1].append(module.name)
+            needed.setdefault(named[package], (package, []))[1].append(module.name)
     for name, (package, _) in needed.items():
         if name not in named_in_files:
             shown = re.match(r"[A-Za-z0-9._-]+", package)
             files[(name, "")] = (shown[0] if shown else package, [])
     return [
         {"package": package, "rule": rule,
-         "asked_by": ", ".join(dict.fromkeys([*who, *needed.get(name, ("", []))[1]]))}
+         "asked_by": few(list(dict.fromkeys([*who, *needed.get(name, ("", []))[1]])))}
         for (name, rule), (package, who) in sorted(files.items())
     ]  # fmt: skip
+
+
+class _Normal(dict[str, str]):
+    """`normal` of each name, worked out once: a commit can name the same ones very often."""
+
+    def __missing__(self, package: str) -> str:
+        self[package] = name = normal(package)
+        return name
 
 
 @dataclass(frozen=True)
@@ -209,6 +218,7 @@ class _Whole:
         # Of all answers together, each as often as it is used: what one repository may have.
         self.bytes, self.modules = LARGEST_MESSAGE, MOST_MODULES
         self.lines = MOST_REQUIREMENTS
+        self.words = LARGEST_MESSAGE  # bytes of the texts of all problems together
         self.answers: dict[tuple[Any, ...], Contents | str] = {}
         self.main = self._ask(self.repository, commit.number)
         self._count(self.main)
@@ -233,7 +243,8 @@ class _Whole:
     def _add(self, one: CommitProblem) -> None:
         self._clock()
         self.problems.append(one)
-        if len(self.problems) > MOST_PROBLEMS:
+        self.words -= len(f"{one.file}{one.text}{one.what_to_do}".encode())
+        if len(self.problems) > MOST_PROBLEMS or self.words < 0:
             raise GitServiceError("contents")
 
     def _ask_once(self, repository: Repository, number: str, folders: tuple[str, ...]) -> Contents:
@@ -398,12 +409,14 @@ class _Whole:
                 self._add(problem(f"line_{mark}", file, package=one.name))
 
     def _unnamed(self, modules: list[CommitModule], requirements: list[Requirement]) -> None:
-        named = {normal(one.name) for one in requirements if one.name}
+        names = _Normal()
+        named = {names[one.name] for one in requirements if one.name}
         needed = defaultdict(list)
         for module in modules:
+            self._clock()
             for package in module.python:
-                if normal(package) not in named:
-                    needed[normal(package)].append((module, package))
+                if names[package] not in named:
+                    needed[names[package]].append((module, package))
         for found in needed.values():
             who = few(sorted({module.name for module, _ in found}))
             about = {"modules": who, "package": found[0][1]}
@@ -418,9 +431,9 @@ def _ways(contents: Contents) -> list[Link]:
 
 
 def _size(copy: _Copy) -> int:
-    module = copy.module
-    texts = (copy.folder, *module.depends, *module.python, *module.system)
-    return sum(len(text.encode()) for text in texts)
+    """Bytes of its row as JSON, as the Git service counts one."""
+    row = vars(copy.module) | {"folder": copy.folder, "name": copy.name}
+    return len(json.dumps(row, ensure_ascii=False).encode())
 
 
 def _copies(

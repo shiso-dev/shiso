@@ -217,6 +217,9 @@ def read(
         "repository": repository, "mark": mark, "commit": commit, "largest": largest,
         "on_branch": on_branch, "folders": list(folders), "seconds": seconds,
     }  # fmt: skip
+    # The folders are of the commit: too many of them are its fault, not the service's.
+    if len(_encoded(body)) > LARGEST_MESSAGE:
+        raise GitServiceError("contents")
     found: Contents = _call(service, "/read", body, seconds, _contents, too_large="misfit")
     return found
 
@@ -269,11 +272,16 @@ def _post(service: str, path: str, body: dict[str, Any], tether: Tether) -> tupl
     connection.sock = tether.hold(socket.create_connection((url.hostname, url.port), 10))
     connection.sock.settimeout(None)  # `run_within` holds the limit
     try:
-        connection.request("POST", path, json.dumps(body).encode())
+        connection.request("POST", path, _encoded(body))
         answer = connection.getresponse()
         return answer.status, answer.read(LARGEST_MESSAGE + 1)
     finally:
         connection.close()
+
+
+def _encoded(body: dict[str, Any]) -> bytes:
+    """A letter takes as many bytes as in the service's answers, so what came in one fits back."""
+    return json.dumps(body, ensure_ascii=False).encode()
 
 
 # What each call may answer; anything else is a ValueError.

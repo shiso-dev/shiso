@@ -42,7 +42,7 @@ from source.git_service.tree import (
     in_module,
 )
 
-MOST_LISTED = 32 * 1024 * 1024  # some 300,000 files
+MOST_LISTED = 16 * 1024 * 1024  # some 250,000 files
 MOST_MODULES, MOST_LINES, MOST_PROBLEMS = 5000, 5000, 500
 # Real repositories have a link for each module at most, so these are far above them and keep the
 # worst case of one call below 100 MB beside the list of files.
@@ -57,6 +57,7 @@ POINTER = re.compile(rb"version https://(?:git-lfs|hawser)\.github\.com/spec/")
 POINTER_SIZES = range(50, 1024)
 NOT_THERE = ((re.compile(r"[Nn]ot a valid object name|not a tree object|bad object"),
               "commit_gone"),)  # fmt: skip
+BAD_CONFIG = ((re.compile(r"bad config"), "bad_config"),)
 NO_COMMIT = ((re.compile(r"no such commit|malformed object name|bad object|missing"), "loose"),)
 KINDS = {"manifest": b"m", "requirements": b"r"}
 Problem = dict[str, Any]
@@ -114,9 +115,9 @@ class Reader:
             return found
         except TimeoutError:
             self.__exit__()
-            if time.monotonic() >= self.deadline:
-                raise Refused("time") from None
-            return None
+            # Its own alarm ends a slow file long before: this silence is the machine's.
+            late = time.monotonic() >= self.deadline
+            raise Refused("time" if late else "failed") from None
         except (OSError, EOFError):
             killed = self._killed()
             self.__exit__()
@@ -371,9 +372,9 @@ class Commit:
             return {}
         ask = ("config", f"--blob={entry.number}", "--no-includes", "--null", "--list")
         try:
-            said = self.git.run(self.where, *ask)
+            said = self.git.run(self.where, *ask, failures=BAD_CONFIG)
         except Refused as error:
-            if error.reason != "failed":
+            if error.reason != "bad_config":
                 raise
             return {}  # not in Git's form
         parts: dict[str, dict[str, list[str]]] = {}

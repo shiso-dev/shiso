@@ -2,6 +2,7 @@
 rule; its cases stand in `tests/nested_submodules.json`."""
 
 import posixpath
+import re
 from collections.abc import Iterable
 
 from source.addresses import AddressRefused, parse, place
@@ -24,7 +25,9 @@ def place_of(address: str, base: Place) -> Place:
         if {".", ".."} & set(where[1].split("/")):  # another spelling of another place
             raise AddressRefused(address)
         return where
-    if "%" in address:
+    # Git's HTTP library reads "a//.." another way than `normpath`: after going up, only down.
+    down = re.sub(r"^(?:\.\.?/)+", "", address).removesuffix("/").split("/")
+    if "%" in address or {"", ".", ".."} & set(down):
         raise AddressRefused(address)
     path = posixpath.normpath(f"{base[1]}/{address}")
     if path.startswith(("..", "/")) or path == ".":
