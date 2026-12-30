@@ -220,3 +220,22 @@ def test_the_charts_of_an_environment_keep_their_size(page, live_server, world, 
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(300)
     assert len(page.evaluate("[...heights]")) == 1, page.evaluate("[...heights]")
+
+
+def test_an_environment_opened_on_health_moves_its_messages_once(page, live_server, world):  # noqa: F811
+    authenticate(page, live_server, make_admin("direct-admin"))
+    env = world.envs["A1-stg"]
+    monitored(env, {"state": 1, "http_status": 200, "latency_ms": 40})
+    readings = {"host.cpu_permille": 120, "host.disk_used_bytes": 5, "host.disk_total_bytes": 9}
+    Agent.objects.get().on_samples([agent_sample(timezone.now(), **readings)], timezone.now())
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.add_init_script(f"addEventListener('DOMContentLoaded', {FRAMES})")
+    held = hold(page, "monitoring/series")
+    page.goto(f"{live_server.url}/environments/{env.pk}#tab=health_tab")
+    wait_for_one(page, held)
+    page.wait_for_timeout(1500)
+    release(page, held)
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    assert len(page.evaluate("tops")) <= 2, page.evaluate("tops")
+    assert len(page.evaluate("[...heights]")) == 1, page.evaluate("[...heights]")
