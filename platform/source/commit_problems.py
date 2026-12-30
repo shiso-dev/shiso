@@ -14,8 +14,8 @@ from base.accounts.scoping import authority_of
 from base.inheritance import compute
 from base.tenancy.models import Environment
 from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
-from source.git_service.contents import MOST_LISTED, MOST_MODULES
-from source.git_service.rules import REASONS
+from source.git_service.contents import MOST_LISTED, MOST_MODULES, MOST_SYMLINKS
+from source.git_service.rules import MOST_SUBMODULES, REASONS
 from source.models import BranchCommit, Commit, CommitProblem, Repository
 from source.submodules import is_enterprise
 
@@ -77,6 +77,11 @@ KINDS: dict[str, tuple[bool, str, str]] = {
         True,
         "Compiled Python. It could run instead of the source.",
         "Remove it from the repository, and add *.pyc and __pycache__ to .gitignore.",
+    ),
+    "extension": (
+        False,
+        "A compiled extension. Python loads it instead of the source of the same name.",
+        "Remove it from the repository, unless the module is meant to ship it.",
     ),
     "submodule_path": (
         True, "A submodule cannot lie at this path.", "Move the submodule to a plain folder.",
@@ -165,9 +170,10 @@ def problem(kind: str, file: str, words: str = "", **details: Any) -> CommitProb
 PUSH = "Push a new commit."
 TOO_MUCH = (
     "It holds more files or modules than SHISO can read.",
-    f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules and "
-    f"{MOST_REQUIREMENTS:,} lines of requirements.txt, and a list of files of "
-    f"{MOST_LISTED // 1024**2} MB.",
+    f"Remove what is not needed. SHISO reads up to {MOST_MODULES:,} modules, "
+    f"{MOST_REQUIREMENTS:,} lines of requirements.txt, {MOST_SUBMODULES} submodules, "
+    f"{MOST_SYMLINKS:,} symbolic links, a list of files of {MOST_LISTED // 1024**2} MB and "
+    "folders of modules with paths of up to 1,000 characters and 2,000 bytes.",
 )
 UNREADABLE = {
     "contents": TOO_MUCH,
@@ -176,6 +182,8 @@ UNREADABLE = {
         "It took too long.",
         "SHISO does not try it again. Make the commit smaller and push it.",
     ),
+    "misfit": ("The Git service's answer did not fit.", PUSH),
+    "error": ("SHISO failed while reading it.", PUSH),
     "commit_gone": ("It is not in the repository any more.", PUSH),
     "loose": ("It is on no branch or tag of the repository.", PUSH),
 }

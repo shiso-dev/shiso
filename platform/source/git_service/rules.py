@@ -18,7 +18,6 @@ LARGEST_MESSAGE = 8 * 1024 * 1024
 # The list of files of one repository, as Git names it and as its process hands it to the service:
 # `number.MOST_FILES` of them with long names. It never leaves the service.
 LARGEST_LIST = 16 * 1024 * 1024
-MOST_SUBMODULES = 200  # of one commit
 # The changed files of a comparison; more are not listed in part, the comparison is refused.
 MOST_CHANGED, MOST_CHANGED_BYTES = 20_000, 3 * 1024**2
 LONGEST_NAME = 4096  # bytes of a path in a commit: Linux takes no longer one
@@ -65,6 +64,7 @@ FAILED = {
     "too_many_files": "It holds more files than SHISO can deploy.",
     "too_many_links": "It holds more links than a server takes.",
     "links_too_long": "The paths and targets of its links are longer than a server takes.",
+    "misfit": "The Git service's answer does not fit.",
     "busy": "Another call for this repository took the whole time.",
     "failed": "Git could not read the repository.",
 }
@@ -168,6 +168,7 @@ LAST_SECOND = 253_402_300_799  # of the year 9999, where dates end in Python and
 
 
 LONGEST_PATH = 500
+MOST_SUBMODULES = 200  # of one commit
 
 
 def plain(text: str, longest: int = LONGEST_TEXT) -> str:
@@ -194,7 +195,7 @@ MANIFESTS = ("__manifest__.py", "__openerp__.py")  # the first one counts
 PROBLEMS = {
     "manifest", "manifest_large", "manifest_ended", "requirements_large", "requirements_ended",
     "link", "link_nested", "entry", "name", "lfs", "compiled",
-    "submodule_path", "submodule_address",
+    "submodule_path", "submodule_address", "extension",
 }  # fmt: skip
 MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line
 RELATIVE = re.compile(r"(?:\.\.?/)+[A-Za-z0-9._~]" + _PATH)  # to the main repository's address

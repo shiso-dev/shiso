@@ -25,6 +25,7 @@ from source.git_service.rules import (
     MANIFESTS,
     MARKS,
     MOST_CHANGED,
+    MOST_SUBMODULES,
     PROBLEMS,
     REASONS,
     Refused,
@@ -146,6 +147,7 @@ class Contents:
     submodules: list[Submodule]
     requirements: list[Requirement]
     problems: list[Problem]
+    size: int = 0  # bytes of the answer
 
 
 def host_key(service: str, repository: int, address: str, ip: str, seconds: int) -> str:
@@ -221,7 +223,10 @@ def read(
         "repository": repository, "mark": mark, "commit": commit, "largest": largest,
         "on_branch": on_branch, "folders": list(folders), "seconds": seconds,
     }  # fmt: skip
-    found: Contents = _call(service, "/read", body, seconds, _contents)
+    # The folders are of the commit: too many of them are its fault, not the service's.
+    if len(_encoded(body)) > LARGEST_MESSAGE:
+        raise GitServiceError("contents")
+    found: Contents = _call(service, "/read", body, seconds, _contents, too_large="misfit")
     return found
 
 
@@ -272,7 +277,12 @@ def _body(repository: int, remote: Remote, seconds: int) -> dict[str, Any]:
 
 
 def _call(
-    service: str, path: str, body: dict[str, Any], seconds: int, checked: Callable[[bytes], Any]
+    service: str,
+    path: str,
+    body: dict[str, Any],
+    seconds: int,
+    checked: Callable[[bytes], Any],
+    too_large: str = "service",
 ) -> Any:
     # No address is configured, or one that promises TLS, which this client does not speak: the key
     # goes to nobody. The service is reached inside SHISO's own network only.
@@ -284,7 +294,7 @@ def _call(
         status, answer = run_within(limit, tether, lambda: _post(service, path, body, tether))
         if status == 200:
             if len(answer) > LARGEST_MESSAGE:
-                raise ValueError
+                raise GitServiceError(too_large)
             return checked(answer)
         reason = read_json(answer, {"error"})["error"]
     except (OSError, http.client.HTTPException, ValueError):
@@ -298,11 +308,16 @@ def _post(service: str, path: str, body: dict[str, Any], tether: Tether) -> tupl
     connection.sock = tether.hold(socket.create_connection((url.hostname, url.port), 10))
     connection.sock.settimeout(None)  # `run_within` holds the limit
     try:
-        connection.request("POST", path, json.dumps(body).encode())
+        connection.request("POST", path, _encoded(body))
         answer = connection.getresponse()
         return answer.status, answer.read(LARGEST_MESSAGE + 1)
     finally:
         connection.close()
+
+
+def _encoded(body: dict[str, Any]) -> bytes:
+    """A letter takes as many bytes as in the service's answers, so what came in one fits back."""
+    return json.dumps(body, ensure_ascii=False).encode()
 
 
 # What each call may answer; anything else is a ValueError.
@@ -418,6 +433,16 @@ def _count(value: Any) -> bool:
     return type(value) is int and 0 <= value < 2**31
 
 
+def _requirements_file(value: Any) -> bool:
+    """In a folder of the longest name too."""
+    if not isinstance(value, str):
+        return False
+    folder, _, name = value.rpartition("/")
+    return (
+        name == "requirements.txt" and _folder(folder) and value == f"{folder}/{name}".lstrip("/")
+    )
+
+
 def _taken(value: Any) -> bool:
     try:
         return isinstance(value, str) and submodule_address(value) == value
@@ -441,7 +466,8 @@ PARTS: dict[str, tuple[Any, dict[str, Callable[[Any], bool]]]] = {
     }),
     "submodules": (Submodule, {"path": is_folder, "address": _taken, "commit": is_commit}),
     "requirements": (Requirement, {
-        "file": is_folder, "line": _count, "name": _package, "rule": _text, "condition": _text,
+        "file": _requirements_file, "line": _count, "name": _package, "rule": _text,
+        "condition": _text,
         "marks": lambda value: isinstance(value, list) and all(one in MARKS for one in value),
     }),
     "problems": (Problem, {
@@ -452,8 +478,18 @@ PARTS: dict[str, tuple[Any, dict[str, Callable[[Any], bool]]]] = {
 
 
 def _contents(body: bytes) -> Contents:
-    answer = read_json(body, set(PARTS))
-    return Contents(**{name: _part(name, answer[name]) for name in PARTS})
+    """An answer that came but does not fit says something about the commit, unlike a service that
+    does not answer: it gets a reason of its own."""
+    try:
+        answer = read_json(body, set(PARTS))
+        if isinstance(rows := answer["submodules"], list) and len(rows) > MOST_SUBMODULES:
+            raise GitServiceError("contents")
+        parts = {name: _part(name, answer[name]) for name in PARTS}
+        if any(one.line and one.kind != "manifest" for one in parts["problems"]):
+            raise ValueError
+    except ValueError:
+        raise GitServiceError("misfit") from None
+    return Contents(**parts, size=len(body))
 
 
 def _part(name: str, rows: Any) -> list[Any]:

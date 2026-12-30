@@ -117,7 +117,7 @@ func TestCheckSaysWhyTheFoldersCannotChange(t *testing.T) {
 			w.units["b.service"]["ExecStartEx"] += "\n" + execLine("/usr/bin/odoo --config odoo.conf", "")
 		}, "b.service"},
 		"another service that is stopped": {func(w *world) { other("/usr/bin/odoo -c /etc/odoo/odoo.conf", "")(w); w.stop("b.service") }, "b.service"},
-		"no key":                          {func(w *world) { os.Remove(w.s.at("/var/lib/shiso-deploy/41/fingerprint.key")) }, "job allow deploy"},
+		"no key":                          {func(w *world) { os.Remove(w.s.at("/var/lib/shiso-deploy/41/fingerprint.key")) }, "set up this environment again"},
 	} {
 		w := withFolders(t)
 		c.change(w)
@@ -181,7 +181,7 @@ func TestCheckOfAnotherFileThanTheListSays(t *testing.T) {
 	command := "/usr/bin/python3 /opt/odoo/odoo-bin -c /etc/odoo/new.conf"
 	w.units[odoo]["ExecStartEx"] = execLine(command, "")
 	w.write("/proc/"+w.units[odoo]["MainPID"]+"/cmdline", strings.ReplaceAll(command, " ", "\x00")+"\x00")
-	if got := w.checked(); len(got["addons_path"]) > 0 || !strings.Contains(strings.Join(got["addons_path_reason"], ""), "job allow deploy") {
+	if got := w.checked(); len(got["addons_path"]) > 0 || !strings.Contains(strings.Join(got["addons_path_reason"], ""), "set up this environment again") {
 		t.Errorf("%v", got)
 	}
 }
@@ -274,7 +274,7 @@ func TestTheUnitFollowsNobodysLink(t *testing.T) {
 	}
 	// Closed later: the unit still has no right to write there, so a deploy would fail in the middle.
 	os.Chmod(w.s.at("/srv/acme"), 0o755)
-	if got := w.checked(); !strings.Contains(strings.Join(got["addons_path_reason"], ""), "job allow deploy") {
+	if got := w.checked(); !strings.Contains(strings.Join(got["addons_path_reason"], ""), "set up this environment again") {
 		t.Errorf("%v", got)
 	}
 	w.mustAllow(argsOf())

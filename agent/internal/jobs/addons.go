@@ -31,7 +31,7 @@ const maxBeside = 200
 func (s server) confFolder(l List) (string, error) {
 	folder := filepath.Dir(l.Conf)
 	refused := func(why string) (string, error) {
-		return "", fmt.Errorf("%s %s: move it to a folder of its own, for example /etc/odoo, name it in the service's -c and run \"shiso-agent job allow deploy\" again", l.Conf, why)
+		return "", fmt.Errorf("%s %s: move it to a folder of its own, for example /etc/odoo, name it in the service's -c and set up this environment again in SHISO", l.Conf, why)
 	}
 	if slices.Contains(sharedFolders, folder) {
 		return refused("lies in a folder that many programs share, where SHISO's job cannot write")
@@ -82,7 +82,7 @@ func (s server) addons(ctx context.Context, l, now List, e *deploy.Environment, 
 	}
 	a, err := within(limit, func() (a answer, err error) {
 		if l.Conf != now.Conf {
-			return a, fmt.Errorf("the service uses another odoo.conf (%s) than its administrator allowed: run \"shiso-agent job allow deploy\" again", now.Conf)
+			return a, fmt.Errorf("the service uses another odoo.conf (%s) than its administrator allowed: set up this environment again in SHISO", now.Conf)
 		}
 		if err := s.mayChangeConf(ctx, l); err != nil {
 			return a, err
@@ -118,7 +118,7 @@ func (s server) mayChangeConf(ctx context.Context, l List) error {
 		return err
 	}
 	if unit, err := s.readOwn(unitDir + "/" + l.unitName() + ".service"); err != nil || !strings.Contains(string(unit), "\nReadWritePaths=-"+folder+"\n") {
-		return fmt.Errorf("SHISO's job may not write in %s yet: run \"shiso-agent job allow deploy\" again", folder)
+		return fmt.Errorf("SHISO's job may not write in %s yet: set up this environment again in SHISO", folder)
 	}
 	names, err := s.everyService(ctx)
 	if err != nil {

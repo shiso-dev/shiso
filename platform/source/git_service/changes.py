@@ -66,7 +66,7 @@ class _Files:
         same: dict[str, str],
     ) -> None:
         """`same`: of the call, so that what both commits hold is in memory once."""
-        self.tree, self.deadline = Tree(b""), deadline
+        self.tree, self.deadline = Tree(b"", deadline), deadline
         files.reverse()
         while files:  # given up as they are taken: the other commit needs the room
             path, kind, digest = files.pop()

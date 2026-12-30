@@ -5,11 +5,13 @@ are only compared; manifests and requirements.txt are read by a program of their
 import json
 import posixpath
 import re
+import signal
 import socket
 import struct
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,7 @@ from source.git_service.processes import end, start
 from source.git_service.rules import (
     LARGEST_MESSAGE,
     LONGEST_PATH,
+    MOST_SUBMODULES,
     Call,
     Refused,
     is_folder,
@@ -39,12 +42,20 @@ from source.git_service.tree import (
     in_module,
 )
 
-MOST_LISTED = 32 * 1024 * 1024  # some 300,000 files
+MOST_LISTED = 16 * 1024 * 1024  # some 250,000 files
 MOST_MODULES, MOST_LINES, MOST_PROBLEMS = 5000, 5000, 500
+# Real repositories have a link for each module at most, so these are far above them and keep the
+# worst case of one call below 100 MB beside the list of files.
+MOST_SYMLINKS = 10_000
+MOST_KEPT = 8 * 1024 * 1024  # bytes in memory of targets, ways and the folders above them
+# Bytes of what all manifests and requirements say: some 800 for each of the most modules. As
+# Python's objects it takes many times that.
+MOST_SAID = 4 * 1024 * 1024
 LARGEST_GITMODULES = 1024 * 1024
 AT_ONCE = 8000  # objects of one question
 POINTER = re.compile(rb"version https://(?:git-lfs|hawser)\.github\.com/spec/")
 POINTER_SIZES = range(50, 1024)
+BAD_CONFIG = ((re.compile(r"bad config"), "bad_config"),)
 KINDS = {"manifest": b"m", "requirements": b"r"}
 Problem = dict[str, Any]
 
@@ -57,6 +68,7 @@ class Reader:
         self.folder, self.deadline = folder, deadline
         self.process: subprocess.Popen[bytes] | None = None
         self.connection: socket.socket | None = None
+        self.answered = 0  # bytes of all answers, which stay in memory
 
     def __enter__(self) -> "Reader":
         return self
@@ -91,11 +103,31 @@ class Reader:
         try:
             connection.sendall(struct.pack(">cI", KINDS[kind], len(data)) + data)
             (length,) = struct.unpack(">I", self._exactly(connection, 4))
+            if length > LARGEST_MESSAGE:
+                raise EOFError
+            self.answered += length
+            if self.answered > MOST_SAID:
+                raise Refused("contents")
             found: dict[str, Any] = json.loads(self._exactly(connection, length))
             return found
-        except (OSError, EOFError):
+        except TimeoutError:
             self.__exit__()
+            # Its own alarm ends a slow file long before: this silence is the machine's.
+            late = time.monotonic() >= self.deadline
+            raise Refused("time" if late else "failed") from None
+        except (OSError, EOFError):
+            killed = self._killed()
+            self.__exit__()
+            if killed:  # by the kernel, short of memory: that says nothing about the file
+                raise Refused("failed") from None
             return None
+
+    def _killed(self) -> bool:
+        assert self.process
+        try:  # its connection closes a moment before it can be asked how it ended
+            return self.process.wait(1) == -signal.SIGKILL
+        except subprocess.TimeoutExpired:
+            return False
 
     @staticmethod
     def _exactly(connection: socket.socket, count: int) -> bytes:
@@ -116,7 +148,7 @@ def read(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
     _prepare(copy)
     deadline = time.monotonic() + call.seconds
     with git_for(call, deadline, authority) as git, Reader(git.folder, deadline) as reader:
-        return Commit(call, copy, git, reader).read()
+        return Commit(call, copy, git, reader, deadline).read()
 
 
 def modules_of(tree: Tree) -> dict[str, str]:
@@ -126,17 +158,27 @@ def modules_of(tree: Tree) -> dict[str, str]:
     return found
 
 
-def _is_compiled(path: str) -> bool:
-    return path.endswith((".pyc", ".pyo")) or "__pycache__" in path.split("/")
+def _not_read_by_people(path: str) -> str:
+    """The kind of problem of a file that Python takes instead of source, or ""."""
+    if path.endswith((".pyc", ".pyo")) or "__pycache__" in path.split("/"):
+        return "compiled"
+    return "extension" if path.endswith(".so") else ""
 
 
 class Commit:
     """One commit while it is read."""
 
-    def __init__(self, call: Call, copy: Path, git: Git, reader: Reader) -> None:
-        self.call, self.git, self.reader = call, git, reader
+    def __init__(self, call: Call, copy: Path, git: Git, reader: Reader, deadline: float) -> None:
+        self.call, self.git, self.reader, self.deadline = call, git, reader, deadline
         self.where = f"--git-dir={copy}"
         self.problems: list[Problem] = []
+        self.room = MOST_KEPT
+
+    def _keep(self, text: str) -> str:
+        self.room -= sys.getsizeof(text)
+        if self.room < 0:
+            raise Refused("contents")
+        return text
 
     def _problem(
         self, kind: str, file: str, module: str = "", count: int = 1, line: int = 0
@@ -145,6 +187,8 @@ class Commit:
         self.problems.append(
             {"kind": kind, "file": file, "module": module, "count": count, "line": line}
         )
+        if len(self.problems) > MOST_PROBLEMS:
+            raise Refused("contents")
 
     def read(self) -> dict[str, Any]:
         self._on_branch()
@@ -163,8 +207,6 @@ class Commit:
             "requirements": self._requirements(modules, links),
         }
         self.problems.sort(key=lambda one: (one["file"], one["kind"], one["line"]))
-        if len(self.problems) > MOST_PROBLEMS:
-            raise Refused("contents")
         return answer | {"problems": self.problems}
 
     def _on_branch(self) -> None:
@@ -177,9 +219,8 @@ class Commit:
 
     def _list(self) -> None:
         ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", self.call.commit)
-        self.tree = Tree(
-            self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=MOST_LISTED)
-        )
+        listed = self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=MOST_LISTED)
+        self.tree = Tree(listed, self.deadline)
 
     def _shows(self, folder: str) -> bool:
         if folder == "" or is_folder(folder):
@@ -217,38 +258,49 @@ class Commit:
         return found
 
     def _read_links(self) -> None:
-        paths = [p for p in self.tree.of_mode(LINK) if self.tree.entries[p].size <= LONGEST_LINK]
-        read: dict[str, bytes] = {}
-        for part in self._blobs([self.tree.entries[path] for path in paths]):
-            read |= part
-        for path in paths:
-            target = read[self.tree.entries[path].number]
-            self.tree.links[path] = "" if b"\0" in target else target.decode(
-                errors="surrogateescape"
-            )  # fmt: skip
+        links = self.tree.of_mode(LINK)
+        if len(links) > MOST_SYMLINKS:
+            raise Refused("contents")
+        shown = {path: self.tree.entries[path] for path in links if self._shows(path)}
+        entries = [entry for entry in shown.values() if entry.size <= LONGEST_LINK]
+        if sum(entry.size for entry in entries) > MOST_KEPT:
+            raise Refused("contents")
+        targets = {
+            number: self._keep("" if b"\0" in data else data.decode(errors="surrogateescape"))
+            for part in self._blobs(entries)
+            for number, data in part.items()
+        }
+        for path, entry in shown.items():
+            self.tree.links[path] = targets.get(entry.number, "")
+
+    def _ways(self) -> dict[str, tuple[str, str]]:
+        """Where each link leads."""
+        ways = {}
+        for path in self.tree.links:
+            try:
+                submodule, way = self.tree.resolve(path)
+            except Outside:
+                self._problem("link", path)
+                continue
+            if max(len(submodule), len(way)) > LONGEST_PATH:
+                self._problem("name", path)
+                continue
+            ways[path] = (self._keep(submodule), self._keep(way))
+        return ways
 
     def _links(self, modules: dict[str, str]) -> tuple[list[dict[str, Any]], set[str]]:
         """The links that lead to modules or into a submodule, and the folders outside of modules
         that a module links to: their files run as the module's own."""
-        ways: dict[str, tuple[str, str]] = {}
-        for path in self.tree.of_mode(LINK):
-            try:
-                ways[path] = self.tree.resolve(path)
-            except Outside:
-                self._problem("link", path)
+        ways = self._ways()
         reached = self._reached(ways, {*modules, *self.call.folders})
-        holds = {folder for one in modules for folder in above(one)}
-        while (
-            more := {  # also a folder that holds only such links: a link to it leads on
-                folder
-                for path, (submodule, way) in ways.items()
-                if (submodule or way in holds) and not in_module(path, modules)
-                for folder in above(path)
-            }
-            - holds
-        ):
-            holds |= more
-        deep = {one for nested in self.tree.nested for one in above(nested)} - holds
+        # Also a folder that holds only links into submodules or to such folders: a link to it
+        # leads on.
+        holding, waiting = list(modules), defaultdict[str, list[str]](list)
+        for path, (submodule, way) in ways.items():
+            if not in_module(path, modules):
+                (holding if submodule else waiting[way]).append(path)
+        holds = self._folders(holding, waiting)
+        deep = self._folders(list(self.tree.nested), {}) - holds
         for path, (submodule, way) in ways.items():
             if way in deep and not submodule and not in_module(path, modules):
                 self._problem("link_nested", path)
@@ -256,31 +308,47 @@ class Commit:
             {"path": path, "submodule": submodule, "to": way,
              "inside": in_module(path, modules) or in_module(path, reached)}
             for path, (submodule, way) in ways.items()
-            if (submodule or way in holds) and is_folder(path)
+            if (submodule or way in holds)
             and all(one == "" or is_folder(one) for one in (submodule, way))
         ]  # fmt: skip
         return sorted(found, key=lambda one: str(one["path"])), reached
 
+    def _folders(self, paths: list[str], waiting: dict[str, list[str]]) -> set[str]:
+        """The folders above the paths, each looked at once. A folder in `waiting` brings the paths
+        that waited for it."""
+        found: set[str] = set()
+        while paths:
+            for folder in above(paths.pop()):
+                if folder in found:  # and so is everything above it
+                    break
+                found.add(self._keep(folder))
+                paths += waiting.pop(folder, [])
+        return found
+
     def _reached(self, ways: dict[str, tuple[str, str]], roots: set[str]) -> set[str]:
-        reached = set(self.call.folders)
-        while True:
-            more = {
-                way
-                for path, (submodule, way) in ways.items()
-                if not submodule
-                and way not in roots
-                and way not in reached
-                and any(one in roots or one in reached for one in above(path))
-            }
-            if not more:
-                return reached
-            reached |= more
+        """The folders that the links in `roots` lead to, and those in there, and so on."""
+        starts = roots | {way for _, way in ways.values()}
+        leads = defaultdict(list)  # by a folder, where the links under it lead
+        for path, (submodule, way) in ways.items():
+            for folder in above(path) if not submodule else ():
+                if folder in starts:
+                    leads[folder].append(way)
+        found, todo = set(roots), list(roots)
+        while todo:
+            for way in leads.pop(todo.pop(), ()):
+                if way not in found:
+                    found.add(way)
+                    todo.append(way)
+        return (found - roots) | set(self.call.folders)
 
     def _submodules(self) -> list[dict[str, str]]:
         """Which there are, the tree says; .gitmodules has their addresses."""
+        paths = self.tree.of_mode(SUBMODULE)
+        if len(paths) > MOST_SUBMODULES:
+            raise Refused("contents")
         addresses = self._addresses()
         found = []
-        for path in self.tree.of_mode(SUBMODULE):
+        for path in paths:
             if not is_folder(path):
                 self._problem("submodule_path", path)
                 continue
@@ -301,24 +369,27 @@ class Commit:
             return {}
         ask = ("config", f"--blob={entry.number}", "--no-includes", "--null", "--list")
         try:
-            said = self.git.run(self.where, *ask)
+            said = self.git.run(self.where, *ask, failures=BAD_CONFIG)
         except Refused as error:
-            if error.reason != "failed":
+            if error.reason != "bad_config":
                 raise
             return {}  # not in Git's form
-        parts: dict[str, dict[str, str]] = {}
+        parts: dict[str, dict[str, list[str]]] = {}
         for line in said.decode(errors="surrogateescape").split("\0")[:-1]:
             key, _, value = line.partition("\n")
             section, _, name = key.rpartition(".")
             if section.startswith("submodule."):
-                parts.setdefault(section, {})[name] = value
+                parts.setdefault(section, {}).setdefault(name, []).append(value)
         found: dict[str, list[str]] = {}
         for part in parts.values():
-            path = part.get("path")
-            if path is not None and not is_folder(path):
-                self._problem("submodule_path", path)
-            elif path is not None:
-                found.setdefault(path, []).append(part.get("url", ""))
+            paths = part.get("path", [])
+            # More than one address, or one section for two paths, is no clear address.
+            urls = part.get("url", [""]) if len(paths) == 1 else ["", ""]
+            for path in paths:
+                if not is_folder(path):
+                    self._problem("submodule_path", path)
+                else:
+                    found.setdefault(path, []).extend(urls)
         return found
 
     def _odd_entries(self) -> None:
@@ -329,15 +400,17 @@ class Commit:
     def _not_source(self, modules: dict[str, str], reached: set[str]) -> None:
         """In a module, or where one links to: compiled Python, which runs instead of the source
         that people read, and pointers of Git LFS, whose files SHISO does not fetch."""
-        compiled: dict[str, list[str]] = {}
+        unread: dict[str, dict[str, list[str]]] = {"compiled": {}, "extension": {}}
         small: dict[str, list[str]] = {}
         for path, entry in self.tree.entries.items():
+            self.tree.clock()
             home = next((one for one in above(path) if one in modules or one in reached), None)
             if home is None:
                 continue
-            if _is_compiled(path):
-                compiled.setdefault(home, []).append(path)
-            elif entry.mode in FILES and entry.size in POINTER_SIZES:
+            if kind := _not_read_by_people(path):
+                unread[kind].setdefault(home, []).append(path)
+            # A pointer in place of an extension stops a deploy, like every other one.
+            if kind != "compiled" and entry.mode in FILES and entry.size in POINTER_SIZES:
                 small.setdefault(home, []).append(path)
         entries = [self.tree.entries[path] for paths in small.values() for path in paths]
         pointers = {
@@ -350,10 +423,12 @@ class Commit:
             home: [path for path in paths if self.tree.entries[path].number in pointers]
             for home, paths in small.items()
         }
-        for kind, found in (("compiled", compiled), ("lfs", pointing)):
+        for kind, found in (*unread.items(), ("lfs", pointing)):
             for home, paths in found.items():
                 if paths:  # many files are named by the folder they all lie in
-                    file = paths[0] if len(paths) == 1 else posixpath.commonpath(paths)
+                    # Of the first and last only: `commonpath` splits every path into its parts.
+                    common = posixpath.commonprefix([min(paths), max(paths)])
+                    file = paths[0] if len(paths) == 1 else common.rpartition("/")[0]
                     self._problem(kind, file, home if home in modules else "", count=len(paths))
 
     def _manifests(self, modules: dict[str, str]) -> list[dict[str, Any]]:
@@ -362,7 +437,7 @@ class Commit:
             for folder, name in modules.items()
         }
         read = self._read_all("manifest", files)
-        found = []
+        found, room = [], MOST_SAID
         for (folder, name), (file, entry) in zip(modules.items(), files.items(), strict=True):
             said = read.get(file) or {}
             if not entry or said.get("wrong"):
@@ -374,17 +449,20 @@ class Commit:
                 self._problem("manifest_large", file, folder)
             elif not said:
                 self._problem("manifest_ended", file, folder)
-            found.append(
-                {
-                    "folder": folder,
-                    "manifest": name,
-                    "version": plain(said.get("version", "")),
-                    "licence": plain(said.get("licence", "")),
-                    "depends": said.get("depends", []),
-                    "python": [plain(one) for one in said.get("python", [])],
-                    "system": [plain(one) for one in said.get("system", [])],
-                }
-            )
+            row = {
+                "folder": folder,
+                "manifest": name,
+                "version": plain(said.get("version", "")),
+                "licence": plain(said.get("licence", "")),
+                "depends": said.get("depends", []),
+                "python": [plain(one) for one in said.get("python", [])],
+                "system": [plain(one) for one in said.get("system", [])],
+            }
+            # Many modules can share one file, so what comes out is counted here as well.
+            room -= len(json.dumps(row, ensure_ascii=False).encode())
+            if room < 0:
+                raise Refused("contents")
+            found.append(row)
         return found
 
     def _requirements(

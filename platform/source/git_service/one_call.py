@@ -48,6 +48,9 @@ def answer(said: bytes, store: Path, authority: str | None) -> bytes:
 
 
 def main() -> None:
+    # Short of memory, the kernel ends the largest of these and of their programs, not the service.
+    # Before `protect`, after which the file is no longer this process's to write.
+    Path("/proc/self/oom_score_adj").write_text("1000")
     protect()  # before the first byte, which may be the key
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="source.git_service.one_call")

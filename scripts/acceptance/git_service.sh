@@ -209,6 +209,24 @@ wait_for 10 agent_runs
 says "the second call for B says why it cannot begin" "$(ssh_call b b '"seconds": 2')" "error busy"
 wait
 says "the first one ends well" "$(cat "$WORK/b")" "ok Branches"
+echo "== Short of memory"
+ssh_call slow-b b >"$WORK/b" &
+wait_for 10 agent_runs
+expect "the process of a call is ended before the service" "$(as_ $NOBODY python3 -c '
+import pathlib
+for process in pathlib.Path("/proc").glob("[0-9]*"):
+    if b"source.git_service.one_call" in (process / "cmdline").read_bytes().split(b"\0"):
+        print((process / "oom_score_adj").read_text().strip())' 2>/dev/null)" 1000
+# As large as it can get, with the score of a call: the kernel takes it, and nobody else.
+as_ $A python3 -c '
+import pathlib
+pathlib.Path("/proc/self/oom_score_adj").write_text("1000")
+held = []
+while True:
+    held.append(b"x" * 50_000_000)' >/dev/null 2>&1
+expect "the largest one is ended" "$?" 137
+wait
+says "and the call of another repository ends well" "$(cat "$WORK/b")" "ok Branches"
 echo "== A program that starts others without end"
 began=$(date +%s)
 ssh_call storm-a a '"seconds": 5' >/dev/null

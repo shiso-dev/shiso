@@ -237,6 +237,7 @@ def said_to_others(text: str, runtime: Any, environment_id: int) -> str:
     release = f"/opt/shiso/envs/{environment_id}/"
     foreign = (
         "settings of other programs" in text  # it names somebody else's file by definition
+        or "belongs to no Odoo" in text  # and this one somebody else's database or role
         or text.count('"') % 2
         or "..." in text  # the agent cut it, perhaps in the middle of a name
         or units - {unit, job}

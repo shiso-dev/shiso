@@ -53,11 +53,11 @@ class SearchQuerySerializer(serializers.Serializer[Any]):
     q = serializers.CharField(min_length=2)
 
 
-def _hit(search: shell_parts.SearchKind, obj: Any) -> dict[str, Any]:
+def _hit(search: shell_parts.SearchKind, obj: Any, label: str) -> dict[str, Any]:
     return {
         "kind": search.kind,
         "id": str(obj.pk) if search.text_id else obj.pk,
-        "label": search.label(obj),
+        "label": label,
         "context": search.context(obj) if search.context else "",
         "route": search.address(obj) if search.address else f"/{search.route}/{obj.pk}",
     }
@@ -79,5 +79,11 @@ class SearchView(APIView):
             if search.related:
                 qs = qs.select_related(*search.related)
             qs = GlobalSearchFilter().filter_queryset(request, qs, view)
-            hits += [_hit(search, obj) for obj in qs.order_by(*view.ordering, "pk")[:10]]
+            found = list(qs.order_by(*view.ordering, "pk")[:10])
+            names = (
+                search.labels(request, found)
+                if search.labels
+                else [search.label(obj) for obj in found]
+            )
+            hits += [_hit(search, obj, name) for obj, name in zip(found, names, strict=True)]
         return Response({"results": hits})

@@ -22,7 +22,7 @@ var All = []Part{
 	}},
 	{Name: "jobs", Deleted: []string{
 		units + "shiso-job-*", units + "shiso-agent.service.d/shiso-jobs.conf",
-		"/etc/shiso-agent/jobs", "/var/lib/shiso-jobs", "/var/lib/shiso-deploy", "/var/lib/shiso-closed", "/var/lib/shiso-restoretest", "/run/shiso-job*",
+		"/etc/shiso-agent/jobs", "/var/lib/shiso-jobs", "/var/lib/shiso-deploy", "/var/lib/shiso-closed", "/var/lib/shiso-restoretest", "/var/lib/shiso-setup", "/run/shiso-job*",
 	}, Stays: []string{"/opt/shiso/envs"}, Why: "Odoo runs from it"},
 	{Name: "helper", Deleted: []string{
 		units + "shiso-agent-helper.service", "/run/shiso-agent-helper", "/usr/local/bin/shiso-agent-helper*",
@@ -34,6 +34,16 @@ var All = []Part{
 		"/run/shiso-agent-install.lock",
 		"/usr/local/bin/shiso-agent", "/usr/local/bin/shiso-agent.new", "/usr/local/bin/shiso-agent.prev",
 	}},
+}
+
+// Paths are all of them. A * at the end is left away.
+func Paths() (all []string) {
+	for _, p := range All {
+		for _, own := range append(append([]string{}, p.Deleted...), p.Stays...) {
+			all = append(all, strings.TrimSuffix(own, "*"))
+		}
+	}
+	return all
 }
 
 // Named reports whether a part has the path or a folder above it. /opt/shiso itself only leads to one.

@@ -4921,6 +4921,7 @@ export interface components {
                 icon: string;
             } | null;
             readonly open_incidents: number | null;
+            readonly environment_problems: number | null;
         };
         /** @description The project's own page and what saves it. */
         ProjectDetail: {
@@ -4950,6 +4951,7 @@ export interface components {
                 icon: string;
             } | null;
             readonly open_incidents: number | null;
+            readonly environment_problems: number | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {
