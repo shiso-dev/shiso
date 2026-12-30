@@ -77,7 +77,9 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client-b","lines":"REVOKE a; REVOKE b;"}`}
 	const said = `the database "else" is open: whoever can log in to this PostgreSQL may create things in it that others then run and has a right on 7 of its tables. ` +
 		`Once it is closed, only its owner "client-b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them.`
-	const lines = "-- Its administrator closes it with these lines, connected to this database:\n    \\connect else\n    REVOKE a; REVOKE b;\n    -- And so for each other table."
+	const lines = "-- In psql, as the user postgres. Its administrator closes it with these lines:\n    \\connect \"dbname='else' host='/run/postgresql' port='5432'\"\n" +
+		"    \\set here false\n    SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \\gset\n" +
+		"    \\if :here\n    REVOKE a; REVOKE b;\n    -- And so for each other table.\n    \\else"
 	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n    "+lines+"\n") {
 		t.Errorf("%s", out)
 	}
@@ -94,7 +96,8 @@ func TestLinesThatCannotBeCopied(t *testing.T) {
 		w := allowed(t)
 		w.doors(`["else",true,true]`)
 		lines, _ := json.Marshal(`REVOKE CREATE ON SCHEMA "a` + odd + `b" FROM PUBLIC;`)
-		w.inside = map[string]string{"else": `{"create":true,"tables":2,"lines":` + string(lines) + `}`}
+		name, _ := json.Marshal("a" + odd + "b")
+		w.inside = map[string]string{"else": `{"create":true,"tables":2,"lines":` + string(lines) + `,"names":[` + string(name) + `]}`}
 		got := strings.Join(w.checked()["shared_text"], "|")
 		if !strings.Contains(got, `the database "else" is open`) || strings.Contains(got, "REVOKE") || strings.Contains(got, "each other table") || !strings.Contains(got, "cannot be shown") {
 			t.Errorf("%q: %s", odd, got)
