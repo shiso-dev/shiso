@@ -100,3 +100,25 @@ func TestAStartCommandThatDoesNotSayHowOdooStartsIsRefused(t *testing.T) {
 		w.refuses(name, c.want, argsOf())
 	}
 }
+
+// "env python3" is found on the PATH. One that the unit sets is not carried into the facts unit.
+func TestAPathOfTheUnitsOwnNeedsThePythonInTheStartLine(t *testing.T) {
+	for line, refused := range map[string]bool{
+		"Environment=PATH=/opt/odoo/venv/bin:/usr/bin":   true,
+		`Environment="LANG=C" "PATH=/opt/odoo/venv/bin"`: true,
+		"Environment=PYTHONPATH=/opt/odoo":               false,
+		"Environment=LANG=C.UTF-8":                       false,
+	} {
+		w := readyWorld(t)
+		w.service(odoo, "odoo", "/opt/odoo/odoo-bin -c /etc/odoo/odoo.conf")
+		w.write("/etc/systemd/system/"+odoo, "[Service]\nUser=odoo\n"+line+"\nExecStart=/opt/odoo/odoo-bin -c /etc/odoo/odoo.conf\n")
+		if strings.Contains(line, "PYTHONPATH") {
+			w.write("/proc/"+w.units[odoo]["MainPID"]+"/environ", "PYTHONPATH=/opt/odoo\x00")
+		}
+		if refused {
+			w.refuses(line, "ExecStart=/full/path/python3", argsOf())
+		} else {
+			w.mustAllow(argsOf())
+		}
+	}
+}

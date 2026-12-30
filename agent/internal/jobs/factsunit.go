@@ -44,7 +44,7 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 		return f, fmt.Errorf("the start line of %s does not name %s: write -c %s in ExecStart, restart it, and set it up again", l.systemd(), l.Conf, l.Conf)
 	}
 	argv := lines[at]
-	python, script, err := s.startOf(l, argv)
+	python, script, err := s.startOf(l, p, argv)
 	if err != nil {
 		return f, err
 	}
@@ -115,11 +115,14 @@ func (s server) removeFacts(ctx context.Context, environment int64) error {
 	return s.unlist(ctx, unit)
 }
 
-var interpreter = regexp.MustCompile(`^python[0-9.]*$`)
+var (
+	interpreter = regexp.MustCompile(`^python[0-9.]*$`)
+	pathLine    = regexp.MustCompile(`^Environment\s*=(?:.*[\s"'])?PATH=`)
+)
 
 // startOf is the interpreter and the start script of a start line: "python3 odoo-bin …", or a script that is
 // run by itself and names its Python in its first line.
-func (s server) startOf(l List, argv []string) (python, script string, err error) {
+func (s server) startOf(l List, p properties, argv []string) (python, script string, err error) {
 	unknown := fmt.Errorf("SHISO cannot say with which Python and start script %s starts: write both in full in ExecStart, as ExecStart=/full/path/python3 /full/path/odoo-bin -c %s, restart it, and set it up again", l.systemd(), l.Conf)
 	python, rest := argv[0], argv[1:]
 	isPython := interpreter.MatchString(filepath.Base(python))
@@ -146,7 +149,12 @@ func (s server) startOf(l List, argv []string) (python, script string, err error
 		case !isScript || len(f) == 0:
 			return "", "", unknown
 		case filepath.Base(f[0]) == "env" && len(f) == 2 && interpreter.MatchString(f[1]):
-			python = f[1] // found on the PATH, as the service finds it
+			// Found on the PATH, as the service finds it. The facts unit carries its files of variables, not its lines.
+			lines, err := s.unitLines(p, "")
+			if err != nil || slices.ContainsFunc(lines, func(l unitLine) bool { return pathLine.MatchString(l.text) }) {
+				return "", "", errors.Join(unknown, err)
+			}
+			python = f[1]
 		case filepath.IsAbs(f[0]) && interpreter.MatchString(filepath.Base(f[0])):
 			python = f[0]
 		default:
