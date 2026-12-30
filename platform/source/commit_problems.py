@@ -44,6 +44,11 @@ KINDS: dict[str, tuple[bool, str, str]] = {
         "This link leads out of the repository, or in a circle.",
         "Remove it, or let it lead to something in this repository.",
     ),
+    "link_nested": (
+        True,
+        "This link leads into a module. SHISO does not look for other modules in there.",
+        "Let it lead to a module, or to a folder of modules.",
+    ),
     "entry": (
         True, "This is no file, link or submodule.", "Remove it from the repository.",
     ),
@@ -151,7 +156,7 @@ def shown(commit: Commit, request: Request) -> list[dict[str, str]]:
 def waiting(commit: Commit) -> list[dict[str, str]]:
     """Why its submodules hold it up now. They are looked for in its own project only: that another
     one has such a repository must not show."""
-    if commit.state != "waiting":
+    if commit.state == "reading":
         return []
     known = repositories(commit.repository.project_id)
     rows = []
@@ -192,11 +197,11 @@ def _for_environments(commit: Commit, request: Request) -> list[dict[str, str]]:
         version = f"{found[1]}.{found[2]}"
         words = {"version": version, "environment": environment.name}
         for series, names in _by_series(modules, version).items():
-            text = OTHER_ODOO.format(series=series, names=_few(names), **words)
+            text = OTHER_ODOO.format(series=series, names=few(names), **words)
             rows.append(_row("", text, OTHER_VERSION, False))
         old = [one.name for one in modules if one.manifest == "__openerp__.py"]
         if old and int(found[1]) > LAST_WITH_OLD_MANIFEST:
-            text = OLD_MANIFEST.format(names=_few(old), **words)
+            text = OLD_MANIFEST.format(names=few(old), **words)
             rows.append(_row("", text, RENAME, False))
     return rows
 
@@ -211,6 +216,6 @@ def _by_series(modules: Iterable[Any], version: str) -> dict[str, list[str]]:
     return found
 
 
-def _few(names: list[str]) -> str:
+def few(names: list[str]) -> str:
     more = len(names) - MOST_NAMED
     return ", ".join(names[:MOST_NAMED]) + (f" and {more} more" if more > 0 else "")

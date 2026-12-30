@@ -251,7 +251,7 @@ def read_commit(code) -> Commit:
         {"line": 1, "name": "phonenumbers", "rule": "==8.13.1", **line},
         {"line": 2, "name": "xlrd", "rule": "", **line},
     ]
-    commit.state = "waiting"
+    commit.state = "problems"
     commit.save()
     for position, (folder, python) in enumerate(
         (("addons/acme_sale", ["phonenumbers"]), ("addons/acme_stock", []), ("oca/acme_sale", []))
@@ -275,7 +275,7 @@ def test_a_commit_shows_what_it_holds_and_what_stops_a_deploy(page, live_server,
     commit = read_commit(code)
     open_page(page, live_server, ui_world, f"/commits/{commit.pk}")
     main = page.locator("main")
-    expect(main.get_by_text("Waiting for a submodule").first).to_be_visible()
+    expect(main.get_by_text("Has problems").first).to_be_visible()
     for tab, rows, words in (
         ("Modules", 3, "Not loaded: another copy comes first"),
         ("Python packages", 2, "requirements.txt, acme_sale"),
@@ -312,8 +312,7 @@ def test_an_unread_commit_says_so_and_shows_what_was_found_without_a_reload(
 
 
 def test_the_list_finds_the_commits_with_problems(page, live_server, ui_world, code):
-    commit = read_commit(code)
-    Commit.objects.filter(pk=commit.pk).update(state="problems")
+    read_commit(code)
     open_page(page, live_server, ui_world, "/commits?state=problems")
     expect(page.locator("main").get_by_role("row")).to_have_count(2)
     expect(page.locator("main").get_by_text("Has problems").first).to_be_visible()

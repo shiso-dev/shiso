@@ -25,7 +25,7 @@
       <form name="commits.form" string="Commit" title="name">
         <group name="details" string="Commit">
           <field name="state_label" readonly="1" string="Status" widget="status"
-                 help="SHISO reads the newest commit of each branch that an environment follows, and any other one when somebody opens it.&#10;Ready: nothing stops a deploy; there can be remarks.&#10;Has problems: at least one problem stops a deploy.&#10;Waiting for a submodule: a submodule is not in the project, not fetched, or its commit is on no branch or tag."/>
+                 help="SHISO reads the newest commit of each branch that an environment follows, and any other one when somebody opens it.&#10;Ready: nothing stops a deploy; there can be remarks.&#10;Has problems: at least one problem stops a deploy.&#10;Waiting for a submodule: nothing else stops a deploy, but SHISO cannot read a submodule yet; the tab Problems says why."/>
           <field name="author" readonly="1" string="Author"/>
           <field name="committed_at" readonly="1" string="Date" widget="time"/>
           <field name="branch_names" readonly="1" string="Branch"

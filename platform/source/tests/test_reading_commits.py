@@ -1,6 +1,7 @@
 """What SHISO makes of a commit and its submodules, when it reads one, and who sees it."""
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -233,6 +234,28 @@ def test_a_commit_that_is_only_in_a_pull_request_stops_a_deploy(world: Any, hold
     assert "Add the fork as its own repository" in problem["what_to_do"]
 
 
+def test_a_problem_is_not_hidden_by_a_missing_submodule(world: Any, holds: Any) -> None:  # noqa: F811
+    lfs = Problem("lfs", "shop/logo.png", "shop", 1, 0)
+    holds[number("one")] = with_sub(modules=[module("shop")], problems=[lfs])
+    repository, _ = followed(world.a1)
+    checking.look(repository.pk)
+    commit = commit_of(repository)
+    assert commit.state == "problems"
+    row = api_of("boss").get(f"{COMMITS}{commit.pk}").json()
+    assert [one["effect"] for one in row["problems"]] == ["Stops a deploy"] * 2
+    checking.look(working(world.a1, address=SUB, use="submodule").pk)  # it is fetched
+    assert commit_of(repository).state == "reading"
+
+
+def test_a_repository_that_fails_is_not_asked_sooner_for_a_commit(world: Any, holds: Any) -> None:  # noqa: F811
+    repository, _ = followed(world.a1)
+    later = timezone.now() + timedelta(minutes=50)
+    Repository.objects.filter(pk=repository.pk).update(failures=5, next_look_at=later)
+    assert api_of("boss").get(f"{COMMITS}{commit_of(repository).pk}").status_code == 200
+    repository.refresh_from_db()
+    assert repository.next_look_at == later
+
+
 @pytest.mark.parametrize("change", ["moved", "deleted"])
 def test_a_submodule_that_goes_puts_the_commit_back_to_waiting(
     world: Any,  # noqa: F811
@@ -380,6 +403,35 @@ def test_a_link_to_a_folder_of_links_leads_on(world: Any, holds: Any) -> None:  
     assert len(loaded(commit)) == 1
 
 
+def test_no_number_of_links_hides_a_module(world: Any, holds: Any) -> None:  # noqa: F811
+    links = [
+        Link("addons", "", ".a", False),
+        Link(".a/sub", "", ".b", False),
+        Link(".b/shop", "", ".c/shop", False),
+        Link("one/two", "", "two", False),  # two folders that lead to each other
+        Link("two/one", "", "one", False),
+    ]
+    compiled = Problem("compiled", ".c/shop/x.pyc", ".c/shop", 1, 0)
+    main = contents(modules=[module(".c/shop"), module("two/m")], links=links, problems=[compiled])
+    commit = read_with(world, holds, main)
+    assert ("addons/sub/shop", False) in loaded(commit)
+    assert problems(commit)[".c/shop/x.pyc"] == ("compiled", True)
+    assert commit.state == "problems"
+
+
+def test_a_module_that_links_to_its_own_folder_hides_no_other(world: Any, holds: Any) -> None:  # noqa: F811
+    links = [Link("shop/up", "", "", True), Link("web_x", "", ".repos/web_x", True)]
+    main = contents(modules=[module("shop"), module(".repos/web_x")], links=links)
+    assert loaded(read_with(world, holds, main)) == [("shop", False), ("web_x", False)]
+
+
+def test_a_link_into_a_module_of_a_submodule_stops_a_deploy(world: Any, holds: Any) -> None:  # noqa: F811
+    links = [Link("addons/x", "oca/web", "outer/x", False)]
+    commit = read_with(world, holds, with_sub(links=links), contents(modules=[module("outer")]))
+    assert problems(commit) == {"addons/x": ("link_nested", True)}
+    assert commit.state == "problems"
+
+
 def test_a_submodule_can_be_one_module(world: Any, holds: Any) -> None:  # noqa: F811
     commit = read_with(world, holds, with_sub(), contents(modules=[module("")]))
     assert loaded(commit) == [("oca/web", False)]
@@ -423,6 +475,30 @@ def test_requirements_next_to_modules_are_read_with_their_remarks(world: Any, ho
     ]  # fmt: skip
     asked = {one["package"]: one["asked_by"] for one in row["python_packages"]}
     assert asked["zeep"] == "requirements.txt, shop" and asked["xl_rd"] == "shop, web_x"
+
+
+def test_requirements_beside_links_count(world: Any, holds: Any) -> None:  # noqa: F811
+    links = [Link("addons/web_x", "", ".repos/web_x", False)]
+    line = Requirement("addons/requirements.txt", 1, "xlrd", "==1.2", "", [])
+    main = contents(modules=[module(".repos/web_x")], links=links, requirements=[line])
+    commit = read_with(world, holds, main)
+    assert [one["name"] for one in commit.requirements] == ["xlrd"]
+
+
+def test_a_text_names_a_few_modules_and_rows_have_an_end(
+    world: Any,  # noqa: F811
+    holds: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    modules = [module(f"m{at:03}", python=["zeep"]) for at in range(200)]
+    commit = read_with(world, holds, contents(modules=modules))
+    assert "and 195 more" in CommitProblem.objects.get(commit=commit).text
+    monkeypatch.setattr(reading, "MOST_PROBLEMS", 1)
+    lines = [Requirement("requirements.txt", at, "xlrd", "", "", ["unpinned"]) for at in range(2)]
+    holds[number("one")] = contents(modules=[module("shop")], requirements=lines)
+    Commit.objects.filter(pk=commit.pk).update(state="reading")
+    checking.look(commit.repository_id)
+    assert problems(commit) == {"": ("unreadable", True)}
 
 
 # --- what depends on the environment, and who sees it ---

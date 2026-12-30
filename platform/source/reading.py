@@ -22,17 +22,18 @@ from base import retention
 from base.configuration.values import settings_value
 from source import git_client
 from source.addresses import AddressRefused, parse, place
-from source.commit_problems import problem, repositories
-from source.git_client import Contents, GitServiceError, Module, Requirement, Submodule
+from source.commit_problems import few, problem, repositories
+from source.git_client import Contents, GitServiceError, Link, Module, Requirement, Submodule
 from source.git_service.rules import REASONS, RELATIVE
-from source.git_service.tree import above
+from source.git_service.tree import above, in_module
 from source.models import Branch, Commit, CommitModule, CommitProblem, Repository
 
 READ_SECONDS = 600  # for the commits of one look; what is left waits for the next one
 COMMIT_SECONDS = 300  # for one commit with its submodules
 CALL_SECONDS = 120  # for one repository of it
 MOST_COPIES = 20_000  # of modules, counted through all links
-LONGEST_WAY = 1000  # to a module, through links; the column has room for one more
+LONGEST_WAY = 1000  # to a module, through links
+MOST_PROBLEMS = 5000  # of a commit with its submodules
 # These say nothing about the commit; the next look tries again.
 PASSING = ("busy", "service", "no_copy")
 WHY = {"time": "It took too long.", "answer": REASONS["contents"]}
@@ -40,17 +41,20 @@ GONE = ("no_copy", "commit_gone", "loose")  # a submodule's commit that is not t
 
 
 def ask(commits: Any) -> None:
-    """Have them read with the next look, which is due now."""
+    """Have them read with the next look, which is due now; but a host that fails is asked no sooner
+    for it."""
     now = timezone.now()
     repositories = list(commits.values_list("repository", flat=True).distinct())
     if commits.update(state="reading", asked_at=now):
-        Repository.objects.filter(pk__in=repositories).update(next_look_at=now)
+        Repository.objects.filter(pk__in=repositories, failures=0).update(next_look_at=now)
 
 
 def ask_again(project: int, *, gone: bool = False) -> None:
     """A repository of the project was added or fetched, or (`gone`) moved or deleted. A commit that
     is being read now has a new `asked_at` then, so what comes out does not count."""
-    held_up = Q(state__in=("waiting", "reading"))
+    held_up = Q(state="reading")
+    for missing in (None, False):  # also when another problem stops it anyway
+        held_up |= Q(submodules__contains=[{"found": missing}])
     if gone:
         held_up |= Q(state__in=("ready", "problems")) & ~Q(submodules=[])
     ask(Commit.objects.filter(held_up, repository__project=project))
@@ -85,7 +89,7 @@ def _read(commit: Commit) -> None:
         modules, requirements, submodules, waits = [], [], [], False
         problems = [problem("unreadable", "", why=why)]
     stops = any(one.stops for one in problems)
-    state = "waiting" if waits else "problems" if stops else "ready"
+    state = "problems" if stops else "waiting" if waits else "ready"
     for module in modules:
         module.commit = commit
     for one in problems:
@@ -143,6 +147,7 @@ class _Copy:
     folder: str
     real: str
     module: Module
+    via: frozenset[str] = frozenset()  # the links on the way
 
     @property
     def name(self) -> str:
@@ -221,8 +226,11 @@ class _Whole:
         for base, contents in (("", self.main), *self.inner.items()):
             self._problems_of(base, contents, used)
             requirements += _requirements_of(base, contents, used)
+        self._into_modules()
         self._lines(requirements)
         self._unnamed([one for one in modules if not one.hidden], requirements)
+        if len(self.problems) > MOST_PROBLEMS:
+            raise GitServiceError("contents")
         return modules, [asdict(one) for one in requirements], self.problems
 
     def _loaded(self) -> Iterator[_Copy]:
@@ -230,7 +238,7 @@ class _Whole:
         submodules by path. A module that is reached in two ways under one name is one copy."""
         inner = {path: _copies(contents, path, []) for path, contents in self.inner.items()}
         below = [copy for copies in inner.values() for copy in copies]
-        main = [copy for copy in _copies(self.main, "", below) if copy not in below]
+        main = _copies(self.main, "", below)
         seen = set()
         for copies in (main, *(inner[path] for path in sorted(inner))):
             for copy in sorted(copies, key=lambda one: (one.folder.rpartition("/")[0], one.name)):
@@ -238,6 +246,15 @@ class _Whole:
                 if copy.folder and not dotted and (copy.real, copy.name) not in seen:
                     seen.add((copy.real, copy.name))
                     yield copy
+
+    def _into_modules(self) -> None:
+        """A link into a module of a submodule: which modules lie in there, the submodule's own
+        reading does not tell. Within one repository the Git service names such a link."""
+        for link in _ways(self.main):
+            if contents := self.inner.get(link.submodule):
+                folders = {module.folder for module in contents.modules} - {link.to}
+                if in_module(link.to, folders):
+                    self.problems.append(problem("link_nested", link.path))
 
     def _problems_of(self, base: str, contents: Contents, used: set[str]) -> None:
         for one in contents.problems:
@@ -270,39 +287,48 @@ class _Whole:
                 if normal(package) not in named:
                     needed[normal(package)].append((module, package))
         for found in needed.values():
-            who = ", ".join(sorted({module.name for module, _ in found}))
+            who = few(sorted({module.name for module, _ in found}))
             about = {"modules": who, "package": found[0][1]}
             self.problems.append(problem("package_unnamed", found[0][0].folder, **about))
 
 
+def _ways(contents: Contents) -> list[Link]:
+    """The links where Odoo can come by when it looks for modules: not those in a module. One can
+    be `inside` and still count here, when a module links to the folder it lies in."""
+    modules = {module.folder for module in contents.modules}
+    return [link for link in contents.links if not in_module(link.path, modules)]
+
+
 def _copies(contents: Contents, base: str, inner: list[_Copy]) -> list[_Copy]:
-    """The modules of a repository where they lie, and where its links lead to them. `inner`: those
-    of its submodules, which its links can lead to as well."""
-    copies = {}
+    """The modules of a repository where they lie, and where its links lead to them, however many
+    follow each other. `inner`: those of its submodules, which its links can lead to as well."""
+    leading = defaultdict(list)
+    for link in _ways(contents):
+        leading[_join(base, link.submodule, link.to)].append(_join(base, link.path))
+    found = {}
     for module in contents.modules:
         folder = _join(base, module.folder)
-        copies[folder] = _Copy(folder, folder, module)
-    # shortcut: two folder links in a row, each inside the one before; more when somebody needs it.
-    for _ in range(2):
-        below = defaultdict(list)
-        for copy in (*copies.values(), *inner):
-            for folder in above(copy.folder):
-                below[folder].append(copy)
-        for link in contents.links:
-            to = _join(base, link.submodule, link.to)
-            for copy in [] if link.inside else below.get(to, []):
-                way = _join(base, link.path, copy.folder.removeprefix(to).strip("/"))
-                if len(way) > LONGEST_WAY:  # also a link to a folder above itself, over and over
+        found[folder] = _Copy(folder, folder, module)
+    todo = [*found.values(), *inner]
+    while todo:
+        copy = todo.pop()
+        for folder in above(copy.folder):
+            for path in leading.get(folder, []):
+                way = _join(path, copy.folder.removeprefix(folder).strip("/"))
+                if path in copy.via or way in found:  # round in a circle
+                    continue
+                if len(way) > LONGEST_WAY or len(found) == MOST_COPIES:
                     raise GitServiceError("contents")
-                copies.setdefault(way, _Copy(way, copy.real, copy.module))
-            if len(copies) > MOST_COPIES:
-                raise GitServiceError("contents")
-    return list(copies.values())
+                found[way] = _Copy(way, copy.real, copy.module, copy.via | {path})
+                todo.append(found[way])
+    return list(found.values())
 
 
 def _requirements_of(base: str, contents: Contents, used: set[str]) -> list[Requirement]:
-    """Those at the top of the repository, in a module that counts, and in a folder of such."""
-    places = used | {real.rpartition("/")[0] for real in used} | {base}
+    """Those at the top of the repository, in a module that counts, and beside one or beside a link
+    to one."""
+    beside = {_join(base, link.path) for link in _ways(contents)}
+    places = used | {one.rpartition("/")[0] for one in used | beside} | {base}
     found = []
     for one in contents.requirements:
         file = _join(base, one.file)

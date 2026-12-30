@@ -498,6 +498,32 @@ def test_a_link_to_a_folder_that_holds_only_links_is_told_too(read: Reading) -> 
     ]
 
 
+def test_a_link_to_a_module_inside_a_module_is_named(read: Reading) -> None:
+    inner = {**module(), "x.pyc": b"x"}
+    found = read(
+        {
+            ".old": {"outer": {**module(), "x": inner, "README.md": b"a"}},
+            "addons": {"x": link("../.old/outer/x")},
+            "docs": link(".old/outer/README.md"),  # leads to no module
+        }
+    )
+    assert kinds(found) == {"addons/x": "link_nested", ".old/outer/x/x.pyc": "compiled"}
+
+
+def test_links_to_folders_of_links_are_told_however_many_there_are(read: Reading) -> None:
+    tree: Tree = {".f0": {"m": module()}}
+    for at in range(1, 6):
+        tree[f".f{at}"] = {"n": link(f"../.f{at - 1}")}
+    found = read({**tree, "addons": link(".f5"), "addons.txt": b"a"})
+    assert [one.path for one in found.links] == [*(f".f{at}/n" for at in range(1, 6)), "addons"]
+
+
+def test_requirements_beside_links_are_read(read: Reading) -> None:
+    addons = {"web_x": link("../.repos/web_x"), "requirements.txt": b"xlrd==1.2"}
+    found = read({".repos": {"web_x": module()}, "addons": addons})
+    assert [one.file for one in found.requirements] == ["addons/requirements.txt"]
+
+
 def test_a_repository_shaped_like_a_collection_of_modules_gives_each_of_them_once(
     read: Reading,
 ) -> None:

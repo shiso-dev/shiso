@@ -35,6 +35,7 @@ from source.git_service.tree import (
     Outside,
     Tree,
     above,
+    in_module,
 )
 
 MOST_LISTED = 32 * 1024 * 1024  # some 300,000 files
@@ -161,7 +162,7 @@ class Commit:
             "modules": self._manifests(modules),
             "links": links,
             "submodules": submodules,
-            "requirements": self._requirements(modules),
+            "requirements": self._requirements(modules, links),
         }
         self.problems.sort(key=lambda one: (one["file"], one["kind"], one["line"]))
         if len(self.problems) > MOST_PROBLEMS:
@@ -237,12 +238,23 @@ class Commit:
                 self._problem("link", path)
         reached = self._reached(ways, {*modules, *self.call.folders})
         holds = {folder for one in modules for folder in above(one)}
-        # Also a folder that holds only such links: a link to it leads on.
-        leads = [path for path, (submodule, way) in ways.items() if submodule or way in holds]
-        holds |= {folder for path in leads for folder in above(path)}
+        while (
+            more := {  # also a folder that holds only such links: a link to it leads on
+                folder
+                for path, (submodule, way) in ways.items()
+                if (submodule or way in holds) and not in_module(path, modules)
+                for folder in above(path)
+            }
+            - holds
+        ):
+            holds |= more
+        deep = {one for nested in self.tree.nested for one in above(nested)} - holds
+        for path, (submodule, way) in ways.items():
+            if way in deep and not submodule and not in_module(path, modules):
+                self._problem("link_nested", path)
         found = [
             {"path": path, "submodule": submodule, "to": way,
-             "inside": any(one in modules or one in reached for one in above(path))}
+             "inside": in_module(path, modules) or in_module(path, reached)}
             for path, (submodule, way) in ways.items()
             if (submodule or way in holds) and is_folder(path)
             and all(one == "" or is_folder(one) for one in (submodule, way))
@@ -373,9 +385,13 @@ class Commit:
             )
         return found
 
-    def _requirements(self, modules: dict[str, str]) -> list[dict[str, Any]]:
-        """At the top of the repository, in a folder of modules, and in a module."""
-        folders = {"", *modules, *(folder.rpartition("/")[0] for folder in modules)}
+    def _requirements(
+        self, modules: dict[str, str], links: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """At the top of the repository, in a module, and beside one or beside a link to one."""
+        paths = [link["path"] for link in links if not in_module(link["path"], modules)]
+        beside = [*modules, *paths]
+        folders = {"", *modules, *(folder.rpartition("/")[0] for folder in beside)}
         places = sorted(f"{folder}/requirements.txt".lstrip("/") for folder in folders)
         files = {place: entry for place in places if (entry := self.tree.file(place))}
         read = self._read_all("requirements", files)

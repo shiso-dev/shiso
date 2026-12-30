@@ -180,7 +180,7 @@ def is_folder(path: Any) -> bool:
 MANIFESTS = ("__manifest__.py", "__openerp__.py")  # the first one counts
 PROBLEMS = {
     "manifest", "manifest_large", "manifest_ended", "requirements_large", "requirements_ended",
-    "link", "entry", "name", "lfs", "compiled",
+    "link", "link_nested", "entry", "name", "lfs", "compiled",
     "submodule_path", "submodule_address",
 }  # fmt: skip
 MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line

@@ -3,7 +3,7 @@ Nothing here opens a file; the contents of the links come from outside (`content
 
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from dataclasses import dataclass
 
 from source.git_service.rules import MANIFESTS, Refused
@@ -34,6 +34,10 @@ def above(path: str) -> Iterator[str]:
     yield ""
 
 
+def in_module(path: str, modules: Container[str]) -> bool:
+    return any(one in modules for one in above(path))
+
+
 class Tree:
     def __init__(self, listing: bytes) -> None:
         """From `git ls-tree -r -z --long`. A name that is no UTF-8 keeps its bytes, as Python does
@@ -46,6 +50,7 @@ class Tree:
             mode, _, number, size, name = found.groups()
             length = int(size) if size.isdigit() else 0
             self.entries[os.fsdecode(name)] = Entry(mode.decode(), number.decode(), length)
+        self.nested: set[str] = set()  # modules in modules, once `modules` has looked
         self.links: dict[str, str] = {}  # where each points to, once somebody has read them
 
     def of_mode(self, mode: str) -> list[str]:
@@ -98,8 +103,9 @@ class Tree:
                 folder, _, name = path.rpartition("/")
                 if name == manifest and self.file(f"{folder}/__init__.py".lstrip("/")):
                     found[folder] = manifest
-        return {
-            folder: found[folder]
-            for folder in sorted(found)
-            if not any(one in found for one in above(folder) if one != folder)
+        self.nested = {
+            folder
+            for folder in found
+            if any(one in found for one in above(folder) if one != folder)
         }
+        return {folder: found[folder] for folder in sorted(found.keys() - self.nested)}
