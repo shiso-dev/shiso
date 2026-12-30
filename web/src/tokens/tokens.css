@@ -147,6 +147,7 @@
   --motion-ui: 120ms; /* hover, focus and tint changes */
   --motion-enter: 280ms; /* a dialog rising into place */
   --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --press-shade: 0.92; /* a button held down: darker than under the pointer */
   --column-min: 96px;
   --column-max: 1200px;
   --column-initial: 12.5rem;
@@ -160,7 +161,7 @@
   --search-popup-width: 28rem;
   --search-popup-height: 28rem;
   --account-width: 12rem;
-  --count-width: 2.5rem; /* the Attention count's pill, three digits wide */
+  --count-width: 1.875rem; /* the Attention count's pill: two digits, and "99+" */
   --workspace-pane: 14rem;
   --toast-progress-size: 0.1875rem;
   --toast-duration: 4s; /* the countdown bar; TOAST_MS in lib/limits.ts is the same time */
@@ -246,6 +247,7 @@
    Development and the neutral dot are not in the mock; they keep their meaning with the
    lighter inks derived here (contrast checked in both themes by check_contrast.py). */
 :root[data-theme="dark"] {
+  --press-shade: 1.35; /* on a dark ground a held button is lighter */
   color-scheme: dark;
 
   --surface: #141417;

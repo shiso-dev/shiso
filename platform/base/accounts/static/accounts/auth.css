@@ -45,7 +45,7 @@ input[type="checkbox"] { accent-color: var(--accent); inline-size: 1.125rem; min
 .btn:hover { box-shadow: var(--shadow-popover); }
 .btn:not(.btn-secondary):hover { background: var(--accent-hover); }
 .btn-secondary:hover { box-shadow: var(--shadow-popover), 0 0 0 var(--line-width) var(--border-strong); }
-.btn:active { box-shadow: var(--shadow-card); }
+.btn:active { filter: brightness(var(--press-shade)); }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 var(--ring-width) var(--ring); }
 .btn:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; box-shadow: none; }
 /* Loading keeps the button's fill and box; a spinner covers the label (auth.js sets it). */

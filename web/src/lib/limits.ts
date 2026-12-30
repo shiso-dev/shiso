@@ -42,3 +42,6 @@ export const MAX_DOMAIN_TOKENS = 100;
 export const MAX_DOMAIN_DEPTH = 30;
 /** Width weight of a number, status or type column against an ordinary one (1). */
 export const NARROW_COLUMN_WEIGHT = 0.65;
+/** A count in a badge of the header is two digits at most; its name says it exactly. */
+export const shortCount = (count: number) =>
+  count > 99 ? "99+" : String(count);

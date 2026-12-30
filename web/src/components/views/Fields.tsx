@@ -304,8 +304,20 @@ const isTarget = (value: unknown, hide: string[]) =>
   Object.keys(value).sort().join() === "id,type" &&
   typeof value.id === "number";
 /** What a view shows of an object. */
-const shownRows = (value: Record<string, unknown>, hide: string[]) =>
-  Object.entries(value).filter(([key]) => !hide.includes(key));
+const shownRows = (
+  value: Record<string, unknown>,
+  hide: string[],
+): [string, unknown][] =>
+  Object.entries(value).filter(
+    ([key, item]) => !hide.includes(key) && !emptied(item, hide),
+  );
+/** Whether hiding left nothing of a value that holds something: "None" would be untrue of it. */
+const emptied = (value: unknown, hide: string[]): boolean =>
+  Array.isArray(value)
+    ? value.length > 0 && value.every((item) => emptied(item, hide))
+    : isObject(value) &&
+      Object.keys(value).length > 0 &&
+      shownRows(value, hide).length === 0;
 /** What has rows of its own stands under its label, not beside it. */
 const isGroup = (value: unknown, hide: string[]): boolean =>
   Array.isArray(value)
@@ -336,7 +348,7 @@ function Rows({
         }
       >
         {value.map((item, index) => (
-          <li key={index}>
+          <li key={index} style={{ "--depth": depth } as CSSProperties}>
             <Rows value={item} hide={hide} depth={depth} />
           </li>
         ))}
@@ -379,12 +391,15 @@ function Rows({
 const TYPES: Record<string, string> = { host: "Server" };
 /** A key that the tab Plan says in words of its own. */
 const LABELS: Record<string, string> = {
+  host: TYPES.host,
   unassigned: "Not linked to an environment",
 };
 /** Words where the value alone would mislead: `shared` is a number of environments or their ids,
  * and an empty digest is one the server holds back. */
 function named(key: string, value: unknown) {
   if (key === "digest" && value === "") return "Not shown";
+  if (key === "host" && typeof value === "number")
+    return `${TYPES.host}, ID ${value}`;
   if (key !== "shared") return null;
   if (typeof value === "number")
     return `${value} environment${value === 1 ? "" : "s"}`;

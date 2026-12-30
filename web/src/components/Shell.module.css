@@ -141,12 +141,24 @@
   border-radius: var(--button-radius);
   cursor: pointer;
 }
-.appName:hover,
-.appName[aria-expanded="true"] {
+.appName:hover {
   background: var(--surface-hover);
 }
 .appName svg {
   color: var(--text-muted);
+}
+/* A button of the header whose menu is open keeps the tint it had under the pointer. */
+:where(.topbar) button[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+:is(.brand, .appName, .navLink, .searchButton, .themeButton, .userButton):is(
+    :active,
+    [data-pressed]
+  ):not([aria-expanded="true"]) {
+  filter: brightness(var(--press-shade));
+}
+.topbar > .navLink {
+  flex: none;
 }
 .navLink svg {
   flex: none;
@@ -163,7 +175,7 @@
   font-weight: var(--weight-medium);
   text-decoration: none;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--button-radius);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -175,13 +187,17 @@
   background: var(--surface-sunken);
 }
 .count {
-  min-inline-size: var(--count-width);
+  flex: none;
+  inline-size: var(--count-width);
   text-align: center;
-  padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--status-warning-bg);
   color: var(--status-warning-text);
   font-size: var(--text-12);
+}
+.count[data-quiet] {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
 }
 /* Before the count is read, its place is kept, so the menu does not move when it arrives. */
 .count[data-pending] {
@@ -258,6 +274,8 @@
   gap: var(--space-2);
   max-inline-size: var(--account-width);
   min-block-size: var(--control-height);
+  /* at rest the avatar ends where the cards do; the tint reaches past, as the logo's on the left */
+  margin-inline-end: calc(-1 * var(--space-2));
   padding: var(--space-1) var(--space-2);
   background: transparent;
   color: var(--text);
@@ -563,6 +581,10 @@
   display: flex;
   align-items: center;
 }
+/* A place that holds nothing adds no gap after the name. */
+.crumbActions > span:empty {
+  display: none;
+}
 /* The gear is taller than the name's line and may not make it taller. */
 .current button {
   flex: none;
@@ -624,7 +646,8 @@
   min-block-size: var(--control-height);
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  /* with the room round the picture inside its button: as far from the name as on a record */
+  gap: var(--space-1);
 }
 .parents li > svg {
   inline-size: var(--space-3);
@@ -848,6 +871,11 @@ body:has([data-not-found]) .recordCreate:empty {
   .navLink {
     padding-inline: var(--space-2);
   }
+  .userButton {
+    justify-content: flex-end;
+    /* the phone's header is padded less than the page */
+    margin-inline-end: calc(var(--space-3) - var(--page-gutter));
+  }
   .search {
     order: 3;
     flex-basis: 100%;
@@ -919,7 +947,7 @@ body:has([data-not-found]) .recordCreate:empty {
     font-size: var(--text-14);
   }
   .topbar .navLink {
-    padding-inline: 0;
+    padding-inline: var(--space-1);
   }
 }
 /* The narrowest phones: logo, app, bell, Attention and account still fit beside each other. */
@@ -931,6 +959,15 @@ body:has([data-not-found]) .recordCreate:empty {
   }
   .topbar .appName {
     padding-inline: 0;
+  }
+  /* the name stays apart from the logo, and the avatar still ends where the cards do */
+  .topbar .brand {
+    margin-inline-end: var(--space-3);
+  }
+  .topbar .userButton {
+    margin-inline-end: calc(
+      var(--page-gutter) - var(--space-1) - var(--space-2)
+    );
   }
 }
 /* The wordmark has a white twin for the dark theme (the mock's shiso-wordmark-white.svg). */
