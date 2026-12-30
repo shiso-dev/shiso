@@ -45,6 +45,16 @@ export default function SearchPanel({
   const panel = useRef<HTMLElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   useDismissOutside([popover, triggerRef], dismiss);
+  // Where the search box stands in the document. It changes only for a box that stays put while
+  // the page moves (the stuck page top); the panel is then placed again, to stay at its box.
+  const boxTop = () =>
+    (triggerRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+  const [top, setTop] = useState(boxTop);
+  useEffect(() => {
+    const follow = () => setTop(boxTop());
+    window.addEventListener("scroll", follow, true);
+    return () => window.removeEventListener("scroll", follow, true);
+  });
   useEffect(() => {
     if (autoFocus) panel.current?.querySelector<HTMLElement>("button")?.focus();
   }, [autoFocus]);
@@ -53,6 +63,15 @@ export default function SearchPanel({
       ref={popover}
       triggerRef={triggerRef}
       isNonModal
+      // react-aria closes a non-modal popover when the page scrolls. So the popover is told it is
+      // open (the panel is only drawn then), and every close it asks for passes except that one.
+      isOpen
+      onOpenChange={() => {
+        if (window.event?.type !== "scroll") dismiss();
+      }}
+      // There is no arrow: a change of this only makes react-aria place the panel again. It
+      // also narrows where the panel may stand sideways, so it is kept next to nothing.
+      arrowBoundaryOffset={top / 1e6}
       className={`${styles.popover} ${styles.toolsPopover} ${styles.searchPopover}`}
       placement="bottom start"
       // the library's own number would put the panel above a window opened from a field in it
