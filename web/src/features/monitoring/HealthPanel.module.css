@@ -79,6 +79,11 @@
   }
 }
 
+/* the size a chart takes, before it is there and when there is none */
+.charts > .card {
+  min-block-size: calc(var(--space-12) * 5);
+}
+
 .tiles .card {
   display: grid;
   align-content: start;

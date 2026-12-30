@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
 import { recordQuery } from "../../lib/view-data";
+import { arrivalReads } from "../../lib/view-data";
+import { panel } from "./arrival";
 import HealthPanel from "./HealthPanel";
 
 const read = vi.fn();
@@ -82,4 +84,36 @@ it("reads health and charts again each minute, and keeps the charts drawn", asyn
   expect(asked("series")[1][1]).toBe(true);
   expect(read.mock.calls.length - asked("series").length).toBe(records + 1);
   expect(screen.getByRole("img", { name: /CPU load/ })).toBeTruthy();
+});
+
+it("keeps the old chart until the new range is there, and says so if it fails", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  await later(0);
+  let fail = (() => {}) as (reason: Error) => void;
+  read.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+  fireEvent.click(screen.getByRole("button", { name: "7d" }));
+  await later(0);
+  expect(screen.getByRole("img", { name: /CPU load/ })).toBeTruthy();
+  await act(async () => fail(new Error("no")));
+  await later(0);
+  expect(screen.queryByRole("img", { name: /CPU load/ })).toBeNull();
+  expect(screen.getByRole("alert").textContent).toContain("CPU load");
+});
+
+it("waits at most a second for the charts of an arriving page", async () => {
+  read.mockImplementation(() => new Promise(() => {}));
+  await panel();
+  let arrived = false;
+  void arrivalReads.get("health_panel")!(
+    host() as never,
+    new QueryClient(),
+  ).then(() => (arrived = true));
+  await later(900);
+  expect(arrived).toBe(false);
+  await later(200);
+  expect(arrived).toBe(true);
 });

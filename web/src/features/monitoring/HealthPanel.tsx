@@ -69,12 +69,22 @@ function age(value: unknown): string {
 function Chart({ chart, range }: { chart: Data; range: string }) {
   const label = text(chart.label);
   const unit = text(chart.unit);
+  const client = useQueryClient();
+  const options = seriesQuery(chart, range);
   const query = useQuery({
-    ...seriesQuery(chart, range),
+    ...options,
     retryOnMount: false,
+    // the old range stays drawn until the new one is there, unless that one has failed
+    placeholderData: (previous) =>
+      client.getQueryState(options.queryKey)?.errorUpdateCount
+        ? undefined
+        : previous,
   });
   return (
-    <div className={styles.card} aria-busy={query.isPending}>
+    <div
+      className={styles.card}
+      aria-busy={query.isPending || query.isPlaceholderData}
+    >
       {query.data ? (
         <SeriesChart
           points={query.data.points}

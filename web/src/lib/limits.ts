@@ -16,6 +16,8 @@ export const PREFETCH_INTENT_MS = 50;
 
 /** Polling: the overview, an operation that can still change, and the health on show (readings
  * come once a minute). */
+/** The longest an arriving page waits for its charts; their cards have their size without them. */
+export const ARRIVAL_WAIT_MS = 1000;
 export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
 export const POLL_OPERATION_MS = 10_000;
 export const POLL_HEALTH_MS = MS_PER_MINUTE;
