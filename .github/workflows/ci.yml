@@ -485,6 +485,49 @@ jobs:
           go test -count=1 -v -run '^TestRealStorage$' ./internal/jobs/transfer/ | tee "$RUNNER_TEMP/real.log"
           grep -q -- '^--- PASS: TestRealStorage ' "$RUNNER_TEMP/real.log"
 
+  # An older SHISO with data, upgraded to this code: are the data and the structure right afterwards
+  # (scripts/check_upgrade.py)? PostgreSQL only: no Temporal, browser or Go.
+  upgrade:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the older code comes out of the history
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Export .env.example to the job environment, with database passwords of this run
+        run: |
+          grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example >> "$GITHUB_ENV"
+          # later lines win
+          {
+            echo "SHISO_DB_HOST=localhost"
+            for name in POSTGRES_PASSWORD SHISO_DB_PASSWORD SHISO_MIGRATE_DB_PASSWORD SHISO_PRUNE_DB_PASSWORD; do
+              echo "$name=$(openssl rand -hex 16)"
+            done
+          } >> "$GITHUB_ENV"
+      # The image the test job saves; only read here, so that job's cache stays whole.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ci-downloads
+          key: ci-downloads-postgres-16.15-bookworm-temporal-1.9.1
+      - name: Start PostgreSQL 16.15
+        run: |
+          saved=~/ci-downloads/postgres.tar
+          if [ -f "$saved" ]; then
+            docker load -q -i "$saved"
+          else
+            for try in 1 2 3; do docker pull -q postgres:16.15-bookworm && break; sleep 30; done
+          fi
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_USER -e POSTGRES_PASSWORD postgres:16.15-bookworm
+          timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 2; done'
+      - run: uv sync --locked
+      - run: uv run python scripts/check_upgrade.py
+
   # Service control on real hosts. First the installed root helper under its own systemd restrictions, on
   # Debian and Ubuntu with systemd as PID 1 (the same for every Odoo, so in one leg only). Then a whole
   # stack with a real Odoo, the oldest and the newest supported version: restart, stop and start through
@@ -751,7 +794,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'quick-not-a-full-run' || 'ci-passed' }}
     if: always()
-    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, service-control, backup-needed, backup, dco]
+    needs: [plan, lint, test, web, secrets, licenses, agent, git-service, storage, upgrade, service-control, backup-needed, backup, dco]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
