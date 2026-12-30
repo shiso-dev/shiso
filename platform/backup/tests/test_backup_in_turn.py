@@ -148,6 +148,9 @@ def test_two_databases_of_one_environment_keep_the_turn_in_between(server, boss)
     start(first, one)
     end(first, finished())
     assert turn(server) in held(first)
+    row = Backup.objects.get(operation=first, step_id="step-2")
+    text = api_as(boss).get(f"/api/v1/models/backup.backup/{row.pk}").data["text"]
+    assert text == "The backup has not started yet."
     with pytest.raises(Exception, match="Resources unavailable"):  # the same Odoo: as before
         ask(other)
 

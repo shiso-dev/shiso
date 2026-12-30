@@ -13,7 +13,7 @@ RUNNING = (
     "add custom fields: Odoo could wait for the backup, and people for Odoo. When it is complete, "
     "the server deletes the older one at once, and SHISO shows that a little later."
 )
-WAITING = "The backup has not started yet. Its operation says what it waits for."
+WAITING = "The backup has not started yet."
 UNHEARD = (
     "SHISO has not heard how this backup ended, and it may still be running. An administrator has "
     "to look at its operation."

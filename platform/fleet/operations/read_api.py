@@ -540,7 +540,7 @@ class OperationDetailSerializer(OperationSerializer):
         """The job runs with its unit's own memory, because something there does not know better."""
         if "memory_mb" in task.args and task.memory_error == "helper_too_old":
             old = "helper"
-        elif task.type.endswith(".start") and agent_steps.has_refused_memory(obj, task.step_id):
+        elif agent_steps.turns(obj) and agent_steps.has_refused_memory(obj, task.step_id):
             old = "agent"
         else:
             return {}
