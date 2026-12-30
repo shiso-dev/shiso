@@ -78,3 +78,22 @@ export function removeLeaf(domain: string, index: number): string | undefined {
 /** The fields a domain's conditions name. */
 export const domainFields = (domain: string | null): string[] =>
   (domain && leaves(domain)?.map(([key]) => key)) || [];
+
+/** A search of the address: the field it asks ("" for all fields) and the text. */
+export type Term = [field: string, text: string];
+
+/** `search` holds one text per line, `search_field` as many fields, split by commas (the server
+ * reads them the same way: `search_terms`). */
+export function readTerms(params: URLSearchParams): Term[] {
+  const fields = (params.get("search_field") ?? "").split(",");
+  return (params.get("search") ?? "")
+    .split("\n")
+    .flatMap((text, at) => (text ? [[fields[at] ?? "", text] as Term] : []));
+}
+
+export const writeTerms = (terms: Term[]) => ({
+  search: terms.map(([, text]) => text).join("\n") || undefined,
+  search_field: terms.some(([field]) => field)
+    ? terms.map(([field]) => field).join(",")
+    : undefined,
+});

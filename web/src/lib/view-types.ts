@@ -40,7 +40,8 @@ export interface ViewNode {
     endpoint: string;
     title: string;
   }[];
-  search_options?: { key: string; label: string }[];
+  /** `in_box`: a kind of search, not a field (a regular expression): it stays in the box. */
+  search_options?: { key: string; label: string; in_box?: boolean }[];
   field?: string;
   widget?: string;
   ordering?: string;

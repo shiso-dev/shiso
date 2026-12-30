@@ -5,7 +5,14 @@ import type { ListPage, ViewNode } from "../../lib/view-types";
 import { recordQuery } from "../../lib/view-data";
 import { text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
-import { facetLabels, recordLeaves, removeLeaf } from "./domain-facets";
+import {
+  facetLabels,
+  readTerms,
+  recordLeaves,
+  removeLeaf,
+  writeTerms,
+  type Term,
+} from "./domain-facets";
 import { Icon } from "./Icon";
 import { ListPager } from "./ListPager";
 import styles from "./Views.module.css";
@@ -135,7 +142,13 @@ export function ListToolbar({
   const host = useRecordFrameHost("bar");
   const [asked, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [search, setSearch] = useState(params.get("search") ?? "");
+  // A search by one field is a tag; the box holds the other one.
+  const fieldOf = (key: string) =>
+    node?.search_options?.find((field) => field.key === key && !field.in_box);
+  const terms = readTerms(params);
+  const tags = terms.filter(([field]) => fieldOf(field));
+  const typed = terms.find(([field]) => !fieldOf(field))?.[1] ?? "";
+  const [search, setSearch] = useState(typed);
   // A list without filters, groupings or favourites (Attention) has a panel only for a typed term.
   const options =
     filters.length > 0 ||
@@ -176,10 +189,7 @@ export function ListToolbar({
   );
   // Any change of the address puts its own search back in the field.
   const address = params.toString();
-  useEffect(
-    () => setSearch(new URLSearchParams(address).get("search") ?? ""),
-    [address],
-  );
+  useEffect(() => setSearch(typed), [address, typed]);
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
   // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
   const linked: Facet[] = node?.address_filters
@@ -203,6 +213,16 @@ export function ListToolbar({
     : [];
   const facets: Facet[] = [
     ...linked,
+    ...tags.map(([field, text], index) => ({
+      key: `filter:term${index}`,
+      label: `${fieldOf(field)!.label}: ${text}`,
+      icon: "filter",
+      remove: () =>
+        change({
+          ...writeTerms(terms.filter((term) => term !== tags[index])),
+          favorite: undefined,
+        }),
+    })),
     ...active.map((key) => ({
       key: `filter:${key}`,
       label: filters.find((filter) => filter.key === key)?.label ?? key,
@@ -261,12 +281,13 @@ export function ListToolbar({
         ]
       : []),
   ];
-  function commit(field?: string) {
-    change({
-      search: search || undefined,
-      search_field: field || undefined,
-      favorite: undefined,
-    });
+  function commit(field = "") {
+    const added: Term[] = search.trim() ? [[field, search]] : [];
+    const kept = tags.filter(
+      ([at, text]) => at !== field || text !== added[0]?.[1],
+    );
+    change({ ...writeTerms([...kept, ...added]), favorite: undefined });
+    if (fieldOf(field)) setSearch("");
     setOpen(false);
     input.current?.focus();
   }
@@ -328,14 +349,16 @@ export function ListToolbar({
               if (event.key === "Enter") {
                 event.preventDefault();
                 // correcting a refused search keeps its kind (a regular expression)
-                commit(
-                  (searchError && params.get("search_field")) || undefined,
-                );
+                commit(searchError ? (params.get("search_field") ?? "") : "");
               }
               if (event.key === "ArrowDown") {
                 event.preventDefault();
                 setTyping(false);
                 setOpen(true);
+                // already open: nothing else would move the focus into it
+                document
+                  .querySelector<HTMLElement>("#list-search-panel button")
+                  ?.focus({ preventScroll: true });
               }
               if (event.key === "Escape") {
                 setOpen(false);

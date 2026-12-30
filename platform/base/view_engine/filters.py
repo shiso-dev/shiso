@@ -1,11 +1,12 @@
 """Declared presets and strictly validated typed browser conditions only narrow scoped lists."""
 
 from functools import partial
+from itertools import zip_longest
 from typing import Any, cast
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from rest_framework.exceptions import ValidationError
-from rest_framework.filters import BaseFilterBackend
+from rest_framework.filters import BaseFilterBackend, SearchFilter, search_smart_split
 from rest_framework.request import Request
 from rest_framework.settings import api_settings
 
@@ -17,7 +18,48 @@ from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
 
 
+def search_terms(params: Any) -> list[tuple[str, str]]:
+    """The searches of an address as (field, text): `search` holds one text per line, and
+    `search_field` as many fields, split by commas. An empty field means all fields."""
+    texts = params.get("search", "").split("\n")
+    fields = params.get("search_field", "").split(",")
+    return [(field, text) for field, text in zip_longest(fields, texts, fillvalue="") if text]
+
+
+def by_field(terms: list[tuple[str, str]]) -> dict[str, list[str]]:
+    """Two fields must both match; two texts of one field, either."""
+    grouped: dict[str, list[str]] = {}
+    for field, text in terms:
+        grouped.setdefault(field, []).append(text)
+    return grouped
+
+
 class FieldSearchFilter(ListSearchFilter):
+    one: tuple[str, str] | None = None  # the search being applied, when there are several
+
+    def filter_queryset(
+        self, request: Request, queryset: QuerySet[Any], view: Any
+    ) -> QuerySet[Any]:
+        terms = search_terms(request.query_params)
+        if len(terms) < 2:
+            return super().filter_queryset(request, queryset, view)
+        self.one = ("", "")  # no search yet: the equality filters only
+        queryset = super().filter_queryset(request, queryset, view)
+        for field, texts in by_field(terms).items():
+            either = Q()
+            for text in texts:
+                self.one = (field, text)
+                found = SearchFilter.filter_queryset(self, request, queryset, view)
+                either |= Q(pk__in=found.values("pk"))
+            queryset = queryset.filter(either)
+        return queryset
+
+    def get_search_terms(self, request: Request) -> list[str]:
+        if self.one is None:
+            return list(super().get_search_terms(request))
+        # the stub asks for a list; the function splits a string, as DRF itself calls it
+        return list(search_smart_split(cast(Any, self.one[1])))
+
     def get_search_fields(self, view: Any, request: Request) -> list[str]:
         declaration = declarations()[view.ui_model]
         visible = declaration.list_serializer(context={"request": request}).visible_fields()
@@ -26,8 +68,8 @@ class FieldSearchFilter(ListSearchFilter):
             for field in (super().get_search_fields(view, request) or [])
             if shown_as(field) in visible and field in declaration.list.search
         ]
-        if "search_field" in request.query_params:
-            key = request.query_params["search_field"]
+        key = self.one[0] or None if self.one else request.query_params.get("search_field")
+        if key is not None:
             if key not in fields:
                 raise ValidationError({"search_field": "Contains an unsupported search field."})
             return [key]

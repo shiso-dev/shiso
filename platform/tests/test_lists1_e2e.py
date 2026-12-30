@@ -1,0 +1,301 @@
+"""The search box, the pages and the rows of every list, in the browser (packet lists1)."""
+
+import re
+from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from django.utils import timezone
+from playwright.sync_api import Page, expect
+
+from base.tenancy.models import Environment
+from base.tests.outbox_helpers import committed
+from fleet.tests.agents_helpers import make_host
+from monitoring.tests.alerts_helpers import make_incident
+
+from .test_attention_counts_once import foreign_backup, shared
+from .test_u4a_e2e import authenticate
+from .test_u4a_e2e import ui_world as ui_world
+from .test_web_e2e import page as page
+
+pytestmark = [pytest.mark.e2e, committed]
+
+WIDTHS = pytest.mark.parametrize("width", [1440, 375])
+LISTS = pytest.mark.parametrize("route", ["attention", "environments"])
+LONG = "A very long incident subject about the production database that stopped answering " * 2
+
+
+@pytest.fixture(autouse=True)
+def patient():
+    # a busy machine takes longer than the usual five seconds to show a page
+    expect.set_options(timeout=30_000)
+    yield
+    expect.set_options(timeout=5_000)
+
+
+def start(page: Page, live_server, ui_world, address: str, width: int = 1440, height: int = 900):
+    page.set_viewport_size({"width": width, "height": height})
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.goto(f"{live_server.url}/{address}")
+    expect(page.locator("main table")).to_be_visible(timeout=45000)
+    return page.get_by_role("combobox", name="Search this list")
+
+
+def query(page: Page) -> dict[str, list[str]]:
+    return parse_qs(urlsplit(page.url).query)
+
+
+def chip(page: Page, words: str):
+    return page.get_by_role("button", name=f"Remove filter: {words}")
+
+
+def search_by(page: Page, box, field: str, words: str):
+    box.fill(words)
+    page.get_by_role("button", name=f"Search {field} for: {words}").click()
+
+
+@WIDTHS
+@LISTS
+def test_a_search_by_one_field_is_a_tag(page: Page, live_server, ui_world, route, width):
+    make_incident(environment=ui_world["prod"], subject="Acme is down")
+    beta = Environment.objects.get(name="Beta ERP / Production")
+    make_incident(environment=beta, subject="Beta is down")
+    # every row on one page
+    box = start(page, live_server, ui_world, f"{route}?page_size=100", width)
+    main = page.locator("main table")
+    by = "item" if route == "attention" else "name"
+    search_by(page, box, "client", "beta")
+    expect(chip(page, "Client: beta")).to_be_visible()
+    expect(box).to_have_value("")
+    expect(main).not_to_contain_text("Acme is down")
+    expect(main).to_contain_text("Beta")
+    # another field: both must match
+    search_by(page, box, by, "zzz")
+    expect(chip(page, f"{by.capitalize()}: zzz")).to_be_visible()
+    expect(main).not_to_contain_text("Beta")
+    chip(page, f"{by.capitalize()}: zzz").click()
+    expect(main).to_contain_text("Beta")
+    # the same field again: either
+    search_by(page, box, "client", "acme")
+    expect(chip(page, "Client: acme")).to_be_visible()
+    expect(main).to_contain_text("Acme")
+    expect(main).to_contain_text("Beta")
+    both = page.url
+    page.reload()
+    expect(chip(page, "Client: beta")).to_be_visible()
+    expect(chip(page, "Client: acme")).to_be_visible()
+    expect(box).to_have_value("")
+    chip(page, "Client: beta").click()
+    expect(chip(page, "Client: beta")).to_have_count(0)
+    expect(main).not_to_contain_text("Beta")
+    page.go_back()
+    expect(page).to_have_url(both)
+    expect(chip(page, "Client: beta")).to_be_visible()
+
+
+def test_a_tag_stays_in_a_saved_filter(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments")
+    search_by(page, box, "client", "beta")
+    expect(page.locator("main table tbody tr")).to_have_count(1)
+    search_by(page, box, "name", "production")
+    expect(chip(page, "Name: production")).to_be_visible()
+    page.get_by_role("button", name="Search options").click()
+    page.get_by_role("button", name="Save current search").click()
+    page.get_by_label("Favourite name").fill("Beta production")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("button", name="Beta production", exact=True)).to_be_visible()
+    page.goto(live_server.url + "/environments")
+    page.get_by_role("button", name="Search options").click()
+    page.get_by_role("button", name="Beta production", exact=True).click()
+    expect(chip(page, "Client: beta")).to_be_visible()
+    expect(chip(page, "Name: production")).to_be_visible()
+    expect(box).to_have_value("")
+    expect(page.locator("main table tbody tr")).to_have_count(1)
+
+
+@WIDTHS
+@LISTS
+def test_arrow_keys_walk_the_suggestions(page: Page, live_server, ui_world, route, width):
+    box = start(page, live_server, ui_world, route, width, 500)
+    box.click()
+    box.press_sequentially("acme")
+    everything = page.get_by_role("button", name="Search all fields for: acme")
+    suggestions = page.locator("#list-search-panel button").filter(has_text=re.compile("for: acme"))
+    expect(everything).to_be_visible()
+    number = suggestions.count()
+    assert number >= 3
+    before = page.evaluate("scrollY")
+    for at in range(number):
+        page.keyboard.press("ArrowDown")
+        expect(suggestions.nth(at)).to_be_focused()
+    page.keyboard.press("ArrowDown")  # the last one stays
+    expect(suggestions.nth(number - 1)).to_be_focused()
+    for at in reversed(range(number - 1)):
+        page.keyboard.press("ArrowUp")
+        expect(suggestions.nth(at)).to_be_focused()
+    page.keyboard.press("ArrowUp")
+    expect(box).to_be_focused()
+    page.keyboard.press("ArrowDown")  # down again, from the box
+    expect(suggestions.nth(0)).to_be_focused()
+    assert page.evaluate("scrollY") == before
+    page.keyboard.press("Escape")
+    expect(everything).to_have_count(0)
+    expect(box).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(everything).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    tag = re.compile(r"^Remove filter: \w+: acme$")
+    expect(page.get_by_role("button", name=tag)).to_be_visible()
+
+
+@pytest.mark.parametrize("route", ["attention?page_size=100", "environments"])
+def test_opening_the_panel_leaves_the_page_where_it_is(page: Page, live_server, ui_world, route):
+    for index in range(28):
+        make_incident(environment=ui_world["envs"][index], subject=f"Down {index:02}")
+    box = start(page, live_server, ui_world, route, 1440, 600)
+    expect(page.locator("main tbody tr").nth(20)).to_be_attached()
+    options = page.get_by_role("button", name="Search options")
+    panel = page.locator("#list-search-panel")
+    # the real mouse: a locator's click would first scroll the stuck box "into view" itself
+    spots = {"click": box.bounding_box(), "caret": options.bounding_box()}
+    for how in ("click", "caret", "key", "type"):
+        page.evaluate("scrollTo(0, 200)")
+        page.wait_for_function("scrollY === 200")
+        if how in spots:
+            at = spots[how]
+            assert at
+            page.mouse.click(at["x"] + 10, at["y"] + at["height"] / 2)
+        else:
+            box.evaluate("element => element.focus({preventScroll: true})")
+            page.keyboard.press("ArrowDown" if how == "key" else "a")
+        expect(panel).to_be_visible()
+        page.wait_for_timeout(600)
+        assert page.evaluate("scrollY") == 200, how
+        page.keyboard.press("Escape")
+        expect(panel).to_have_count(0)
+        page.wait_for_timeout(600)
+        assert page.evaluate("scrollY") == 200, f"{how}, closed"
+        box.fill("")
+        box.evaluate("element => element.blur()")
+
+
+def test_next_and_previous_do_not_carry_the_view_to_an_address_of_its_own(
+    page: Page, live_server, ui_world
+):
+    beta = Environment.objects.get(name="Beta ERP / Production")
+    shared("shared-odoo", "needs_separation", ui_world["prod"], beta)
+    # incidents of servers: a server's page has another view, which no click would open
+    for index in range(2):
+        make_incident(
+            host=make_host(),
+            subject=f"Down {index}",
+            opened_at=timezone.now() - timedelta(hours=index + 1),
+        )
+    start(page, live_server, ui_world, "attention")
+    links = page.locator("main tbody tr td:nth-child(2) a")
+    expect(links.nth(2)).to_be_visible()
+    addresses = [str(links.nth(at).get_attribute("href")) for at in range(3)]
+    first = next(at for at, href in enumerate(addresses) if "view=workspace" in href)
+    assert first < 2 and "?" not in addresses[2], addresses
+    links.nth(first).click()
+    pager = page.get_by_role("group", name="Records in this list")
+    for at in range(first + 1, 3):
+        pager.get_by_role("button", name="Next record").click()
+        expect(pager).to_contain_text(f"{at + 1} /")
+        expect(page).to_have_url(live_server.url + addresses[at])
+
+
+def test_next_of_a_record_of_an_ordinary_list_is_the_record_as_by_a_click(
+    page: Page, live_server, ui_world
+):
+    start(page, live_server, ui_world, "environments")
+    rows = page.locator("main tbody tr td:first-child a")
+    rows.nth(1).click()
+    pager = page.get_by_role("group", name="Records in this list")
+    expect(pager).to_contain_text("2 /", timeout=45000)
+    by_click = page.url
+    page.go_back()
+    rows.nth(0).click()
+    pager = page.get_by_role("group", name="Records in this list")
+    expect(pager).to_contain_text("1 /")
+    pager.get_by_role("button", name="Next record").click()
+    expect(page).to_have_url(by_click)
+
+
+def columns(page: Page) -> list[float]:
+    expect(page.locator("main thead th").first).to_be_visible()
+    page.wait_for_timeout(500)
+    found: list[float] = page.evaluate(
+        "[...document.querySelectorAll('main thead th')]"
+        ".map(th => Math.round(th.getBoundingClientRect().x))"
+    )
+    return found
+
+
+@pytest.mark.parametrize("route", ["attention", "environments"])
+def test_columns_keep_their_width_while_paging(page: Page, live_server, ui_world, route):
+    beta = Environment.objects.get(name="Beta ERP / Production")
+    for index, env in enumerate((ui_world["prod"], beta)):
+        make_incident(environment=env, subject=LONG + str(index))
+        make_incident(environment=ui_world["envs"][index], subject=f"b{index}")
+    for index, env in enumerate(ui_world["envs"][3:6]):
+        env.name = f"Zz a considerably longer environment name than all the others {index}" * 2
+        env.save()
+    start(page, live_server, ui_world, f"{route}?page_size=2", 1440)
+    first = columns(page)
+    for _ in range(2):
+        shown = page.locator("main tbody").inner_text()
+        page.get_by_role("button", name="Next page").click()
+        expect(page.locator("main tbody")).not_to_have_text(shown, use_inner_text=True)
+        assert columns(page) == first
+    # the window's width changes: measured again
+    page.set_viewport_size({"width": 1280, "height": 900})
+    assert columns(page) != first
+
+
+@WIDTHS
+def test_a_cut_item_shows_itself_whole(page: Page, live_server, ui_world, width):
+    make_incident(environment=ui_world["prod"], subject=LONG)
+    start(page, live_server, ui_world, "attention", width)
+    link = page.locator("main tbody").get_by_role("link", name=re.compile("A very long"))
+    cell = page.locator("main tbody td[data-column=label] > div").filter(
+        has=page.get_by_role("link", name=re.compile("A very long"))
+    )
+    cut = cell.evaluate(
+        "cell => [cell, ...cell.querySelectorAll('*')].some(p => p.scrollWidth > p.clientWidth)"
+    )
+    if width == 1440:
+        assert cut
+    for act in (link.hover, link.focus):
+        cell.evaluate("cell => cell.removeAttribute('title')")
+        page.mouse.move(0, 0)
+        act()
+        if cut:
+            expect(cell).to_have_attribute("title", re.compile(re.escape(LONG.strip()[:120])))
+        else:
+            expect(link).to_be_visible()
+
+
+def test_items_end_without_a_stop_and_name_a_database(page: Page, live_server, ui_world):
+    beta = Environment.objects.get(name="Beta ERP / Production")
+    shared("shared-odoo", "needs_separation", ui_world["prod"], beta)
+    foreign_backup(ui_world["prod"])
+    start(page, live_server, ui_world, "attention")
+    table = page.locator("main tbody")
+    expect(table.get_by_role("link", name=re.compile("^Database acme, "))).to_be_visible()
+    for name in table.locator("td[data-column=label] a").all_inner_texts():
+        assert not name.endswith("."), name
+
+
+@pytest.mark.parametrize("route", ["attention", "environments"])
+def test_control_k_opens_the_search_from_a_button(page: Page, live_server, ui_world, route):
+    start(page, live_server, ui_world, route)
+    button = page.get_by_role("button", name="Search options")
+    if route == "attention":
+        button = page.locator("main").get_by_role("button", name="Next page")
+    button.focus()
+    expect(button).to_be_focused()
+    page.keyboard.press("Control+k")
+    name = "Search projects, servers and everything else"
+    expect(page.get_by_role("combobox", name=name)).to_be_focused()

@@ -88,7 +88,25 @@ export default function SearchPanel({
       >
         <>
           {search && (
-            <div className={styles.searchSuggestions}>
+            <div
+              className={styles.searchSuggestions}
+              // the arrows walk them; up from the first goes back to the box
+              onKeyDown={(event) => {
+                if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+                event.preventDefault();
+                const buttons = [
+                  ...event.currentTarget.querySelectorAll("button"),
+                ];
+                const next =
+                  buttons.indexOf(event.target as HTMLButtonElement) +
+                  (event.key === "ArrowDown" ? 1 : -1);
+                if (next < 0)
+                  triggerRef.current
+                    ?.querySelector("input")
+                    ?.focus({ preventScroll: true });
+                else buttons[next]?.focus();
+              }}
+            >
               <button className={styles.panelItem} onClick={() => searchFor()}>
                 Search all fields for: <b>{search}</b>
               </button>
