@@ -309,7 +309,7 @@ def test_a_package_names_a_few_of_the_modules_that_ask_for_it(
     page = api_of("boss").get(f"/api/v1/models/source.commit/{commit.pk}")
     assert len(page.content) < 10 * 1024**2
     asked = page.json()["python_packages"]
-    assert len(asked) == 500 and asked[0]["asked_by"].endswith("and 1495 more")
+    assert len(asked) == 500 and asked[0]["asked_by"].endswith("and 1496 more")  # and the module itself
 
 
 def test_module_rows_count_as_they_are_written(
