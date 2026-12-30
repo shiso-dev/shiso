@@ -4,7 +4,6 @@ A module is every file it reaches on a server: the commit with its submodules is
 is placed there, and links are followed, out of the module's folder and into submodules. So a change
 behind a link is not missed. Everything is bounded; what cannot be judged is refused, never cut."""
 
-import os
 import threading
 import time
 from bisect import bisect_left
@@ -56,7 +55,8 @@ class Turns:
 
 
 class _Files:
-    """The files of one commit and its submodules, as one folder."""
+    """The files of one commit and its submodules, as one folder. Names are kept as Latin-1 text,
+    one byte for each byte of Git's: decoded, one unusual character would widen a whole name."""
 
     def __init__(
         self,
@@ -70,12 +70,12 @@ class _Files:
         files.reverse()
         while files:  # given up as they are taken: the other commit needs the room
             path, kind, digest = files.pop()
-            said, name = f"{kind} {digest}", os.fsdecode(path)
+            said, name = f"{kind} {digest}", path.decode("latin-1")
             said, name = same.setdefault(said, said), same.setdefault(name, name)
             mode = LINK if kind == "link" else "100644"
             self.tree.entries[name] = Entry(mode, said, 0)
         for path, target in links.items():
-            self.tree.links[os.fsdecode(path)] = os.fsdecode(target)
+            self.tree.links[path.decode("latin-1")] = target.decode("latin-1")
         self.names = sorted(self.tree.entries)
         self.reached = self.named = 0
 
@@ -103,7 +103,7 @@ class _Files:
         """What a module holds, by the path from the module. A link to a folder brings its files; a
         way through more links than Linux follows cannot be opened, so it ends there."""
         found: dict[str, str] = {}
-        way = self._way(folder)
+        way = self._way(folder.encode().decode("latin-1"))
         todo = [] if way is None else [("", way, frozenset([way]))]
         while todo:
             seen, at, passed = todo.pop()
@@ -146,19 +146,20 @@ def compare(starter: Lists, call: Call) -> dict[str, Any]:
         if name not in was:
             continue
         one, two = before.module(was[name]), after.module(folder)
-        files = sorted(
-            _shown(path) for path in one.keys() | two.keys() if one.get(path) != two.get(path)
-        )
-        if files:
-            changed[name] = files
-            count += len(files)
-            size += sum(len(path.encode()) for path in files)
+        differ = [path for path in one.keys() | two.keys() if one.get(path) != two.get(path)]
+        # Before they are decoded, which can take four times the room.
+        count += len(differ)
+        size += sum(map(len, differ))
         if count > MOST_CHANGED or size > MOST_CHANGED_BYTES:
             raise Refused("contents")
+        if differ:
+            changed[name] = sorted(map(_shown, differ))
+        del one, two, differ
     return {"changed": changed}
 
 
 def _shown(path: str) -> str:
     """A name as text, unchanged but for what cannot be shown: spaces stay, so that `tests/` is
     never mistaken for another folder."""
-    return "".join(c if c.isprintable() else "\ufffd" for c in path)
+    text = path.encode("latin-1").decode("utf-8", "replace")
+    return "".join(c if c.isprintable() else "\ufffd" for c in text)

@@ -12,7 +12,7 @@ from source.tests.test_environment_branch import _roles, branch_of, choose, envi
 
 pytestmark = pytest.mark.django_db
 ENVIRONMENTS = "/api/v1/models/tenancy.environment/"
-NOT_KNOWN = "Not known until the commit is ready"
+NOT_READ = "Known once SHISO has read it"
 
 
 @pytest.fixture
@@ -61,16 +61,24 @@ def test_every_module_of_the_newest_commit(
     assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
 
 
-@pytest.mark.parametrize("state", ["unread", "reading", "problems", "waiting"])
-def test_what_shiso_cannot_say(boss: Any, world: Any, state: str) -> None:  # noqa: F811
+@pytest.mark.parametrize(
+    "state,words",
+    [
+        ("unread", NOT_READ),
+        ("reading", NOT_READ),
+        ("problems", "This commit cannot be deployed"),
+        ("waiting", "Known once the submodule is there"),
+    ],
+)
+def test_what_shiso_cannot_say(boss: Any, world: Any, state: str, words: str) -> None:  # noqa: F811
     env, commit = prepared(boss, world, state)
-    assert row(boss, env) == [{"name": NOT_KNOWN, "href": f"/commits/{commit.pk}"}]
+    assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
 
 
 def test_a_branch_whose_newest_commit_is_not_here(boss: Any, world: Any) -> None:  # noqa: F811
     env, commit = prepared(boss, world, "ready")
     commit.delete()
-    assert row(boss, env) == [{"name": NOT_KNOWN, "href": f"/repositories/{commit.repository_id}"}]
+    assert row(boss, env) == [{"name": NOT_READ, "href": f"/repositories/{commit.repository_id}"}]
 
 
 def test_no_branch_no_row_and_nobody_else_sees_it(boss: Any, world: Any) -> None:  # noqa: F811

@@ -106,3 +106,46 @@ def test_targets_of_links_are_kept_only_when_asked_and_only_to_a_limit() -> None
     git, files = links(2000)
     with pytest.raises(Refused):
         number._digests(git, "", files, targets=True)  # type: ignore[arg-type]
+
+
+def test_names_and_folders_that_are_not_ascii_come_back_as_they_are() -> None:
+    old: Any = ({"caf\u00e9/\U0001f600.py": "1"}, {})
+    new: Any = ({"caf\u00e9/\U0001f600.py": "2"}, {})
+
+    class Utf8(Commits):
+        def call(self, path: str, call_: Any, body: bytes) -> bytes:
+            files, _ = self.sides.pop(0)
+            rows = [[n.encode().decode("latin-1"), "file", f"{v:0>64}"] for n, v in files.items()]
+            return json.dumps({"files": rows, "submodules": [], "size": 1, "links": {}}).encode()
+
+    said = changes.compare(Utf8(old, new), call(["caf\u00e9"]))
+    assert said == {"changed": {"caf\u00e9": ["\U0001f600.py"]}}
+
+
+def test_long_names_with_an_unusual_character_take_less_than_100_mb() -> None:
+    """Near the limit of the lists of one commit, and no file of the two the same."""
+    sides = []
+    for side in ("a", "b"):
+        deep = "/".join(["\U0001f600" + "x" * 195] * 19)
+        rows = [
+            [f"m/{deep}/{side}{n}".encode().decode("latin-1"), "file", f"{side}{n:063}"]
+            for n in range(3900)
+        ]
+        said = {"files": rows, "submodules": [], "size": 1, "links": {}}
+        sides.append(json.dumps(said, ensure_ascii=False).encode())
+        del rows, said
+    assert number.LARGEST_LISTS * 0.4 < len(sides[0]) <= number.LARGEST_LISTS
+
+    class Both:
+        def call(self, path: str, call_: Any, body: bytes) -> bytes:
+            return sides.pop(0)
+
+    tracemalloc.start()
+    try:
+        assert len(changes.compare(Both(), call(["m"]))["changed"]["m"]) == 7800
+    except Refused as error:
+        assert error.reason == "contents"  # the changed names are over their limit
+    finally:
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+    assert peak < 100 * MB
