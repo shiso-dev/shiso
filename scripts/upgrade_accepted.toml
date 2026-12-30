@@ -87,3 +87,11 @@ reason = "accounts 0037 changed the displayed name of the model; Django never re
 [[accepted]]
 difference = '''+ permission accounts.rolecapability.view_rolecapability: Can view role capability'''
 reason = "accounts 0037 changed the displayed name of the model; Django never renames a permission that exists. SHISO gives roles, not these."
+
+[[accepted]]
+difference = '''accounts_rolecapability: rows added'''
+reason = "The default levels of the new permission Manage servers, one for each role (fleet/agents/data/accounts_rolecapability_data.xml)."
+
+[[accepted]]
+difference = '''modules_module.depends: values changed'''
+reason = "server_config now depends on mail: it writes to the chatter of an environment and a server."

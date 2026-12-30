@@ -334,7 +334,7 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
 def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
     """The count of others, which has no name in it, outlives the text."""
     answer = read_answer(output, LOOK_RESULTS)
-    others = None if answer is None else answer["others"]
+    others = None if answer is None or answer["result"] == "refused" else answer["others"]
     return {"result": "answered", **({} if others is None else {"others": others})}
 
 

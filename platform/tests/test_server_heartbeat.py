@@ -142,3 +142,9 @@ def test_a_number_that_is_none_is_not_shown(world: World, others: Any) -> None:
     operation = looked(world, {"result": "ready", "text": LINES, "others": others})
     assert read(operation, world.admin).json()["message"] == setup.UNSHOWN
     assert (operation.result or {})["output"] == {"result": "answered"}
+
+
+def test_a_refused_look_keeps_no_number(world: World) -> None:
+    """People of a project read what an operation keeps, and a refusal shows them nothing."""
+    operation = looked(world, {"result": "refused", "reason": "it runs as root", "others": 5})
+    assert "others" not in str(operation.result)
