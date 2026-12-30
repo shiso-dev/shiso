@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestWhatIsPastedIsPlainASCII(t *testing.T) {
 			t.Errorf("asked without it: %s", call)
 		}
 	}
-	for _, lines := range []string{"REVOKE é;", "REVOKE a;\nb", "x\u202ey"} {
+	for _, lines := range []string{"REVOKE é;", "REVOKE a;\tb", "-- x\nREVOKE é;", "x\u202ey"} {
 		if got := linesFor([]reached{{lines: lines}, {lines: "REVOKE b;"}}); got != "REVOKE b;" {
 			t.Errorf("%q", got)
 		}
@@ -207,5 +208,74 @@ func TestTheWarningForAnOpenPostgresAndTemplate1(t *testing.T) {
 	for _, name := range []string{"postgres", "template1"} {
 		w.about = map[string]string{"postgres": aboutEmpty, "template1": aboutEmpty, name: aboutOther}
 		w.refuses(name+" is not empty", "no database of an Odoo's", argsOf())
+	}
+}
+
+// Whoever pastes the whole printed block gets every command: what is no command is a comment, and each database is
+// connected to before its lines.
+func TestTheCommandsStandOnLinesOfTheirOwn(t *testing.T) {
+	line := regexp.MustCompile(`^    (-- .*|\\connect ([a-zA-Z0-9_.-]+|-reuse-previous=on "dbname='.*'")|(REVOKE|GRANT) .*;)$`)
+	w := newWorld(t)
+	w.doors(`["else",true,true],["postgres",true,true],["template1",true,true],["o'd \"b",true,true]`)
+	open := `{"create":true,"tables":2,"owner":"a b","lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`
+	// The fake world knows a database by its name as it stands in the question.
+	w.inside = map[string]string{"else": open, "postgres": open, "template1": open, `o\'d "b`: open}
+	w.about = map[string]string{"else": aboutOther, "postgres": aboutEmpty, "template1": aboutEmpty, `o\'d "b`: aboutOdoo}
+	refusal, _ := w.databases("no", "allow", "--environment", "41", "--unit", odoo)
+	w.about["else"] = aboutOdoo
+	for what, out := range map[string]string{"allow databases": refusal, "allow deploy": w.mustAllow(argsOf())} {
+		printed := 0
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasPrefix(l, "    ") {
+				printed++
+				if !line.MatchString(l) {
+					t.Errorf("%s: %q", what, l)
+				}
+			}
+		}
+		names := []string{"else", "postgres", "template1"}
+		if what == "allow databases" { // only what refuses is listed there
+			names = names[:1]
+		}
+		for _, name := range names {
+			if !strings.Contains(out, "    \\connect "+name+"\n    REVOKE CREATE ON SCHEMA public FROM PUBLIC;\n") {
+				t.Errorf("%s: %s\n%s", what, name, out)
+			}
+		}
+		odd := `    \connect -reuse-previous=on "dbname='o\'d ""b'"`
+		if what == "allow deploy" && !strings.Contains(out, odd+"\n    REVOKE ") {
+			t.Errorf("%s:\n%s", what, out)
+		}
+		if printed == 0 || !strings.Contains(out, `    -- number-`) {
+			t.Errorf("%s:\n%s", what, out)
+		}
+	}
+}
+
+// The groups of every service of this user count, not those of the Odoo alone.
+func TestAGroupThatAnotherServiceOfTheUserGives(t *testing.T) {
+	gid := strconv.Itoa(os.Getgid())
+	for _, args := range [][]string{argsOf(), argsOf("--also", "helper.service")} {
+		w := newWorld(t)
+		w.groups = map[string]string{gid: gid}
+		w.service("helper.service", "odoo", "/usr/bin/x")
+		w.units["helper.service"]["SupplementaryGroups"] = gid
+		w.write("/etc/systemd/system/other.service", "[Service]\n")
+		os.Chmod(w.s.at("/etc/systemd/system/other.service"), 0o664)
+		w.refuses("a group of another service", "other.service", args)
+	}
+}
+
+// The line that connects holds the name too: a name that is no single plain line gives no lines at all, whatever the
+// commands say.
+func TestANameThatIsNoLineGivesNoLines(t *testing.T) {
+	const name = "a\nb"
+	w := newWorld(t)
+	w.doors(`["a\nb",true,true]`)
+	w.inside = map[string]string{name: `{"create":true,"tables":0,"owner":"c","lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`}
+	w.about = map[string]string{name: aboutOdoo}
+	out := w.mustAllow(argsOf())
+	if strings.Contains(out, `\connect`) || !strings.Contains(out, "No lines are given for it") {
+		t.Errorf("%s", out)
 	}
 }

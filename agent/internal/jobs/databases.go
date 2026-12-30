@@ -170,7 +170,7 @@ func (e reach) print(out io.Writer, found []reached) {
 	for _, r := range found {
 		fmt.Fprintf(out, "  - %s\n", plain(r.text))
 		if lines := linesFor([]reached{r}); lines != "" {
-			fmt.Fprintf(out, "    %s\n", lines)
+			fmt.Fprintf(out, "    %s\n", strings.ReplaceAll(lines, "\n", "\n    "))
 		}
 	}
 	var names []string
