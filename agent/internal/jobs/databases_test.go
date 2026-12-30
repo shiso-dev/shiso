@@ -192,3 +192,17 @@ func TestNoExceptionForMoreThanCanBeNamed(t *testing.T) {
 		t.Errorf("%v\n%s", err, out)
 	}
 }
+
+// Test 41: the exception ends with the yes for the server.
+func TestAnExceptionEndsWithTheYesForTheServer(t *testing.T) {
+	w := newWorld(t)
+	accounting(w)
+	w.excuse()
+	var out bytes.Buffer
+	if err := w.s.removeServer(context.Background(), strings.NewReader("yes\n"), &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+	if _, err := os.Lstat(w.s.at(reachPath(41))); err == nil {
+		t.Error("the file stayed")
+	}
+}
