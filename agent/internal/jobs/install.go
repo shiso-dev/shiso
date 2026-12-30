@@ -428,7 +428,7 @@ func checkFolder(u backupUnit, uid, gid string) error {
 		return err
 	}
 	for _, other := range here.installed() {
-		if deploy := strings.HasPrefix(other.unit, "shiso-job-deploy-"); !deploy && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
+		if backup := strings.HasPrefix(other.unit, "shiso-job-backup-"); backup && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
 			return fmt.Errorf("--folder is used by %s", other.unit)
 		}
 	}

@@ -223,6 +223,22 @@ func TestBackupFolderBesideAChangedUnit(t *testing.T) {
 	}
 }
 
+// The setup job and a restore test name no folder either, and neither ever has one: they are in nobody's way.
+func TestBackupFolderBesideJobsWithoutAFolder(t *testing.T) {
+	was := here
+	defer func() { here = was }()
+	w := newWorld(t)
+	here = w.s
+	u := good()
+	u.Folder = "/var/backups/new"
+	for _, unit := range []string{setupName, "shiso-job-restoretest-acme"} {
+		w.write("/etc/systemd/system/"+unit+".service", "[Unit]\nDescription=SHISO\n")
+	}
+	if err := checkFolder(u, "1", "1"); err != nil {
+		t.Error(err)
+	}
+}
+
 // A group that is there already is taken only when this job's folder has it, or that of another job allowed here.
 func TestBackupGroupThatIsThereAlready(t *testing.T) {
 	was := here
