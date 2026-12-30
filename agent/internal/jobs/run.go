@@ -51,8 +51,7 @@ func texts(shared []reached) (all []string) {
 	return all
 }
 
-// pasteable is the rule for what somebody is told to paste: printable ASCII only. psql and a shell read bytes as their
-// own settings say, and a screen shows other letters as it likes.
+// pasteable is the rule for what somebody is told to paste: printable ASCII only.
 func pasteable(line string) bool {
 	return !strings.ContainsFunc(line, func(r rune) bool { return r < ' ' || r > '~' })
 }

@@ -246,7 +246,7 @@ func (s server) allowServer(ctx context.Context, args []string, in io.Reader, ou
 		return err
 	}
 	now.print(out, old, s.address())
-	// A setup holds the lock while it runs, and an agent that was taken over could start one look after another.
+	// A setup holds the lock while it runs.
 	s.beforeLock = func() { s.systemctl(ctx, "stop", "--", setupName+".service") }
 	lock, err := s.agreed(before, in, out)
 	if err != nil {

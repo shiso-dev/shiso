@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// What somebody is told to paste holds printable ASCII only, and a name in it cannot end its quotes.
+// What somebody is told to paste holds printable ASCII only, and a name in it is spelled in plain letters.
 func TestWhatIsPastedIsPlainASCII(t *testing.T) {
 	w := newWorld(t)
 	w.doors(`["else",true,true]`)
@@ -69,7 +69,7 @@ func TestASocketThatCannotBeFound(t *testing.T) {
 	}
 	w.write("/proc/net/unix", all)
 	out := w.mustAllow(argsOf())
-	if strings.Count(out, "cannot be found here") != 1 || !strings.Contains(out, "port 5900, 5901") || strings.Contains(out, "5949") || strings.Contains(out, "/run/gone") {
+	if strings.Count(out, "cannot be found here") != 1 || !strings.Contains(out, "port 5900, 5901") || !strings.Contains(out, "5909 and others whose") || strings.Contains(out, "5949") || strings.Contains(out, "/run/gone") {
 		t.Errorf("%s", out)
 	}
 	w.refuses("without a person", "cannot be found here", staging())
@@ -112,14 +112,14 @@ func TestAllowServerEndsTheSetupThatRuns(t *testing.T) {
 	}
 }
 
-// PostgreSQL's peer takes the first name of a number, so the name of the unit has to be that one.
+// The name of an Odoo's user and its number belong together.
 func TestTwoNamesWithOneNumber(t *testing.T) {
 	w := newWorld(t)
 	w.users["alias"] = "4041 alias"
 	w.refuses("shares its number", "alias", argsOf())
 }
 
-// A link to a release that no deploy of this agent made would put its packages into Odoo.
+// A link to a release has to be of a deploy that this agent made.
 func TestAReleaseThatNoDeployOfOursMade(t *testing.T) {
 	w := newWorld(t)
 	w.write("/opt/shiso/envs/41/releases/old/x", "")
@@ -132,6 +132,9 @@ func TestAReleaseThatNoDeployOfOursMade(t *testing.T) {
 }
 
 func TestNoFolderAboveThoseOfSHISO(t *testing.T) {
+	if checkBackups("/") == nil {
+		t.Error("/ as the folder of all backups")
+	}
 	for _, at := range []string{"/var", "/var/lib", "/etc", "/usr/local", "/run"} {
 		if outsideOurs("--backup-folder", at) == nil {
 			t.Errorf("%s as the folder of all backups", at)

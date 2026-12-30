@@ -228,7 +228,7 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 # Is anything here that an administrator allowed on this server, as set_aside takes it away?
 allowed_before() {
-    for path in "$CONF_DIR/server.json" "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" /etc/systemd/system/shiso-job-*.service; do
+    for path in "$CONF_DIR/server.json" "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" "$SETUP_DIR/last.txt" /etc/systemd/system/shiso-job-*.service; do
         if [ -e "$path" ]; then return 0; fi
     done
     return 1

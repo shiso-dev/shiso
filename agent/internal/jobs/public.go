@@ -60,8 +60,7 @@ FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datname IN ('postgres', 
 // ask puts a question to one database, as the user the server runs as, who may do everything. So it runs nothing that
 // somebody made there: names are looked for in pg_catalog only, whatever the database is set to. psql would take a
 // database's name for an address if it looks like one, so it gets the name in quotes. The question changes nothing, and
-// the server ends it by itself when psql is gone. The answer comes as UTF-8, whatever the database is set to: in another
-// encoding a letter of a name could read as a quote or a backslash.
+// the server ends it by itself when psql is gone. The answer comes as UTF-8, whatever the database is set to.
 func (s server) ask(ctx context.Context, owner int, set odooSettings, database, question string, answer any) error {
 	place := "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
 	text, err := s.run(ctx, owner, "psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-p", strconv.Itoa(set.Port), "-d", place, "-c", question)
@@ -77,7 +76,7 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 
 // calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
 // Odoo's could be a line to paste: then it is a number there, and the name stands among the lines for the server, spelled
-// so that nothing in it can end its quotes.
+// in plain letters.
 func calledLike(name string) (shown, line string) {
 	if (database.MatchString(name) || account.MatchString(name)) && !strings.Contains(name, "..") {
 		return strconv.Quote(name), ""
@@ -87,7 +86,7 @@ func calledLike(name string) (shown, line string) {
 	return shown, fmt.Sprintf("%s is called \"%s\". ", shown, spelled(name))
 }
 
-// spelled writes every letter that SQL or a shell could read as more than a letter as its number.
+// spelled writes a name with letters that mean only themselves to SQL and a shell, and each other one as its number.
 func spelled(name string) string {
 	var b strings.Builder
 	for _, r := range name {
@@ -155,7 +154,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			text += fmt.Sprintf(" Once it is closed, only its owner %s and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", owner)
 		}
 		way := reached{what: what, text: text, lines: line}
-		if !pasteable(may.Lines) { // read as other letters, a line could do something else
+		if !pasteable(may.Lines) {
 			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown or pasted safely: its administrator takes the rights of PUBLIC away by hand."
 		} else {
 			way.lines += "Its administrator closes it with these lines, connected to this database: " + may.Lines

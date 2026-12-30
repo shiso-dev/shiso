@@ -397,8 +397,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	return w, err
 }
 
-// noForeignRelease: a link "current" without a deploy of this agent's is that of an earlier SHISO, and the drop-in
-// would put its packages into Odoo at the next restart.
+// noForeignRelease: a link "current" has to be of a deploy that this agent made, not of an earlier SHISO.
 func (s server) noForeignRelease(l List) error {
 	link := l.folder() + "/current"
 	if _, err := os.Lstat(s.at(link)); errors.Is(err, os.ErrNotExist) {

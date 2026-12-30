@@ -202,8 +202,7 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 }
 
 // stillListening says of the sockets that were not found those that are listed all the same: a PostgreSQL in a
-// container on this network has its file in the container. Any user can make any number of these, so they are one
-// finding, and it refuses nothing.
+// container on this network has its file in the container. They are one finding, and it refuses nothing.
 func (s server) stillListening(gone []odooSettings) []reached {
 	if len(gone) == 0 {
 		return nil
@@ -221,8 +220,11 @@ func (s server) stillListening(gone []odooSettings) []reached {
 	if len(ports) == 0 {
 		return nil
 	}
-	ports = ports[:min(len(ports), openMax)]
-	return []reached{{what: "unknown", text: fmt.Sprintf("a PostgreSQL listens at port %s whose socket cannot be found here, for example one in a container: nobody can say who may log in there", strings.Join(ports, ", "))}}
+	more := ""
+	if len(ports) > openMax {
+		ports, more = ports[:openMax], " and others"
+	}
+	return []reached{{what: "unknown", text: fmt.Sprintf("a PostgreSQL listens at port %s%s whose socket cannot be found here, for example one in a container: nobody can say who may log in there", strings.Join(ports, ", "), more)}}
 }
 
 // socketFolder: only PostgreSQL's user or root can put another socket in the place of this one. It also gives whose
