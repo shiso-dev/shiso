@@ -12,6 +12,17 @@
     </field>
   </record>
 
+  <record id="tenancy_project_view_list_inherit_monitoring" model="ir.ui.view">
+    <field name="name">projects.list.monitoring</field>
+    <field name="model">tenancy.Project</field>
+    <field name="inherit_id" ref="base.tenancy_project_view_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='client_name']" position="after">
+        <field name="environment_health" string="Status" widget="status"/>
+      </xpath>
+    </field>
+  </record>
+
   <record id="tenancy_project_view_search_inherit_monitoring" model="ir.ui.view">
     <field name="name">projects.filters.monitoring</field>
     <field name="model">tenancy.Project</field>
