@@ -2,7 +2,6 @@ package recipes
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,25 +14,6 @@ const aBackup = "20260101T000000Z-abcdefgh"
 func marked(folder string) bool {
 	_, err := os.Lstat(filepath.Join(folder, backup.SendingMark+aBackup))
 	return err == nil
-}
-
-func TestAMarkStandsAroundATransfer(t *testing.T) {
-	folder := t.TempDir()
-	failed := errors.New("cut off")
-	err := WhileSending(folder, aBackup, func() error {
-		if !marked(folder) {
-			t.Error("no mark while it is sent")
-		}
-		return failed
-	})
-	if !errors.Is(err, failed) || marked(folder) {
-		t.Error(err, marked(folder))
-	}
-	for _, name := range []string{"", "../x", ".partial-abc"} {
-		if err := WhileSending(folder, name, func() error { t.Error("sent", name); return nil }); err == nil {
-			t.Error("taken for a backup:", name)
-		}
-	}
 }
 
 // A run that was cut off leaves its mark, which would keep the backup for ever.

@@ -50,6 +50,18 @@ type Request struct {
 	Send        *Send  `json:"send,omitempty"`   // nil: a test of the destination
 }
 
+// SecretNames are the values the job of this request takes, sorted: the storage's login and place when it is S3, and
+// the store's password when something is sent.
+func (r Request) SecretNames() (names []string) {
+	if r.Kind == s3Kind {
+		names = []string{keyIDName, placeName, secretName}
+	}
+	if r.Send != nil {
+		names = append([]string{passwordName}, names...)
+	}
+	return names
+}
+
 // Text is the one way to write a request.
 func (r Request) Text() string {
 	b, _ := json.Marshal(r) // strings and numbers always marshal

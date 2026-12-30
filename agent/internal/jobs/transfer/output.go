@@ -36,11 +36,12 @@ const (
 	storeLockedWord = "store_locked"
 	uploadFailed    = "upload_failed"
 	readBackFailed  = "read_back" // what the store gives back is not what was sent
+	cancelled       = "cancelled" // somebody asked for it
 )
 
 var words = []string{badRequest, otherEnvironment, noSecrets, notFound, addressRefused, privateAddress, unreachable, redirect, answerTooLong,
 	storageSaid, otherContent, notRemoved, resticMissing, resticFailed, notAllowed, folderUnsafe, cannotWrite, stopped, failed,
-	changed, storeGone, wrongKeyWord, storeLockedWord, uploadFailed, readBackFailed}
+	changed, storeGone, wrongKeyWord, storeLockedWord, uploadFailed, readBackFailed, cancelled}
 
 // codes are what the storage's own word for an error becomes. Another one is said as the status of its answer.
 var codes = map[string]string{

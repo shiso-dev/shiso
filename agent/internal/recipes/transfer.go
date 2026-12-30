@@ -19,18 +19,49 @@ import (
 // transferUser is the user of an environment's transfer job; the tests have no such user.
 var transferUser = transfer.User
 
-var transferSecrets = []string{"STORAGE_KEY_ID", "STORAGE_PLACE", "STORAGE_SECRET"} // sorted
+// SendBackup starts a transfer that sends a finished backup. The backup is marked in marks, the request folder of its
+// backup job, so that no backup run removes it meanwhile. The mark goes only when the start certainly failed; the
+// next backup clears it once the transfer job is at rest (ClearSendingMarks).
+func SendBackup(ctx context.Context, h JobHost, unit, folder, marks string, r transfer.Request, values func(context.Context) (map[string]string, error), wait, poll time.Duration) (map[string]any, error) {
+	unmark, err := markSending(marks, r.Send.Backup)
+	if err != nil {
+		return nil, err
+	}
+	out, err := StartTransfer(ctx, h, unit, folder, r, values, wait, poll)
+	if err != nil && out["may_run"] != true {
+		err = errors.Join(err, unmark())
+	}
+	return out, err
+}
+
+// CancelTransfer asks one run to stop: an empty file in its request folder, as CancelBackup leaves one.
+func CancelTransfer(ctx context.Context, h JobHost, unit, run, folder string) (map[string]any, error) {
+	environment, _ := transfer.EnvironmentOf(unit)
+	if err := isTransferJob(ctx, h, unit, environment); err != nil {
+		return nil, err
+	}
+	if err := request(folder, "cancel-", run); err != nil {
+		return nil, err
+	}
+	return map[string]any{"result": "asked"}, nil
+}
+
+// isTransferJob: only the job that was made for this environment is asked anything.
+func isTransferJob(ctx context.Context, h JobHost, unit string, environment int64) error {
+	text, err := h.SystemdShow(ctx, unit, "User")
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(strings.Split(text, "\n"), "User="+transferUser(environment)) {
+		return &refusal{notAllowed, errors.New("the job is not allowed on this server")}
+	}
+	return nil
+}
 
 // StartTransfer leaves the request for the transfer job, starts it, hands it the storage's login when it is S3, and
 // answers which run it is and where in the journal its output begins. values asks SHISO for them.
 func StartTransfer(ctx context.Context, h JobHost, unit, folder string, r transfer.Request, values func(context.Context) (map[string]string, error), wait, poll time.Duration) (map[string]any, error) {
-	text, err := h.SystemdShow(ctx, unit, "User")
-	if err != nil {
-		return refused(err), err
-	}
-	// Only the job that was made for this environment gets its storage's login.
-	if !slices.Contains(strings.Split(text, "\n"), "User="+transferUser(r.Environment)) {
-		err := &refusal{notAllowed, errors.New("the job is not allowed on this server")}
+	if err := isTransferJob(ctx, h, unit, r.Environment); err != nil {
 		return refused(err), err
 	}
 	p, err := properties(ctx, h, unit)
@@ -46,11 +77,11 @@ func StartTransfer(ctx context.Context, h JobHost, unit, folder string, r transf
 		return nil, err
 	}
 	var login map[string]string
-	if r.Kind == "s3" {
+	if names := r.SecretNames(); names != nil {
 		if login, err = values(ctx); err != nil {
 			return nil, err
 		}
-		if !slices.Equal(slices.Sorted(maps.Keys(login)), transferSecrets) {
+		if !slices.Equal(slices.Sorted(maps.Keys(login)), names) {
 			return nil, errors.New("SHISO gave other values than the job takes")
 		}
 	}

@@ -3,6 +3,7 @@ package recipes
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,17 +16,20 @@ import (
 
 var environmentOfBackup = regexp.MustCompile(`^shiso-job-backup-e([1-9][0-9]{0,17})-d[1-9][0-9]*\.service$`)
 
-// WhileSending marks the finished backup of that name for as long as send runs.
-func WhileSending(folder, name string, send func() error) (err error) {
+// markSending marks the finished backup of that name; unmark takes away only the mark that this call made.
+func markSending(folder, name string) (unmark func() error, err error) {
 	if !backup.IsFinished(name) {
-		return errors.New("this is not the name of a backup")
+		return nil, errors.New("this is not the name of a backup")
 	}
 	mark := filepath.Join(folder, backup.SendingMark+name)
-	if err := os.WriteFile(mark, nil, 0o640); err != nil {
-		return err
+	f, err := os.OpenFile(mark, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	if errors.Is(err, fs.ErrExist) {
+		return func() error { return nil }, nil
 	}
-	defer func() { err = errors.Join(err, os.Remove(mark)) }()
-	return send()
+	if err != nil {
+		return nil, err
+	}
+	return func() error { return os.Remove(mark) }, f.Close()
 }
 
 // ClearSendingMarks removes the marks in folder when the transfer job is at rest: then no run sends anything, and a

@@ -102,7 +102,7 @@ func (j Job) send(ctx context.Context, q Request) (string, error) {
 	if err != nil {
 		return "", &failure{word: changed}
 	}
-	files, size, m, err := capture(folder, q.Send.Manifest)
+	files, size, m, err := capture(ctx, folder, q.Send.Manifest)
 	if err != nil {
 		return "", &failure{word: changed}
 	}
@@ -122,7 +122,7 @@ func (j Job) send(ctx context.Context, q Request) (string, error) {
 
 // capture compares the manifest with SHISO's number and the dump with the manifest, and counts what restic has to
 // take. Nothing is written and no link is followed.
-func capture(folder, manifest string) (files, size int64, m copydb.Manifest, err error) {
+func capture(ctx context.Context, folder, manifest string) (files, size int64, m copydb.Manifest, err error) {
 	seen, err := os.Lstat(folder)
 	if err != nil || !seen.IsDir() {
 		return 0, 0, m, errors.Join(errNotAsCaptured, err)
@@ -136,11 +136,11 @@ func capture(folder, manifest string) (files, size int64, m copydb.Manifest, err
 		return 0, 0, m, errNotAsCaptured
 	}
 	var raw strings.Builder
-	manifestSize, sum, err := hashed(root, copydb.ManifestFile, &raw)
+	manifestSize, sum, err := hashed(ctx, root, copydb.ManifestFile, &raw)
 	if err != nil || sum != manifest || json.Unmarshal([]byte(raw.String()), &m) != nil {
 		return 0, 0, m, errNotAsCaptured
 	}
-	dumpSize, sum, err := hashed(root, copydb.DumpFile, io.Discard)
+	dumpSize, sum, err := hashed(ctx, root, copydb.DumpFile, io.Discard)
 	if err != nil || sum != m.Dump.SHA256 || dumpSize != m.Dump.Size {
 		return 0, 0, m, errNotAsCaptured
 	}
@@ -166,7 +166,7 @@ func exists(path string) bool { _, err := os.Lstat(path); return err == nil }
 var errNotAsCaptured = errors.New("the backup is not as it was captured")
 
 // hashed reads a plain file of the capture into to.
-func hashed(root *os.Root, name string, to io.Writer) (int64, string, error) {
+func hashed(ctx context.Context, root *os.Root, name string, to io.Writer) (int64, string, error) {
 	seen, err := root.Lstat(name)
 	if err != nil || !seen.Mode().IsRegular() || name == copydb.ManifestFile && seen.Size() > largestManifest {
 		return 0, "", errors.Join(fs.ErrInvalid, err)
@@ -177,18 +177,23 @@ func hashed(root *os.Root, name string, to io.Writer) (int64, string, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(h, to), f)
+	n, err := io.Copy(io.MultiWriter(h, to), readerFunc(func(p []byte) (int, error) {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		return f.Read(p)
+	}))
 	return n, hex.EncodeToString(h.Sum(nil)), err
 }
+
+type readerFunc func([]byte) (int, error)
+
+func (r readerFunc) Read(p []byte) (int, error) { return r(p) }
 
 // repository says where the store of a send is. For S3 it opens the forwarder, which stop closes.
 func (j Job) repository(ctx context.Context, q Request) (repository, func(), error) {
 	r := repository{restic: j.Restic}
-	names := []string{passwordName}
-	if q.Kind == s3Kind {
-		names = append(names, keyIDName, secretName, placeName)
-	}
-	values, err := j.Secrets(names...)
+	values, err := j.Secrets(q.SecretNames()...)
 	if err != nil || values[passwordName] == "" {
 		return r, nil, &failure{word: noSecrets}
 	}

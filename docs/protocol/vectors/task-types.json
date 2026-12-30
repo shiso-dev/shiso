@@ -60,6 +60,14 @@
     {
       "name": "core.transfer.test",
       "mutation": true
+    },
+    {
+      "name": "core.transfer.send",
+      "mutation": true
+    },
+    {
+      "name": "core.transfer.cancel",
+      "mutation": true
     }
   ],
   "limits": {

@@ -46,6 +46,7 @@ func RunTransfer(ctx context.Context, args []string, out io.Writer) int {
 	}
 	job := transfer.New(*environment, transferRequests, here, take, out)
 	job.Backups = filepath.SplitList(os.Getenv(backupFolders))
+	job.Invocation = os.Getenv("INVOCATION_ID")
 	job.Run(ctx)
 	return 0
 }

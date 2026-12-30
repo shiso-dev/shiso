@@ -337,3 +337,11 @@ func TestTheForwarderDoesNotCutADownload(t *testing.T) {
 		t.Fatalf("cut after %d of %d", n, len(big))
 	}
 }
+
+func TestASendThatIsCancelledSaysSoAndSendsNothing(t *testing.T) {
+	r := newSendRig(t)
+	r.job.Invocation = strings.Repeat("d", 32)
+	put(t, filepath.Join(r.job.Requests, "cancel-"+r.job.Invocation), "")
+	put(t, r.job.Restic, "#!/bin/sh\nsleep 30 & wait\n")
+	r.fails(cancelled)
+}

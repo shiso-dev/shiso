@@ -17,6 +17,8 @@ import (
 	"net"
 	"net/netip"
 	"time"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
 )
 
 const (
@@ -38,6 +40,7 @@ type Job struct {
 	Backups     []string // the folders of this environment's backups, from the same side
 	Requests    string   // the request folder, which only the agent writes to
 	Restic      string
+	Invocation  string // the run's, from systemd: a request to cancel names it
 	Base        string // what a folder of the list is walked from: "/"
 	Owner       uint32 // who alone may write the parents of such a folder: root
 	List        List
@@ -77,6 +80,11 @@ func (j Job) Run(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	if q.Send != nil {
+		var stop func()
+		ctx, stop = backup.WatchCancel(ctx, j.Requests, j.Invocation, time.Second)
+		defer stop()
+	}
 	var until, snapshot string
 	if q.Environment != j.Environment {
 		err = &failure{word: otherEnvironment}
@@ -95,6 +103,8 @@ func (j Job) Run(ctx context.Context) {
 	case err == nil:
 		j.say(Line{Event: "tested", Until: until})
 		return
+	case backup.Cancelled(ctx):
+		f = &failure{word: cancelled}
 	case ctx.Err() != nil:
 		f = &failure{word: stopped}
 	case !errors.As(err, &f):
