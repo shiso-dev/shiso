@@ -260,8 +260,10 @@ def test_a_button_in_the_search_field_has_room_round_its_tint(page, live_server,
     words = page.locator("[class*=searchBox] input")
     expect(page.locator("[class*=searchBox] [class*=filterChip] button")).to_have_count(1)
     arrow = page.get_by_role("button", name="Search options")
-    for width in (1280, 375):
+    for width, path in ((1280, None), (375, "/environments?view=list")):
         page.set_viewport_size({"width": width, "height": 900})
+        if path:  # a chip would take the arrow to a second line
+            go(page, live_server, path)
         arrow.hover()
         tile: dict[str, float] = arrow.evaluate("""e => {
           const field = e.closest('[class*=searchBox]').getBoundingClientRect();
@@ -274,6 +276,7 @@ def test_a_button_in_the_search_field_has_room_round_its_tint(page, live_server,
         assert tile["top"] >= 3, tile
         assert abs(tile["top"] - tile["bottom"]) <= 1 and abs(tile["top"] - tile["end"]) <= 1, tile
     page.set_viewport_size({"width": 1280, "height": 900})
+    go(page, live_server, "/environments?view=list&filter=not_checked")
     cross = page.locator("[class*=searchBox] [class*=filterChip] button").first
     page.mouse.move(640, 700)
     rest = style(cross, "backgroundColor")
@@ -323,7 +326,7 @@ def test_pressed_looks_pressed(page, live_server, ui_world):
     go(page, live_server, f"/projects/{ui_world['prod'].project_id}?view=form")
     pressed(page, page.get_by_role("button", name="Record actions"))
     pressed(page, page.get_by_role("button", name="Edit", exact=True))
-    pressed(page, page.locator("header").get_by_role("button", name="Account menu"))
+    pressed(page, page.locator("header").get_by_role("button", name="Search", exact=True))
     page.context.clear_cookies()
     page.goto(live_server.url + "/accounts/login/")
     pressed(page, page.get_by_role("button", name="Sign in"))
