@@ -107,7 +107,7 @@ func connectTo(set odooSettings, database string) string {
 // another block counts, and the question names what it uses, whatever the database's search_path is. At the end psql is
 // in postgres.
 func pasteBlock(set odooSettings, database, commands string) string {
-	return fmt.Sprintf(`-- In psql, as the user postgres. Its administrator closes it with these lines:
+	return fmt.Sprintf(`-- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
 %s
 \set here false
 SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) '%s' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '%d' AS here \gset

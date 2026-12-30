@@ -42,7 +42,7 @@ func TestABlockOfLines(t *testing.T) {
 	w := newWorld(t)
 	w.doors(`["else",true,true]`)
 	w.inside = map[string]string{"else": openWith("public")}
-	const want = `    -- In psql, as the user postgres. Its administrator closes it with these lines:
+	const want = `    -- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
     \connect "dbname='else' host='/run/postgresql' port='5432'"
     \set here false
     SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'else' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset
