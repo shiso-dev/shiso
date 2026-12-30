@@ -17,15 +17,24 @@ from temporalio.exceptions import ApplicationError
 from temporalio.worker import Worker
 
 from base.audit.models import AuditEvent
+from base.backup_storage import services as backup_services
+from base.backup_storage.connection import StorageError
 from base.runner import prune_activities, prune_worker, roles
 from base.runner import worker as main_worker
 from base.runner.errors import _db, _non_retryable
 from base.runner.names import NON_RETRYABLE
 from base.runner.prune import PruneWorkflow
+from base.tests.backup_storage_helpers import names, storage  # noqa: F401
 from base.tests.outbox_helpers import committed
-from discovery import scans
+from base.tests.test_backup_storage_protection import main  # noqa: F401
+from base.tests.test_backup_storage_unseen import proven
+from discovery import rescan, scans
 from discovery.models import Scan
+from discovery.tests.test_system_actor_rescan import due_now, live_adopted_host
+from fleet.agents import job_watch, steps
 from fleet.agents.models import AgentTask
+from fleet.agents.steps import Verdict
+from fleet.operations import services
 from fleet.operations.models import Operation
 from fleet.operations.read_api import OperationDetailSerializer
 from fleet.tests.agents_helpers import make_agent, make_host, make_operation, make_task
@@ -229,3 +238,70 @@ def test_the_prune_worker_masks_too(monkeypatch):
         OperationalError(LEAKY), converter.payload_converter, failure
     )
     clean(str(failure))
+
+
+def _settled_step(monkeypatch: Any, reason: str) -> str:
+    """What `run_agent_task` hands to the workflow for a step that ends with `reason`."""
+    task = SimpleNamespace(type="host.facts")
+    monkeypatch.setattr(activities, "_is_called_off", lambda *args: False)
+    monkeypatch.setattr(steps, "ensure_task", lambda *args, **kwargs: task)
+    monkeypatch.setattr(activities, "_settled", lambda task: Verdict("failed", reason))
+    monkeypatch.setattr(steps, "watch_of", lambda *args: None)
+    monkeypatch.setattr(steps, "has_jobs", lambda operation: True)
+    pk = str(running().pk)
+    return activities.run_agent_task(pk, "step-1", "host.facts", {}, "host:1", 1)["reason"]
+
+
+def _heard_end(monkeypatch: Any, reason: str) -> str:
+    """What `watch_job` hands to the workflow for a job that ended with `reason`."""
+    end = SimpleNamespace(task=None, verdict=Verdict("failed", reason))
+    monkeypatch.setattr(job_watch, "ask", lambda *args: None)
+    monkeypatch.setattr(job_watch, "end_of", lambda *args: end)
+    monkeypatch.setattr(activities, "_record_result", lambda *args: "")
+    return activities.watch_job(str(running().pk), "step-1", False)["reason"]
+
+
+@committed
+@pytest.mark.parametrize("returned", [_settled_step, _heard_end])
+def test_a_returned_reason_is_masked_before_the_workflow_cuts_it(monkeypatch, returned):
+    clean(returned(monkeypatch, LEAKY))
+    across = returned(monkeypatch, "a" * (MAX_REASON - 25) + " " + DSN)
+    assert "fakepw" not in across[:MAX_REASON]
+
+
+@committed
+@pytest.mark.parametrize("returned", [_settled_step, _heard_end])
+@pytest.mark.parametrize(
+    "words", ["stale_fence", "expired: the agent never asked for the task", HARMLESS]
+)
+def test_a_returned_code_or_sentence_stays_word_for_word(monkeypatch, returned, words):
+    assert returned(monkeypatch, words) == words
+
+
+@pytest.mark.django_db
+def test_a_scan_that_cannot_be_started_in_the_audit_log(monkeypatch):
+    live_adopted_host()
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise ValidationError(LEAKY)
+
+    monkeypatch.setattr(services, "create_operation", refuse)
+    rescan.start_rescans(at=due_now())
+    clean(detail_of("rescan.host_failed"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("why", [LEAKY, "a" * (300 - 65) + " " + DSN], ids=["whole", "cut"])
+def test_the_reason_a_protection_ended(main, storage, monkeypatch, why):  # noqa: F811
+    proven(main, storage, 8)
+
+    def refuse(destination: Any) -> str:
+        raise StorageError(why)
+
+    monkeypatch.setattr(backup_services, "_look", refuse)
+    backup_services.look_again()
+    main.refresh_from_db()
+    assert main.protection == "changeable" and len(main.protection_reason) <= 300
+    assert "fakepw" not in main.protection_reason
+    if why == LEAKY:
+        clean(main.protection_reason)

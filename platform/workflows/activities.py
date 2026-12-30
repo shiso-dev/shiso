@@ -434,7 +434,7 @@ def run_agent_task(
             record_service_state(task.agent.host_id, task.args, verdict.output or {})
     if not watched and not steps.has_jobs(operation):  # with one, `finish` gives all back together
         steps.release_if_clean(task, verdict)
-    return {"outcome": verdict.outcome, "reason": verdict.reason}
+    return {"outcome": verdict.outcome, "reason": scrub_error_text(verdict.reason)}
 
 
 @activity.defn(name="watch_job")
@@ -457,7 +457,7 @@ def watch_job(operation_id: str, step_id: str, last: bool) -> dict[str, str]:
         end = job_watch.end_of(operation, step_id)
         if end is not None:
             _record_result(operation, step_id, end.task, end.verdict.output)
-            return {"outcome": end.verdict.outcome, "reason": end.verdict.reason}
+            return {"outcome": end.verdict.outcome, "reason": scrub_error_text(end.verdict.reason)}
         if last:
             _needs_attention(operation, "the end of the job was not heard in its longest time")
             return {"outcome": "needs_attention", "reason": "no_end"}
