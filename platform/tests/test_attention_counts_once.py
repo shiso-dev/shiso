@@ -127,6 +127,7 @@ def every_kind(world, people, monkeypatch) -> Any:  # noqa: F811
     Resource.objects.filter(pk=loose.pk).update(kind="database")
     shared("both-clients", "needs_separation", envs["A1-stg"], envs["B1-stg"])
     shared("one-project", "same_project_not_approved", envs["A1-stg"], envs["A1-prod"])
+    make_host(enrolled=True)  # not heard from: offline; the others still wait to enrol
     make_incident(environment=envs["A2-stg"])
     make_incident(host=make_host(), event_type="agent_offline")
     foreign_backup(envs["A1-prod"])
@@ -146,7 +147,10 @@ def numbers(user: User) -> dict[int, int]:
 def page(user: User, **query: Any) -> dict[str, Any]:
     response = api_as(user).get("/api/v1/attention", {"page_size": 100, **query})
     assert response.status_code == 200, response.content
-    return response.json()  # type: ignore[no-any-return]
+    found: dict[str, Any] = response.json()
+    # a number on a client counts what is behind a line, not the lines
+    found["count"] = sum(row["count"] for row in found["results"])
+    return found
 
 
 # --- one number ----------------------------------------------------------------------------------

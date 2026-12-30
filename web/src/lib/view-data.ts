@@ -206,7 +206,9 @@ export async function loadViews(
 }
 export function pageAddress(link: string, route: string, start: number) {
   const params = new URL(link, window.location.origin).searchParams;
-  params.set("start", String(Math.max(0, start)));
+  // page one is the address without a page, so what is new at the top shows there
+  if (start > 0) params.set("start", String(start));
+  else ["cursor", "start"].forEach((key) => params.delete(key));
   return { route, search: Object.fromEntries(params) };
 }
 

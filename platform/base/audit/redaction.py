@@ -64,23 +64,68 @@ def scrub_document(value: Any) -> Any:
 _API_TOKEN = re.compile(r"shiso_[0-9a-f]{8}_[A-Za-z0-9_-]{20,}")
 _BEARER = re.compile(r"(?i)\b(bearer\s+)[^\s'\",;]+")
 _AUTHORIZATION = re.compile(r"(?i)(authorization['\"]?\s*[:=]\s*)(?:'[^']*'|\"[^\"]*\"|[^\r\n]*)")
-_DSN_PASSWORD = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s:/@]*):[^\s@]*@")
+
+
+# Every pattern here takes linear time: a match can begin in one place only (the start of a word or
+# of a run without spaces), and no search reads on past the next such place (test_scrub_speed).
+# A password in an address: up to the "@", for the first "scheme://user:" of a run without spaces.
+_DSN_PASSWORD = re.compile(
+    r"(?<![^\s@])(?=[^\s@]*+@)"
+    r"([^\s@]*?(?<![a-z0-9+.-])(?=[a-z0-9+.-]*?\b[a-z])[a-z0-9+.-]*+://[^\s:/@]*+)"
+    r":[^\s@]*+@"
+)
 _PASSWORD_PAIR = re.compile(
-    r"(?i)\b([\w-]*(?:password|passwd|pwd|secret|token|api[_-]?key)[\w-]*['\"]?\s*[:=]\s*)"
+    r"(?i)(?<![\w-])(?=[\w-]*?(?:password|passwd|pwd|secret|token|api[_-]?key))"
+    r"([\w-]++['\"]?\s*+[:=]\s*+)"
     r"('[^']*'|\"[^\"]*\"|[^\s&,;'\")]+)"
 )
 
 
-def scrub_error_text(text: str) -> str:
-    """Remove secrets from an exception message, traceback or URL before it is stored or shown
-    (decision 0132): configured secrets, API tokens, Authorization/Bearer values, DSN passwords
-    and password-like key=value pairs. PostgreSQL stores no NUL, so one is replaced."""
+# Where PostgreSQL's DETAIL line ends: the end of the text (also inside a repr), the next field or
+# the next exception of a traceback. A value may hold anything else, so a detail with none of these
+# after it is cut to the end of the text.
+_END = (
+    r"(?=\n?\Z|(?:\\n)?['\"]\)+\Z|(?:\n|\\n)(?:DETAIL|HINT|CONTEXT):"
+    r"|\n\n(?:The above exception|During handling))"
+)
+_VALUES = rf"(?:.*?(?=\)\.{_END})|.*)"  # up to the bracket that closes them, else everything
+_TAKEN = (
+    r"(?:already exists|is duplicated|is not present in table \"[^\"\n]*\""
+    r"|is (?:still )?referenced from table \"[^\"\n]*\")"
+)
+_KEY = r"\bKey \((?:(?!\)=\(|Key \()[^\n])*\)=\("  # never on into a second key
+_ROW = (
+    r"(?:Failing row contains "
+    r"|key of the failing row contains \((?:(?!\) = \(|key of the failing)[^\n])*\) = )\("
+)
+_SECOND_KEY = r"\) conflicts with (?:existing )?key \((?:(?!\)=\(|\) conflicts)[^\n])*\)=\("
+_ROW_VALUES = (
+    (re.compile(rf"(?s)({_ROW}){_VALUES}"), r"\1***"),
+    (  # a taken key, or the two keys of an exclusion constraint
+        re.compile(rf"(?s)({_KEY}).*?(?:({_SECOND_KEY}){_VALUES}|(?=\) {_TAKEN}\.{_END})|\Z)"),
+        lambda m: f"{m[1]}***" + (f"{m[2]}***" if m[2] else ""),
+    ),
+)
+
+
+def scrub_text(text: str) -> str:
+    """Remove secrets from a text before it is stored or shown (decision 0132): configured
+    secrets, API tokens, Authorization/Bearer values, DSN passwords and password-like key=value
+    pairs. PostgreSQL stores no NUL, so one is replaced."""
     text = scrub_secrets(text.replace("\0", "\N{REPLACEMENT CHARACTER}"))
     text = _API_TOKEN.sub("shiso_***", text)
     text = _AUTHORIZATION.sub(r"\1***", text)
     text = _BEARER.sub(r"\1***", text)
     text = _DSN_PASSWORD.sub(r"\1:***@", text)
     return _PASSWORD_PAIR.sub(r"\1***", text)
+
+
+def scrub_error_text(text: str) -> str:
+    """`scrub_text` for an exception message, traceback or URL, which may also quote the rows of a
+    database error: their values go too, and a text without a known end is cut."""
+    for pattern, masked in _ROW_VALUES:  # first: the others would eat a detail's end
+        text = pattern.sub(masked, text)
+    return scrub_text(text)
 
 
 class ScrubFilter(logging.Filter):

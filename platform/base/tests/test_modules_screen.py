@@ -240,6 +240,8 @@ def test_the_page_may_use_the_images_and_styles_of_its_own_folder(users, monkeyp
         "/etc/passwd",
         "missing.png",
         "sub",
+        "a%00.png",  # a zero byte
+        "a" * 300 + ".png",  # a name too long for the file system
     ],
 )
 def test_nothing_else_is_served_by_the_file_route(users, monkeypatch, tmp_path, asked):  # noqa: F811
@@ -251,6 +253,12 @@ def test_a_link_out_of_the_folder_is_not_followed(users, monkeypatch, tmp_path):
     folder = with_files(monkeypatch, tmp_path)
     (folder / "link.png").symlink_to(tmp_path / "example" / "secret.png")
     assert api_as(users["admin"]).get(FILES + "link.png").status_code == 404
+
+
+def test_a_loop_of_links_is_not_found(users, monkeypatch, tmp_path):  # noqa: F811
+    folder = with_files(monkeypatch, tmp_path)
+    (folder / "loop.png").symlink_to(folder / "loop.png")
+    assert api_as(users["admin"]).get(FILES + "loop.png").status_code == 404
 
 
 def test_the_file_route_is_for_administrators(users, monkeypatch, tmp_path):  # noqa: F811

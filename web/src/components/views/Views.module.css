@@ -1005,6 +1005,10 @@ p.menuItem {
   background: var(--accent);
   inline-size: var(--space-half);
 }
+/* what stands small under a row's name */
+.below {
+  display: block;
+}
 .muted,
 .reason {
   color: var(--text-muted);

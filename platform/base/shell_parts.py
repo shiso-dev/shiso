@@ -39,6 +39,12 @@ class AttentionKind:
     urgency: int  # URGENT, SOON or LATER
     tone: str  # the look of that wording: its colour and its icon, as in a model's `status_look`
     icon: str
+    # More than one row of the kind becomes one line that opens this list, which names exactly them
+    # (and takes `client=<id>`); `list_items` is what the line counts, as in "3 environments".
+    list_route: str = ""
+    list_items: str = ""
+    list_detail: str = ""  # what that line says under its name
+    first: bool = False  # before the other filters of its urgency
 
 
 @dataclass(frozen=True)
@@ -47,9 +53,9 @@ class AttentionSource:
     a row may bring a `status`, `tone` and `icon` of its own (a server says its own state).
 
     Who sees them is declared, never decided inside `items`: `viewset` for the rows of a list (the
-    caller must be able to read that list, and `view` is that list for them), or `permission` for
+    caller must be able to read that list, and `view` is that list for them), `permission` for
     something about the installation itself (`administrator`, or a permission that is only "all" or
-    "none"; `view` is None).
+    "none"; `view` is None), or both, and then both must pass.
 
     The number on a client is the number of its rows. `clients(request, view)` gives it without
     building them: the client of each row, once for each pair of row and client. Without it the
@@ -96,10 +102,12 @@ def _source_view(request: Request, source: AttentionSource) -> tuple[bool, Any]:
     asked for rows or clients only after it."""
     from base.accounts.scoping import authority_of
 
-    if source.viewset is not None:
-        view = list_view(request, source.viewset)
-        return view is not None, view
-    return access.who_passes(source.permission, "all", authority_of(request)), None
+    if source.permission and not access.who_passes(source.permission, "all", authority_of(request)):
+        return False, None
+    if source.viewset is None:
+        return True, None
+    view = list_view(request, source.viewset)
+    return view is not None, view
 
 
 def _declared_rows(request: Request, source: AttentionSource, view: Any) -> list[dict[str, Any]]:
@@ -187,13 +195,13 @@ def _permission_error(permission: str) -> str | None:
 
 
 def _source_error(source: AttentionSource) -> str | None:
-    if (source.viewset is None) == (not source.permission):
-        return "must declare a viewset or a permission, and not both"
+    if source.viewset is None and not source.permission:
+        return "must declare a viewset or a permission"
     if source.clients is not None and not callable(source.clients):
         return "needs a function as `clients`"
-    if source.permission:
-        return _permission_error(source.permission)
-    return _viewset_error(source.viewset)
+    if source.permission and (error := _permission_error(source.permission)):
+        return error
+    return None if source.viewset is None else _viewset_error(source.viewset)
 
 
 def _core_only(module: Any, core_dir: Path, what: str) -> None:

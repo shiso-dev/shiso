@@ -1,17 +1,18 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { usePageLocation } from "../../lib/use-page-location";
+import { PageLocation, usePageLocation } from "../../lib/use-page-location";
 import { useServices, pollInterval, type Services } from "../../lib/services";
 import { usePrefetch } from "../../lib/prefetch";
 import { refetching } from "../../lib/background";
 import { useOpenAction } from "../../lib/open-action";
+import { records } from "../../lib/navigation";
 import { ListView } from "../views/ListView";
-import { listQuery, useLoaded } from "../../lib/view-data";
+import { listQuery, pageAddress, useLoaded } from "../../lib/view-data";
 import { ListToolbar } from "../views/ListToolbar";
 import { RequestState } from "../views/RequestState";
 import { ErrorNotice } from "../views/ErrorNotice";
-import { useRef, useState } from "react";
-import type { ListPage } from "../../lib/view-types";
+import { useRef } from "react";
+import type { ListPage, RecordData } from "../../lib/view-types";
 import styles from "../views/Views.module.css";
 import { fields, Status, type FieldProps } from "../views/Fields";
 
@@ -29,18 +30,48 @@ function AttentionState({ record }: FieldProps) {
 }
 fields.add("attention_state", AttentionState);
 
+/** What is wrong, where the status does not say it. */
+const wrong = (row: RecordData) =>
+  row.detail ? (
+    <small className={`${styles.muted} ${styles.below}`}>
+      {String(row.detail)}
+    </small>
+  ) : null;
+
+/** The kinds this person has rows of now; the Status filter offers them. */
+type Page = ListPage & { filters?: { key: string; label: string }[] };
+
+/** What the search box can search by, and the record a link's `client=` names. */
+const SEARCH_BOX = {
+  type: "list",
+  key: "attention",
+  label: "Attention",
+  search_options: [
+    { key: "client", label: "Client" },
+    { key: "label", label: "Item" },
+  ],
+  address_filters: [
+    {
+      key: "client",
+      label: "Client",
+      endpoint: "/api/v1/models/tenancy.client/",
+      title: "name",
+    },
+  ],
+};
+
 const FIRST_PAGE = "/api/v1/attention?ordering=urgency";
 function attentionQuery({ data }: Pick<Services, "data">, address: string) {
   return queryOptions({
     queryKey: ["attention", address],
-    queryFn: (context) => data.read<ListPage>(address, refetching(context)),
+    queryFn: (context) => data.read<Page>(address, refetching(context)),
     refetchInterval: () => pollInterval("overview"),
   });
 }
-/** The first page for the search and page size in the address. */
+/** The first page for the search, filters and page size in the address. */
 const addressFor = (params: URLSearchParams) =>
   FIRST_PAGE +
-  ["search", "page_size"]
+  ["search", "search_field", "filter", "client", "page_size", "cursor"]
     .filter((key) => params.get(key))
     .map((key) => `&${key}=${encodeURIComponent(params.get(key)!)}`)
     .join("");
@@ -64,10 +95,14 @@ export default function Attention() {
   const navigate = useNavigate();
   // The same bar as every list: the search and the page size live in the address.
   const params = new URLSearchParams(location.searchStr);
-  const [stepped, setStepped] = useState({ key: "", address: "", start: 0 });
-  const here = stepped.key === params.toString();
-  const address = (here && stepped.address) || addressFor(params);
-  const start = here ? stepped.start : 0;
+  const address = addressFor(params);
+  const start = Math.max(0, Number(params.get("start") ?? 0) || 0);
+  // Attention itself as the step a record is reached from, also when opened by its address.
+  const crumbs = [{ label: "Attention", href: location.href }];
+  const here = {
+    ...location,
+    state: { ...location.state, breadcrumbs: crumbs },
+  };
   const page = useLoaded(attentionQuery(services, address))!;
   // A new search or page keeps the rows on view until its own arrive.
   const last = useRef(page.data);
@@ -81,16 +116,22 @@ export default function Attention() {
       <p id="attention-order" className={styles.sr}>
         Incidents and failures first, then what can wait, such as approvals and
         out-of-date data, then the rest. Within each group, production comes
-        first, then the oldest.
+        first, then what is critical, then the oldest.
       </p>
       <ListToolbar
         label="Attention"
-        filters={[]}
+        filters={(data?.filters ?? []).map((filter) => ({
+          type: "filter",
+          ...filter,
+        }))}
+        node={SEARCH_BOX}
         params={params}
         page={data}
         start={start}
         change={(values) => {
           const next = new URLSearchParams(params);
+          next.delete("cursor");
+          next.delete("start");
           for (const [key, value] of Object.entries(values)) {
             if (value) next.set(key, value);
             else next.delete(key);
@@ -106,11 +147,16 @@ export default function Attention() {
           });
         }}
         step={(link, at) => {
-          const url = new URL(link, window.location.origin);
-          setStepped({
-            key: params.toString(),
-            address: url.pathname + url.search,
-            start: at,
+          const next = pageAddress(link, location.pathname, at);
+          delete next.search.ordering; // the page's own, as in `FIRST_PAGE`
+          void navigate({
+            to: next.route,
+            search: () => next.search,
+            state: {
+              ...location.state,
+              navigationKind: "menu",
+              pointer: false,
+            },
           });
         }}
       />
@@ -121,99 +167,113 @@ export default function Attention() {
       )}
       <div className={data ? styles.card : undefined}>
         {data ? (
-          <ListView
-            routeField="route"
-            describedBy="attention-order"
-            recordField="label"
-            node={{
-              type: "list",
-              key: "attention",
-              label: "Attention",
-              items: "items needing attention",
-              empty: "Nothing needs attention.",
-              children: [
-                {
-                  type: "field",
-                  key: "state",
-                  field: "kind",
-                  label: "Status",
-                  widget: "attention_state",
-                  weight: 1,
-                  phone_priority: 2,
-                },
-                {
-                  type: "field",
-                  key: "label",
-                  field: "label",
-                  label: "Item",
-                  weight: 3,
-                },
-                // only a page with incidents has something to say here
-                ...(data.results.some((row) => row.detail)
-                  ? [
-                      {
-                        type: "field" as const,
-                        key: "detail",
-                        field: "detail",
-                        label: "Kind",
-                        weight: 2,
-                        phone_priority: 2,
-                      },
-                    ]
-                  : []),
-                {
-                  type: "field",
-                  key: "raised",
-                  field: "raised_at",
-                  widget: "time",
-                  label: "Raised",
-                },
-              ],
-            }}
-            rows={data.results.map((row) => ({
-              ...row,
-              id: `${row.kind}:${row.id}`,
-            }))}
-            filtered={params.has("search")}
-            route=""
-            ordering=""
-            sort={() => {}}
-            open={(row) => {
-              const href = String(row.route);
-              // The pager walks this page of items, kept under the list's own cache key.
-              const url = new URL(address, window.location.origin);
-              queryClient.setQueryData(
-                listQuery("/api/v1/attention", url.search).queryKey,
-                data,
-              );
-              const crumbs = [{ label: "Attention", href: location.href }];
-              const recordTrail = {
-                model: "",
-                endpoint: "/api/v1/attention",
-                route: location.pathname,
+          <PageLocation value={here}>
+            <ListView
+              routeField="route"
+              describedBy="attention-order"
+              recordField="label"
+              below={wrong}
+              node={{
+                type: "list",
+                key: "attention",
                 label: "Attention",
-                listHref: location.href,
-                pageHref: location.pathname + url.search,
-                start,
-                // Two items may open one page, so the row is found by kind and id.
-                index: data.results.findIndex(
-                  (item) => `${item.kind}:${item.id}` === row.id,
-                ),
-                crumbs,
-                routeField: "route",
-                titleField: "label",
-              };
-              open(href, {
-                navigationKind: "drill-in",
-                recordTrail,
-                breadcrumbs: [
-                  ...crumbs,
-                  { label: String(row.label), href, recordTrail },
+                items: "items needing attention",
+                empty: "Nothing needs attention.",
+                children: [
+                  {
+                    type: "field",
+                    key: "state",
+                    field: "kind",
+                    label: "Status",
+                    widget: "attention_state",
+                    weight: 1,
+                    phone_priority: 2,
+                  },
+                  {
+                    type: "field",
+                    key: "label",
+                    field: "label",
+                    label: "Item",
+                    weight: 3,
+                  },
+                  {
+                    type: "field",
+                    key: "client",
+                    field: "client_name",
+                    label: "Client",
+                    phone_priority: 2,
+                    widget: "reference",
+                    route: "/clients",
+                    reference_id: "client",
+                    weight: 2,
+                  },
+                  {
+                    type: "field",
+                    key: "raised",
+                    field: "raised_at",
+                    widget: "time",
+                    label: "Raised",
+                    phone_priority: 3,
+                  },
                 ],
-              });
-            }}
-            prefetch={(row) => prefetch.path(String(row.route))}
-          />
+              }}
+              rows={data.results.map((row) => ({
+                ...row,
+                id: `${row.kind}:${row.id}`,
+              }))}
+              filtered={["search", "filter", "client"].some((key) =>
+                params.has(key),
+              )}
+              route=""
+              ordering=""
+              sort={() => {}}
+              open={(row) => {
+                const href = String(row.route);
+                // A line of several opens their list: no record, so nothing to page through.
+                if (row.list_label) {
+                  open(href, {
+                    navigationKind: "drill-in",
+                    breadcrumbs: [
+                      ...crumbs,
+                      { label: String(row.list_label), href },
+                    ],
+                  });
+                  return;
+                }
+                // The pager walks this page's records, kept under the list's own cache key.
+                const url = new URL(address, window.location.origin);
+                queryClient.setQueryData(
+                  listQuery("/api/v1/attention", url.search).queryKey,
+                  data,
+                );
+                const recordTrail = {
+                  model: "",
+                  endpoint: "/api/v1/attention",
+                  route: location.pathname,
+                  label: "Attention",
+                  listHref: location.href,
+                  pageHref: location.pathname + url.search,
+                  start,
+                  // Two items may open one page, so the row is found by kind and id.
+                  index: records(data).results.findIndex(
+                    (item) => `${item.kind}:${item.id}` === row.id,
+                  ),
+                  crumbs,
+                  routeField: "route",
+                  titleField: "label",
+                };
+                open(href, {
+                  navigationKind: "drill-in",
+                  recordTrail,
+                  breadcrumbs: [
+                    ...crumbs,
+                    { label: String(row.label), href, recordTrail },
+                  ],
+                });
+              }}
+              prefetch={(row) => prefetch.path(String(row.route))}
+            />
+          </PageLocation>
         ) : (
           <RequestState error={page.error} retry={() => page.refetch()} />
         )}

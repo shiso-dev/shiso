@@ -13,7 +13,7 @@ import pytest
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import OperationalError
+from django.db import OperationalError, connection, transaction
 from django.db.utils import ConnectionHandler
 from django.test import Client
 from django.utils import timezone
@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 from base.accounts import services as account_services
 from base.accounts.middleware import RequireMfaEnrolmentMiddleware
 from base.audit.models import AuditEvent, ServerError
-from base.audit.redaction import scrub_error_text
+from base.audit.redaction import ScrubFilter, scrub_error_text
 from base.audit.retention import prune_server_errors
 from base.tests.db_roles_helpers import _manage
 from base.tests.invitations_grants_helpers import make_admin, make_user
@@ -278,3 +278,116 @@ def test_an_error_text_holds_the_password_of_no_database_role(monkeypatch):
     role = settings.DATABASES["default"] | {"PASSWORD": "prune-role-value"}
     monkeypatch.setitem(settings.DATABASES, "prune", role)
     assert "prune-role-value" not in scrub_error_text("could not sign in with prune-role-value")
+
+
+# --- the values of a row in PostgreSQL's DETAIL ---------------------------------------------------
+
+# Brackets, quotes, line breaks and the very words that end a detail; under PostgreSQL's 64 letters.
+ROW_VALUE = "zq1 (a), 'b' \"c\").\nzq2) already exists.\nzq3"
+CHAIN = "\n\nThe above exception was the direct cause of the following exception:\n\nIntegrityError"
+ROW = "DETAIL:  Failing row contains "
+TAKEN = "DETAIL:  Key (lower(name::text), size)="
+EXCLUDED = "DETAIL:  Key (span)=({v}) conflicts with existing key (span)=({v})."
+
+
+@pytest.mark.parametrize(
+    "detail, expected",
+    [
+        (ROW + "(1, {v}, null).", ROW + "(***)."),
+        (ROW + "(Authorization: {v}).", ROW + "(***)."),
+        (TAKEN + "({v}, 2) already exists.", TAKEN + "(***) already exists."),
+        (TAKEN + "({v}) is duplicated.", TAKEN + "(***) is duplicated."),
+        (
+            TAKEN + '({v}) is not present in table "t".',
+            TAKEN + '(***) is not present in table "t".',
+        ),
+        (
+            TAKEN + '({v}) is still referenced from table "t".',
+            TAKEN + '(***) is still referenced from table "t".',
+        ),
+        (
+            TAKEN + '({v}) is referenced from table "t".',
+            TAKEN + '(***) is referenced from table "t".',
+        ),
+        (EXCLUDED, EXCLUDED.replace("{v}", "***")),
+        (
+            "DETAIL:  Partition key of the failing row contains (at) = ({v}).",
+            "DETAIL:  Partition key of the failing row contains (at) = (***).",
+        ),
+    ],
+)
+@pytest.mark.parametrize("after", ["", "\n", "\nHINT:  keep", "\nCONTEXT:  keep", CHAIN])
+def test_the_scrubber_removes_the_values_of_a_row(detail, expected, after):
+    head = 'violates constraint "t_name_key"\n'
+    clean = scrub_error_text(head + detail.replace("{v}", ROW_VALUE) + after)
+    assert clean == head + expected + after
+    assert scrub_error_text(clean) == clean  # the log handler scrubs it a second time
+
+
+@pytest.mark.parametrize("start", [ROW + "(1, ", TAKEN + "(", EXCLUDED.split("{v}")[0]])
+def test_a_detail_without_a_known_end_is_cut_to_the_end_of_the_text(start):
+    for text in (start + ROW_VALUE, repr(ValueError(start + ROW_VALUE + ") and then words"))):
+        clean = scrub_error_text(text)
+        assert not any(part in clean for part in ("zq1", "zq2", "zq3")), clean
+
+
+@pytest.mark.parametrize("tail", [").", ").\n", ").\nHINT:  keep"])
+def test_the_values_of_a_row_are_removed_from_the_repr_of_an_exception(tail):
+    clean = scrub_error_text(repr(ValueError(ROW + "(1, zqsecret" + tail)))
+    assert "zqsecret" not in clean and "Failing row contains (***)." in clean
+
+
+RULES = {
+    "not-null": [
+        "CREATE TEMP TABLE cq_t (name text, size int NOT NULL)",
+        "INSERT INTO cq_t VALUES (%(v)s, NULL)",
+    ],
+    "check": [
+        "CREATE TEMP TABLE cq_t (name text, size int CONSTRAINT cq_size CHECK (size > 0))",
+        "INSERT INTO cq_t VALUES (%(v)s, -1)",
+    ],
+    "unique": [
+        "CREATE TEMP TABLE cq_t (name text CONSTRAINT cq_name UNIQUE)",
+        "INSERT INTO cq_t VALUES (%(v)s), (%(v)s)",
+    ],
+    "foreign key": [
+        "CREATE TEMP TABLE cq_p (name text PRIMARY KEY)",
+        "CREATE TEMP TABLE cq_t (name text REFERENCES cq_p)",
+        "INSERT INTO cq_t VALUES (%(v)s)",
+    ],
+    "still referenced": [
+        "CREATE TEMP TABLE cq_p (name text PRIMARY KEY)",
+        "CREATE TEMP TABLE cq_t (name text REFERENCES cq_p)",
+        "INSERT INTO cq_p VALUES (%(v)s)",
+        "INSERT INTO cq_t VALUES (%(v)s)",
+        "DELETE FROM cq_p WHERE name = %(v)s",
+    ],
+    "exclusion": [
+        "CREATE TEMP TABLE cq_t (name text, EXCLUDE USING hash (name WITH =))",
+        "INSERT INTO cq_t VALUES (%(v)s), (%(v)s)",
+    ],
+    "partition": [
+        "CREATE TEMP TABLE cq_t (name text) PARTITION BY LIST (name)",
+        "INSERT INTO cq_t VALUES (%(v)s)",
+    ],
+}
+
+
+@pytest.mark.parametrize("rule", RULES)
+def test_a_real_database_error_keeps_no_value_in_row_log_or_answer(rule, monkeypatch, caplog):
+    def fail(*args, **kwargs):
+        with transaction.atomic(), connection.cursor() as cursor:
+            for sql in RULES[rule]:
+                cursor.execute(sql, {"v": ROW_VALUE})
+
+    monkeypatch.setattr(search.SearchView, "get", fail)
+    with caplog.at_level(logging.ERROR):
+        response = session_client(make_user("ann")).get(SEARCH)
+    body = response.json()
+    row = ServerError.objects.get(pk=body["error_id"])
+    logged = "\n".join(
+        r.getMessage() for r in caplog.records if r.name == "base.audit.server_errors"
+    ) + "\n".join(f"{c.msg} {c.exc_text}" for c in map(ScrubFilter().filter, list(caplog.records)))
+    assert response.status_code == 500 and "cq_" in row.message and "DETAIL" in row.message
+    for text in (row.message, row.traceback, body["traceback"], logged):
+        assert not any(part in text for part in ("zq1", "zq2", "zq3")), text
