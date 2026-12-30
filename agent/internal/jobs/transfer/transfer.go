@@ -49,8 +49,9 @@ type Job struct {
 	Dial        func(ctx context.Context, address string) (net.Conn, error)
 	Roots       *x509.CertPool // nil: the server's own
 	Out         io.Writer
-	opened      func() // for a test: between the check of a folder and its use
-	most        int64  // how much may come down through the forwarder; 0: little, as a test needs
+	opened      func()                       // for a test: between the check of a folder and its use
+	free        func(dir int) (int64, error) // nil: what the disk says; a test says another
+	most        int64                        // how much may come down through the forwarder; 0: little, as a test needs
 }
 
 // New is the job as it runs on a server.

@@ -345,3 +345,6 @@ func TestASendThatIsCancelledSaysSoAndSendsNothing(t *testing.T) {
 	put(t, r.job.Restic, "#!/bin/sh\nsleep 30 & wait\n")
 	r.fails(cancelled)
 }
+
+// store1 is the folder that the job writes into for a folder destination.
+func (r *sendRig) store1() string { return r.copies }

@@ -64,6 +64,7 @@ type repository struct {
 	restic string
 	args   []string // before the command
 	env    []string
+	s3     *client // nil for a folder
 }
 
 func (r repository) command(ctx context.Context, args ...string) *exec.Cmd {
@@ -107,7 +108,7 @@ func (j Job) send(ctx context.Context, q Request) (string, error) {
 		return "", &failure{word: changed}
 	}
 	if err := r.open(ctx, q.Send.New); err != nil {
-		return "", err
+		return "", j.why(ctx, q, r.s3, size, err)
 	}
 	snapshot, err := r.backup(ctx, q, folder, files, size)
 	if err == nil {
@@ -115,7 +116,7 @@ func (j Job) send(ctx context.Context, q Request) (string, error) {
 	}
 	if err != nil {
 		r.forget(ctx, snapshot)
-		return "", err
+		return "", j.why(ctx, q, r.s3, size, err)
 	}
 	return snapshot, nil
 }
@@ -217,7 +218,46 @@ func (j Job) repository(ctx context.Context, q Request) (repository, func(), err
 	at := strings.TrimPrefix(c.folder+"/"+q.Send.Store, "/")
 	r.args = []string{"-r", "s3:https://" + c.host + "/" + c.bucket + "/" + at, "-o", "s3.bucket-lookup=path", "--no-cache"}
 	r.env = c.environment(way, values[passwordName])
+	r.s3 = c
 	return r, stop, nil
+}
+
+// why finds out what stopped an upload. restic's words never leave the server, so the job writes a small file to the
+// storage itself, as a test does, and says what that met. When that works, the upload just failed.
+func (j Job) why(ctx context.Context, q Request, s3 *client, size int64, err error) error {
+	var f *failure
+	if !errors.As(err, &f) || f.word != uploadFailed || ctx.Err() != nil {
+		return err
+	}
+	if s3 != nil {
+		if _, met := s3.tryOut(ctx); errors.As(met, &f) {
+			return f
+		}
+		return err
+	}
+	dir, met := j.open(q.Folder)
+	if met != nil {
+		return met
+	}
+	defer unix.Close(dir)
+	free := j.free
+	if free == nil {
+		free = freeBytes
+	}
+	// shortcut: restic may need less than the whole capture; a disk with less room than that is taken as the reason
+	if left, unknown := free(dir); unknown == nil && left < size {
+		return &failure{word: storageSaid, code: "full"}
+	}
+	if met := writeAndRemove(dir); met != nil {
+		return met
+	}
+	return err
+}
+
+func freeBytes(dir int) (int64, error) {
+	var s unix.Statfs_t
+	err := unix.Fstatfs(dir, &s)
+	return int64(s.Bavail) * int64(s.Bsize), err
 }
 
 // mayCopyTo: the folder is on the server's list and nobody can swap it.
