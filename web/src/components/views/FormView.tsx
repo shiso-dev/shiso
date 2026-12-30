@@ -2,6 +2,7 @@ import { usePageLocation } from "../../lib/use-page-location";
 import { Fragment, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { KeptHeight } from "./KeptHeight";
 import { useNavigate } from "@tanstack/react-router";
 import { evaluateDomain } from "../../lib/domains";
 import type { RecordForm } from "../../lib/use-record-form";
@@ -468,7 +469,7 @@ export function FormView({
           </section>
         )}
         {(tabs.length > 1 || lone) && (
-          <section>
+          <KeptHeight>
             <Tabs
               selectedKey={
                 tabs.some((tab) => tab.key === selected)
@@ -510,7 +511,7 @@ export function FormView({
                 </TabPanel>
               ))}
             </Tabs>
-          </section>
+          </KeptHeight>
         )}
       </div>
       {Chatter && (
