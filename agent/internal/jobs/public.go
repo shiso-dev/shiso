@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,18 +39,18 @@ const openMax = 10
 // everybodyQuery asks a database what PUBLIC may do in it, and for the lines that end it. It leaves out the rights that
 // PostgreSQL itself or an extension gives (pg_init_privs, which does not know those of information_schema: views on the
 // catalog). A right on a column counts as one on its table, and is taken back with it. Of several schemas or tables it
-// names one.
+// names one. 'names' are those that stand in the lines.
 const everybodyQuery = `SELECT json_build_object('create', d.can_create OR n.nspname IS NOT NULL, 'tables', coalesce(t.tables, 0),
  'owner', CASE WHEN d.common THEN '' ELSE d.owner END, 'lines', concat_ws(' ',
   CASE WHEN NOT d.common THEN format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC;', d.datname) END,
   CASE WHEN d.can_create THEN format('REVOKE CREATE ON DATABASE %I FROM PUBLIC;', d.datname) END,
   CASE WHEN n.nspname IS NOT NULL THEN format('REVOKE CREATE ON SCHEMA %I FROM PUBLIC;', n.nspname) END,
   CASE WHEN n.nspname IS NOT NULL AND NOT d.common THEN format('GRANT ALL ON SCHEMA %I TO %I;', n.nspname, d.owner) END,
-  t.line))
+  t.line), 'names', array_remove(ARRAY[d.datname, CASE WHEN n.nspname IS NOT NULL AND NOT d.common THEN d.owner END, n.nspname, t.schema, t.name]::text[], NULL))
 FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datname IN ('postgres', 'template0', 'template1') AS common,
    has_database_privilege('public'::name, oid, 'CREATE') AS can_create FROM pg_database WHERE datname = current_database()) d
  LEFT JOIN (SELECT nspname FROM pg_namespace WHERE has_schema_privilege('public'::name, oid, 'CREATE') ORDER BY oid LIMIT 1) n ON true
- LEFT JOIN (SELECT count(*) OVER () AS tables, format('REVOKE %s ON %I.%I FROM PUBLIC;', string_agg(DISTINCT x.privilege_type, ', '), s.nspname, a.relname) AS line
+ LEFT JOIN (SELECT count(*) OVER () AS tables, s.nspname AS schema, a.relname AS name, format('REVOKE %s ON %I.%I FROM PUBLIC;', string_agg(DISTINCT x.privilege_type, ', '), s.nspname, a.relname) AS line
    FROM (SELECT oid, relname, relnamespace, 0 AS part, relacl AS acl FROM pg_class WHERE relacl IS NOT NULL
      UNION ALL SELECT c.oid, relname, relnamespace, attnum, attacl FROM pg_attribute JOIN pg_class c ON c.oid = attrelid WHERE attacl IS NOT NULL AND NOT attisdropped) a
     CROSS JOIN LATERAL aclexplode(a.acl) x JOIN pg_namespace s ON s.oid = a.relnamespace
@@ -65,6 +66,9 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 	place := conninfo(database) + " options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
 	text, err := s.run(ctx, owner, "psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-p", strconv.Itoa(set.Port), "-d", place, "-c", question)
 	if err != nil {
+		if database != "postgres" { // whoever owns a database can write what psql says about it
+			return errors.New("the database gave no answer")
+		}
 		return fmt.Errorf("psql, started as the user of the server, says: %s", reason(err))
 	}
 	lines := strings.Split(strings.TrimSpace(text), "\n") // a warning can stand before the answer
@@ -79,13 +83,44 @@ func conninfo(database string) string {
 	return "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "'"
 }
 
-// connectTo is the line of psql that connects to a database before its commands, so that one paste of several closes
-// each. A name that is no plain one stands in a connection string, between the quotes of psql.
-func connectTo(database string) string {
-	if shown, _ := calledLike(database); strings.HasPrefix(shown, `"`) {
-		return `\connect ` + database
-	}
-	return `\connect -reuse-previous=on "` + strings.ReplaceAll(conninfo(database), `"`, `""`) + `"`
+// plainNames says whether each name can stand in lines to paste: ASCII letters, digits, space, _ . and - only, with no
+// - or space at the start and no space at the end.
+func plainNames(names ...string) bool {
+	return !slices.ContainsFunc(names, func(name string) bool { return !plainName.MatchString(name) })
+}
+
+var plainName = regexp.MustCompile(`^[A-Za-z0-9_.]([A-Za-z0-9_. -]*[A-Za-z0-9_.-])?$`)
+
+// plainFolder is the rule for the folder of a socket in such lines: a plain path of such names.
+func plainFolder(dir string) bool {
+	return checkPath("the socket folder", dir) == nil && plainNames(strings.Split(dir, "/")[1:]...)
+}
+
+// connectTo is the line of psql that connects to a database of one server. Its names have passed plainNames and
+// plainFolder, so each stands as it is between the quotes.
+func connectTo(set odooSettings, database string) string {
+	return fmt.Sprintf(`\connect "dbname='%s' host='%s' port='%d'"`, database, set.Socket, set.Port)
+}
+
+// pasteBlock are the commands for one database, as psql takes them in one paste. They run only when psql is in this
+// database of this port: a \connect that fails leaves psql where it was. The variable is set first, so that no answer of
+// another block counts, and the question names what it uses, whatever the database's search_path is. The commands stand
+// in one transaction, so that all or none counts, also with AUTOCOMMIT off. At the end psql is in postgres. Each command
+// of psql ends itself with \\: a terminal can hand over the whole paste at once, and psql would take the lines after it
+// for its arguments.
+func pasteBlock(set odooSettings, database, commands string) string {
+	return fmt.Sprintf(`-- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
+%s \\
+\set here false \\
+SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) '%s' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '%d' AS here \gset \\
+\if :here \\
+BEGIN;
+%s
+COMMIT;
+\else \\
+\echo not connected to this database, nothing changed \\
+\endif \\
+%s \\`, connectTo(set, database), database, set.Port, commands, connectTo(set, "postgres"))
 }
 
 // calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
@@ -139,6 +174,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			Tables int
 			Owner  string // "" when the lines leave the way in as it is
 			Lines  string
+			Names  []string // those in the lines
 		}
 		called, line := calledLike(d.name)
 		what := "database:" + strings.Trim(called, `"`)
@@ -168,14 +204,13 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			text += fmt.Sprintf(" Once it is closed, only its owner %s and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", owner)
 		}
 		way := reached{what: what, text: text, lines: line}
-		if !pasteable(d.name + may.Lines) {
-			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown or pasted safely: its administrator takes the rights of PUBLIC away by hand."
+		if !plainNames(append(may.Names, d.name)...) || !plainFolder(set.Socket) {
+			way.text += " No lines are given for it, because the name of the database, its owner, a schema, a table or the folder of the socket cannot be shown or pasted safely: lines are given only for names of the letters A to Z, digits, space, _ . and - that do not begin with - or space. Its administrator takes the rights of PUBLIC away by hand."
 		} else {
-			way.lines += "-- Its administrator closes it with these lines, connected to this database:\n"
-			way.lines += connectTo(d.name) + "\n" + may.Lines
 			if may.Tables > 1 {
-				way.lines += "\n-- And so for each other table."
+				may.Lines += "\n-- And so for each other table."
 			}
+			way.lines += pasteBlock(set, d.name, may.Lines)
 		}
 		about, err := s.about(ctx, pg.owner, set, d.name)
 		if err != nil {

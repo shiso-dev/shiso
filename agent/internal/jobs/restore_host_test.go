@@ -727,7 +727,7 @@ func TestRestore9ThroughTheSetupJob(t *testing.T) {
 	const (
 		made = "/etc/systemd/system/shiso-job-restoretest-e41.service"
 		sale = "/opt/acme/odoo/addons/sale"
-		home = "/home/shiso-code"
+		home = "/home/deploy/code"
 	)
 	of := func(code ...string) statement.Setup {
 		return statement.Setup{Action: "allow", Part: "restoretest", Unit: "odoo-17.service", RestoreTest: &statement.SetupRestoreTest{Code: code}}

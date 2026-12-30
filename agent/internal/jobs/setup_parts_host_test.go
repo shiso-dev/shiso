@@ -44,6 +44,8 @@ func TestServer7TicksAndBackup(t *testing.T) {
 		t.Fatal(err, out)
 	}
 	t.Cleanup(func() { command("yes", "job", "remove", "server") })
+	// An earlier test wrote this service into the list by hand, and a line written by hand stays.
+	sh(t, "sed -i 's/\"odoo-17.service\", //; s/\"odoo-17.service\"//' "+conf+" && systemctl restart shiso-agent-helper && sleep 1")
 	listed := func(key string) bool {
 		return strings.Contains(sh(t, "grep '^"+key+" ' "+conf+" || true"), `"odoo-17.service"`)
 	}
