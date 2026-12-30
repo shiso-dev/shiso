@@ -43,7 +43,8 @@ function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
   async function copy() {
     // the details are opened first: what is hidden cannot be selected
     const all = detailsText(info);
-    if (await copyText(all, reveal, "details")) notify("Details copied.");
+    if (await copyText(all, reveal, "details", true))
+      notify("Details copied.");
   }
   return (
     <DialogShell

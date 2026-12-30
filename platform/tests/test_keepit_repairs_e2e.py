@@ -222,3 +222,19 @@ def test_the_search_results_have_the_edges_of_their_field(
     assert popup
     assert abs(popup["x"] - edge["left"]) < 0.5, (popup, edge)
     assert abs(popup["x"] + popup["width"] - edge["right"]) < 0.5, (popup, edge)
+
+
+@pytest.mark.parametrize("width", [1440, 375])
+def test_after_done_on_the_install_window_the_focus_is_back_on_new(
+    page: Any, live_server: Any, ui_world: Any, width: int
+) -> None:
+    visit(page, live_server, ui_world["users"]["administrator"], "/hosts?view=card", width)
+    new = page.get_by_role("button", name="New", exact=True)
+    new.click()
+    dialog = page.get_by_role("dialog", name="Add server")
+    dialog.get_by_role("textbox", name="Name", exact=True).fill("salalah-1")
+    dialog.get_by_role("button", name="Create", exact=True).click()
+    expect(page.locator("[data-install-token]")).to_be_visible(timeout=ANSWER)
+    page.get_by_role("dialog").get_by_role("button", name="Done", exact=True).click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(new).to_be_focused()

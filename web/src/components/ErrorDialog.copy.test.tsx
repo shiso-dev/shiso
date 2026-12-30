@@ -25,7 +25,7 @@ it("shows and selects the details it could not copy", async () => {
   await user.click(screen.getByRole("button", { name: "Copy details" }));
   await waitFor(() =>
     expect(getNotifications().items.map((item) => item.message)).toEqual([
-      "Could not copy. The details is selected, copy it from there.",
+      "Could not copy. The details are selected, copy them from there.",
     ]),
   );
   expect(screen.getByRole("group", { name: "Technical details" }).hidden).toBe(
