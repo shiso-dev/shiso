@@ -1,6 +1,6 @@
 package jobs
 
-// The fetch job of an environment: what `job allow deploy` makes for it, what takes it away, and which list it reads.
+// The fetch job of an environment: what setting up deploys makes for it, what takes it away, and which list it reads.
 
 import (
 	"bytes"

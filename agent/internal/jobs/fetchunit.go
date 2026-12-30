@@ -1,7 +1,7 @@
 package jobs
 
-// The fetch job of an environment: its user, its store, its request folder and its unit, which `job allow deploy`
-// makes beside the deploy job. It has no list of its own: it reads that of the deploys, which only root can write.
+// The fetch job of an environment: its user, its store, its request folder and its unit, which setting up
+// deploys makes beside the deploy job. It has no list of its own: it reads that of the deploys, which only root can write.
 
 import (
 	"context"
@@ -70,7 +70,7 @@ func RunFetch(args []string, out io.Writer) int {
 		Store: fetchStore(environment), Out: out}.Run()
 }
 
-// fetchJob is what `job allow deploy` makes for the fetch.
+// fetchJob is what setting up deploys makes for the fetch.
 type fetchJob struct {
 	environment int64
 	unit, text  string
@@ -228,7 +228,7 @@ func fetchText(l List, agent string) string {
 // own that has no other use, sees nothing of the server's data, and may start no program but the system's. It has a
 // network and, in place of /run, only what finds names. PostgreSQL's socket is hidden with /run; its port on loopback is
 // not, because the usual resolver listens there too.
-var fetchTemplate = template.Must(template.New("fetch").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
+var fetchTemplate = template.Must(template.New("fetch").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO fetch for environment {{.L.Environment}}
 
