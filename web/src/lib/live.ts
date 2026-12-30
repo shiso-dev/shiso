@@ -65,6 +65,6 @@ export function recordInterval(
     { latest_operation?: { state?: string } } | undefined;
   return pollInterval(
     "operation",
-    working ? "running" : summary?.latest_operation?.state,
+    working ? "running" : (summary?.latest_operation?.state ?? ""),
   );
 }
