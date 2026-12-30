@@ -167,18 +167,20 @@ Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every databas
 Close each database to the others, as PostgreSQL's administrator: in `psql`, as the user `postgres`, never in a shell. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 
 ```sql
-\connect "dbname='acme_prod' host='/run/postgresql' port='5432'"
-\set here false
-SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'acme_prod' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset
-\if :here
+\connect "dbname='acme_prod' host='/run/postgresql' port='5432'" \\
+\set here false \\
+SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'acme_prod' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset \\
+\if :here \\
+BEGIN;
 REVOKE CONNECT, TEMPORARY ON DATABASE acme_prod FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT ALL ON SCHEMA public TO acme;
-\else
-\echo not connected to this database, nothing changed
-\endif
-\connect "dbname='postgres' host='/run/postgresql' port='5432'"
+COMMIT;
+\else \\
+\echo not connected to this database, nothing changed \\
+\endif \\
+\connect "dbname='postgres' host='/run/postgresql' port='5432'" \\
 ```
 
-The commands run only when `psql` reached that database on that port. When it prints `not connected to this database, nothing changed`, see why, and paste the block again. Each block ends in the database `postgres`.
+The commands run only when `psql` reached that database on that port. When it prints `not connected to this database, nothing changed`, or says that the connect failed, see why, and paste again. After a failed connect, `psql` can leave out the rest of what you pasted, so paste the blocks that follow again too. Each block ends in the database `postgres`. Its commands count all together or not at all. The `\\` at the end of a line belongs to it.
 
 Lines are printed only when the names of the database, its owner, the schema and the table hold nothing but the letters A to Z, digits, space, `_`, `.` and `-`, do not begin with `-` or a space and do not end with a space, and when the path of the socket folder is as plain. For any other name, take the rights of `PUBLIC` away by hand.
 

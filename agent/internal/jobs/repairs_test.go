@@ -214,7 +214,7 @@ func TestTheWarningForAnOpenPostgresAndTemplate1(t *testing.T) {
 // Whoever pastes the whole printed block gets every command: what is no command is a comment, and each database is
 // connected to before its lines.
 func TestTheCommandsStandOnLinesOfTheirOwn(t *testing.T) {
-	line := regexp.MustCompile(`^    (-- .*|\\(connect "dbname='.*'"|set here false|if :here|else|endif|echo not connected to this database, nothing changed)|SELECT .* AS here \\gset|(REVOKE|GRANT) .*;)$`)
+	line := regexp.MustCompile(`^    (-- .*|\\(connect "dbname='.*'"|set here false|if :here|else|endif|echo not connected to this database, nothing changed) \\\\|SELECT .* AS here \\gset \\\\|BEGIN;|COMMIT;|(REVOKE|GRANT) .*;)$`)
 	w := newWorld(t)
 	w.doors(`["else",true,true],["postgres",true,true],["template1",true,true],["o d.b",true,true]`)
 	open := `{"create":true,"tables":2,"owner":"a b","lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`
