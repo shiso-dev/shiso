@@ -34,6 +34,17 @@ WATCH = """() => {
 }"""
 
 
+# how often the message area was moved, from now on
+SHIFTS = """() => {
+  window.shifts = 0;
+  new PerformanceObserver(list => {
+    for (const entry of list.getEntries())
+      if (entry.sources.some(s => s.node?.parentElement?.closest?.('[class*=chatter]')
+          || String(s.node?.className).includes('chatter'))) shifts += 1;
+  }).observe({type: 'layout-shift'});
+}"""
+
+
 def hold(page: Any, part: str) -> list[Any]:
     """The reads of `part` get no answer until `release`."""
     held: list[Any] = []
@@ -63,6 +74,7 @@ def test_a_tab_keeps_its_height_until_its_rows_have_come(page, live_server, worl
         make_incident(environment=env, subject=f"down {n}", state="resolved")
     page.goto(f"{live_server.url}/environments/{env.pk}")
     expect(page.locator("main [role=tab]").first).to_be_visible(timeout=20_000)
+    expect(page.locator("main [class*=chatter] button").first).to_be_visible(timeout=20_000)
     page.wait_for_load_state("networkidle")
     page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
     before = page.evaluate("scrollY")
@@ -70,6 +82,7 @@ def test_a_tab_keeps_its_height_until_its_rows_have_come(page, live_server, worl
     height = "document.querySelector('main [role=tablist]').closest('section').offsetHeight"
     kept = page.evaluate(height)
     page.evaluate(WATCH)
+    page.evaluate(SHIFTS)
     held = hold(page, "monitoring.incident")
     page.evaluate("""() => [...document.querySelectorAll('main [role=tab]')]
         .find(t => t.innerText.trim() === 'Incidents').click()""")
@@ -81,6 +94,7 @@ def test_a_tab_keeps_its_height_until_its_rows_have_come(page, live_server, worl
     page.wait_for_timeout(500)
     assert page.evaluate("scrollY") == before
     assert len(page.evaluate("tops")) <= 2, page.evaluate("tops")  # one move at most
+    assert page.evaluate("shifts") <= 1
 
 
 def test_the_health_panel_is_there_with_its_servers_page(page, live_server, world):  # noqa: F811
@@ -96,6 +110,7 @@ def test_the_health_panel_is_there_with_its_servers_page(page, live_server, worl
     expect(page.get_by_role("link", name="web-1")).to_be_visible(timeout=20_000)
     page.wait_for_load_state("networkidle")
     page.evaluate(WATCH)
+    page.evaluate(SHIFTS)
     held = hold(page, "monitoring/series")
     page.get_by_role("link", name="web-1").click()
     wait_for_one(page, held)  # the charts are asked for
@@ -106,6 +121,7 @@ def test_the_health_panel_is_there_with_its_servers_page(page, live_server, worl
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(500)
     assert len(page.evaluate("tops")) == 1, page.evaluate("tops")
+    assert page.evaluate("shifts") == 0
 
 
 def test_a_finger_finds_the_help_of_a_row_and_does_not_open_it(page, live_server, world):  # noqa: F811

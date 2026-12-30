@@ -1,5 +1,6 @@
 """The list of projects says how each project is, in the words of its card."""
 
+import csv
 from types import SimpleNamespace
 from typing import Any
 
@@ -7,7 +8,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from base.tenancy.models import Project
+from base.tenancy.models import Environment, Project
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin
 
@@ -65,8 +66,25 @@ def test_the_list_takes_no_query_for_each_project(world: SimpleNamespace) -> Non
             assert client.get(f"{PROJECTS}?page_size=100").status_code == 200
         return len(caught.captured_queries)
 
+    monitored(world.envs["A1-prod"], {"state": 1, "http_status": 200})
+    make_incident(environment=world.envs["A1-stg"], severity="warning")
     queries()  # what is read once for the process is read
     few = queries()
-    for n in range(5):
-        Project.objects.create(client=world.a, name=f"More {n}")
+    for n in range(5):  # each with environments of the same two kinds, so the same work is done
+        project = Project.objects.create(client=world.a, name=f"More {n}")
+        seen, broken = (
+            Environment.objects.create(
+                project=project, client=world.a, name=f"More {n} {kind}", kind=kind
+            )
+            for kind in ("production", "staging")
+        )
+        monitored(seen, {"state": 1, "http_status": 200})
+        make_incident(environment=broken, severity="warning", subject=f"down {n}")
     assert queries() == few
+
+
+def test_the_export_holds_the_column(world: SimpleNamespace) -> None:
+    make_incident(environment=world.envs["A1-prod"], severity="critical")
+    export: Any = api_as(make_admin("boss")).get("/api/v1/exports/tenancy.Project")
+    rows = csv.DictReader(b"".join(export.streaming_content).decode("utf-8-sig").splitlines())
+    assert {row["Status"] for row in rows} >= {"1 with a problem"}
