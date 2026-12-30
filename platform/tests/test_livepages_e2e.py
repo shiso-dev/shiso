@@ -95,11 +95,6 @@ def test_the_health_panel_is_there_with_its_servers_page(page, live_server, worl
     page.goto(f"{live_server.url}/hosts?view=list")
     expect(page.get_by_role("link", name="web-1")).to_be_visible(timeout=20_000)
     page.wait_for_load_state("networkidle")
-    page.evaluate("""() => {
-      window.shifts = 0;
-      new PerformanceObserver(l => { for (const e of l.getEntries()) window.shifts += e.value; })
-        .observe({type: 'layout-shift'});
-    }""")
     page.evaluate(WATCH)
     held = hold(page, "monitoring/series")
     page.get_by_role("link", name="web-1").click()
