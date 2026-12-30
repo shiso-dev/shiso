@@ -962,7 +962,11 @@ body:has([data-not-found]) .recordCreate:empty {
   }
   /* the name stays apart from the logo, and the avatar still ends where the cards do */
   .topbar .brand {
-    margin-inline-end: var(--space-3);
+    margin-inline-end: calc(var(--space-2) + var(--space-half));
+  }
+  /* a long app name and three controls share one row without its arrow */
+  .topbar .appName svg {
+    display: none;
   }
   .topbar .userButton {
     margin-inline-end: calc(
