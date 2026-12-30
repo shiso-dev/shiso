@@ -32,6 +32,8 @@ export default function InviteDialog({
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [link, setLink] = useState("");
+  // the window keeps the heading it opened with: making the link turns the person into one invited
+  const [anew] = useState(again);
   const [copied, setCopied] = useState(false);
   const shown = useRef<HTMLInputElement>(null);
   async function issue() {
@@ -60,7 +62,7 @@ export default function InviteDialog({
     // the link is shown once: nothing but Done and the cross closes it
     <DialogShell dismissable={!pending && !link} close={close}>
       <DialogHeader
-        title={again ? "New invitation link" : "Invitation link"}
+        title={anew ? "New invitation link" : "Invitation link"}
         close={close}
         disabled={pending}
       />
@@ -85,7 +87,7 @@ export default function InviteDialog({
           </>
         ) : (
           <p>
-            {again
+            {anew
               ? `This makes a new link for ${name}. The link sent before stops working.`
               : `This makes a link ${name} uses to set a password and sign in.`}
           </p>
