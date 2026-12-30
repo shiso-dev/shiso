@@ -77,7 +77,7 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 	w.inside = map[string]string{"else": `{"create":true,"tables":7,"owner":"client-b","lines":"REVOKE a; REVOKE b;"}`}
 	const said = `the database "else" is open: whoever can log in to this PostgreSQL may create things in it that others then run and has a right on 7 of its tables. ` +
 		`Once it is closed, only its owner "client-b" and roles with rights of their own can use it: first see that the Odoo of this database is one of them.`
-	const lines = `Its administrator closes it with these lines, connected to this database: REVOKE a; REVOKE b; And so for each other table.`
+	const lines = "-- Its administrator closes it with these lines, connected to this database:\n    \\connect else\n    REVOKE a; REVOKE b;\n    -- And so for each other table."
 	if out := w.mustAllow(argsOf()); !strings.Contains(out, "  "+said+"\n    "+lines+"\n") {
 		t.Errorf("%s", out)
 	}
