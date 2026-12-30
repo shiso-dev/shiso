@@ -1042,6 +1042,15 @@ p.menuItem {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cell > .helped {
+  display: flex;
+  align-items: center;
+}
+.helped > a {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* A badge is a block of its own width, so it sits at the middle of its row as text does. */
 @media (min-width: 40rem) {
   .cell > :is([data-tone], .kind) {
@@ -2556,6 +2565,7 @@ section + section > .detailTitle {
 }
 /* At a column's head the icon stands after the word, inside the head's own line. */
 .columnTitle .helpTip,
+.helped .helpTip,
 :global(.phone-label) .helpTip {
   position: static;
   display: inline-grid;
