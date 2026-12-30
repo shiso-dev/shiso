@@ -35,7 +35,6 @@ const (
 	usage = `usage: shiso-agent job allow server --approval-key KEY [--approval-key KEY] [--backup-folder PATH] [--postgres-user USER]
        shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
        shiso-agent job allow databases --environment ID [--unit U.service]
-       shiso-agent job allow restoretest --name N --environment ID --unit U.service --code FOLDER [--code FOLDER]...
        shiso-agent job list
        shiso-agent job last
        shiso-agent job remove server
@@ -85,14 +84,14 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		}
 		return nil
 	}
-	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" || args[0] == "allow" && args[1] == "deploy" {
+	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" || args[0] == "allow" && (args[1] == "deploy" || args[1] == "restoretest") {
 		return errors.New(usage)
 	}
 	switch args[1] {
 	case "deploy":
 		return deployCommand(ctx, args[2:], in, out)
 	case "restoretest":
-		return restoreCommand(ctx, args[0], args[2:], in, out)
+		return restoreCommand(ctx, args[2:], in, out)
 	}
 	var u backupUnit
 	var environment string
@@ -282,12 +281,16 @@ func (s server) odooService(ctx context.Context, unit string) (p properties, who
 	if !isOdooConf(conf) {
 		return nil, who, "", set, fmt.Errorf("%s is not an odoo.conf: it has no [options]", path)
 	}
-	data := "/var/lib/odoo" // Odoo's default without a home folder
-	if info, err := os.Stat(s.at(who.home)); err == nil && info.IsDir() {
-		data = filepath.Join(who.home, ".local/share/Odoo")
-	}
-	set, err = settings(argv, conf, who.name, data)
+	set, err = settings(argv, conf, who.name, s.dataDefault(who))
 	return p, who, path, set, err
+}
+
+// dataDefault is where an Odoo of this user keeps its files when nothing names a folder.
+func (s server) dataDefault(who accountOf) string {
+	if info, err := os.Stat(s.at(who.home)); err == nil && info.IsDir() {
+		return filepath.Join(who.home, ".local/share/Odoo")
+	}
+	return "/var/lib/odoo"
 }
 
 // isOdoo: the start line, which only root writes, or what runs, so that an Odoo behind a start script keeps its backups.
@@ -386,11 +389,16 @@ func (s server) mayEnter(who accountOf, path string) error {
 	return reaches(u, path)
 }
 
-// reaches is an error when who cannot get into the folder at path. No program is started as who for that: it
-// would run in root's terminal and folder, and who could stop it, look into it, take it over, or answer for it.
-// A thread of this process asks instead, with who's rights to files and still root's in everything else. It is
-// locked and never given back, so it ends with the question.
+// reaches is an error when who cannot get into the folder at path.
 func reaches(who *user.User, path string) error {
+	return asUser(who, func() error { return unix.Stat(path+"/.", new(unix.Stat_t)) }) // needs the right to enter path itself
+}
+
+// asUser runs ask with who's rights to files. No program is started as who for that: it would run in root's terminal
+// and folder, and who could stop it, look into it, take it over, or answer for it. A thread of this process asks
+// instead, with who's rights to files and still root's in everything else. It is locked and never given back, so it
+// ends with the question.
+func asUser(who *user.User, ask func() error) error {
 	userID, err1 := strconv.ParseUint(who.Uid, 10, 32)
 	groupID, err2 := strconv.ParseUint(who.Gid, 10, 32)
 	names, err3 := who.GroupIds()
@@ -421,7 +429,7 @@ func reaches(who *user.User, path string) error {
 			if err := errors.Join(err1, err2); err != nil || g != gid || u != uid {
 				return fmt.Errorf("the rights of %s could not be taken: %w", who.Username, errors.Join(err, unix.EPERM))
 			}
-			return unix.Stat(path+"/.", new(unix.Stat_t)) // needs the right to enter path itself
+			return ask()
 		}()
 	}()
 	return <-answer
@@ -752,21 +760,39 @@ const backupFolderMode = 0o2750
 
 // backupIsThere: all of it is as allowBackup would make it.
 func (s server) backupIsThere(ctx context.Context, u backupUnit, gid string, who, agent accountOf) bool {
-	unit := u.unit() + ".service"
-	is := func(path, uid, group string, mode fs.FileMode) bool {
-		info, owner, of, err := s.ownerOf(path)
-		return err == nil && info.IsDir() && info.Mode()&(fs.ModePerm|fs.ModeSetgid) == mode && owner == uid && of == group
-	}
-	text, _ := s.readOwn(filepath.Join(unitDir, unit))
-	drop, _ := s.readOwn(agentDropIn)
 	named, _, _ := s.readSmall(filepath.Join(u.Folder, databaseFile), unix.O_NOFOLLOW)
+	return gid != "" && string(named) == u.Database+"\n" && s.jobIsThere(ctx, u.unit()+".service", u.render()) &&
+		s.foldersAre(folder{u.Folder, who.uid, gid, 0o2750}, folder{RequestFolder(u.unit()), agent.uid, who.gid, 0o750})
+}
+
+// jobIsThere: the unit has this text, systemd has read it, the helper may start it, and the agent can ask for it.
+func (s server) jobIsThere(ctx context.Context, unit, text string) bool {
+	there, _ := s.readOwn(filepath.Join(unitDir, unit))
+	drop, _ := s.readOwn(agentDropIn)
 	conf, err := os.ReadFile(s.at(helper.DefaultConfig))
 	after, wrong := listed(string(conf), unit, true, nil)
 	unread, unknown := s.unread(ctx, unit)
 	agentUnread, agentUnknown := s.unread(ctx, agentUnit)
 	return errors.Join(err, wrong, unknown, agentUnknown) == nil && !unread && !agentUnread && after == string(conf) &&
-		string(text) == u.render() && string(drop) == agentDropInText && string(named) == u.Database+"\n" && gid != "" &&
-		is(u.Folder, who.uid, gid, 0o750|fs.ModeSetgid) && is(RequestFolder(unit), agent.uid, who.gid, 0o750)
+		string(there) == text && string(drop) == agentDropInText
+}
+
+// foldersAre: each of them is there with its owner and mode.
+func (s server) foldersAre(folders ...folder) bool {
+	for _, f := range folders {
+		info, uid, gid, err := s.ownerOf(f.path)
+		mode := uint32(0)
+		if err == nil {
+			mode = uint32(info.Mode().Perm())
+			if info.Mode()&fs.ModeSetgid != 0 {
+				mode |= 0o2000
+			}
+		}
+		if err != nil || !info.IsDir() || mode != f.mode || uid != f.uid || gid != f.gid {
+			return false
+		}
+	}
+	return true
 }
 
 // lone is the number of a group in which only the user of the same name may be, "" when there is none. A member could read

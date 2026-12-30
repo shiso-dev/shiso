@@ -102,13 +102,15 @@ func TestNoRestoreTestThatOpensMore(t *testing.T) {
 		code   string
 		change func(w *world)
 	}{
-		"a web server":                      {"is not an Odoo", codeFolder, func(w *world) { w.service(odoo, "odoo", "/usr/sbin/webserver -c /etc/odoo/odoo.conf") }},
-		"a service of another environment":  {"belongs to environment 40", codeFolder, func(w *world) { w.write("/etc/systemd/system/shiso-job-backup-e40-d3.service", "Description=SHISO backup of "+odoo+": database prod\n") }},
+		"a web server": {"is not an Odoo", codeFolder, func(w *world) { w.service(odoo, "odoo", "/usr/sbin/webserver -c /etc/odoo/odoo.conf") }},
+		"a service of another environment": {"belongs to environment 40", codeFolder, func(w *world) {
+			w.write("/etc/systemd/system/shiso-job-backup-e40-d3.service", "Description=SHISO backup of "+odoo+": database prod\n")
+		}},
 		"a unit that somebody else can write": {"other than root", codeFolder, func(w *world) { w.chmod("/etc/systemd/system/"+odoo, 0o666) }},
-		"two names with one number":         {"shares its number", codeFolder, func(w *world) { w.users["alias"] = "4041 alias" }},
-		"a user that somebody else made":    {"did not make", codeFolder, func(w *world) { w.users["shiso-test-41"], w.groups["shiso-test-41"] = "990 shiso-test-41", "990" }},
-		"a folder of the system":            {"/etc is not for", "/etc/odoo", func(*world) {}},
-		"a home":                            {"home of the user anna", "/home/anna", func(w *world) { w.write("/home/anna/x.py", "") }},
+		"two names with one number":           {"shares its number", codeFolder, func(w *world) { w.users["alias"] = "4041 alias" }},
+		"a user that somebody else made":      {"did not make", codeFolder, func(w *world) { w.users["shiso-test-41"], w.groups["shiso-test-41"] = "990 shiso-test-41", "990" }},
+		"a folder of the system":              {"/etc is not for", "/etc/odoo", func(*world) {}},
+		"a home":                              {"home of the user anna", "/home/anna", func(w *world) { w.write("/home/anna/x.py", "") }},
 		"code that Odoo cannot reach": {"cannot reach", codeFolder, func(w *world) {
 			w.s.reach = func(_ accountOf, path string) error {
 				if strings.HasSuffix(path, codeFolder) {
@@ -117,7 +119,15 @@ func TestNoRestoreTestThatOpensMore(t *testing.T) {
 				return nil
 			}
 		}},
-		"a file that Odoo cannot read": {"cannot read", codeFolder, func(w *world) { w.chmod(codeFile, 0) }},
+		"a file that Odoo cannot read": {"cannot read", codeFolder, func(w *world) {
+			w.chmod(codeFile, 0o600)
+			w.s.reach = func(_ accountOf, path string) error {
+				if path == codeFile {
+					return errors.New("permission denied")
+				}
+				return nil
+			}
+		}},
 		"a second name of a file": {"second name", codeFolder, func(w *world) {
 			w.chmod(codeFile, 0o600)
 			if err := os.Link(w.s.at(codeFile), w.s.at("/opt/odoo/other.py")); err != nil {

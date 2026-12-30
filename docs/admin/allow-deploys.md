@@ -10,7 +10,7 @@ State of this version: the server takes a setup from SHISO, and SHISO can ask it
 sudo shiso-agent job allow server --approval-key '<the key of your SHISO>'
 ```
 
-This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy is refused. Backups and restore tests that you allowed with their own command need no such yes.
+This is your yes for the whole server. The command says what SHISO, and whoever takes it over, can do from then on, and what this server cannot find out by itself. Read it: it holds for every Odoo there, also for one that is added later. Without this yes every order for a deploy, and every setup from SHISO, is refused. Backups that you allowed with their own command need no such yes.
 
 | Option | Meaning |
 |---|---|

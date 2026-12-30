@@ -152,7 +152,7 @@ func TestNoFolderAboveThoseOfSHISO(t *testing.T) {
 func TestTheCodeOfARestoreTestHoldsNothingOfSHISO(t *testing.T) {
 	var u restoreUnit
 	u.Environment = "41"
-	if err := u.checkCode("/usr/local/bin", nil); err == nil || !strings.Contains(err.Error(), "shiso") {
+	if err := here.checkCode(u, "/usr/local/bin", nil); err == nil || !strings.Contains(err.Error(), "shiso") {
 		t.Errorf("%v", err)
 	}
 }

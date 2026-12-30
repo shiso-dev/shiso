@@ -352,9 +352,9 @@ type loginRules struct {
 		Databases []string `json:"database"`
 		Method    string   `json:"auth_method"`
 		Users     []string `json:"user_name"`
-		Options []string
-		Error   string
-		File    string `json:"file_name"`
+		Options   []string
+		Error     string
+		File      string `json:"file_name"`
 	}
 	Roles []struct {
 		Name   string

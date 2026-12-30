@@ -151,8 +151,8 @@ func (s server) obey(ctx context.Context, r setup.Request) deploy.Result {
 
 // part runs the function of a command with arguments that this program builds.
 func (s server) part(ctx context.Context, environment int64, kind string, o statement.Setup, out io.Writer) error {
-	if environment == 0 || o.Part == "restoretest" {
-		return errors.New("this version of the agent sets up backups, deploys and the two ticks, and nothing else from SHISO: update the agent")
+	if environment == 0 {
+		return errors.New("this version of the agent sets up nothing for the whole server from SHISO: update the agent")
 	}
 	if err := s.agentAsIs(ctx); err != nil {
 		return err
@@ -165,8 +165,11 @@ func (s server) part(ctx context.Context, environment int64, kind string, o stat
 			return err
 		}
 	}
-	if o.Part == "backup" {
+	switch o.Part {
+	case "backup":
 		return s.backupPart(ctx, environment, o, out)
+	case "restoretest":
+		return s.restorePart(ctx, environment, o, out)
 	}
 	name := fmt.Sprintf("e%d", environment)
 	lists, err := s.lists()
