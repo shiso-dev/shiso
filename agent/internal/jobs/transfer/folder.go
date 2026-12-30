@@ -4,11 +4,19 @@ import (
 	"crypto/rand"
 	"io"
 	"os"
+	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
 )
+
+// own is the environment's folder below a destination's folder, which the setup makes for its user alone: a folder
+// destination can be shared by several environments, and none reads another's stores.
+func (q Request) own() string {
+	return path.Join(q.Folder, "e"+strconv.FormatInt(q.Environment, 10))
+}
 
 // testFolder writes into a folder of the server's own list. The folder is opened one part at a time, following no link,
 // and everything after that happens in what was opened: swapping a name afterwards leads nowhere.
@@ -17,7 +25,7 @@ func (j Job) testFolder(q Request) error {
 	if err != nil || !slices.Contains(allowed, q.Folder) {
 		return &failure{word: notAllowed}
 	}
-	dir, err := j.open(q.Folder)
+	dir, err := j.open(q.own())
 	if err != nil {
 		return err
 	}
@@ -32,7 +40,7 @@ func (j Job) testFolder(q Request) error {
 // folder in its place.
 func (j Job) open(folder string) (int, error) {
 	unsafe := &failure{word: folderUnsafe}
-	const flags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
+	const flags = unix.O_PATH | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 	dir, err := unix.Open(j.Base, flags, 0)
 	if err != nil {
 		return -1, unsafe

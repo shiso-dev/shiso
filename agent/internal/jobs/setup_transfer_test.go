@@ -29,7 +29,7 @@ func (w *world) has(path string) bool {
 	return err == nil
 }
 
-// mayWrite: the access list of the folder names the transfer user of environment 41.
+// mayWrite: the transfer user of environment 41 may pass through the folder, and no more.
 func (w *world) mayWrite(folder string) bool {
 	w.t.Helper()
 	f, err := os.Open(w.s.at(folder))
@@ -42,7 +42,7 @@ func (w *world) mayWrite(folder string) bool {
 		w.t.Fatal(err)
 	}
 	uid, _ := strconv.ParseUint(strings.Fields(w.users["shiso-transfer-41"])[0], 10, 32)
-	return slices.ContainsFunc(list, func(e aclEntry) bool { return e.Tag == aclUser && e.ID == uint32(uid) && e.Perm == 7 })
+	return slices.ContainsFunc(list, func(e aclEntry) bool { return e.Tag == aclUser && e.ID == uint32(uid) && e.Perm == 1 })
 }
 
 func TestTheSetupOfABackupSetsUpTheTransferJob(t *testing.T) {
@@ -191,11 +191,13 @@ func TestTheTransferJobAndTheCopyFolders(t *testing.T) {
 	if err != nil || !strings.Contains(out, copiesFolder) {
 		t.Fatal(err, out)
 	}
-	if !strings.Contains(w.read(transferE41), "BindPaths=-"+copiesFolder+"\n") || !w.mayWrite(copiesFolder) {
+	if !strings.Contains(w.read(transferE41), "BindPaths=-"+copiesFolder+"/e41\n") || !w.mayWrite(copiesFolder) {
 		t.Fatal(w.read(transferE41))
 	}
-	if info, _ := os.Stat(w.s.at(copiesFolder)); info.Mode()&os.ModeSticky == 0 {
-		t.Error("one environment could remove another's files")
+	// Its own folder below the destination's folder, which only its user can open.
+	uid := strings.Fields(w.users["shiso-transfer-41"])[0]
+	if info, got, _, err := w.s.ownerOf(copiesFolder + "/e41"); err != nil || got != uid || info.Mode().Perm() != 0o700 {
+		t.Error("the environment's folder", got, err)
 	}
 	if folders, err := w.s.Folders(41); err != nil || !slices.Equal(folders, []string{copiesFolder}) {
 		t.Error(folders, err)

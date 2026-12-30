@@ -83,7 +83,7 @@ func newSendRig(t *testing.T) *sendRig {
 
 	r.job.Base, r.job.Owner = t.TempDir(), uint32(os.Getuid())
 	r.copies = filepath.Join(r.job.Base, "copies")
-	if err := os.Mkdir(r.copies, 0o755); err != nil {
+	if err := os.MkdirAll(r.store1(), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	r.job.List = fixedList{7: {"/copies"}}
@@ -150,7 +150,7 @@ func TestABackupIsStoredOnlyAfterItWasReadBack(t *testing.T) {
 		}
 		at += i + len(want)
 	}
-	for _, want := range []string{"-r " + filepath.Join(r.copies, storeAt), "--no-cache", "--host e7", "--tag " + finished} {
+	for _, want := range []string{"-r " + filepath.Join(r.copies, "e7", storeAt), "--no-cache", "--host e7", "--tag " + finished} {
 		if !strings.Contains(calls, want) {
 			t.Fatalf("no %q:\n%s", want, calls)
 		}
@@ -347,4 +347,14 @@ func TestASendThatIsCancelledSaysSoAndSendsNothing(t *testing.T) {
 }
 
 // store1 is the folder that the job writes into for a folder destination.
-func (r *sendRig) store1() string { return r.copies }
+func (r *sendRig) store1() string { return filepath.Join(r.copies, "e7") }
+
+func TestEachEnvironmentHasItsOwnFolderInADestination(t *testing.T) {
+	r := newSendRig(t)
+	if l := r.send(); l.Event != "stored" {
+		t.Fatal(l, r.calls())
+	}
+	if !strings.Contains(r.calls(), "-r "+filepath.Join(r.copies, "e7", storeAt)+" ") {
+		t.Error(r.calls())
+	}
+}

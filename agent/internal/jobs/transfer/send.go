@@ -202,7 +202,7 @@ func (j Job) repository(ctx context.Context, q Request) (repository, func(), err
 		if err := j.mayCopyTo(q); err != nil {
 			return r, nil, err
 		}
-		r.args = []string{"-r", filepath.Join(j.Base, q.Folder, q.Send.Store), "--no-cache"}
+		r.args = []string{"-r", filepath.Join(j.Base, q.own(), q.Send.Store), "--no-cache"}
 		r.env = []string{"HOME=/nonexistent", "RESTIC_PASSWORD=" + values[passwordName]}
 		return r, func() {}, nil
 	}
@@ -235,7 +235,7 @@ func (j Job) why(ctx context.Context, q Request, s3 *client, size int64, err err
 		}
 		return err
 	}
-	dir, met := j.open(q.Folder)
+	dir, met := j.open(q.own())
 	if met != nil {
 		return met
 	}
@@ -266,7 +266,7 @@ func (j Job) mayCopyTo(q Request) error {
 	if err != nil || !slices.Contains(allowed, q.Folder) {
 		return &failure{word: notAllowed}
 	}
-	dir, err := j.open(q.Folder)
+	dir, err := j.open(q.own())
 	if err != nil {
 		return err
 	}

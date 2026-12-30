@@ -213,7 +213,7 @@ func TestTheForwarderLeadsToOneHostOnly(t *testing.T) {
 // folder makes the request and the list of a folder test, all below a base that stands for "/".
 func folder(t *testing.T, r *rig) string {
 	r.job.Base, r.job.Owner = t.TempDir(), uint32(os.Getuid())
-	if err := os.MkdirAll(filepath.Join(r.job.Base, "srv/backups"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(r.job.Base, "srv/backups/e7"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	r.job.List = fixedList{7: {"/srv/backups"}, 8: {"/srv/theirs"}}
@@ -236,7 +236,7 @@ func TestAFolderOfTheListIsTestedAndLeftEmpty(t *testing.T) {
 	r := newRig(t)
 	base := folder(t, r)
 	r.wants("tested", "", "")
-	empty(t, filepath.Join(base, "srv/backups"))
+	empty(t, filepath.Join(base, "srv/backups/e7"))
 }
 
 func TestAFolderThatIsNotOnTheListIsRefused(t *testing.T) {
@@ -303,7 +303,7 @@ func TestASwapBetweenTheCheckAndTheUseLeadsNowhere(t *testing.T) {
 		t.Fatal("not swapped")
 	}
 	empty(t, theirs)
-	empty(t, moved)
+	empty(t, filepath.Join(moved, "e7"))
 }
 
 func TestARequestInAnyOtherFormIsRefused(t *testing.T) {

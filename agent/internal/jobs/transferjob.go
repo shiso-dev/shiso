@@ -83,8 +83,8 @@ func (s server) checkCopies(folder, backups string) error {
 		return err
 	case !info.IsDir():
 		return fmt.Errorf("--copies-to %s is a link or a file", folder)
-	case uid != strconv.Itoa(s.uid) || info.Mode().Perm()&0o002 != 0:
-		return fmt.Errorf("--copies-to %s must belong to root and not be open to everybody", folder)
+	case uid != strconv.Itoa(s.uid) || info.Mode().Perm()&0o022 != 0:
+		return fmt.Errorf("--copies-to %s must belong to root and not be writable by its group or open to everybody", folder)
 	}
 	return nil
 }
@@ -189,7 +189,7 @@ BindReadOnlyPaths=-/run/systemd/resolve -/run/resolvconf -/run/NetworkManager
 BindReadOnlyPaths=-/etc/shiso-agent/server.json
 BindReadOnlyPaths={{.Request}}:/run/shiso-job/request
 {{range .Backups}}BindReadOnlyPaths=-{{.}}
-{{end}}{{range .Copies}}BindPaths=-{{.}}
+{{end}}{{range .Copies}}BindPaths=-{{.}}/e{{$.Environment}}
 {{end}}{{range .Confs}}InaccessiblePaths=-{{.}}
 {{end}}PrivateTmp=yes
 PrivateDevices=yes
@@ -229,7 +229,7 @@ func (t transferJob) render() string {
 func (t transferJob) say(out io.Writer) {
 	fmt.Fprintf(out, "\nSHISO may also start the job that sends finished backups to storage, as the user %s. It reads the finished\nbackups and changes nothing there, and has the network.\n", t.user())
 	for _, c := range t.copies {
-		fmt.Fprintf(out, "It may write in %s, as agreed for this server.\n", c)
+		fmt.Fprintf(out, "It may write in %s/e%s, a folder of its own below the one agreed for this server.\n", c, t.environment)
 	}
 	for _, c := range t.absent {
 		fmt.Fprintf(out, "%s was agreed for copies and is not there: it is left out until the next setup.\n", c)
@@ -272,20 +272,22 @@ func (s server) onFolder(folder string, edit func(f *os.File, list []aclEntry) (
 	return nil
 }
 
-// letsWrite gives the job's user, and nobody else, the right to write in the folder, by its access list: a shared
-// group would be one more group. The sticky bit keeps one environment from removing what another wrote there.
-func (s server) letsWrite(folder string, uid uint32) error {
-	return s.onFolder(folder, func(f *os.File, list []aclEntry) ([]aclEntry, error) {
-		info, err := f.Stat()
-		if err == nil && info.Mode()&fs.ModeSticky == 0 {
-			err = f.Chmod(info.Mode() | fs.ModeSticky)
-		}
-		if err != nil {
-			return nil, err
-		}
-		return withReader(list, uid, 7)
+// ownCopies makes the environment's folder below a folder for copies, which only its user can open, and lets that
+// user pass through the folder above by its access list: a shared group would be one more group.
+func (s server) ownCopies(folder, environment, uid, gid string) error {
+	n, err := strconv.ParseUint(uid, 10, 32)
+	if err != nil {
+		return err
+	}
+	if err := s.ownFolder(copiesOf(folder, environment), uid, gid, 0o700); err != nil {
+		return err
+	}
+	return s.onFolder(folder, func(_ *os.File, list []aclEntry) ([]aclEntry, error) {
+		return withReader(list, uint32(n), 1)
 	})
 }
+
+func copiesOf(folder, environment string) string { return filepath.Join(folder, "e"+environment) }
 
 func (s server) letsNot(folders []string, uid uint32) error {
 	var all []error
@@ -298,10 +300,10 @@ func (s server) letsNot(folders []string, uid uint32) error {
 	return errors.Join(all...)
 }
 
-func (s server) mayWriteTo(folder string, uid uint32) bool {
+func (s server) mayPass(folder string, uid uint32) bool {
 	may := false
 	s.onFolder(folder, func(_ *os.File, list []aclEntry) ([]aclEntry, error) {
-		may = slices.ContainsFunc(list, func(e aclEntry) bool { return e.Tag == aclUser && e.ID == uid && e.Perm == 7 })
+		may = slices.ContainsFunc(list, func(e aclEntry) bool { return e.Tag == aclUser && e.ID == uid && e.Perm == 1 })
 		return list, nil
 	})
 	return may
@@ -309,13 +311,19 @@ func (s server) mayWriteTo(folder string, uid uint32) bool {
 
 // transferIsThere: all of it is as makeTransfer would make it.
 func (s server) transferIsThere(ctx context.Context, t transferJob) bool {
-	uid, err := s.uidOf(ctx, t.user())
+	who, err := s.account(ctx, t.user())
+	if err != nil {
+		return false
+	}
+	uid, err := strconv.ParseUint(who.uid, 10, 32)
 	return err == nil && s.jobIsThere(ctx, t.unit(), t.render()) &&
 		s.foldersAre(folder{RequestFolder(t.unit()), t.agent.uid, t.gid, 0o750}) &&
-		!slices.ContainsFunc(t.copies, func(c string) bool { return !s.mayWriteTo(c, uid) })
+		!slices.ContainsFunc(t.copies, func(c string) bool {
+			return !s.mayPass(c, uint32(uid)) || !s.foldersAre(folder{copiesOf(c, t.environment), who.uid, t.gid, 0o700})
+		})
 }
 
-var copyLine = regexp.MustCompile(`(?m)^BindPaths=-(\S+)$`)
+var copyLine = regexp.MustCompile(`(?m)^BindPaths=-(\S+)/e[0-9]+$`)
 
 // boundCopies are the folders for copies that the installed job of this unit binds: those its user was let into. The
 // unit says it also when the yes is gone.
@@ -329,6 +337,10 @@ func (s server) boundCopies(unit string) (folders []string) {
 
 // makeTransfer writes the job. Its user and the group are there. The caller has the lock of the server.
 func (s server) makeTransfer(ctx context.Context, t transferJob) error {
+	who, err := s.account(ctx, t.user())
+	if err != nil {
+		return err
+	}
 	uid, err := s.uidOf(ctx, t.user())
 	if err != nil {
 		return err
@@ -344,7 +356,7 @@ func (s server) makeTransfer(ctx context.Context, t transferJob) error {
 		return err
 	}
 	for _, c := range t.copies {
-		if err := s.letsWrite(c, uid); err != nil {
+		if err := s.ownCopies(c, t.environment, who.uid, t.gid); err != nil {
 			return err
 		}
 	}
