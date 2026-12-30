@@ -15,6 +15,18 @@
   </record>
 
   <!-- Summary comes before Operations, which fleet has added by now; Health and Logs go between. -->
+  <record id="tenancy_environment_view_search_inherit_discovery" model="ir.ui.view">
+    <field name="name">environments.filters.discovery</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search" position="inside">
+        <filter name="not_checked" string="Not checked yet"
+                domain="[('observation', '=', False)]"/>
+      </xpath>
+    </field>
+  </record>
+
   <record id="tenancy_environment_view_form_inherit_discovery" model="ir.ui.view">
     <field name="name">environments.form.discovery</field>
     <field name="model">tenancy.Environment</field>

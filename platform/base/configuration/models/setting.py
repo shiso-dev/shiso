@@ -73,7 +73,7 @@ class Setting(models.Model):
         """The typed value of `raw`; ValueError says what is wrong (only an impossible value)."""
         if self.type == BOOL:
             if raw.lower() not in (*TRUE_WORDS, *FALSE_WORDS):
-                raise ValueError("must be yes or no (true or false)")
+                raise ValueError("must be true or false")
             return raw.lower() in TRUE_WORDS
         if self.type == INT:
             return self._whole_number(raw)

@@ -1,8 +1,8 @@
 # Let SHISO deploy to an Odoo of your server
 
-For the administrator of the server on which Odoo runs. SHISO can change nothing there before you ran this command, and it cannot run or change the command itself.
+For the administrator of the server on which Odoo runs. SHISO can change nothing there before you said yes on the server, and it cannot give that yes itself.
 
-State of this version: the command prepares a server, and SHISO can ask it to check again what you allowed. The deploy itself comes with a later version. Odoo as a service of systemd is supported, Docker is not yet.
+State of this version: the server takes a setup from SHISO, and SHISO can ask it to check again what was set up. The deploy itself comes with a later version. Odoo as a service of systemd is supported, Docker is not yet.
 
 ## First, once for each server
 
@@ -30,35 +30,41 @@ It works also when SHISO cannot be reached or a file of the agent is broken. No 
 
 SHISO goes on watching. Services that you wrote into `helper.toml` yourself stay there too: until you take those lines away, SHISO can still start and stop them.
 
-## The command for one environment
+## Then each environment is set up in SHISO
 
-SHISO shows the line to type. Read it before you run it: it says what SHISO may do from then on.
+Nobody types a command for an environment. A person sets it up in SHISO: the server looks, SHISO shows the server's own text, and the person approves exactly this text. The server changes nothing when it differs.
+
+The server reads the user, `odoo.conf`, the databases and the database role from the running service. A change of one of these, or of the kind of the environment, needs a new setup.
+
+The wrong service? What Odoo needs for its next start stays with the first one, so a setup refuses to name another. It says which file to take away and which Odoo to restart.
+
+While a deploy runs, or an unfinished one has Odoo closed, nothing is changed. The same holds while a change of the release was cut off, for example by a power cut: the server names the service to start, which puts back what ran before.
+
+On the server, `sudo shiso-agent job list` shows what is set up, `sudo shiso-agent job last` shows the last text in full, with the lines that you can paste into `psql` as the user `postgres` (not into a shell), and `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
+
+After an update of the agent, SHISO can show `bad_list`. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and set up the environment again. If the agent was not updated since, find out first who changed the file.
+
+## When a deploy is refused
+
+A deploy, and its setup, is refused when the code of the environment could reach what belongs to no Odoo, or when nobody can look. That is:
+
+- a database without Odoo's table `ir_module_module` that the role of `odoo.conf` reaches, or that `db_name` names;
+- a role that is a superuser, also when it has one database only;
+- any other role that the Odoo's system user can become on any PostgreSQL of this server, by `trust`, `peer` or `ident` in `pg_hba.conf`, if it reaches such a database;
+- a database that is open to every role and belongs to no Odoo. An empty one is shown instead when its owner also has an Odoo database, or when it is `postgres` or `template1`. Those two are only warned about, with the lines that close them: deployed code could leave objects in them, and what is in `template1` is copied into every new database. Close them; with something in one it is refused;
+- a foreign server with a login in a database that is reached;
+- rules that cannot be read for sure: a line with a mistake, an included file, a regular expression, another method than a password, `trust`, `peer`, `ident` or `reject`, or a file that changed and was not loaded;
+- a PostgreSQL that does not answer or is on another server.
+
+A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing.
+
+Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 
 ```sh
-sudo shiso-agent job allow deploy --name e41 --environment 41 --kind production --unit odoo-17.service \
-  --repository git@git.example.com:acme/odoo.git --submodule git@git.example.com:OCA/server-tools.git \
-  --host-key "git.example.com ssh-ed25519 AAAA..."
+sudo shiso-agent job allow databases --environment 41
 ```
 
-| Option | Meaning |
-|---|---|
-| `--name` | The name SHISO asks for: `e` and SHISO's number of the environment, so `e41` for environment 41. The unit is `shiso-job-deploy-<name>` |
-| `--environment`, `--kind` | SHISO's number of the environment, and `production`, `staging` or `development`. If the kind changes in SHISO, this server refuses its orders until you run the command again |
-| `--unit` | The Odoo service |
-| `--repository`, `--submodule` | Where the code may come from; `--submodule` once for each |
-| `--host-key` | The key of a Git host, as in a `known_hosts` file; once for each. Compare the printed fingerprint with the one the host publishes |
-| `--also` | Another service of the same environment that is not an Odoo, such as a web server that reads its files |
-| `--accept-rules` | SHISO may deploy without a person when its own rules say so. Never for production, for a staging copy, or for a shared Odoo |
-
-The command reads the user, `odoo.conf`, the databases and the database role from the running service. It prints everything, asks, and changes nothing before the answer `yes`. Run it again after any of these changes: it then prints only what is different.
-
-The wrong service? What Odoo needs for its next start stays with the first one, so the command refuses to name another. It says which file to take away and which Odoo to restart; run it again after that.
-
-While a deploy runs, or an unfinished one has Odoo closed, neither command changes anything. The same holds while a change of the release was cut off, for example by a power cut: the command names the service to start, which puts back what ran before. Then run the command again.
-
-`sudo shiso-agent job list` shows what is allowed. `sudo shiso-agent job remove deploy --name e41` takes it back; what Odoo needs for its next start stays and is named.
-
-After an update of the agent, SHISO can show `bad_list`, and a command can say that a list is of an older version. Then take `/etc/shiso-agent/jobs/deploy-<name>.json` away and run `job allow deploy` for that environment again, with the same options. If the agent was not updated since, find out first who changed the file.
+Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. Where nobody can say who may log in or what is there, your yes covers whatever that allows, now and later. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
 
 ## What it writes
 
@@ -143,26 +149,36 @@ The code of this environment can reach another one. Deploys then need a person w
 | Another service runs as the same user | Give each Odoo a user of its own. A process counts too, for example one that supervisord or `sudo` starts |
 | Another Odoo has the same database role, or nobody can say which one it has | Give each Odoo a role of its own, and start the other one with `-c /full/path/odoo.conf` that names it in `db_user`, without `PGUSER` |
 | Another Odoo loads Python code from a folder that belongs to this service's user, or nobody can say from where it loads it | What is deployed here could change that code. Give the other Odoo a copy of its own, or give this folder and those above it to root. Its `PYTHONPATH` has to be a list of full paths |
-| The role reaches another database, or has a right on something in it | Take the right away. If that database is a template, every role that may create databases can copy it: `ALTER DATABASE ... IS_TEMPLATE false` |
+| The role reaches the database of another Odoo, or has a right on something in it | Take the right away. If that database is a template, every role that may create databases can copy it: `ALTER DATABASE ... IS_TEMPLATE false` |
 | A database in `db_name` does not belong to the role | Make the role its owner |
 | No `db_name`, and the role has more than one database | Name the databases of this environment in `db_name` |
 | A database is open | Every role of this PostgreSQL can create things in it, or has a right on a table. Run the lines that the command prints (below) |
-| The database is on another server | Nothing: nobody can see from here who else uses it |
 
-This is about what the code of this environment reaches. Whether another one reaches this one is said there, when the command or a check looks at the other one: for example when its role is a member of this role, may create roles, or was given a right in this database by its name. An Odoo that SHISO never looked at says nothing, so allow the deploys of each Odoo on a server that has several.
+This is about what the code of this environment reaches. Whether another one reaches this one is said there, when the command or a check looks at the other one: for example when its role is a member of this role, may create roles, or was given a right in this database by its name. An Odoo that SHISO never looked at says nothing, so set up each Odoo on a server that has several.
 
 ### Databases that are open to every role
 
 Up to version 14, PostgreSQL lets every role (`PUBLIC`) connect to every database and create functions there. A database that was carried over from such a version to a newer one keeps that. Code of one client could then leave a function that the Odoo of another one runs. The command and every check ask each database that this environment can connect to, and its own ones, what `PUBLIC` may do there. Its own databases, `postgres` and `template1` count only while another role can connect to them.
 
-Close each database to the others, as PostgreSQL's administrator. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
+Close each database to the others, as PostgreSQL's administrator: in `psql`, as the user `postgres`, never in a shell. The command prints the lines for what it found. For the database `acme_prod` of the role `acme`:
 
 ```sql
-\c acme_prod
-REVOKE CONNECT, TEMPORARY ON DATABASE "acme_prod" FROM PUBLIC;
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT ALL ON SCHEMA public TO "acme";
+\connect "dbname='acme_prod' host='/run/postgresql' port='5432'" \\
+\set here false \\
+SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) 'acme_prod' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '5432' AS here \gset \\
+\if :here \\
+BEGIN;
+REVOKE CONNECT, TEMPORARY ON DATABASE acme_prod FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT ALL ON SCHEMA public TO acme;
+COMMIT;
+\else \\
+\echo not connected to this database, nothing changed \\
+\endif \\
+\connect "dbname='postgres' host='/run/postgresql' port='5432'" \\
 ```
+
+The commands run only when `psql` reached that database on that port. When it prints `not connected to this database, nothing changed`, or says that the connect failed, see why, and paste again. After a failed connect, `psql` can leave out the rest of what you pasted, so paste the blocks that follow again too. Each block ends in the database `postgres`. Its commands count all together or not at all. The `\\` at the end of a line belongs to it.
+
+Lines are printed only when the names of the database, its owner, the schema and the table hold nothing but the letters A to Z, digits, space, `_`, `.` and `-`, do not begin with `-` or a space and do not end with a space, and when the path of the socket folder is as plain. For any other name, take the rights of `PUBLIC` away by hand.
 
 The owner of the database keeps all rights. Look first whether the Odoo of that database logs in as its owner (`\l` shows the owner), because otherwise it cannot connect afterwards. Make its role the owner, or give it rights of its own before you run the lines: `GRANT CONNECT, TEMPORARY ON DATABASE "acme_prod" TO` its name, and `GRANT ALL ON SCHEMA public TO` its name.
 
@@ -176,6 +192,8 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 \c template1
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ```
+
+By hand, look at the line `You are now connected` after each `\c`: when it fails, `psql` stays in the database that it was in.
 
 If somebody gave `PUBLIC` a right on tables, the command names one of them, with the line that takes it back. `\dp *.*` lists them all: `PUBLIC` is the entry that begins with `=`. For a whole schema:
 

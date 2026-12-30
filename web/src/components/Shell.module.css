@@ -141,12 +141,24 @@
   border-radius: var(--button-radius);
   cursor: pointer;
 }
-.appName:hover,
-.appName[aria-expanded="true"] {
+.appName:hover {
   background: var(--surface-hover);
 }
 .appName svg {
   color: var(--text-muted);
+}
+/* A button of the header whose menu is open keeps the tint it had under the pointer. */
+:where(.topbar) button[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+:is(.brand, .appName, .navLink, .searchButton, .themeButton, .userButton):is(
+    :active,
+    [data-pressed]
+  ):not([aria-expanded="true"]) {
+  filter: brightness(var(--press-shade));
+}
+.topbar > .navLink {
+  flex: none;
 }
 .navLink svg {
   flex: none;
@@ -163,7 +175,7 @@
   font-weight: var(--weight-medium);
   text-decoration: none;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--button-radius);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -175,13 +187,18 @@
   background: var(--surface-sunken);
 }
 .count {
-  min-inline-size: var(--count-width);
+  flex: none;
+  inline-size: var(--count-width);
   text-align: center;
-  padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--status-warning-bg);
   color: var(--status-warning-text);
   font-size: var(--text-12);
+}
+.count[data-quiet] {
+  /* the sunken grey cannot be seen on the dark header */
+  background: var(--border);
+  color: var(--text-muted);
 }
 /* Before the count is read, its place is kept, so the menu does not move when it arrives. */
 .count[data-pending] {
@@ -195,7 +212,7 @@
 .searchButton {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-block-size: var(--control-height);
   padding: 0 var(--space-2);
   color: var(--text-muted);
@@ -206,6 +223,21 @@
 }
 .searchButton:hover {
   background: var(--surface-hover);
+}
+/* The shortcut is one key cap, not one for each key. */
+.searchButton > span {
+  gap: var(--space-half);
+  margin: 0;
+  padding-inline: var(--space-1);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+}
+.searchButton kbd {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .searchField {
   position: absolute;
@@ -243,12 +275,17 @@
   gap: var(--space-2);
   max-inline-size: var(--account-width);
   min-block-size: var(--control-height);
+  /* at rest the avatar ends where the cards do; the tint reaches past, as the logo's on the left */
+  margin-inline-end: calc(-1 * var(--space-2));
   padding: var(--space-1) var(--space-2);
-  background: var(--surface-sunken);
+  background: transparent;
   color: var(--text);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--button-radius);
   cursor: pointer;
+}
+.userButton:hover {
+  background: var(--surface-hover);
 }
 .userButton[aria-current="page"] {
   color: var(--accent);
@@ -323,6 +360,10 @@
     padding-block: var(--space-3);
     background: var(--surface-subtle);
   }
+  /* The open search panel is inside the line: above the table's own stuck parts. */
+  .controlPanel[data-list]:has([role="dialog"]) {
+    z-index: var(--layer-popover);
+  }
   .content {
     --page-top: calc(var(--topbar-height) + var(--bar-height, 0rem));
   }
@@ -390,10 +431,6 @@
     var(--header-height, var(--topbar-height)) + var(--record-line, 0rem) +
       var(--line-room, 0rem) + var(--space-2)
   );
-}
-/* Beside the side list the line ends where the sheet ends. */
-.content:has([data-record-sheet]) [data-workspace-content] .controlPanel {
-  max-inline-size: var(--sheet-max);
 }
 /* A form with no button and no step tracker has no second row (decision 0119). */
 .content:has([data-bare-form]) .controlPanel {
@@ -545,6 +582,10 @@
   display: flex;
   align-items: center;
 }
+/* A place that holds nothing adds no gap after the name. */
+.crumbActions > span:empty {
+  display: none;
+}
 /* The gear is taller than the name's line and may not make it taller. */
 .current button {
   flex: none;
@@ -606,7 +647,8 @@
   min-block-size: var(--control-height);
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  /* with the room round the picture inside its button: as far from the name as on a record */
+  gap: var(--space-1);
 }
 .parents li > svg {
   inline-size: var(--space-3);
@@ -802,7 +844,7 @@ body:has([data-not-found]) .recordCreate:empty {
     gap: var(--space-2);
   }
   .userName,
-  .searchButton kbd {
+  .searchButton > span {
     display: none;
   }
 }
@@ -829,6 +871,11 @@ body:has([data-not-found]) .recordCreate:empty {
   }
   .navLink {
     padding-inline: var(--space-2);
+  }
+  .userButton {
+    justify-content: flex-end;
+    /* the phone's header is padded less than the page */
+    margin-inline-end: calc(var(--space-3) - var(--page-gutter));
   }
   .search {
     order: 3;
@@ -901,7 +948,7 @@ body:has([data-not-found]) .recordCreate:empty {
     font-size: var(--text-14);
   }
   .topbar .navLink {
-    padding-inline: 0;
+    padding-inline: var(--space-1);
   }
 }
 /* The narrowest phones: logo, app, bell, Attention and account still fit beside each other. */
@@ -913,6 +960,19 @@ body:has([data-not-found]) .recordCreate:empty {
   }
   .topbar .appName {
     padding-inline: 0;
+  }
+  /* the name stays apart from the logo, and the avatar still ends where the cards do */
+  .topbar .brand {
+    margin-inline-end: calc(var(--space-2) + var(--space-half));
+  }
+  /* a long app name and three controls share one row without its arrow */
+  .topbar .appName svg {
+    display: none;
+  }
+  .topbar .userButton {
+    margin-inline-end: calc(
+      var(--page-gutter) - var(--space-1) - var(--space-2)
+    );
   }
 }
 /* The wordmark has a white twin for the dark theme (the mock's shiso-wordmark-white.svg). */
@@ -971,6 +1031,9 @@ body:has([data-not-found]) .recordCreate:empty {
 /* The step tracker ends where the sheet ends; the pager above it ends where every list's does. */
 .panelBottom {
   max-inline-size: var(--sheet-max);
+}
+[data-workspace-content] .panelBottom {
+  max-inline-size: none;
 }
 
 @media (max-width: 45rem) {

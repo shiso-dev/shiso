@@ -63,11 +63,13 @@ def plain(value: Any) -> Any:
 # tabs added since: `monitoring`'s on an environment, `source`'s
 # (repositories, code), and the project's environments
 ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code", "environments")
-# the environment's columns and line added since, and the client's counter of environments
+# the environment's columns, filter and line added since, and the client's counter of environments
 ADDED_PARTS = (
     "alert",
     "health_status",
     "open_incidents",
+    "not_checked",
+    "environment_problems",
     "odoo_version",
     "client_email",
     "client.environments",
@@ -94,7 +96,12 @@ def without_added_parts(node: Any) -> Any:
         return out
     if isinstance(node, dict):
         added = ("clear_history", "address_filters")
-        return {k: without_added_parts(v) for k, v in node.items() if k not in added}
+        empty = ("help_field", "input_field")  # later keys: left out only where nothing is set
+        return {
+            k: without_added_parts(v)
+            for k, v in node.items()
+            if k not in added and (v or k not in empty)
+        }
     return node
 
 

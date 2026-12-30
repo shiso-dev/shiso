@@ -10,7 +10,11 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework.request import Request
 
-from base.accounts.authority import AuthorityContext, visible_environments
+from base.accounts.authority import (
+    AuthorityContext,
+    visible_environments,
+    visible_projects,
+)
 from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.scoping import authority_of
 from base.inheritance import Extends, computed, once
@@ -182,19 +186,46 @@ class ProjectProblems(Extends):
         found = environment_state.readable_active(request.user).filter(environment__isnull=False)
         return Q(pk__in=found.values("environment__project_id"))
 
+    # behind the filter; no column shows it
+    @computed(
+        schema={"type": "integer", "nullable": True},
+        groups="view_inventory:assigned",
+        search="with_a_problem",
+    )
+    def environment_problems(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        states = _project_states(records, request)
+        return {pk: sum(1 for s in own if s.problem) or None for pk, own in states.items()}
+
+    @classmethod
+    def with_a_problem(cls, request: Request) -> Q:
+        # judged as the sign is, so over every project the person may list
+        def read() -> Q:
+            projects = list(visible_projects(authority_of(request)))
+            states = _project_states(projects, request)
+            return Q(pk__in=[pk for pk, own in states.items() if any(s.problem for s in own)])
+
+        return once(request, ("projects_with_a_problem",), read)
+
 
 def _project_health(records: Sequence[Any], request: Request) -> dict[int, Any]:
+    states = _project_states(records, request)
+    return {pk: environment_state.summary(own) for pk, own in states.items()}
+
+
+def _project_states(
+    records: Sequence[Any], request: Request
+) -> dict[int, list[environment_state.State]]:
     """One judgement of all the environments of the page, so no query per card."""
 
-    def read() -> dict[int, Any]:
+    def read() -> dict[int, list[environment_state.State]]:
         rows = list(visible_environments(authority_of(request)).filter(project__in=records))
         states = environment_state.states(request, rows)
         found: dict[int, list[environment_state.State]] = {record.pk: [] for record in records}
         for env in rows:
             found[env.project_id].append(states[env.pk])
-        return {pk: environment_state.summary(own) for pk, own in found.items()}
+        return found
 
-    return once(request, ("project_health", *(r.pk for r in records)), read)
+    return once(request, ("project_states", *sorted(r.pk for r in records)), read)
 
 
 class HostMonitoring(Extends):

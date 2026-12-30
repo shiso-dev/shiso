@@ -20,7 +20,7 @@ from discovery.tests.discovery_access_helpers import seed_resource
 from discovery.tests.list_endpoints_helpers import seed_page
 from discovery.tests.m02_world import world as world
 from fleet.operations.models import Operation
-from fleet.tests.agents_helpers import make_agent
+from fleet.tests.agents_helpers import make_agent, make_host
 from fleet.tests.operations_helpers import set_state
 from monitoring.tests.alerts_helpers import make_incident
 from source.models import Repository
@@ -76,12 +76,13 @@ def test_consultant_summary_keeps_runtime_selection_and_other_clients_out(world)
 def test_attention_permissions_scoping_and_paging(world):
     api = api_as(world.admin)
     first = api.get("/api/v1/attention", {"page_size": 1}).json()
-    assert set(first) == {"count", "next", "previous", "results"}
+    assert set(first) == {"count", "next", "previous", "results", "filters", "folded"}
     assert len(first["results"]) == 1 and first["next"]
     second = api.get(first["next"]).json()
     assert api.get(second["previous"]).json() == first
     assert set(first["results"][0]) == {
         "kind", "id", "label", "detail", "status", "tone", "icon", "raised_at", "route",
+        "client", "client_name", "count", "list_label",
     }  # fmt: skip
     for params in ({"page_size": 101}, {"cursor": "!!!"}, {"client": "bad"}):
         assert api.get("/api/v1/attention", params).status_code == 400
@@ -93,20 +94,20 @@ def test_attention_permissions_scoping_and_paging(world):
         )
         response = api_as(user).get("/api/v1/attention").json()
         assert world.marker not in str(response)
-        assert not {"offline_host", "unassigned_database"} & {
+        assert not {"offline_host", "pending_host", "unassigned_database"} & {
             row["kind"] for row in response["results"]
         }
     # `detail` goes with its row, as `label` does: a person of another client gets neither.
     incident = make_incident(environment=Environment.objects.get(pk=world.a.envs["staging"]["id"]))
     seen = api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
-    assert incident.rule.label in {row["detail"] for row in seen}
+    assert any(incident.rule.label in row["detail"] for row in seen)
     other = make_user("attention-other-client")
     Grant.objects.create(
         user=other, role=Role.objects.get(key="developer"), client_id=world.b.client["id"]
     )
     theirs = api_as(other).get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert str(incident.pk) not in {row["id"] for row in theirs if row["kind"] == "open_incident"}
-    assert incident.rule.label not in {row["detail"] for row in theirs}
+    assert not any(incident.rule.label in row["detail"] for row in theirs)
     search = {"search": incident.rule.label}
     assert api_as(other).get("/api/v1/attention", search).json()["count"] == 0
     # A denied kind must never query, even when its queryset would return rows.
@@ -184,6 +185,8 @@ def test_every_attention_kind_uses_plain_labels_and_valid_routes(world, last_run
         project=staging.project, address="https://git.example/a.git",
         reached_at=timezone.now() - timedelta(days=2),
     )  # fmt: skip
+    make_host(enrolled=True)  # not heard from: offline
+    make_host()  # waiting to enrol
     last_run(timedelta(hours=4))
     rows = world.admin_api.get("/api/v1/attention", {"page_size": 100}).json()["results"]
     assert {row["kind"] for row in rows} == set(KINDS)

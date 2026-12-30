@@ -91,7 +91,7 @@ class OperationSerializer(ActionSerializer[Operation]):
         }
 
     def get_summary(self, obj: Operation) -> str:
-        return f"{self.get_title(obj)}."
+        return self.get_title(obj)
 
     @extend_schema_field(
         inline_serializer(
@@ -312,6 +312,10 @@ class OperationDetailSerializer(OperationSerializer):
             return ""
         if obj.state != Operation.State.WAITING_FOR_APPROVAL:
             return "This operation needs no approval." if self._needs_none(obj) else ""
+        viewer = self.context["request"].user
+        if approvals.is_own_request(viewer.pk, obj):
+            if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
+                return approvals.own_request_reason(obj)
         unassigned = reach(services.latest_effects(obj))[1]
         if unassigned or any(t["type"] == "host" for t in obj.targets):
             return "Waits for an administrator."

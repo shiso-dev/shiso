@@ -145,6 +145,7 @@ export function ListToolbar({
   const open = asked && (options || Boolean(search));
   const input = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (arrivedByReturn(window.history.state?.navigationKind))
@@ -158,7 +159,9 @@ export function ListToolbar({
     wasOpen.current = open;
     if (returnFocus)
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => input.current?.focus()),
+        requestAnimationFrame(() =>
+          input.current?.focus({ preventScroll: true }),
+        ),
       );
   }, [open]);
   useShortcut(
@@ -355,6 +358,7 @@ export function ListToolbar({
           <Suspense fallback={null}>
             <SearchPanel
               triggerRef={searchBox}
+              container={layer}
               filters={filters}
               groups={groups}
               params={params}
@@ -397,5 +401,12 @@ export function ListToolbar({
     </div>
   );
   // The search, pager and view switch sit in the page's top row, after the title.
-  return host ? createPortal(bar, host) : bar;
+  if (!host) return bar;
+  return createPortal(
+    <>
+      {bar}
+      <div ref={setLayer} className={styles.panelLayer} />
+    </>,
+    host,
+  );
 }

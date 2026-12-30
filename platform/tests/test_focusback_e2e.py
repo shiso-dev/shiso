@@ -157,7 +157,7 @@ def focus_is(page: Any) -> Any:
     }""")
 
 
-def test_the_focus_stays_on_save_while_it_runs(page, live_server, world):  # noqa: F811
+def test_the_focus_stays_on_save_until_the_answer(page, live_server, world):  # noqa: F811
     lone = client_page(page, live_server)
     lengthen(page)
     held = start_save(page, lone, at=300)
@@ -165,8 +165,9 @@ def test_the_focus_stays_on_save_while_it_runs(page, live_server, world):  # noq
     assert focus_is(page)["name"] == "Save changes", focus_is(page)
     held[0].continue_()
     reached(page, reads)  # saved, the record is being read again
+    expect(page.get_by_role("button", **EDIT)).to_be_focused()
     now = focus_is(page)
-    assert now["name"] == "Save changes" and abs(now["y"] - 300) <= 2, now
+    assert now["name"] == "Edit" and abs(now["y"] - 300) <= 2, now
     page.keyboard.press("Tab")
     now = focus_is(page)
     assert now["top"] and now["tag"] != "BODY" and abs(now["y"] - 300) <= 2, now

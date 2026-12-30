@@ -241,7 +241,7 @@ def test_approval_action_parity(world, role):
             "waiting_for_approval",
             "queued",
         }
-        with patch.object(approvals, "check_approve", wraps=approvals.check_approve) as check:
+        with patch.object(approvals, "check_decide", wraps=approvals.check_decide) as check:
             status = forged(
                 user,
                 "post",

@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from django.db import models
-from django.db.models import Count, Min, QuerySet
+from django.db.models import Count, Min, Q, QuerySet
 from rest_framework.request import Request
 
 from base.accounts import permission_keys
@@ -118,12 +118,18 @@ class EnvironmentDiscovery(Extends):
         "server_sharing": workspace.ISOLATION_LOOK,
     }
 
-    @computed(schema={"$ref": "#/components/schemas/Observation"})
+    @computed(schema={"$ref": "#/components/schemas/Observation"}, search="with_observation")
     def observation(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """When each environment was last checked, from the resources adopted into it."""
         resources = _resources(request, records)
         sampled = observed.sampled_for([r for rows in resources.values() for r in rows])
         return {env.pk: observation_data(resources[env.pk], sampled) for env in records}
+
+    @classmethod
+    def with_observation(cls, request: Request) -> Q:
+        """The environments that something was seen of; the others are "Not checked yet"."""
+        found = observed.observed_environments(request)
+        return Q(pk__in=[env.pk for env, o in found if o["freshness"] != "unknown"])
 
     @classmethod
     def problems(cls, records: Sequence[Environment], request: Request) -> dict[int, Any]:

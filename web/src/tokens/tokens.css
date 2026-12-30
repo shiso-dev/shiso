@@ -39,6 +39,8 @@
 
 :root {
   color-scheme: light;
+  /* every tick box, inherited by the whole app */
+  accent-color: var(--accent);
 
   /* Neutrals (b.css: --surface, --bg, --sunken, --raised, --hover, --select, --line, --line-strong) */
   --surface: #ffffff; /* cards, panels, inputs */
@@ -62,7 +64,7 @@
   --on-accent: #ffffff;
   /* the outline of links, menu items and table cells */
   --focus-ring: var(--accent);
-  --ring: rgba(0, 95, 115, 0.35); /* the halo around a focused button */
+  --ring: rgba(0, 95, 115, 0.7); /* the halo around a focused button */
 
   /* Status: a tint with its ink for the word. Always word + icon + colour. Stale, offline,
      unknown and canceled are neutral, never green (0080). */
@@ -124,10 +126,12 @@
   --shadow-card:
     0 1px 2px rgba(16, 16, 20, 0.05), 0 1px 1px rgba(16, 16, 20, 0.03); /* 1: resting cards */
   --shadow-popover:
-    0 4px 12px rgba(16, 16, 20, 0.08), 0 1px 3px rgba(16, 16, 20, 0.05); /* 2: menus, popovers, the hover lift */
+    0 4px 12px rgba(16, 16, 20, 0.08), 0 1px 3px rgba(16, 16, 20, 0.05); /* 2: menus, popovers, a button under the pointer */
   --shadow-dialog:
     0 20px 48px rgba(16, 16, 20, 0.16), 0 4px 12px rgba(16, 16, 20, 0.06); /* 3: dialogs */
   --shadow-button-hover: var(--shadow-popover); /* the sign-in pages name it */
+  /* the edge of a box with more to scroll */
+  --scroll-shade: color-mix(in srgb, var(--text) 14%, transparent);
   --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --tap: 2.75rem; /* 44px touch target (feature 13); phone pages reach it through --control-height and --row-height */
   --focus-width: 2px;
@@ -145,20 +149,23 @@
   --motion-ui: 120ms; /* hover, focus and tint changes */
   --motion-enter: 280ms; /* a dialog rising into place */
   --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --button-lift: -1px; /* the one hover every button shares */
+  /* a part of an accent chip under the pointer */
+  --accent-shade: color-mix(in srgb, var(--accent) 16%, transparent);
+  --press-shade: 0.85; /* a button held down: darker than under the pointer */
   --column-min: 96px;
   --column-max: 1200px;
   --column-initial: 12.5rem;
   --column-last-min: 18.75rem;
   --column-status-min: 12rem;
   --tooltip-width: 16rem;
+  --tooltip-list-width: 30rem;
   --line-width: 1px;
   --space-half: 0.125rem;
   --search-width: 32rem;
   --search-popup-width: 28rem;
   --search-popup-height: 28rem;
   --account-width: 12rem;
-  --count-width: 1.875rem; /* the Attention count's pill, two digits wide */
+  --count-width: 1.875rem; /* the Attention count's pill: two digits, and "99+" */
   --workspace-pane: 14rem;
   --toast-progress-size: 0.1875rem;
   --toast-duration: 4s; /* the countdown bar; TOAST_MS in lib/limits.ts is the same time */
@@ -263,7 +270,7 @@
   --accent-hover: #4cb8cc;
   --accent-subtle: #0e2a31;
   --on-accent: #04171c;
-  --ring: rgba(47, 166, 189, 0.4);
+  --ring: rgba(47, 166, 189, 0.7);
 
   --status-success-text: #4ade80;
   --status-success-bg: #0f2618;
@@ -287,4 +294,9 @@
   --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.65);
   --shadow-primary-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* a tick box starts where the other values of its column start */
+input[type="checkbox"] {
+  margin-inline-start: 0;
 }

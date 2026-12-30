@@ -32,6 +32,10 @@ class Field(Node):
     target_filter: str = ""
     # One plain sentence under the label's "?" icon, shown as a tooltip (decision 0130).
     help: str = ""
+    # The field of the record that holds this field's help (a setting's own text), and the one that
+    # describes its input where the kind differs from record to record.
+    help_field: str = ""
+    input_field: str = ""
     # A number that links to this tab of its record, at `route` and the record `reference_id`.
     tab: str = ""
     # What a read-only field shows on a New form before the record exists ("Not invited").
@@ -150,6 +154,8 @@ class Form(Group):
     title_context: str = ""
     # The muted example in an empty title input of a new record ("e.g. Staging 2").
     title_placeholder: str = ""
+    # The field of the record that holds the help beside the title.
+    help_field: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -49,7 +49,8 @@ WORDS = list(dict.fromkeys(STATUS_WORDS.values()))
 
 PLAN_HELP = "\n".join(
     (
-        "What the operation does on the server, one line per change; + is added, − is removed.",
+        "What the operation does on the server, one line per change; "
+        "+\u00a0is added, −\u00a0is removed.",
         "Release in use: the version of the code that runs.",
         "Add-ons path: the folders Odoo loads modules from, in this order.",
         "Also affects: other environments that use the same files or service.",
@@ -116,6 +117,8 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     )
     timeline["visible"] = ["!", ["approval_note", "!=", ""]]
     form["latest_plan"]["help"] = "The plan as SHISO stores it, for support."
+    for section in (ids, form["latest_plan"], form["result"]):
+        next(n for n in page["children"] if n["key"] == section["key"])["block"] = True  # headed
     # The verbs now come from the model API, in the order its registration lists them.
     declaration["verbs"] = ["delete", "approve", "reject", "revise", "cancel", "fail", "retry"]
     return expected

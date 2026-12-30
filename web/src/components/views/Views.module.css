@@ -28,6 +28,10 @@
 .withChatter > .card {
   max-inline-size: var(--sheet-max);
 }
+/* Beside a side list the page has no width of its own: the cards end where its header does. */
+[data-workspace-content] :is(.sheet, .withChatter > .card, .notice) {
+  max-inline-size: none;
+}
 .card[data-bare] {
   background: transparent;
   box-shadow: none;
@@ -138,7 +142,7 @@
 }
 /* Buttons (decision 0130). Three class names are the three shapes of one button: .button has
    a label, .iconButton is a square with a glyph, .textButton is a link. Everything they share
-   is written once in the lists below: the lift, the focus halo, disabled, loading and done.
+   is written once in the lists below: the hover, the focus halo, disabled, loading and done.
    The type (data-kind: primary, secondary, ghost, danger, danger-soft, link) only changes
    colour. A plain .button is secondary, .iconButton is ghost and .textButton is link. */
 .button,
@@ -163,8 +167,7 @@
   transition:
     background var(--motion-ui) var(--ease-out),
     color var(--motion-ui) var(--ease-out),
-    box-shadow var(--motion-ui) var(--ease-out),
-    transform var(--motion-ui) var(--ease-out);
+    box-shadow var(--motion-ui) var(--ease-out);
 }
 .button {
   padding: 0 var(--space-3);
@@ -263,15 +266,16 @@
   color: var(--accent);
   background: var(--surface-selected);
 }
-/* One hover for every type that has a body: lift 1px and gain the menu shadow (the link stays
-   text and underlines). Only the colour of each type changes. */
+/* One hover for every type that has a body: it gains the menu shadow and nothing moves (the link
+   stays text and underlines). Only the colour of each type changes. */
 :is(.button, .iconButton):not([data-kind="link"]):hover {
-  transform: translateY(var(--button-lift));
   box-shadow: var(--shadow-popover);
 }
-:is(.button, .iconButton, .textButton):active {
-  transform: none;
-  box-shadow: var(--shadow-card);
+:is(.button, .iconButton, .textButton):active:not(
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+  filter: brightness(var(--press-shade));
 }
 .button[data-kind="primary"]:hover {
   background: var(--accent-hover);
@@ -284,11 +288,16 @@
     var(--shadow-popover),
     0 0 0 var(--line-width) var(--border-strong);
 }
-.button[data-kind="ghost"]:hover,
+.button[data-kind="ghost"]:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+/* An icon button has no body: under the pointer it takes a tint and casts nothing. */
 .iconButton:not([data-kind]):hover,
 .iconButton[data-kind="ghost"]:hover {
   color: var(--text);
-  background: var(--surface);
+  background: var(--surface-hover);
+  box-shadow: none;
 }
 .button[data-kind="danger"]:hover {
   background: var(--status-danger-hover);
@@ -301,13 +310,13 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
   box-shadow: none;
-  transform: none;
 }
 :is(.button, .iconButton, .textButton):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 var(--ring-width) var(--ring);
+  /* a focused button always shows its ring: hovered, disabled, loading, done or in the pager */
+  box-shadow: 0 0 0 var(--ring-width) var(--ring) !important;
 }
-/* Disabled: one look for every type, a dimmed button with no shadow and no lift. */
+/* Disabled: one look for every type, a dimmed button with no shadow. */
 :is(.button, .iconButton, .textButton):disabled,
 :is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
     [data-loading]
@@ -316,7 +325,27 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
   box-shadow: none;
-  transform: none;
+}
+/* Opacity would take the focus ring along: with the focus, the same dimming is a wash of the
+   ground laid over the button, under the ring. */
+:is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
+    [data-loading]
+  ):focus-visible {
+  opacity: 1;
+}
+:is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
+    [data-loading]
+  ):focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(
+    in srgb,
+    var(--surface) calc(100% - var(--opacity-disabled) * 100%),
+    transparent
+  );
+  pointer-events: none;
 }
 :is(.button, .iconButton, .textButton)[data-loading],
 :is(.button, .iconButton, .textButton)[data-done] {
@@ -393,7 +422,7 @@
     0 0 0 var(--line-width) var(--border);
   overflow: hidden;
 }
-/* A joined group is one body: its buttons tint on hover and never lift on their own. */
+/* A joined group is one body: its buttons tint on hover and take no shadow of their own. */
 .pagerArrows .iconButton {
   inline-size: var(--control-height);
   block-size: var(--control-height);
@@ -420,6 +449,14 @@
 .pagerArrows .iconButton[aria-disabled="true"],
 .pagerArrows .iconButton[aria-disabled="true"]:hover {
   background: transparent;
+}
+/* the joined group cuts off what is outside it: the ring is drawn inside */
+.pagerArrows .iconButton:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring) !important;
+}
+/* and the wash of a dimmed one stays inside its ring */
+.pagerArrows .iconButton[aria-disabled="true"]:focus-visible::after {
+  inset: var(--ring-width);
 }
 .viewChoice {
   display: inline-flex;
@@ -603,6 +640,45 @@
   min-block-size: var(--control-compact);
   min-inline-size: var(--control-compact);
 }
+/* A button inside a field stays in the field: its tint and ring are a tile with the same room
+   above, below and at its end. The button itself reaches the field's edge, so it is hit as far. */
+.searchBox > .iconButton {
+  margin-inline-end: calc(-1 * var(--space-2));
+  isolation: isolate;
+}
+.searchBox > .iconButton::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1);
+  z-index: -1;
+  border-radius: var(--button-radius);
+}
+.searchBox > .iconButton:hover {
+  background: transparent;
+}
+.searchBox > .iconButton:hover::before,
+.searchBox > .iconButton[aria-expanded="true"]::before {
+  background: var(--surface-hover);
+}
+.searchBox > .iconButton:focus-visible {
+  /* its ring is the tile's, below */
+  box-shadow: none !important;
+}
+.searchBox > .iconButton:focus-visible::before {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+/* The cross of a filter stands in the chip's round end, and so do its tint and ring. */
+.searchBox .filterChip button {
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.searchBox .filterChip button:hover {
+  background: var(--accent-shade);
+}
+.searchBox .filterChip button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
 .searchPanel {
   inline-size: 100%;
   max-block-size: inherit;
@@ -616,6 +692,13 @@
 }
 .searchPopover {
   inline-size: var(--trigger-width);
+}
+/* The search panel is placed from here: inside the bar, outside what `.toolbar` styles. It is
+   wider than the bar by the room react-aria keeps to a container's edge (12px), or the panel
+   would stand that far right of its box. */
+.panelLayer {
+  position: relative;
+  margin-inline: calc(-1 * var(--space-3));
 }
 .panelColumn {
   min-inline-size: 0;
@@ -959,6 +1042,15 @@ p.menuItem {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cell > .helped {
+  display: flex;
+  align-items: center;
+}
+.helped > a {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* A badge is a block of its own width, so it sits at the middle of its row as text does. */
 @media (min-width: 40rem) {
   .cell > :is([data-tone], .kind) {
@@ -1005,29 +1097,96 @@ p.menuItem {
   background: var(--accent);
   inline-size: var(--space-half);
 }
+/* what stands small under a row's name */
+.below {
+  display: block;
+}
 .muted,
 .reason {
   color: var(--text-muted);
   font-size: var(--text-13);
 }
+/* Technical details: one grid a section, and all that is nested takes its two columns over. */
+/* a section further down stands about twice as far off as a row */
+section + section > .detailTitle {
+  margin-block-start: var(--space-12);
+}
+.detailRows {
+  display: grid;
+  /* the form's label column and rows (.kv): as wide as the longest label */
+  grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+  gap: var(--space-2) var(--label-gap);
+  margin: 0;
+}
+/* A tab's sections stand under one another: one width for all, so their values line up too. */
+[role="tabpanel"] .detailRows {
+  grid-template-columns: calc(var(--label-max) + var(--space-8)) minmax(0, 1fr);
+}
+.detailRows > div,
+.detailNest,
+.detailNest > .detailRows,
+.detailEntries,
+.detailEntries > li,
+.detailEntries > li > .detailRows {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.detailNest,
+.detailEntries,
+.detailEntries > li {
+  row-gap: var(--space-2);
+}
 .detailRows > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  padding-block: var(--space-1);
+  align-items: baseline;
 }
 .detailRows dt {
-  color: var(--text-muted);
-  min-inline-size: 12rem;
+  padding-inline-start: calc(var(--depth) * var(--space-4));
 }
 .detailRows dd {
   margin: 0;
+  padding-block-start: calc((var(--control-height) - 1lh) / 2);
   min-inline-size: 0;
+  min-block-size: var(--control-height);
   overflow-wrap: anywhere;
 }
-.detailRows .detailRows,
+.detailRows dd.detailNest {
+  padding-block: 0;
+  min-block-size: 0;
+}
+.detailEntries,
 .detailList {
-  padding-inline-start: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The line between two entries starts where they start. */
+.detailEntries > li + li::before {
+  content: "";
+  grid-column: 1 / -1;
+  margin-inline-start: calc(var(--depth) * var(--space-4));
+  border-block-start: var(--line-width) solid var(--border);
+}
+/* A phone: the label over its value, close to it, and the pairs apart. */
+@media (max-width: 45rem) {
+  .detailRows,
+  [role="tabpanel"] .detailRows {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-3);
+  }
+  .detailNest,
+  .detailEntries,
+  .detailEntries > li {
+    row-gap: var(--space-3);
+  }
+  .detailRows dt,
+  .detailRows dd:not(.detailNest) {
+    padding-block: 0;
+    min-block-size: 0;
+  }
+  .detailRows dd:not(.detailNest) {
+    padding-inline-start: calc(var(--depth) * var(--space-4));
+  }
 }
 .status,
 .observed {
@@ -1220,6 +1379,11 @@ p.menuItem {
   position: relative;
   inline-size: calc(var(--help-gap) + var(--text-14));
   block-size: var(--control-height);
+  /* with --help-gap before the picture: as far from the name as the gear is */
+  margin-inline-start: var(--space-2);
+}
+/* A refused name has its mark just after the input. */
+[data-title-stack]:has([aria-invalid="true"]) > .titleHelp {
   margin-inline-start: var(--space-6);
 }
 [data-record-kind] {
@@ -1374,13 +1538,15 @@ p.menuItem {
 }
 /* Every field label: weight 500 in the text colour, optional ones too (owner, 9 November; this
    overrides the mock's muted optional labels). */
-.kv dt {
+.kv dt,
+.detailRows dt {
   color: var(--text);
   font-weight: var(--weight-medium);
 }
 /* In edit mode the label's first line is centred on its control (b.css .field>label sits 6px down for
    the same reason), so the label and the field text share a line, whatever sits under the field. */
-.kv dt {
+.kv dt,
+.detailRows dt {
   align-self: start;
   padding-block-start: calc((var(--control-height) - 1lh) / 2);
 }
@@ -1456,6 +1622,19 @@ p.menuItem {
 .tab:hover,
 .tab[aria-selected="true"] {
   color: var(--text);
+}
+/* The keyboard's ring is the buttons' soft one, drawn inside the tab and clear of the line under
+   the chosen one. A mouse click shows none: only react-aria's own mark draws it. */
+.tab:focus-visible {
+  outline: none;
+}
+.tab[data-focus-visible]::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-half) 0 var(--space-1);
+  border-radius: var(--button-radius);
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+  pointer-events: none;
 }
 .tab[aria-selected="true"]::after {
   content: "";
@@ -2386,14 +2565,40 @@ p.menuItem {
 }
 /* At a column's head the icon stands after the word, inside the head's own line. */
 .columnTitle .helpTip,
+.helped .helpTip,
 :global(.phone-label) .helpTip {
   position: static;
   display: inline-grid;
   translate: none;
   vertical-align: middle;
+  justify-items: start;
+  /* a 24 px target that takes no more room than the icon and its gap: the box starts where the
+     word ends and reaches past the icon into the free space */
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  padding-inline-start: var(--help-gap);
+  margin-inline: 0 calc(var(--help-gap) + var(--text-14) - var(--space-6));
+  margin-block: calc((var(--text-14) - var(--space-6)) / 2);
+}
+/* the cut-off of a long name or head leaves the whole target of its "?" to be pressed */
+.columnTitle:has(.helpTip),
+.cell:has(.helpTip),
+.frame:not([data-measuring]) .cell > :has(> .helpTip) {
+  overflow: clip;
+  overflow-clip-margin: var(--space-2);
+}
+/* a column is measured by the icon, not by the target around it */
+.frame[data-measuring] .helpTip {
   min-inline-size: 0;
   min-block-size: 0;
-  margin-inline: var(--help-gap) 0;
+  padding: 0;
+  margin: 0 0 0 var(--help-gap);
+}
+/* at a head the box ends with the icon, so the head ends where its cells do */
+.columnTitle .helpTip {
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--help-gap) + var(--space-half));
+  margin-inline: calc(-1 * var(--space-half)) 0;
 }
 .helpTip svg {
   inline-size: var(--text-14);
@@ -2405,10 +2610,11 @@ p.menuItem {
 }
 /* One tooltip for help and (later) shortcut hints: the menu shadow and the theme tokens. */
 .tooltip {
+  /* one width from the first frame: at the screen's edge it moves, and is not squeezed */
+  inline-size: max-content;
   max-inline-size: min(var(--tooltip-width), calc(100vw - var(--space-8)));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
-  background: var(--surface-raised);
   color: var(--text);
   box-shadow: var(--shadow-popover);
   font-size: var(--text-13);
@@ -2417,6 +2623,42 @@ p.menuItem {
   /* a help with one line for each state keeps its lines */
   white-space: pre-line;
   z-index: var(--layer-popover);
+  /* react-aria caps the height to the free space: what does not fit scrolls inside */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* a shade at an edge with more text behind it: the two covers scroll with the text and hide
+     the two shades at the start and the end, so a help that fits shows neither */
+  background:
+    linear-gradient(var(--surface-raised) 0 0) top / 100% 0.75rem no-repeat
+      local,
+    linear-gradient(var(--surface-raised) 0 0) bottom / 100% 0.75rem no-repeat
+      local,
+    linear-gradient(var(--scroll-shade), transparent) top / 100% 0.75rem
+      no-repeat,
+    linear-gradient(transparent, var(--scroll-shade)) bottom / 100% 0.75rem
+      no-repeat,
+    var(--surface-raised);
+}
+.tooltip:has(> .helpList) {
+  inline-size: min(var(--tooltip-list-width), calc(100vw - var(--space-8)));
+  max-inline-size: none;
+}
+/* starts under the row of heads: react-aria would move a too tall window up, so its height is
+   capped here, over react-aria's inline maximum */
+.tooltip.capped {
+  max-block-size: var(--help-room) !important;
+}
+.helpList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.helpList li + li {
+  margin-block-start: var(--space-1);
+}
+.helpList strong {
+  font-weight: var(--weight-semibold);
 }
 .kbds {
   display: inline-flex;

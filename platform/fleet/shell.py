@@ -1,10 +1,11 @@
 """What fleet brings to the shell (`base/shell_parts.py`): servers and operations."""
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import Q, QuerySet
 from rest_framework.request import Request
+from rest_framework.serializers import ListSerializer
 
 from base.shell_parts import (
     SOON,
@@ -66,21 +67,29 @@ def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
     reasons = decisions.rejection_reasons(operations)
     items = []
     for obj, data in zip(operations, serializer.data, strict=True):
-        label = data["summary"]
-        if str(obj.pk) in reasons:
-            label = f"{label} Reason: {reasons[str(obj.pk)]}"
+        reason = reasons.get(str(obj.pk))
         items.append(
             attention_item(
                 _OPERATION_KINDS.get(obj.state, obj.state),
                 obj,
-                label,
+                data["title"],
                 obj.updated_at,
                 f"/operations/{obj.pk}",
                 clients.get(obj.pk, set()),
                 obj.pk in production,
+                detail=f"Reason: {reason}" if reason else "",
             )
         )
     return items
+
+
+def _operation_names(request: Request, operations: list[Any]) -> list[str]:
+    """The names as the list gives them, with only what the caller may see."""
+    many = OperationSerializer(operations, many=True, context={"request": request})
+    # the rows' own serializer, whose cached lookups then cover all of them
+    one = cast(ListSerializer[Any], many).child
+    assert isinstance(one, OperationSerializer)
+    return [one.get_title(operation) for operation in operations]
 
 
 def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
@@ -91,7 +100,8 @@ def _host_items(request: Request, view: Any) -> list[dict[str, Any]]:
             continue
         agent = latest_agent(host)
         raised = agent.last_seen if agent and agent.last_seen else host.created_at
-        item = attention_item("offline_host", host, host.name, raised, f"/hosts/{host.pk}", set())
+        kind = "pending_host" if state == "pending" else "offline_host"
+        item = attention_item(kind, host, host.name, raised, f"/hosts/{host.pk}", set())
         shown = look("agents.Host", "card_status", state)
         items.append(
             {**item, "status": shown["label"], "tone": shown["tone"], "icon": shown["icon"]}
@@ -115,7 +125,10 @@ ATTENTION = [
     ),
     AttentionSource(
         _host_items,
-        (AttentionKind("offline_host", "Offline", URGENT, "danger", "cross"),),
+        (
+            AttentionKind("offline_host", "Offline", URGENT, "danger", "cross"),
+            AttentionKind("pending_host", "Waiting to enrol", SOON, "neutral", "clock"),
+        ),
         viewset=HostViewSet,
         clients=no_clients,
     ),
@@ -128,7 +141,7 @@ SEARCH = [
         "operations",
         OperationViewSet,
         sequence=60,
-        label=lambda operation: str(operation.get_action_type_display()),
+        labels=_operation_names,
         context=lambda operation: str(operation.status),
         text_id=True,
     ),

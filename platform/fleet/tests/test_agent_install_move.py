@@ -48,6 +48,7 @@ def run(server: Path, body: str, stop_at: int = 0) -> subprocess.CompletedProces
     script = (
         f"set -eu\nCONF_DIR={server}/etc HELPER_CONF={server}/etc/helper.toml OLD_URL=\n"
         f"OLD_DIR={server}/old DEPLOY_DIR={server}/deploy HELPER_UNIT={server}/none TMP={server}\n"
+        f"SETUP_DIR={server}/setup\n"
         f"JOBS_LOCK={server}/jobs.lock\n"
         f"{function('say')}\n{function('allowed_before')}\n{function('drop_yes')}\n"
         f"{function('set_aside')}\n{body}"
@@ -95,3 +96,25 @@ def test_wherever_a_move_is_cut_off_the_old_key_does_not_count(server):
 def test_the_new_address_is_written_after_the_old_yes_is_gone():
     main = INSTALL_SH.read_text().split("\nmain() {", 1)[1]
     assert main.index("  set_aside\n") < main.index('mv -f "$CONF.new" "$CONF"')
+
+
+def test_the_text_of_the_setup_job_does_not_stay_for_the_next_shiso(server):
+    (server / "setup").mkdir()
+    (server / "setup" / "last.txt").write_text("of the old one")
+    done = run(server, "set_aside")
+    assert done.returncode == 0, done.stderr
+    assert not (server / "setup" / "last.txt").exists()
+    assert (server / "old" / "setup-last.txt").read_text() == "of the old one"
+    calls = (server / "count.calls").read_text()
+    assert "systemctl stop shiso-job-setup-server.service" in calls
+
+
+def test_a_server_where_only_the_setup_jobs_text_is_left_moves_it_too(server):
+    for name in ("server.json", "helper.toml", "agent.toml", "jobs/deploy-acme.json"):
+        (server / "etc" / name).unlink()
+    (server / "etc" / "jobs").rmdir()
+    (server / "deploy" / "41").rmdir()
+    (server / "deploy").rmdir()
+    (server / "setup").mkdir()
+    (server / "setup" / "last.txt").write_text("of the old one")
+    assert run(server, "allowed_before").returncode == 0
