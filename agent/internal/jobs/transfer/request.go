@@ -47,6 +47,7 @@ type Request struct {
 	Environment int64  `json:"environment"`
 	Kind        string `json:"kind"`             // "s3" or "local"
 	Folder      string `json:"folder,omitempty"` // of this server, for "local"
+	Send        *Send  `json:"send,omitempty"`   // nil: a test of the destination
 }
 
 // Text is the one way to write a request.
@@ -58,7 +59,8 @@ func (r Request) Text() string {
 // Valid says whether every value has its form. It does not say that this server allows any of it.
 func (r Request) Valid() bool {
 	folder := r.Kind == localKind && path.IsAbs(r.Folder) && path.Clean(r.Folder) == r.Folder && r.Folder != "/"
-	return idRe.MatchString(r.ID) && r.Environment > 0 && (folder || r.Kind == s3Kind && r.Folder == "")
+	return idRe.MatchString(r.ID) && r.Environment > 0 && (folder || r.Kind == s3Kind && r.Folder == "") &&
+		(r.Send == nil || r.Send.valid(r.Environment))
 }
 
 // readRequest reads a small file of the agent's, without following a link or waiting for a pipe.

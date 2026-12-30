@@ -1,6 +1,6 @@
-// Package transfer is the job on a client's server that talks to a backup destination. Here: the test of one. It writes a
-// small file, reads it back, compares it and removes it, and asks whether restic reaches the same storage. It makes no
-// store and needs no password of one.
+// Package transfer is the job on a client's server that talks to a backup destination. It sends a finished backup (send.go),
+// or tests a destination: it writes a small file, reads it back, compares it and removes it, and asks whether restic
+// reaches the same storage. A test makes no store and needs no password of one.
 //
 // The login of an S3 storage comes from the agent's memory over a socket (package secrets). It is in no argument, file or
 // output, and restic gets it in its environment only. Nothing a storage says leaves the server: an answer is fixed words.
@@ -46,6 +46,7 @@ type Job struct {
 	Roots       *x509.CertPool // nil: the server's own
 	Out         io.Writer
 	opened      func() // for a test: between the check of a folder and its use
+	most        int64  // how much may come down through the forwarder; 0: little, as a test needs
 }
 
 // New is the job as it runs on a server.
@@ -63,17 +64,23 @@ func New(environment int64, requests string, list List, secrets func(names ...st
 
 // Run does what the request asks and writes what became of it, as lines.
 func (j Job) Run(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, longest)
-	defer cancel()
 	q, err := readRequest(j.Requests)
 	if err != nil {
 		j.say(Line{Event: "failed", Error: badRequest})
 		return
 	}
 	j.say(Line{Event: "started", ID: q.ID})
-	var until string
+	limit := longest
+	if q.Send != nil {
+		limit = longestSend
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	var until, snapshot string
 	if q.Environment != j.Environment {
 		err = &failure{word: otherEnvironment}
+	} else if q.Send != nil {
+		snapshot, err = j.send(ctx, q)
 	} else if q.Kind == localKind {
 		err = j.testFolder(q)
 	} else {
@@ -81,6 +88,9 @@ func (j Job) Run(ctx context.Context) {
 	}
 	var f *failure
 	switch {
+	case err == nil && snapshot != "":
+		j.say(Line{Event: "stored", Snapshot: snapshot})
+		return
 	case err == nil:
 		j.say(Line{Event: "tested", Until: until})
 		return
@@ -111,11 +121,7 @@ func (j Job) testS3(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", &failure{word: noSecrets}
 	}
-	var p place
-	if json.Unmarshal([]byte(values[placeName]), &p) != nil {
-		return "", &failure{word: badRequest}
-	}
-	c, err := j.client(ctx, p, values[keyIDName], values[secretName])
+	c, err := j.storageOf(ctx, values)
 	if err != nil {
 		return "", err
 	}
@@ -124,6 +130,15 @@ func (j Job) testS3(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return until, j.restic(ctx, c)
+}
+
+// storageOf is the client of the S3 storage that the job's values name.
+func (j Job) storageOf(ctx context.Context, values map[string]string) (*client, error) {
+	var p place
+	if json.Unmarshal([]byte(values[placeName]), &p) != nil {
+		return nil, &failure{word: badRequest}
+	}
+	return j.client(ctx, p, values[keyIDName], values[secretName])
 }
 
 // name is a new name in the storage, of nothing that is there.

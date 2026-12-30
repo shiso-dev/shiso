@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -103,5 +104,5 @@ func (j Job) pass(ctx context.Context, w http.ResponseWriter, address string) {
 		io.Copy(far, buffered)
 		far.Close()
 	}()
-	io.Copy(c, io.LimitReader(far, mostToRead))
+	io.Copy(c, io.LimitReader(far, cmp.Or(j.most, mostToRead)))
 }

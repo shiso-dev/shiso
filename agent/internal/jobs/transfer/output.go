@@ -29,10 +29,18 @@ const (
 	cannotWrite      = "cannot_write"
 	stopped          = "stopped"
 	failed           = "failed"
+	// Of a send.
+	changed         = "changed"    // the backup on the server is not as it was captured
+	storeGone       = "store_gone" // it had backups and is not there
+	wrongKeyWord    = "wrong_key"
+	storeLockedWord = "store_locked"
+	uploadFailed    = "upload_failed"
+	readBackFailed  = "read_back" // what the store gives back is not what was sent
 )
 
 var words = []string{badRequest, otherEnvironment, noSecrets, notFound, addressRefused, privateAddress, unreachable, redirect, answerTooLong,
-	storageSaid, otherContent, notRemoved, resticMissing, resticFailed, notAllowed, folderUnsafe, cannotWrite, stopped, failed}
+	storageSaid, otherContent, notRemoved, resticMissing, resticFailed, notAllowed, folderUnsafe, cannotWrite, stopped, failed,
+	changed, storeGone, wrongKeyWord, storeLockedWord, uploadFailed, readBackFailed}
 
 // codes are what the storage's own word for an error becomes. Another one is said as the status of its answer.
 var codes = map[string]string{
@@ -52,12 +60,13 @@ func (f *failure) Error() string { return f.word }
 
 // Line is one line of the job's output, which the agent reads from the journal.
 type Line struct {
-	V     int    `json:"v"`
-	Event string `json:"event"` // started, tested or failed
-	ID    string `json:"id,omitempty"`
-	Error string `json:"error,omitempty"`
-	Code  string `json:"code,omitempty"`
-	Until string `json:"until,omitempty"` // the lock keeps the test file until this day
+	V        int    `json:"v"`
+	Event    string `json:"event"` // started, tested, stored or failed
+	ID       string `json:"id,omitempty"`
+	Error    string `json:"error,omitempty"`
+	Code     string `json:"code,omitempty"`
+	Until    string `json:"until,omitempty"`    // the lock keeps the test file until this day
+	Snapshot string `json:"snapshot,omitempty"` // of a stored backup
 }
 
 func (l Line) text() string {
@@ -71,10 +80,11 @@ func ParseLine(text string) (Line, bool) {
 	d := json.NewDecoder(bytes.NewReader([]byte(text)))
 	d.DisallowUnknownFields()
 	if d.Decode(&l) != nil || d.Decode(new(any)) != io.EOF || l.V != 1 ||
-		!slices.Contains([]string{"started", "tested", "failed"}, l.Event) ||
+		!slices.Contains([]string{"started", "tested", "stored", "failed"}, l.Event) ||
 		(l.Event == "failed") != slices.Contains(words, l.Error) || l.Error != "" && l.Event != "failed" ||
 		(l.Event == "started") != idRe.MatchString(l.ID) || l.ID != "" && l.Event != "started" ||
-		l.Code != "" && !codeRe.MatchString(l.Code) || l.Until != "" && !untilRe.MatchString(l.Until) {
+		l.Code != "" && !codeRe.MatchString(l.Code) || l.Until != "" && !untilRe.MatchString(l.Until) ||
+		(l.Event == "stored") != checksumRe.MatchString(l.Snapshot) || l.Snapshot != "" && l.Event != "stored" {
 		return Line{}, false
 	}
 	return l, true

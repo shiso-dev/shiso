@@ -1,0 +1,306 @@
+package transfer
+
+// Sending a finished backup: restic encrypts it into the store of its environment, then dump and manifest are read back
+// and compared with SHISO's numbers, and restic checks the store. Only after that the job says "stored". The capture is
+// only read, and no store is made again that had a backup.
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"math"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/copydb"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/backup"
+)
+
+const (
+	passwordName = "STORE_PASSWORD"
+	longestSend  = 12 * time.Hour
+	unlimited    = math.MaxInt64 // what may come down: a dump is read back whole
+
+	// restic's exit codes, from 0.17 on; noStore is one of them.
+	storeLocked = 11
+	wrongKey    = 12
+
+	largestManifest = 512 << 20 // as the backup job writes at most
+)
+
+// Send is what a request says about the backup to send.
+type Send struct {
+	Capture  string `json:"capture"`             // the folder of the finished backup
+	Manifest string `json:"manifest"`            // SHISO's SHA-256 of its manifest
+	Store    string `json:"store"`               // the store's path, as SHISO keeps it
+	New      bool   `json:"new,omitempty"`       // no backup was ever stored in it
+	Limit    int64  `json:"limit_kbs,omitempty"` // upload speed in KB/s; 0 is none
+}
+
+var storeRe = regexp.MustCompile(`^shiso-[0-9a-f-]{1,40}/[a-z0-9]{1,16}/e([1-9][0-9]{0,17})/[0-9a-f]{16}/([0-9]{4}-[0-9]{2}|all)$`)
+
+// valid: the store is one of this environment's, so no request can name another's.
+func (s Send) valid(environment int64) bool {
+	m := storeRe.FindStringSubmatch(s.Store)
+	return m != nil && m[1] == strconv.FormatInt(environment, 10) && checksumRe.MatchString(s.Manifest) && s.Limit >= 0 &&
+		path.IsAbs(s.Capture) && path.Clean(s.Capture) == s.Capture && backup.IsFinished(path.Base(s.Capture))
+}
+
+// repository is one store and how restic reaches it.
+type repository struct {
+	restic string
+	args   []string // before the command
+	env    []string
+}
+
+func (r repository) command(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, r.restic, append(slices.Clone(r.args), args...)...)
+	cmd.Env = r.env
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
+// code is restic's exit code; -1 when it did not run to an end.
+func code(err error) int {
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &exit):
+		return exit.ExitCode()
+	}
+	return -1
+}
+
+// send gives the snapshot that was stored and read back.
+func (j Job) send(ctx context.Context, q Request) (string, error) {
+	files, size, m, err := capture(q.Send)
+	if err != nil {
+		return "", &failure{word: changed}
+	}
+	if _, err := os.Stat(j.Restic); err != nil {
+		return "", &failure{word: resticMissing}
+	}
+	r, stop, err := j.repository(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	defer stop()
+	if err := r.open(ctx, q.Send.New); err != nil {
+		return "", err
+	}
+	snapshot, err := r.backup(ctx, q, files, size)
+	if err == nil {
+		err = r.readBack(ctx, snapshot, q.Send, m)
+	}
+	if err != nil {
+		r.forget(ctx, snapshot)
+		return "", err
+	}
+	return snapshot, nil
+}
+
+// capture compares the manifest with SHISO's number and the dump with the manifest, and counts what restic has to
+// take. Nothing is written and no link is followed.
+func capture(s *Send) (files, size int64, m copydb.Manifest, err error) {
+	seen, err := os.Lstat(s.Capture)
+	if err != nil || !seen.IsDir() {
+		return 0, 0, m, errors.Join(errNotAsCaptured, err)
+	}
+	root, err := os.OpenRoot(s.Capture)
+	if err != nil {
+		return 0, 0, m, err
+	}
+	defer root.Close()
+	if opened, err := root.Stat("."); err != nil || !os.SameFile(seen, opened) {
+		return 0, 0, m, errNotAsCaptured
+	}
+	var raw strings.Builder
+	manifestSize, sum, err := hashed(root, copydb.ManifestFile, &raw)
+	if err != nil || sum != s.Manifest || json.Unmarshal([]byte(raw.String()), &m) != nil {
+		return 0, 0, m, errNotAsCaptured
+	}
+	dumpSize, sum, err := hashed(root, copydb.DumpFile, io.Discard)
+	if err != nil || sum != m.Dump.SHA256 || dumpSize != m.Dump.Size {
+		return 0, 0, m, errNotAsCaptured
+	}
+	files, size = int64(len(m.Files))+2, manifestSize+dumpSize
+	for _, f := range m.Files {
+		size += f.Size
+	}
+	return files, size, m, nil
+}
+
+var errNotAsCaptured = errors.New("the backup is not as it was captured")
+
+// hashed reads a plain file of the capture into to.
+func hashed(root *os.Root, name string, to io.Writer) (int64, string, error) {
+	seen, err := root.Lstat(name)
+	if err != nil || !seen.Mode().IsRegular() || name == copydb.ManifestFile && seen.Size() > largestManifest {
+		return 0, "", errors.Join(fs.ErrInvalid, err)
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return 0, "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(h, to), f)
+	return n, hex.EncodeToString(h.Sum(nil)), err
+}
+
+// repository says where the store of a send is. For S3 it opens the forwarder, which stop closes.
+func (j Job) repository(ctx context.Context, q Request) (repository, func(), error) {
+	r := repository{restic: j.Restic}
+	names := []string{passwordName}
+	if q.Kind == s3Kind {
+		names = append(names, keyIDName, secretName, placeName)
+	}
+	values, err := j.Secrets(names...)
+	if err != nil || values[passwordName] == "" {
+		return r, nil, &failure{word: noSecrets}
+	}
+	if q.Kind == localKind {
+		if err := j.mayCopyTo(q); err != nil {
+			return r, nil, err
+		}
+		r.args = []string{"-r", filepath.Join(j.Base, q.Folder, q.Send.Store), "--no-cache"}
+		r.env = []string{"HOME=/nonexistent", "RESTIC_PASSWORD=" + values[passwordName]}
+		return r, func() {}, nil
+	}
+	c, err := j.storageOf(ctx, values)
+	if err != nil {
+		return r, nil, err
+	}
+	j.most = unlimited
+	way, stop, err := j.forward(ctx, c.hostPort(), c.address)
+	if err != nil {
+		return r, nil, err
+	}
+	at := strings.TrimPrefix(c.folder+"/"+q.Send.Store, "/")
+	r.args = []string{"-r", "s3:https://" + c.host + "/" + c.bucket + "/" + at, "-o", "s3.bucket-lookup=path", "--no-cache"}
+	r.env = c.environment(way, values[passwordName])
+	return r, stop, nil
+}
+
+// mayCopyTo: the folder is on the server's list and nobody can swap it.
+func (j Job) mayCopyTo(q Request) error {
+	allowed, err := j.List.Folders(q.Environment)
+	if err != nil || !slices.Contains(allowed, q.Folder) {
+		return &failure{word: notAllowed}
+	}
+	dir, err := j.open(q.Folder)
+	if err != nil {
+		return err
+	}
+	unix.Close(dir)
+	return nil
+}
+
+// open finds the store, or makes it when SHISO says that nothing was ever in it, and removes the locks that a run which
+// is no more left behind; restic leaves the lock of a run that still goes.
+func (r repository) open(ctx context.Context, isNew bool) error {
+	switch code(r.command(ctx, "cat", "config").Run()) {
+	case 0:
+	case noStore:
+		if !isNew {
+			return &failure{word: storeGone}
+		}
+		if r.command(ctx, "init").Run() != nil {
+			return &failure{word: uploadFailed}
+		}
+		return nil
+	case wrongKey:
+		return &failure{word: wrongKeyWord}
+	case storeLocked:
+		return &failure{word: storeLockedWord}
+	default:
+		return &failure{word: uploadFailed}
+	}
+	if err := r.command(ctx, "unlock").Run(); err != nil {
+		return &failure{word: storeLockedWord}
+	}
+	return nil
+}
+
+var checksumRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// backup gives the snapshot restic wrote, also when it then failed, so that it can be removed.
+func (r repository) backup(ctx context.Context, q Request, files, size int64) (string, error) {
+	args := []string{"backup", "--json", "--host", "e" + strconv.FormatInt(q.Environment, 10), "--tag", path.Base(q.Send.Capture)}
+	if q.Send.Limit > 0 {
+		args = append(args, "--limit-upload", strconv.FormatInt(q.Send.Limit, 10))
+	}
+	cmd := r.command(ctx, append(args, q.Send.Capture)...)
+	out, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return "", &failure{word: uploadFailed}
+	}
+	var summary struct {
+		Type     string `json:"message_type"`
+		Snapshot string `json:"snapshot_id"`
+		Files    int64  `json:"total_files_processed"`
+		Bytes    int64  `json:"total_bytes_processed"`
+	}
+	lines := bufio.NewScanner(out)
+	for lines.Scan() {
+		s := summary
+		if json.Unmarshal(lines.Bytes(), &s) == nil && s.Type == "summary" {
+			summary = s
+		}
+	}
+	io.Copy(io.Discard, out) // a line too long for the scanner must not leave restic waiting
+	snapshot := summary.Snapshot
+	if !checksumRe.MatchString(snapshot) {
+		snapshot = ""
+	}
+	switch {
+	case cmd.Wait() != nil || snapshot == "":
+		return snapshot, &failure{word: uploadFailed}
+	case summary.Files != files || summary.Bytes != size:
+		return snapshot, &failure{word: readBackFailed}
+	}
+	return snapshot, nil
+}
+
+// readBack takes dump and manifest out of the store again, compares them, and has restic check the whole store.
+// Nothing of it is written to the disk.
+func (r repository) readBack(ctx context.Context, snapshot string, s *Send, m copydb.Manifest) error {
+	for name, want := range map[string]string{copydb.DumpFile: m.Dump.SHA256, copydb.ManifestFile: s.Manifest} {
+		h := sha256.New()
+		cmd := r.command(ctx, "dump", snapshot, path.Join(s.Capture, name))
+		cmd.Stdout = h
+		if cmd.Run() != nil || hex.EncodeToString(h.Sum(nil)) != want {
+			return &failure{word: readBackFailed}
+		}
+	}
+	if r.command(ctx, "check").Run() != nil {
+		return &failure{word: readBackFailed}
+	}
+	return nil
+}
+
+// forget removes a snapshot that must not count, also after the run's time is up. A locked storage may refuse; SHISO
+// never lists it either way.
+func (r repository) forget(ctx context.Context, snapshot string) {
+	if snapshot == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	r.command(ctx, "forget", snapshot).Run()
+}
