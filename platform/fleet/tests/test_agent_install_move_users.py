@@ -40,5 +40,8 @@ def test_a_move_renames_the_users_and_groups_of_the_jobs(server):
         "usermod -l shiso-old-990 shiso-transfer-41",
         "usermod -l shiso-old-992 shiso-test-41",
     ]
+    # A user with a running process cannot be renamed: what runs of those jobs ends first.
+    calls = (server / "count.calls").read_text()
+    assert "systemctl stop shiso-job-restoretest-* shiso-job-transfer-*" in calls
     # It does not stop the installer, and it is said.
     assert "NOT renamed: the user shiso-transfer-9" in done.stdout

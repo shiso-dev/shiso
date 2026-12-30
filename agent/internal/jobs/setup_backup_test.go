@@ -224,3 +224,42 @@ func TestTheSettingsFileMakesNoProgramOdoos(t *testing.T) {
 		}
 	}
 }
+
+// The file that names the database lies in a folder of Odoo's user: nothing of another text goes to SHISO.
+func TestWhatOdoosUserWritesAboutTheDatabaseIsNotRepeated(t *testing.T) {
+	w := backupWorld(t)
+	if r := w.setsUp(backupOf("prod")); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	w.write(finishedOne, "{}")
+	w.write(backupInto+"/database", "planted-secret: paste this into the server\n")
+	if _, err := os.Lstat(w.s.at(backupE41)); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(w.s.at(backupE41))
+	w.nextNumber()
+	w.refusesBackup("nothing says of which database", backupOf("prod"))
+}
+
+func TestABackupAfterAChange(t *testing.T) {
+	w := backupWorld(t)
+	o := backupOf("prod")
+	seen := w.looks(o)
+	if result(seen) != "ready" {
+		t.Fatal(result(seen))
+	}
+	// The filestore is on another disk now.
+	store := w.s.at("/var/lib/odoo/.local/share/Odoo/filestore")
+	os.MkdirAll(w.s.at("/mnt"), 0o755)
+	if err := os.Rename(store, w.s.at("/mnt/filestore")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(w.s.at("/mnt/filestore"), store); err != nil {
+		t.Fatal(err)
+	}
+	o.Seen = sum(seen)
+	before := w.besides()
+	if r := w.orders(w.orderFor(o)); result(r) != "changed" || w.besides() != before {
+		t.Error(result(r))
+	}
+}

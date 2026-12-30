@@ -511,6 +511,10 @@ func (s server) sameDatabase(u backupUnit) error {
 			had = name
 		}
 	}
+	// Odoo's user can write that folder: what is no name of a database counts as nothing, and is not repeated.
+	if !database.MatchString(had) {
+		had = ""
+	}
 	switch {
 	case had == "" && s.approve != nil:
 		return fmt.Errorf("%s holds backups, and nothing says of which database: move them away first", u.Folder)

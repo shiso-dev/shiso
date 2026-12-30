@@ -255,7 +255,7 @@ func (j *Job) run(ctx context.Context, started time.Time) (Line, error) {
 }
 
 // makeFolder makes the folder that this run writes in. It is the job's alone until the backup is finished.
-// Others may write in the folder around it, so the job reaches everything through this one opened folder,
+// Whatever else runs as the job's user can write in the folder around it, so the job reaches everything through this one opened folder,
 // and first makes sure that it is its own.
 func makeFolder(parent *os.Root, name string) (*os.Root, error) {
 	if err := parent.Mkdir(name, 0o700); err != nil {
@@ -351,6 +351,7 @@ func (j *Job) remove(backups []string) (gone int) {
 		unfinished := filepath.Join(j.Folder, partialPrefix+rand.Text())
 		if !beingSent(path) && os.Rename(path, unfinished) == nil {
 			gone++
+			os.Chmod(unfinished, 0o700) // unfinished again: what a kill leaves of it is not the group's to read
 			j.reach("removing", 0)
 			os.RemoveAll(unfinished)
 		}
