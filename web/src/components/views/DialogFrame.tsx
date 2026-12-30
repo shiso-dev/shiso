@@ -54,6 +54,7 @@ export function DialogShell({
     <ModalOverlay
       isOpen
       isDismissable={dismissable}
+      isKeyboardDismissDisabled={!dismissable}
       className={`${styles.overlay} ${wide ? styles.overlayTop : ""}`}
       restoreFocus={restoreFocus}
       data-over-panel={overPanel || undefined}

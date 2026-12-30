@@ -11,6 +11,7 @@ import { FieldHelp } from "../ui/FieldHelp";
 import { WriteError } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
 import { formErrors } from "../../lib/form-errors";
+import { copyText } from "../../lib/copy";
 import { useServices, type Services } from "../../lib/services";
 import { notify } from "../Toasts";
 import { FieldGroup, FieldRow } from "../views/FieldInput";
@@ -113,6 +114,7 @@ function IssueToken({
   const { data } = useServices();
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
+  const shown = useRef<HTMLInputElement>(null);
   const write = useWrite(() => {});
   const issue = () =>
     write.run(async () => {
@@ -125,7 +127,8 @@ function IssueToken({
       await issued();
     });
   return (
-    <DialogShell dismissable={!write.pending} close={close}>
+    // the token is shown once: nothing but Done and the cross closes it
+    <DialogShell dismissable={!write.pending && !secret} close={close}>
       <DialogHeader
         title="Issue token"
         close={close}
@@ -141,6 +144,7 @@ function IssueToken({
             <FieldGroup>
               <FieldRow label="Token" htmlFor="sa-token">
                 <input
+                  ref={shown}
                   id="sa-token"
                   readOnly
                   value={secret}
@@ -161,9 +165,7 @@ function IssueToken({
           <Button
             kind="primary"
             onPress={() => {
-              void navigator.clipboard.writeText(secret).then(() => {
-                setCopied(true);
-              });
+              void copyText(secret, shown.current, "token").then(setCopied);
             }}
           >
             {copied ? "Copied" : "Copy token"}

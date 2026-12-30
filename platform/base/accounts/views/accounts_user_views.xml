@@ -30,8 +30,8 @@
       <form name="people.form" string="Person" title="display_name">
         <header>
           <button name="edit" string="Edit person" class="btn-primary"/>
-          <button name="send_invitation" string="Send invitation" class="btn-primary"/>
-          <button name="send_invitation_again" string="Send invitation again" class="btn-primary"/>
+          <button name="send_invitation" string="Create invitation link" class="btn-primary"/>
+          <button name="send_invitation_again" string="Create new invitation link" class="btn-primary"/>
           <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
                   confirm="This person can no longer sign in. You can reactivate them later."/>
           <button name="reactivate" string="Reactivate"/>
