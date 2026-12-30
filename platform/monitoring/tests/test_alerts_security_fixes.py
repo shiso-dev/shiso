@@ -136,15 +136,15 @@ def test_a_webhook_attempt_stops_at_its_total_deadline(monkeypatch):
 # 7. retry steps ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("bad", ["", "0", "a,b", "-5", "1,,2", "1, 0", "1.5"])
+@pytest.mark.parametrize("bad", ["", "0", "a,b", "-5", "1,,2", "1, 0", "1.5", "1530120", "5,10081"])
 def test_bad_retry_steps_are_refused(bad):
-    row = Setting.objects.get(key="monitoring.delivery_retry_minutes")
+    row = Setting.objects.get(key="base.mail_retry_minutes")
     with pytest.raises(ValueError):
         configuration.check(row, bad)
 
 
 def test_good_retry_steps_pass():
-    configuration.check(Setting.objects.get(key="monitoring.delivery_retry_minutes"), "1, 5,30")
+    configuration.check(Setting.objects.get(key="base.mail_retry_minutes"), "1, 5,30,10080")
 
 
 # 8. removing secrets -----------------------------------------------------------------------

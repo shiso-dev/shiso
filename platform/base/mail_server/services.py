@@ -6,7 +6,7 @@ seconds; the whole attempt (`base.deadline.run_within`) three times that, at mos
 a slow but healthy server is not given up. After the give-up nothing is sent: every write checks
 the attempt's tether first, and the socket is cut so the abandoned thread ends at once. The one
 thing that cannot be taken back is a message the server has already accepted: if its answer comes
-after the limit the result says so ("it may have been delivered"), and the delivery's retry can
+after the limit the result says so ("it may have been delivered"), and the queue's retry can
 then send it twice, never lose it."""
 
 import functools
@@ -15,6 +15,7 @@ import logging
 import smtplib
 import socket
 import ssl
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -204,7 +205,14 @@ def _failure(
     return TIMED_OUT if timed_out else _sentence(exc, password, private)
 
 
-def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
+def deliver(
+    server: MailServer,
+    address: str,
+    subject: str,
+    body: str,
+    headers: Mapping[str, str] | None = None,
+) -> Sent:
+    """Sends now. Only the queue (`queue.py`) and `send_test` call it."""
     password = server.read_password()
     if sends_password_in_clear(server.host, server.security, bool(password)):
         return Sent(ok=False, error="A password needs STARTTLS or SSL.")
@@ -222,19 +230,20 @@ def deliver(server: MailServer, address: str, subject: str, body: str) -> Sent:
         fail_silently=False,
     )
     try:
-        message = EmailMessage(subject, body, server.from_address, [address], connection=backend)
+        message = EmailMessage(
+            subject,
+            body,
+            server.from_address,
+            [address],
+            headers=dict(headers or {}),
+            connection=backend,
+        )
         run_within(total_seconds(timeout), tether, message.send)
     except Exception as exc:  # a mail server's refusal can be any smtplib or socket error
         if not backend.accepted:
             private = (address, server.user, server.from_address)
             return Sent(ok=False, error=_failure(exc, tether.handed_over, password, private))
     return Sent(ok=True)
-
-
-def send(address: str, subject: str, body: str) -> Sent:
-    """Through the first active server by sequence."""
-    server = first_active()
-    return deliver(server, address, subject, body) if server else Sent(ok=False, error=NO_SERVER)
 
 
 def send_test(server: MailServer, address: str) -> Sent:
