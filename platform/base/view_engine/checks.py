@@ -205,6 +205,10 @@ def _reference_errors(node: Field, tree: _Tree) -> list[str]:
         errors.append(f"Unknown display field: {node.display_field}")
     if node.field not in tree.declared:
         errors.append(f"Unknown field: {node.field}")
+    if node.help_field and node.help_field not in tree.declared:
+        errors.append(f"Unknown help field: {node.help_field}")
+    if node.input_field and node.input_field not in tree.declared:
+        errors.append(f"Unknown input field: {node.input_field}")
     if node.widget not in field_widgets() | view_widgets():  # as the XML reader allows
         errors.append(f"Unknown field widget: {node.widget}")
     return errors
@@ -279,6 +283,8 @@ def _form_errors(node: Form, tree: _Tree) -> list[str]:
         errors.append(f"Unknown title field: {node.title}")
     if node.title_context and node.title_context not in tree.declared:
         errors.append(f"Unknown title context: {node.title_context}")
+    if node.help_field and node.help_field not in tree.declared:
+        errors.append(f"Unknown help field: {node.help_field}")
     return errors
 
 

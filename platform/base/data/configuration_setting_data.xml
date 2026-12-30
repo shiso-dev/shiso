@@ -204,7 +204,7 @@
     <record id="configuration_setting_token_retention_days" model="configuration.Setting">
       <field name="key">base.token_retention_days</field>
       <field name="label">Keep used, revoked and expired tokens for (days)</field>
-      <field name="help">Also counts for invitation links, enrolment links and trusted browsers. None of them works any more: they stay only so you can see that they existed and when they ended. The clean-up runs once a day.</field>
+      <field name="help">How long a token that no longer works stays listed, so you can see that it existed and when it ended. Also counts for invitation links, enrolment links and trusted browsers. The clean-up runs once a day.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>

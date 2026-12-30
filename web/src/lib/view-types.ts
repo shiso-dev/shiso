@@ -92,6 +92,10 @@ export interface ViewNode {
   title_placeholder?: string;
   /** One plain sentence behind the label's help icon (decision 0130). */
   help?: string;
+  /** The field of the record that holds this field's help. */
+  help_field?: string;
+  /** The field of the record that says how this one is typed in. */
+  input_field?: string;
   /** A number that links to this tab of its record. */
   tab?: string;
   /** What a read-only field shows on a New form before the record exists. */
@@ -111,6 +115,7 @@ export interface FilterOption {
   endpoint?: string;
 }
 export interface InputSchema {
+  inputmode?: "numeric";
   type:
     | "text"
     | "password"
