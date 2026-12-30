@@ -56,7 +56,9 @@ def test_a_tab_has_a_soft_ring_for_the_keyboard_and_none_for_the_mouse(page, liv
     page.keyboard.press("ArrowLeft")
     page.keyboard.press("ArrowRight")
     assert style(tab, "outlineStyle") == ["none"]
-    ring, radius, bottom = style(tab, "boxShadow", "borderTopLeftRadius", "bottom", pseudo="::before")
+    ring, radius, bottom = style(
+        tab, "boxShadow", "borderTopLeftRadius", "bottom", pseudo="::before"
+    )
     assert ring != "none" and radius != "0px"
     assert float(bottom.removesuffix("px")) >= 2  # clear of the line under the chosen tab
 
@@ -79,7 +81,8 @@ SECTIONS = """() => [...document.querySelectorAll('[role=tabpanel] section[aria-
   return {name: s.getAttribute('aria-label'), heading: heading && heading.textContent,
     over: heading && rows.length && heading.getBoundingClientRect().bottom
       <= s.querySelector('dt').getBoundingClientRect().top + 1,
-    bullets: [...s.querySelectorAll('li')].filter(l => getComputedStyle(l).listStyleType !== 'none').length,
+    bullets: [...s.querySelectorAll('li')]
+      .filter(l => getComputedStyle(l).listStyleType !== 'none').length,
     text: s.textContent, rows};
 })"""
 
@@ -161,7 +164,8 @@ def test_a_page_with_a_side_list_ends_where_its_header_does(page, live_server, u
       const right = e => { const r = e.getBoundingClientRect();
         return r.right - parseFloat(getComputedStyle(e).paddingRight); };
       const top = document.querySelector('[data-workspace-content]');
-      return [right(top), ...[...top.querySelectorAll('[data-record-sheet], [data-record-sheet] ~ *, [class*=controlPanel]')]
+      const parts = '[data-record-sheet], [data-record-sheet] ~ *, [class*=controlPanel]';
+      return [right(top), ...[...top.querySelectorAll(parts)]
         .filter(e => e.getBoundingClientRect().width).map(right)];
     }""")
     assert header.count() == 1 and max(ends) - min(ends) <= 1, ends
