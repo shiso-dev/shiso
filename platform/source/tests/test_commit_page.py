@@ -147,6 +147,7 @@ def test_an_unread_submodule_never_gives_no_module(
         checking.look(repository.pk)
         row = page(commit_of(repository))
         assert row["has_modules"] is found and row["has_packages"] is found
+        assert row["modules_count"] == (1 if found else None)
         for note in (row["modules_note"], row["packages_note"]):
             assert note.startswith("Without ") and path in note
 
@@ -155,6 +156,14 @@ def test_a_commit_that_was_read_whole_has_no_such_line(world: Any, holds: Any) -
     row = page(read_with(world, holds, contents(modules=[module("shop", python=["zeep"])])))
     assert (row["modules_note"], row["packages_note"]) == ("", "")
     assert row["modules_count"] == 1  # S12
+
+
+def test_the_line_stands_above_the_table_that_has_rows() -> None:
+    """A form draws its blocks first, so the line has to be a block before the table."""
+    views = ElementTree.parse(SOURCE / "views/source_commit_views.xml")
+    blocks = [one.get("name") for one in views.iter("field") if one.get("block") == "1"]
+    assert blocks.index("modules_note") < blocks.index("modules")
+    assert blocks.index("packages_note") < blocks.index("python_packages")
 
 
 # --- M3: a typing mistake names its line ---

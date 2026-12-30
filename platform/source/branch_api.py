@@ -264,7 +264,8 @@ class CommitContentsSerializer(CommitSerializer):
             rows |= {name: found, f"{name}_note": note}
         rows |= {f"has_{name}": bool(rows[name]) for name in ("modules", "packages")}
         found_modules = len(rows["modules"])
-        rows["modules_count"] = None if unknown and not found_modules else found_modules
+        partial = unknown or missing  # then none found does not mean that there is none
+        rows["modules_count"] = None if partial and not found_modules else found_modules
         obj.rows = rows  # type: ignore[attr-defined]
         return super().to_representation(obj)
 

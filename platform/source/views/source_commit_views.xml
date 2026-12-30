@@ -42,14 +42,14 @@
         </group>
         <notebook>
           <page name="modules_tab" string="Modules">
-            <field name="modules_note" readonly="1" string="Modules"
+            <field name="modules_note" readonly="1" string="Modules" block="1"
                    invisible="[('modules_note', '=', '')]"/>
             <field name="modules" readonly="1" string="Found in this commit" widget="line_table" block="1"
                    invisible="[('has_modules', '=', False)]"
                    help="In the order in which Odoo looks for them: the main repository first, then the submodules.&#10;Of two copies of a module the first one is loaded.&#10;Folders whose name starts with a dot count only through a link."/>
           </page>
           <page name="python_tab" string="Python packages">
-            <field name="packages_note" readonly="1" string="Python packages"
+            <field name="packages_note" readonly="1" string="Python packages" block="1"
                    invisible="[('packages_note', '=', '')]"/>
             <field name="python_packages" readonly="1" string="Needed by this commit" widget="line_table"
                    block="1" invisible="[('has_packages', '=', False)]"
