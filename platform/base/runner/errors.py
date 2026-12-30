@@ -1,6 +1,7 @@
-"""What every activity needs: `_db` around it, an error that Temporal does not try again, and a sign
-of life while it works for long."""
+"""What every activity needs: `_db` around it, an error that Temporal does not try again, a sign of
+life while it works for long, and a worker that masks what Temporal keeps of a failure."""
 
+import dataclasses
 import functools
 import logging
 from collections.abc import Callable, Iterator
@@ -11,12 +12,31 @@ from threading import Event, Thread
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import close_old_connections
 from temporalio import activity
+from temporalio.api.failure.v1 import Failure
+from temporalio.converter import DataConverter, DefaultFailureConverter, PayloadConverter
 from temporalio.exceptions import ApplicationError
 
+from base.audit.redaction import scrub_error_text
 from base.runner.names import NON_RETRYABLE
 
 logger = logging.getLogger(__name__)
 BEAT_SECONDS = 10.0  # Temporal starts the work again after a minute without a sign of life
+
+
+class _Masked(DefaultFailureConverter):
+    """Temporal keeps every failure with its causes and stack traces. It calls this for each of
+    them, whatever raised it, so no activity has to mask its own."""
+
+    def to_failure(
+        self, exception: BaseException, payload_converter: PayloadConverter, failure: Failure
+    ) -> None:
+        super().to_failure(exception, payload_converter, failure)
+        failure.message = scrub_error_text(failure.message)
+        failure.stack_trace = scrub_error_text(failure.stack_trace)
+
+
+# every worker connects with this
+DATA_CONVERTER = dataclasses.replace(DataConverter.default, failure_converter_class=_Masked)
 
 
 def _non_retryable(message: str) -> ApplicationError:
@@ -30,7 +50,7 @@ def _db[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
         try:
             return fn(*args, **kwargs)
         except (ValidationError, PermissionDenied, ObjectDoesNotExist) as exc:
-            raise _non_retryable(f"{type(exc).__name__}: {exc}") from exc
+            raise _non_retryable(f"{type(exc).__name__}: {scrub_error_text(str(exc))}") from exc
         finally:
             close_old_connections()
 

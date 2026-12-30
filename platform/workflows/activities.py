@@ -19,7 +19,7 @@ from temporalio.exceptions import ApplicationError
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
-from base.audit.redaction import scrub_secrets
+from base.audit.redaction import scrub_error_text
 from base.configuration import values
 from base.runner import runs
 from base.runner.errors import _db as _db
@@ -252,7 +252,10 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         operation,
         client=services.audit_client(operation),
         outcome=AuditEvent.Outcome.FAILED,
-        detail={"reason": scrub_secrets(reason)[:MAX_REASON], **steps.service_results(operation)},
+        detail={
+            "reason": scrub_error_text(reason)[:MAX_REASON],
+            **steps.service_results(operation),
+        },
     )
 
 
@@ -325,7 +328,7 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             client=services.audit_client(operation),
             outcome=AuditEvent.Outcome.FAILED,
             detail={
-                "reason": scrub_secrets(reason)[:MAX_REASON],
+                "reason": scrub_error_text(reason)[:MAX_REASON],
                 **steps.service_results(operation),
             },
         )
