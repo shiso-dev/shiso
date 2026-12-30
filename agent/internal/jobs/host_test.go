@@ -409,6 +409,12 @@ func TestHost1ThePrintedLinesLetInOneRole(t *testing.T) {
 	dir := filepath.Dir(sh(t, "ls /etc/postgresql/*/main/pg_hba.conf"))
 	sh(t, "cp -a "+dir+" /root/pgconf && runuser -u postgres -- psql -XAtqc 'CREATE ROLE \"all\" LOGIN' -c 'CREATE ROLE clientb LOGIN'")
 	defer sh(t, "cp -a /root/pgconf/. "+dir+"/ && systemctl reload postgresql && runuser -u postgres -- psql -XAtqc 'DROP ROLE \"all\"' -c 'DROP ROLE clientb'")
+	// A backup is only of a database that the role owns, with Odoo's table of modules.
+	owns := func(role string) {
+		sh(t, "runuser -u postgres -- psql -XAtq -d prod -c 'ALTER DATABASE prod OWNER TO "+role+"' -c 'ALTER TABLE ir_module_module OWNER TO "+role+"'")
+	}
+	owns(`"all"`)
+	defer owns("odoo") // before the role is dropped
 	os.WriteFile("/etc/odoo/odoo.conf", []byte(strings.TrimSpace(string(was))+"\ndb_user = all\n"), 0o644)
 	out, _ := command("no", allowArgs(nil)...)
 	os.WriteFile("/etc/odoo/odoo.conf", was, 0o644)

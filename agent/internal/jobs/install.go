@@ -323,9 +323,6 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 	if !database.MatchString(u.Database) {
 		return who, fmt.Errorf("--database %q is not a name that Odoo accepts", u.Database)
 	}
-	if err := s.databaseOfOdoo(ctx, *u, set, who); err != nil {
-		return who, err
-	}
 	// The one time a link is followed: a filestore on another disk. The result is shown to the administrator.
 	store := filepath.Join(set.DataDir, "filestore")
 	if _, err := os.Stat(s.at(store)); err != nil {
@@ -340,6 +337,10 @@ func (s server) inspect(ctx context.Context, u *backupUnit) (accountOf, error) {
 		if err := s.mayEnter(who, path); err != nil {
 			return who, fmt.Errorf("the user %s cannot reach %s, which its Odoo is set to use: %w", who.name, path, err)
 		}
+	}
+	// Last: a socket that Odoo's user cannot reach is said as that.
+	if err := s.databaseOfOdoo(ctx, *u, set, who); err != nil {
+		return who, err
 	}
 	u.FilesRoot = s.filesRoot(store)
 	u.Filestore, err = filepath.Rel(u.FilesRoot, store)
