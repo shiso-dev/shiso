@@ -1,0 +1,3 @@
+{
+  "refusal": "code that is deployed here could reach what belongs to no Odoo, or nobody can see it: {found}. Close it, or allow it on this server: sudo shiso-agent job allow databases --environment {environment}"
+}

@@ -1,0 +1,208 @@
+package jobs
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// What somebody is told to paste holds printable ASCII only, and a name in it cannot end its quotes.
+func TestWhatIsPastedIsPlainASCII(t *testing.T) {
+	w := newWorld(t)
+	w.doors(`["else",true,true]`)
+	w.inside = map[string]string{"else": `{"create":true,"tables":0,"owner":"a\"; é","lines":"REVOKE CREATE ON SCHEMA \"é\" FROM PUBLIC;"}`}
+	out := w.mustAllow(argsOf())
+	if strings.Contains(out, "REVOKE") || strings.Contains(out, `a\"`) || strings.Contains(out, `a";`) || !strings.Contains(out, "No lines are given") ||
+		!strings.Contains(out, `is called "a\u0022\u003b \u00e9"`) {
+		t.Errorf("%s", out)
+	}
+	for _, call := range w.calls {
+		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "-c client_encoding=UTF8") {
+			t.Errorf("asked without it: %s", call)
+		}
+	}
+	for _, lines := range []string{"REVOKE é;", "REVOKE a;\nb", "x\u202ey"} {
+		if got := linesFor([]reached{{lines: lines}, {lines: "REVOKE b;"}}); got != "REVOKE b;" {
+			t.Errorf("%q", got)
+		}
+	}
+	if u := good(); u.check() != nil || !pasteable(strings.ReplaceAll(u.loginHint(), "\n", "")) {
+		t.Errorf("%q", u.loginHint())
+	}
+	u := good()
+	u.Database = "é"
+	if u.check() == nil {
+		t.Error("a name that no line may hold")
+	}
+}
+
+// The groups that only the unit of an Odoo gives count when asking who can write units.
+func TestAGroupThatOnlyTheUnitGives(t *testing.T) {
+	gid := strconv.Itoa(os.Getgid())
+	for what, c := range map[string][2]string{
+		"by name": {"SupplementaryGroups", "video staff"}, "by number": {"SupplementaryGroups", gid},
+		"as main group": {"Group", "staff"}, "main group by number": {"Group", gid},
+	} {
+		w := newWorld(t)
+		w.groups = map[string]string{"staff": gid, "video": "44", gid: gid}
+		w.units[odoo][c[0]] = c[1]
+		w.write("/etc/systemd/system/other.service", "[Service]\n")
+		os.Chmod(w.s.at("/etc/systemd/system/other.service"), 0o664)
+		w.refuses(what, "other.service", argsOf())
+	}
+}
+
+// A PostgreSQL that listens but whose socket is not to be found is said, once, without a path.
+func TestASocketThatCannotBeFound(t *testing.T) {
+	w := newWorld(t)
+	all := "x\n" + unixSocket("/run/postgresql/.s.PGSQL.5432")
+	for port := 5900; port < 5950; port++ {
+		all += unixSocket(fmt.Sprintf("/run/gone/.s.PGSQL.%d", port))
+	}
+	w.write("/proc/net/unix", all)
+	out := w.mustAllow(argsOf())
+	if strings.Count(out, "cannot be found here") != 1 || !strings.Contains(out, "port 5900, 5901") || strings.Contains(out, "5949") || strings.Contains(out, "/run/gone") {
+		t.Errorf("%s", out)
+	}
+	w.refuses("without a person", "cannot be found here", staging())
+}
+
+// What a yes covers where nobody can look is more than what stands there, and the sentence says so.
+func TestWhatTheYesCoversWhereNobodyCanLook(t *testing.T) {
+	w := newWorld(t)
+	w.rules(peerForAll, rule("/^c", "trust"))
+	out, _ := w.databases("no", "allow", "--environment", "41", "--unit", odoo)
+	if !strings.Contains(out, "your yes covers whatever") || strings.Contains(out, "one more database") {
+		t.Errorf("%s", out)
+	}
+}
+
+// A new yes for the server ends a setup that holds the lock.
+func TestAllowServerEndsTheSetupThatRuns(t *testing.T) {
+	w := newWorld(t)
+	if out, err := w.allowServer("yes\n", "--approval-key", signerA, "--backup-folder", "/srv/backups"); err != nil {
+		t.Fatal(err, out)
+	}
+	w.s.patience = 500 * time.Millisecond
+	held, err := w.s.openLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	if err := unix.Flock(int(held.Fd()), unix.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	run := w.s.run
+	w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {
+		if name == "systemctl" && args[0] == "stop" && args[len(args)-1] == setupName+".service" {
+			unix.Flock(int(held.Fd()), unix.LOCK_UN)
+		}
+		return run(ctx, uid, name, args...)
+	}
+	if out, err := w.allowServer("yes\n", "--approval-key", signerB); err != nil {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// PostgreSQL's peer takes the first name of a number, so the name of the unit has to be that one.
+func TestTwoNamesWithOneNumber(t *testing.T) {
+	w := newWorld(t)
+	w.users["alias"] = "4041 alias"
+	w.refuses("shares its number", "alias", argsOf())
+}
+
+// A link to a release that no deploy of this agent made would put its packages into Odoo.
+func TestAReleaseThatNoDeployOfOursMade(t *testing.T) {
+	w := newWorld(t)
+	w.write("/opt/shiso/envs/41/releases/old/x", "")
+	if err := os.Symlink("releases/old", w.s.at("/opt/shiso/envs/41/current")); err != nil {
+		t.Fatal(err)
+	}
+	w.refuses("a link of an earlier SHISO", "sudo rm /opt/shiso/envs/41/current", argsOf())
+	os.Remove(w.s.at("/opt/shiso/envs/41/current"))
+	w.mustAllow(argsOf())
+}
+
+func TestNoFolderAboveThoseOfSHISO(t *testing.T) {
+	for _, at := range []string{"/var", "/var/lib", "/etc", "/usr/local", "/run"} {
+		if outsideOurs("--backup-folder", at) == nil {
+			t.Errorf("%s as the folder of all backups", at)
+		}
+	}
+	for _, at := range []string{"/var/backups/shiso", "/var/lib/shiso-backups", "/srv/backups", "/mnt/b"} {
+		if err := outsideOurs("--backup-folder", at); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// The code of a restore test is never a folder that holds one of SHISO's.
+func TestTheCodeOfARestoreTestHoldsNothingOfSHISO(t *testing.T) {
+	var u restoreUnit
+	u.Environment = "41"
+	if err := u.checkCode("/usr/local/bin", nil); err == nil || !strings.Contains(err.Error(), "shiso") {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestAnExceptionThatStaysIsSaid(t *testing.T) {
+	w := newWorld(t)
+	w.mustAllow(argsOf())
+	accounting(w)
+	w.excuse()
+	const back = "sudo shiso-agent job remove databases --environment 41"
+	was := here
+	defer func() { here = was }()
+	here = w.s
+	var listed, removed bytes.Buffer
+	if err := list(&listed); err != nil || !strings.Contains(listed.String(), back) {
+		t.Errorf("%v\n%s", err, listed.String())
+	}
+	if err := w.s.removeDeploy(t.Context(), []string{"--name", "acme-prod"}, strings.NewReader("yes\n"), &removed); err != nil || !strings.Contains(removed.String(), back) {
+		t.Errorf("%v\n%s", err, removed.String())
+	}
+}
+
+// SHISO knows a refusal by its words, so the same file holds them for its tests.
+func TestTheRefusalThatSHISOKnows(t *testing.T) {
+	raw, err := os.ReadFile("../../../docs/protocol/vectors/beyond-odoo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct{ Refusal string }
+	if err := json.Unmarshal(raw, &v); err != nil || v.Refusal == "" {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer("{found}", "a; b", "{environment}", "41").Replace(v.Refusal)
+	if got := (unreachable{List{Environment: 41}, []reached{{text: "a"}, {text: "b"}}}).Error(); got != want {
+		t.Errorf("%q, the vector says %q", got, want)
+	}
+}
+
+// The two databases that PostgreSQL makes, empty and open to all, are shown with what that means and the lines that
+// close them. With something in one it is refused.
+func TestTheWarningForAnOpenPostgresAndTemplate1(t *testing.T) {
+	const means = "Code that is deployed here could leave objects in it, and what is in template1 is copied into every new database."
+	w := newWorld(t)
+	w.doors(`["postgres",true,true],["template1",true,true]`)
+	open := `{"create":true,"tables":0,"lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`
+	w.inside = map[string]string{"postgres": open, "template1": open}
+	w.about = map[string]string{"postgres": aboutEmpty, "template1": aboutEmpty}
+	out := w.mustAllow(argsOf())
+	if strings.Count(out, means) != 2 || strings.Count(out, "REVOKE CREATE ON SCHEMA public FROM PUBLIC;") != 2 ||
+		!strings.Contains(out, `database "postgres"`) || !strings.Contains(out, `database "template1"`) {
+		t.Errorf("%s", out)
+	}
+	for _, name := range []string{"postgres", "template1"} {
+		w.about = map[string]string{"postgres": aboutEmpty, "template1": aboutEmpty, name: aboutOther}
+		w.refuses(name+" is not empty", "no database of an Odoo's", argsOf())
+	}
+}

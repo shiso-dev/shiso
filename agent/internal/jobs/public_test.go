@@ -146,10 +146,10 @@ func TestManyOpenDatabases(t *testing.T) {
 func TestThePlaceOfAQuestion(t *testing.T) {
 	w := newWorld(t)
 	for name, want := range map[string]string{
-		"prod":                    `dbname='prod' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
-		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"prod":                    `dbname='prod' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		"host=/tmp/x user=y":      `dbname='host=/tmp/x user=y' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a' host='/tmp/x`:         `dbname='a\' host=\'/tmp/x' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
+		`a\' host=/tmp/x dbname=`: `dbname='a\\\' host=/tmp/x dbname=' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'`,
 	} {
 		w.calls = nil
 		var answer struct{ Create bool }
@@ -163,7 +163,7 @@ func TestThePlaceOfAQuestion(t *testing.T) {
 	w.calls = nil
 	w.mustAllow(argsOf())
 	for _, call := range w.calls {
-		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
+		if strings.HasPrefix(call, "psql ") && !strings.Contains(call, "options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'") {
 			t.Errorf("asked without it: %s", call)
 		}
 	}

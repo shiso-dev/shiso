@@ -4,6 +4,7 @@ package jobs
 // this system user, and every database that is reached.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -103,7 +104,15 @@ func TestLoginsThatAreNone(t *testing.T) {
 			w.roles = map[string]string{"/run/postgresql acme": noDatabases}
 		},
 		"a socket that is gone": func(w *world) {
-			w.write("/proc/net/unix", "x\n"+unixSocket("/run/postgresql/.s.PGSQL.5432")+unixSocket("/run/gone/.s.PGSQL.5999")+"x: 0 0 0 0 0 0 @/tmp/.s.PGSQL.1\n")
+			there := "x\n" + unixSocket("/run/postgresql/.s.PGSQL.5432")
+			w.write("/proc/net/unix", there+unixSocket("/run/gone/.s.PGSQL.5999")+"x: 0 0 0 0 0 0 @/tmp/.s.PGSQL.1\n")
+			run := w.s.run
+			w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {
+				if name == "getent" && args[len(args)-1] == "postgres" { // it ends while the sockets are looked at
+					w.write("/proc/net/unix", there)
+				}
+				return run(ctx, uid, name, args...)
+			}
 		},
 	} {
 		w := newWorld(t)
