@@ -247,17 +247,6 @@ func short(text string) string {
 	return text
 }
 
-func show(ctx context.Context, unit string) map[string]string {
-	text, _ := here.systemctl(ctx, "show", "--property=Id,LoadState,ActiveState,MainPID,User", "--", unit)
-	m := map[string]string{}
-	for _, line := range strings.Split(text, "\n") {
-		if k, v, ok := strings.Cut(line, "="); ok {
-			m[k] = v
-		}
-	}
-	return m
-}
-
 // odooService is what a running Odoo says about itself: its user, its odoo.conf and what it uses.
 func (s server) odooService(ctx context.Context, unit string) (p properties, who accountOf, path string, set odooSettings, err error) {
 	if !service.MatchString(unit) {
@@ -427,8 +416,6 @@ func reaches(who *user.User, path string) error {
 }
 
 // rootOnly: a real folder in which only root can create, rename or replace anything.
-func rootOnly(path string) bool { return here.rootOnly(path) }
-
 func (s server) rootOnly(path string) bool {
 	info, err := os.Lstat(s.at(path))
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0o022 != 0 {
