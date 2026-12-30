@@ -32,13 +32,12 @@ import (
 const (
 	usage = `usage: shiso-agent job allow server --approval-key KEY [--approval-key KEY] [--backup-folder PATH] [--postgres-user USER]
        shiso-agent job allow backup --name N --environment ID --unit U.service --database D --folder PATH
-       shiso-agent job allow deploy --name N --environment ID --kind production|staging|development --unit U.service
-             --repository ADDRESS [--submodule ADDRESS]...
-             [--host-key "HOST TYPE KEY"]... [--also OTHER.service]... [--accept-rules]
+       shiso-agent job allow databases --environment ID [--unit U.service]
        shiso-agent job allow restoretest --name N --environment ID --unit U.service --code FOLDER [--code FOLDER]...
        shiso-agent job list
        shiso-agent job last
        shiso-agent job remove server
+       shiso-agent job remove databases --environment ID
        shiso-agent job remove backup|deploy|restoretest --name N`
 
 	agentUnit  = "shiso-agent.service"
@@ -70,12 +69,21 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 	if len(args) > 1 && args[1] == "server" && (args[0] == "allow" || args[0] == "remove") {
 		return serverCommand(ctx, args[0], args[2:], in, out)
 	}
-	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" {
+	if len(args) > 1 && args[1] == "databases" && (args[0] == "allow" || args[0] == "remove") {
+		if err := asRoot(); err != nil {
+			return err
+		}
+		if err := here.databasesCommand(ctx, args[0], args[2:], in, out); err != nil {
+			return errors.New(plain(err.Error()))
+		}
+		return nil
+	}
+	if len(args) < 2 || !slices.Contains(kinds, args[1]) || args[0] != "allow" && args[0] != "remove" || args[0] == "allow" && args[1] == "deploy" {
 		return errors.New(usage)
 	}
 	switch args[1] {
 	case "deploy":
-		return deployCommand(ctx, args[0], args[2:], in, out)
+		return deployCommand(ctx, args[2:], in, out)
 	case "restoretest":
 		return restoreCommand(ctx, args[0], args[2:], in, out)
 	}

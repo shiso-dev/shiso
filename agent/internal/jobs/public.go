@@ -19,6 +19,7 @@ import (
 type cluster struct {
 	owner     int // the user it runs as
 	found     bool
+	super     bool // the role can do what a superuser can
 	databases []databaseOf
 	doors     []doorOf
 }
@@ -101,7 +102,8 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			continue
 		}
 		if len(open) == openMax || ctx.Err() != nil {
-			return append(open, reached{what: "unknown", text: "this role can connect to more databases than can be asked or named here. Take the right to connect to those of others away from PUBLIC, and look again"})
+			return append(open, reached{what: "unknown", text: "this role can connect to more databases than can be asked or named here. Take the right to connect to those of others away from PUBLIC, and look again",
+				beyond: &finding{Server: s.serverOf(set), Role: set.Role, Unclear: "many-databases"}})
 		}
 		var may struct {
 			Create bool
@@ -111,12 +113,13 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 		}
 		called, line := calledLike(d.name)
 		what := "database:" + strings.Trim(called, `"`)
+		unclear := &finding{Server: s.serverOf(set), Role: set.Role, Database: d.name, Unclear: "open"}
 		if d.busy {
-			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: it is being renamed, copied or dropped. Wait until that has ended, and look again", called), lines: line})
+			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: it is being renamed, copied or dropped. Wait until that has ended, and look again", called), lines: line, beyond: unclear})
 			continue
 		}
 		if err := s.ask(ctx, pg.owner, set, d.name, everybodyQuery, &may); err != nil {
-			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: %v", called, err), lines: line})
+			open = append(open, reached{what: what, text: fmt.Sprintf("nobody can say who may use the database %s: %v", called, err), lines: line, beyond: unclear})
 			continue
 		}
 		var can []string
@@ -144,7 +147,34 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 				way.lines += " And so for each other table."
 			}
 		}
+		about, err := s.about(ctx, pg.owner, set, d.name)
+		if err != nil {
+			way.text += fmt.Sprintf(" Nobody can say whether it is an Odoo's: %v", err)
+			way.beyond = unclear
+		} else if about.Foreign != "" {
+			open = append(open, s.foreignLogin(set, set.Role, d.name, about.Foreign))
+		}
+		ownerHasOdoo := func() bool {
+			return at >= 0 && slices.ContainsFunc(pg.databases, func(o databaseOf) bool {
+				if o.owner != pg.databases[at].owner || o.name == d.name {
+					return false
+				}
+				other, err := s.about(ctx, pg.owner, set, o.name)
+				return err == nil && other.Odoo
+			})
+		}
+		if err == nil && !about.Odoo && !(about.Empty && toleratedEmpty(d.name, ownerHasOdoo)) {
+			way.text += " It is no database of an Odoo's."
+			way.beyond = &finding{Server: s.serverOf(set), Role: set.Role, Database: d.name}
+		}
 		open = append(open, way)
 	}
 	return open
+}
+
+// toleratedEmpty is the one place that says which empty database that is open to everybody is shown to who says yes,
+// and not refused: one of an owner who also has a real Odoo database, and the two that PostgreSQL itself makes, which
+// are open up to version 14. shortcut: whether "postgres" and "template1" stay here, the owner decides before landing.
+func toleratedEmpty(name string, ownerHasOdoo func() bool) bool {
+	return name == "postgres" || name == "template1" || ownerHasOdoo()
 }

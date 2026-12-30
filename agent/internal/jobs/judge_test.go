@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -406,12 +407,13 @@ func TestDeploySaysWhatPostgreSQLAnswered(t *testing.T) {
 			}
 			return w.run(ctx, uid, program, args...)
 		}
-		out := w.mustAllow(argsOf())
+		_, refused := w.allow("yes", argsOf())
+		out := fmt.Sprint(refused)
 		at := strings.Index(out, "cannot be asked")
 		if at < 0 || !strings.Contains(out[at:], c.want) || strings.Contains(out, "planted-secret") || strings.Contains(out, "printf") {
 			t.Fatalf("%s: %s", name, out)
 		}
-		if reason, _, _ := strings.Cut(out[at:], "\n"); len([]rune(reason)) > 400 {
+		if reason, _, _ := strings.Cut(out[at:], "; nobody"); len([]rune(reason)) > 400 {
 			t.Errorf("%s: %d letters", name, len([]rune(reason)))
 		}
 	}

@@ -324,7 +324,7 @@ func IsFingerprintKey(text []byte) bool { return fingerprintKey.Match(text) }
 func (e *Environment) fingerprint(text []byte) (string, error) {
 	raw, err := e.Records.ReadFile(FingerprintFile)
 	if err != nil || !IsFingerprintKey(raw) {
-		return "", confRefused("%s is missing in the state folder of this environment: run \"shiso-agent job allow deploy\" again", FingerprintFile)
+		return "", confRefused("%s is missing in the state folder of this environment: set up this environment again in SHISO", FingerprintFile)
 	}
 	h := hmac.New(sha256.New, raw)
 	h.Write(text)

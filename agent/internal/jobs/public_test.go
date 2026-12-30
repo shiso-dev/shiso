@@ -51,8 +51,17 @@ func TestADatabaseThatIsOpenToAll(t *testing.T) {
 			w.inside = map[string]string{c.in: c.answer}
 		}
 		w.calls = nil
-		out := w.mustAllow(argsOf())
+		out, err := w.allow("yes", argsOf())
+		if refused := c.in != "" && c.shared != nil && (c.answer == "" || c.answer == "x") || strings.HasSuffix(what, "renamed") || what == "its own is being copied"; refused != (err != nil) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if err != nil {
+			out = err.Error()
+		}
 		want := append([]string{"theirs"}, c.shared...)
+		if err != nil {
+			want = c.shared
+		}
 		for _, name := range []string{"else", "postgres", "prod", "template1", "theirs"} {
 			if got := strings.Contains(out, fmt.Sprintf("database %q", name)); got != slices.Contains(want, name) {
 				t.Errorf("%s: %s is said: %v\n%s", what, name, got, out)
@@ -113,8 +122,8 @@ func TestManyOpenDatabases(t *testing.T) {
 	w.doors(strings.Join(many, ","))
 	w.rest = `{"create":true,"tables":7,"owner":"` + strings.Repeat("<", 63) + `","lines":"` + strings.Repeat("<", 600) + `"}`
 	got := w.checked()
-	if n := len(got["shared"]); got["result"][0] != "checked" || n != openMax+2 || got["shared"][n-1] != "unknown" || !strings.Contains(got["shared_text"][n-1], "more databases than can be asked") {
-		t.Errorf("%d: %.600v", len(got["shared"]), got)
+	if got["result"][0] != "refused" || !strings.Contains(got["reason"][0], "more databases than can be asked") {
+		t.Errorf("%.600v", got)
 	}
 
 	w = allowed(t)
@@ -128,7 +137,7 @@ func TestManyOpenDatabases(t *testing.T) {
 		}
 		return run(ctx, uid, name, args...)
 	}
-	if got := w.checked(); got["result"][0] != "checked" || len(got["shared"]) != 3 || got["shared"][2] != "unknown" {
+	if got := w.checked(); got["result"][0] != "refused" || !strings.Contains(got["reason"][0], "cannot be judged") && !strings.Contains(got["reason"][0], "nobody can say") {
 		t.Errorf("%.600v", got)
 	}
 }
