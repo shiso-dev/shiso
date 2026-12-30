@@ -168,7 +168,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			text += fmt.Sprintf(" Once it is closed, only its owner %s and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", owner)
 		}
 		way := reached{what: what, text: text, lines: line}
-		if !pasteable(may.Lines) {
+		if !pasteable(d.name + may.Lines) {
 			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown or pasted safely: its administrator takes the rights of PUBLIC away by hand."
 		} else {
 			way.lines += "-- Its administrator closes it with these lines, connected to this database:\n"

@@ -265,3 +265,17 @@ func TestAGroupThatAnotherServiceOfTheUserGives(t *testing.T) {
 		w.refuses("a group of another service", "other.service", args)
 	}
 }
+
+// The line that connects holds the name too: a name that is no single plain line gives no lines at all, whatever the
+// commands say.
+func TestANameThatIsNoLineGivesNoLines(t *testing.T) {
+	const name = "a\nb"
+	w := newWorld(t)
+	w.doors(`["a\nb",true,true]`)
+	w.inside = map[string]string{name: `{"create":true,"tables":0,"owner":"c","lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`}
+	w.about = map[string]string{name: aboutOdoo}
+	out := w.mustAllow(argsOf())
+	if strings.Contains(out, `\connect`) || !strings.Contains(out, "No lines are given for it") {
+		t.Errorf("%s", out)
+	}
+}
