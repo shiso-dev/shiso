@@ -11,7 +11,14 @@ from typing import Any
 import pytest
 
 from source.git_service import changes, number
-from source.git_service.rules import MOST_SUBMODULES, Call, Refused, Side, read_call
+from source.git_service.rules import (
+    MOST_CHANGED,
+    MOST_SUBMODULES,
+    Call,
+    Refused,
+    Side,
+    read_call,
+)
 
 MB = 1024 * 1024
 DIGEST = "a" * 64
@@ -99,7 +106,7 @@ class Two(Lists):
 
 
 def test_more_changed_files_than_the_limit_are_refused_not_cut() -> None:
-    lists = Two(changes.MOST_CHANGED + 1)
+    lists = Two(MOST_CHANGED + 1)
     assert refused(lambda: changes.compare(lists, call(["m"]))) == "contents"
 
 

@@ -7,7 +7,8 @@ import pytest
 
 from base.tests.authority_helpers import world  # noqa: F401
 from source import compare, git_client
-from source.git_client import GitServiceError, Requirement, Side
+from source.git_client import GitServiceError, Requirement
+from source.git_service.rules import Side
 from source.models import Commit
 from source.tests.checking_helpers import git, number, working  # noqa: F401
 from source.tests.repository_helpers import names  # noqa: F401

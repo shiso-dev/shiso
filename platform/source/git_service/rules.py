@@ -7,7 +7,7 @@ import ipaddress
 import json
 import re
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,9 @@ LARGEST_MESSAGE = 8 * 1024 * 1024
 # `number.MOST_FILES` of them with long names. It never leaves the service.
 LARGEST_LIST = 16 * 1024 * 1024
 MOST_SUBMODULES = 200  # of one commit
+# The changed files of a comparison; more are not listed in part, the comparison is refused.
+MOST_CHANGED, MOST_CHANGED_BYTES = 20_000, 3 * 1024**2
+LONGEST_NAME = 4096  # bytes of a path in a commit: Linux takes no longer one
 
 # Each repository has a user id of its own in the service's container, whose image has a name for
 # each of them, because ssh works for no user without one. The last id is the end of what Docker
@@ -231,6 +234,15 @@ def read_key(text: Any) -> bytes:
 
 
 @dataclass(frozen=True)
+class Side:
+    """The other commit of a comparison: its submodules and the folders of its modules."""
+
+    commit: str
+    parts: Sequence[tuple[str, int, str]]
+    folders: Sequence[str]
+
+
+@dataclass(frozen=True)
 class Call:
     """What it does not need stays empty."""
 
@@ -253,6 +265,8 @@ class Call:
     folders: tuple[str, ...] = ()
     project: int = 0  # whose repository it is; 0: not said
     parts: tuple[tuple[str, int, str], ...] = ()  # submodules: folder, repository, mark
+    old: Side | None = None
+    targets: bool = False  # whether `/list` says where links point
 
 
 def _positive(value: Any, reason: str) -> int:
@@ -356,6 +370,12 @@ def _mark(value: Any) -> str:
     return value
 
 
+def _side(value: Any) -> Side:
+    if not isinstance(value, dict) or value.keys() != {"commit", "parts", "folders"}:
+        raise Refused("call")
+    return Side(_commit(value["commit"]), _parts(value["parts"]), _folders(value["folders"]))
+
+
 EVERY = {"repository", "seconds"}
 HOST = EVERY | {"address", "ip"}
 FIELDS = {
@@ -367,9 +387,10 @@ FIELDS = {
     "/read": EVERY | {"mark", "commit", "largest", "on_branch", "folders"},
     "/forget": EVERY,
     "/number": EVERY | {"mark", "project", "commit", "parts"},
+    "/compare": EVERY | {"mark", "project", "commit", "parts", "folders", "old"},
 }
 # What the service asks of its own processes; no caller can.
-INNER = {"/list": EVERY | {"mark", "project", "commit", "on_branch"}}
+INNER = {"/list": EVERY | {"mark", "project", "commit", "on_branch", "targets"}}
 
 
 OTHERS: dict[str, Callable[[Any], Any]] = {
@@ -386,6 +407,8 @@ OTHERS: dict[str, Callable[[Any], Any]] = {
     "folders": _folders,
     "project": _project,
     "parts": _parts,
+    "old": _side,
+    "targets": _yes_or_no,
 }
 
 

@@ -1,0 +1,144 @@
+"""Which modules differ between two commits, for `source.compare`.
+
+A module is every file it reaches on a server: the commit with its submodules is put together as it
+is placed there, and links are followed, out of the module's folder and into submodules. So a change
+behind a link is not missed. Everything is bounded; what cannot be judged is refused, never cut."""
+
+import os
+import sys
+import threading
+import time
+from bisect import bisect_left
+from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from source.git_service.number import MOST_FILES, MOST_PARTS, Lists, _Commit
+from source.git_service.rules import MOST_CHANGED, MOST_CHANGED_BYTES, Call, Refused
+from source.git_service.tree import LINK, MOST_LINKS, Entry, Outside, Tree
+
+# What the modules of one commit reach, counted through every link, and the bytes of those names.
+MOST_REACHED = 2 * MOST_FILES
+MOST_NAMED_BYTES = 16 * 1024**2
+AT_ONCE = 2  # commits or pairs of commits whose files are in memory
+
+
+class Turns:
+    """Who may work on whole commits now. One project has one turn, so whatever its commits hold,
+    another project goes on."""
+
+    def __init__(self) -> None:
+        self.all = threading.BoundedSemaphore(AT_ONCE)
+        self.projects: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
+
+    @contextmanager
+    def of(self, project: int, seconds: float) -> Iterator[None]:
+        deadline = time.monotonic() + seconds
+        mine = self.projects[project]
+        if not mine.acquire(timeout=min(seconds, threading.TIMEOUT_MAX)):
+            raise Refused("busy")
+        try:
+            left = max(0.0, deadline - time.monotonic())
+            if not self.all.acquire(timeout=min(left, threading.TIMEOUT_MAX)):
+                raise Refused("busy")
+            try:
+                yield
+            finally:
+                self.all.release()
+        finally:
+            mine.release()
+
+
+class _Files:
+    """The files of one commit and its submodules, as one folder."""
+
+    def __init__(self, files: list[Any], links: dict[bytes, bytes], deadline: float) -> None:
+        self.tree, self.deadline = Tree(b""), deadline
+        for path, kind, digest in files:
+            # interned: most files are the same in both commits
+            said = sys.intern(f"{kind} {digest}")
+            mode = LINK if kind == "link" else "100644"
+            self.tree.entries[sys.intern(os.fsdecode(path))] = Entry(mode, said, 0)
+        for path, target in links.items():
+            self.tree.links[os.fsdecode(path)] = os.fsdecode(target)
+        self.names = sorted(self.tree.entries)
+        self.reached = self.named = 0
+
+    def _count(self, name: str) -> None:
+        self.reached += 1
+        self.named += len(name)
+        if self.reached > MOST_REACHED or self.named > MOST_NAMED_BYTES:
+            raise Refused("contents")
+        if time.monotonic() > self.deadline:
+            raise Refused("time")
+
+    def _way(self, path: str) -> str | None:
+        """Where a path leads, or None when it leads out or in a circle."""
+        try:
+            return self.tree.resolve(path, deepest=MOST_PARTS)[1]
+        except Outside:
+            return None
+
+    def module(self, folder: str) -> dict[str, str]:
+        """What a module holds, by the path from the module. A link to a folder brings its files; a
+        way through more links than Linux follows cannot be opened, so it ends there."""
+        found: dict[str, str] = {}
+        way = self._way(folder)
+        todo = [] if way is None else [("", way, frozenset([way]))]
+        while todo:
+            seen, at, passed = todo.pop()
+            start = bisect_left(self.names, f"{at}/" if at else "")
+            end = bisect_left(self.names, f"{at}0") if at else len(self.names)  # "0" follows "/"
+            for index in range(start, end):
+                name = self.names[index]
+                below = name[len(at) + 1 :] if at else name
+                shown = f"{seen}/{below}" if seen else below
+                self._count(shown)
+                entry = self.tree.entries[name]
+                found[shown] = entry.number
+                if entry.mode != LINK or (target := self._way(name)) is None:
+                    continue
+                if file := self.tree.entries.get(target):
+                    found[shown] = f"{entry.number} {file.number}"
+                elif target not in passed and len(passed) <= MOST_LINKS:
+                    todo.append((shown, target, passed | {target}))
+        if not found:
+            raise Refused("contents")
+        return found
+
+
+def compare(starter: Lists, call: Call) -> dict[str, Any]:
+    """The call `/compare`: of each module folder of the new commit that the old one has under the
+    same name, the files that differ."""
+    old = call.old
+    assert old is not None
+    whole = _Commit(starter, call, targets=True)
+    deadline = whole.deadline
+    before = _Files(*whole.gather(old.commit, old.parts, on_branch=False), deadline)
+    whole.listed = whole.size = 0  # the limits count for each commit
+    after = _Files(*whole.gather(call.commit, call.parts, on_branch=True), deadline)
+    was = {folder.rpartition("/")[2]: folder for folder in old.folders}
+    changed: dict[str, list[str]] = {}
+    count = size = 0
+    for folder in call.folders:
+        name = folder.rpartition("/")[2]
+        if name not in was:
+            continue
+        one, two = before.module(was[name]), after.module(folder)
+        files = sorted(
+            _shown(path) for path in one.keys() | two.keys() if one.get(path) != two.get(path)
+        )
+        if files:
+            changed[name] = files
+            count += len(files)
+            size += sum(len(path.encode()) for path in files)
+        if count > MOST_CHANGED or size > MOST_CHANGED_BYTES:
+            raise Refused("contents")
+    return {"changed": changed}
+
+
+def _shown(path: str) -> str:
+    """A name as text, unchanged but for what cannot be shown: spaces stay, so that `tests/` is
+    never mistaken for another folder."""
+    return "".join(c if c.isprintable() else "\ufffd" for c in path)

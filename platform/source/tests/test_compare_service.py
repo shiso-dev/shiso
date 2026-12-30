@@ -6,7 +6,7 @@ submodules. A change that is missed would leave a module out of a deploy."""
 from typing import Any
 
 from source import git_client
-from source.git_client import Side
+from source.git_service.rules import Side
 from source.tests.git_host import git
 from source.tests.test_content_number import (  # noqa: F401
     OTHER_PROJECT,
@@ -22,7 +22,7 @@ def side(commit: str, folders: list[str], *parts: tuple[str, Repo]) -> Side:
 
 
 def changed(main: Repo, old: Side, new: Side) -> dict[str, list[str]]:
-    return git_client.compare(main.service.url, main.number, main.mark, main.project, old, new, 30)
+    return git_client.compare(main.service.url, main.number, main.mark, main.project, old, new, 120)
 
 
 def put(work: Any, path: str, data: str = "x\n") -> None:

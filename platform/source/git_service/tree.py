@@ -19,7 +19,7 @@ class Outside(Exception):
     """A way that leaves the repository, or goes in a circle."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Entry:
     mode: str
     number: str
@@ -56,10 +56,11 @@ class Tree:
     def of_mode(self, mode: str) -> list[str]:
         return [path for path, entry in self.entries.items() if entry.mode == mode]
 
-    def resolve(self, path: str) -> tuple[str, str]:
+    def resolve(self, path: str, deepest: int = 0) -> tuple[str, str]:
         """Where a path leads, step by step as Linux follows it: a submodule and the way in it, or
         "" and the way in this repository, where something need not be. In a submodule nobody here
-        knows what is a link, so a way that goes up again counts as one that leaves."""
+        knows what is a link, so a way that goes up again counts as one that leaves. `deepest`: a
+        way through more folders than this counts as one that leaves too."""
         todo, at, links = path.split("/")[::-1], list[str](), 0
         while todo:
             part = todo.pop()
@@ -70,6 +71,8 @@ class Tree:
             if part in ("", ".", ".."):
                 continue
             at.append(part)
+            if deepest and len(at) > deepest:
+                raise Outside
             here = "/".join(at)
             entry = self.entries.get(here)
             if entry and entry.mode == SUBMODULE:

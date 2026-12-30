@@ -10,7 +10,7 @@ import http.client
 import json
 import socket
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -20,12 +20,15 @@ from source.git_service.rules import (
     HOST_KEY,
     LARGEST_MESSAGE,
     LAST_SECOND,
+    LONGEST_NAME,
     LONGEST_PATH,
     MANIFESTS,
     MARKS,
+    MOST_CHANGED,
     PROBLEMS,
     REASONS,
     Refused,
+    Side,
     is_branch,
     is_commit,
     is_folder,
@@ -236,6 +239,22 @@ def number(
     return found
 
 
+def compare(
+    service: str, repository: int, mark: str, project: int, old: Side, new: Side, seconds: int,
+) -> dict[str, list[str]]:  # fmt: skip
+    """By name the modules of both commits whose files differ, with those files. Both commits are of
+    `repository`; a module is named by the folder it is in."""
+    body = {
+        "repository": repository, "mark": mark, "project": project, "commit": new.commit,
+        "parts": new.parts, "folders": new.folders, "old": asdict(old), "seconds": seconds,
+    }  # fmt: skip
+    names = {folder.rpartition("/")[2] for folder in new.folders}
+    found: dict[str, list[str]] = _call(
+        service, "/compare", body, seconds, lambda answer: _changed(answer, names)
+    )
+    return found
+
+
 def forget(service: str, repository: int, seconds: int) -> None:
     """Remove the copy of a repository that is gone. An error means that it may still be there."""
     _call(service, "/forget", {"repository": repository, "seconds": seconds}, seconds, _nothing)
@@ -306,6 +325,20 @@ def _number(body: bytes) -> str:
     if not isinstance(number, str) or not SHA256.fullmatch(number):
         raise ValueError
     return number
+
+
+def _changed(body: bytes, names: set[str]) -> dict[str, list[str]]:
+    found = read_json(body, {"changed"})["changed"]
+    if not isinstance(found, dict) or not found.keys() <= names:
+        raise ValueError
+    for files in found.values():
+        if not isinstance(files, list) or not all(
+            isinstance(one, str) and len(one) <= LONGEST_NAME and one.isprintable() for one in files
+        ):
+            raise ValueError
+    if sum(map(len, found.values())) > MOST_CHANGED:
+        raise ValueError
+    return found
 
 
 def _can_write(body: bytes) -> bool:

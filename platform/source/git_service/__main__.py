@@ -14,9 +14,12 @@ import threading
 import time
 import traceback
 from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from source.git_service.changes import Turns, compare
 from source.git_service.number import number
 from source.git_service.processes import protect
 from source.git_service.rules import (
@@ -31,6 +34,8 @@ from source.git_service.rules import (
 )
 
 SPARE_SECONDS = 10  # for a process beyond the limit of its call, which it holds itself
+# The calls that the service answers itself, from the lists of several repositories.
+WHOLE: dict[str, Callable[[Any, Call], Any]] = {"/number": number, "/compare": compare}
 
 
 class Starter:
@@ -39,7 +44,7 @@ class Starter:
     def __init__(self, control: socket.socket) -> None:
         self.control = control
         self.locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
-        self.numbering = threading.Lock()  # one commit's files in memory at a time
+        self.turns = Turns()  # for the calls that hold whole commits
 
     def _ask(
         self, what: str, number: int, seconds: float | None, said: bytes = b"",
@@ -140,19 +145,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(answer)
 
     def _answer(self) -> bytes:
+        began = time.monotonic()
         length = self.headers.get("Content-Length", "")
         if self.path not in FIELDS or not length.isdecimal() or int(length) > LARGEST_MESSAGE:
             raise Refused("call")
         body = self.rfile.read(int(length))
         call = read_call(body, self.path)
         self.number = call.repository
-        if self.path == "/number":  # more than one repository: one process after the other
-            if not self.starter.numbering.acquire(timeout=call.seconds):
-                raise Refused("busy")
-            try:
-                return _json(number(self.starter, call))
-            finally:
-                self.starter.numbering.release()
+        if whole := WHOLE.get(self.path):  # more than one repository: one process after the other
+            deadline = began + call.seconds
+            with self.starter.turns.of(call.project, call.seconds):
+                left = int(deadline - time.monotonic())
+                return _json(whole(self.starter, replace(call, seconds=left)))
         return self.starter.call(self.path, call, body)
 
     def log_message(self, format: str, *args: object) -> None:

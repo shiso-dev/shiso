@@ -8,6 +8,7 @@ nothing has to hold the locks together."""
 import hashlib
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol
@@ -22,13 +23,17 @@ from source.git_service.rules import (
     Refused,
     is_commit,
 )
+from source.git_service.rules import (
+    LONGEST_NAME as LONGEST_NAME,
+)
 from source.git_service.tree import LONGEST_LINK, SUBMODULE
 
 TYPES = {"100644": "file", "100755": "program", "120000": "link"}
 # What one commit may ask for, submodules included: so that its lists stay below 100 MB of memory in
 # the process they are in, and the service calculates one number at a time.
 MOST_FILES = 100_000
-MOST_PARTS, LONGEST_NAME = 64, 4096  # of a path: folders, and bytes. Linux takes no longer one
+MOST_PARTS = 64  # folders of a path
+LARGEST_TARGETS = 4 * 1024**2  # bytes of all links' targets that a comparison follows
 LARGEST_CODE = 5 * 1024**3  # what a server takes for one version
 
 File = tuple[bytes, str, str]  # path, type and the SHA-256 of its content
@@ -90,12 +95,15 @@ def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[Fil
     return found
 
 
-def _digests(git: Git, where: str, files: list[tuple[bytes, str, str]]) -> dict[str, str]:
+def _digests(
+    git: Git, where: str, files: list[tuple[bytes, str, str]]
+) -> tuple[dict[str, str], dict[str, bytes]]:
     """The SHA-256 of each object, read in parts: a file can be larger than the memory. Each object
-    once, however many files have it."""
+    once, however many files have it. Also where each link's object points to."""
     numbers = list(dict.fromkeys(number for _, _, number in files))
     links = {number for _, kind, number in files if kind == "link"}
-    found = {}
+    found: dict[str, str] = {}
+    targets: dict[str, bytes] = {}
     said = "".join(f"{number}\n" for number in numbers).encode()
     with git.stream(where, "cat-file", "--batch", said=said) as output:
         for number in numbers:
@@ -113,10 +121,12 @@ def _digests(git: Git, where: str, files: list[tuple[bytes, str, str]]) -> dict[
                     raise Refused("odd_entry")
                 total.update(part)
                 size -= len(part)
+                if number in links:
+                    targets[number] = targets.get(number, b"") + part
             if output.read(1) != b"\n":
                 raise Refused("failed")
             found[number] = total.hexdigest()
-    return found
+    return found, targets
 
 
 def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
@@ -142,29 +152,40 @@ def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
         said = git.run(where, *listed, failures=git.NOT_THERE, most=LARGEST_LIST)
         files, submodules, size = records(said)
         del said
-        digests = _digests(git, where, files)
-    return {
+        digests, targets = _digests(git, where, files)
+    found: dict[str, Any] = {
         "files": [[path.decode("latin-1"), kind, digests[one]] for path, kind, one in files],
         "submodules": [[path.decode("latin-1"), commit] for path, commit in submodules],
         "size": size,
     }
+    if call.targets:
+        found["links"] = _links(files, targets)
+    return found
+
+
+def _links(files: list[tuple[bytes, str, str]], targets: dict[str, bytes]) -> dict[str, str]:
+    """By path where each link points. Many links can share one long target."""
+    links = [(path, targets[one]) for path, kind, one in files if kind == "link"]
+    if sum(len(path) + len(target) for path, target in links) > LARGEST_TARGETS:
+        raise Refused("contents")
+    return {path.decode("latin-1"): target.decode("latin-1") for path, target in links}
 
 
 class _Commit:
     """One commit while its repositories are listed, within one limit of time and size."""
 
-    def __init__(self, starter: Lists, call: Call) -> None:
-        self.starter, self.call = starter, call
+    def __init__(self, starter: Lists, call: Call, targets: bool = False) -> None:
+        self.starter, self.call, self.targets = starter, call, targets
         self.deadline = time.monotonic() + call.seconds
         self.listed = self.size = 0
 
-    def list(self, repository: int, mark: str, commit: str, on_branch: bool) -> Any:
+    def of(self, repository: int, mark: str, commit: str, on_branch: bool) -> Any:
         left = int(self.deadline - time.monotonic())
         if left < 1:
             raise Refused("time")
         body = {
             "repository": repository, "mark": mark, "project": self.call.project,
-            "commit": commit, "on_branch": on_branch, "seconds": left,
+            "commit": commit, "on_branch": on_branch, "seconds": left, "targets": self.targets,
         }  # fmt: skip
         inner = replace(self.call, repository=repository, seconds=left)
         answer = self.starter.call("/list", inner, json.dumps(body).encode())
@@ -175,23 +196,36 @@ class _Commit:
         if self.listed > MOST_FILES or self.size > LARGEST_CODE:
             raise Refused("contents")
         files = [(path.encode("latin-1"), kind, digest) for path, kind, digest in found["files"]]
-        return files, {path.encode("latin-1"): one for path, one in found["submodules"]}
+        links = {
+            path.encode("latin-1"): target.encode("latin-1")
+            for path, target in found.get("links", {}).items()
+        }
+        submodules = {path.encode("latin-1"): one for path, one in found["submodules"]}
+        return files, submodules, links
+
+    def gather(
+        self, commit: str, parts: Sequence[tuple[str, int, str]], *, on_branch: bool
+    ) -> tuple[list[File], dict[bytes, bytes]]:
+        """The files and links of the commit and its submodules, as one folder. The caller says
+        which repository lies in which folder; which folders there are, and at which commit each,
+        the tree alone says. `on_branch`: each submodule's commit has to be on a branch or tag."""
+        files, submodules, links = self.of(self.call.repository, self.call.mark, commit, False)
+        wanted = {folder.encode(): (one, mark) for folder, one, mark in parts}
+        if wanted.keys() != submodules.keys() or not all(map(is_commit, submodules.values())):
+            raise Refused("submodules")
+        inner = []
+        for folder, one in sorted(submodules.items()):
+            # A submodule of a submodule is an empty folder, which no number has.
+            inside, _, their = self.of(*wanted[folder], one, on_branch)
+            inner.append((folder, inside))
+            links |= {folder + b"/" + path: target for path, target in their.items()}
+        return joined(files, inner), links
 
 
 def number(starter: Lists, call: Call) -> dict[str, str]:
-    """The call `/number`. The caller says which repository lies in which folder; which folders
-    there are, and at which commit each, the tree alone says."""
-    whole = _Commit(starter, call)
-    files, submodules = whole.list(call.repository, call.mark, call.commit, False)
-    wanted = {folder.encode(): (one, mark) for folder, one, mark in call.parts}
-    if wanted.keys() != submodules.keys() or not all(map(is_commit, submodules.values())):
-        raise Refused("submodules")
-    parts = []
-    for folder, commit in sorted(submodules.items()):
-        # A submodule of a submodule is an empty folder, which no number has.
-        inside, _ = whole.list(*wanted[folder], commit, True)
-        parts.append((folder, inside))
+    """The call `/number`."""
+    files, _ = _Commit(starter, call).gather(call.commit, call.parts, on_branch=True)
     try:
-        return {"number": content_number(joined(files, parts))}
+        return {"number": content_number(files)}
     except ValueError:  # no files at all
         raise Refused("odd_entry") from None
