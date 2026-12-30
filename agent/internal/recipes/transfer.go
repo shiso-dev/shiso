@@ -165,6 +165,8 @@ func TransferStatus(ctx context.Context, h JobHost, unit, run, cursor string, po
 			if end.Until != "" {
 				out["until"] = end.Until
 			}
+		case end.Event == "stored":
+			out["state"], out["snapshot"] = "done", end.Snapshot
 		case end.Event == "failed":
 			out["state"], out["error"] = "failed", end.Error
 			if end.Code != "" {
