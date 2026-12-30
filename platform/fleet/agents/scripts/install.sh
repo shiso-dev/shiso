@@ -604,9 +604,10 @@ ask_yes() {
     exec 9>&- # a question that waits must not hold up another installer
     later="sudo shiso-agent job allow server --approval-key $APPROVAL_KEY"
     if [ -n "$ALLOW_JOBS" ]; then
-        printf 'yes\n' | "$BIN" job allow server --approval-key "$APPROVAL_KEY" ||
-            die "the agent is installed and runs, but the server could not be allowed (see above). Then: $later"
-        return 0
+        printf 'yes\n' | "$BIN" job allow server --approval-key "$APPROVAL_KEY" && return 0
+        # The command writes the yes before the job that sets up environments, which can fail on its own.
+        yes_has_key && die "the agent is installed and runs and your yes is written, but not all is ready (see above). Run: $later"
+        die "the agent is installed and runs, but the server could not be allowed (see above). Then: $later"
     fi
     # An installation with a token file is one that nobody watches.
     if [ -z "$TOKEN_FILE" ] && (exec </dev/tty) 2>/dev/null; then

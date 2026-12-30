@@ -222,6 +222,17 @@ def test_an_allow_jobs_that_did_not_work_is_not_called_success(ask):
     assert asked.process.returncode == 1 and "ENDED" not in out and LATER in err
 
 
+def test_an_allow_jobs_that_failed_after_the_yes_says_that_the_yes_is_written(ask, tmp_path):
+    """`job allow server` writes the yes first, then the job that sets up environments."""
+    half = tmp_path / "half"
+    half.write_text(f"#!/bin/sh\ncat >/dev/null\nprintf '%s' '{yes_file(KEY)}' >\"$DIR/server.json\"\nexit 1\n")
+    half.chmod(0o755)
+    asked = ask(terminal=False, ALLOW_JOBS="1", BIN=str(half))
+    out, err = asked.process.communicate(timeout=30)
+    assert asked.process.returncode == 1 and "your yes is written" in err and LATER in err
+    assert "could not be allowed" not in err
+
+
 def test_it_asks_when_the_agent_is_installed_and_works():
     main = INSTALL_SH.read_text().split("\nmain() {", 1)[1].split("\n}", 1)[0]
     assert main.index('say "done: shiso-agent.service is active') < main.index("\n    ask_yes")

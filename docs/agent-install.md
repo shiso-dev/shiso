@@ -23,18 +23,6 @@ Contract: [protocol/agent-v1.md](protocol/agent-v1.md). The agent is the Go prog
 
    `--url` is `scheme://host[:port]` with no path. It must be `https://`. Plain `http://` is accepted only for `localhost` and `127.0.0.1` (development).
 
-### May SHISO work on the server?
-
-An agent only watches. It takes orders on a server only after the administrator has said yes there, once, to the key of one SHISO. With `--approval-key <key>`, the key of your SHISO, the installer asks for that yes at its end, when the agent is installed and runs:
-
-```sh
-curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <public key> --approval-key <key of your SHISO>
-```
-
-The text and the question are those of `sudo shiso-agent job allow server --approval-key <key>` ([allow deploys](admin/allow-deploys.md)). Only `yes` counts. Every other answer, Ctrl-C and a closed terminal leave the server watching only: the installer still ends with success and prints the line to type later. It does not ask with `--token-file`, or without a terminal. The option needs the root helper, and a key that is not written exactly as SHISO shows it is refused before anything changes.
-
-`--allow-jobs`, only together with `--approval-key`, is a **yes without a question**, for installations that no person watches. No command that SHISO shows contains it. Read the text of the yes before you add it: whoever takes over SHISO can then do on this server all that the text lists, the server cannot tell his orders from real ones, and he can run his own code in every Odoo of it. If the server cannot be allowed, the installer ends with an error; the agent is installed and runs.
-
 `--release-key` is required. It is the release public key, or two separated by a comma (the current key and the offline spare). The platform prints the committed key from `agent/release-key.pub` in the install command. If the dist directory holds a different `release-key.pub`, it prints no key.
 
 The script checks its arguments and the machine first. It needs root, Linux amd64 or arm64 (chosen from `uname -m`), systemd running, and the tools it uses, including openssl. It then downloads `GET /agent/v1/dist/manifest.json` and `manifest.json.sig`. It **stops unless the signature verifies against the pinned key** (host `openssl`, nothing downloaded is run). Next it downloads the agent for this machine (`shiso-agent-linux-amd64` or `-arm64`), and the helper unless you pass `--without-helper`. It **stops unless each SHA-256 equals the one in the signed manifest**. All of this happens before it changes anything on the host. Then it:
@@ -125,6 +113,18 @@ The unit sets these:
 - `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `LockPersonality`, `MemoryDenyWriteExecute`, `SystemCallArchitectures=native`, `UMask=0077`
 
 It also sets `Restart=on-failure` with `RestartPreventExitStatus=3 4`. Exit 3 (revoked) and exit 4 (wrong host) are final, so the unit stays `failed` instead of restarting in a loop. It does not wait for `network-online.target`. The agent retries with backoff until the platform answers.
+
+### May SHISO work on the server?
+
+An agent only watches. It takes orders on a server only after the administrator has said yes there, once, to the key of one SHISO. With `--approval-key <key>`, the key of your SHISO, the installer asks for that yes at its end, when the agent is installed and runs:
+
+```sh
+curl -fsSL https://shiso.example.com/agent/v1/install.sh | sudo sh -s -- --url https://shiso.example.com --release-key <public key> --approval-key <key of your SHISO>
+```
+
+The text and the question are those of `sudo shiso-agent job allow server --approval-key <key>` ([allow deploys](admin/allow-deploys.md)). Only `yes` counts. Every other answer, Ctrl-C and a closed terminal leave the server watching only: the installer still ends with success and prints the line to type later. It does not ask with `--token-file`, or without a terminal. The option needs the root helper, and a key that is not written exactly as SHISO shows it is refused before anything changes.
+
+`--allow-jobs`, only together with `--approval-key`, is a **yes without a question**, for installations that no person watches. No command that SHISO shows contains it. Read the text of the yes before you add it: whoever takes over SHISO can then do on this server all that the text lists, the server cannot tell his orders from real ones, and he can run his own code in every Odoo of it. If that does not work, or only in part, the installer ends with an error that says whether your yes is written; the agent is installed and runs.
 
 ## The root helper
 
