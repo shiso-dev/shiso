@@ -153,7 +153,11 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 		}
 		if owner := strconv.Itoa(int(info.Sys().(*syscall.Stat_t).Uid)); owner != postgres.uid {
 			// Any user can make such a socket, and it must not hold up his neighbours.
-			text := fmt.Sprintf("the socket %s is not one of PostgreSQL's user %s, so it was not asked", strconv.Quote(path), postgres.name)
+			shown := strconv.Quote(path)
+			if checkPath("socket", path) != nil { // any user chooses it, and it could be a line to paste
+				shown = fmt.Sprintf("of port %d in a folder with an odd name", set.Port)
+			}
+			text := fmt.Sprintf("the socket %s is not one of PostgreSQL's user %s, so it was not asked", shown, postgres.name)
 			switch {
 			case main: // the look at the databases of the list says so
 			case s.ofOdoo(ctx, owner, who):

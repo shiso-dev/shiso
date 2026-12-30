@@ -64,7 +64,7 @@ Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 sudo shiso-agent job allow databases --environment 41
 ```
 
-Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. **A yes for a superuser covers that whole PostgreSQL, now and later.** `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
+Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
 
 ## What it writes
 

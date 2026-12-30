@@ -554,7 +554,7 @@ func (s server) oneServer(l List, other odooSettings) bool {
 // ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.
 func (s server) ownBackup(unit, service string, p properties) bool {
 	path := unitDir + "/" + unit
-	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || !s.onlyMemory(unit, p.one("DropInPaths")) {
 		return false
 	}
 	raw, err := s.readOwn(path)
@@ -563,6 +563,22 @@ func (s server) ownBackup(unit, service string, p properties) bool {
 	}
 	u, ok := parseBackupUnit(strings.TrimSuffix(strings.TrimPrefix(unit, "shiso-job-backup-"), ".service"), string(raw))
 	return ok && u.Service == service
+}
+
+var memoryText = regexp.MustCompile(`^(?:#[^\n]*\n|\n)*\[Service\]\nMemoryMax=[0-9]+\n$`)
+
+// onlyMemory: nothing is added to a backup's unit, or only what `systemctl --runtime set-property` writes for the
+// memory of its job, which stays until the server restarts.
+func (s server) onlyMemory(unit, dropIns string) bool {
+	if dropIns == "" {
+		return true
+	}
+	path := "/run/systemd/system.control/" + unit + ".d/50-MemoryMax.conf"
+	if dropIns != path {
+		return false
+	}
+	raw, err := s.readOwn(path)
+	return err == nil && memoryText.Match(raw)
 }
 
 var backupValues = regexp.MustCompile(`(?s)\nDescription=SHISO backup of ([^\n]*): database [^\n]*\n.*\nUser=([^\n]*)\n.* --database (\S+) --filestore (\S+) --socket (\S+) --port ([0-9]+) --role (\S+)\n.*` +
