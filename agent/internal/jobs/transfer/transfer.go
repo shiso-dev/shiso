@@ -34,8 +34,9 @@ type List interface {
 
 // Job is one run of the transfer job. New fills in what a server has.
 type Job struct {
-	Environment int64  // the unit's own, from the side that only root writes
-	Requests    string // the request folder, which only the agent writes to
+	Environment int64    // the unit's own, from the side that only root writes
+	Backups     []string // the folders of this environment's backups, from the same side
+	Requests    string   // the request folder, which only the agent writes to
 	Restic      string
 	Base        string // what a folder of the list is walked from: "/"
 	Owner       uint32 // who alone may write the parents of such a folder: root

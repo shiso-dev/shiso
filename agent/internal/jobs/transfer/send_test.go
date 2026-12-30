@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/copydb"
 )
@@ -86,6 +87,7 @@ func newSendRig(t *testing.T) *sendRig {
 		t.Fatal(err)
 	}
 	r.job.List = fixedList{7: {"/copies"}}
+	r.job.Backups = []string{filepath.Join(r.job.Base, "none"), filepath.Dir(r.capture)}
 	r.job.Secrets = func(names ...string) (map[string]string, error) {
 		all := map[string]string{"STORE_PASSWORD": password, "STORAGE_KEY_ID": keyID, "STORAGE_SECRET": secretKey}
 		place, _ := json.Marshal(r.place)
@@ -97,7 +99,7 @@ func newSendRig(t *testing.T) *sendRig {
 		return out, nil
 	}
 	r.q = Request{ID: requestID, Environment: 7, Kind: "local", Folder: "/copies",
-		Send: &Send{Capture: r.capture, Manifest: sum(m), Store: storeAt}}
+		Send: &Send{Backup: finished, Manifest: sum(m), Store: storeAt}}
 	return r
 }
 
@@ -141,7 +143,7 @@ func TestABackupIsStoredOnlyAfterItWasReadBack(t *testing.T) {
 	}
 	calls := r.calls()
 	at := 0
-	for _, want := range []string{"cat config", "unlock", "backup --json", "dump " + snapshot, "dump " + snapshot, "check"} {
+	for _, want := range []string{"unlock", "cat config", "backup --json", "dump " + snapshot, "dump " + snapshot, "check"} {
 		i := strings.Index(calls[at:], want)
 		if i < 0 {
 			t.Fatalf("no %q in order:\n%s", want, calls)
@@ -185,11 +187,11 @@ func TestACaptureThatChangedIsNotSent(t *testing.T) {
 
 func TestACaptureThatIsALinkIsNotSent(t *testing.T) {
 	r := newSendRig(t)
-	link := filepath.Join(t.TempDir(), finished)
-	if err := os.Symlink(r.capture, link); err != nil {
+	folder := t.TempDir()
+	if err := os.Symlink(r.capture, filepath.Join(folder, finished)); err != nil {
 		t.Fatal(err)
 	}
-	r.q.Send.Capture = link
+	r.job.Backups = []string{folder}
 	r.fails("changed")
 }
 
@@ -275,6 +277,40 @@ func TestAnS3SendGivesResticLoginAndPasswordInItsEnvironmentOnly(t *testing.T) {
 	}
 	if !strings.Contains(r.calls(), "s3:https://example.com/backups/odoo/"+storeAt) {
 		t.Fatal(r.calls())
+	}
+}
+
+// The agent hands the values over only for a short time, so they are taken before the long reading of the capture.
+func TestTheValuesAreTakenBeforeTheCaptureIsRead(t *testing.T) {
+	r := newSendRig(t)
+	take := r.job.Secrets
+	r.job.Secrets = func(names ...string) (map[string]string, error) {
+		put(t, filepath.Join(r.capture, copydb.DumpFile), "changed by now")
+		return take(names...)
+	}
+	r.fails("changed")
+}
+
+func TestAStoreThatIsLockedDuringTheUploadIsSaidSo(t *testing.T) {
+	r := newSendRig(t)
+	r.code("backup", 11)
+	r.fails("store_locked")
+}
+
+// restic that is killed leaves its lock behind, so it is asked to stop.
+func TestResticIsAskedToStopAndNotKilled(t *testing.T) {
+	r := newSendRig(t)
+	put(t, r.job.Restic, "#!/bin/sh\ntrap 'echo asked > \"$(dirname \"$0\")/asked\"; exit 130' INT\ntouch \"$(dirname \"$0\")/up\"\nwhile :; do sleep 0.05; done\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for !exists(filepath.Join(r.bin, "up")) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		cancel()
+	}()
+	repository{restic: r.job.Restic}.command(ctx, "backup").Run()
+	if !exists(filepath.Join(r.bin, "asked")) {
+		t.Fatal("killed")
 	}
 }
 

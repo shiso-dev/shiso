@@ -28,6 +28,9 @@ import (
 // transferRequests is where the unit shows the job its request folder.
 const transferRequests = "/run/shiso-job/request"
 
+// backupFolders is where the unit, which only root writes, names the folders of the environment's backups.
+const backupFolders = "SHISO_BACKUP_FOLDERS"
+
 // RunTransfer is `job run transfer`, the body of a transfer unit. The environment and the agent's user stand in the
 // unit's command line, which only root writes: a request cannot name them.
 func RunTransfer(ctx context.Context, args []string, out io.Writer) int {
@@ -41,7 +44,9 @@ func RunTransfer(ctx context.Context, args []string, out io.Writer) int {
 	take := func(names ...string) (map[string]string, error) {
 		return secrets.Take(transferRequests, *agent, names...)
 	}
-	transfer.New(*environment, transferRequests, here, take, out).Run(ctx)
+	job := transfer.New(*environment, transferRequests, here, take, out)
+	job.Backups = filepath.SplitList(os.Getenv(backupFolders))
+	job.Run(ctx)
 	return 0
 }
 
@@ -163,6 +168,7 @@ Description=SHISO transfer of backups: environment {{.Environment}}
 Type=exec
 User={{.User}}
 ExecStart=/usr/local/bin/shiso-agent job run transfer --environment {{.Environment}} --agent {{.Agent}}
+Environment=SHISO_BACKUP_FOLDERS={{.Folders}}
 RuntimeMaxSec=12h5min
 TimeoutStopSec=10
 MemoryMax=2G
@@ -211,7 +217,7 @@ SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register
 func (t transferJob) render() string {
 	var b strings.Builder
 	err := transferTemplate.Execute(&b, map[string]any{"Environment": t.environment, "User": t.user(), "Agent": t.agentName,
-		"Request": RequestFolder(t.unit()), "Backups": t.backups, "Copies": t.copies, "Confs": t.confs})
+		"Folders": strings.Join(t.backups, ":"), "Request": RequestFolder(t.unit()), "Backups": t.backups, "Copies": t.copies, "Confs": t.confs})
 	if err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}

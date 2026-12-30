@@ -44,7 +44,7 @@ const (
 
 // Send is what a request says about the backup to send.
 type Send struct {
-	Capture  string `json:"capture"`             // the folder of the finished backup
+	Backup   string `json:"backup"`              // the name of the finished backup
 	Manifest string `json:"manifest"`            // SHISO's SHA-256 of its manifest
 	Store    string `json:"store"`               // the store's path, as SHISO keeps it
 	New      bool   `json:"new,omitempty"`       // no backup was ever stored in it
@@ -56,8 +56,7 @@ var storeRe = regexp.MustCompile(`^shiso-[0-9a-f-]{1,40}/[a-z0-9]{1,16}/e([1-9][
 // valid: the store is one of this environment's, so no request can name another's.
 func (s Send) valid(environment int64) bool {
 	m := storeRe.FindStringSubmatch(s.Store)
-	return m != nil && m[1] == strconv.FormatInt(environment, 10) && checksumRe.MatchString(s.Manifest) && s.Limit >= 0 &&
-		path.IsAbs(s.Capture) && path.Clean(s.Capture) == s.Capture && backup.IsFinished(path.Base(s.Capture))
+	return m != nil && m[1] == strconv.FormatInt(environment, 10) && checksumRe.MatchString(s.Manifest) && s.Limit >= 0 && backup.IsFinished(s.Backup)
 }
 
 // repository is one store and how restic reaches it.
@@ -70,7 +69,9 @@ type repository struct {
 func (r repository) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, r.restic, append(slices.Clone(r.args), args...)...)
 	cmd.Env = r.env
-	cmd.WaitDelay = 5 * time.Second
+	// Killed, restic would leave its lock behind; asked, it removes it.
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 30 * time.Second
 	return cmd
 }
 
@@ -88,24 +89,29 @@ func code(err error) int {
 
 // send gives the snapshot that was stored and read back.
 func (j Job) send(ctx context.Context, q Request) (string, error) {
-	files, size, m, err := capture(q.Send)
-	if err != nil {
-		return "", &failure{word: changed}
-	}
 	if _, err := os.Stat(j.Restic); err != nil {
 		return "", &failure{word: resticMissing}
 	}
+	// The values first: the agent offers them for a short time only, and reading a large capture takes longer.
 	r, stop, err := j.repository(ctx, q)
 	if err != nil {
 		return "", err
 	}
 	defer stop()
+	folder, err := j.captured(q.Send.Backup)
+	if err != nil {
+		return "", &failure{word: changed}
+	}
+	files, size, m, err := capture(folder, q.Send.Manifest)
+	if err != nil {
+		return "", &failure{word: changed}
+	}
 	if err := r.open(ctx, q.Send.New); err != nil {
 		return "", err
 	}
-	snapshot, err := r.backup(ctx, q, files, size)
+	snapshot, err := r.backup(ctx, q, folder, files, size)
 	if err == nil {
-		err = r.readBack(ctx, snapshot, q.Send, m)
+		err = r.readBack(ctx, snapshot, folder, q.Send.Manifest, m)
 	}
 	if err != nil {
 		r.forget(ctx, snapshot)
@@ -116,12 +122,12 @@ func (j Job) send(ctx context.Context, q Request) (string, error) {
 
 // capture compares the manifest with SHISO's number and the dump with the manifest, and counts what restic has to
 // take. Nothing is written and no link is followed.
-func capture(s *Send) (files, size int64, m copydb.Manifest, err error) {
-	seen, err := os.Lstat(s.Capture)
+func capture(folder, manifest string) (files, size int64, m copydb.Manifest, err error) {
+	seen, err := os.Lstat(folder)
 	if err != nil || !seen.IsDir() {
 		return 0, 0, m, errors.Join(errNotAsCaptured, err)
 	}
-	root, err := os.OpenRoot(s.Capture)
+	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return 0, 0, m, err
 	}
@@ -131,7 +137,7 @@ func capture(s *Send) (files, size int64, m copydb.Manifest, err error) {
 	}
 	var raw strings.Builder
 	manifestSize, sum, err := hashed(root, copydb.ManifestFile, &raw)
-	if err != nil || sum != s.Manifest || json.Unmarshal([]byte(raw.String()), &m) != nil {
+	if err != nil || sum != manifest || json.Unmarshal([]byte(raw.String()), &m) != nil {
 		return 0, 0, m, errNotAsCaptured
 	}
 	dumpSize, sum, err := hashed(root, copydb.DumpFile, io.Discard)
@@ -144,6 +150,18 @@ func capture(s *Send) (files, size int64, m copydb.Manifest, err error) {
 	}
 	return files, size, m, nil
 }
+
+// captured finds the backup in the folders of this environment's backups, which the unit's command line names.
+func (j Job) captured(name string) (string, error) {
+	for _, folder := range j.Backups {
+		if at := filepath.Join(folder, name); exists(at) {
+			return at, nil
+		}
+	}
+	return "", errNotAsCaptured
+}
+
+func exists(path string) bool { _, err := os.Lstat(path); return err == nil }
 
 var errNotAsCaptured = errors.New("the backup is not as it was captured")
 
@@ -214,8 +232,11 @@ func (j Job) mayCopyTo(q Request) error {
 // open finds the store, or makes it when SHISO says that nothing was ever in it, and removes the locks that a run which
 // is no more left behind; restic leaves the lock of a run that still goes.
 func (r repository) open(ctx context.Context, isNew bool) error {
+	// First: every later command wants a lock of its own. What is wrong with the store, cat config says.
+	r.command(ctx, "unlock").Run()
 	switch code(r.command(ctx, "cat", "config").Run()) {
 	case 0:
+		return nil
 	case noStore:
 		if !isNew {
 			return &failure{word: storeGone}
@@ -231,21 +252,17 @@ func (r repository) open(ctx context.Context, isNew bool) error {
 	default:
 		return &failure{word: uploadFailed}
 	}
-	if err := r.command(ctx, "unlock").Run(); err != nil {
-		return &failure{word: storeLockedWord}
-	}
-	return nil
 }
 
 var checksumRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // backup gives the snapshot restic wrote, also when it then failed, so that it can be removed.
-func (r repository) backup(ctx context.Context, q Request, files, size int64) (string, error) {
-	args := []string{"backup", "--json", "--host", "e" + strconv.FormatInt(q.Environment, 10), "--tag", path.Base(q.Send.Capture)}
+func (r repository) backup(ctx context.Context, q Request, folder string, files, size int64) (string, error) {
+	args := []string{"backup", "--json", "--host", "e" + strconv.FormatInt(q.Environment, 10), "--tag", q.Send.Backup}
 	if q.Send.Limit > 0 {
 		args = append(args, "--limit-upload", strconv.FormatInt(q.Send.Limit, 10))
 	}
-	cmd := r.command(ctx, append(args, q.Send.Capture)...)
+	cmd := r.command(ctx, append(args, folder)...)
 	out, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
 		return "", &failure{word: uploadFailed}
@@ -268,8 +285,11 @@ func (r repository) backup(ctx context.Context, q Request, files, size int64) (s
 	if !checksumRe.MatchString(snapshot) {
 		snapshot = ""
 	}
+	ended := cmd.Wait()
 	switch {
-	case cmd.Wait() != nil || snapshot == "":
+	case code(ended) == storeLocked:
+		return snapshot, &failure{word: storeLockedWord}
+	case ended != nil || snapshot == "":
 		return snapshot, &failure{word: uploadFailed}
 	case summary.Files != files || summary.Bytes != size:
 		return snapshot, &failure{word: readBackFailed}
@@ -279,10 +299,10 @@ func (r repository) backup(ctx context.Context, q Request, files, size int64) (s
 
 // readBack takes dump and manifest out of the store again, compares them, and has restic check the whole store.
 // Nothing of it is written to the disk.
-func (r repository) readBack(ctx context.Context, snapshot string, s *Send, m copydb.Manifest) error {
-	for name, want := range map[string]string{copydb.DumpFile: m.Dump.SHA256, copydb.ManifestFile: s.Manifest} {
+func (r repository) readBack(ctx context.Context, snapshot, folder, manifest string, m copydb.Manifest) error {
+	for name, want := range map[string]string{copydb.DumpFile: m.Dump.SHA256, copydb.ManifestFile: manifest} {
 		h := sha256.New()
-		cmd := r.command(ctx, "dump", snapshot, path.Join(s.Capture, name))
+		cmd := r.command(ctx, "dump", snapshot, path.Join(folder, name))
 		cmd.Stdout = h
 		if cmd.Run() != nil || hex.EncodeToString(h.Sum(nil)) != want {
 			return &failure{word: readBackFailed}
@@ -302,5 +322,6 @@ func (r repository) forget(ctx context.Context, snapshot string) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
+	r.command(ctx, "unlock").Run() // of a restic of this run that was stopped
 	r.command(ctx, "forget", snapshot).Run()
 }
