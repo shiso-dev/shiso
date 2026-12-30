@@ -87,7 +87,7 @@ func TestASubmoduleInASubmoduleWithoutOneAddress(t *testing.T) {
 func TestOdooEnterpriseInASubmodule(t *testing.T) {
 	g := newRig(t)
 	main, tools := newRepo(t, "main"), newRepo(t, "tools")
-	tools.gitmodules(section("e", "enterprise", "git@github.com:odoo/enterprise.git"))
+	tools.gitmodules(section("e", "enterprise", "https://github.com/odoo/enterprise.git"))
 	tools.link("enterprise", strings.Repeat("a", 40))
 	main.gitmodules(section("t", "tools", tools.ssh()))
 	main.link("tools", tools.push(""))

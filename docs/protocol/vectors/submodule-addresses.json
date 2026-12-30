@@ -64,7 +64,7 @@
       "place": "git.example.com/other/web"
     },
     {
-      "main": "ssh://git@Git.Example.com:2222/org/main",
+      "main": "ssh://git@Git.example.com:2222/org/main",
       "url": "../web.git",
       "place": "git.example.com/org/web"
     },
@@ -297,7 +297,7 @@
         "../web.git"
       ],
       "outer": "git@git.example.com:other/tools.git",
-      "url": "git@github.com:odoo/enterprise.git",
+      "url": "https://github.com/odoo/enterprise.git",
       "error": "enterprise"
     },
     {

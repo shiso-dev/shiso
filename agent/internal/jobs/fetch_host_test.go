@@ -83,7 +83,7 @@ func inTheFetchUnit() map[string]bool {
 	_, names := net.LookupHost("localhost")
 	status, _ := os.ReadFile("/proc/self/status")
 	return map[string]bool{
-		"odoo.conf": read("/etc/odoo/odoo.conf"), "shadow": read("/etc/shadow"), "home": list("/home/git"), "opt": list("/opt/shiso"),
+		"odoo.conf": read("/etc/odoo/odoo.conf"), "shadow": read("/etc/shadow"), "home": list("/home"), "opt": list("/opt/shiso"),
 		"records": list("/var/lib/shiso-deploy"), "other store": list(otherStore), "postgres socket": dial("unix", "/run/postgresql/.s.PGSQL.5432"),
 		"docker": dial("unix", "/run/docker.sock"), "write /etc": write("/etc/x"), "write /var": write("/var/lib/shiso-jobs/x"),
 		"write request": write(fetchRequest + "/x"), "program in /tmp": starts("/tmp/copied"), "program in the store": starts(fetchStore + "/copied"), "program in /var/tmp": written("/var/tmp/copied"), "program in /dev/shm": written("/dev/shm/copied"), "program in /usr/local": starts("/usr/local/bin/odoo-bin"),
@@ -98,17 +98,17 @@ var mayFetch = map[string]bool{"store": true, "system program": true, "network":
 // main one, the keys and the host's line.
 func gitHost(t *testing.T) (commit string, keys map[string]string, hostKey string) {
 	t.Helper()
-	sh(t, `id git >/dev/null 2>&1 || useradd -m -s /bin/bash git
-install -d -m 0700 -o git -g git /home/git/.ssh
+	sh(t, `id git >/dev/null 2>&1 || useradd -m -d /srv/git -s /bin/bash git
+install -d -m 0700 -o git -g git /srv/git/.ssh
 rm -f /root/key1 /root/key2 && for k in key1 key2; do ssh-keygen -q -t ed25519 -N '' -C '' -f /root/$k; done
-cat /root/key1.pub /root/key2.pub >/home/git/.ssh/authorized_keys && chown git:git /home/git/.ssh/authorized_keys
+cat /root/key1.pub /root/key2.pub >/srv/git/.ssh/authorized_keys && chown git:git /srv/git/.ssh/authorized_keys
 systemctl start ssh
 runuser -u git -- bash -euc 'cd; g="git -c user.name=t -c user.email=t@example.com -c protocol.file.allow=always"
   for r in web main; do git init -q --bare -b 17.0 $r.git; git clone -q $r.git w-$r; done
   (cd w-web && echo web >a && $g add a && $g commit -qm web && git push -q origin HEAD:17.0)
   (cd w-main && echo main >m && $g submodule add -q ../web.git web && git config -f .gitmodules submodule.web.url git@localhost:web.git &&
     $g add m .gitmodules && $g commit -qm main && git push -q origin HEAD:17.0)'`)
-	commit = sh(t, "runuser -u git -- git -C /home/git/main.git rev-parse 17.0")
+	commit = sh(t, "runuser -u git -- git -C /srv/git/main.git rev-parse 17.0")
 	keys = map[string]string{"KEY_1": sh(t, "cat /root/key1") + "\n", "KEY_2": sh(t, "cat /root/key2") + "\n"}
 	hostKey = "localhost " + sh(t, "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub")
 	return commit, keys, hostKey

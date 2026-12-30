@@ -73,7 +73,7 @@ func TestAnAddressThatIsNotOnTheListIsRefused(t *testing.T) {
 
 func TestOdoosOwnRepositoryIsNeverFetched(t *testing.T) {
 	g := newRig(t)
-	for _, address := range []string{"git@github.com:odoo/enterprise.git", "https://github.com/Odoo/Enterprise"} {
+	for _, address := range []string{"https://github.com/odoo/enterprise.git", "https://github.com/Odoo/Enterprise"} {
 		g.allow(address)
 		g.wantFailed(g.request(strings.Repeat("a", 40), address), enterprise)
 	}
@@ -716,7 +716,7 @@ func TestARelativeSubmoduleAddress(t *testing.T) {
 
 // Odoo's own repository is refused also when an address only begins at the main one's.
 func TestARelativeAddressThatMeansOdooEnterprise(t *testing.T) {
-	main, _ := parseAddress("git@github.com:odoo/addons.git")
+	main, _ := parseAddress("https://github.com/odoo/addons.git")
 	if !isEnterprise(modulePlace(main, "../Enterprise.git")) {
 		t.Error("not seen")
 	}

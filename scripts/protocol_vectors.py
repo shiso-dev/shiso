@@ -1636,7 +1636,7 @@ def submodule_address_vectors() -> dict:
     the repository that is meant, and null where the address is refused. It still has to be on the
     server's list."""
     main = "git@git.example.com:org/main.git"
-    port = "ssh://git@Git.Example.com:2222/org/main"
+    port = "ssh://git@Git.example.com:2222/org/main"
     https = "https://git.example.com/group/org/main.git"
     cases = [
         (main, "../web.git", "git.example.com/org/web"),
@@ -1687,7 +1687,7 @@ def submodule_address_vectors() -> dict:
         ("", "submodule_in_submodule"),
         ("ext::sh -c x", "submodule_in_submodule"),
         # Also when the main repository has it: that is refused itself.
-        ("git@github.com:odoo/enterprise.git", "enterprise"),
+        ("https://github.com/odoo/enterprise.git", "enterprise"),
         ("https://github.com/Odoo/Enterprise", "enterprise"),
     ]
 

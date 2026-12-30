@@ -249,9 +249,9 @@ func TestAFetchWithAFilterAndADepth(t *testing.T) {
 
 func TestPlaces(t *testing.T) {
 	for text, want := range map[string]string{
-		"git@github.com:OCA/web.git": "github.com/OCA/web", "https://GitHub.com/OCA/web": "github.com/OCA/web", "ssh://git@github.com:22/OCA//web/": "github.com/OCA/web",
+		"git@git.example.com:OCA/web.git": "git.example.com/OCA/web", "https://Git.example.com/OCA/web": "git.example.com/OCA/web", "ssh://git@git.example.com:22/OCA//web/": "git.example.com/OCA/web",
 		"https://github.com:443/OCA/we%62.git": "github.com/OCA/web", "ssh://git@h:2222/a": "h/a",
-		"ssh://github.com/a": "", "http://github.com/a": "", "git://github.com/a": "", "file:///a": "", "/a": "", "../a": "", "https://a:b@github.com/a": "", "-x@h:a": "", "https://h:70000/a": "", "https://h/": "", "git@h:a\n": "",
+		"ssh://github.com/a": "", "http://github.com/a": "", "git://github.com/a": "", "file:///a": "", "/a": "", "../a": "", "https://a:b@example.com/a": "", "-x@h:a": "", "https://h:70000/a": "", "https://h/": "", "git@h:a\n": "",
 	} {
 		if a, good := parseAddress(text); good != (want != "") || good && a.place() != want {
 			t.Errorf("%q: got %v %q", text, good, a.place())
