@@ -30,7 +30,9 @@ interface Issued {
   approval_key: string | null;
 }
 
-function installCommand(issued: Issued) {
+export function installCommand(
+  issued: Pick<Issued, "platform_url" | "release_key" | "approval_key">,
+) {
   const { platform_url: url, release_key, approval_key } = issued;
   const keys = Object.entries({ release: release_key, approval: approval_key })
     .map(([name, key]) => (key ? ` --${name}-key ${key}` : ""))

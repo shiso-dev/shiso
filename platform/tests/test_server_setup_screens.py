@@ -6,8 +6,10 @@ from typing import Any
 
 import pytest
 
+from base.accounts.models import PersonCapability
 from base.accounts.services import create_service_account
 from base.tests.invitations_grants_helpers import api_as
+from base.vault.models import Secret
 from fleet.agents import services
 from fleet.agents.models import Agent, Host
 from fleet.tests.test_agent_endpoints import HEARTBEAT
@@ -84,3 +86,17 @@ def test_the_install_command_is_given_the_key(world: World) -> None:
     )
     assert issued.status_code == 201
     assert issued.json()["approval_key"] == server_config.public_key()
+
+
+def test_the_permission_gives_the_line_without_being_an_administrator(world: World) -> None:
+    other = developer(world, discover_hosts="all")
+    PersonCapability.objects.create(user=other, capability="manage_servers", level="all")
+    given = api_as(other).post(host_url(world, "allow_operations"))
+    assert given.status_code == 200 and given.json()["key"] == server_config.public_key()
+
+
+def test_without_a_key_there_is_a_sentence_and_no_line(world: World) -> None:
+    Secret.objects.filter(name=server_config.KEY_NAME).delete()
+    refused = api_as(world.admin).post(host_url(world, "allow_operations"))
+    assert refused.status_code == 409 and "signing key" in refused.content.decode()
+    assert "--approval-key" not in refused.content.decode()

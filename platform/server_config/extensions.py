@@ -7,6 +7,7 @@ from cryptography.fernet import InvalidToken
 from rest_framework.request import Request
 
 from base.accounts.authority import AuthorityContext
+from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.inheritance import Extends
 from base.vault.models import Secret
@@ -15,6 +16,7 @@ from mail.models import Message
 from server_config import services, setup
 
 ALLOW_REFUSED = "You do not have permission to allow operations on a server."
+NO_KEY = "SHISO cannot read its signing key, so no server can be given it."
 ALLOW_COMMAND = "sudo shiso-agent job allow server --approval-key {}"
 
 
@@ -24,7 +26,9 @@ def _check_allow(ctx: AuthorityContext, host: Any) -> str | None:
 
 def _run_allow(request: Request, host: Any, data: dict[str, Any]) -> dict[str, Any]:
     """The line that is typed on the server, with SHISO's key. The key is no secret."""
-    key = services.public_key()
+    key = AgentServerYes.approval_key()
+    if not key:
+        raise Conflict(NO_KEY)
     return {"command": ALLOW_COMMAND.format(key), "key": key}
 
 
