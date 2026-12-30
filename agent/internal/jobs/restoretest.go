@@ -312,7 +312,7 @@ func (u restoreUnit) checkCode(path string, confs []string) error {
 	}
 	// Of /opt/shiso the block below says what may be read.
 	ours := slices.DeleteFunc(parts.Paths(), func(p string) bool { return inside(p, "/opt/shiso") })
-	for _, own := range append(ours, systemFolders...) {
+	for _, own := range slices.Concat(systemFolders, ours) { // the wider folder first: it is the one to name
 		if in, holds := g.overlap(path, resolved(own)); in || holds {
 			return fmt.Errorf("%s is not for the code of an Odoo", own)
 		}
