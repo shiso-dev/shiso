@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { focusManager, QueryObserver } from "@tanstack/react-query";
 import { createServices, pollInterval } from "./services";
-import { listQuery, relatedQuery } from "./view-data";
+import { groupsQuery, listQuery, relatedQuery } from "./view-data";
 import { startData } from "../test-data";
 import type { ViewNode } from "./view-types";
 
@@ -99,4 +99,52 @@ it("asks the operations tab of a record again, and not as the person", async () 
   expect(read.mock.calls[0][1]).toBe(false);
   expect(read.mock.calls[1][1]).toBe(true);
   stop();
+});
+
+const groups = { groups: [], count: 0, has_more: false };
+const probe = (path: unknown) => String(path).includes("page_size=1");
+
+it("reads the group heads again while an operation of the list is under way", async () => {
+  let under = 2;
+  read.mockImplementation(async (path: string) =>
+    probe(path) ? page(...Array<string>(under).fill("queued")) : groups,
+  );
+  const stop = watch(groupsQuery(OPERATIONS, "?group_by=action_type"));
+  const heads = () => read.mock.calls.filter(([path]) => !probe(path));
+  await later(0);
+  await later();
+  expect(heads()).toHaveLength(2);
+  expect(heads()[1][1]).toBe(true); // not as the person
+  under = 0;
+  await later();
+  expect(heads()).toHaveLength(3);
+  await later(60_000);
+  expect(heads()).toHaveLength(3);
+  stop();
+});
+
+it("reads the rows of the groups again with their heads", async () => {
+  read.mockImplementation(async (path: string) =>
+    probe(path) ? page("running") : path.includes("group_by") ? groups : page(),
+  );
+  const { queryClient } = createServices(startData);
+  const see = (options: object) =>
+    new QueryObserver(queryClient, options as never).subscribe(() => {});
+  const rows = () =>
+    read.mock.calls.filter(([path]) =>
+      String(path).includes("state=succeeded"),
+    );
+  const stops = [
+    see(groupsQuery(OPERATIONS, "?group_by=state")),
+    see({
+      ...listQuery(OPERATIONS, "?state=succeeded"),
+      refetchInterval: false,
+    }),
+  ];
+  await later(0);
+  expect(rows()).toHaveLength(1);
+  await later();
+  await later(0);
+  expect(rows()).toHaveLength(2);
+  stops.forEach((stop) => stop());
 });

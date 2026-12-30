@@ -9,9 +9,8 @@ import {
 import type { ComponentType } from "react";
 import { readJSON } from "../api/client";
 import { refetching } from "./background";
-import { rowsInterval } from "./live";
+import { groupsInterval, readGroups, rowsInterval } from "./live";
 import type {
-  GroupPage,
   ListPage,
   RecordData,
   ViewAction,
@@ -79,7 +78,8 @@ export function groupsQuery(endpoint: string, search: string) {
   }
   return queryOptions({
     queryKey: ["groups", endpoint, params.toString()],
-    queryFn: () => readJSON<GroupPage>(`${endpoint}?${params}`),
+    queryFn: (context) => readGroups(endpoint, params, context),
+    refetchInterval: (query) => groupsInterval(query.state.data),
     staleTime: STALE_FRESH_MS,
   });
 }

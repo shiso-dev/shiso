@@ -64,7 +64,7 @@ export function useServices() {
 }
 
 /** The states an operation can still leave by itself. */
-const UNDER_WAY = [
+export const UNDER_WAY = [
   "requested",
   "planning",
   "waiting_for_approval",

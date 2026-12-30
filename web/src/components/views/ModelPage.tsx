@@ -42,7 +42,12 @@ import { useWorkspaceLanding } from "../../lib/use-workspace-landing";
 import { text } from "./Fields";
 import { LazyRecordPage } from "./LazyRecordPage";
 import { RecordPager } from "./RecordPager";
-import { failedBefore, refused, RequestState } from "./RequestState";
+import {
+  failedBefore,
+  refused,
+  RequestState,
+  useToldFailure,
+} from "./RequestState";
 import { NotFound } from "../NotFound";
 import { ListHeader } from "./ListHeader";
 import { ColumnOptions } from "./ColumnOptions";
@@ -254,9 +259,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   const pending =
     ((grouped ? groups : page)?.isPending ?? true) ||
     (switchable && preferences.isPending);
-  const failing = [metadata, columns, grouped ? groups : page].find(
-    (query) => query?.error || failedBefore(query),
-  );
+  const failing = [
+    useToldFailure(metadata),
+    useToldFailure(columns),
+    useToldFailure(grouped ? groups : page),
+  ].find(Boolean);
   const error = failing?.error;
   // Without the server's answer there is no list: never draw one that says it is empty.
   const loaded = Boolean((grouped ? groups : page)?.data);
