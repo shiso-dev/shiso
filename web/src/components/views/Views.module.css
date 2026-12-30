@@ -2571,9 +2571,34 @@ section + section > .detailTitle {
   display: inline-grid;
   translate: none;
   vertical-align: middle;
+  justify-items: start;
+  /* a 24 px target that takes no more room than the icon and its gap: the box starts where the
+     word ends and reaches past the icon into the free space */
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  padding-inline-start: var(--help-gap);
+  margin-inline: 0 calc(var(--help-gap) + var(--text-14) - var(--space-6));
+  margin-block: calc((var(--text-14) - var(--space-6)) / 2);
+}
+/* the cut-off of a long name or head leaves the whole target of its "?" to be pressed */
+.columnTitle:has(.helpTip),
+.cell:has(.helpTip),
+.frame:not([data-measuring]) .cell > :has(> .helpTip) {
+  overflow: clip;
+  overflow-clip-margin: var(--space-2);
+}
+/* a column is measured by the icon, not by the target around it */
+.frame[data-measuring] .helpTip {
   min-inline-size: 0;
   min-block-size: 0;
-  margin-inline: var(--help-gap) 0;
+  padding: 0;
+  margin: 0 0 0 var(--help-gap);
+}
+/* at a head the box ends with the icon, so the head ends where its cells do */
+.columnTitle .helpTip {
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--help-gap) + var(--space-half));
+  margin-inline: calc(-1 * var(--space-half)) 0;
 }
 .helpTip svg {
   inline-size: var(--text-14);

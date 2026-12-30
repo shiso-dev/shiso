@@ -143,3 +143,43 @@ def test_a_lists_tick_box_has_the_accent_colour(page, live_server, found, ui_wor
     row = tick(page, "odoo-gamma")
     mark = row.locator("label span[aria-hidden='true']")
     assert mark.evaluate("e => getComputedStyle(e).backgroundColor") == accent_of(page)
+
+
+# the box is measured, and pressed near its corners: a box that is clipped is not a target
+TARGET = """e => { const r = e.getBoundingClientRect();
+  const w = r.width, h = r.height;
+  const at = [[1, h / 2], [w - 1, h / 2], [w / 2, 1], [w / 2, h - 1]];
+  return { width: r.width, height: r.height,
+    past: r.right - e.querySelector('svg').getBoundingClientRect().right,
+    hit: at.every(([x, y]) => e.contains(document.elementFromPoint(r.left + x, r.top + y))) }; }"""
+
+
+def is_a_target(icon, head: bool = False) -> None:
+    expect(icon).to_be_visible(timeout=30000)  # the list may still load
+    box = icon.evaluate(TARGET)
+    assert box["height"] >= 24 and box["hit"], box
+    if head:  # nothing past the icon: a head ends where its cells do (screen_rules.py)
+        assert abs(box["past"]) <= 0.5, box
+    else:
+        assert box["width"] >= 24, box
+
+
+@pytest.mark.parametrize("width", [1440, 375])
+def test_the_help_icon_is_a_24_px_target_in_a_row_a_label_and_a_head(
+    page,  # noqa: F811
+    live_server,
+    admin,
+    width,
+):
+    page.set_viewport_size({"width": width, "height": 900})
+    setting = Setting.objects.get(key=KEY)
+    page.goto(f"{live_server.url}/configuration?search=someone+else")
+    is_a_target(page.locator(f"button[aria-label='Help: {LABEL}']:visible").first)
+    page.goto(f"{live_server.url}/configuration/{setting.pk}")
+    is_a_target(page.get_by_role("button", name=f"Help: {LABEL}"))
+    if width == 1440:  # a phone has no row of heads
+        page.goto(f"{live_server.url}/environments?view=list")
+        heads = page.locator("[role=columnheader] button[aria-label^='Help:']:visible")
+        expect(heads.first).to_be_visible(timeout=30000)
+        for head in heads.all():
+            is_a_target(head, head=True)
