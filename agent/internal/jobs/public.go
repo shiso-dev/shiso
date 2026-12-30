@@ -102,14 +102,15 @@ func connectTo(set odooSettings, database string) string {
 	return fmt.Sprintf(`\connect "dbname='%s' host='%s' port='%d'"`, database, set.Socket, set.Port)
 }
 
-// pasteBlock are the commands for one database, as psql takes them in one paste. They run only when psql is in this
+// pasteBlock are the commands for one database, as psql takes them in one paste, started as the user that PostgreSQL
+// runs as. They run only when psql is in this
 // database of this port: a \connect that fails leaves psql where it was. The variable is set first, so that no answer of
 // another block counts, and the question names what it uses, whatever the database's search_path is. The commands stand
 // in one transaction, so that all or none counts, also with AUTOCOMMIT off. At the end psql is in postgres. Each command
 // of psql ends itself with \\: a terminal can hand over the whole paste at once, and psql would take the lines after it
 // for its arguments.
-func pasteBlock(set odooSettings, database, commands string) string {
-	return fmt.Sprintf(`-- In psql, as the user that PostgreSQL runs as, mostly postgres. Its administrator closes it with these lines:
+func pasteBlock(user string, set odooSettings, database, commands string) string {
+	return fmt.Sprintf(`-- In psql, as the user %s, which PostgreSQL runs as here. Its administrator closes it with these lines:
 %s \\
 \set here false \\
 SELECT pg_catalog.current_database() OPERATOR(pg_catalog.=) '%s' AND pg_catalog.current_setting('port') OPERATOR(pg_catalog.=) '%d' AS here \gset \\
@@ -120,7 +121,7 @@ COMMIT;
 \else \\
 \echo not connected to this database, nothing changed \\
 \endif \\
-%s \\`, connectTo(set, database), database, set.Port, commands, connectTo(set, "postgres"))
+%s \\`, user, connectTo(set, database), database, set.Port, commands, connectTo(set, "postgres"))
 }
 
 // calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
@@ -210,7 +211,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			if may.Tables > 1 {
 				may.Lines += "\n-- And so for each other table."
 			}
-			way.lines += pasteBlock(set, d.name, may.Lines)
+			way.lines += pasteBlock(s.postgresName(), set, d.name, may.Lines)
 		}
 		about, err := s.about(ctx, pg.owner, set, d.name)
 		if err != nil {

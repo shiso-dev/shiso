@@ -46,12 +46,16 @@ func (s server) serverOf(set odooSettings) string {
 	return s.realFolder(set.Socket) + ":" + strconv.Itoa(set.Port)
 }
 
-func (s server) postgresUser(ctx context.Context) (accountOf, error) {
-	name := postgresDefault
+// postgresName is the user that PostgreSQL runs as here: the one that the yes for the server names.
+func (s server) postgresName() string {
 	if y, err := s.readYes(); err == nil {
-		name = y.Postgres
+		return y.Postgres
 	}
-	return s.account(ctx, name)
+	return postgresDefault
+}
+
+func (s server) postgresUser(ctx context.Context) (accountOf, error) {
+	return s.account(ctx, s.postgresName())
 }
 
 // aboutDB is what a database says about itself, from the catalog only: a question to a table could run its owner's code.
