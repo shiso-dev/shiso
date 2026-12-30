@@ -736,6 +736,28 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is `{"id":"<32 hex digits>","request":"check","version":1}`, letter for letter; the job deletes whatever lies under that name before it judges it, and takes no other request. Its answer is in the journal: `started` with the `id`, then one numbered `part` for each value or piece of a long value, then `done` with the number of parts. No line is longer than 2,048 bytes. A missing, repeated or unknown line makes the whole answer invalid, never shorter.
 
+### E.10 `core.fetch.start`, `core.fetch.status` (`type_version` 1)
+
+The fetch job of one environment, `shiso-job-fetch-<name>.service`, brings one commit of a project's repository to the server, with its submodules, and writes the files below its own folder. It puts nothing in place for Odoo. The job runs as a user of its own, `shiso-fetch-<environment id>`. No task waits for its end.
+
+| Type | `args` | Mutation | Result |
+|---|---|---|---|
+| `core.fetch.start` | `unit`; `repository`, the address of the main repository; `branch`; `commit`, 40 hex digits; `repositories`, the addresses to fetch in this run; `gigabytes`, the most that the copy of one repository may take; `minutes`, the most that the run may take | yes | `result` `started`, `invocation_id` of that run, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word: `job_not_allowed`, `busy`, or the job's own |
+| `core.fetch.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, the new `cursor`. With `done`: `result`, `files`, `bytes`. With `failed`: `error`, a word; when known `repository`, which one of `repositories` it is about, from 1; `folder`, the submodule; `inner`, a submodule in that one |
+
+The `resource` of both is `environment:<id>`. The agent refuses a unit that does not run as the user of that environment, and a unit that is running. An address is `git@host:path`, `ssh://user@host/path` or `https://host/path`, without a password.
+
+- **The server decides which repositories count.** The job has a list that only root can write. An address of the request that does not stand there letter for letter is `not_allowed`, and so is every one when the list is for another environment (`other_environment`) or cannot be read (`bad_list`). SHISO is not asked where a submodule comes from: the job reads `.gitmodules` and looks the address up on its list by host and path.
+- **Keys.** A repository that is read over SSH has a key. The job gets them as in 6.6: `KEY_1` for the first such address in `repositories`, `KEY_2` for the next. So a run has at most 16 of them, and a project with more needs several runs. A run without the main repository ends `done` / `fetched`; the one with it comes last and writes the files. Over HTTPS there is no key, and a run without any asks for none.
+- **The commit** has to be on `branch` of the main repository, and that of a submodule on a branch or tag of its own. A host may hand out others too, for example those of a pull request; they are refused.
+- **`done`** is `ready` when the files were written, or `already_there` when they were from an earlier run.
+- **Limits that no request changes:** the files of one commit take at most 5 GB, a tenth of the disk stays free, 20 commits lie ready (the oldest goes first), and a run ends after two hours.
+- **One level of submodules.** `submodule_in_submodule` names both. Odoo's own Enterprise repository is refused (`enterprise`).
+
+`error` is always a word of a fixed list (`platform/source/placement.py` has a text for each): what Git or a Git host says stays on the server. `folder` and `inner` come from a repository; the job replaces what cannot be printed and cuts them to 150 bytes. `time_limit`, `memory_limit` and `ended_without_result` mean the same as in E.8.
+
+**Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is one line of JSON with `id`, `environment`, `repository`, `branch`, `commit`, `repositories`, `gigabytes` and `minutes`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal: `started` with the `id`, then `done` or `failed`. No line is longer than 2,048 bytes.
+
 ### E.7 Log reads (decision 0170)
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.

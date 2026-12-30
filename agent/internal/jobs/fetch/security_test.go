@@ -267,6 +267,7 @@ func TestATreeThatLeavesItsFolderIsRefused(t *testing.T) {
 		"a link named .git":          {badTree, r.rawTree([2]string{"120000 .git", link})},
 		"one name twice":             {badTree, r.rawTree([2]string{"120000 a", link}, [2]string{"40000 a", inner})},
 		"a file twice":               {badTree, r.rawTree([2]string{"100644 a", file}, [2]string{"100644 a", file})},
+		"a link below a link":        {badTree, r.rawTree([2]string{"120000 a", r.blob("b")}, [2]string{"40000 a", r.rawTree([2]string{"120000 x", link})}, [2]string{"40000 b", inner})},
 		".gitmodules as a link":      {badModules, r.rawTree([2]string{"120000 .gitmodules", link})},
 		"a submodule named ..":       {badTree, r.rawTree(modules(section("m", "..", "https://localhost/m")), [2]string{"160000 ..", gitlink})},
 		"a submodule named .git":     {badTree, r.rawTree(modules(section("m", ".git", "https://localhost/m")), [2]string{"160000 .git", gitlink})},
