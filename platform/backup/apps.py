@@ -8,7 +8,7 @@ class BackupConfig(AppConfig):
     def ready(self) -> None:
         from django.db.models.signals import post_delete
 
-        from backup import actions, api, permission_keys, stores  # noqa: F401  (the model API)
+        from backup import actions, api, operations, permission_keys, stores  # noqa: F401  (model API)
         from backup.models import Repository
         from base.accounts import permission_files
         from base.backup_storage import keys
@@ -16,5 +16,6 @@ class BackupConfig(AppConfig):
 
         permission_files.require(permission_keys.TRIGGER_BACKUP)
         register(actions.TAKE, actions.ACTION)
+        register(operations.TEST, operations.ACTION)
         keys.register_need(stores.needed_keys)
         post_delete.connect(stores.forget_password, Repository, dispatch_uid="backup_store_gone")
