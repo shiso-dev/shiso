@@ -18,22 +18,16 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 )
 
-// deployCommand is `job allow deploy` and `job remove deploy` on a real server.
-func deployCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
-	l, _, err := deployArguments(args, verb == "allow")
+// deployCommand is `job remove deploy` on a real server. Deploys are allowed from SHISO, through the setup job.
+func deployCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	l, _, err := deployArguments(args, false)
 	if err != nil {
 		return errors.New(plain(err.Error()))
 	}
-	conf, err := ready(ctx, l.unitName())
-	if err != nil {
+	if _, err := ready(ctx, l.unitName()); err != nil {
 		return err
 	}
-	if verb == "remove" {
-		err = here.removeDeploy(ctx, args, in, out)
-	} else {
-		err = here.allowDeploy(ctx, args, conf.AgentUser, in, out)
-	}
-	if err != nil {
+	if err := here.removeDeploy(ctx, args, in, out); err != nil {
 		return errors.New(plain(err.Error()))
 	}
 	return nil
@@ -628,7 +622,8 @@ func (s server) closedByOthers(l List) bool {
 	files, _ := filepath.Glob(s.at(listDir) + "/*.json")
 	for _, f := range files {
 		text, _ := os.ReadFile(f)
-		if !strings.HasPrefix(filepath.Base(f), "deploy-") && strings.Contains(string(text), strconv.Quote(l.Service)) {
+		name := filepath.Base(f) // a list of a deploy, or an exception for databases, keeps no Odoo closed
+		if !strings.HasPrefix(name, "deploy-") && !strings.HasPrefix(name, "reach-") && strings.Contains(string(text), strconv.Quote(l.Service)) {
 			return true
 		}
 	}
@@ -654,7 +649,7 @@ func (l List) render(confFolder string) string {
 // asks answers through a socket of this server. Its memory has a limit, because what it reads belongs in part to other
 // users; what the kernel keeps of a release's files it takes back by itself.
 // shortcut: two minutes are enough for a check; a run will need more time.
-var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by "shiso-agent job allow deploy". Run that command again to change it.
+var deployTemplate = template.Must(template.New("deploy").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO deploy to {{.Service}}: environment {{.L.Environment}}
 After=postgresql.service docker.service

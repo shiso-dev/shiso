@@ -40,16 +40,22 @@ const (
 )
 
 type world struct {
-	t          *testing.T
-	s          server
-	units      map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
-	users      map[string]string            // name: "uid groups..."
-	comments   map[string]string            // of the users that the command made
-	sudo       string
-	pg         string            // the answer of PostgreSQL about the role, "" for none
-	inside     map[string]string // and of one database about everybody, "" for none
-	rest       string            // the same for every other database
-	asked      []string          // these databases
+	t      *testing.T
+	s      server
+	units  map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
+	users  map[string]string            // name: "uid groups..."
+	sudo   string
+	pg     string            // the answer of PostgreSQL about the role, "" for none
+	inside map[string]string // and of one database about everybody, "" for none
+	rest   string            // the same for every other database
+	asked  []string          // these databases
+	// What a database is, by its name; one that is not named is an Odoo's. "" gives no answer.
+	about map[string]string
+	// The rules of a login, by the folder of the socket; one that is not named has those of Debian. "" gives no answer.
+	logins     map[string]string
+	maps       string            // pg_ident_file_mappings
+	roles      map[string]string // the answer about a role, by "folder role"; else pg
+	comments   map[string]string // of the users that the command made
 	containers string
 	calls      []string
 	broken     bool // the helper does not start
@@ -71,6 +77,8 @@ func newWorld(t *testing.T) *world {
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
 	w.rest = `{"create":false,"tables":0,"lines":""}`
+	w.maps = "[]"
+	w.write("/proc/net/unix", "Num RefCount Protocol Flags Type St Inode Path\n"+unixSocket("/run/postgresql/.s.PGSQL.5432"))
 	w.write("/etc/shiso-agent/helper.toml", "agent_user = \"shiso-agent\"\n")
 	w.write(yesPath, yesFor(signerA).text())
 	w.write("/etc/odoo/odoo.conf", "[options]\nadmin_passwd = planted-secret\ndb_password = planted-secret\ndb_name = prod\n")
@@ -167,6 +175,32 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 		if w.pg == "" || uid != os.Getuid() {
 			return "", fmt.Errorf("psql: no answer")
 		}
+		dir := args[slices.Index(args, "-h")+1]
+		database := func() string {
+			_, place, _ := strings.Cut(args[slices.Index(args, "-d")+1], "'")
+			name, _, _ := strings.Cut(place, "' options=")
+			return name
+		}
+		switch {
+		case strings.Contains(last, "'foreign'"):
+			if answer, ok := w.about[database()]; ok {
+				return answered(answer)
+			}
+			return aboutOdoo + "\n", nil
+		case strings.Contains(last, "pg_hba_file_rules"):
+			if answer, ok := w.logins[dir]; ok {
+				return answered(answer)
+			}
+			return loginsOf(peerForAll) + "\n", nil
+		case strings.Contains(last, "pg_ident_file_mappings"):
+			return w.maps + "\n", nil
+		case strings.Contains(last, "pg_shdepend"):
+			for key, answer := range w.roles {
+				if in, role, _ := strings.Cut(key, " "); in == dir && strings.Contains(last, "rolname = '"+role+"'") {
+					return answered(answer)
+				}
+			}
+		}
 		if last == everybodyQuery {
 			_, place, _ := strings.Cut(args[slices.Index(args, "-d")+1], "'")
 			name, _, _ := strings.Cut(place, "' options=")
@@ -258,6 +292,30 @@ func (w *world) systemctl(args []string) (string, error) {
 		return "", os.Symlink("../"+args[len(args)-1], link)
 	}
 	return "", nil
+}
+
+const (
+	aboutOdoo  = `{"odoo":true,"empty":false,"foreign":""}`
+	aboutOther = `{"odoo":false,"empty":false,"foreign":""}`
+	aboutEmpty = `{"odoo":false,"empty":true,"foreign":""}`
+	peerForAll = `{"type":"local","database":["all"],"user_name":["all"],"auth_method":"peer","options":null,"error":null}`
+)
+
+// loginsOf is what a PostgreSQL says about who may log in: these rules, and the roles odoo, acme, clientb and postgres.
+func loginsOf(rules ...string) string {
+	return `{"version":160000,"stale":false,"files":["/etc/pg/pg_hba.conf","/etc/pg/pg_ident.conf"],"ident":null,"rules":[` + strings.Join(rules, ",") +
+		`],"roles":[{"name":"odoo","groups":["odoo"]},{"name":"acme","groups":["acme"]},{"name":"clientb","groups":["clientb","staff"]},{"name":"postgres","groups":["postgres"]}]}`
+}
+
+func unixSocket(path string) string {
+	return "0000000000000000: 00000002 00000000 00010000 0001 01  1234 " + path + "\n"
+}
+
+func answered(text string) (string, error) {
+	if text == "" {
+		return "", fmt.Errorf("psql: no answer")
+	}
+	return text + "\n", nil
 }
 
 // tree is every file and folder of the server with its content, to see that a refusal leaves nothing behind.
@@ -484,7 +542,6 @@ func TestDeployShared(t *testing.T) {
 		"superuser": {func(w *world) {
 			w.pg = `{"found":true,"strong":true,"databases":[["else",true,false],["prod",true,true]]}`
 		}, `"else"`},
-		"nobody can tell": {func(w *world) { w.pg = "" }, "cannot be asked"},
 		"database elsewhere": {func(w *world) {
 			w.write("/etc/odoo/odoo.conf", "[options]\ndb_host = db.example.com\ndb_name = prod\n")
 		}, "db.example.com"},
@@ -512,15 +569,19 @@ func TestDeployShared(t *testing.T) {
 		w := newWorld(t)
 		c.change(w)
 		w.refuses(name, c.want, staging())
+		if c.want == "cannot be asked" || c.want == "db.example.com" { // nobody can see there: refused
+			w.refuses(name, c.want, argsOf())
+			continue
+		}
 		w.refuses(name, "--accept-rules", staging())
 		if out := w.mustAllow(argsOf()); !strings.Contains(out, "SHARED") || !strings.Contains(out, c.want) {
 			t.Errorf("%s: not said:\n%s", name, out)
 		}
 	}
-	// A superuser on a PostgreSQL that holds only this environment.
+	// Nobody can tell: that is refused, not shown.
 	w := newWorld(t)
-	w.pg = `{"found":true,"strong":true,"databases":[["prod",true,true]]}`
-	w.mustAllow(staging())
+	w.pg = ""
+	w.refuses("nobody can tell", "cannot be asked", argsOf())
 	// Case 14: the backup job of this environment, as `job allow backup` wrote it.
 	w = newWorld(t)
 	w.backup(odoo, "")

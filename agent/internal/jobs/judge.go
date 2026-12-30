@@ -446,6 +446,9 @@ type reached struct {
 	text string
 	// lines help against it, and are for an administrator at the server: they are never sent to SHISO.
 	lines string
+	// beyond is what belongs to no Odoo, or what nobody can look at: it refuses the deploy, unless the server's
+	// administrator allowed it. nil: it is only shown, and a deploy needs a person with the code.
+	beyond *finding
 }
 
 // sharedWith names whoever else the code of this service can reach.
@@ -551,7 +554,7 @@ func (s server) oneServer(l List, other odooSettings) bool {
 // ownBackup: the unit is this service's backup job, letter for letter as `job allow backup` writes it.
 func (s server) ownBackup(unit, service string, p properties) bool {
 	path := unitDir + "/" + unit
-	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || p.one("DropInPaths") != "" {
+	if !IsBackupUnit(unit) || p.one("FragmentPath") != path || !s.onlyMemory(unit, p.one("DropInPaths")) {
 		return false
 	}
 	raw, err := s.readOwn(path)
@@ -560,6 +563,22 @@ func (s server) ownBackup(unit, service string, p properties) bool {
 	}
 	u, ok := parseBackupUnit(strings.TrimSuffix(strings.TrimPrefix(unit, "shiso-job-backup-"), ".service"), string(raw))
 	return ok && u.Service == service
+}
+
+var memoryText = regexp.MustCompile(`^(?:#[^\n]*\n|\n)*\[Service\]\nMemoryMax=[0-9]+\n$`)
+
+// onlyMemory: nothing is added to a backup's unit, or only what `systemctl --runtime set-property` writes for the
+// memory of its job, which stays until the server restarts.
+func (s server) onlyMemory(unit, dropIns string) bool {
+	if dropIns == "" {
+		return true
+	}
+	path := "/run/systemd/system.control/" + unit + ".d/50-MemoryMax.conf"
+	if dropIns != path {
+		return false
+	}
+	raw, err := s.readOwn(path)
+	return err == nil && memoryText.Match(raw)
 }
 
 var backupValues = regexp.MustCompile(`(?s)\nDescription=SHISO backup of ([^\n]*): database [^\n]*\n.*\nUser=([^\n]*)\n.* --database (\S+) --filestore (\S+) --socket (\S+) --port ([0-9]+) --role (\S+)\n.*` +
@@ -586,10 +605,12 @@ SELECT json_build_object(
  'found', EXISTS (SELECT FROM r),
  'strong', EXISTS (SELECT FROM r, pg_roles p WHERE pg_has_role(r.oid, p.oid, 'MEMBER') AND (p.rolsuper OR p.rolcreaterole OR p.rolreplication
   OR p.rolname IN ('pg_read_all_data', 'pg_write_all_data', 'pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program'))),
+ 'super', EXISTS (SELECT FROM r, pg_roles p WHERE pg_has_role(r.oid, p.oid, 'MEMBER') AND (p.rolsuper OR p.rolcreaterole AND current_setting('server_version_num')::int < 160000
+  OR p.rolname IN ('pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program'))),
  'databases', coalesce((SELECT json_agg(json_build_array(d.datname, pg_has_role(r.oid, d.datdba, 'MEMBER') OR EXISTS (
    SELECT FROM pg_shdepend s JOIN pg_roles p ON p.oid = s.refobjid WHERE s.refclassid = 'pg_authid'::regclass AND pg_has_role(r.oid, p.oid, 'MEMBER')
     AND (s.dbid = d.oid OR s.dbid = 0 AND s.classid = 'pg_database'::regclass AND s.objid = d.oid))
-   OR d.datistemplate AND EXISTS (SELECT FROM pg_roles p WHERE p.rolcreatedb AND pg_has_role(r.oid, p.oid, 'MEMBER')), d.datdba = r.oid, d.datistemplate) ORDER BY d.datname)
+   OR d.datistemplate AND EXISTS (SELECT FROM pg_roles p WHERE p.rolcreatedb AND pg_has_role(r.oid, p.oid, 'MEMBER')), d.datdba = r.oid, d.datistemplate, pg_get_userbyid(d.datdba)) ORDER BY d.datname)
   FROM r, pg_database d WHERE d.datname NOT IN ('postgres', 'template0', 'template1')), '[]'::json),
  'doors', coalesce((SELECT json_agg(json_build_array(d.datname, has_database_privilege(r.oid, d.oid, 'CONNECT'), EXISTS (
    SELECT FROM pg_roles p WHERE p.rolcanlogin AND p.oid NOT IN (10, r.oid) AND has_database_privilege(p.oid, d.oid, 'CONNECT')), EXISTS (
@@ -600,6 +621,7 @@ SELECT json_build_object(
 type databaseOf struct {
 	name                     string
 	reached, owned, template bool
+	owner                    string
 }
 
 // databasesOf are the databases of the PostgreSQL server and what the role can do with them. It asks as the user
@@ -620,20 +642,34 @@ func (s server) databasesOf(ctx context.Context, set odooSettings, odoo accountO
 		return pg, fmt.Errorf("the database server cannot be asked: no PostgreSQL socket in %s for port %d", place, set.Port)
 	}
 	owner := int(info.Sys().(*syscall.Stat_t).Uid)
+	// Only the user that PostgreSQL runs as is believed: Odoo's settings choose the folder.
+	if user, err := s.postgresUser(ctx); err != nil || user.uid != strconv.Itoa(owner) {
+		return pg, fmt.Errorf("the database server cannot be asked: its socket in %s does not belong to the user that PostgreSQL runs as", place)
+	}
 	if holder := int(folder.Sys().(*syscall.Stat_t).Uid); owner == 0 || strconv.Itoa(owner) == odoo.uid || holder != owner && holder != s.uid {
 		return pg, fmt.Errorf("the database server cannot be asked: its socket in %s does not belong to a user of its own", place)
 	}
-	var answer struct {
-		Found, Strong    bool
-		Databases, Doors [][4]any
-	}
-	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, set.Role), &answer); err != nil {
+	if pg, err = s.roleOf(ctx, owner, set, set.Role); err != nil {
 		return pg, fmt.Errorf("the database server cannot be asked: %w", err)
 	}
-	pg.owner, pg.found = owner, answer.Found
+	return pg, nil
+}
+
+// roleOf asks a PostgreSQL about one role. The name goes into the question: it has to have passed account.
+func (s server) roleOf(ctx context.Context, owner int, set odooSettings, role string) (pg cluster, err error) {
+	var answer struct {
+		Found, Strong, Super bool
+		Databases            [][5]any
+		Doors                [][4]any
+	}
+	if err := s.ask(ctx, owner, set, "postgres", fmt.Sprintf(roleQuery, role), &answer); err != nil {
+		return pg, err
+	}
+	pg.owner, pg.found, pg.super = owner, answer.Found, answer.Super
 	for _, d := range answer.Databases {
 		name, _ := d[0].(string)
-		pg.databases = append(pg.databases, databaseOf{name, answer.Strong || d[1] == true, d[2] == true, d[3] == true})
+		of, _ := d[4].(string)
+		pg.databases = append(pg.databases, databaseOf{name, answer.Strong || d[1] == true, d[2] == true, d[3] == true, of})
 	}
 	for _, d := range answer.Doors {
 		name, _ := d[0].(string)
@@ -706,8 +742,26 @@ func (s server) look(ctx context.Context, l *List) (shared []reached, err error)
 	if !account.MatchString(l.Role) { // it goes into a question to PostgreSQL
 		return nil, fmt.Errorf("the database role %q is not a name that can be used here", l.Role)
 	}
-	outside, err := s.readDatabases(ctx, l, set, who, moved)
+	asking, stop := context.WithTimeout(ctx, s.limit/2) // for all questions to PostgreSQL together
+	defer stop()
+	outside, err := s.readDatabases(asking, l, set, who, moved)
 	if err != nil {
+		return nil, err
+	}
+	if !moved { // no order counts until the list names this PostgreSQL, and then this is looked at
+		outside = append(outside, s.otherLogins(asking, *l, who)...)
+	}
+	said := map[string]bool{} // two roles can meet the same open database
+	outside = slices.DeleteFunc(outside, func(r reached) bool {
+		key := r.text
+		if r.beyond != nil {
+			key += "\x00" + r.beyond.Server
+		}
+		again := said[key]
+		said[key] = true
+		return again
+	})
+	if err := s.refuseBeyond(*l, who, outside); err != nil {
 		return nil, err
 	}
 	return s.sharedWith(ctx, *l, who, outside)
@@ -730,7 +784,7 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 		if len(l.Databases) == 0 {
 			return nil, fmt.Errorf("%w. Name the databases of this environment in db_name of %s", asking, l.Conf)
 		}
-		return []reached{{what: "unknown", text: asking.Error()}}, nil
+		return []reached{{what: "unknown", text: asking.Error(), beyond: &finding{Server: s.serverOf(set), Role: l.Role, Unclear: "cannot-ask"}}}, nil
 	}
 	if !pg.found {
 		return nil, fmt.Errorf("PostgreSQL does not know the role %s of %s", l.Role, l.systemd())
@@ -750,20 +804,65 @@ func (s server) readDatabases(ctx context.Context, l *List, set odooSettings, wh
 			return nil, fmt.Errorf("the database %q, which %s names, is not there", name, l.Conf)
 		}
 	}
+	own, err := s.ownDatabases(ctx, pg, set, *l)
+	if err != nil {
+		return nil, err
+	}
+	outside = own
+	if pg.super {
+		outside = append(outside, reached{what: "unknown", text: fmt.Sprintf("the role %s is a superuser: he reaches every database of this PostgreSQL, and can also start programs as PostgreSQL's own user", l.Role),
+			beyond: &finding{Server: s.serverOf(set), Role: l.Role, Superuser: true}})
+	}
 	for _, d := range all {
 		called, line := calledLike(d.name)
-		what := "database:" + strings.Trim(called, `"`)
-		switch listed := slices.Contains(l.Databases, d.name); {
+		listed, text := slices.Contains(l.Databases, d.name), ""
+		switch {
 		case listed && !d.owned:
-			outside = append(outside, reached{what: what, text: fmt.Sprintf("the database %s, which db_name names, does not belong to the role %s", called, l.Role), lines: line})
+			text = fmt.Sprintf("the database %s, which db_name names, does not belong to the role %s", called, l.Role)
 		case !listed && d.reached:
-			outside = append(outside, reached{what: what, text: fmt.Sprintf("the role %s reaches the database %s too", l.Role, called), lines: line})
+			text = fmt.Sprintf("the role %s reaches the database %s too", l.Role, called)
+		default:
+			continue
+		}
+		if pg.super { // the finding above covers each one
+			outside = append(outside, reached{what: "database:" + strings.Trim(called, `"`), text: text, lines: line})
+		} else {
+			outside = append(outside, s.outsideDatabase(ctx, pg, set, l.Role, d.name, text)...)
 		}
 	}
 	if len(set.Databases) == 0 && len(l.Databases) > 1 {
 		outside = append(outside, reached{what: "unknown", text: fmt.Sprintf("%s has no db_name, so this Odoo serves all %d databases of its role, and one can belong to somebody else", l.Conf, len(l.Databases))})
 	}
 	return append(outside, s.openToAll(ctx, pg, set, l)...), nil
+}
+
+// ownDatabases judges those of the list. At least one has to be an Odoo's, or this is no Odoo; each of the others
+// is a finding, whatever db_name says: deployed code can write odoo.conf.
+func (s server) ownDatabases(ctx context.Context, pg cluster, set odooSettings, l List) (found []reached, err error) {
+	odoos, unanswered := 0, 0
+	for _, name := range l.Databases {
+		called, line := calledLike(name)
+		at := finding{Server: s.serverOf(set), Role: l.Role, Database: name}
+		a, err := s.about(ctx, pg.owner, set, name)
+		switch {
+		case err != nil:
+			unanswered++
+			at.Unclear = "database"
+			found = append(found, reached{what: "unknown", text: fmt.Sprintf("nobody can say whether the database %s is an Odoo's: %v", called, err), lines: line, beyond: &at})
+			continue
+		case a.Odoo:
+			odoos++
+		default:
+			found = append(found, reached{what: "database:" + strings.Trim(called, `"`), text: fmt.Sprintf("the database %s of %s is no database of an Odoo's", called, l.systemd()), lines: line, beyond: &at})
+		}
+		if a.Foreign != "" {
+			found = append(found, s.foreignLogin(set, l.Role, name, a.Foreign))
+		}
+	}
+	if odoos == 0 && unanswered == 0 { // no exception covers this
+		return nil, fmt.Errorf("none of the databases of %s is an Odoo's: it has no table ir_module_module that the database's owner owns", l.systemd())
+	}
+	return found, nil
 }
 
 // alsoIsNoOdoo: what --also names is not counted as shared, so it must not be somebody's Odoo.

@@ -1691,6 +1691,30 @@ def submodule_address_vectors() -> dict:
     }
 
 
+def content_sum(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def setup_sum_vectors() -> dict:
+    """The number of the text that a person reads before a server is set up (jobs/setup.Sum)."""
+    texts = [
+        ("no-line", []),
+        ("one-empty-line", [""]),
+        ("lines", ["SHISO may deploy to this Odoo:", "", "  service          odoo.service"]),
+        ("unicode", ["caf\u00e9 \u65e5\u672c\u8a9e \U0001f600", 'quote " and backslash \\']),
+    ]
+    return {
+        "cases": [
+            {
+                "id": name,
+                "lines": lines,
+                "sha256": content_sum("".join(f"{line}\n" for line in lines)),
+            }
+            for name, lines in texts
+        ]
+    }
+
+
 def outputs() -> dict[str, bytes]:
     return {
         "signing.json": render(signing_vectors()),
@@ -1699,6 +1723,7 @@ def outputs() -> dict[str, bytes]:
         "task-types.json": render(task_type_vectors()),
         "statements.json": render(statement_vectors()),
         "submodule-addresses.json": render(submodule_address_vectors()),
+        "setup-sum.json": render(setup_sum_vectors()),
     }
 
 

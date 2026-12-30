@@ -297,6 +297,7 @@ func TestAnotherOdooLoadsCodeOfThisUser(t *testing.T) {
 		w.unitPath = " "
 		w.users["odoo"] = strconv.Itoa(os.Getuid()) + " odoo"
 		w.runsAs("100", strconv.Itoa(os.Getuid()))
+		w.excuse() // the socket of this world is that user's too
 		if out := w.mustAllow(argsOf()); !strings.Contains(out, "SHARED") || !strings.Contains(out, c.want) {
 			t.Errorf("%s:\n%s", name, out)
 		}

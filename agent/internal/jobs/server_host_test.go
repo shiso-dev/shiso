@@ -16,12 +16,14 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
 	"github.com/shiso-dev/shiso/agent/internal/release"
 	"github.com/shiso-dev/shiso/agent/internal/releases"
@@ -65,8 +67,15 @@ func overrideOdoo(t *testing.T, text string) {
 	t.Cleanup(func() { os.RemoveAll(dir); sh(t, "systemctl daemon-reload") })
 }
 
+// odooTable makes a database one of an Odoo's: Odoo's table of modules, owned by the database's owner.
+func odooTable(t *testing.T, database, owner string) {
+	t.Helper()
+	sh(t, `runuser -u postgres -- psql -Xq -v ON_ERROR_STOP=1 -d `+database+` -c 'SET ROLE `+owner+`; CREATE TABLE IF NOT EXISTS public.ir_module_module (id int)'`)
+}
+
 func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 	sh(t, "systemctl start odoo-17 postgresql")
+	odooTable(t, "prod", "odoo")
 	if out, err := command("yes", allowArgs(nil)...); err != nil { // the backup of the same service: not "shared"
 		t.Fatal(err, out)
 	}
@@ -78,6 +87,11 @@ func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 	}
 	if out, err := command("no", rules()...); err == nil || !strings.Contains(out, "Type yes") || strings.Contains(out, "SHARED") {
 		t.Fatalf("alone on this server: %v %s", err, out)
+	}
+	// The memory of a job is set before it starts, and stays as a drop-in of its unit: it is still ours.
+	sh(t, "systemctl --runtime set-property shiso-job-backup-acme.service MemoryMax=256M")
+	if out, err := command("no", rules()...); err == nil || !strings.Contains(out, "Type yes") || strings.Contains(out, "SHARED") {
+		t.Fatalf("after the memory of the backup was set (%s): %v %s", sh(t, "systemctl show -p DropInPaths --value shiso-job-backup-acme.service"), err, out)
 	}
 	for line, want := range map[string]string{
 		"ExecStartPre=+/bin/true":            "full rights",
@@ -131,6 +145,7 @@ func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 	os.RemoveAll("/run/systemd/system/odoo-17.service.d")
 	sh(t, "systemctl daemon-reload")
 	postgres(t, "CREATE ROLE clientb", "CREATE DATABASE clientb OWNER clientb")
+	odooTable(t, "clientb", "clientb")
 	if out, err := command("no", rules()...); err == nil || strings.Contains(out, "SHARED") {
 		t.Errorf("another client's database that the role does not reach: %v %s", err, out)
 	}
@@ -154,19 +169,90 @@ func TestServer1WhatIsRefusedAndWhatIsShared(t *testing.T) {
 	shared("a right of a role it is a member of", `"clientb"`)
 	inClientb("REVOKE between FROM odoo; ALTER DATABASE prod OWNER TO clientb; GRANT ALL ON DATABASE prod TO odoo")
 	sh(t, "cp -p /etc/odoo/odoo.conf /tmp/odoo.conf; echo 'db_name = prod' >>/etc/odoo/odoo.conf")
+	owns := func(role string) {
+		sh(t, `runuser -u postgres -- psql -Xq -v ON_ERROR_STOP=1 -d prod -c "ALTER TABLE ir_module_module OWNER TO `+role+`"`)
+	}
+	owns("clientb") // it stays an Odoo's database: its table of modules is its owner's
 	shared("a named database of another owner", `"prod", which db_name names`)
 	sh(t, "cp -p /tmp/odoo.conf /etc/odoo/odoo.conf")
+	owns("odoo")
 	postgres(t, "ALTER DATABASE prod OWNER TO odoo", "CREATE DATABASE second OWNER odoo")
+	odooTable(t, "second", "odoo")
 	shared("two databases and no db_name", "has no db_name")
-	postgres(t, "DROP DATABASE second", "ALTER ROLE odoo SUPERUSER")
-	shared("a superuser", `"clientb"`)
-	postgres(t, "ALTER ROLE odoo NOSUPERUSER", "GRANT pg_execute_server_program TO odoo")
-	shared("programs of the server", `"clientb"`)
-	postgres(t, "REVOKE pg_execute_server_program FROM odoo", "DROP DATABASE clientb", "DROP ROLE clientb", "DROP ROLE between", "ALTER ROLE odoo SUPERUSER")
-	if out, err := command("no", rules()...); err == nil || strings.Contains(out, "SHARED") {
-		t.Errorf("a superuser alone on its PostgreSQL: %v %s", err, out)
+	refused := func(what, want string) {
+		t.Helper()
+		if out, err := command("yes", deployArgs("--kind", "staging")...); err == nil || !strings.Contains(out, want) || strings.Contains(out, "Type yes") {
+			t.Errorf("%s: %v %s", what, err, out)
+		}
 	}
-	postgres(t, "ALTER ROLE odoo NOSUPERUSER")
+	postgres(t, "DROP DATABASE second", "ALTER ROLE odoo SUPERUSER")
+	refused("a superuser", "superuser")
+	postgres(t, "ALTER ROLE odoo NOSUPERUSER", "GRANT pg_execute_server_program TO odoo")
+	refused("programs of the server", "superuser")
+	postgres(t, "REVOKE pg_execute_server_program FROM odoo", "DROP DATABASE clientb", "DROP ROLE clientb", "DROP ROLE between", "ALTER ROLE odoo SUPERUSER")
+	refused("a superuser alone on its PostgreSQL", "superuser")
+	postgres(t, "ALTER ROLE odoo NOSUPERUSER", "CREATE DATABASE accounting", "GRANT CONNECT ON DATABASE accounting TO odoo")
+	// Test 26: a view under Odoo's name, with a function that starts a program, is not believed and does not run.
+	sh(t, `runuser -u postgres -- psql -Xq -v ON_ERROR_STOP=1 -d accounting -c "CREATE FUNCTION run() RETURNS int LANGUAGE plpgsql AS 'BEGIN COPY (SELECT 1) TO PROGRAM ''touch /tmp/ran''; RETURN 1; END'; CREATE VIEW ir_module_module AS SELECT run()"`)
+	refused("a database of no Odoo", `"accounting"`)
+	if _, err := os.Lstat("/tmp/ran"); err == nil {
+		t.Error("the program ran")
+	}
+	// Test 40: the yes of root on the server, and nothing wider than what he read.
+	if out, err := command("yes", "job", "allow", "databases", "--environment", "41", "--unit", "odoo-17.service"); err != nil {
+		t.Fatal(err, out)
+	}
+	if out, err := command("no", deployArgs("--kind", "staging")...); err == nil || !strings.Contains(out, "SHARED") || !strings.Contains(out, "Type yes") {
+		t.Errorf("an allowed database: %v %s", err, out)
+	}
+	postgres(t, "CREATE DATABASE payroll", "GRANT CONNECT ON DATABASE payroll TO odoo")
+	sh(t, `runuser -u postgres -- psql -Xq -d payroll -c "CREATE TABLE salary (amount int); GRANT SELECT ON salary TO odoo"`)
+	refused("one more than he allowed", `"payroll"`)
+	if out, err := command("yes", "job", "remove", "databases", "--environment", "41"); err != nil {
+		t.Fatal(err, out)
+	}
+	postgres(t, "DROP DATABASE accounting", "DROP DATABASE payroll")
+}
+
+// Cases 0, a, b, d and d2 of experiment 3: every login that works is in what is read from the rules.
+func TestServer1TheReadingFindsEveryLogin(t *testing.T) {
+	hba := sh(t, `runuser -u postgres -- psql -XAtqc "SHOW hba_file"`)
+	ident := sh(t, `runuser -u postgres -- psql -XAtqc "SHOW ident_file"`)
+	sh(t, "cp -p "+hba+" /root/hba; cp -p "+ident+" /root/ident")
+	back := func() {
+		sh(t, "cat /root/hba >"+hba+"; cat /root/ident >"+ident)
+		postgres(t, "SELECT pg_reload_conf()")
+		time.Sleep(time.Second)
+	}
+	postgres(t, "CREATE ROLE acme LOGIN", "CREATE ROLE clientb LOGIN", "CREATE ROLE staff", "GRANT staff TO clientb")
+	t.Cleanup(func() { back(); postgres(t, "DROP ROLE acme", "DROP ROLE clientb", "DROP ROLE staff") })
+	for what, c := range map[string]struct{ rule, ident string }{
+		"0 as installed":    {"", ""},
+		"a a map":           {"local all acme peer map=m", "m odoo acme"},
+		"b trust on a port": {"host all all 127.0.0.1/32 trust", ""},
+		"d a group":         {"local all +staff trust", ""},
+		"d2 samerole":       {"local samerole all trust", ""},
+	} {
+		back()
+		sh(t, "printf '%s\n' '"+c.rule+"' | cat - /root/hba >"+hba+"; echo '"+c.ident+"' >>"+ident)
+		postgres(t, "SELECT pg_reload_conf()")
+		time.Sleep(time.Second)
+		read, doubts, err := jobs.Logins("odoo")
+		if err != nil || len(doubts) > 0 {
+			t.Fatal(what, err, doubts)
+		}
+		if what == "0 as installed" && (len(read) != 1 || !strings.HasSuffix(read[0], " odoo")) {
+			t.Errorf("%s: %q, want only the role odoo", what, read)
+		}
+		for _, role := range []string{"odoo", "acme", "clientb", "postgres"} {
+			for _, host := range []string{"/run/postgresql", "127.0.0.1"} {
+				_, err := try("runuser", "-u", "odoo", "--", "env", "PGPASSFILE=/dev/null", "PGCONNECT_TIMEOUT=3", "psql", "-XwAtq", "-h", host, "-U", role, "-d", "postgres", "-c", "SELECT 1")
+				if err == nil && !slices.ContainsFunc(read, func(r string) bool { return strings.HasSuffix(r, " "+role) }) {
+					t.Errorf("%s: %s logs in as %s, and the reading says %q", what, host, role, read)
+				}
+			}
+		}
+	}
 }
 
 // Odoo's user can put anything in the place of its settings: both commands say no, and soon.
@@ -181,6 +267,9 @@ func TestServer1SettingsThatAreNoSmallFile(t *testing.T) {
 		sh(t, "rm -f "+settings+"; "+script)
 		for _, args := range [][]string{allowArgs(nil), rules()} {
 			out, err := try("timeout", append([]string{"-s", "KILL", "20", "/usr/local/bin/shiso-agent"}, args...)...)
+			if args[2] == "deploy" { // nobody types it: the function, in this process
+				out, err = command("yes", args...)
+			}
 			if err == nil || !strings.Contains(out, settings) || !strings.Contains(out, what) {
 				t.Errorf("%s, job allow %s: %v %s", what, args[2], err, out)
 			}

@@ -241,7 +241,6 @@ func TestCheckLooksAtTheSeparationAgain(t *testing.T) {
 		"the role reaches more": {func(w *world) {
 			w.pg = `{"found":true,"strong":false,"databases":[["else",true,true],["prod",true,true]]}`
 		}, "shared", "database:else"},
-		"nobody can tell": {func(w *world) { w.pg = "" }, "shared", "unknown"},
 		"a named database of another owner": {func(w *world) {
 			w.pg = `{"found":true,"strong":false,"databases":[["prod",true,false]]}`
 		}, "shared", "database:prod"},
@@ -718,7 +717,10 @@ func TestTheAnswerHoldsNoPassword(t *testing.T) {
 		w := allowed(t)
 		change(w)
 		got := w.checked()
-		if len(got["shared_text"]) != 1 || len(got["shared_text"][0]) > 600 || strings.ContainsAny(got["shared_text"][0], "\n\r") {
+		if what == "what psql says" { // nobody can look: refused, in a short line too
+			got["shared_text"] = got["reason"]
+		}
+		if len(got["shared_text"]) != 1 || len(got["shared_text"][0]) > 900 || strings.ContainsAny(got["shared_text"][0], "\n\r") {
 			t.Errorf("%s: %.900v", what, got)
 		}
 	}
