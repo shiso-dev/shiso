@@ -79,6 +79,8 @@ def test_the_line_is_for_who_manages_servers(world: World) -> None:
 
 def test_the_install_command_is_given_the_key(world: World) -> None:
     host = Host.objects.create(name="new-1", created_by=world.admin)
-    issued = api_as(world.admin).post(f"/api/v1/models/agents.host/{host.pk}/actions/enrollment-tokens")
+    issued = api_as(world.admin).post(
+        f"/api/v1/models/agents.host/{host.pk}/actions/enrollment-tokens"
+    )
     assert issued.status_code == 201
     assert issued.json()["approval_key"] == server_config.public_key()
