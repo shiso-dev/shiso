@@ -37,7 +37,7 @@ def addresses_of(host: str, port: int) -> list[IPAddress]:
         return [literal]
     try:
         found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:  # UnicodeError: a part over 63 letters, or empty
         raise UnknownName(f"The name {host} cannot be resolved.") from exc
     if not found:
         raise UnknownName(f"The name {host} cannot be resolved.")

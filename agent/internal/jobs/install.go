@@ -179,7 +179,7 @@ func run(ctx context.Context, uid int, name string, args ...string) (string, err
 		if err != nil {
 			return "", err
 		}
-		gid, err := strconv.Atoi(who.Gid)
+		gid, err := strconv.ParseUint(who.Gid, 10, 32)
 		if err != nil {
 			return "", err
 		}
@@ -335,15 +335,16 @@ func inspect(ctx context.Context, u *backupUnit) (*user.User, error) {
 // A thread of this process asks instead, with who's rights to files and still root's in everything else. It is
 // locked and never given back, so it ends with the question.
 func reaches(who *user.User, path string) error {
-	uid, err1 := strconv.Atoi(who.Uid)
-	gid, err2 := strconv.Atoi(who.Gid)
+	userID, err1 := strconv.ParseUint(who.Uid, 10, 32)
+	groupID, err2 := strconv.ParseUint(who.Gid, 10, 32)
 	names, err3 := who.GroupIds()
 	if err := errors.Join(err1, err2, err3); err != nil {
 		return err
 	}
-	groups := []uint32{uint32(gid)}
+	uid, gid := int(userID), int(groupID)
+	groups := []uint32{uint32(groupID)}
 	for _, name := range names {
-		g, err := strconv.Atoi(name)
+		g, err := strconv.ParseUint(name, 10, 32)
 		if err != nil {
 			return err
 		}
@@ -495,12 +496,12 @@ func (s server) ownFolder(path string, uid, gid string, mode uint32) error {
 		return fmt.Errorf("%s is a link or a file: %w", path, err)
 	}
 	defer unix.Close(fd)
-	u, err1 := strconv.Atoi(uid)
-	g, err2 := strconv.Atoi(gid)
+	u, err1 := strconv.ParseUint(uid, 10, 32)
+	g, err2 := strconv.ParseUint(gid, 10, 32)
 	if err := errors.Join(err1, err2); err != nil {
 		return err
 	}
-	if err := unix.Fchown(fd, u, g); err != nil {
+	if err := unix.Fchown(fd, int(u), int(g)); err != nil {
 		return err
 	}
 	return unix.Fchmod(fd, mode)

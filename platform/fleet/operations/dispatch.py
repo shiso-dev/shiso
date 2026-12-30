@@ -30,7 +30,7 @@ from temporalio.common import Priority, WorkflowIDConflictPolicy, WorkflowIDReus
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
-from base.audit.redaction import scrub_secrets
+from base.audit.redaction import scrub_error_text
 from base.runner.names import BACKGROUND
 from base.runner.queues import BACKGROUND_QUEUE, CONNECT_TIMEOUT
 from base.runner.queues import TASK_QUEUE as TASK_QUEUE
@@ -140,7 +140,7 @@ class Dispatcher:
                 event.note = self._deliver(event)
             except Exception as exc:
                 event.attempts += 1
-                event.last_error = scrub_secrets(f"{type(exc).__name__}: {exc}")[:300]
+                event.last_error = scrub_error_text(f"{type(exc).__name__}: {exc}")[:300]
                 event.next_attempt_at = timezone.now() + backoff(event.attempts)
                 logger.warning("outbox event %s not delivered: %s", event.pk, event.last_error)
             else:

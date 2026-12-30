@@ -66,13 +66,16 @@ def file_in(folder: Path, relative: str) -> Path:
     """The file, or 404: a type that is not an image or style sheet, or a path that leaves the
     folder (`..`, an absolute path, a link to elsewhere), is never served."""
     suffix = Path(relative).suffix.lower()
-    found = (folder / relative).resolve()
-    if (
-        suffix not in FILE_TYPES
-        or not found.is_relative_to(folder.resolve())
-        or not found.is_file()
-    ):
-        raise Http404
+    try:
+        found = (folder / relative).resolve()
+        if (
+            suffix not in FILE_TYPES
+            or not found.is_relative_to(folder.resolve())
+            or not found.is_file()
+        ):
+            raise Http404
+    except (OSError, ValueError, RuntimeError):  # zero byte, long name, loop of links
+        raise Http404 from None
     return found
 
 
