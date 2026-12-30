@@ -6,6 +6,8 @@ from typing import Any
 from django.db.models import Exists, FilteredRelation, OuterRef, Prefetch, Q, QuerySet, Subquery
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext, visible_environments
@@ -13,9 +15,17 @@ from base.accounts.scoping import authority_of
 from base.tenancy.models import Environment
 from base.view_engine import access
 from base.view_engine.model_api import ModelAPI, model_viewset, refuse
+from source import commit_problems, reading
 from source.api import NOT_YOURS, manages
 from source.extensions import LINKS
-from source.models import Branch, BranchCommit, Commit, EnvironmentBranch, Repository
+from source.models import (
+    Branch,
+    BranchCommit,
+    Commit,
+    CommitModule,
+    EnvironmentBranch,
+    Repository,
+)
 
 NOT_MAIN = "Choose a branch of the main repository of the environment's own project."
 NOT_ANOTHER = "This is the branch of one environment and cannot move to another."
@@ -111,6 +121,7 @@ class CommitSerializer(ActionSerializer[Commit]):
     repository_address = serializers.CharField(source="repository.address", read_only=True)
     branch_names = serializers.SerializerMethodField()
     on_branch = serializers.BooleanField(read_only=True)
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
 
     def get_name(self, obj: Commit) -> str:
         return commit_name(obj.title, obj.number)
@@ -125,8 +136,122 @@ class CommitSerializer(ActionSerializer[Commit]):
         model = Commit
         fields = [
             "id", "repository", "repository_address", "name", "number", "title", "author",
-            "committed_at", "branch_names", "on_branch",
+            "committed_at", "branch_names", "on_branch", "state", "state_label",
         ]  # fmt: skip
+        read_only_fields = fields
+
+
+class ModuleRowSerializer(serializers.Serializer[Any]):
+    name = serializers.CharField(label="Module")
+    version = serializers.CharField(label="Version")
+    folder = serializers.CharField(label="Folder")
+    licence = serializers.CharField(label="Licence")
+    system = serializers.CharField(label="System programs")
+    note = serializers.CharField(label="Note")
+
+
+class PackageRowSerializer(serializers.Serializer[Any]):
+    package = serializers.CharField(label="Package")
+    rule = serializers.CharField(label="Version")
+    asked_by = serializers.CharField(label="Asked by")
+
+
+class SubmoduleRowSerializer(serializers.Serializer[Any]):
+    path = serializers.CharField(label="Folder")
+    repository = serializers.CharField(label="Repository")
+    commit = serializers.CharField(label="Commit")
+
+
+class ProblemRowSerializer(serializers.Serializer[Any]):
+    text = serializers.CharField(label="Problem")
+    file = serializers.CharField(label="Where")
+    what_to_do = serializers.CharField(label="What to do")
+    effect = serializers.CharField(label="Effect")
+
+
+NOT_LOADED = "Not loaded: another copy comes first"
+READS_NOW = "SHISO is reading this commit. This page shows what it finds."
+READS_LATER = "SHISO reads this commit once it reaches the repository again."
+NOT_READ = "SHISO could not read this commit. The tab Problems says why."
+NO_MODULES = "No Odoo module: no folder has both __init__.py and __manifest__.py."
+NO_PACKAGES = "No module and no requirements.txt asks for a Python package."
+NO_PROBLEMS = "No problems found."
+
+
+class CommitContentsSerializer(CommitSerializer):
+    """The page of one commit: also what it holds, once it was read."""
+
+    reading = serializers.SerializerMethodField()
+    modules_note = serializers.CharField(source="rows.modules_note", read_only=True)
+    packages_note = serializers.CharField(source="rows.packages_note", read_only=True)
+    problems_note = serializers.CharField(source="rows.problems_note", read_only=True)
+    has_submodules = serializers.SerializerMethodField()
+    modules = ModuleRowSerializer(source="rows.modules", many=True, read_only=True)
+    python_packages = PackageRowSerializer(source="rows.packages", many=True, read_only=True)
+    submodules = SubmoduleRowSerializer(source="rows.submodules", many=True, read_only=True)
+    problems = ProblemRowSerializer(source="rows.problems", many=True, read_only=True)
+
+    class Meta(CommitSerializer.Meta):
+        fields = [
+            *CommitSerializer.Meta.fields, "reading", "modules_note", "packages_note",
+            "problems_note", "has_submodules", "modules", "python_packages", "submodules",
+            "problems",
+        ]  # fmt: skip
+        read_only_fields = fields
+
+    def get_reading(self, obj: Commit) -> bool:
+        return obj.state == "reading" and obj.repository.state == "works"
+
+    def get_has_submodules(self, obj: Commit) -> bool:
+        return bool(obj.submodules)
+
+    def to_representation(self, obj: Commit) -> dict[str, Any]:
+        """The tables, and for each without rows the line that stands in its place."""
+        tables = {
+            "modules": (_module_rows(obj), NO_MODULES),
+            "packages": (reading.packages(obj), NO_PACKAGES),
+            "submodules": (_submodule_rows(obj), ""),
+            "problems": (commit_problems.shown(obj, self.context["request"]), NO_PROBLEMS),
+        }
+        rows: dict[str, Any] = {}
+        for name, (found, nothing) in tables.items():
+            if obj.state == "reading":
+                nothing = READS_NOW if self.get_reading(obj) else READS_LATER
+            elif any(one.kind == "unreadable" for one in obj.problems.all()):
+                nothing = NOT_READ
+            rows |= {name: found, f"{name}_note": "" if found else nothing}
+        obj.rows = rows  # type: ignore[attr-defined]
+        return super().to_representation(obj)
+
+
+def _module_rows(obj: Commit) -> list[dict[str, str]]:
+    return [
+        {
+            "name": one.name, "version": one.version, "folder": one.folder,
+            "licence": one.licence, "system": ", ".join(one.system),
+            "note": NOT_LOADED if one.hidden else "",
+        }
+        for one in obj.modules.all()
+    ]  # fmt: skip
+
+
+def _submodule_rows(obj: Commit) -> list[dict[str, str]]:
+    return [
+        {
+            "path": one["path"], "repository": f"{one['host']}/{one['place']}",
+            "commit": one["commit"][:7],
+        }
+        for one in obj.submodules
+    ]  # fmt: skip
+
+
+def _open(self: Any, request: Request, *args: Any, **kwargs: Any) -> Response:
+    """Whoever opens a commit has it read, once."""
+    commit = self.get_object()
+    if commit.state == "unread":
+        reading.ask(Commit.objects.filter(pk=commit.pk, state="unread"))
+        commit.state = "reading"
+    return Response(self.get_serializer(commit).data)
 
 
 def _with_branches(
@@ -137,6 +262,11 @@ def _with_branches(
     # The filter by branch goes through this one join, so a commit that a force push took off a
     # branch is not among the commits of that branch.
     present = FilteredRelation("branchcommit", condition=Q(branchcommit__gone=False))
+    if action == "retrieve":
+        modules = CommitModule.objects.order_by("position")
+        queryset = queryset.prefetch_related(Prefetch("modules", modules), "problems")
+    else:
+        queryset = queryset.defer("submodules", "requirements")
     return (
         queryset.annotate(
             present=present,
@@ -163,7 +293,7 @@ COMMIT_API = ModelAPI(
     model="source.Commit",
     prepare=_with_branches,
     list_serializer=CommitSerializer,
-    detail_serializer=CommitSerializer,
+    detail_serializer=CommitContentsSerializer,
     read_only=True,
     filter_params={
         "repository": "repository_id",
@@ -171,9 +301,9 @@ COMMIT_API = ModelAPI(
         "committed_at": "committed_at",
         "on_branch": "on_branch",
     },
-    filter_text={"author": "author"},
+    filter_text={"author": "author", "state": "state"},
     ordering=("-committed_at", "-id"),
-    ordering_fields=("id", "committed_at", "author"),
+    ordering_fields=("id", "committed_at", "author", "state"),
     search_fields=("title", "author", "number"),
 )
 
@@ -268,6 +398,6 @@ ENVIRONMENT_BRANCH_API = ModelAPI(
     search_fields=("environment__name", "branch__name"),
 )
 BranchViewSet = model_viewset(BRANCH_API)
-CommitViewSet = model_viewset(COMMIT_API)
+CommitViewSet = model_viewset(COMMIT_API, retrieve=_open)
 # Standalone: no page of its own, the tab Code of the environment shows and changes it.
 EnvironmentBranchViewSet = model_viewset(ENVIRONMENT_BRANCH_API, standalone=True)

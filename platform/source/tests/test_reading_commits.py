@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from base.tests.authority_helpers import world  # noqa: F401
 from base.tests.m02_world import ensure_roles
-from source import checking, git_client, services
+from source import checking, git_client, reading, services
 from source.git_client import (
     Contents,
     GitServiceError,
@@ -72,6 +72,7 @@ def holds(git: Any, monkeypatch: pytest.MonkeyPatch) -> dict[Any, Any]:  # noqa:
         answer = found.get(commit, contents())
         if isinstance(answer, str):
             raise GitServiceError(answer)
+        assert isinstance(answer, Contents)
         return answer
 
     monkeypatch.setattr(git_client, "read", read)
@@ -256,10 +257,12 @@ def test_a_submodule_that_goes_puts_the_commit_back_to_waiting(
 def test_a_change_during_the_reading_is_not_lost(world: Any, holds: Any) -> None:  # noqa: F811
     holds[number("one")] = with_sub()
     repository, _ = followed(world.a1)
-    holds["during"] = lambda: (
+
+    def during() -> None:
         working(world.a1, address=SUB, use="submodule")
-        and (checking.reading.ask_again(world.a1.pk))
-    )
+        reading.ask_again(world.a1.pk)
+
+    holds["during"] = during
     checking.look(repository.pk)
     assert commit_of(repository).state == "reading"
     checking.look(repository.pk)
@@ -364,6 +367,17 @@ def test_links_back_to_the_module_itself_are_no_second_copy(world: Any, holds: A
     commit = read_with(world, holds, contents(modules=[module("shop")], links=[link]))
     assert loaded(commit) == [("shop", False)]
     assert problems(commit) == {}
+
+
+def test_a_link_to_a_folder_of_links_leads_on(world: Any, holds: Any) -> None:  # noqa: F811
+    links = [
+        Link("addons", "", ".addons", False),
+        Link(".addons/web_x", "", ".repos/web_x", False),
+        Link("up/all", "", "", False),  # above itself: ends, and adds no copy
+    ]
+    commit = read_with(world, holds, contents(modules=[module(".repos/web_x")], links=links))
+    assert [name for name, hidden in loaded(commit) if not hidden] == ["addons/web_x"]
+    assert len(loaded(commit)) == 1
 
 
 def test_a_submodule_can_be_one_module(world: Any, holds: Any) -> None:  # noqa: F811
@@ -485,8 +499,9 @@ def test_nobody_of_another_client_sees_modules_or_problems(world: Any, holds: An
     assert theirs.get(f"{COMMITS}{commit.pk}").status_code == 404
     assert "shop-of-a" not in theirs.get(COMMITS).content.decode()
     assert Commit.objects.get(pk=commit.pk).state == "problems"
+    people = (mine, theirs, api_of("boss"))
     for model in ("source.commitmodule", "source.commitproblem"):  # no address of their own
-        for person in (mine, theirs, api_of("boss")):
+        for person in people:
             assert person.get(f"/api/v1/models/{model}/").status_code == 404
 
 
@@ -533,8 +548,6 @@ def test_a_page_asks_the_same_number_of_questions_for_many_modules(
 
 
 def test_the_time_of_a_reading_is_part_of_the_claim(world: Any, holds: Any) -> None:  # noqa: F811
-    from source import reading
-
     claim = checking.claim_one(working(world.a1).pk)
     assert claim and claim.seconds >= reading.READ_SECONDS
     until = Repository.objects.get().looking_until
