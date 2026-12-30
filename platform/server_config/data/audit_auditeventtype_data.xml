@@ -4,5 +4,13 @@
       <field name="action">server_config.signing_key_replaced</field>
       <field name="detail_keys" eval="['public_key']"/>
     </record>
+    <record id="audit_auditeventtype_server_config_environment_set_up" model="audit.AuditEventType">
+      <field name="action">server_config.environment_set_up</field>
+      <field name="detail_keys" eval="['approved_by', 'databases', 'operation', 'part']"/>
+    </record>
+    <record id="audit_auditeventtype_server_config_environment_removed" model="audit.AuditEventType">
+      <field name="action">server_config.environment_removed</field>
+      <field name="detail_keys" eval="['approved_by', 'databases', 'operation', 'part']"/>
+    </record>
   </data>
 </odoo>

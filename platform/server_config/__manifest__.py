@@ -4,7 +4,7 @@
     "summary": "Signed orders for changes on an Odoo server",
     "author": "The SHISO Authors",
     "license": "LGPL-3.0-only",
-    "depends": ["base", "fleet", "discovery"],
+    "depends": ["base", "fleet", "discovery", "mail"],
     "data": ["data/audit_auditeventtype_data.xml"],
     "contract": 1,
 }

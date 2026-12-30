@@ -28,7 +28,7 @@ from fleet.operations.actions import (
     production_class,
 )
 from fleet.operations.models import Operation, OperationTarget, PlanRevision
-from fleet.permission_keys import DISCOVER_HOSTS
+from fleet.permission_keys import DISCOVER_HOSTS, SERVER_WIDE
 
 TARGET_TYPES = (*TARGET_MODELS, "host")
 MAX_KEY_LENGTH = 200
@@ -271,6 +271,11 @@ def holds_capability(
     targets: list[dict[str, Any]],
     effects: Sequence[dict[str, Any]] = (),
 ) -> bool:
+    if capability in SERVER_WIDE and {t["type"] for t in targets} == {"host"}:
+        # a server belongs to no client, so no grant "covers" it: the permission itself decides
+        if person.is_service_account:
+            return False
+        return AuthorityContext.for_user(person).holds(capability, "all")
     production = production_class(action_type, targets, effects)
     levels = PRODUCTION_LEVELS if production else NON_PRODUCTION_LEVELS
     return has_capability(person, capability, targets, levels)

@@ -52,6 +52,9 @@ class Action:
     # answer only and always decides the same, because an agent may send one twice. None: all of it
     # is stored.
     check_answer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Reasons of `keep_result` with which a step that changes something has failed for certain,
+    # because the job said itself what it did: nobody has to look, and nothing stays held.
+    final_reasons: frozenset[str] = frozenset()
     # What a person without the capability reads.
     refusal: str = "Your role does not allow this operation on these targets."
     # What the job of this operation's task needs to know, by name ({} for a step that needs
@@ -279,6 +282,8 @@ STEP_TITLES = {
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.setup.look": "Check server setup",
+    "core.setup.apply": "Set up server",
     "discover.systemd": "Scan systemd services",
     "discover.compose": "Scan Docker Compose",
     "discover.odoo_files": "Scan Odoo files",

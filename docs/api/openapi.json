@@ -10932,6 +10932,45 @@
                 }
             }
         },
+        "/api/v1/server-setup/{id}/text": {
+            "get": {
+                "operationId": "server_setup_text_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "server-setup"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServerSetupText"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/session-limits": {
             "get": {
                 "operationId": "session_limits_retrieve",
@@ -20899,6 +20938,9 @@
                     "add_servers": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
+                    "manage_servers": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
                     "mail_clear_history": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     }
@@ -23299,6 +23341,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "manage_servers": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_servers_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "mail_clear_history": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
@@ -23322,6 +23371,7 @@
                     "initiate_prod_deploy_label",
                     "key",
                     "mail_clear_history_label",
+                    "manage_servers_label",
                     "manage_source_label",
                     "name",
                     "overwrite_prod_label",
@@ -23843,6 +23893,41 @@
                 "required": [
                     "detail",
                     "error_id"
+                ]
+            },
+            "ServerSetupText": {
+                "type": "object",
+                "properties": {
+                    "result": {
+                        "type": "string",
+                        "description": "The server's word for how the check ended."
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Root's text, whole."
+                    },
+                    "sum": {
+                        "type": "string",
+                        "description": "SHA-256 of the lines, which an order carries."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the server refused."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Why there is nothing to show."
+                    }
+                },
+                "required": [
+                    "lines",
+                    "message",
+                    "reason",
+                    "result",
+                    "sum"
                 ]
             },
             "ServiceAccount": {
