@@ -254,3 +254,34 @@ func TestJobRemoveTransfer(t *testing.T) {
 		}
 	}
 }
+
+// A removal that fails in between can be run again, and leaves no transfer job behind.
+func TestARemovalOfABackupThatWasCutOffRunsAgain(t *testing.T) {
+	w := backupWorld(t)
+	if r := w.setsUp(backupOf("prod")); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	remove := func() error {
+		return w.s.removeBackup(context.Background(), backupUnit{Name: "e41-d7"}, strings.NewReader("yes\n"), &bytes.Buffer{})
+	}
+	w.broken = true
+	if err := remove(); err == nil {
+		t.Fatal("the helper does not start")
+	}
+	w.broken = false
+	if err := remove(); err != nil || w.has(transferE41) || w.has(backupE41) {
+		t.Fatal(err)
+	}
+}
+
+func TestRemovingTheServerWithAHelperFileThatNobodyCanRead(t *testing.T) {
+	w := backupWorld(t)
+	if r := w.setsUp(backupOf("prod")); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	w.write("/etc/shiso-agent/helper.toml", "not toml [")
+	out, _ := w.removeServer("yes\n")
+	if w.has(transferE41) || w.has(backupE41) || strings.Contains(out, "shiso-job-backup-e41-d7.service is gone, but not") {
+		t.Error(out)
+	}
+}

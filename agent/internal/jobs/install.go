@@ -1028,10 +1028,11 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		}
 	}
 	// The transfer job of the environment goes with its last backup, and loses this folder otherwise.
+	// removeServer takes every job away by itself, also with a helper's configuration that nobody can read.
 	var job transferJob
-	if _, _, gid, err := s.ownerOf(found.folder); err == nil {
+	if _, _, gid, err := s.ownerOf(found.folder); err == nil && !s.taking {
 		if environment := s.transferWithGroup(ctx, gid); environment != "" {
-			if err := s.idle(ctx, "shiso-job-transfer-e"+environment); err != nil && !s.taking {
+			if err := s.idle(ctx, "shiso-job-transfer-e"+environment); err != nil {
 				return err
 			}
 			var err error
@@ -1054,20 +1055,21 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
-		return err
-	}
-	if err := s.unlist(ctx, unit); err != nil {
-		return err
-	}
+	// The transfer job first: a removal that is cut off then finds the backup job still there, and can be run again.
 	switch {
 	case job.environment == "":
 	case len(job.backups) == 0:
 		err = s.dropTransfer(ctx, job.environment)
-	case !s.taking:
+	default:
 		err = s.makeTransfer(ctx, job)
 	}
 	if err != nil {
+		return err
+	}
+	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
+		return err
+	}
+	if err := s.unlist(ctx, unit); err != nil {
 		return err
 	}
 	return s.writeTicks(ctx, ticks)

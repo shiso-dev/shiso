@@ -18,7 +18,6 @@ func TestServer8TheTransferJob(t *testing.T) {
 		copies  = "/srv/shiso-copies"
 		request = "/var/lib/shiso-jobs/shiso-job-transfer-e41/request.json"
 	)
-	sh(t, "userdel shiso-transfer-41 || true")
 	sh(t, "mkdir -p "+copies)
 	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA, "--copies-to", copies); err != nil {
 		t.Fatal(err, out)
