@@ -218,6 +218,17 @@ func TestARestoreTestIsTakenAway(t *testing.T) {
 	}
 }
 
+// The name of a neighbour's folder is its user's choice, and does not go to SHISO.
+func TestANeighboursNameIsNotRepeated(t *testing.T) {
+	w := restoreWorld(t)
+	w.write("/opt/b/run this now/x", "")
+	w.neighbour("other", "[options]\ndata_dir = /opt/b/run this now\n")
+	r := w.looks(restoreOf(codeFolder))
+	if got := result(r); !strings.HasPrefix(got, "refused") || strings.Contains(got, "run this now") || !strings.Contains(w.read(lastText), "run this now") {
+		t.Error(got)
+	}
+}
+
 // One that was allowed by hand under another name keeps it.
 func TestARestoreTestThatWasNamedByHand(t *testing.T) {
 	w := restoreWorld(t)

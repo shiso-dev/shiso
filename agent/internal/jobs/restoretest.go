@@ -493,14 +493,12 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 	if err != nil {
 		return who, err
 	}
-	for _, path := range others {
-		if err := closed(path, true); err != nil {
-			return who, err
-		}
-	}
-	for _, path := range data {
-		if err := closed(path, false); err != nil && !errors.Is(err, fs.ErrNotExist) { // one that never ran has none
-			return who, err
+	for i, path := range append(others, data...) {
+		// Their users choose these names, so one that cannot be closed is for the server alone. One that never ran
+		// has no data folder.
+		if err := closed(path, i < len(others)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return who, withLines{errors.New("another Odoo of this server keeps files under a name that the unit cannot close. " + seeLast),
+				linesFor([]reached{{lines: "# " + spelled(path)}})}
 		}
 	}
 	slices.Sort(u.Closed)
