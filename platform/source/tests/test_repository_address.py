@@ -52,6 +52,10 @@ def resolver(monkeypatch: pytest.MonkeyPatch, *answers: list[str]) -> list[str]:
         "git@git.example.com:" + "a" * 501,
         "",
         "   ",
+        "git@git.example.com:/",
+        "https://git.example.com/.git",
+        "https://git.example.com/acme/w%65b%zz",
+        "git@git.example.com:acme/%FF",
     ],
 )
 def test_an_address_of_another_form_is_refused(address: str) -> None:
