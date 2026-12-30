@@ -139,6 +139,11 @@ func TestNoRestoreTestThatOpensMore(t *testing.T) {
 			w.write("/opt/b/data/filestore/x", "")
 			w.neighbour("other", "[options]\ndata_dir = /opt/b/data\n")
 		}},
+		"a root unit whose Odoo runs as this user": {"odoo-b.service", codeFolder, func(w *world) {
+			w.write("/etc/odoo/b.conf", "planted-secret\n")
+			w.service("odoo-b.service", "root", "/usr/bin/odoo -c /etc/odoo/b.conf")
+			w.runsAs(w.units["odoo-b.service"]["MainPID"], "4041")
+		}},
 		"a disk that the job may not write": {"may not write", codeFolder, func(w *world) {
 			w.chmod(codeFile, 0o600)
 			w.s.readOnly = func(string) bool { return true }
@@ -215,6 +220,45 @@ func TestARestoreTestIsTakenAway(t *testing.T) {
 	}
 	if w.users["shiso-test-41"] == "" {
 		t.Error("the user is gone")
+	}
+}
+
+// The group is asked about again when the test is there already.
+func TestAMemberOfTheTestsGroupIsRefused(t *testing.T) {
+	w := restoreWorld(t)
+	if r := w.setsUp(restoreOf(codeFolder)); result(r) != "done" {
+		t.Fatal(result(r))
+	}
+	run := w.s.run
+	w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {
+		if name == "getent" && args[0] == "group" && args[len(args)-1] == "shiso-test-41" {
+			return "shiso-test-41:x:990:anna\n", nil
+		}
+		return run(ctx, uid, name, args...)
+	}
+	w.nextNumber()
+	if r := w.looks(restoreOf(codeFolder)); !strings.Contains(result(r), "has members") {
+		t.Error(result(r))
+	}
+}
+
+// The names of files in the code are Odoo's user's choice, and do not go to SHISO.
+func TestTheNameOfAFileIsNotRepeated(t *testing.T) {
+	w := restoreWorld(t)
+	file := codeFolder + "/run this now.py"
+	w.write(file, "x")
+	f, err := os.Open(w.s.at(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	// Somebody else's mask lets nobody but the owner read it.
+	if err := setACL(f, []aclEntry{{aclOwner, 6, aclNobody}, {aclUser, 4, 1234}, {aclGroup, 0, aclNobody}, {aclMask, 0, aclNobody}, {aclOther, 0, aclNobody}}); err != nil {
+		t.Skip("no access lists here:", err)
+	}
+	r := w.looks(restoreOf(codeFolder))
+	if got := result(r); !strings.HasPrefix(got, "refused") || strings.Contains(got, "run this now") || !strings.Contains(w.read(lastText), "run this now") {
+		t.Error(got)
 	}
 }
 

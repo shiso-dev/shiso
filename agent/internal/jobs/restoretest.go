@@ -197,7 +197,7 @@ func (s server) makeRestoreTest(ctx context.Context, u restoreUnit, text string,
 	if who, err := s.account(ctx, u.User()); err == nil {
 		for _, folder := range old.folders() {
 			if err := s.unshareFrom(folder, who, stored); !slices.Contains(u.folders(), folder) && err != nil {
-				return err
+				return s.inFolder(folder, err)
 			}
 		}
 	}
@@ -223,11 +223,11 @@ func (s server) makeRestoreTest(ctx context.Context, u restoreUnit, text string,
 	for _, folder := range u.folders() {
 		if err := share(s.at(folder), uint32(uid), s.allAt(u.Closed), func(path string, f *os.File, was, list []aclEntry) error {
 			if id, err := idOf(f); (err != nil || !open[id]) && !slices.Equal(was, list) {
-				return errors.Join(err, fmt.Errorf("the files in %s changed while the setup ran: check again", folder))
+				return s.codeFile(folder, path, "its files changed while the setup ran: check again")
 			}
 			return stored(path, f, was, list)
 		}); err != nil {
-			return err
+			return s.inFolder(folder, err)
 		}
 	}
 	return s.startable(ctx, unit)
@@ -267,6 +267,24 @@ func (s server) isReadOnly(path string) bool {
 	return unix.Statfs(path, &st) == nil && st.Flags&unix.ST_RDONLY != 0
 }
 
+// inFolder keeps the name of a file out of an error: Odoo's user chooses the names below a folder of code.
+func (s server) inFolder(folder string, err error) error {
+	if err == nil || errors.As(err, new(withLines)) {
+		return err
+	}
+	why := "a file in it cannot be opened or closed for the test"
+	if errors.Is(err, errThroughLink) {
+		why = "the way to it goes through a link"
+	}
+	return withLines{fmt.Errorf("%s: %s. %s", folder, why, seeLast), linesFor([]reached{{lines: "# " + spelled(err.Error())}})}
+}
+
+// unclosable is a folder or file of an Odoo that stays closed and cannot be named in the unit. Its user chooses the name.
+func unclosable(path string) error {
+	return withLines{errors.New("an Odoo of this server keeps files under a name that the unit cannot close, or that is not there. " + seeLast),
+		linesFor([]reached{{lines: "# " + spelled(path)}})}
+}
+
 // codeFile is a refusal about one file of a folder of code. Odoo's user chooses the names in there, so the name is
 // for the server alone.
 func (s server) codeFile(folder, path, why string) error {
@@ -295,7 +313,7 @@ func (s server) toOpen(ctx context.Context, u, old restoreUnit, odoo accountOf) 
 				continue
 			}
 			if err := s.unshareFrom(folder, who, s.writable(folder)); err != nil {
-				return all, err
+				return all, s.inFolder(folder, err)
 			}
 		}
 	}
@@ -324,7 +342,7 @@ func (s server) toOpen(ctx context.Context, u, old restoreUnit, odoo accountOf) 
 			paths, ids = append(paths, path), append(ids, id)
 			return nil
 		}); err != nil {
-			return all, err
+			return all, s.inFolder(folder, err)
 		}
 		if path, err := s.mayRead(odoo, paths, ids); err != nil {
 			return all, s.codeFile(folder, path, fmt.Sprintf("the user %s cannot read everything in it, and the test gets no more than its Odoo has", odoo.name))
@@ -420,6 +438,11 @@ func (u restoreUnit) folders() (all []string) {
 // restoreBeside finds the unit of an earlier run. Without one, a user that is there must be the one that the removal left:
 // somebody else made any other, for something that a test may not get.
 func (s server) restoreBeside(ctx context.Context, u restoreUnit) (old restoreUnit, err error) {
+	// Before anything else, every time: a member of the group reads what a test restores.
+	gid, err := s.lone(ctx, u.User())
+	if err != nil {
+		return old, err
+	}
 	for _, j := range s.installed() {
 		name, ok := strings.CutPrefix(j.unit, "shiso-job-restoretest-")
 		if !ok {
@@ -434,10 +457,6 @@ func (s server) restoreBeside(ctx context.Context, u restoreUnit) (old restoreUn
 		case name == u.Name:
 			return other, nil
 		}
-	}
-	gid, err := s.lone(ctx, u.User())
-	if err != nil {
-		return old, err
 	}
 	who, err1 := s.account(ctx, u.User())
 	left := err1 == nil && gid != "" && who.comment == testComment && who.gid == gid
@@ -486,19 +505,19 @@ func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) 
 		}
 		return nil
 	}
-	if err := errors.Join(closed(conf, true), closed(set.DataDir, false), closed(set.DataDir+"/filestore", false)); err != nil {
-		return who, err
+	for i, path := range []string{conf, set.DataDir, set.DataDir + "/filestore"} {
+		if err := closed(path, i == 0); err != nil {
+			return who, unclosable(path)
+		}
 	}
 	others, data, err := s.otherOdoos(ctx, u.Service, who)
 	if err != nil {
 		return who, err
 	}
 	for i, path := range append(others, data...) {
-		// Their users choose these names, so one that cannot be closed is for the server alone. One that never ran
-		// has no data folder.
+		// One that never ran has no data folder.
 		if err := closed(path, i < len(others)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return who, withLines{errors.New("another Odoo of this server keeps files under a name that the unit cannot close. " + seeLast),
-				linesFor([]reached{{lines: "# " + spelled(path)}})}
+			return who, unclosable(path)
 		}
 	}
 	slices.Sort(u.Closed)
@@ -550,33 +569,42 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (con
 			continue
 		}
 		running, unseen := s.running(p)
-		lines := startLines(p)
-		for _, r := range running {
-			lines = append(lines, r.argv)
-		}
-		if !slices.ContainsFunc(lines, startsOdoo) {
+		if !slices.ContainsFunc(startLines(p), startsOdoo) && !slices.ContainsFunc(running, func(r process) bool { return startsOdoo(r.argv) }) {
 			continue
 		}
-		user, _ := s.account(ctx, p.one("User")) // none is root, who is not this Odoo's user
-		read := false
-		for _, argv := range lines {
+		hidden := false // one of the same user that nobody can read
+		// look reads one Odoo of the unit, which runs as the user of this name or number.
+		look := func(argv []string, name string) (read bool) {
+			user, err := s.account(ctx, name)
 			path := configPath(argv)
-			if path == "" {
-				continue
+			if err == nil && path != "" {
+				if text, _, err := s.readSmall(path, 0); err == nil && isOdooConf(text) {
+					set, err := readSettings(argv, text, user.name, s.dataDefault(user))
+					if read = err == nil && filepath.IsAbs(set.DataDir); read {
+						confs = append(confs, path)
+						data = append(data, set.DataDir, set.DataDir+"/filestore")
+					}
+				}
 			}
-			text, _, err := s.readSmall(path, 0)
-			if err != nil || !isOdooConf(text) {
-				continue
-			}
-			set, err := readSettings(argv, text, user.name, s.dataDefault(user))
-			if err != nil {
-				continue
-			}
-			read = true
-			confs = append(confs, path)
-			data = append(data, set.DataDir, set.DataDir+"/filestore")
+			hidden = hidden || !read && (err != nil || user.uid == who.uid)
+			return read
 		}
-		if user.uid == who.uid && (!read || unseen != nil) {
+		running = slices.DeleteFunc(running, func(r process) bool { return !startsOdoo(r.argv) || strings.HasPrefix(r.argv[0], "odoo: ") })
+		known := false
+		for _, r := range running {
+			known = look(r.argv, r.uids[1]) || known
+		}
+		// What a start line leaves open says nothing when the Odoo that runs there is known.
+		was := hidden
+		for _, argv := range startLines(p) {
+			if startsOdoo(argv) {
+				look(argv, cmp.Or(p.one("User"), "0"))
+			}
+		}
+		if known {
+			hidden = was
+		}
+		if hidden || unseen != nil && p.one("User") == who.name {
 			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
 		}
 	}
@@ -730,7 +758,7 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	if who, err := s.account(ctx, u.User()); err == nil {
 		for _, folder := range u.folders() {
 			if err := s.unshareFrom(folder, who, stored); err != nil {
-				return fmt.Errorf("the right to read stays, and with it the unit: %w", err)
+				return fmt.Errorf("the right to read stays, and with it the unit: %w", s.inFolder(folder, err))
 			}
 		}
 	}

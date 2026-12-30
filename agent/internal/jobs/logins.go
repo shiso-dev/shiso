@@ -460,8 +460,13 @@ func (r loginRules) rolesOf(system string) (roles []string, doubts []doubt) {
 // letsIn: the socket's rules certainly let the system user in as role, to database, without a password. PostgreSQL
 // takes the first rule that matches, so one that cannot be judged before it counts as no.
 func (r loginRules) letsIn(system, role, database string) bool {
+	// With a mistake in a file PostgreSQL keeps what it loaded before, which nobody can see.
+	mistake := slices.ContainsFunc(r.maps, func(m identLine) bool { return m.Error != "" })
 	for _, rule := range r.Rules {
-		if r.Stale || rule.Type != "local" {
+		mistake = mistake || rule.Error != ""
+	}
+	for _, rule := range r.Rules {
+		if r.Stale || mistake || rule.Type != "local" {
 			continue
 		}
 		users, unsure := r.matching(rule.Users)

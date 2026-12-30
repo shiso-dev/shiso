@@ -30,7 +30,10 @@ const (
 	aclNobody  = ^uint32(0) // the ID of an entry that names nobody
 )
 
-var errNoLists = errors.New("its disk has no access lists")
+var (
+	errNoLists     = errors.New("its disk has no access lists")
+	errThroughLink = errors.New("goes through a link")
+)
 
 type aclEntry struct {
 	Tag, Perm uint16
@@ -190,7 +193,7 @@ func eachFile(path string, do func(path string, f *os.File, info fs.FileInfo) er
 	}
 	defer f.Close()
 	if at, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", f.Fd())); err != nil || at != filepath.Dir(path) {
-		return fmt.Errorf("the way to %s goes through a link", path)
+		return fmt.Errorf("the way to %s %w", path, errThroughLink)
 	}
 	return eachBelow(parent, filepath.Base(path), path, do)
 }

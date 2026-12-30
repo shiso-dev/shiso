@@ -25,6 +25,7 @@ func TestLoginLinesOnlyForAMissingLogin(t *testing.T) {
 		"trust on the socket":                  {"acme", []string{hbaRule("local", "all", "all", "trust", "null")}, false},
 		"no map for the other name":            {"acme", []string{peerForAll}, true},
 		"a password":                           {"odoo", []string{password}, true},
+		"a line with a mistake":                {"odoo", []string{peerForAll, `{"error":"invalid authentication method"}`}, true},
 		"trust over the network only":          {"odoo", []string{hbaRule("host", "all", "all", "trust", "null"), password}, true},
 		"a password before peer":               {"odoo", []string{hbaRule("local", "prod", "all", "md5", "null"), peerForAll}, true},
 		"peer for another database only":       {"odoo", []string{hbaRule("local", "else", "all", "peer", "null"), password}, true},
