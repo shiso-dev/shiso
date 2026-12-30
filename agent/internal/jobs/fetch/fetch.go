@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -220,7 +221,7 @@ func (j Job) forget(l Allowed) error {
 	for _, version := range versions {
 		r, there := j.read(filepath.Base(version))
 		if !there || r.Repositories[0] != l.Repository || slices.ContainsFunc(r.Repositories, func(a string) bool { return !slices.Contains(addresses, a) }) {
-			if err := os.RemoveAll(version); err != nil {
+			if err := drop(version); err != nil {
 				return err
 			}
 		}
@@ -308,7 +309,15 @@ func (j Job) write(ctx context.Context, r Request, l Allowed) (done record, err 
 	}
 	text, _ := json.Marshal(done) // strings and numbers always marshal
 	target := filepath.Join(j.Store, "ready", r.Commit)
-	return done, written(errors.Join(os.WriteFile(version+"/"+recordFile, text, 0o600), synced(version), os.RemoveAll(target), os.Rename(version, target)))
+	return done, written(errors.Join(os.WriteFile(version+"/"+recordFile, text, 0o600), synced(version), drop(target), os.Rename(version, target)))
+}
+
+// drop removes a version, its record first: what has a record is whole, also when the removal is cut off.
+func drop(version string) error {
+	if err := os.Remove(filepath.Join(version, recordFile)); err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, unix.ENOTDIR) {
+		return err
+	}
+	return os.RemoveAll(version)
 }
 
 // synced: after a power cut a version that has its name has its files too.
@@ -339,7 +348,7 @@ func (j Job) makeRoom() error {
 	}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int { return at(a).Compare(at(b)) })
 	for len(entries) >= mostVersions {
-		if err := os.RemoveAll(filepath.Join(ready, entries[0].Name())); err != nil {
+		if err := drop(filepath.Join(ready, entries[0].Name())); err != nil {
 			return err
 		}
 		entries = entries[1:]

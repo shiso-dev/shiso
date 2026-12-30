@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -104,9 +105,13 @@ var relative = regexp.MustCompile(`^(?:\.\.?/)+[A-Za-z0-9._~](?:` + pathRe)
 // allows nothing: the server's list has to have that repository.
 func modulePlace(main address, url string) string {
 	if !relative.MatchString(url) {
-		if a, good := parseAddress(url); good {
+		// "." and ".." as parts of a path, and "%" in a relative address, are other spellings of another place.
+		if a, good := parseAddress(url); good && !slices.ContainsFunc(strings.Split(a.path, "/"), func(part string) bool { return part == "." || part == ".." }) {
 			return a.place()
 		}
+		return ""
+	}
+	if strings.Contains(url, "%") {
 		return ""
 	}
 	p := path.Clean(main.path + "/" + url)

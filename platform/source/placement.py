@@ -70,6 +70,8 @@ REASONS: dict[str, str] = {
     "time": "The fetch took longer than the limit in the settings.",
     "size": "The repository {repository} is larger than the limit in the settings.",
     "version_size": "The files of this commit take more than 5 GB.",
+    "too_many_files": "The commit has more files or links than a server takes.",
+    "too_many_submodules": "The commit, or one of its submodules, has more than 200 submodules.",
     "cannot_write": f"The server cannot write into the folder for fetched code. {SET_UP}",
     "failed": "Git could not fetch the repository {repository} on the server.",
     "old_form": (
@@ -82,6 +84,7 @@ REASONS: dict[str, str] = {
     "bad_tree": "The commit has a file or folder that no release may hold. {folder}",
     "bad_gitmodules": "The file .gitmodules cannot be read. {folder}",
     "submodule_no_address": "The submodule {folder} has no address in .gitmodules.",
+    "submodule_address": "The address of the submodule {folder} in .gitmodules is not clear.",
     "submodule_not_allowed": f"The server does not allow the submodule {{folder}}. {SET_UP}",
     "submodule_not_fetched": "The repository of the submodule {folder} was not fetched.",
     "submodule_commit": "The commit of the submodule {folder} is on no branch or tag.",

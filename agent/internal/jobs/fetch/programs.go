@@ -107,7 +107,7 @@ func end(cmd *exec.Cmd) {
 	unix.Kill(-cmd.Process.Pid, unix.SIGKILL)
 	running.Lock()
 	defer running.Unlock()
-	for running.alone {
+	for running.alone && anyChild() {
 		found := strays()
 		if len(found) == 0 {
 			return
@@ -123,6 +123,13 @@ func waited(cmd *exec.Cmd) {
 	running.Lock()
 	delete(running.pids, cmd.Process.Pid)
 	running.Unlock()
+}
+
+// anyChild: without one there is no stray, and the look through all processes of the server is saved, which would
+// follow every call of Git.
+func anyChild() bool {
+	err := unix.Waitid(unix.P_ALL, 0, nil, unix.WEXITED|unix.WNOHANG|unix.WNOWAIT, nil)
+	return !errors.Is(err, unix.ECHILD)
 }
 
 // strays are the children of this process that it did not start: Git itself never leaves any.

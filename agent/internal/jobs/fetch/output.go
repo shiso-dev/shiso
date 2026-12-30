@@ -29,6 +29,7 @@ const (
 	timeOver         = "time"
 	tooLarge         = "size"
 	versionTooLarge  = "version_size"
+	tooManyFiles     = "too_many_files" // names or links, however little they take
 	cannotWrite      = "cannot_write"
 	failed           = "failed"
 	oldForm          = "old_form"
@@ -43,6 +44,9 @@ const (
 	moduleNotFetched = "submodule_not_fetched"
 	moduleCommit     = "submodule_commit" // on no branch or tag of its repository
 	moduleInModule   = "submodule_in_submodule"
+
+	unclearAddress    = "submodule_address" // none that means one repository
+	tooManySubmodules = "too_many_submodules"
 )
 
 // Failure is why a run ended, with what SHISO needs to name it.
@@ -83,13 +87,14 @@ type Line struct {
 
 func write(w io.Writer, l Line) {
 	l.V = 1
-	b, _ := json.Marshal(l) // a struct of numbers and strings always marshals
-	w.Write(append(b, '\n'))
+	e := json.NewEncoder(w) // one write, with the end of the line
+	e.SetEscapeHTML(false)  // a name would be six times as long, and the line too long
+	e.Encode(l)             // a struct of numbers and strings always marshals
 }
 
 const (
 	maxLine = 2048 // bytes
-	maxName = 150  // bytes of a folder's name: JSON writes at most six for one, and a line has two
+	maxName = 150  // bytes of a folder's name: JSON writes at most two for one, and a line has three
 )
 
 // shown makes a name from a repository safe to print, and short.

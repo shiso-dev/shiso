@@ -104,10 +104,15 @@ func enoughFree(folder string, percent uint64) error {
 	if err := unix.Statfs(folder, &st); err != nil {
 		return fail(cannotWrite)
 	}
-	if st.Bavail < st.Blocks/100*max(percent, keepFree) {
+	if short(st, percent) {
 		return fail(diskFull)
 	}
 	return nil
+}
+
+// short says whether too little of the disk is free: of its space, or of the files that it can hold.
+func short(st unix.Statfs_t, percent uint64) bool {
+	return st.Bavail < st.Blocks/100*max(percent, keepFree) || st.Ffree < st.Files/100*keepFree // Files is 0 where there is no limit
 }
 
 // run hands Git's output to read. An error is always a word of SHISO's.
@@ -362,7 +367,15 @@ func prepare(copy string) error {
 	if err := os.MkdirAll(copy, 0o700); err != nil {
 		return err
 	}
-	if packs, _ := filepath.Glob(copy + "/objects/pack/*.pack"); len(packs) > mostPack {
+	packs, _ := filepath.Glob(copy + "/objects/pack/*.pack")
+	for _, pack := range packs { // without its index it is of a fetch that was cut off, and only takes room
+		if _, err := os.Lstat(strings.TrimSuffix(pack, ".pack") + ".idx"); errors.Is(err, fs.ErrNotExist) {
+			if err := os.Remove(pack); err != nil {
+				return err
+			}
+		}
+	}
+	if len(packs) > mostPack {
 		// shortcut: it is fetched anew instead of joined, which would need its space twice; join them when that costs
 		// too much time
 		if err := os.RemoveAll(copy + "/objects"); err != nil {

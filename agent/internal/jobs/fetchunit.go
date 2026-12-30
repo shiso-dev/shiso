@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -120,6 +121,8 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 	}
 	if !there {
 		changed = append(changed, "user "+fetch.User(l.Environment))
+	} else if err := s.ownGroupOnly(ctx, who); err != nil {
+		return f, nil, err
 	}
 	for _, d := range s.fetchFolders(f, who) {
 		if err := s.parents(d.path); err != nil {
@@ -139,6 +142,18 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		}
 	}
 	return f, changed, nil
+}
+
+// ownGroupOnly: the fetch job reads what its own user and group can, and nothing that a group more would add.
+func (s server) ownGroupOnly(ctx context.Context, who accountOf) error {
+	groups, err := s.groupsOf(ctx, who)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(groups, func(group string) bool { return group != who.gid }) {
+		return fmt.Errorf("the user %s of the fetch job has a group beside its own: take it out of that group, and take Group and SupplementaryGroups out of its unit", who.name)
+	}
+	return nil
 }
 
 // makeFetch makes the user and then its folders.
@@ -167,15 +182,18 @@ func (s server) makeFetch(ctx context.Context, f fetchJob) error {
 // stays. All of it may be gone already.
 func (s server) removeFetch(ctx context.Context, environment int64) error {
 	unit := fetchName(environment) + ".service"
-	// The files before the user: a later user could get its number, and with it the code.
-	if err := errors.Join(gone(os.Remove(s.at(filepath.Join(unitDir, unit)))), os.RemoveAll(s.at(RequestFolder(unit))),
-		os.RemoveAll(s.at(fetchStore(environment)))); err != nil {
+	// The files before the user: a later user could get its number, and with it the code. The unit last: while it is
+	// there, the job can be removed again.
+	if err := errors.Join(os.RemoveAll(s.at(RequestFolder(unit))), os.RemoveAll(s.at(fetchStore(environment)))); err != nil {
 		return err
 	}
 	if _, there, err := s.fetchAccount(ctx, environment); err == nil && there { // one of somebody else's stays
 		if _, err := s.run(ctx, 0, "userdel", fetch.User(environment)); err != nil {
 			return err
 		}
+	}
+	if err := gone(os.Remove(s.at(filepath.Join(unitDir, unit)))); err != nil {
+		return err
 	}
 	return s.unlist(ctx, unit)
 }

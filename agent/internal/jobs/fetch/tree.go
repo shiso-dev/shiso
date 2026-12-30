@@ -19,11 +19,19 @@ import (
 const (
 	mostVersion = 5 << 30 // bytes of the files of one version
 
-	block      = 4096      // a file or folder takes at least so much of a disk, also an empty one
-	maxPath    = 4096      // as Linux has it, with the byte at its end
-	maxListed  = 256 << 20 // bytes of one list of files, which lies in memory; about two million files
-	maxModules = 1 << 20   // bytes of .gitmodules
+	block      = 4096    // a file or folder takes at least so much of a disk, also an empty one
+	maxPath    = 4096    // as Linux has it, with the byte at its end
+	maxModules = 1 << 20 // bytes of .gitmodules
 	modules    = ".gitmodules"
+
+	// What a commit may have many of. The names and link targets lie in memory, and each entry is a file on the disk.
+	mostSubmodules = 200      // of one repository, as SHISO reads them
+	maxListed      = 64 << 20 // bytes of the lists of all repositories of a version: more than half a million files
+	entryBytes     = 64       // what an entry takes in a list beside its name
+	mostLinks      = 10_000   // of a version
+	maxKept        = 8 << 20  // bytes of the paths and targets of all links of a version
+
+	unclear = "?" // the address of a submodule that .gitmodules says in two ways; it means no place
 )
 
 // entry is one file, program, link or submodule of a commit.
@@ -37,10 +45,20 @@ const (
 	modeFile, modeProgram, modeLink, modeModule = "100644", "100755", "120000", "160000"
 )
 
-// room is what the files of one version may still take.
-type room struct{ left int64 }
+// room is what the files of one version may still take, and what they have taken of the counted things.
+type room struct {
+	left                int64
+	listed, links, kept int
+}
 
 func (r *room) take(e entry, last string) error {
+	r.listed += len(e.path) + entryBytes
+	if e.mode == modeLink {
+		r.links, r.kept = r.links+1, r.kept+len(e.path)+int(min(e.size, maxPath))
+	}
+	if r.listed > maxListed || r.links > mostLinks || r.kept > maxKept {
+		return fail(tooManyFiles)
+	}
 	r.left -= (e.size + block - 1) / block * block
 	if e.size == 0 {
 		r.left -= block
@@ -63,7 +81,7 @@ func (r *room) take(e entry, last string) error {
 // it fetches, and this does not rely on it. It stops at the limit: a few small trees can name billions of files.
 func (g *git) list(ctx context.Context, commit string, r *room) (entries []entry, err error) {
 	err = g.run(ctx, nil, func(out io.Reader) error {
-		lines, listed, last := bufio.NewReaderSize(out, maxPath+200), 0, ""
+		lines, submodules, last := bufio.NewReaderSize(out, maxPath+200), 0, ""
 		for {
 			text, err := lines.ReadSlice(0)
 			if err == io.EOF && len(text) == 0 {
@@ -72,12 +90,14 @@ func (g *git) list(ctx context.Context, commit string, r *room) (entries []entry
 			if err != nil {
 				return fail(badTree)
 			}
-			if listed += len(text); listed > maxListed {
-				return fail(versionTooLarge)
-			}
 			e, good := parseEntry(string(text[:len(text)-1]))
 			if !good || !cleanPath(e.path) {
 				return &Failure{Word: badTree, Folder: folderOf(e)}
+			}
+			if e.mode == modeModule {
+				if submodules++; submodules > mostSubmodules {
+					return fail(tooManySubmodules)
+				}
 			}
 			if err := r.take(e, last); err != nil {
 				return err
@@ -147,23 +167,27 @@ func (g *git) moduleURLs(ctx context.Context, entries []entry) (map[string]strin
 		}
 		return nil, err
 	}
-	paths, urls := map[string]string{}, map[string]string{} // by the submodule's name
+	paths, urls := map[string][]string{}, map[string][]string{} // by the submodule's name
 	for one := range bytes.SplitSeq(text, []byte{0}) {
 		key, value, _ := strings.Cut(string(one), "\n")
 		if name, found := strings.CutPrefix(key, "submodule."); found {
 			if name, found := strings.CutSuffix(name, ".path"); found {
-				paths[name] = value
+				paths[name] = append(paths[name], value)
 			} else if name, found := strings.CutSuffix(name, ".url"); found {
-				urls[name] = value
+				urls[name] = append(urls[name], value)
 			}
 		}
 	}
 	found := map[string]string{} // by its folder
-	for name, folder := range paths {
-		if _, twice := found[folder]; twice {
-			return nil, &Failure{Word: badModules, Folder: folder} // nobody could say which address counts
+	for name, folders := range paths {
+		for _, folder := range folders {
+			url := strings.Join(urls[name], "")
+			// Nobody could say which counts: two addresses, two folders of one section, or two sections of one folder.
+			if _, twice := found[folder]; twice || len(folders) > 1 || len(urls[name]) > 1 {
+				url = unclear
+			}
+			found[folder] = url
 		}
-		found[folder] = urls[name]
 	}
 	return found, nil
 }
@@ -213,6 +237,9 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 			return nil, about(moduleNoAddress)
 		}
 		place := modulePlace(root, url)
+		if place == "" {
+			return nil, about(unclearAddress)
+		}
 		if isEnterprise(place) {
 			return nil, about(enterprise)
 		}
@@ -253,7 +280,7 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 }
 
 // onlyOwn refuses a submodule of a submodule whose repository the main one does not have itself. For one that it has,
-// nothing is fetched and the folder stays empty: the main one's own submodule, at its own commit, is what counts.
+// nothing is fetched and no folder is made: the main one's own submodule, at its own commit, is what counts.
 func (g *git) onlyOwn(ctx context.Context, files []entry, own map[string]bool, outer address) error {
 	var inner []string
 	for _, e := range files {
@@ -318,11 +345,7 @@ func (p part) write(ctx context.Context, root *os.Root, links map[string]string)
 		if e.mode != modeModule {
 			all = append(all, e)
 			ask.WriteString(e.object + "\n")
-		} else if p.folder != "" { // of a submodule: there, and empty
-			if err := root.MkdirAll(path.Join(p.folder, e.path), 0o700); err != nil {
-				return 0, 0, taken(err)
-			}
-		}
+		} // a gitlink has no folder of its own: the content number knows no empty ones
 	}
 	err = p.git.run(ctx, strings.NewReader(ask.String()), func(out io.Reader) error {
 		objects := bufio.NewReaderSize(out, 1<<20)
