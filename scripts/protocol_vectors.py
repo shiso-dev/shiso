@@ -1690,6 +1690,7 @@ def submodule_address_vectors() -> dict:
         ("git@github.com:odoo/enterprise.git", "enterprise"),
         ("https://github.com/Odoo/Enterprise", "enterprise"),
     ]
+
     # What the server writes for a commit whose submodule has a submodule that the main repository
     # has itself: the content number knows no empty folders, so there is none. The repositories lie
     # side by side on one host; a gitlink of `submodules` is at the folder that names it.
