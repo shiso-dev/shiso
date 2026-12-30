@@ -1673,7 +1673,8 @@ def submodule_address_vectors() -> dict:
         ("https://git.example.com/org/web.git", None),
         ("../../org/web.git", None),
         ("../tools.git", None),
-        ("../web.git", "submodule_in_submodule"),  # other/web: from `outer`, not from the main repository
+        # other/web: from `outer`, not from the main repository
+        ("../web.git", "submodule_in_submodule"),
         ("git@other.example.com:org/web.git", "submodule_in_submodule"),
         ("git@git.example.com:org/other.git", "submodule_in_submodule"),
         ("git@git.example.com:org/main.git", "submodule_in_submodule"),
