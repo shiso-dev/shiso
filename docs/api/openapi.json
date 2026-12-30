@@ -21548,6 +21548,11 @@
                         "type": "integer",
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "environment_problems": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -21556,6 +21561,7 @@
                     "environment_count",
                     "environment_health",
                     "environment_health_look",
+                    "environment_problems",
                     "environment_statuses",
                     "has_chatter",
                     "id",
@@ -21675,6 +21681,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "environment_problems": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -21730,6 +21741,7 @@
                     "environment_count",
                     "environment_health",
                     "environment_health_look",
+                    "environment_problems",
                     "environment_statuses",
                     "has_chatter",
                     "id",
