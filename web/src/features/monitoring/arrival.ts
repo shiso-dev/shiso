@@ -16,10 +16,8 @@ arrivalReads.add("health_panel", (record, client) => {
       client.prefetchQuery(seriesQuery(object(chart), DEFAULT_RANGE)),
     ),
   );
-  // the reads go on after the wait, for the panel to show
+  const code = Promise.resolve(panel()).catch(() => undefined);
+  // code and reads go on after the wait, for the panel to show
   const waited = new Promise((done) => setTimeout(done, ARRIVAL_WAIT_MS));
-  return Promise.all([
-    Promise.resolve(panel()).catch(() => undefined),
-    Promise.race([drawn, waited]),
-  ]);
+  return Promise.race([Promise.all([code, drawn]), waited]);
 });
