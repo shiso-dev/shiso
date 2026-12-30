@@ -743,6 +743,17 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is `{"id":"<32 hex digits>","request":"check","version":1}`, letter for letter; the job deletes whatever lies under that name before it judges it, and takes no other request. Its answer is in the journal: `started` with the `id`, then one numbered `part` for each value or piece of a long value, then `done` with the number of parts. No line is longer than 2,048 bytes. A missing, repeated or unknown line makes the whole answer invalid, never shorter.
 
+### E.11 `core.transfer.test`, `core.transfer.status` (`type_version` 1)
+
+The test of one backup destination from a client's server, by a job of its own (`shiso-job-transfer-e<environment id>.service`, user `shiso-transfer-<environment id>`). The `resource` of the start is the server's turn for jobs (`jobs:<host id>`).
+
+| Type | `args` | Mutation | Output |
+|---|---|---|---|
+| `core.transfer.test` | `unit`, `kind` (`s3` or `local`) and, for `local`, `folder` | yes | `result` `started`, `invocation_id`, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, `job_not_allowed` or `busy` |
+| `core.transfer.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, the new `cursor`; when `done` and the bucket's lock keeps the small test file, `until`, a date; when `failed`, `error`, a word, and for `storage` also `code`: `login_refused`, `no_bucket`, `full`, `clock` or `http_<status>` |
+
+For `s3` the job takes three values (6.6) and no other: `STORAGE_KEY_ID`, `STORAGE_SECRET` and `STORAGE_PLACE`, the JSON object `{"endpoint", "region", "bucket", "folder", "allow_private"}`. It looks the storage's name up once, refuses the server itself and its network link, private addresses unless allowed, and any redirect, and reads at most 64 KB of an answer. It writes a small file, reads it back, compares and removes it, then asks restic to open a store that is not there, through a forwarder that leads to the same address. For `local` the folder has to be on the server's own list for this environment, its parents writable by root only. No word of the storage or of restic leaves the server.
+
 ### E.7 Log reads (decision 0170)
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.
