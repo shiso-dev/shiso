@@ -196,7 +196,7 @@
   font-size: var(--text-12);
 }
 .count[data-quiet] {
-  background: var(--surface-sunken);
+  background: var(--border); /* the sunken grey cannot be seen on the dark header */
   color: var(--text-muted);
 }
 /* Before the count is read, its place is kept, so the menu does not move when it arrives. */

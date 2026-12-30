@@ -642,7 +642,7 @@
   cursor: pointer;
 }
 .searchBox .filterChip button:hover {
-  background: var(--surface-hover);
+  background: var(--accent-shade);
 }
 .searchBox .filterChip button:focus-visible {
   outline: none;
