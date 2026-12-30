@@ -22,8 +22,16 @@ it("no rule for a button beats the focus ring", () => {
     ":is(.button, .iconButton, .textButton):focus-visible",
     // inside, for the pager's arrows, whose group cuts off what is outside
     ".pagerArrows .iconButton:focus-visible",
+    // the arrow in the search box: its ring is drawn inside the field, by its tile
+    ".searchBox > .iconButton:focus-visible",
   ]);
-  for (const { body } of forced) expect(body).toContain("var(--ring)");
+  const tile = rules.filter(
+    ({ selector }) =>
+      selector === ".searchBox > .iconButton:focus-visible::before",
+  );
+  for (const { body } of [...forced.slice(0, 2), ...tile])
+    expect(body).toContain("var(--ring)");
+  expect(tile).toHaveLength(1);
 });
 
 /** A dimmed button with the focus is washed from above, not made see-through: its ring stays. */
