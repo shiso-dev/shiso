@@ -14,9 +14,14 @@ pytestmark = pytest.mark.django_db
 ENVIRONMENTS = "/api/v1/models/tenancy.environment/"
 
 
-def prepared(world: Any, state: str, modules: int = 0) -> tuple[Any, Commit]:  # noqa: F811
+@pytest.fixture
+def boss(_roles: None) -> Any:  # noqa: F811
+    return api_of("boss")
+
+
+def prepared(boss: Any, world: Any, state: str, modules: int = 0) -> tuple[Any, Commit]:  # noqa: F811
     env, branch = environment(world.a1), branch_of(world.a1)
-    assert choose(api_of("boss"), env, branch).status_code == 201
+    assert choose(boss, env, branch).status_code == 201
     commit = Commit.objects.get(repository=branch.repository)
     branch.commit = commit.number
     branch.save()
@@ -34,8 +39,8 @@ def prepared(world: Any, state: str, modules: int = 0) -> tuple[Any, Commit]:  #
     return env, commit
 
 
-def row(env: Any) -> Any:
-    answer = api_of("boss").get(f"{ENVIRONMENTS}{env.pk}")
+def row(boss: Any, env: Any) -> Any:
+    answer = boss.get(f"{ENVIRONMENTS}{env.pk}")
     assert answer.status_code == 200, answer.content
     return answer.json()["code_to_deploy"]
 
@@ -43,11 +48,16 @@ def row(env: Any) -> Any:
 @pytest.mark.parametrize(
     "modules,words", [(3, "All 3 modules"), (1, "1 module"), (0, "No modules")]
 )
-def test_every_module_of_the_newest_commit(world: Any, modules: int, words: str) -> None:  # noqa: F811
-    env, commit = prepared(world, "ready", modules)
+def test_every_module_of_the_newest_commit(
+    boss: Any,
+    world: Any,  # noqa: F811
+    modules: int,
+    words: str,
+) -> None:
+    env, commit = prepared(boss, world, "ready", modules)
     if not modules:
         CommitModule.objects.filter(commit=commit).delete()
-    assert row(env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
+    assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
 
 
 @pytest.mark.parametrize(
@@ -59,19 +69,21 @@ def test_every_module_of_the_newest_commit(world: Any, modules: int, words: str)
         ("waiting", "Cannot say: waiting for a submodule"),
     ],
 )
-def test_what_shiso_cannot_say(world: Any, state: str, words: str) -> None:  # noqa: F811
-    env, commit = prepared(world, state)
-    assert row(env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
+def test_what_shiso_cannot_say(boss: Any, world: Any, state: str, words: str) -> None:  # noqa: F811
+    env, commit = prepared(boss, world, state)
+    assert row(boss, env) == [{"name": words, "href": f"/commits/{commit.pk}"}]
 
 
-def test_a_branch_whose_newest_commit_is_not_here(world: Any) -> None:  # noqa: F811
-    env, commit = prepared(world, "ready")
+def test_a_branch_whose_newest_commit_is_not_here(boss: Any, world: Any) -> None:  # noqa: F811
+    env, commit = prepared(boss, world, "ready")
     commit.delete()
-    assert row(env) == [{"name": "Not read yet", "href": f"/repositories/{commit.repository_id}"}]
+    assert row(boss, env) == [
+        {"name": "Not read yet", "href": f"/repositories/{commit.repository_id}"}
+    ]
 
 
-def test_no_branch_no_row_and_nobody_else_sees_it(world: Any) -> None:  # noqa: F811
-    assert row(environment(world.a1)) is None
-    env, _ = prepared(world, "ready", 1)
+def test_no_branch_no_row_and_nobody_else_sees_it(boss: Any, world: Any) -> None:  # noqa: F811
+    assert row(boss, environment(world.a1)) is None
+    env, _ = prepared(boss, world, "ready", 1)
     other = api_of("other", "developer", client=world.b)
     assert other.get(f"{ENVIRONMENTS}{env.pk}").status_code == 404

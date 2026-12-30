@@ -3103,6 +3103,10 @@ export interface components {
             /** Format: date-time */
             readonly code_reached_at: string | null;
             readonly running_commit: string | null;
+            readonly code_to_deploy: {
+                name: string;
+                href: string;
+            }[] | null;
             readonly code_commits: {
                 name: string;
                 href: string;

@@ -39,6 +39,14 @@ BRANCH_CHOICE = {
 }
 
 
+# Why the row "To deploy" has no number of modules.
+NOT_READ = "Not read yet"
+CANNOT_SAY = {
+    "problems": "Cannot say: the commit has problems",
+    "waiting": "Cannot say: waiting for a submodule",
+}
+
+
 class RepositoryThread(MailThread):
     """What SHISO finds out by itself (the state, the keys of the Git host) is no history: the
     audit log and the operations have it."""
@@ -147,6 +155,30 @@ class EnvironmentCode(Extends):
             env.pk: "Not known" if cls._repository(env, request) and cls._chosen(env) else None
             for env in records
         }
+
+    @computed(schema=LINKS, detail_only=True)
+    def code_to_deploy(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
+        """What a deploy would bring. SHISO knows no running commit yet, so that is every module of
+        the newest one, or why it cannot say."""
+        found: dict[Any, Any] = {}
+        for env in records:
+            chosen = cls._chosen(env) if cls._repository(env, request) else None
+            found[env.pk] = chosen and [cls._to_deploy(cls._newest(env, request), chosen)]
+        return found
+
+    @staticmethod
+    def _to_deploy(commit: Any, chosen: Any) -> dict[str, str]:
+        from source.reading import shown_state
+
+        if commit is None:
+            return {"name": NOT_READ, "href": f"/repositories/{chosen.repository_id}"}
+        state = shown_state(commit)
+        if state == "ready":
+            count = commit.modules.filter(hidden=False).count()
+            words = f"All {count} modules" if count > 1 else "1 module" if count else "No modules"
+        else:
+            words = CANNOT_SAY.get(state, NOT_READ)
+        return {"name": words, "href": f"/commits/{commit.pk}"}
 
     @computed(schema=LINKS, detail_only=True)
     def code_commits(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
