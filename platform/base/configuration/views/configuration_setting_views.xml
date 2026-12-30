@@ -5,7 +5,7 @@
     <field name="model">configuration.Setting</field>
     <field name="arch" type="xml">
       <list name="settings.list" string="Configuration">
-        <field name="label" string="Setting" ordering="label" weight="3"/>
+        <field name="label" string="Setting" ordering="label" weight="3" help_field="help"/>
         <field name="key" string="Key" ordering="key" weight="2"/>
         <field name="current" string="Value"/>
       </list>
@@ -17,14 +17,15 @@
     <field name="name">settings.form</field>
     <field name="model">configuration.Setting</field>
     <field name="arch" type="xml">
-      <form name="settings.form" string="Configuration value" title="label">
+      <form name="settings.form" string="Configuration value" title="label" help_field="help">
         <header>
           <button name="edit" string="Edit setting" class="btn-primary"/>
         </header>
         <group name="value_group" string="Value">
-          <field name="value" string="Value"/>
-          <field name="warning" readonly="1" string="Notice" invisible="[('warning', '=', '')]"/>
-          <field name="default" readonly="1" string="Default"/>
+          <field name="warning" readonly="1" string="Warning" widget="notice" block="1"
+                 invisible="[('warning', '=', '')]"/>
+          <field name="value" string="Value" display_field="current" input_field="value_input"/>
+          <field name="default" readonly="1" string="Default" display_field="default_text"/>
           <field name="minimum" readonly="1" string="Suggested minimum"/>
           <field name="maximum" readonly="1" string="Suggested maximum"/>
         </group>

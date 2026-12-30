@@ -10,3 +10,6 @@ class OperationsConfig(AppConfig):
         from fleet.operations.retention import check_days
 
         configuration.register_check("fleet.operation_retention_days", check_days)
+        from fleet.operations.approvals import MUST_DIFFER, few_approvers_warning
+
+        configuration.register_warning(MUST_DIFFER, few_approvers_warning)

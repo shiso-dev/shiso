@@ -15,6 +15,13 @@ export const loadLines = kept(() => import("./LineTable"));
 const ReferencePicker = lazy(later(loadPicker));
 const LineTable = lazy(later(loadLines));
 
+/** A yes or no, also one that is kept as text ("true", "1"). */
+function isOn(value: unknown) {
+  return typeof value === "string"
+    ? ["true", "1"].includes(value.toLowerCase())
+    : Boolean(value);
+}
+
 /** The accessible name of a writable field: its label. A required field has a dot after its
  * label (drawn by CSS from `data-required`) and the `required` attribute (decisions 0122, 0130). */
 export function inputLabel(node: ViewNode) {
@@ -148,6 +155,7 @@ export function FieldInput({
             {...props}
             placeholder={placeholder}
             type={spec.type === "datetime" ? "datetime-local" : spec.type}
+            inputMode={spec.inputmode}
             // a record form is never a login: browsers must not fill saved logins into it
             autoComplete={spec.type === "password" ? "new-password" : "off"}
             value={
@@ -157,7 +165,7 @@ export function FieldInput({
                   ? text(value).slice(parent.length + 3)
                   : text(value)
             }
-            checked={spec.type === "checkbox" ? Boolean(value) : undefined}
+            checked={spec.type === "checkbox" ? isOn(value) : undefined}
             maxLength={spec.max_length}
             minLength={spec.min_length}
             min={spec.min_value}
@@ -166,7 +174,10 @@ export function FieldInput({
               form.set(
                 name,
                 spec.type === "checkbox"
-                  ? event.target.checked
+                  ? // a yes or no kept as text is sent as text
+                    typeof value === "string"
+                    ? String(event.target.checked)
+                    : event.target.checked
                   : spec.type === "number" && event.target.value !== ""
                     ? Number(event.target.value)
                     : event.target.value,

@@ -64,6 +64,17 @@ def enqueue_approval_signal(operation: Operation, approval: Approval | None) -> 
     )
 
 
+def signal_pending(approval: Approval) -> bool:
+    """This approval's signal to the newest run is still to be delivered."""
+    return OutboxEvent.objects.filter(
+        operation_id=approval.operation_id,
+        kind=OutboxEvent.Kind.APPROVAL_SIGNAL,
+        delivered_at=None,
+        payload__approval_id=approval.pk,
+        payload__workflow_id=latest_start(approval.operation).payload["workflow_id"],
+    ).exists()
+
+
 def enqueue_cancel_signal(operation: Operation) -> OutboxEvent:
     """IDs only: the workflow reloads the operation and ends only if the database says canceled."""
     return OutboxEvent.objects.create(

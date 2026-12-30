@@ -24314,6 +24314,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "help": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "type": {
                         "allOf": [
                             {
@@ -24374,12 +24378,18 @@
                         },
                         "readOnly": true
                     },
-                    "help": {
+                    "default": {
                         "type": "string",
                         "readOnly": true
                     },
-                    "default": {
+                    "default_text": {
                         "type": "string",
+                        "readOnly": true
+                    },
+                    "value_input": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "description": "What the input of `value` differs in by the setting's type; the value stays text.",
                         "readOnly": true
                     },
                     "minimum": {
@@ -24413,6 +24423,7 @@
                     "actions",
                     "current",
                     "default",
+                    "default_text",
                     "help",
                     "id",
                     "key",
@@ -24422,6 +24433,7 @@
                     "sensitive",
                     "type",
                     "value",
+                    "value_input",
                     "warning",
                     "warning_level"
                 ]
@@ -24438,6 +24450,10 @@
                         "readOnly": true
                     },
                     "label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "help": {
                         "type": "string",
                         "readOnly": true
                     },
@@ -24505,6 +24521,7 @@
                 "required": [
                     "actions",
                     "current",
+                    "help",
                     "id",
                     "key",
                     "label",

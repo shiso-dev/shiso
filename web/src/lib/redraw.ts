@@ -88,14 +88,22 @@ export function forgetPage() {
   document.documentElement.style.overflowAnchor = "";
 }
 
+const acted = () => {
+  focusEdit = false;
+};
+
 /** After Save and Discard the next Edit button takes the focus, unless the person has put it
- * elsewhere by then. */
+ * elsewhere or done something else by then. A new record's first read draws Edit anew: that one
+ * takes it again. */
 export function focusNextEdit() {
   focusEdit = true;
+  // a press, or the focus going somewhere else: the same listener is only added once
+  for (const type of ["pointerdown", "focusin"])
+    window.addEventListener(type, acted, true);
 }
 export function takeFocus(button: HTMLButtonElement | null) {
   if (!button || !focusEdit) return;
-  focusEdit = false;
-  if (document.activeElement === document.body)
-    button.focus({ preventScroll: true });
+  const free = document.activeElement === document.body;
+  if (free) button.focus({ preventScroll: true });
+  focusEdit = free; // after our own focus, which the listener saw too
 }

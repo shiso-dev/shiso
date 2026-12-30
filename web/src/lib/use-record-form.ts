@@ -128,6 +128,8 @@ export function useRecordForm({
   /** Writes the record. Resolves to the saved record, or null when the server refused it. */
   function save(): Promise<RecordData | null> {
     if (busy.current) return running.current!;
+    // a new record is created once, also while its form is still on screen
+    if (!record && done.current) return Promise.resolve(null);
     return (running.current = write());
   }
   async function write(): Promise<RecordData | null> {
@@ -156,12 +158,12 @@ export function useRecordForm({
       done.current = true;
       latest.current.dirty = false;
       // The answer to a save lacks what only a read computes (tabs, the warning line): those
-      // stay as shown until the record is read again.
+      // stay as shown until the record is read again, which nobody waits for.
       queryClient.setQueryData<RecordData>(
         ["record", config.endpoint, String(result.id)],
         (shown) => ({ ...shown, ...result }),
       );
-      await queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "views",
       });
       return result;
