@@ -55,7 +55,7 @@ func TestTheSetupOfABackupSetsUpTheTransferJob(t *testing.T) {
 		"Description=SHISO transfer of backups: environment 41\n", "User=shiso-transfer-41\n",
 		"ExecStart=/usr/local/bin/shiso-agent job run transfer --environment 41 --agent shiso-agent\n",
 		"LimitCORE=0\n", "BindReadOnlyPaths=-/run/systemd/resolve -/run/resolvconf -/run/NetworkManager\n",
-		"BindReadOnlyPaths=/etc/shiso-agent/server.json\n", "BindReadOnlyPaths=" + transferAsked + ":/run/shiso-job/request\n",
+		"BindReadOnlyPaths=-/etc/shiso-agent/server.json\n", "BindReadOnlyPaths=" + transferAsked + ":/run/shiso-job/request\n",
 		"BindReadOnlyPaths=-" + backupInto + "\n", "InaccessiblePaths=-/etc/odoo/odoo.conf\n",
 		"ProtectSystem=strict\n", "ProtectHome=tmpfs\n", "TemporaryFileSystem=/run:ro /var:ro /srv:ro /mnt:ro /media:ro /etc/shiso-agent:ro\n",
 		"RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6\n", "CapabilityBoundingSet=\n", "NoNewPrivileges=yes\n",

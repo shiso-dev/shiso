@@ -179,7 +179,7 @@ ProtectSystem=strict
 ProtectHome=tmpfs
 TemporaryFileSystem=/run:ro /var:ro /srv:ro /mnt:ro /media:ro /etc/shiso-agent:ro
 BindReadOnlyPaths=-/run/systemd/resolve -/run/resolvconf -/run/NetworkManager
-BindReadOnlyPaths=/etc/shiso-agent/server.json
+BindReadOnlyPaths=-/etc/shiso-agent/server.json
 BindReadOnlyPaths={{.Request}}:/run/shiso-job/request
 {{range .Backups}}BindReadOnlyPaths=-{{.}}
 {{end}}{{range .Copies}}BindPaths=-{{.}}
@@ -230,7 +230,7 @@ func (t transferJob) say(out io.Writer) {
 	fmt.Fprintf(out, "The unit, %s/%s:\n\n%s", unitDir, t.unit(), t.render())
 }
 
-// uid is the number of the job's user.
+// uidOf is the number of a user.
 func (s server) uidOf(ctx context.Context, name string) (uint32, error) {
 	who, err := s.account(ctx, name)
 	if err != nil {
