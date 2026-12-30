@@ -22,6 +22,7 @@ class AgentServerYes(Extends):
 
     def on_server_keys(self, before: list[str] | None) -> None:
         """One audit line and one message on the server for each change the agent reports."""
+        super().on_server_keys(before)  # type: ignore[misc]
         keys = self.server_keys  # type: ignore[attr-defined]
         if keys and not before:
             event, said = "server_allowed", "Operations allowed on this server."
@@ -36,7 +37,7 @@ class AgentServerYes(Extends):
             None,
             f"server_config.{event}",
             host,
-            detail={"agent_id": str(self.pk), "public_keys": ", ".join(keys)},  # type: ignore[attr-defined]
+            detail={"agent_id": str(self.pk), "public_keys": ", ".join(keys)},
         )
         Message.objects.create(
             model=host._meta.label_lower,

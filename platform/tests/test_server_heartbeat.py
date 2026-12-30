@@ -89,7 +89,7 @@ def test_nothing_else_fits_in_what_is_said(server: Any) -> None:
 def test_the_server_says_whether_the_yes_is_for_this_key(world: World) -> None:
     def shown() -> str:
         host = api_as(world.admin).get(f"/api/v1/hosts/{world.c.host.pk}")
-        return host.json()["agent"]["permissions"]
+        return str(host.json()["agent"]["permissions"])
 
     def says(keys: list[str] | None) -> str:
         Agent.objects.filter(pk=world.agent.pk).update(server_keys=keys)
@@ -133,17 +133,17 @@ def test_a_result_with_a_nul_character_is_refused(where: Any) -> None:
 def test_the_number_of_others_is_kept_without_any_name(world: World) -> None:
     operation = looked(world, {"result": "ready", "text": LINES, "others": 2})
     assert read(operation, world.admin).json()["others"] == 2
-    assert operation.result["output"] == {"result": "answered", "others": 2}
+    assert (operation.result or {})["output"] == {"result": "answered", "others": 2}
 
 
 def test_a_look_that_counted_nothing_has_no_number(world: World) -> None:
     operation = looked(world, {"result": "ready", "text": LINES})
     assert read(operation, world.admin).json()["others"] is None
-    assert operation.result["output"] == {"result": "answered"}
+    assert (operation.result or {})["output"] == {"result": "answered"}
 
 
 @pytest.mark.parametrize("others", [-1, True, "2", None, 100_000])
 def test_a_number_that_is_none_is_not_shown(world: World, others: Any) -> None:
     operation = looked(world, {"result": "ready", "text": LINES, "others": others})
     assert read(operation, world.admin).json()["message"] == setup.UNSHOWN
-    assert operation.result["output"] == {"result": "answered"}
+    assert (operation.result or {})["output"] == {"result": "answered"}

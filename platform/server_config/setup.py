@@ -137,7 +137,7 @@ def shown(operation: Operation) -> dict[str, Any]:
     found = read_answer(output, LOOK_RESULTS) if answered else None
     if found is None:
         message = NO_ANSWER if not answered else GONE if output is None else UNSHOWN
-        nothing = {"result": "", "lines": [], "sum": "", "others": None}
+        nothing: dict[str, Any] = {"result": "", "lines": [], "sum": "", "others": None}
         return {**nothing, "reason": reason, "message": message}
     return {
         "result": found["result"],

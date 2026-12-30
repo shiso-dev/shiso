@@ -36,18 +36,18 @@ SKEW_WARNING_SECONDS = 30  # agent-v1.md section 12
 EDITABLE = ("name", "location", "provider")
 
 
-def _permissions(agent: Agent, current: Callable[[], str | None]) -> str:
+def _permissions(agent: Agent, current: Callable[[], str | None] | None) -> str:
     """What the agent says of the server's yes; "" when it never said."""
     if agent.server_keys is None:
         return ""
     if not agent.server_keys:
         return "monitoring"
-    key = current()
+    key = (current or Agent.approval_key)()  # looked up now: a module extends it
     return "allowed" if key is None or key in agent.server_keys else "key_outdated"
 
 
 def _agent_summary(
-    agent: Agent | None, current: Callable[[], str | None] = Agent.approval_key
+    agent: Agent | None, current: Callable[[], str | None] | None = None
 ) -> dict[str, Any] | None:
     if agent is None:
         return None
