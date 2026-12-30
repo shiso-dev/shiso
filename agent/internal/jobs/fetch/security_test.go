@@ -463,7 +463,7 @@ func TestAKeyIsNowhereWhileTheJobRunsAndAfterAKill(t *testing.T) {
 	commit := main.commit("", map[string]string{"a": "1"})
 	module.commit("", map[string]string{"a": "1"})
 	g.allow(main.ssh(), module.ssh())
-	var all []int
+	var all, own []int
 	g.during = func(pid int) {
 		waitFor(t, "the host is asked", func() bool { return len(asked(main.name)) > 0 })
 		all = below(pid)
@@ -487,6 +487,11 @@ func TestAKeyIsNowhereWhileTheJobRunsAndAfterAKill(t *testing.T) {
 		// into the agent's.
 		closed := 0
 		for _, p := range all {
+			if b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p)); bytes.Contains(b, fmt.Appendf(nil, ") S %d ", pid)) {
+				own = append(own, p)
+			}
+		}
+		for _, p := range all {
 			name, _ := os.ReadFile(fmt.Sprintf("/proc/%d/comm", p))
 			if p == pid || strings.HasPrefix(string(name), "ssh-agent") {
 				closed++
@@ -507,14 +512,22 @@ func TestAKeyIsNowhereWhileTheJobRunsAndAfterAKill(t *testing.T) {
 		g.noKeyInFiles(hosts.keys...)
 		ok(t, syscall.Kill(pid, syscall.SIGKILL))
 	}
-	if l := g.run(g.all(commit)); l != (Line{}) {
+	if l := g.run(g.all(commit)); l.Event != "started" {
 		t.Fatalf("it said %+v", l)
 	}
-	for _, p := range all { // the unit ends all of them too; here only the kernel does
-		waitFor(t, "every program of the run is gone", func() bool {
+	// The kernel ends what the job itself started, so the agent with the key too. What those had started, such as ssh, is
+	// for the unit to end.
+	if len(own) != 2 {
+		t.Errorf("the job itself started %d programs, want ssh-agent and git", len(own))
+	}
+	for _, p := range own {
+		waitFor(t, "the programs of the run are gone", func() bool {
 			b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p))
 			return err != nil || strings.Contains(string(b), ") Z ")
 		})
+	}
+	for _, p := range all {
+		syscall.Kill(p, syscall.SIGKILL)
 	}
 	g.noKeyInFiles(hosts.keys...)
 	if _, err := os.Lstat(g.config.Store + "/work"); err != nil {

@@ -23,7 +23,14 @@ const (
 var (
 	requestID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	commitRe  = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	unitRe    = regexp.MustCompile(`^shiso-job-fetch-[a-z0-9][a-z0-9-]{0,39}\.service$`)
 )
+
+// IsUnit: the exact name of a fetch job's unit.
+func IsUnit(name string) bool { return unitRe.MatchString(name) }
+
+// User is the one that only the fetch job of this environment has.
+func User(environment int64) string { return "shiso-fetch-" + strconv.FormatInt(environment, 10) }
 
 // Request is what the agent asks for. A project with more than 16 repositories that need a key takes several runs: the
 // one that has the main repository in its list is the last one, and writes the files.

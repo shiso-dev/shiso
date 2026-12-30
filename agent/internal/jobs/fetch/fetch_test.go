@@ -133,6 +133,7 @@ func TestOnlySoManyVersionsStay(t *testing.T) {
 		last = main.commit("", map[string]string{"a": fmt.Sprint(i)})
 		if i < mostVersions-1 { // as if they were there
 			ok(t, os.MkdirAll(fmt.Sprintf("%s/ready/%040d/code", g.config.Store, i), 0o700))
+			ok(t, os.WriteFile(fmt.Sprintf("%s/ready/%040d/%s", g.config.Store, i, recordFile), []byte(`{"repositories":["`+main.https()+`"]}`), 0o600))
 			old := time.Now().Add(time.Duration(i-1000) * time.Hour)
 			ok(t, os.Chtimes(fmt.Sprintf("%s/ready/%040d", g.config.Store, i), old, old))
 		} else {
@@ -223,7 +224,7 @@ func TestAFetchWithAFilterAndADepth(t *testing.T) {
 
 func TestPlaces(t *testing.T) {
 	for text, want := range map[string]string{
-		"git@github.com:OCA/web.git": "github.com/OCA/web", "https://GitHub.com/OCA/web": "github.com/OCA/web", "ssh://git@github.com:22//OCA/web/": "github.com/OCA/web",
+		"git@github.com:OCA/web.git": "github.com/OCA/web", "https://GitHub.com/OCA/web": "github.com/OCA/web", "ssh://git@github.com:22/OCA//web/": "github.com/OCA/web",
 		"https://github.com:443/OCA/we%62.git": "github.com/OCA/web", "ssh://git@h:2222/a": "h/a",
 		"ssh://github.com/a": "", "http://github.com/a": "", "git://github.com/a": "", "file:///a": "", "/a": "", "../a": "", "https://a:b@github.com/a": "", "-x@h:a": "", "https://h:70000/a": "", "https://h/": "", "git@h:a\n": "",
 	} {

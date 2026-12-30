@@ -162,6 +162,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	t.Parallel() // most of the time goes into starting Git
 	hosts.once.Do(startHosts)
 	if hosts.skip != "" {
 		if os.Getenv("CI") != "" {
