@@ -1,14 +1,14 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { readJSON } from "../../api/client";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../components/ui/Button";
-import { SeriesChart, type SeriesPoint } from "../../components/ui/SeriesChart";
+import { SeriesChart } from "../../components/ui/SeriesChart";
 import {
   DialogBody,
   DialogHeader,
   DialogShell,
 } from "../../components/views/DialogFrame";
 import { ErrorNotice } from "../../components/views/ErrorNotice";
+import { Pending } from "../../components/views/KeptHeight";
 import { failedBefore } from "../../components/views/RequestState";
 import { RecordLink } from "../../components/views/RecordLink";
 import {
@@ -19,8 +19,11 @@ import {
   Time,
   type FieldProps,
 } from "../../components/views/Fields";
+import { pollInterval } from "../../lib/services";
 import { duration, measure, percent, roundUp, sizeOf } from "../../lib/units";
+import { recordQuery } from "../../lib/view-data";
 import type { Look, RecordData } from "../../lib/view-types";
+import { DEFAULT_RANGE, seriesQuery } from "./series";
 import styles from "./HealthPanel.module.css";
 
 const RANGES = ["6h", "24h", "7d", "90d"] as const;
@@ -67,16 +70,8 @@ function Chart({ chart, range }: { chart: Data; range: string }) {
   const label = text(chart.label);
   const unit = text(chart.unit);
   const query = useQuery({
-    queryKey: ["series", chart.subject, chart.metric, range],
-    queryFn: () =>
-      readJSON<{ points: SeriesPoint[] }>(
-        `/api/v1/monitoring/series/?${new URLSearchParams({
-          subject: text(chart.subject),
-          metric: text(chart.metric),
-          range,
-        })}`,
-      ),
-    retry: false,
+    ...seriesQuery(chart, range),
+    retryOnMount: false,
   });
   return (
     <div className={styles.card} aria-busy={query.isPending}>
@@ -87,19 +82,59 @@ function Chart({ chart, range }: { chart: Data; range: string }) {
           format={(value) => measure(value, unit)}
           top={(highest) => roundUp(highest, unit)}
         />
+      ) : query.error || failedBefore(query) ? (
+        <ErrorNotice
+          error={query.error}
+          asking={failedBefore(query)}
+          retry={() => query.refetch()}
+        >
+          Could not load {label}.
+        </ErrorNotice>
       ) : (
-        (query.error || failedBefore(query)) && (
-          <ErrorNotice
-            error={query.error}
-            asking={failedBefore(query)}
-            retry={() => query.refetch()}
-          >
-            Could not load {label}.
-          </ErrorNotice>
-        )
+        <Pending />
       )}
     </div>
   );
+}
+
+/** The agent's last sign of life. It counts on here: nothing is asked for that. */
+function Heartbeat({ agent }: { agent: Data }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className={styles.muted}>
+      {agent.connected ? (
+        <>
+          {text(agent.version) && `Agent ${text(agent.version)}, `}last
+          heartbeat {age(agent.last_seen)} ago
+        </>
+      ) : (
+        agent.last_seen != null &&
+        `No heartbeat for ${age(agent.last_seen)} (${day(agent.last_seen)})`
+      )}
+    </span>
+  );
+}
+
+/** Reads the record the panel shows again each minute, as long as the panel is on show. Health is
+ * a field of that record; a form being edited keeps its own values. */
+function useFreshRecord(health: unknown) {
+  const [, endpoint, id] =
+    useQueryClient()
+      .getQueryCache()
+      .findAll({ queryKey: ["record"] })
+      .find(
+        (query) =>
+          (query.state.data as RecordData | undefined)?.health === health,
+      )?.queryKey ?? [];
+  useQuery({
+    ...recordQuery(text(endpoint), text(id)),
+    enabled: Boolean(endpoint),
+    refetchInterval: pollInterval("health"),
+  });
 }
 
 function Tile({ tile }: { tile: Data }) {
@@ -186,7 +221,8 @@ function Range({
  * the agent, the values of the server a person looks at first, and how they went over time. A
  * server that is not heard from shows what to do instead of old numbers. */
 export default function HealthPanel({ value, record }: FieldProps) {
-  const [range, setRange] = useState<string>("24h");
+  const [range, setRange] = useState<string>(DEFAULT_RANGE);
+  useFreshRecord(value);
   const health = object(value);
   const agent = object(health.agent);
   const layers = array(health.layers);
@@ -209,17 +245,7 @@ export default function HealthPanel({ value, record }: FieldProps) {
     <div className={styles.panel}>
       <div className={styles.first}>
         <Status value={health.status} look={health.look as Look} />
-        <span className={styles.muted}>
-          {agent.connected ? (
-            <>
-              {text(agent.version) && `Agent ${text(agent.version)}, `}last
-              heartbeat {age(agent.last_seen)} ago
-            </>
-          ) : (
-            agent.last_seen != null &&
-            `No heartbeat for ${age(agent.last_seen)} (${day(agent.last_seen)})`
-          )}
-        </span>
+        <Heartbeat agent={agent} />
         {agent.last_seen != null && <AgentLog record={record} />}
       </div>
       {text(health.advice) && (

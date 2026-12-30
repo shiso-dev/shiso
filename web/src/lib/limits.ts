@@ -14,9 +14,11 @@ export const CLIENT_ACTION_GC_MS = 10_000;
  * uses the same delay for its own route preload, so a fast sweep over a list starts nothing. */
 export const PREFETCH_INTENT_MS = 50;
 
-/** Polling: the overview, and a running operation. */
+/** Polling: the overview, an operation that can still change, and the health on show (readings
+ * come once a minute). */
 export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
 export const POLL_OPERATION_MS = 10_000;
+export const POLL_HEALTH_MS = MS_PER_MINUTE;
 
 /** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */
 export const TOAST_MS = 4000;

@@ -25,6 +25,7 @@ export function RecordPager({ titleField }: { titleField: string }) {
     ...listQuery(trail?.endpoint ?? "", url.search),
     enabled: Boolean(trail),
     staleTime: Infinity,
+    refetchInterval: false,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
