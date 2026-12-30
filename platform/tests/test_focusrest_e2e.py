@@ -74,6 +74,19 @@ def test_the_ring_stays_on_save_and_discard_during_a_save(page, live_server, wor
     held[0].continue_()
 
 
+def test_the_arrow_in_the_search_box_has_one_ring(page, live_server, world):  # noqa: F811
+    client_page(page, live_server)
+    press(page, crumb(page))
+    arrow = button(page, "Search options")
+    expect(arrow).to_be_visible(timeout=SLOW)
+    page.locator("main").get_by_role("combobox").first.click()
+    page.keyboard.press("Tab")
+    expect(arrow).to_be_focused()
+    page.wait_for_timeout(600)  # the ring is eased in
+    assert arrow.evaluate("e => getComputedStyle(e).boxShadow") == "none"
+    assert "inset" in arrow.evaluate("e => getComputedStyle(e, '::before').boxShadow")
+
+
 def test_a_click_during_the_save_leaves_on_the_answer(page, live_server, world):  # noqa: F811
     lone = client_page(page, live_server)
     sent = writes(page)
