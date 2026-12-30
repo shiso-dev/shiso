@@ -20,7 +20,6 @@ from source.git_service.rules import REASONS
 from source.models import Commit, CommitProblem, EnvironmentBranch, Repository
 from source.tests.checking_helpers import git, number, working  # noqa: F401
 from source.tests.repository_helpers import api_of, names  # noqa: F401
-from source.tests.test_environment_branch import environment
 from source.tests.test_reading_commits import (
     COMMITS,
     SUB,
@@ -106,7 +105,9 @@ def test_odoo_enterprise_is_refused_and_never_advised_to_be_added(
     nested: bool,
 ) -> None:
     own = Submodule("x", "https://github.com/odoo/enterprise.git", SUB_COMMIT)
-    main, sub = (with_sub(), contents(submodules=[own])) if nested else (contents(submodules=[own]), None)
+    main, sub = (
+        (with_sub(), contents(submodules=[own])) if nested else (contents(submodules=[own]), None)
+    )
     row = page(read_with(world, holds, main, sub))
     (problem,) = row["problems"]
     assert "Enterprise is not fetched" in problem["text"] and "Add" not in problem["what_to_do"]
