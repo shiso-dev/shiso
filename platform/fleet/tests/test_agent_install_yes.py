@@ -225,7 +225,8 @@ def test_an_allow_jobs_that_did_not_work_is_not_called_success(ask):
 def test_an_allow_jobs_that_failed_after_the_yes_says_that_the_yes_is_written(ask, tmp_path):
     """`job allow server` writes the yes first, then the job that sets up environments."""
     half = tmp_path / "half"
-    half.write_text(f"#!/bin/sh\ncat >/dev/null\nprintf '%s' '{yes_file(KEY)}' >\"$DIR/server.json\"\nexit 1\n")
+    writes = f"printf '%s' '{yes_file(KEY)}' >\"$DIR/server.json\""
+    half.write_text(f"#!/bin/sh\ncat >/dev/null\n{writes}\nexit 1\n")
     half.chmod(0o755)
     asked = ask(terminal=False, ALLOW_JOBS="1", BIN=str(half))
     out, err = asked.process.communicate(timeout=30)
