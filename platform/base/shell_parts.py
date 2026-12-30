@@ -151,6 +151,8 @@ class SearchKind:
     context: Callable[[Any], str] | None = None
     address: Callable[[Any], str] | None = None
     text_id: bool = False  # the id is no number, so it is sent as text
+    # in place of `label`, for names that depend on who asks
+    labels: Callable[[Request, list[Any]], list[str]] | None = None
 
 
 @dataclass(frozen=True)

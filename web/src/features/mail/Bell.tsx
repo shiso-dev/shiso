@@ -5,6 +5,7 @@ import shell from "../../components/Shell.module.css";
 import { age, text } from "../../components/views/Fields";
 import { Icon } from "../../components/views/Icon";
 import { reportError } from "../../lib/error-routing";
+import { shortCount } from "../../lib/limits";
 import { recordName } from "../../lib/record-name";
 import { useServices } from "../../lib/services";
 import { usePageLocation } from "../../lib/use-page-location";
@@ -15,7 +16,6 @@ import styles from "./Bell.module.css";
 import { later } from "../../lib/error-routing";
 
 const SHOWN = 5; // on a phone "View all" stays in sight below them
-const MOST = 99; // the badge is two digits wide
 const unreadQuery = listQuery(INBOX, `?filter=unread&page_size=${SHOWN}`);
 const readQuery = listQuery(INBOX, `?filter=read&page_size=${SHOWN}`);
 
@@ -72,7 +72,6 @@ export function Bell({ href }: { href: string }) {
       : unread.data && earlier.data
         ? "No notifications yet."
         : "Loading";
-  const number = count > MOST ? `${MOST}+` : String(count);
   return (
     <MenuDropdown
       label={count ? `Inbox, ${count} unread` : "Inbox"}
@@ -81,7 +80,7 @@ export function Bell({ href }: { href: string }) {
           <Icon name="bell" />
           {count > 0 && (
             <span className={styles.badge} aria-hidden="true">
-              {number}
+              {shortCount(count)}
             </span>
           )}
         </span>

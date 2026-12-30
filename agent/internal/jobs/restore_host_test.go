@@ -389,7 +389,7 @@ func TestRestore2TheCommandGivesNoMore(t *testing.T) {
 		}
 	}
 	// A backup cannot go into the test's folder, and can still be allowed elsewhere.
-	if out, _ := command("no", allowArgs(map[string]string{"folder": testFolder + "/x"})...); !strings.Contains(out, "is used by") {
+	if out, _ := command("no", allowArgs(map[string]string{"folder": testFolder + "/x"})...); !strings.Contains(out, "SHISO's own") {
 		t.Errorf("a backup into the test folder: %s", out)
 	}
 	if out, _ := command("no", allowArgs(nil)...); !strings.Contains(out, "Type yes to go on") {

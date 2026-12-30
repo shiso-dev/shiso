@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -406,13 +407,60 @@ func TestDeploySaysWhatPostgreSQLAnswered(t *testing.T) {
 			}
 			return w.run(ctx, uid, program, args...)
 		}
-		out := w.mustAllow(argsOf())
+		_, refused := w.allow("yes", argsOf())
+		out := fmt.Sprint(refused)
 		at := strings.Index(out, "cannot be asked")
 		if at < 0 || !strings.Contains(out[at:], c.want) || strings.Contains(out, "planted-secret") || strings.Contains(out, "printf") {
 			t.Fatalf("%s: %s", name, out)
 		}
-		if reason, _, _ := strings.Cut(out[at:], "\n"); len([]rune(reason)) > 400 {
+		if reason, _, _ := strings.Cut(out[at:], "; nobody"); len([]rune(reason)) > 400 {
 			t.Errorf("%s: %d letters", name, len([]rune(reason)))
+		}
+	}
+}
+
+// bk1e sets the memory of a job with `systemctl --runtime set-property`, and systemd then adds one drop-in to the unit
+// of the backup until the server restarts. That one leaves it the backup of this service; anything else does not.
+func TestTheMemoryOfABackupKeepsItOurs(t *testing.T) {
+	const (
+		unit    = "shiso-job-backup-acme.service"
+		dir     = "/run/systemd/system.control/" + unit + ".d"
+		memory  = dir + "/50-MemoryMax.conf"
+		written = "# This is a drop-in unit file extension, created via \"systemctl set-property\"\n# or an equivalent operation. Do not edit.\n[Service]\nMemoryMax=268435456\n"
+	)
+	set := func(paths, text string) *world {
+		w := newWorld(t)
+		w.backup(odoo, "")
+		w.units[unit]["DropInPaths"] = paths
+		w.write(memory, text)
+		return w
+	}
+	if out := set(memory, written).mustAllow(staging()); strings.Contains(out, "SHARED") {
+		t.Error(out)
+	}
+	for name, w := range map[string]*world{
+		"another name":        set(dir+"/51-MemoryMax.conf", written),
+		"another folder":      set("/etc/systemd/system/"+unit+".d/50-MemoryMax.conf", written),
+		"of another unit":     set("/run/systemd/system.control/other.service.d/50-MemoryMax.conf", written),
+		"a second drop-in":    set(memory+" /etc/systemd/system/"+unit+".d/x.conf", written),
+		"another property":    set(memory, "[Service]\nUser=root\n"),
+		"a second line":       set(memory, written+"ExecStartPre=/bin/x\n"),
+		"no number":           set(memory, "[Service]\nMemoryMax=infinity\n"),
+		"another section":     set(memory, "[Unit]\nMemoryMax=1\n"),
+		"a continuation":      set(memory, "[Service]\nMemoryMax=1\\\n"),
+		"others can write it": set(memory, written),
+		"a link":              set(memory, written),
+	} {
+		switch name {
+		case "others can write it":
+			os.Chmod(w.s.at(memory), 0o666)
+		case "a link":
+			w.write("/srv/memory.conf", written)
+			os.Remove(w.s.at(memory))
+			os.Symlink(w.s.at("/srv/memory.conf"), w.s.at(memory))
+		}
+		if out, err := w.allow("yes", append(staging(), "--accept-rules")); err == nil || !strings.Contains(err.Error(), unit) {
+			t.Errorf("%s: %v\n%s", name, err, out)
 		}
 	}
 }

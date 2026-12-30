@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"os"
 	"os/user"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,10 +43,11 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 	}
 	// The names are a neighbour's to choose. psql takes the last two for addresses of another server.
 	odd := []string{`a"b'c\d e`, "host=/tmp/nowhere dbname=x", "postgresql://nowhere/x"}
+	const spaced = "shiso a-b.c" // lines are given for it, and it needs its quotes
 	quoted := func(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 	drop := func() {
 		as("postgres", "postgres", "ALTER DATABASE shiso_t IS_TEMPLATE false")
-		for _, name := range append([]string{"shiso_a", "shiso_b", "shiso_t", "shiso_x"}, odd...) {
+		for _, name := range append([]string{"shiso_a", "shiso_b", "shiso_t", "shiso_x", spaced}, odd...) {
 			as("postgres", "postgres", "DROP DATABASE IF EXISTS "+quoted(name))
 		}
 		as("postgres", "postgres", "DROP SCHEMA IF EXISTS shiso_trap CASCADE")
@@ -59,6 +61,9 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 	drop()
 	defer drop()
 	do("postgres", "postgres", "CREATE ROLE shiso_a LOGIN", "CREATE ROLE shiso_b LOGIN", "CREATE DATABASE shiso_a OWNER shiso_a TEMPLATE template0", "CREATE DATABASE shiso_b OWNER shiso_b TEMPLATE template0")
+	for _, name := range []string{"shiso_a", "shiso_b"} { // each is an Odoo's
+		do(name, name, "CREATE TABLE public.ir_module_module (id int)")
+	}
 
 	// open is what the look says of these databases, with the lines that close each.
 	open := func() (names string, lines map[string]string) {
@@ -75,11 +80,15 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 			if !is {
 				t.Fatalf("%v", outside)
 			}
+			for _, o := range append([]string{spaced}, odd...) { // SHISO gets a number, and the lines on the server say what it stands for
+				if shown, line := calledLike(o); shown == name && strings.Contains(r.lines, line) {
+					name = o
+				}
+			}
 			all = append(all, name)
-			_, lines[name], _ = strings.Cut(r.text, "connected to this database: ")
-			lines[name] = strings.TrimSuffix(lines[name], " And so for each other table.")
-			if lines[name] == "" {
-				t.Errorf("no lines: %s", r.text)
+			lines[name] = r.lines
+			if given := strings.Contains(r.lines, `\connect `); given == slices.Contains(odd, name) {
+				t.Errorf("%s: lines are given: %v: %s", name, given, r.text)
 			}
 		}
 		return strings.Join(all, ","), lines
@@ -92,11 +101,31 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 		}
 		return lines
 	}
+	// paste gives psql the whole block, as it is printed.
+	paste := func(block string) {
+		t.Helper()
+		file, err := os.CreateTemp("", "shiso-lines-*.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.Remove(file.Name())
+		if _, err := file.WriteString(block + "\n"); err != nil || file.Chmod(0o644) != nil || file.Close() != nil {
+			t.Fatal("the lines cannot be written", err)
+		}
+		out, err := run(t.Context(), postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-d", "postgres", "-f", file.Name())
+		if err != nil || strings.Contains(out, "not connected") {
+			t.Fatalf("%v %s\n%s", err, out, block)
+		}
+	}
 	closeAll := func() { // as the administrator does it
 		t.Helper()
 		_, lines := open()
-		for name, sql := range lines {
-			do("postgres", name, sql)
+		for name, block := range lines {
+			if slices.Contains(odd, name) {
+				do("postgres", name, "REVOKE CREATE ON SCHEMA public FROM PUBLIC")
+				continue
+			}
+			paste(block)
 		}
 	}
 
@@ -109,6 +138,24 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 		do("shiso_a", "shiso_a", "CREATE TABLE still_works (id int)") // Odoo makes tables with every module
 	}
 	is("nothing is open", "")
+	// "postgres" as PostgreSQL makes it is empty, and shown when it is open; with a table of somebody's it is refused.
+	refusedFor := func() bool {
+		l := List{Name: "a", Service: "systemd:a.service", Role: set.Role, Socket: set.Socket, Port: set.Port}
+		outside, err := s.readDatabases(t.Context(), &l, set, accountOf{name: "shiso_a", uid: "4041"}, false)
+		if err != nil || len(outside) != 1 {
+			t.Fatal(err, outside)
+		}
+		return outside[0].beyond != nil
+	}
+	do("postgres", "postgres", "GRANT CREATE ON SCHEMA public TO PUBLIC")
+	if refusedFor() {
+		t.Error("an empty postgres is refused")
+	}
+	do("postgres", "postgres", "CREATE TABLE public.shiso_kept (id int)")
+	if !refusedFor() {
+		t.Error("a postgres with a table is not refused")
+	}
+	do("postgres", "postgres", "DROP TABLE public.shiso_kept", "REVOKE CREATE ON SCHEMA public FROM PUBLIC")
 	// Whoever made his Odoo's role a superuser comes in everywhere, and would run what our role leaves there.
 	do("postgres", "postgres", "GRANT CREATE ON SCHEMA public TO PUBLIC", "ALTER ROLE shiso_b SUPERUSER")
 	is("the neighbour is a superuser", "postgres")
@@ -147,8 +194,8 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 		t.Errorf("%v %v", kept, err)
 	}
 
-	// Odd names: asked in their own database, and closed with the lines that are said.
-	for _, name := range odd {
+	// Odd names: asked in their own database, and closed with the lines that are said, or by hand where none are.
+	for _, name := range append([]string{spaced}, odd...) {
 		do("postgres", "postgres", "CREATE DATABASE "+quoted(name)+" OWNER shiso_b TEMPLATE template0")
 		do("postgres", name, "GRANT CREATE ON SCHEMA public TO PUBLIC")
 		is(name, name)

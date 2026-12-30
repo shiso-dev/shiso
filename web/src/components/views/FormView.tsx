@@ -66,7 +66,7 @@ function present(
   );
 }
 // The tables that show their own label as a caption.
-const CAPTIONED = new Set(["line_table", "capabilities"]);
+const CAPTIONED = new Set(["line_table", "capabilities", "detail_rows"]);
 /** A group that holds one such table is titled by the table itself: the heading is said once. */
 function namesItself(
   group: ViewNode,

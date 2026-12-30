@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/taskrun"
 )
 
@@ -43,6 +44,19 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	// This process is one task of the agent, in the agent's own sandbox and as its user.
+	if os.Getenv("TASK") == "setup" {
+		text, err := os.ReadFile("/run/setup.request")
+		out := map[string]any{}
+		if err == nil {
+			out, err = askSetup(string(text))
+		}
+		if err != nil {
+			out = map[string]any{"task_error": err.Error()}
+		}
+		b, _ := json.Marshal(out)
+		fmt.Println(string(b))
+		os.Exit(0)
+	}
 	if name := os.Getenv("TASK"); name != "" {
 		var args map[string]any
 		json.Unmarshal([]byte(os.Getenv("TASK_ARGS")), &args)
@@ -196,6 +210,9 @@ func allowArgs(change map[string]string) []string {
 }
 
 func command(answer string, args ...string) (string, error) {
+	if len(args) > 2 && args[1] == "allow" && args[2] == "deploy" {
+		return jobs.AllowDeploy(answer, args[3:]...)
+	}
 	cmd := exec.Command("/usr/local/bin/shiso-agent", args...)
 	cmd.Stdin = strings.NewReader(answer + "\n")
 	b, err := cmd.CombinedOutput()

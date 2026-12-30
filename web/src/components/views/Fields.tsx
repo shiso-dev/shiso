@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, CSSProperties } from "react";
 import { registry } from "../../lib/registry";
 import type { Look, RecordData, ViewNode } from "../../lib/view-types";
 import { KIND_ICONS, STAGE_ICONS } from "../../lib/icon-names";
@@ -294,51 +294,128 @@ fields.add("time", Time);
 fields.add("person", Person);
 fields.add("timeline", Timeline);
 fields.add("mono", ({ value }) => <code>{text(value)}</code>);
-/** An object as rows of a readable label and its value; nested ones are indented. */
-function Rows({ value, hide }: { value: unknown; hide: string[] }) {
-  if (Array.isArray(value))
-    return value.length === 0 ? (
-      "None"
-    ) : (
-      <ul className={styles.detailList}>
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+/** `{type, id}` names one record and reads as one value, not as two rows; not where the view
+ * hides the id. */
+const isTarget = (value: unknown, hide: string[]) =>
+  isObject(value) &&
+  !hide.includes("id") &&
+  Object.keys(value).sort().join() === "id,type" &&
+  typeof value.id === "number";
+/** What a view shows of an object. */
+const shownRows = (
+  value: Record<string, unknown>,
+  hide: string[],
+): [string, unknown][] =>
+  Object.entries(value).filter(
+    ([key, item]) => !hide.includes(key) && !emptied(item, hide),
+  );
+/** Whether hiding left nothing of a value that holds something: "None" would be untrue of it. */
+const emptied = (value: unknown, hide: string[]): boolean =>
+  Array.isArray(value)
+    ? value.length > 0 && value.every((item) => emptied(item, hide))
+    : isObject(value) &&
+      Object.keys(value).length > 0 &&
+      shownRows(value, hide).length === 0;
+/** What has rows of its own stands under its label, not beside it. */
+const isGroup = (value: unknown, hide: string[]): boolean =>
+  Array.isArray(value)
+    ? value.some((item) => isGroup(item, hide))
+    : isObject(value) &&
+      !isTarget(value, hide) &&
+      shownRows(value, hide).length > 0;
+
+/** An object as rows of a label and its value. One grid holds a section, so all its values start
+ * at one place; what is nested indents its labels only. */
+function Rows({
+  value,
+  hide,
+  depth = 0,
+  label,
+}: {
+  value: unknown;
+  hide: string[];
+  depth?: number;
+  /** What the row above is called; its value does not say it again. */
+  label?: string;
+}) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "None";
+    if (value.length === 1)
+      return <Rows value={value[0]} hide={hide} depth={depth} label={label} />;
+    return (
+      <ul
+        className={
+          isGroup(value, hide) ? styles.detailEntries : styles.detailList
+        }
+      >
         {value.map((item, index) => (
-          <li key={index}>
-            <Rows value={item} hide={hide} />
+          <li key={index} style={{ "--depth": depth } as CSSProperties}>
+            <Rows value={item} hide={hide} depth={depth} />
           </li>
         ))}
       </ul>
     );
-  if (value !== null && typeof value === "object") {
-    const rows = Object.entries(value).filter(([key]) => !hide.includes(key));
-    return rows.length === 0 ? (
-      "None"
-    ) : (
+  }
+  if (isTarget(value, hide)) {
+    const { type, id } = value as { type: string; id: number };
+    return record(type, id, label);
+  }
+  if (isObject(value)) {
+    const rows = shownRows(value, hide);
+    if (rows.length === 0) return "None";
+    return (
       <dl className={styles.detailRows}>
-        {rows.map(([key, item]) => (
-          <div key={key}>
-            <dt>{LABELS[key] ?? readable(key)}</dt>
-            <dd>{named(key, item) ?? <Rows value={item} hide={hide} />}</dd>
-          </div>
-        ))}
+        {rows.map(([key, item]) => {
+          const name = LABELS[key] ?? readable(key.replace(/_at$/, ""));
+          const words = named(key, item);
+          const group = !words && isGroup(item, hide);
+          return (
+            <div key={key} style={{ "--depth": depth } as CSSProperties}>
+              <dt>{name}</dt>
+              <dd className={group ? styles.detailNest : undefined}>
+                {words ?? (
+                  <Rows
+                    value={item}
+                    hide={hide}
+                    depth={depth + 1}
+                    label={name}
+                  />
+                )}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     );
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value === null || value === "") return "None";
   return /^\d{4}-\d\d-\d\dT/.test(String(value)) ? (
-    <Time value={value} />
+    <Time value={value} detail />
   ) : (
     String(value)
   );
 }
+/** The app's word for a kind of record, where the key is not it. */
+const TYPES: Record<string, string> = { host: "Server" };
+/** One record by its kind and number; the number alone where the label is the kind. */
+function record(type: string, id: number, label?: string) {
+  const kind = TYPES[type] ?? readable(type);
+  return kind === label ? `ID ${id}` : `${kind}, ID ${id}`;
+}
 /** A key that the tab Plan says in words of its own. */
 const LABELS: Record<string, string> = {
+  host: TYPES.host,
   unassigned: "Not linked to an environment",
 };
 /** Words where the value alone would mislead: `shared` is a number of environments or their ids,
  * and an empty digest is one the server holds back. */
 function named(key: string, value: unknown) {
   if (key === "digest" && value === "") return "Not shown";
+  if (key === "host" && typeof value === "number")
+    return record(key, value, TYPES.host);
   if (key !== "shared") return null;
   if (typeof value === "number")
     return `${value} environment${value === 1 ? "" : "s"}`;
@@ -351,6 +428,11 @@ export function readable(key: string) {
 }
 fields.add("detail_rows", ({ value, node }) => (
   <section aria-label={node.label}>
+    {node.block && (
+      <h2 className={styles.detailTitle}>
+        <LabelUnit label={node.label} help={node.help} reading />
+      </h2>
+    )}
     <Rows value={value} hide={node.hide?.split(",") ?? []} />
   </section>
 ));
