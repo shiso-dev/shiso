@@ -52,6 +52,10 @@ ACTIVITY_TIMEOUT = timedelta(seconds=60)
 # A job that runs for hours is asked about soon after its start or a cancel, then less and less
 # often, up to the gap that its action names. Nothing waits in between but a timer.
 FIRST_GAP = timedelta(seconds=10)
+# While another job has its turn on the server, the question for ours comes less and less often too.
+# shortcut: a question is about eleven entries in the history, which ends at 51,200, so this is good
+# for about six days of waiting; who asks first when the turn is free gets it.
+TURN_GAP = timedelta(minutes=2)
 # Past the job's longest time SHISO goes on asking this long: it may have been off, and an agent
 # takes up to a minute to come back, perhaps with an end that has been known for hours.
 LAST_WORDS = timedelta(minutes=3)
@@ -124,7 +128,7 @@ class OperationWorkflow:
             # None for an action the worker does itself; a step dict for an agent action, or
             # {"steps": [...]} for several: one after the other, up to the first that does not
             # succeed. The recorded result picks the branch, so old histories replay.
-            step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
+            step = await self._first_step(operation_id)
             for one in step.get("steps", [step]) if step else []:
                 self._phase = "waiting_for_agent"
                 verdict = await self._agent_step(operation_id, one)
@@ -153,6 +157,21 @@ class OperationWorkflow:
         await self._activity("finish", operation_id, "succeeded", "")
         self._phase = "succeeded"
         return "succeeded"
+
+    async def _first_step(self, operation_id: str) -> Any:
+        """What `run_action` answers, once it is this operation's turn on its server. Nothing is
+        held meanwhile. A cancel wakes this up: the activity then answers with the steps, and the
+        first of them is not started. No history from before has a "wait"."""
+        gap = FIRST_GAP
+        while True:
+            step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
+            if not step or "wait" not in step:
+                return step
+            try:
+                await workflow.wait_condition(lambda: self._cancel_hint, timeout=gap)
+                self._cancel_hint = False
+            except TimeoutError:
+                gap = min(2 * gap, TURN_GAP)
 
     @workflow.run
     async def run(self, operation_id: str) -> str:
