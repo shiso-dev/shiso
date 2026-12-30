@@ -130,6 +130,36 @@
     },
     {
       "main": "git@git.example.com:org/main.git",
+      "url": "../x//../y",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../../odoo/enterprise//..",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../x/../y",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../x/./y",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "./x//y",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
+      "url": "../web//",
+      "place": null
+    },
+    {
+      "main": "git@git.example.com:org/main.git",
       "url": "../%2e%2e",
       "place": null
     },

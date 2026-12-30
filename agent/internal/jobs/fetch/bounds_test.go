@@ -169,7 +169,7 @@ func TestACommitWithTooManyLinksOrNames(t *testing.T) {
 	r := newRepo(t, "main")
 	g.allow(r.ssh())
 	links := r.many("120000", r.blob("x"), 1000, 4)
-	g.wantFailed(g.all(r.rawCommit(r.many("40000", links, mostLinks/1000+1, 3))), tooManyFiles)
+	g.wantFailed(g.all(r.rawCommit(r.many("40000", links, mostLinks/1000+1, 3))), tooManyLinks)
 	if g.peak > mostPeak {
 		t.Errorf("links: %d KB", g.peak)
 	}
@@ -284,7 +284,7 @@ func TestTheTargetsOfAllLinksCountTogether(t *testing.T) {
 	for ; err == nil && n < mostLinks; n++ {
 		err = r.take(e, "")
 	}
-	if err == nil || err.Error() != tooManyFiles || n >= mostLinks || n*int(e.size) > maxKept+int(e.size) {
+	if err == nil || err.Error() != linksTooLong || n >= mostLinks || n*int(e.size) > maxKept+int(e.size) {
 		t.Errorf("%d links: %v", n, err)
 	}
 }

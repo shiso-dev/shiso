@@ -1658,6 +1658,13 @@ def submodule_address_vectors() -> dict:
         (main, "../..", None),
         (main, "../", None),
         (main, "..//host/x", None),
+        # Git keeps an empty part where a path is cleaned here, so the two read another repository.
+        (main, "../x//../y", None),
+        (main, "../../odoo/enterprise//..", None),
+        (main, "../x/../y", None),
+        (main, "../x/./y", None),
+        (main, "./x//y", None),
+        (main, "../web//", None),
         (main, "../%2e%2e", None),
         (main, "%2e%2e/web.git", None),
         (main, "..\\web.git", None),

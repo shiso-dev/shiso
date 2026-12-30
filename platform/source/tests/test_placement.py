@@ -271,6 +271,18 @@ def test_every_word_of_the_job_has_a_text():
     assert set(placement.REASONS) == set(words) | by_the_agent | of_shiso
 
 
+@pytest.mark.parametrize(
+    ("word", "limit"),
+    [
+        ("too_many_files", "64 MB"),
+        ("too_many_links", "10,000 links"),
+        ("links_too_long", "8 MB"),
+    ],
+)
+def test_a_commit_over_a_limit_of_the_server_is_told_which(word: str, limit: str):
+    assert limit in placement.reason({"error": word}, {})
+
+
 def _reasons(text: str) -> str:
     return text.split("const (")[1].split("\n)\n")[0]
 
