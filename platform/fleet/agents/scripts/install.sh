@@ -56,6 +56,7 @@ STATE_DIR=/var/lib/shiso-agent
 NEW_DIR=/var/lib/shiso-agent-new # root's: the new identity until it is swapped in
 OLD_DIR=/var/lib/shiso-agent-old # root's: what the latest --replace took away
 DEPLOY_DIR=/var/lib/shiso-deploy # root's: the state of the deploy jobs
+SETUP_DIR=/var/lib/shiso-setup   # root's: what the setup job said last, for `job last`
 ENROLLED=$CONF_DIR/enrolled.json # which agent this server has, where the agent cannot change it
 LOCK=/run/shiso-agent-install.lock # held by the one installer that may change something
 JOBS_LOCK=/run/shiso-jobs.lock     # held by the one command of the agent that allows or takes back a job
@@ -227,7 +228,7 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 # Is anything here that an administrator allowed on this server, as set_aside takes it away?
 allowed_before() {
-    for path in "$CONF_DIR/server.json" "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" /etc/systemd/system/shiso-job-*.service; do
+    for path in "$CONF_DIR/server.json" "$HELPER_CONF" "$CONF_DIR/probe-targets" "$CONF_DIR/jobs" "$DEPLOY_DIR" "$SETUP_DIR/last.txt" /etc/systemd/system/shiso-job-*.service; do
         if [ -e "$path" ]; then return 0; fi
     done
     return 1
@@ -320,6 +321,8 @@ set_aside() {
     cp -a --backup=numbered "$CONF_DIR/." "$OLD_DIR/etc/"
     # The yes for the whole server goes first: wherever this is cut off, no order of the old platform counts.
     drop_yes
+    # A setup that still runs would write its last text again, after it was set aside below.
+    systemctl stop shiso-job-setup-server.service >/dev/null 2>&1 || true
     for unit in /etc/systemd/system/shiso-job-*.service; do
         [ -e "$unit" ] || continue
         cp -a --backup=numbered "$unit" "$OLD_DIR/etc/"
@@ -347,6 +350,11 @@ set_aside() {
     if [ -e "$DEPLOY_DIR" ]; then
         mv --backup=numbered "$DEPLOY_DIR" "$OLD_DIR/shiso-deploy"
         say "set aside: $DEPLOY_DIR"
+    fi
+    # It names the environments and databases of the old platform.
+    if [ -e "$SETUP_DIR/last.txt" ]; then
+        mv --backup=numbered "$SETUP_DIR/last.txt" "$OLD_DIR/setup-last.txt"
+        say "set aside: $SETUP_DIR/last.txt"
     fi
     say "what was allowed on this server for ${OLD_URL:-the old platform} is now in $OLD_DIR and allows nothing"
 }
