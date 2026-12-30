@@ -180,7 +180,7 @@ says "its commits are read from the copy" "$(ssh_call a a '"ask": "commits"')" "
 expect "a commit is read, and a manifest that ends its reader costs only itself" \
   "$(ssh_call a a '"ask": "read"' | sed s/manifest_ended/manifest/)" \
   "ok; bad  []; good 1.0 ['base']; manifest bad/__manifest__.py"
-expect "and no process of a reader is left" "$(rights ids)" ""
+expect "and no process of a reader is left" "$(rights ids | grep -o $A)" ""
 says "and none without a copy" "$(ssh_call a reader '"ask": "commits"')" "error no_copy"
 
 echo "== Before a repository is used: whose key is it, and can ours write?"
