@@ -2,7 +2,8 @@
 
 package jobs_test
 
-// The facts job under its real unit, which a setup makes. No Odoo is on these servers: a stand-in is the service's
+// The facts job under its real unit, which a setup makes. It runs after every other test on the server, for it
+// leaves its lines in helper.toml. No Odoo is on these servers: a stand-in is the service's
 // Python. It reports in its version text what the unit let it do, and what it could not do.
 
 import (
