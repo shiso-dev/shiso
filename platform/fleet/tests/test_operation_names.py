@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 def test_the_name_in_lists_has_no_full_stop(world):  # noqa: F811
     admin = make_admin()
     operation = create(admin, [env_target(world.envs["A1-stg"])], "named")
-    found = api_as(admin).get(f"/api/v1/models/operations.operation/{operation.pk}/").json()
+    found = api_as(admin).get(f"/api/v1/models/operations.operation/{operation.pk}").json()
     assert found["summary"] == found["title"]
     assert not found["summary"].endswith(".")
 
