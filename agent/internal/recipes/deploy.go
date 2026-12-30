@@ -19,9 +19,17 @@ import (
 // checking holds the units that are asked now: each has one request file.
 var checking sync.Map
 
+// jobAnswer turns the lines of a run into the output of the task, or says why they are none.
+type jobAnswer func(deploy.Result) (map[string]any, error, error)
+
 // CheckDeploy leaves a request for the deploy job of one environment, starts it, and reads its answer from the
 // journal to its end. The job changes nothing for it. While the job does something else, the answer is "busy".
 func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll time.Duration) (map[string]any, error) {
+	return askJob(ctx, h, unit, folder, wait, poll, 0, deploy.NewCheck, asOutput)
+}
+
+// askJob asks a job through its request file. patience is how long the helper may stay away: a setup restarts it.
+func askJob(ctx context.Context, h JobHost, unit, folder string, wait, poll, patience time.Duration, request func(id string) string, out jobAnswer) (map[string]any, error) {
 	busy := map[string]any{"result": "busy"}
 	if _, asked := checking.LoadOrStore(unit, true); asked {
 		return busy, nil
@@ -41,26 +49,34 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 	random := make([]byte, 16)
 	rand.Read(random) // never fails
 	id := hex.EncodeToString(random)
-	request := filepath.Join(folder, deploy.RequestFile)
-	defer os.Remove(request) // the job has taken it, but for one that did not start
-	if err := errors.Join(os.WriteFile(request+".new", []byte(deploy.NewCheck(id)), 0o600), os.Rename(request+".new", request)); err != nil {
+	file := filepath.Join(folder, deploy.RequestFile)
+	defer os.Remove(file) // the job has taken it, but for one that did not start
+	if err := errors.Join(os.WriteFile(file+".new", []byte(request(id)), 0o600), os.Rename(file+".new", file)); err != nil {
 		return nil, err
 	}
 	if err := h.ServiceAction(ctx, "start", unit); err != nil {
 		return nil, err
 	}
 	deadline := time.Now().Add(wait)
-	for ended := 0; ; {
+	for ended, away := 0, (time.Time{}); ; {
 		p, err := properties(ctx, h, unit) // before the journal: the last line is written before the unit ends
-		if err != nil {
-			return nil, err
+		var answer map[string]any
+		var why error
+		if err == nil {
+			answer, why, err = answerTo(ctx, h, unit, cursor, id, out)
 		}
-		answer, why, err := answerTo(ctx, h, unit, cursor, id)
-		if err != nil || answer != nil {
+		if answer != nil {
 			return answer, err
 		}
-		if !running(p) {
-			if _, err := os.Lstat(request); err == nil && ended == 0 { // it was running already when it was started, without our request
+		if err != nil {
+			if away.IsZero() {
+				away = time.Now()
+			}
+			if time.Since(away) >= patience {
+				return nil, err
+			}
+		} else if away = (time.Time{}); !running(p) {
+			if _, err := os.Lstat(file); err == nil && ended == 0 { // it was running already when it was started, without our request
 				if err := h.ServiceAction(ctx, "start", unit); err != nil {
 					return nil, err
 				}
@@ -68,7 +84,7 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 			ended++
 		}
 		if ended >= polls || time.Now().After(deadline) {
-			return nil, errors.Join(fmt.Errorf("no answer from the deploy job (%s, exit status %s)", p["Result"], p["ExecMainStatus"]), why)
+			return nil, errors.Join(fmt.Errorf("no answer from the job %s (%s, exit status %s)", unit, p["Result"], p["ExecMainStatus"]), why, err)
 		}
 		select {
 		case <-time.After(poll):
@@ -79,7 +95,7 @@ func CheckDeploy(ctx context.Context, h JobHost, unit, folder string, wait, poll
 }
 
 // answerTo looks for the run that answers this request. Without a whole answer yet it gives nil, and why.
-func answerTo(ctx context.Context, h JobHost, unit, cursor, id string) (answer map[string]any, why, err error) {
+func answerTo(ctx context.Context, h JobHost, unit, cursor, id string, out jobAnswer) (answer map[string]any, why, err error) {
 	var runs []string
 	lines := map[string][]string{}
 	if _, err := read(ctx, h, unit, cursor, helper.MaxLogLines, func(o output) bool {
@@ -102,7 +118,7 @@ func answerTo(ctx context.Context, h JobHost, unit, cursor, id string) (answer m
 				break
 			}
 			if ended {
-				return asOutput(g.Result)
+				return out(g.Result)
 			}
 		}
 	}

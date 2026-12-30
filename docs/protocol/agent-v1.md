@@ -736,6 +736,15 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is `{"id":"<32 hex digits>","request":"check","version":1}`, letter for letter; the job deletes whatever lies under that name before it judges it, and takes no other request. Its answer is in the journal: `started` with the `id`, then one numbered `part` for each value or piece of a long value, then `done` with the number of parts. No line is longer than 2,048 bytes. A missing, repeated or unknown line makes the whole answer invalid, never shorter.
 
+### E.10 `core.setup.look` (observation) and `core.setup.apply` (mutation), `type_version` 1
+
+The setup job of a server, `shiso-job-setup-server.service`, makes what an order of kind `setup` asks for ([statement-v1.md](statement-v1.md)).
+
+- `core.setup.look`, args `{"environment", "environment_kind", "setup"}`: the fields of an order, with `seen` empty. Nothing changes on the server.
+- `core.setup.apply`, args `{"environment"}`. The signed order is not in the task: the agent asks for it as the job's secrets (section 6.6): `signature` and the text in `statement_0`, `statement_1` and so on, each at most 8192 bytes, to be joined in this order.
+
+The output of both is `{"result"}`, with `reason` beside `refused` and `failed`, and `text`, the lines a person reads. A look ends `ready`, `nothing` or `refused`; a set-up `done`, `changed`, `nothing`, `refused`, `busy` or `failed`. The platform trusts neither: at most 1,024 lines of 8,192 characters, 60 KB together, printable characters only, or nothing of the answer is shown. It computes the SHA-256 of the lines itself. The words of the server are read by who manages servers, and are kept in the task's result only.
+
 ### E.7 Log reads (decision 0170)
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.

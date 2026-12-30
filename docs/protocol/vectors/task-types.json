@@ -30,6 +30,10 @@
       "mutation": false
     },
     {
+      "name": "core.setup.look",
+      "mutation": false
+    },
+    {
       "name": "core.service.restart",
       "mutation": true
     },
@@ -51,6 +55,10 @@
     },
     {
       "name": "core.backup.cancel",
+      "mutation": true
+    },
+    {
+      "name": "core.setup.apply",
       "mutation": true
     }
   ],
