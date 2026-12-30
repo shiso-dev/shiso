@@ -83,7 +83,7 @@ func (s server) everyService(ctx context.Context) ([]string, error) {
 }
 
 type accountOf struct {
-	name, uid, home string
+	name, uid, home, gid, comment string
 }
 
 // account looks a user up by name or number.
@@ -93,7 +93,7 @@ func (s server) account(ctx context.Context, name string) (accountOf, error) {
 	if err != nil || len(f) != 7 {
 		return accountOf{}, fmt.Errorf("there is no user %q", name)
 	}
-	return accountOf{f[0], f[2], f[5]}, nil
+	return accountOf{name: f[0], uid: f[2], home: f[5], gid: f[3], comment: f[4]}, nil
 }
 
 // checkConf: where an odoo.conf may be. A deploy writes this file as root, and its place comes from the command

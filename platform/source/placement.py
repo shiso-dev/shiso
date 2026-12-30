@@ -33,7 +33,10 @@ LONGEST_NAME = 150  # bytes, as the job cuts it (agent/internal/jobs/fetch/outpu
 RESULTS = ("fetched", "ready", "already_there")
 NOT_READABLE = "The server's answer about this fetch cannot be right."
 
-SET_UP = "Set up deploys for this environment on the server again."
+SET_UP = (
+    'On the environment, press "Set up on server" (once it is ready: "Server setup…" in the gear) '
+    "and set up deploys again."
+)
 INSTALL = "apt-get install -y git openssh-client ca-certificates"
 # Each word that the job, its agent or SHISO itself can give for a fetch that failed. What a Git
 # host says never leaves the server.

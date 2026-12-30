@@ -65,7 +65,9 @@ func TestAllowDeployMakesTheFetchJob(t *testing.T) {
 	if strings.Count(conf, `"`+fetchUnit41+`"`) != 2 { // to start, and to read its journal
 		t.Errorf("helper.toml: %s", conf)
 	}
-	if slices.ContainsFunc(w.calls, func(c string) bool { return strings.HasPrefix(c, "systemctl enable") && strings.Contains(c, fetchUnit41) }) {
+	if slices.ContainsFunc(w.calls, func(c string) bool {
+		return strings.HasPrefix(c, "systemctl enable") && strings.Contains(c, fetchUnit41)
+	}) {
 		t.Error("the fetch unit starts with the server")
 	}
 	// A second run changes nothing.
@@ -203,8 +205,8 @@ func TestTheFetchJobReadsTheListOfItsEnvironment(t *testing.T) {
 
 func TestAddressesOfTheListAreAsTheFetchJobReadsThem(t *testing.T) {
 	for what, change := range map[string]func(*List){
-		"ssh without a user":          func(l *List) { l.Repository = "ssh://git.example.com/acme/odoo.git" },
-		"a port that is none":         func(l *List) { l.Repository = "ssh://git@git.example.com:0/acme/odoo.git" },
+		"ssh without a user":           func(l *List) { l.Repository = "ssh://git.example.com/acme/odoo.git" },
+		"a port that is none":          func(l *List) { l.Repository = "ssh://git@git.example.com:0/acme/odoo.git" },
 		"one repository written twice": func(l *List) { l.Submodules = []string{"ssh://git@git.example.com/acme/odoo"} },
 	} {
 		l := List{Version: 1, Name: "a", Environment: 41, Kind: "staging", Service: "systemd:odoo.service", Also: []string{}, HostKeys: []string{},

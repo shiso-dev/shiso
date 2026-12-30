@@ -144,13 +144,8 @@ func (j Job) run(ctx context.Context) (Line, error) {
 
 // covers says whether the server allows everything that the request names.
 func (l Allowed) covers(r Request) error {
-	places := map[string]bool{}
-	for _, address := range append([]string{l.Repository}, l.Submodules...) {
-		a, good := parseAddress(address)
-		if !good || places[a.place()] { // nobody could say which of the two a submodule means
-			return fail(badList)
-		}
-		places[a.place()] = true
+	if !Places(append([]string{l.Repository}, l.Submodules...)) {
+		return fail(badList)
 	}
 	if r.Environment != l.Environment {
 		return fail(otherEnvironment)

@@ -81,3 +81,17 @@ func isBranch(name string) bool {
 	}
 	return true
 }
+
+// Places says whether the job can read each address, and no two name one repository: nobody could say which of the two
+// a submodule means. The command that writes the list asks too.
+func Places(addresses []string) bool {
+	seen := map[string]bool{}
+	for _, text := range addresses {
+		a, good := parseAddress(text)
+		if !good || seen[a.place()] {
+			return false
+		}
+		seen[a.place()] = true
+	}
+	return true
+}

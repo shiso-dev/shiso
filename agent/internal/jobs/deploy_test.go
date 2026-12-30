@@ -44,6 +44,7 @@ type world struct {
 	s          server
 	units      map[string]map[string]string // properties by unit; a value with line breaks is a repeated property
 	users      map[string]string            // name: "uid groups..."
+	comments   map[string]string            // of the users that the command made
 	sudo       string
 	pg         string            // the answer of PostgreSQL about the role, "" for none
 	inside     map[string]string // and of one database about everybody, "" for none
@@ -64,7 +65,7 @@ func newWorld(t *testing.T) *world {
 	os.Chmod(t.TempDir(), 0o755)
 	root := t.TempDir()
 	os.Chmod(root, 0o755)
-	w := &world{t: t, units: map[string]map[string]string{}, sudo: "User odoo is not allowed to run sudo on host.",
+	w := &world{t: t, units: map[string]map[string]string{}, comments: map[string]string{}, sudo: "User odoo is not allowed to run sudo on host.",
 		users: map[string]string{"odoo": "4041 odoo", "other": "4042 other", "postgres": strconv.Itoa(os.Getuid()) + " postgres", "root": "0 root",
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
@@ -129,7 +130,11 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 		return w.systemctl(args)
 	case "getent":
 		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 {
-			return fmt.Sprintf("%s:x:%s:%s::/var/lib/%s:/bin/false\n", last, f[0], f[0], last), nil
+			gid := f[0]
+			if w.comments[last] != "" { // a test is not root: the group of what it makes is its own
+				gid = strconv.Itoa(os.Getgid())
+			}
+			return fmt.Sprintf("%s:x:%s:%s:%s:/var/lib/%s:/bin/false\n", last, f[0], gid, w.comments[last], last), nil
 		}
 		for _, name := range slices.Sorted(maps.Keys(w.users)) {
 			if f := strings.Fields(w.users[name]); args[0] == "passwd" && f[0] == last { // by its number
@@ -137,6 +142,13 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 			}
 		}
 		return "", fmt.Errorf("getent: exit status 2")
+	case "useradd":
+		w.users[last], w.comments[last] = strconv.Itoa(os.Getuid())+" "+last, args[slices.Index(args, "--comment")+1]
+		return "", nil
+	case "userdel":
+		delete(w.users, last)
+		delete(w.comments, last)
+		return "", nil
 	case "id":
 		if args[0] == "-G" {
 			groups := strings.Fields(w.users[last])[0]
@@ -352,7 +364,7 @@ func TestDeployHostileArguments(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	for _, call := range w.calls {
-		if name, _, _ := strings.Cut(call, " "); !slices.Contains([]string{"systemctl", "getent", "id", "sudo", "psql"}, name) {
+		if name, _, _ := strings.Cut(call, " "); !slices.Contains([]string{"systemctl", "getent", "id", "sudo", "psql", "useradd"}, name) {
 			t.Errorf("started: %s", call)
 		}
 	}
@@ -938,7 +950,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	w := newWorld(t)
 	w.mustAllow(argsOf())
 	here = w.s
-	if jobs := here.installed(); len(jobs) != 1 || jobs[0].folder != "" {
+	if jobs := here.installed(); len(jobs) != 2 || jobs[0].folder != "" || jobs[1].folder != "" { // the deploy and the fetch
 		t.Fatalf("%+v", jobs)
 	}
 	u := good()
@@ -951,7 +963,7 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
-	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\n") {
+	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\n") {
 		t.Error(out.String())
 	}
 }

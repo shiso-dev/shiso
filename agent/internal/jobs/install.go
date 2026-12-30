@@ -78,6 +78,8 @@ func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) er
 		return deployCommand(ctx, args[0], args[2:], in, out)
 	case "restoretest":
 		return restoreCommand(ctx, args[0], args[2:], in, out)
+	case "fetch":
+		return errors.New(usage) // it comes and goes with the deploys
 	}
 	var u backupUnit
 	var environment string
@@ -420,7 +422,7 @@ func checkFolder(u backupUnit, uid, gid string) error {
 		return err
 	}
 	for _, other := range here.installed() {
-		if deploy := strings.HasPrefix(other.unit, "shiso-job-deploy-"); !deploy && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
+		if backup := strings.HasPrefix(other.unit, "shiso-job-backup-"); backup && other.unit != u.unit() && (inside(u.Folder, other.folder) || inside(other.folder, u.Folder)) {
 			return fmt.Errorf("--folder is used by %s", other.unit)
 		}
 	}
@@ -627,8 +629,12 @@ func systemUser(ctx context.Context, name string, options ...string) error {
 	if _, err := user.Lookup(name); err == nil {
 		return nil
 	}
-	_, err := run(ctx, 0, "useradd", append(options, "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", name)...)
+	_, err := run(ctx, 0, "useradd", userAdd(name, options...)...)
 	return err
+}
+
+func userAdd(name string, options ...string) []string {
+	return append(options, "--system", "--user-group", "--home-dir", "/nonexistent", "--no-create-home", "--shell", "/usr/sbin/nologin", name)
 }
 
 // startable lets the agent write requests for the unit, and the helper start it.

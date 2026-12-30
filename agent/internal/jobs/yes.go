@@ -515,6 +515,11 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeDeploy(ctx, []string{"--name", name}, answer, out)
 	case "setup":
 		err = s.removeSetup(ctx)
+	case "fetch": // the removal of its deploys may have taken it already
+		var environment int64
+		if _, err = fmt.Sscanf(name, "e%d", &environment); err == nil {
+			err = s.removeFetch(ctx, environment)
+		}
 	case "backup":
 		err = s.removeBackup(ctx, backupUnit{Name: name}, answer, out)
 	case "restoretest":
