@@ -68,6 +68,7 @@ ADDED_PARTS = (
     "alert",
     "health_status",
     "open_incidents",
+    "environment_health",
     "odoo_version",
     "client_email",
     "client.environments",
