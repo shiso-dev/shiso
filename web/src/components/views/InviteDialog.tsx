@@ -66,13 +66,14 @@ export default function InviteDialog({
     <DialogShell
       dismissable={!pending && !link}
       close={close}
-      // the first link puts another button where the opener was
+      // Back to what opened it, said by name: the first invitation puts another button there, and
+      // the menu behind a new sign-in link may not have the focus again when this window is drawn.
       restoreFocus={({ defaultTarget }) =>
-        (!newSignIn &&
-          document.querySelector<HTMLElement>(
-            '[data-action="send_invitation_again"]',
-          )) ||
-        defaultTarget
+        document.querySelector<HTMLElement>(
+          newSignIn
+            ? '[aria-label="Record actions"]'
+            : '[data-action="send_invitation_again"]',
+        ) ?? defaultTarget
       }
     >
       <DialogHeader
