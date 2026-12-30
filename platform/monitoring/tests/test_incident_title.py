@@ -54,9 +54,12 @@ def test_attention_gives_the_kind_beside_the_name_and_finds_it(world):
     found = make_incident(environment=world.envs["A1-stg"], subject="A1-stg")
     api = api_as(make_admin("boss"))
     rows = api.get("/api/v1/attention", {"search": found.rule.label}).json()["results"]
-    assert [(r["label"], r["detail"]) for r in rows] == [("A1-stg", found.rule.label)]
+    assert [(r["label"], r["detail"]) for r in rows] == [
+        ("A1-stg", f"Critical \u00b7 {found.rule.label}")
+    ]
     others = api.get("/api/v1/attention").json()["results"]
-    assert {r["detail"] for r in others if r["kind"] != "open_incident"} <= {""}
+    own = ("open_incident", "unknown_environment")  # each says something of its own
+    assert {r["detail"] for r in others if r["kind"] not in own} <= {""}
 
 
 @pytest.mark.parametrize(

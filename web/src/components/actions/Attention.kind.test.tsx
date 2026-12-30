@@ -62,10 +62,10 @@ function show(row: object = ROW) {
   );
 }
 
-it("shows what is wrong in a column of its own, only when a row says it", async () => {
+it("says what is wrong under the name, not in a column of its own", async () => {
   show({ ...ROW, label: "Acme ERP / Production", detail: "Service stopped" });
-  expect((await screen.findAllByText("Kind")).length).toBeGreaterThan(0);
-  expect(screen.getByText("Service stopped")).toBeTruthy();
+  expect(await screen.findByText("Service stopped")).toBeTruthy();
+  expect(screen.queryAllByText("Kind")).toEqual([]);
   expect(
     screen.getByRole("link", { name: "Acme ERP / Production" }),
   ).toBeTruthy();

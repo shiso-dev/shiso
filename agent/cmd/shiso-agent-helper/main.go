@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -49,8 +50,10 @@ func run(cfgPath, socket string) error {
 	if err != nil {
 		return fmt.Errorf("agent user: %w", err)
 	}
-	uid, _ := strconv.ParseUint(u.Uid, 10, 32)
-	gid, _ := strconv.Atoi(u.Gid)
+	uid, gid, err := ids(u)
+	if err != nil {
+		return fmt.Errorf("agent user %s: %w", cfg.AgentUser, err)
+	}
 	ln, err := helper.Listen(socket, gid)
 	if err != nil {
 		return err
@@ -60,5 +63,12 @@ func run(cfgPath, socket string) error {
 		"allow_paths", cfg.AllowPaths, "docker_socket", cfg.DockerSocket)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return helper.NewServer(cfg, version, uint32(uid), log).Serve(ctx, ln)
+	return helper.NewServer(cfg, version, uid, log).Serve(ctx, ln)
+}
+
+// ids are the numbers of the agent's user and group. One that is none would let in another user.
+func ids(u *user.User) (uint32, int, error) {
+	uid, err1 := strconv.ParseUint(u.Uid, 10, 32)
+	gid, err2 := strconv.ParseUint(u.Gid, 10, 32)
+	return uint32(uid), int(gid), errors.Join(err1, err2)
 }

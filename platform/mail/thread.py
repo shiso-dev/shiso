@@ -24,7 +24,7 @@ from django.db.models.functions import Cast
 from django.db.models.signals import post_delete, pre_delete
 
 from base.accounts.models import ExternalId
-from base.audit.redaction import scrub_error_text
+from base.audit.redaction import scrub_text
 from base.inheritance import Extends
 from mail import clear_history, followers, routing
 from mail.models import Follower, Message, Subtype, TrackingValue
@@ -183,7 +183,7 @@ def _label(model: Any) -> str:
 
 def _clean(value: Any) -> Any:
     """A secret pasted into a name by mistake must not outlive its correction."""
-    return scrub_error_text(value) if isinstance(value, str) else value
+    return scrub_text(value) if isinstance(value, str) else value
 
 
 def purge(label: str, ids: Any) -> None:

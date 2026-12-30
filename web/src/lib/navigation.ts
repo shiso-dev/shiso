@@ -220,3 +220,15 @@ export function rewriteAddress(router: object, href: string, state: unknown) {
   if (_scroll) _scroll.n = false;
   history.replace(href, state);
 }
+
+/** A list's page as its pager walks it. A line that opens a list (`list_label`) is no record;
+ * `folded` is how many such lines the whole list has. */
+export function records(
+  page: import("./view-types").ListPage & { folded?: number },
+) {
+  return {
+    ...page,
+    count: page.count - (page.folded ?? 0),
+    results: page.results.filter((row) => !row.list_label),
+  };
+}

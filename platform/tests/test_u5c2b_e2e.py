@@ -124,6 +124,10 @@ def test_an_environment_from_attention_opens_inside_its_project(page, live_serve
     authenticate(page, live_server, ui_world["users"]["administrator"])
     page.goto(f"{live_server.url}/attention")
     settled(page)
+    # never checked: all of them are one line, which opens their list
+    page.get_by_role("link", name=re.compile(r"^\d+ environments$")).click()
+    page.wait_for_url(re.compile(r"/environments\?filter=not_checked"))
+    settled(page)
     page.get_by_role("link", name="Acme ERP / Production").first.click()
     page.wait_for_url(re.compile(r"/projects/\d+\?view=workspace&child=\d+"))
     settled(page)
@@ -131,7 +135,7 @@ def test_an_environment_from_attention_opens_inside_its_project(page, live_serve
     # The trail keeps the list the person came from.
     expect(crumbs.get_by_role("link")).to_have_text(["Acme ERP"])
     crumbs.get_by_role("button", name="Earlier pages").click()
-    expect(page.get_by_role("menuitem")).to_have_text(["Attention"])
+    expect(page.get_by_role("menuitem")).to_have_text(["Attention", "Not checked yet"])
     page.keyboard.press("Escape")
     expect(pane(page)).to_be_visible()
     capture(page, "attention-to-workspace", 1280)

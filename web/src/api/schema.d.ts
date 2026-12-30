@@ -2246,6 +2246,27 @@ export interface components {
             /** Format: date-time */
             raised_at: string;
             route: string;
+            /** @description The first of the row's clients. */
+            client?: number | null;
+            /**
+             * @description The clients the caller sees.
+             * @default
+             */
+            client_name: string;
+            /**
+             * @description What the row stands for.
+             * @default 1
+             */
+            count: number;
+            /**
+             * @description The list a folded row opens.
+             * @default
+             */
+            list_label: string;
+        };
+        AttentionFilter: {
+            key: string;
+            label: string;
         };
         /**
          * @description * `scheduled_work` - scheduled_work
@@ -2254,6 +2275,7 @@ export interface components {
          *     * `operation_needs_attention` - operation_needs_attention
          *     * `rejected_operation` - rejected_operation
          *     * `offline_host` - offline_host
+         *     * `pending_host` - pending_host
          *     * `stale_environment` - stale_environment
          *     * `unknown_environment` - unknown_environment
          *     * `open_proposal` - open_proposal
@@ -2269,7 +2291,7 @@ export interface components {
          *     * `same_odoo_id` - same_odoo_id
          * @enum {string}
          */
-        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
+        AttentionKindEnum: "scheduled_work" | "waiting_for_approval" | "failed_operation" | "operation_needs_attention" | "rejected_operation" | "offline_host" | "pending_host" | "stale_environment" | "unknown_environment" | "open_proposal" | "unassigned_database" | "needs_separation" | "same_project_not_approved" | "open_incident" | "silent_repository" | "foreign_backup" | "enterprise_ended" | "enterprise_ends_soon" | "enterprise_not_checked" | "same_odoo_id";
         AttentionPage: {
             count: number;
             /** Format: uri */
@@ -2277,6 +2299,9 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["Attention"][];
+            /** @description The lines of `count` that each open a list. */
+            folded: number;
+            filters: components["schemas"]["AttentionFilter"][];
         };
         AuditEvent: {
             readonly id: number;
@@ -5728,9 +5753,12 @@ export interface operations {
             query?: {
                 client?: number;
                 cursor?: string;
+                /** @description Kinds, comma-separated (any of them). */
+                filter?: string;
                 ordering?: "urgency";
                 page_size?: number;
                 search?: string;
+                search_field?: "client" | "label";
             };
             header?: never;
             path?: never;
