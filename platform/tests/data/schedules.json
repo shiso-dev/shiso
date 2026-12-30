@@ -349,5 +349,20 @@
   "timeout": 2400.0,
   "enabled_by": "SHISO_PRUNE_SCHEDULES",
   "module": "source"
+ },
+ {
+  "id": "<queue>:shiso-make-store-passwords",
+  "workflow": "PruneWorkflow",
+  "args": [
+   "make_store_passwords",
+   true
+  ],
+  "queue": "<queue>:prune",
+  "every": 300.0,
+  "catchup": 3600.0,
+  "overlap": "SKIP",
+  "timeout": 2400.0,
+  "enabled_by": "SHISO_COMMAND_SCHEDULES",
+  "module": "backup"
  }
 ]
