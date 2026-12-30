@@ -39,6 +39,7 @@ class Starter:
     def __init__(self, control: socket.socket) -> None:
         self.control = control
         self.locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
+        self.numbering = threading.Lock()  # one commit's files in memory at a time
 
     def _ask(
         self, what: str, number: int, seconds: float | None, said: bytes = b"",
@@ -146,7 +147,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         call = read_call(body, self.path)
         self.number = call.repository
         if self.path == "/number":  # more than one repository: one process after the other
-            return _json(number(self.starter, call))
+            if not self.starter.numbering.acquire(timeout=call.seconds):
+                raise Refused("busy")
+            try:
+                return _json(number(self.starter, call))
+            finally:
+                self.starter.numbering.release()
         return self.starter.call(self.path, call, body)
 
     def log_message(self, format: str, *args: object) -> None:

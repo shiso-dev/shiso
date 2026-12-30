@@ -9,6 +9,7 @@ from django.conf import settings
 
 from source import git_client
 from source.commit_problems import repositories
+from source.git_service.rules import MOST_SUBMODULES
 from source.models import Commit
 
 NUMBER_SECONDS = 300  # as for reading a commit (`source.reading.COMMIT_SECONDS`)
@@ -39,6 +40,8 @@ def content_number(commit: Commit) -> str:
     repository = commit.repository
     known = repositories(repository.project_id)
     parts = []
+    if len(commit.submodules) > MOST_SUBMODULES:
+        raise NoNumber
     for one in commit.submodules:
         found = known.get((one["host"], one["place"]))
         if found is None:

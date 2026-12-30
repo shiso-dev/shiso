@@ -2,6 +2,7 @@
 from its own copy and SHISO signs it; the server calculates it again from the folder that was placed
 (the Go package `internal/statement`; the same vectors). Standard library only: the Git service has
 no Django."""
+
 import hashlib
 import re
 from collections.abc import Iterable

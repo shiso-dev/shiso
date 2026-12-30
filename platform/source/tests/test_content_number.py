@@ -186,7 +186,7 @@ def test_a_link_that_no_disk_can_hold_has_no_number(repo: Any, target: bytes) ->
 
 
 def line(mode: str, path: bytes, kind: str = "blob", sha: str = ONE) -> bytes:
-    return f"{mode} {kind} {sha}\t".encode() + path + b"\0"
+    return f"{mode} {kind} {sha}       1\t".encode() + path + b"\0"
 
 
 @pytest.mark.parametrize(

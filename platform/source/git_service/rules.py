@@ -15,9 +15,10 @@ from typing import Any
 # The largest call and the largest answer: a branch takes about 80 bytes, so this is room for some
 # 100,000 of them. A host that names more ends in an error, not in a full memory.
 LARGEST_MESSAGE = 8 * 1024 * 1024
-# The files of one commit with its submodules, as the listing processes hand them to the service:
-# some 300,000. They never leave the service.
-LARGEST_LIST = 64 * 1024 * 1024
+# The list of files of one repository, as Git names it and as its process hands it to the service:
+# `number.MOST_FILES` of them with long names. It never leaves the service.
+LARGEST_LIST = 16 * 1024 * 1024
+MOST_SUBMODULES = 200  # of one commit
 
 # Each repository has a user id of its own in the service's container, whose image has a name for
 # each of them, because ssh works for no user without one. The last id is the end of what Docker
@@ -334,6 +335,8 @@ def _project(value: Any) -> int:
 def _parts(value: Any) -> tuple[tuple[str, int, str], ...]:
     if not isinstance(value, list):
         raise Refused("call")
+    if len(value) > MOST_SUBMODULES:
+        raise Refused("contents")
     if not all(isinstance(one, list) and len(one) == 3 and is_folder(one[0]) for one in value):
         raise Refused("call")
     if len({one[0] for one in value}) != len(value):

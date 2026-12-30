@@ -15,11 +15,21 @@ from typing import Any, Protocol
 from source.git_service.calls import HEADS, TAGS, _opened, _prepare, holds
 from source.git_service.content_number import content_number
 from source.git_service.git import Git, git_for
-from source.git_service.rules import LARGEST_LIST, Call, Refused, is_commit
+from source.git_service.rules import (
+    LARGEST_LIST,
+    MOST_SUBMODULES,
+    Call,
+    Refused,
+    is_commit,
+)
 from source.git_service.tree import LONGEST_LINK, SUBMODULE
 
 TYPES = {"100644": "file", "100755": "program", "120000": "link"}
-NOT_THERE = "commit_gone"
+# What one commit may ask for, submodules included: so that its lists stay below 100 MB of memory in
+# the process they are in, and the service calculates one number at a time.
+MOST_FILES = 100_000
+MOST_PARTS, LONGEST_NAME = 64, 4096  # of a path: folders, and bytes. Linux takes no longer one
+LARGEST_CODE = 5 * 1024**3  # what a server takes for one version
 
 File = tuple[bytes, str, str]  # path, type and the SHA-256 of its content
 
@@ -28,36 +38,47 @@ class Lists(Protocol):
     def call(self, path: str, call: Call, body: bytes) -> bytes: ...
 
 
-def records(listing: bytes) -> tuple[list[tuple[bytes, str, str]], list[tuple[bytes, str]]]:
-    """From `git ls-tree -r -z`: path, type and object of each file, and path and commit of each
-    submodule. Refused: what no folder on a disk can be, such as a path twice or below a file."""
-    files, submodules = [], []
-    seen: set[bytes] = set()
+def records(listing: bytes) -> tuple[list[File], list[tuple[bytes, str]], int]:
+    """From `git ls-tree -r -z --long`: path, type and object of each file, path and commit of each
+    submodule, and the bytes of all files. Refused: what no folder on a disk can be, such as a path
+    twice or below a file, and more than the limits."""
+    if listing.count(b"\0") > MOST_FILES + MOST_SUBMODULES:
+        raise Refused("contents")
+    files: list[File] = []
+    submodules: list[tuple[bytes, str]] = []
+    total = 0
     for line in listing.split(b"\0")[:-1]:
         head, _, path = line.partition(b"\t")
-        mode, _, number = head.decode(errors="replace").split(" ", 2)
-        names = path.split(b"/")
-        if any(one in (b"", b".", b"..") or one.lower() == b".git" for one in names):
-            raise Refused("odd_entry")
+        mode, _, number, size = head.decode(errors="replace").split()
+        _check_path(path)
         if mode == SUBMODULE:
             submodules.append((path, number))
-        elif mode in TYPES:
+        elif mode in TYPES and size.isdigit():
             files.append((path, TYPES[mode], number))
+            total += int(size)
         else:
             raise Refused("odd_entry")
-        if path in seen:
+    if len(files) > MOST_FILES or len(submodules) > MOST_SUBMODULES or total > LARGEST_CODE:
+        raise Refused("contents")
+    _no_path_below([path for path, _, _ in files] + [path for path, _ in submodules])
+    return files, submodules, total
+
+
+def _check_path(path: bytes) -> None:
+    names = path.split(b"/")
+    if len(path) > LONGEST_NAME or len(names) > MOST_PARTS:
+        raise Refused("odd_entry")
+    if any(one in (b"", b".", b"..") or one.lower() == b".git" for one in names):
+        raise Refused("odd_entry")
+
+
+def _no_path_below(paths: list[bytes]) -> None:
+    """No path twice, and none below another. Sorted with the "/" before every other byte, what
+    lies below a path follows it at once."""
+    keys = sorted(path.replace(b"/", b"\0") for path in paths)
+    for before, after in zip(keys, keys[1:], strict=False):
+        if after == before or after.startswith(before + b"\0"):
             raise Refused("odd_entry")
-        seen.add(path)
-    _no_path_below(seen)
-    return files, submodules
-
-
-def _no_path_below(paths: set[bytes]) -> None:
-    for path in paths:
-        while b"/" in path:
-            path = path.rpartition(b"/")[0]
-            if path in paths:
-                raise Refused("odd_entry")
 
 
 def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[File]:
@@ -65,10 +86,7 @@ def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[Fil
     found = list(files)
     for folder, inside in parts:
         found += [(folder + b"/" + path, kind, digest) for path, kind, digest in inside]
-    paths = {path for path, _, _ in found}
-    if len(paths) != len(found):
-        raise Refused("odd_entry")
-    _no_path_below(paths)
+    _no_path_below([path for path, _, _ in found])
     return found
 
 
@@ -120,12 +138,15 @@ def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
             ask = ("for-each-ref", "--count=1", f"--contains={call.commit}", HEADS, TAGS)
             if not git.run(where, *ask, failures=git.NO_COMMIT):
                 raise Refused("loose")
-        ask = ("ls-tree", "-r", "-z", "--full-tree", call.commit)
-        files, submodules = records(git.run(where, *ask, failures=git.NOT_THERE))
+        ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", call.commit)
+        said = git.run(where, *ask, failures=git.NOT_THERE, most=LARGEST_LIST)
+        files, submodules, size = records(said)
+        del said
         digests = _digests(git, where, files)
     return {
         "files": [[path.decode("latin-1"), kind, digests[one]] for path, kind, one in files],
         "submodules": [[path.decode("latin-1"), commit] for path, commit in submodules],
+        "size": size,
     }
 
 
@@ -135,7 +156,7 @@ class _Commit:
     def __init__(self, starter: Lists, call: Call) -> None:
         self.starter, self.call = starter, call
         self.deadline = time.monotonic() + call.seconds
-        self.listed = 0
+        self.listed = self.size = 0
 
     def list(self, repository: int, mark: str, commit: str, on_branch: bool) -> Any:
         left = int(self.deadline - time.monotonic())
@@ -147,10 +168,12 @@ class _Commit:
         }  # fmt: skip
         inner = replace(self.call, repository=repository, seconds=left)
         answer = self.starter.call("/list", inner, json.dumps(body).encode())
-        self.listed += len(answer)
-        if self.listed > LARGEST_LIST:
-            raise Refused("contents")
         found = json.loads(answer)
+        del answer
+        self.listed += len(found["files"])
+        self.size += found["size"]
+        if self.listed > MOST_FILES or self.size > LARGEST_CODE:
+            raise Refused("contents")
         files = [(path.encode("latin-1"), kind, digest) for path, kind, digest in found["files"]]
         return files, {path.encode("latin-1"): one for path, one in found["submodules"]}
 
