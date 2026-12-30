@@ -373,3 +373,64 @@ def test_what_is_typed_while_a_search_loads_stays(page: Page, live_server, ui_wo
     expect(chip(page, "Client: acme")).to_be_visible()
     page.wait_for_timeout(500)
     expect(box).to_have_value("prod")
+
+
+# Where the box, its two buttons, its tags and the field are, and the free width after each line.
+BOX = """() => {
+  const field = document.querySelector('#list-search'), box = field.parentElement
+  const r = (e) => { const b = e.getBoundingClientRect()
+    return {top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height,
+            width: b.width, middle: b.top + b.height / 2} }
+  const style = getComputedStyle(box)
+  return {box: r(box), field: r(field), glass: r(box.querySelector(':scope > svg')),
+    arrow: r(box.querySelector(':scope > button')),
+    tags: [...box.querySelectorAll(':scope > span')].map(r),
+    crosses: [...box.querySelectorAll(':scope > span button')].map(r),
+    end: r(box).right - parseFloat(style.paddingRight),
+    gap: parseFloat(style.columnGap)}
+}"""
+TERMS = "search=acme%0Aproduction&search_field=client__name,name"
+TAGGED = {
+    0: "",
+    1: "search=acme&search_field=client__name",
+    2: TERMS,
+    5: f"{TERMS}&filter=production,staging&group_by=client",
+}
+
+
+@pytest.mark.parametrize("width", [1440, 1100, 375])
+def test_the_search_box_holds_its_tags_in_whole_lines(page: Page, live_server, ui_world, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    heights = {}
+    for number, address in TAGGED.items():
+        page.goto(f"{live_server.url}/environments?{address}")
+        field = page.get_by_role("combobox", name="Search this list")
+        expect(field).to_be_visible(timeout=45000)
+        expect(page.locator("#list-search ~ button, #list-search ~ * button").first).to_be_visible()
+        expect(page.locator("#list-search").locator("xpath=../span")).to_have_count(number)
+        at = page.evaluate(BOX)
+        box, tags = at["box"], at["tags"]
+        heights[number] = box["height"]
+        first = tags[0]["middle"] if tags else at["field"]["middle"]
+        for still in ("glass", "arrow"):
+            assert abs(at[still]["middle"] - first) <= 1, (number, still, at)
+        if not tags:
+            continue
+        tag = tags[0]["height"]
+        space = tags[0]["top"] - box["top"]
+        assert space >= 2, (number, at)
+        # every line is as high as a tag; the field is as high as the one-line box
+        lines = sorted({round(item["middle"]) for item in [*tags, at["field"]]})
+        for index, middle in enumerate(lines):
+            top = box["top"] + space + index * (tag + space)
+            assert abs(middle - (top + tag / 2)) <= 1, (number, "line", index, at)
+        assert abs(box["height"] - (space + len(lines) * (tag + space))) <= 1, (number, at)
+        assert at["field"]["right"] <= at["arrow"]["left"] + 1, (number, at)
+        last = tags[-1]
+        if at["field"]["middle"] - last["middle"] > 1:
+            assert at["end"] - last["right"] - at["gap"] < 96, (number, "wrapped early", at)
+        if width == 375:
+            for target in [at["arrow"], *at["crosses"]]:
+                assert min(target["width"], target["height"]) >= 44, (number, at)
+    assert abs(heights[1] - heights[0]) < 0.5, heights

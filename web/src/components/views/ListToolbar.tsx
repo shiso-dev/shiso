@@ -200,13 +200,13 @@ export function ListToolbar({
   // Any change of the address puts its own search back in the field, except our own arriving:
   // what was typed meanwhile stays.
   const address = params.toString();
+  const shown = params.get("search") ?? "";
   useEffect(() => {
     const own =
-      sent.current &&
-      (writeTerms(sent.current).search ?? "") === (params.get("search") ?? "");
+      sent.current && (writeTerms(sent.current).search ?? "") === shown;
     sent.current = null;
     if (!own) setSearch(typed);
-  }, [address, typed]);
+  }, [address, typed, shown]);
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
   // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
   const linked: Facet[] = node?.address_filters
