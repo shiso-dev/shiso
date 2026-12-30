@@ -15,10 +15,10 @@ from source.tests.test_compare_bounds import MB, call, refused
 
 
 class Commits:
-    """The old commit and then the new one, each as `path: content`, with its links."""
+    """The old commit and the new one, each as `path: content`, with its links."""
 
     def __init__(self, *sides: tuple[dict[str, str], dict[str, str]]) -> None:
-        self.sides = list(sides)
+        self.sides = list(sides)[::-1]  # the new one is asked for first
 
     def call(self, path: str, call_: Any, body: bytes) -> bytes:
         files, links = self.sides.pop(0)
@@ -74,7 +74,7 @@ def test_the_lists_of_one_commit_together_are_limited(monkeypatch: pytest.Monkey
     whole = number._Commit(Many(), asked, targets=True)
     tracemalloc.start()
     try:
-        assert refused(lambda: whole.gather("1" * 40, parts, on_branch=True)) == "contents"
+        assert refused(lambda: whole.gather("1" * 40, parts, on_branch=True)) == "too_many_files"
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()

@@ -6,6 +6,7 @@ import json
 import threading
 import time
 import tracemalloc
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -156,3 +157,27 @@ def test_one_project_takes_one_turn_and_another_goes_on() -> None:
             pass
     finally:
         end.set()
+
+
+def test_a_submodule_at_the_same_commit_in_both_is_listed_once() -> None:
+    asked: list[tuple[int, str, bool]] = []
+
+    class Repositories:
+        def call(self, path: str, call: Call, body: bytes) -> bytes:
+            said = json.loads(body)
+            asked.append((said["repository"], said["commit"], said["on_branch"]))
+            files = [[f"m{said['commit']}" if said["repository"] > 1 else "x", "file", DIGEST]]
+            gitlinks = []
+            if said["repository"] == 1:
+                moved = "9" * 40 if said["commit"] == "2" * 40 else "8" * 40
+                gitlinks = [["s0", moved], *([f"s{n}", "3" * 40] for n in range(1, 200))]
+            return json.dumps({"files": files, "submodules": gitlinks, "size": 1}).encode()
+
+    parts = tuple((f"s{n}", 2 + n, "a" * 32) for n in range(200))
+    old = Side("1" * 40, parts, ("s1",))
+    compared = replace(call(["s1"]), parts=parts, old=old)
+    assert changes.compare(Repositories(), compared) == {"changed": {}}
+    assert len(asked) == 203  # both main ones, the 199 that stayed once, the one that moved twice
+    assert all(
+        on_branch for repository, commit, on_branch in asked if commit in ("3" * 40, "9" * 40)
+    )
