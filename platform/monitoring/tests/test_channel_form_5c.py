@@ -114,7 +114,10 @@ def test_a_new_address_needs_every_header_value_again(api):
     moved: dict[str, Any] = {"url": "https://93.184.216.35/hook", "signing_secret": SPEC_SECRET}
     kept = {**moved, "headers": [{"name": "x-a", "value": ""}]}
     assert api.patch(f"{CHANNELS}{channel_id}", kept, format="json").status_code == 400
-    assert api.patch(f"{CHANNELS}{channel_id}", moved, format="json").status_code == 200
+    assert api.patch(f"{CHANNELS}{channel_id}", moved, format="json").status_code == 400
+    assert channel.extra_headers() == {"x-a": "a"}  # nothing dropped unseen
+    dropped = {**moved, "headers": []}
+    assert api.patch(f"{CHANNELS}{channel_id}", dropped, format="json").status_code == 200
     assert channel.extra_headers() == {}  # not carried to the new address
     moved = {**moved, "headers": [{"name": "x-a", "value": "new"}]}
     assert api.patch(f"{CHANNELS}{channel_id}", moved, format="json").status_code == 200

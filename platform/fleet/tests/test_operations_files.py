@@ -117,6 +117,8 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     )
     timeline["visible"] = ["!", ["approval_note", "!=", ""]]
     form["latest_plan"]["help"] = "The plan as SHISO stores it, for support."
+    for section in (ids, form["latest_plan"], form["result"]):
+        next(n for n in page["children"] if n["key"] == section["key"])["block"] = True  # headed
     # The verbs now come from the model API, in the order its registration lists them.
     declaration["verbs"] = ["delete", "approve", "reject", "revise", "cancel", "fail", "retry"]
     return expected

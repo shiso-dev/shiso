@@ -9,10 +9,12 @@ import re
 from typing import Any
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.request import Request
 
 from base.accounts.action_serializers import ActionSerializer, actions
+from base.accounts.scoping import Conflict
 from base.audit import services as audit
 from base.tenancy.models import Environment, Project
 from base.vault import services as vault
@@ -28,6 +30,7 @@ SECRET_FIELDS = ("signing_secret", "signing_secret_next")
 MIN_SIGNING_BYTES = 16
 HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 RESERVED_HEADERS = ("host", "content-type", "content-length", "transfer-encoding", "connection")
+CHANGED = "Somebody else has just changed this channel. Look at it again before you save."
 
 
 def valid_signing_secret(value: str) -> None:
@@ -178,7 +181,10 @@ class ChannelSerializer(ActionSerializer[Channel]):
             {"value": ["Enter the value again: this header has none stored."]}
             if not line.get("value") and HEADER_PREFIX + line["name"].lower() not in stored
             else {}
-            for line in attrs.get("headers", [])
+            # a new address without the rows: the record's own are judged, not dropped unseen
+            for line in attrs.get(
+                "headers", self.instance.headers if self.instance and moved else []
+            )
         ]
         if any(errors):
             raise serializers.ValidationError({"headers": errors})
@@ -214,13 +220,6 @@ class ChannelSerializer(ActionSerializer[Channel]):
                     remove_secret(channel, field, actor)
         return sorted(field for field, value in given.items() if value)
 
-    def forget_carried_over(self, channel: Channel, data: dict[str, Any], actor: Any) -> None:
-        """A new address: the extra headers stored for the old one go unless they are given again
-        (the secrets are asked for again in `validate`, never dropped here)."""
-        if "headers" not in data:  # with rows, a row without a value was refused in `validate`
-            for field in channel.extra_header_fields():
-                remove_secret(channel, field, actor)
-
     def create(self, validated_data: dict[str, Any]) -> Channel:
         plain = {k: v for k, v in validated_data.items() if k not in (*SECRET_FIELDS, "headers")}
         with transaction.atomic():
@@ -232,12 +231,10 @@ class ChannelSerializer(ActionSerializer[Channel]):
 
     def update(self, instance: Channel, validated_data: dict[str, Any]) -> Channel:
         plain = {k: v for k, v in validated_data.items() if k not in (*SECRET_FIELDS, "headers")}
-        changed = sorted(n for n, v in plain.items() if getattr(instance, n) != v)
-        moved = "url" in changed
         with transaction.atomic():
+            instance = _locked_as_judged(instance, validated_data)
+            changed = sorted(n for n, v in plain.items() if getattr(instance, n) != v)
             channel = super().update(instance, plain)
-            if moved:
-                self.forget_carried_over(channel, validated_data, self.context["request"].user)
             changed += self.store_secrets(channel, validated_data)
             if changed:
                 audit.record(
@@ -258,6 +255,28 @@ class ChannelSerializer(ActionSerializer[Channel]):
         ]  # fmt: skip
         extra_kwargs = {"timeout": {"min_value": 1, "max_value": contract.MAX_TIMEOUT}}
         read_only_fields = ["active"]  # Archive and Unarchive are the one way
+        judged_with = {
+            "signing_secret": ["url", "allow_private"],
+            "signing_secret_next": ["url", "allow_private"],
+            "headers": ["url", "allow_private"],
+            "allow_private": ["url"],
+            "url": ["allow_private"],
+        }
+
+
+def _locked_as_judged(channel: Channel, data: dict[str, Any]) -> Channel:
+    """The row, locked; 409 when it is not what `validate` has judged."""
+    judged = (channel.url, channel.allow_private)
+    moved = data.get("url", judged[0]) != judged[0]
+    channel = get_object_or_404(Channel.objects.select_for_update(), pk=channel.pk)
+    # what another save stored meanwhile must not follow a new address
+    stored_meanwhile = moved and (
+        ("headers" not in data and bool(channel.extra_header_fields()))
+        or ("signing_secret_next" not in data and channel.has_secret("signing_secret_next"))
+    )
+    if (channel.url, channel.allow_private) != judged or stored_meanwhile:
+        raise Conflict(CHANGED)
+    return channel
 
 
 def kind_label(key: str) -> str:
@@ -390,6 +409,12 @@ class AlertRecipientSerializer(ActionSerializer[AlertRecipient]):
             "project_name",
             "actions",
         ]
+        judged_with = {
+            "address": ["environment", "project"],
+            "channel": ["environment", "project"],
+            "environment": ["address", "channel", "project"],
+            "project": ["address", "channel", "environment"],
+        }
 
 
 def audited_delete_recipient(self: Any, instance: AlertRecipient) -> None:

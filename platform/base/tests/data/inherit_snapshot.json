@@ -468,6 +468,11 @@
    "cutoff",
    "days"
   ],
+  "retention.mail_queue_pruned": [
+   "count",
+   "cutoff",
+   "days"
+  ],
   "retention.notifications_pruned": [
    "count",
    "cutoff",
@@ -861,7 +866,7 @@
         "tone": "warning"
        },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
-       "summary": "Echo test on alpha-TAG-staging.",
+       "summary": "Echo test on alpha-TAG-staging",
        "targets": [
         {
          "id": 1,
@@ -1110,7 +1115,7 @@
         "tone": "warning"
        },
        "status_url": "/api/v1/models/operations.operation/<uuid 2>",
-       "summary": "Echo test on zzbravo-TAG-staging.",
+       "summary": "Echo test on zzbravo-TAG-staging",
        "targets": [
         {
          "id": 1,
@@ -1904,7 +1909,7 @@
         "tone": "warning"
        },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
-       "summary": "Echo test on alpha-TAG-staging.",
+       "summary": "Echo test on alpha-TAG-staging",
        "targets": [
         {
          "id": 1,
@@ -2291,7 +2296,7 @@
         "tone": "warning"
        },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
-       "summary": "Echo test on alpha-TAG-staging.",
+       "summary": "Echo test on alpha-TAG-staging",
        "targets": [
         {
          "id": 1,
@@ -2734,7 +2739,7 @@
         "tone": "warning"
        },
        "status_url": "/api/v1/models/operations.operation/<uuid 1>",
-       "summary": "Echo test on alpha-TAG-staging.",
+       "summary": "Echo test on alpha-TAG-staging",
        "targets": [
         {
          "id": 1,

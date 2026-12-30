@@ -48,7 +48,8 @@ def layouts(modules: Any = None) -> dict[str, Any]:
 
     def without_source(items: list[tuple[str, Any]]) -> dict[str, Any]:
         # not where a node came from, nor an attribute that came later and is left unset here
-        return {k: v for k, v in items if k != "source" and (k != "confirm_fields" or v)}
+        later = ("confirm_fields", "help_field", "input_field")
+        return {k: v for k, v in items if k != "source" and (k not in later or v)}
 
     shape = {
         "form": asdict(views.form, dict_factory=without_source),

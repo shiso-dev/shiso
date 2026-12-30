@@ -1,6 +1,7 @@
-"""What base schedules (decision 0170): a daily look at the backup storage, and the prunes of
-tables the runtime role may fill but must not let grow without end. Intervals: idempotency keys
-hourly (they live 24 hours), sessions and server errors and audit events daily."""
+"""What base schedules (decision 0170): a daily look at the backup storage, the outgoing email
+queue every minute, and the prunes of tables the runtime role may fill but must not let grow
+without end. Intervals: idempotency keys hourly (they live 24 hours), sessions and server errors
+and audit events daily."""
 
 from datetime import timedelta
 
@@ -34,6 +35,14 @@ SCHEDULES = [
         run="base.audit.retention.prune_audit_events",
         days="base.audit_retention_days",
         needs=(("audit_auditevent", "DELETE"),),
+    ),
+    command_job("mail_send_queue", timedelta(seconds=60)),  # queued emails and their retries
+    prune(
+        "prune_mail_queue",
+        timedelta(days=1),
+        run="base.mail_server.retention.prune_queue",
+        days="base.mail_queue_retention_days",
+        noun="emails",
     ),
     command_job("backup_storage_look", timedelta(days=1)),  # decision 0235: still unchangeable?
 ]

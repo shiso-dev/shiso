@@ -74,6 +74,7 @@ services:
           || temporal operator namespace create -n default --retention 3d
 
   dev:
+    init: true # ends the dead processes of browsers and servers that tests started
     build:
       context: ../..
       dockerfile: .devcontainer/Dockerfile

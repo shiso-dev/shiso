@@ -20,7 +20,8 @@ PROTECTS_SHISO = frozenset({
     "base.password_leak_check",
     "base.login_failed_attempts", "base.login_failed_window_seconds", "base.invite_link_hours",
     "base.api_token_default_days", "base.api_token_max_days", "fleet.enrollment_link_minutes",
-    "fleet.approval_valid_hours", "base.audit_retention_days", "base.system_audit_retention_days",
+    "fleet.approval_valid_hours", "fleet.approver_must_differ", "base.audit_retention_days",
+    "base.system_audit_retention_days",
     "fleet.operation_retention_days", "base.search_rate_per_minute", "base.export_row_limit",
     "base.unchangeable_unseen_days",
 })  # fmt: skip

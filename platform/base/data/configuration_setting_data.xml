@@ -204,7 +204,34 @@
     <record id="configuration_setting_token_retention_days" model="configuration.Setting">
       <field name="key">base.token_retention_days</field>
       <field name="label">Keep used, revoked and expired tokens for (days)</field>
-      <field name="help">Also counts for invitation links, enrolment links and trusted browsers. None of them works any more: they stay only so you can see that they existed and when they ended. The clean-up runs once a day.</field>
+      <field name="help">How long a token that no longer works stays listed, so you can see that it existed and when it ended. Also counts for invitation links, enrolment links and trusted browsers. The clean-up runs once a day.</field>
+      <field name="type">int</field>
+      <field name="default">30</field>
+      <field name="minimum">1</field>
+      <field name="maximum">3650</field>
+      <field name="ceiling">36500</field>
+    </record>
+    <record id="configuration_setting_mail_retry_minutes" model="configuration.Setting">
+      <field name="key">base.mail_retry_minutes</field>
+      <field name="label">Retry a failed email or webhook after (minutes, comma separated)</field>
+      <field name="help">The waiting times between one try and the next when an email or a webhook, such as an alert, cannot be sent. With 1,5,30 SHISO tries again after one minute, then after five more, then after thirty more. The last number repeats until SHISO gives up. Each may be at most 10080, a week.</field>
+      <field name="type">text</field>
+      <field name="default">1,5,30,120</field>
+    </record>
+    <record id="configuration_setting_mail_max_attempts" model="configuration.Setting">
+      <field name="key">base.mail_max_attempts</field>
+      <field name="label">Give up on an email or webhook after (tries)</field>
+      <field name="help">The first try counts too. After the last one the message is not sent any more; an alert then shows as given up in the delivery log. A later message is a new one with new tries.</field>
+      <field name="type">int</field>
+      <field name="default">5</field>
+      <field name="minimum">1</field>
+      <field name="maximum">20</field>
+      <field name="ceiling">100</field>
+    </record>
+    <record id="configuration_setting_mail_queue_retention_days" model="configuration.Setting">
+      <field name="key">base.mail_queue_retention_days</field>
+      <field name="label">Keep finished emails in the queue for (days)</field>
+      <field name="help">An email that was sent, skipped or given up keeps its address, state and error this long, then it is deleted once a day. The queue never holds subjects or texts. The alert delivery log has its own setting.</field>
       <field name="type">int</field>
       <field name="default">30</field>
       <field name="minimum">1</field>

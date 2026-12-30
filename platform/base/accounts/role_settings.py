@@ -52,6 +52,8 @@ class RoleSettingsSerializer(ActionSerializer[Role]):
         return actions(edit=fixed)
 
     def update(self, instance: Role, validated_data: dict[str, Any]) -> Role:
+        if not validated_data:  # nothing was changed
+            return instance
         levels = dict(validated_data)
         try:
             role_levels.change_levels(self.context["request"].user, instance, levels)
