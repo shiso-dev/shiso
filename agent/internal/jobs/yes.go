@@ -426,7 +426,11 @@ func (s server) endJobs(ctx context.Context, out io.Writer) error {
 		stayed = append(stayed, err)
 	}
 	for _, unit := range units {
-		if _, err := s.systemctl(ctx, "stop", "--", unit); err != nil && !strings.Contains(err.Error(), "not loaded") {
+		_, err := s.systemctl(ctx, "stop", "--", unit)
+		for n := 0; n < 5 && err != nil && strings.Contains(err.Error(), "canceled"); n++ { // by a start from before unlistAll
+			_, err = s.systemctl(ctx, "stop", "--", unit)
+		}
+		if err != nil && !strings.Contains(err.Error(), "not loaded") {
 			stayed = append(stayed, err)
 		}
 	}

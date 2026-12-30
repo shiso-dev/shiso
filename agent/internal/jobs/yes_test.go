@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -428,6 +429,28 @@ func TestRemoveServerStopsWhatRuns(t *testing.T) {
 	}
 	if text := w.read(helperToml); strings.Contains(text, "shiso-job-") || !strings.Contains(text, odoo) {
 		t.Error(text)
+	}
+}
+
+// A start that was asked for before the lists changed cancels a stop: it is asked for again, and not without end.
+func TestRemoveServerStopsAgainWhatAStartCancelled(t *testing.T) {
+	for _, c := range []struct {
+		cancelled int
+		works     bool
+	}{{2, true}, {1000, false}} {
+		w := full(t)
+		run, left := w.s.run, c.cancelled
+		w.s.run = func(ctx context.Context, uid int, name string, args ...string) (string, error) {
+			out, err := run(ctx, uid, name, args...)
+			if name == "systemctl" && args[0] == "stop" && args[len(args)-1] == filepath.Base(unit41) && left > 0 {
+				left--
+				return "", errors.New("Job for " + filepath.Base(unit41) + " canceled.")
+			}
+			return out, err
+		}
+		if out, err := w.removeServer("yes\n"); (err == nil) != c.works {
+			t.Errorf("cancelled %d times: %v\n%s", c.cancelled, err, out)
+		}
 	}
 }
 
