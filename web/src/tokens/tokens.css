@@ -62,7 +62,7 @@
   --on-accent: #ffffff;
   /* the outline of links, menu items and table cells */
   --focus-ring: var(--accent);
-  --ring: rgba(0, 95, 115, 0.35); /* the halo around a focused button */
+  --ring: rgba(0, 95, 115, 0.7); /* the halo around a focused button */
 
   /* Status: a tint with its ink for the word. Always word + icon + colour. Stale, offline,
      unknown and canceled are neutral, never green (0080). */
@@ -268,7 +268,7 @@
   --accent-hover: #4cb8cc;
   --accent-subtle: #0e2a31;
   --on-accent: #04171c;
-  --ring: rgba(47, 166, 189, 0.4);
+  --ring: rgba(47, 166, 189, 0.7);
 
   --status-success-text: #4ade80;
   --status-success-bg: #0f2618;

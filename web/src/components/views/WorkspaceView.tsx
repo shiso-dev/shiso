@@ -71,6 +71,19 @@ export default function WorkspaceView({
     spec.rank
       ? Number(row[spec.rank] ?? 9)
       : (markOf(row, spec.problem)?.rank ?? Number.MAX_SAFE_INTEGER);
+  const requested = params.get("child");
+  // the opened record, which a Save fills with its answer before the list is read again
+  const opened = useQuery({
+    ...recordQuery(spec.resource.endpoint, requested ?? ""),
+    enabled: false,
+  });
+  // Its row says what it says, while it is newer than the list; place and group are the list's.
+  const newest = (row: RecordData) =>
+    String(row.id) === requested &&
+    opened.data &&
+    opened.dataUpdatedAt >= children.dataUpdatedAt
+      ? { ...row, ...opened.data, [spec.group_by]: row[spec.group_by] }
+      : row;
   const rows = [...(children.data?.results ?? [])]
     .filter(
       (row) =>
@@ -80,14 +93,14 @@ export default function WorkspaceView({
       (a, b) =>
         rank(a) - rank(b) ||
         text(a[spec.title]).localeCompare(text(b[spec.title])),
-    );
+    )
+    .map(newest);
   useEffect(() => {
     setFilter("");
   }, [id]);
   useEffect(() => {
     if (rows.length <= 8) setFilter("");
   }, [rows.length]);
-  const requested = params.get("child");
   // No child chosen: the right column is the parent's own form (decision 0120).
   const selected = requested
     ? rows.find((row) => String(row.id) === requested)

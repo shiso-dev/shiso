@@ -313,7 +313,8 @@
 }
 :is(.button, .iconButton, .textButton):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 var(--ring-width) var(--ring);
+  /* a focused button always shows its ring: hovered, disabled, loading, done or in the pager */
+  box-shadow: 0 0 0 var(--ring-width) var(--ring) !important;
 }
 /* Disabled: one look for every type, a dimmed button with no shadow. */
 :is(.button, .iconButton, .textButton):disabled,
@@ -324,6 +325,27 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
   box-shadow: none;
+}
+/* Opacity would take the focus ring along: with the focus, the same dimming is a wash of the
+   ground laid over the button, under the ring. */
+:is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
+    [data-loading]
+  ):focus-visible {
+  opacity: 1;
+}
+:is(.button, .iconButton, .textButton)[aria-disabled="true"]:not(
+    [data-loading]
+  ):focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(
+    in srgb,
+    var(--surface) calc(100% - var(--opacity-disabled) * 100%),
+    transparent
+  );
+  pointer-events: none;
 }
 :is(.button, .iconButton, .textButton)[data-loading],
 :is(.button, .iconButton, .textButton)[data-done] {
@@ -427,6 +449,14 @@
 .pagerArrows .iconButton[aria-disabled="true"],
 .pagerArrows .iconButton[aria-disabled="true"]:hover {
   background: transparent;
+}
+/* the joined group cuts off what is outside it: the ring is drawn inside */
+.pagerArrows .iconButton:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring) !important;
+}
+/* and the wash of a dimmed one stays inside its ring */
+.pagerArrows .iconButton[aria-disabled="true"]:focus-visible::after {
+  inset: var(--ring-width);
 }
 .viewChoice {
   display: inline-flex;
