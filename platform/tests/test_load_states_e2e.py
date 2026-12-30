@@ -293,12 +293,13 @@ def test_the_refresh_notice_ends_where_what_follows_ends(
     page.clock.run_for(2000)
     page.wait_for_load_state("networkidle")
     page.route(re.compile(rows), fail)
-    page.clock.fast_forward(120000)
-    page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")
     notice = page.locator("main p[role=alert]")
-    for _ in range(10):
-        page.clock.run_for(1000)
-        page.wait_for_timeout(200)
+    for _ in range(2):  # one failure nobody asked for is not said, the second is
+        page.clock.fast_forward(120000)
+        page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")
+        for _ in range(10):
+            page.clock.run_for(1000)
+            page.wait_for_timeout(200)
     expect(notice).to_be_visible()
     # what follows is the table's card or the sheet; beside a chatter, the sheet is its column
     right = """n => { let e = n.nextElementSibling;
