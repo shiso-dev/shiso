@@ -6,6 +6,7 @@ from typing import Any, cast
 
 from django.db.models import Q, QuerySet
 from rest_framework.exceptions import ValidationError
+from rest_framework.fields import CharField
 from rest_framework.filters import BaseFilterBackend, SearchFilter, search_smart_split
 from rest_framework.request import Request
 from rest_framework.settings import api_settings
@@ -17,13 +18,24 @@ from base.view_engine.domains import to_q
 from base.view_engine.registry import declarations
 from base.view_engine.trimming import trimmed
 
+MAX_SEARCHES = 20
+
 
 def search_terms(params: Any) -> list[tuple[str, str]]:
     """The searches of an address as (field, text): `search` holds one text per line, and
-    `search_field` as many fields, split by commas. An empty field means all fields."""
-    texts = params.get("search", "").split("\n")
+    `search_field` as many fields, split by commas. An empty field means all fields; a text without
+    a field looks in all, a field without a text narrows nothing."""
+    # DRF's own check of a search text: several searches never reach the copy in its filter
+    check = CharField(trim_whitespace=False, allow_blank=True)
+    try:
+        texts = check.run_validation(params.get("search", "")).split("\n")
+    except ValidationError as error:
+        raise ValidationError({"search": error.detail}) from None
     fields = params.get("search_field", "").split(",")
-    return [(field, text) for field, text in zip_longest(fields, texts, fillvalue="") if text]
+    terms = [(field, text) for field, text in zip_longest(fields, texts, fillvalue="") if text]
+    if len(terms) > MAX_SEARCHES:
+        raise ValidationError({"search": f"At most {MAX_SEARCHES} searches at once."})
+    return terms
 
 
 def by_field(terms: list[tuple[str, str]]) -> dict[str, list[str]]:
@@ -41,10 +53,14 @@ class FieldSearchFilter(ListSearchFilter):
         self, request: Request, queryset: QuerySet[Any], view: Any
     ) -> QuerySet[Any]:
         terms = search_terms(request.query_params)
-        if len(terms) < 2:
+        fields = request.query_params.get("search_field", "").split(",")
+        if len(terms) < 2 and len(fields) < 2:
             return super().filter_queryset(request, queryset, view)
         self.one = ("", "")  # no search yet: the equality filters only
         queryset = super().filter_queryset(request, queryset, view)
+        # every named field, also one that has no text
+        if set(fields) - {"", *self.get_search_fields(view, request)}:
+            raise ValidationError({"search_field": "Contains an unsupported search field."})
         for field, texts in by_field(terms).items():
             either = Q()
             for text in texts:

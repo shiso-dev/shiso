@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.utils import timezone
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from base.tenancy.models import Environment
 from base.tests.outbox_helpers import committed
@@ -72,6 +72,7 @@ def test_a_search_by_one_field_is_a_tag(page: Page, live_server, ui_world, route
     # another field: both must match
     search_by(page, box, by, "zzz")
     expect(chip(page, f"{by.capitalize()}: zzz")).to_be_visible()
+    expect(chip(page, "Client: beta")).to_be_visible()
     expect(main).not_to_contain_text("Beta")
     chip(page, f"{by.capitalize()}: zzz").click()
     expect(main).to_contain_text("Beta")
@@ -299,3 +300,76 @@ def test_control_k_opens_the_search_from_a_button(page: Page, live_server, ui_wo
     page.keyboard.press("Control+k")
     name = "Search projects, servers and everything else"
     expect(page.get_by_role("combobox", name=name)).to_be_focused()
+
+
+@pytest.mark.parametrize("opener", ["keys", "magnifier"])
+def test_the_search_opens_at_once_over_an_open_panel(page: Page, live_server, ui_world, opener):
+    start(page, live_server, ui_world, "environments")
+    page.get_by_role("button", name="Search options").click()
+    panel = page.get_by_role("dialog", name="Search options")
+    expect(panel).to_be_visible()
+    if opener == "keys":
+        page.keyboard.press("Control+k")
+    else:
+        page.locator("#open-search").click()
+    expect(panel).to_have_count(0)
+    # the list took the focus back two frames after its panel closed
+    page.wait_for_timeout(500)
+    page.keyboard.type("zz")
+    expect(page.locator("#global-search")).to_have_value("zz")
+
+
+@pytest.mark.parametrize("width", [1440, 1100])
+def test_the_columns_of_a_narrow_panel_stand_under_each_other(
+    page: Page, live_server, ui_world, width
+):
+    start(page, live_server, ui_world, "environments", width)
+    page.get_by_role("button", name="Search options").click()
+    panel = page.get_by_role("dialog", name="Search options")
+    expect(panel.get_by_role("region", name="Favourites")).to_be_visible()
+    boxes = [c.bounding_box() for c in panel.get_by_role("region").all()]
+    lefts = [round(box["x"]) for box in boxes if box]
+    assert len(lefts) == 3
+    assert len(set(lefts)) == (1 if width == 1100 else 3), lefts
+
+
+def held_back(page: Page) -> list[Route]:
+    """The list's requests for a search stay unanswered: the address is ahead of the screen."""
+    held: list[Route] = []
+    asked = re.compile(r"/api/v1/(attention|models/tenancy\.environment/)\?.*search=")
+    page.route(asked, lambda request: held.append(request))
+    return held
+
+
+def answer(page: Page, held: list[Route]) -> None:
+    page.unroute_all(behavior="ignoreErrors")
+    for route in held:
+        try:
+            route.continue_()
+        except Exception:  # the page gave the request up
+            pass
+
+
+@LISTS
+def test_a_second_search_before_the_first_has_loaded_keeps_both(
+    page: Page, live_server, ui_world, route
+):
+    box = start(page, live_server, ui_world, f"{route}?page_size=100")
+    held = held_back(page)
+    search_by(page, box, "client", "acme")
+    search_by(page, box, "item" if route == "attention" else "name", "production")
+    answer(page, held)
+    by = "Item" if route == "attention" else "Name"
+    expect(chip(page, f"{by}: production")).to_be_visible()
+    expect(chip(page, "Client: acme")).to_be_visible()
+
+
+def test_what_is_typed_while_a_search_loads_stays(page: Page, live_server, ui_world):
+    box = start(page, live_server, ui_world, "environments?page_size=100")
+    held = held_back(page)
+    search_by(page, box, "client", "acme")
+    box.fill("prod")
+    answer(page, held)
+    expect(chip(page, "Client: acme")).to_be_visible()
+    page.wait_for_timeout(500)
+    expect(box).to_have_value("prod")

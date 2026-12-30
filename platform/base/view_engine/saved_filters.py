@@ -45,9 +45,10 @@ def _searches(state: dict[str, Any], options: list[dict[str, Any]]) -> tuple[str
     several is left out."""
     search, fields = state["search"], state.get("search_field", "")
     allowed = {"", *(item["key"] for item in options)}
+    terms = search_terms(state)  # refuses what an address refuses
     if "," not in fields:
         return search, fields if fields in allowed else ""
-    kept = [term for term in search_terms(state) if term[0] in allowed]
+    kept = [term for term in terms if term[0] in allowed]
     return "\n".join(text for _, text in kept), ",".join(field for field, _ in kept)
 
 

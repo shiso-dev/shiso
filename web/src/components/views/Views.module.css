@@ -684,6 +684,7 @@
   max-block-size: inherit;
   overflow: auto;
   padding: var(--space-3);
+  container: search-panel / inline-size;
 }
 .searchColumns {
   display: grid;
@@ -706,6 +707,19 @@
 }
 .panelColumn + .panelColumn {
   border-inline-start: 1px solid var(--border);
+}
+/* The panel is as wide as its box, so the panel is asked, not the window. */
+@container search-panel (max-inline-size: 24rem) {
+  .searchColumns {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panelColumn + .panelColumn {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
 }
 .panelColumn h2 {
   margin: 0 0 var(--space-2);
@@ -2188,16 +2202,6 @@ section + section > .detailTitle {
   }
   .searchBox {
     flex-basis: 100%;
-  }
-  .searchColumns {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .panelColumn + .panelColumn {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border);
-    padding-block-start: var(--space-3);
-    margin-block-start: var(--space-3);
   }
   .pager {
     gap: 0;

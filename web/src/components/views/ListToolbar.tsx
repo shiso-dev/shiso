@@ -172,9 +172,12 @@ export function ListToolbar({
     wasOpen.current = open;
     if (returnFocus)
       requestAnimationFrame(() =>
-        requestAnimationFrame(() =>
-          input.current?.focus({ preventScroll: true }),
-        ),
+        requestAnimationFrame(() => {
+          // not from a person who went elsewhere (Ctrl K, the top bar's search, another button)
+          const at = document.activeElement;
+          if (at === document.body || searchBox.current?.contains(at))
+            input.current?.focus({ preventScroll: true });
+        }),
       );
   }, [open]);
   useShortcut(
@@ -187,9 +190,23 @@ export function ListToolbar({
     },
     open,
   );
-  // Any change of the address puts its own search back in the field.
+  // The searches sent to the address and not yet shown by it: the screen shows the address before
+  // them while it loads (0175), so the next search builds on these.
+  const sent = useRef<Term[] | null>(null);
+  const sendTerms = (next: Term[]) => {
+    sent.current = next;
+    change({ ...writeTerms(next), favorite: undefined });
+  };
+  // Any change of the address puts its own search back in the field, except our own arriving:
+  // what was typed meanwhile stays.
   const address = params.toString();
-  useEffect(() => setSearch(typed), [address, typed]);
+  useEffect(() => {
+    const own =
+      sent.current &&
+      (writeTerms(sent.current).search ?? "") === (params.get("search") ?? "");
+    sent.current = null;
+    if (!own) setSearch(typed);
+  }, [address, typed]);
   const active = (params.get("filter") ?? "").split(",").filter(Boolean);
   // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
   const linked: Facet[] = node?.address_filters
@@ -218,10 +235,11 @@ export function ListToolbar({
       label: `${fieldOf(field)!.label}: ${text}`,
       icon: "filter",
       remove: () =>
-        change({
-          ...writeTerms(terms.filter((term) => term !== tags[index])),
-          favorite: undefined,
-        }),
+        sendTerms(
+          (sent.current ?? terms).filter(
+            ([at, value]) => at !== field || value !== tags[index]![1],
+          ),
+        ),
     })),
     ...active.map((key) => ({
       key: `filter:${key}`,
@@ -283,10 +301,10 @@ export function ListToolbar({
   ];
   function commit(field = "") {
     const added: Term[] = search.trim() ? [[field, search]] : [];
-    const kept = tags.filter(
-      ([at, text]) => at !== field || text !== added[0]?.[1],
+    const kept = (sent.current ?? terms).filter(
+      ([at, text]) => fieldOf(at) && (at !== field || text !== added[0]?.[1]),
     );
-    change({ ...writeTerms([...kept, ...added]), favorite: undefined });
+    sendTerms([...kept, ...added]);
     if (fieldOf(field)) setSearch("");
     setOpen(false);
     input.current?.focus();
