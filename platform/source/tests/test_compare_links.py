@@ -24,7 +24,9 @@ class Commits:
         files, links = self.sides.pop(0)
         rows = [[name, "file", f"{said:0>64}"] for name, said in files.items()]
         rows += [[name, "link", f"{to!r:0>64.64}"] for name, to in links.items()]
-        return json.dumps({"files": rows, "submodules": [], "size": 1, "links": links}).encode()
+        return json.dumps(
+            {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": links}
+        ).encode()
 
 
 def found(old: Any, new: Any, *folders: str) -> dict[str, list[str]]:
@@ -66,7 +68,13 @@ def test_the_lists_of_one_commit_together_are_limited(monkeypatch: pytest.Monkey
             links = {f"l{at}": "x" * 4000 for at in range(1000)}
             rows = [[name, "link", "a" * 64] for name in links]
             gitlinks = [[f"s{at}", "1" * 40] for at in range(100)] if first else []
-            said = {"files": rows, "submodules": gitlinks, "size": 1, "links": links}
+            said = {
+                "files": rows,
+                "submodules": gitlinks,
+                "size": 1,
+                "used": [0, 0, 0],
+                "links": links,
+            }
             return json.dumps(said).encode()
 
     asked = call([])
@@ -116,7 +124,9 @@ def test_names_and_folders_that_are_not_ascii_come_back_as_they_are() -> None:
         def call(self, path: str, call_: Any, body: bytes) -> bytes:
             files, _ = self.sides.pop(0)
             rows = [[n.encode().decode("latin-1"), "file", f"{v:0>64}"] for n, v in files.items()]
-            return json.dumps({"files": rows, "submodules": [], "size": 1, "links": {}}).encode()
+            return json.dumps(
+                {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": {}}
+            ).encode()
 
     said = changes.compare(Utf8(old, new), call(["caf\u00e9"]))
     assert said == {"changed": {"caf\u00e9": ["\U0001f600.py"]}}
@@ -131,7 +141,7 @@ def test_long_names_with_an_unusual_character_take_less_than_100_mb() -> None:
             [f"m/{deep}/{side}{n}".encode().decode("latin-1"), "file", f"{side}{n:063}"]
             for n in range(3900)
         ]
-        said = {"files": rows, "submodules": [], "size": 1, "links": {}}
+        said = {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": {}}
         sides.append(json.dumps(said, ensure_ascii=False).encode())
         del rows, said
     assert number.LARGEST_LISTS * 0.4 < len(sides[0]) <= number.LARGEST_LISTS
@@ -147,5 +157,20 @@ def test_long_names_with_an_unusual_character_take_less_than_100_mb() -> None:
         assert error.reason == "contents"  # the changed names are over their limit
     finally:
         _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+    assert peak < 100 * MB
+
+
+@pytest.mark.parametrize("below", ["", "/n{n}"], ids=["one_way", "each_its_own"])
+def test_ways_that_links_make_long_are_not_held_in_memory(below: str) -> None:
+    """Each link of a chain adds a long name, so a short link leads to a way of 150 KB."""
+    links = {f"x{at}": f"x{at + 1}/" + "y" * 4000 for at in range(38)}
+    links |= {f"m/l{n}": "../x0" + below.format(n=n) for n in range(600)}
+    side = ({"m/x": "1"}, links)
+    tracemalloc.start()
+    try:
+        assert refused(lambda: found(side, side, "m")) == "contents"
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
         tracemalloc.stop()
     assert peak < 100 * MB

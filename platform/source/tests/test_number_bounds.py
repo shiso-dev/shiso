@@ -73,7 +73,9 @@ class Lists:
         first = self.asked == 1
         rows = [[f"{self.asked}/{n:06}" + "x" * 40, "file", "a" * 64] for n in range(self.files)]
         gitlinks = [[f"s{n}", ONE] for n in range(self.submodules)] if first else []
-        return json.dumps({"files": rows, "submodules": gitlinks, "size": 1}).encode()
+        return json.dumps(
+            {"files": rows, "submodules": gitlinks, "size": 1, "used": [0, 0, 0]}
+        ).encode()
 
 
 def whole(submodules: int) -> Call:

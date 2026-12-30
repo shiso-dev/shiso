@@ -111,11 +111,15 @@ def _no_path_below(paths: list[bytes]) -> None:
 
 
 def joined(files: list[File], parts: list[tuple[bytes, list[File]]]) -> list[File]:
-    """The files of the main repository with those of each submodule in its folder."""
+    """The files of the main repository with those of each submodule in its folder. The lists of
+    the submodules are emptied on the way, so that each name is in memory once. Each list has been
+    looked at by itself: only the main one can clash with a folder, or one folder with another."""
+    _no_path_below([path for path, _, _ in files] + [folder for folder, _ in parts])
     found = list(files)
     for folder, inside in parts:
-        found += [(folder + b"/" + path, kind, digest) for path, kind, digest in inside]
-    _no_path_below([path for path, _, _ in found])
+        while inside:
+            path, kind, digest = inside.pop()
+            found.append((folder + b"/" + path, kind, digest))
     return found
 
 
@@ -226,7 +230,11 @@ class _Commit:
         key = (repository, mark, commit)  # a commit never changes, nor does its list
         if (answer := self.kept.get(key)) is None:
             answer = self.starter.call("/list", inner, json.dumps(body).encode())
-            if self.targets and on_branch and sum(map(len, self.kept.values())) < KEPT_LISTS:
+            if (
+                self.targets
+                and on_branch
+                and sum(map(len, [answer, *self.kept.values()])) <= KEPT_LISTS
+            ):
                 self.kept[key] = answer
         self.said += len(answer)
         if self.said > LARGEST_LISTS:
@@ -235,7 +243,7 @@ class _Commit:
         del answer
         self.listed += len(found["files"])
         self.size += found["size"]
-        self._count(found.get("used", [0, 0, 0]))
+        self._count(found["used"])
         files = found.pop("files")
         for at, (path, kind, digest) in enumerate(files):  # in place: each row once in memory
             files[at] = (path.encode("latin-1"), kind, digest)

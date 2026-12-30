@@ -95,11 +95,16 @@ class _Files:
         could hold a change, so it is refused."""
         if path not in self.ways:
             try:
-                self.ways[path] = self.tree.resolve(path, deepest=MOST_PARTS)[1]
+                way = self.tree.resolve(path, deepest=MOST_PARTS)[1]
             except Deeper:
                 raise Refused("contents") from None
             except Outside:
-                self.ways[path] = None
+                way = None
+            # A chain of links can make the way of a short one very long, and it stays in memory.
+            self.named += len(way or "")
+            if self.named > MOST_NAMED_BYTES:
+                raise Refused("contents")
+            self.ways[path] = way
         return self.ways[path]
 
     def module(self, folder: str) -> dict[str, str]:

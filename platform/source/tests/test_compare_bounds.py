@@ -32,7 +32,7 @@ class Lists:
         rows = [[path, "file", DIGEST] for path in files]
         rows += [[path, "link", DIGEST] for path in links or {}]
         self.said = json.dumps(
-            {"files": rows, "submodules": [], "size": 1, "links": links or {}}
+            {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": links or {}}
         ).encode()
 
     def call(self, path: str, call: Call, body: bytes) -> bytes:
@@ -92,7 +92,7 @@ def test_the_largest_comparison_takes_less_than_100_mb() -> None:
             [f"m{n % 100}/{side}{n:06}" + "x" * 40, "file", f"{side}{n:063}"]
             for n in range(number.MOST_FILES)
         ]
-        said = {"files": rows, "submodules": [], "size": 1, "links": {}}
+        said = {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": {}}
         sides.append(json.dumps(said).encode())
         del rows, said
 
@@ -171,7 +171,9 @@ def test_a_submodule_at_the_same_commit_in_both_is_listed_once() -> None:
             if said["repository"] == 1:
                 moved = "9" * 40 if said["commit"] == "2" * 40 else "8" * 40
                 gitlinks = [["s0", moved], *([f"s{n}", "3" * 40] for n in range(1, 200))]
-            return json.dumps({"files": files, "submodules": gitlinks, "size": 1}).encode()
+            return json.dumps(
+                {"files": files, "submodules": gitlinks, "size": 1, "used": [0, 0, 0]}
+            ).encode()
 
     parts = tuple((f"s{n}", 2 + n, "a" * 32) for n in range(200))
     old = Side("1" * 40, parts, ("s1",))
@@ -181,3 +183,41 @@ def test_a_submodule_at_the_same_commit_in_both_is_listed_once() -> None:
     assert all(
         on_branch for repository, commit, on_branch in asked if commit in ("3" * 40, "9" * 40)
     )
+
+
+def test_the_lists_of_submodules_that_are_kept_stay_within_100_mb() -> None:
+    """Near the limit of the lists, nearly all in submodules, and each at another commit in the old
+    one, so that what is kept is of no use."""
+    count, rows_each = 20, 4000
+
+    class Repositories:
+        def call(self, path: str, call: Call, body: bytes) -> bytes:
+            said = json.loads(body)
+            side, repository = said["commit"][0], said["repository"]
+            rows, gitlinks = [["x", "file", DIGEST]], []
+            if repository == 1:
+                commit = "3" * 40 if side == "2" else "4" * 40
+                gitlinks = [[f"s{n}", commit] for n in range(count)]
+            else:
+                rows = [
+                    [f"d{repository}/{side}{n:06}" + "x" * 300, "file", f"{side}{n:063}"]
+                    for n in range(rows_each)
+                ]
+            answer = {"files": rows, "submodules": gitlinks, "size": 1, "used": [0, 0, 0]}
+            return json.dumps(answer).encode()
+
+    one = Repositories().call(
+        "/list", call([]), json.dumps({"commit": "3", "repository": 2}).encode()
+    )
+    assert number.LARGEST_LISTS * 0.8 < count * len(one) <= number.LARGEST_LISTS
+    parts = tuple((f"s{n}", 2 + n, "a" * 32) for n in range(count))
+    compared = replace(call(["s0"]), parts=parts, old=Side("1" * 40, parts, ("s0",)))
+    tracemalloc.start()
+    try:
+        changes.compare(Repositories(), compared)
+    except Refused as error:
+        assert error.reason == "contents"  # the changed names are over their limit
+    finally:
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+    assert peak < 100 * MB

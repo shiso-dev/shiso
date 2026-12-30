@@ -124,7 +124,8 @@ def test_a_chain_of_links_is_followed_once_for_all_modules(
     files = ["lib/l30", *(f"m{at}/x" for at in range(100))]
     rows = [[name, "file", "a" * 64] for name in files]
     rows += [[name, "link", "b" * 64] for name in chain | into]
-    said = json.dumps({"files": rows, "submodules": [], "size": 1, "links": chain | into}).encode()
+    answer = {"files": rows, "submodules": [], "size": 1, "used": [0, 0, 0], "links": chain | into}
+    said = json.dumps(answer).encode()
 
     class Lists:
         def call(self, path: str, call_: Call, body: bytes) -> bytes:
