@@ -155,7 +155,31 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 	if !refusedFor() {
 		t.Error("a postgres with a table is not refused")
 	}
-	do("postgres", "postgres", "DROP TABLE public.shiso_kept", "REVOKE CREATE ON SCHEMA public FROM PUBLIC")
+	do("postgres", "postgres", "DROP TABLE public.shiso_kept")
+	// A database is empty only when no role owns anything in it, whatever kind of object it is.
+	empty := func(database string) bool {
+		t.Helper()
+		a, err := s.about(t.Context(), postgres, set, database)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Empty
+	}
+	do("postgres", "postgres", "CREATE DATABASE shiso_x OWNER shiso_b")
+	for _, database := range []string{"postgres", "template1", "shiso_x"} {
+		if !empty(database) {
+			t.Errorf("%s as PostgreSQL makes it is not empty", database)
+		}
+	}
+	do("postgres", "postgres", "DROP DATABASE shiso_x")
+	for kind, object := range map[string]string{"DOMAIN": "shiso_d AS int", "TYPE": "shiso_e AS ENUM ('a')"} {
+		do("shiso_b", "postgres", "CREATE "+kind+" public."+object)
+		if empty("postgres") || !refusedFor() {
+			t.Errorf("a postgres with a %s of a role is taken for empty", kind)
+		}
+		do("postgres", "postgres", "DROP "+kind+" public."+strings.Fields(object)[0])
+	}
+	do("postgres", "postgres", "REVOKE CREATE ON SCHEMA public FROM PUBLIC")
 	// Whoever made his Odoo's role a superuser comes in everywhere, and would run what our role leaves there.
 	do("postgres", "postgres", "GRANT CREATE ON SCHEMA public TO PUBLIC", "ALTER ROLE shiso_b SUPERUSER")
 	is("the neighbour is a superuser", "postgres")

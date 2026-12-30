@@ -57,7 +57,7 @@ func (s server) postgresUser(ctx context.Context) (accountOf, error) {
 // aboutDB is what a database says about itself, from the catalog only: a question to a table could run its owner's code.
 type aboutDB struct {
 	Odoo    bool   // it has Odoo's table of modules, and the table is its owner's
-	Empty   bool   // nothing that somebody made is in it
+	Empty   bool   // nothing that somebody made is in it, and no role owns anything there
 	Foreign string // a foreign server for which it keeps a login
 }
 
@@ -66,7 +66,8 @@ const aboutQuery = `SELECT json_build_object(
   WHERE n.nspname = 'public' AND c.relname = 'ir_module_module' AND c.relkind = 'r' AND c.relowner = d.datdba),
  'empty', NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast')
   AND NOT EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema'))
-  AND NOT EXISTS (SELECT FROM pg_largeobject_metadata),
+  AND NOT EXISTS (SELECT FROM pg_largeobject_metadata)
+  AND NOT EXISTS (SELECT FROM pg_shdepend WHERE deptype = 'o' AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())),
  'foreign', coalesce((SELECT min(srvname) FROM pg_user_mappings), ''))`
 
 func (s server) about(ctx context.Context, owner int, set odooSettings, database string) (a aboutDB, err error) {
