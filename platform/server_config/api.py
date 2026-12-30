@@ -1,5 +1,7 @@
 """The one address that the server's own words leave SHISO by."""
 
+from typing import cast
+
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -8,8 +10,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from base.accounts.authority import AuthorityContext
+from base.accounts.models import User
+from fleet import permission_keys
 from fleet.operations import services
-from fleet.permission_keys import MANAGE_SERVERS
 from server_config import setup
 
 
@@ -31,7 +34,8 @@ class ServerSetupTextView(APIView):
             .first()
         )
         # the text names what else is on the server: the right over the whole server, or nothing
-        allowed = ctx.holds(MANAGE_SERVERS, "all") and not request.user.is_service_account  # type: ignore[union-attr]
+        user = cast(User, request.user)
+        allowed = ctx.holds(permission_keys.MANAGE_SERVERS, "all") and not user.is_service_account
         if operation is None or not allowed:
             raise Http404
         return Response(setup.shown(operation))

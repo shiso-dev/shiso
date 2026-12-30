@@ -44,6 +44,7 @@ from mail.thread_api import (
     MessageView,
 )
 from monitoring.logs_api import ContextView, ExportView, LogsView, SourcesView
+from server_config.api import ServerSetupTextView
 from shiso.attention import AttentionView
 from shiso.client_actions import ClientActionView
 from shiso.interface_preferences import (
@@ -345,6 +346,10 @@ ALLOWLIST = {
     ),
     ColumnPreferencesView: "own user/view preferences from trimmed lists (test_u4c_preferences)",
     CsvExportView: "scoped lists, trimmed columns, audited export (test_u4c_export)",
+    ServerSetupTextView: (
+        "an operation the record rules show, and only with Manage servers at All; else 404 "
+        "(test_server_setup)"
+    ),
     ViewsView: "read-only declarations; unknown and forbidden list models both return 404",
     AttentionView: "read-only; each kind checks its list permission and scoped queryset",
     NavigationView: "read-only menu metadata filtered through each item's list permissions",

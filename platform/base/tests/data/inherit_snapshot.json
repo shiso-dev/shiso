@@ -525,6 +525,18 @@
   "secret.set": [
    "name"
   ],
+  "server_config.environment_removed": [
+   "approved_by",
+   "databases",
+   "operation",
+   "part"
+  ],
+  "server_config.environment_set_up": [
+   "approved_by",
+   "databases",
+   "operation",
+   "part"
+  ],
   "server_config.signing_key_replaced": [
    "public_key"
   ],

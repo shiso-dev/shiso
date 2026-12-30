@@ -7,16 +7,18 @@ import uuid
 from typing import Any
 
 import pytest
+from allauth.core import context
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import RequestFactory
 
 from base.accounts.models import Grant, PersonCapability, Role, User
 from base.accounts.services import create_service_account
 from base.audit.models import AuditEvent
-from base.tests.invitations_grants_helpers import make_user
+from base.tests.invitations_grants_helpers import api_as, make_user
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from discovery.models import Resource
-from discovery.tests.discovery_adoption_helpers import api_as
 from fleet.agents import job_secrets, steps
 from fleet.agents.models import AgentTask
 from fleet.operations import approvals, services
@@ -44,7 +46,9 @@ def database(world: World) -> int:
     return Resource.objects.get(kind="database", name="acme_prod").pk
 
 
-def create(world: World, action: str, arguments: dict[str, Any], user: User | None = None) -> Any:
+def create(
+    world: World, action: str, arguments: dict[str, Any], user: User | None = None
+) -> Operation:
     operation, _ = services.create_operation(
         user or world.admin, action_type=action, action_version=1, arguments=arguments,
         idempotency_key=uuid.uuid4().hex, targets=[{"type": "host", "id": world.c.host.pk}],
@@ -61,7 +65,8 @@ def look(world: World, user: User | None = None, **changes: Any) -> Operation:
 
 
 def start(operation: Operation) -> tuple[dict[str, Any], AgentTask]:
-    activities.begin_execution(str(operation.pk), 0, 0)
+    approval = approvals.current_valid_approval(operation)
+    assert not activities.begin_execution(str(operation.pk), approval.pk if approval else 0, 0)
     step = activities.run_action(str(operation.pk))
     assert step is not None
     given = {key: step[key] for key in STEP_KEYS}
@@ -87,7 +92,7 @@ def looked(world: World, output: Any = None, **changes: Any) -> Operation:
 
 def approve(world: World, operation: Operation, user: User | None = None) -> None:
     user = user or world.admin
-    with clock():
+    with clock(), context.request_context(RequestFactory().post("/")):
         approvals.approve_operation(user, operation, 1, code_at(add_totp_once(user)))
 
 
@@ -178,12 +183,12 @@ def test_a_task_that_fails_leaves_no_word_of_the_agents(world: World) -> None:
         {"result": "ready", "text": ["x" * 8193]},
         {"result": "ready", "text": [""] * 1025},
         {"result": "ready", "text": ["x" * 8000] * 8},
-        {"result": "ready", "text": ["password = hunter2-hunter2"]},
+        {"result": "ready", "text": [f"a key of SHISO's own: {settings.SECRET_KEY}"]},
         {"result": "ready", "text": "one string"},
         {"result": "ready", "text": [1]},
         {"result": "ready", "text": LINES, "seen": "0" * 64},
         {"result": "done"},
-        {"result": "refused", "reason": "a\x00b"},
+        {"result": "refused", "reason": "a\x07b"},
     ],
 )
 def test_an_answer_that_cannot_be_shown_gives_no_way_on(world: World, answer: Any) -> None:
@@ -321,7 +326,7 @@ def test_done_is_told_on_the_environment(world: World) -> None:
     assert operation.state == Operation.State.SUCCEEDED
     event = AuditEvent.objects.get(action="server_config.environment_set_up")
     assert event.client_id == world.env.client_id
-    assert event.detail["databases"] == ["acme_prod"] and event.detail["part"] == "backup"
+    assert event.detail["databases"] == "acme_prod" and event.detail["part"] == "backup"
     note = Message.objects.get(model="tenancy.environment", body__startswith="Set up")
     assert "acme_prod" in note.body and str(world.env.pk) == note.record_id
 

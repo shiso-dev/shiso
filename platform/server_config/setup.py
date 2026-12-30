@@ -355,7 +355,7 @@ def _tell(operation: Operation) -> None:
         client=environment.client,
         detail={
             "part": about["part"],
-            "databases": about["databases"],
+            "databases": ", ".join(about["databases"]),
             "operation": str(operation.pk),
             "approved_by": approver.get_username() if approver else "",
         },
