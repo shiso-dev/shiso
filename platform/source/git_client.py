@@ -19,11 +19,18 @@ from source.git_service.rules import (
     HOST_KEY,
     LARGEST_MESSAGE,
     LAST_SECOND,
+    LONGEST_PATH,
+    MANIFESTS,
+    MARKS,
+    PROBLEMS,
     REASONS,
+    Refused,
     is_branch,
     is_commit,
+    is_folder,
     plain,
     read_json,
+    submodule_address,
 )
 
 GRACE_SECONDS = 30  # beyond the call's own limit: to end Git and to check the size
@@ -75,6 +82,65 @@ class Commit:
 class OnBranch:
     newest: list[Commit]
     gone: list[str]  # of the known ones: not on the branch any more
+
+
+@dataclass(frozen=True)
+class Module:
+    folder: str  # "" when the repository itself is the module
+    manifest: str  # which of MANIFESTS
+    version: str
+    licence: str
+    depends: list[str]
+    python: list[str]
+    system: list[str]
+
+
+@dataclass(frozen=True)
+class Link:
+    """A link that leads to modules, or into a submodule: then `to` is a path in that one."""
+
+    path: str
+    submodule: str
+    to: str
+    inside: bool  # a module, or what a module links to
+
+
+@dataclass(frozen=True)
+class Submodule:
+    path: str
+    address: str  # may be relative to the main repository's: `../web.git`
+    commit: str
+
+
+@dataclass(frozen=True)
+class Requirement:
+    file: str
+    line: int
+    name: str  # "" for a line that names no package
+    rule: str
+    condition: str
+    marks: list[str]
+
+
+@dataclass(frozen=True)
+class Problem:
+    kind: str
+    file: str  # the first one, of `count`
+    module: str  # its folder, when the problem is only that module's
+    count: int
+    line: int
+
+
+@dataclass(frozen=True)
+class Contents:
+    """What one commit of one repository holds. Its submodules are other repositories: what they
+    hold takes a call for each."""
+
+    modules: list[Module]
+    links: list[Link]
+    submodules: list[Submodule]
+    requirements: list[Requirement]
+    problems: list[Problem]
 
 
 def host_key(service: str, repository: int, address: str, ip: str, seconds: int) -> str:
@@ -136,6 +202,20 @@ def commits(
         seconds,
         lambda answer: _on_branches(answer, known, count),
     )
+    return found
+
+
+def read(
+    service: str, repository: int, mark: str, commit: str, largest: int, seconds: int,
+    on_branch: bool = False, folders: tuple[str, ...] = (),
+) -> Contents:  # fmt: skip
+    """What a commit in the copy holds. `largest`: bytes of a manifest. `on_branch`: only when it is
+    on a branch or tag. `folders`: where modules of another repository link to."""
+    body = {
+        "repository": repository, "mark": mark, "commit": commit, "largest": largest,
+        "on_branch": on_branch, "folders": list(folders), "seconds": seconds,
+    }  # fmt: skip
+    found: Contents = _call(service, "/read", body, seconds, _contents)
     return found
 
 
@@ -259,3 +339,73 @@ def _commit(found: Any) -> Commit:
     if not all(isinstance(text, str) and plain(text) == text for text in (title, author)):
         raise ValueError
     return Commit(number, title, author, at)
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and plain(value) == value
+
+
+def _path(value: Any) -> bool:
+    return isinstance(value, str) and plain(value, LONGEST_PATH) == value
+
+
+def _texts(value: Any) -> bool:
+    return isinstance(value, list) and all(map(_text, value))
+
+
+def _folder(value: Any) -> bool:
+    return value == "" or is_folder(value)
+
+
+def _count(value: Any) -> bool:
+    return type(value) is int and 0 <= value < 2**31
+
+
+def _taken(value: Any) -> bool:
+    try:
+        return isinstance(value, str) and submodule_address(value) == value
+    except Refused:
+        return False
+
+
+def _package(value: Any) -> bool:
+    return _text(value) and " " not in value
+
+
+# Of each field of a part of `Contents`, what it may be.
+PARTS: dict[str, tuple[Any, dict[str, Callable[[Any], bool]]]] = {
+    "modules": (Module, {
+        "folder": _folder, "manifest": lambda value: value in MANIFESTS, "version": _text,
+        "licence": _text, "depends": _texts, "python": _texts, "system": _texts,
+    }),
+    "links": (Link, {
+        "path": is_folder, "submodule": _folder, "to": _folder,
+        "inside": lambda value: isinstance(value, bool),
+    }),
+    "submodules": (Submodule, {"path": is_folder, "address": _taken, "commit": is_commit}),
+    "requirements": (Requirement, {
+        "file": is_folder, "line": _count, "name": _package, "rule": _text, "condition": _text,
+        "marks": lambda value: isinstance(value, list) and all(one in MARKS for one in value),
+    }),
+    "problems": (Problem, {
+        "kind": lambda value: isinstance(value, str) and value in PROBLEMS, "file": _path,
+        "module": _folder, "count": lambda value: _count(value) and value > 0, "line": _count,
+    }),
+}  # fmt: skip
+
+
+def _contents(body: bytes) -> Contents:
+    answer = read_json(body, set(PARTS))
+    return Contents(**{name: _part(name, answer[name]) for name in PARTS})
+
+
+def _part(name: str, rows: Any) -> list[Any]:
+    kind, fields = PARTS[name]
+    if not isinstance(rows, list):
+        raise ValueError
+    for row in rows:
+        if not isinstance(row, dict) or row.keys() != fields.keys():
+            raise ValueError
+        if not all(fits(row[field]) for field, fits in fields.items()):
+            raise ValueError
+    return [kind(**row) for row in rows]

@@ -10,7 +10,7 @@ import traceback
 from dataclasses import replace
 from pathlib import Path
 
-from source.git_service import calls
+from source.git_service import calls, contents
 from source.git_service.processes import protect
 from source.git_service.rules import LARGEST_MESSAGE, Refused, read_call
 
@@ -20,6 +20,7 @@ CALLS = {
     "/can-write": calls.can_write,
     "/fetch": calls.fetch,
     "/commits": calls.commits,
+    "/read": contents.read,
     "/forget": calls.forget,
 }
 
