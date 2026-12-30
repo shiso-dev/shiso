@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -157,7 +158,13 @@ func (g *git) moduleURLs(ctx context.Context, entries []entry) (map[string]strin
 	if file == nil {
 		return nil, nil
 	}
-	if file.mode != modeFile && file.mode != modeProgram || file.size > maxModules {
+	if file.mode != modeFile && file.mode != modeProgram {
+		return nil, fail(badModules)
+	}
+	if !slices.ContainsFunc(entries, func(e entry) bool { return e.mode == modeModule }) {
+		return nil, nil // it says nothing about this commit
+	}
+	if file.size > maxModules {
 		return nil, fail(badModules)
 	}
 	text, err := g.output(ctx, 4*maxModules, nil, "config", "--no-includes", "--blob="+file.object, "--list", "-z")
@@ -330,12 +337,23 @@ func writeCommit(ctx context.Context, main *git, commit string, l Allowed, copyO
 		}
 		files, size = files+n, size+bytes
 	}
-	for name, target := range links { // last, so no file is written through one
+	return files, size, writeLinks(ctx, root, links, main.over) // last, so no file is written through one
+}
+
+// writeLinks makes the links, and ends like a call of Git when the run is stopped or the disk is full.
+func writeLinks(ctx context.Context, root *os.Root, links map[string]string, over func() error) error {
+	for name, target := range links {
+		if err := context.Cause(ctx); err != nil {
+			return err
+		}
+		if err := over(); err != nil {
+			return err
+		}
 		if err := errors.Join(root.MkdirAll(path.Dir(name), 0o700), root.Symlink(target, name)); err != nil {
-			return 0, 0, taken(err)
+			return taken(err)
 		}
 	}
-	return files, size, nil
+	return nil
 }
 
 func (p part) write(ctx context.Context, root *os.Root, links map[string]string) (files int, size int64, err error) {

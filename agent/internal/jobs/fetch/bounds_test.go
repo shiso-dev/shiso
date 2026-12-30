@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -248,4 +249,50 @@ func TestWhatACutOffRunLeavesDoesNotCount(t *testing.T) {
 	if _, err := os.Lstat(version + "/" + recordFile); !os.IsNotExist(err) {
 		t.Error("the record stays with files that are not whole")
 	}
+}
+
+// Links are written after the files, and a stop or a full disk ends that too.
+func TestNoLinkIsWrittenAfterAStop(t *testing.T) {
+	folder := t.TempDir()
+	root, err := os.OpenRoot(folder)
+	ok(t, err)
+	defer root.Close()
+	links := map[string]string{"a": "x", "b/c": "y"}
+	stoppedRun, cancel := context.WithCancelCause(context.Background())
+	cancel(fail(stopped))
+	free := func() error { return nil }
+	for word, err := range map[string]error{
+		stopped:  writeLinks(stoppedRun, root, links, free),
+		diskFull: writeLinks(context.Background(), root, links, func() error { return fail(diskFull) }),
+	} {
+		if err == nil || err.Error() != word {
+			t.Errorf("%v, want %s", err, word)
+		}
+	}
+	if found, _ := os.ReadDir(folder); len(found) != 0 {
+		t.Errorf("written: %v", found)
+	}
+	ok(t, writeLinks(context.Background(), root, links, free))
+}
+
+// The paths and targets of the links lie in memory until the end.
+func TestTheTargetsOfAllLinksCountTogether(t *testing.T) {
+	r := &room{left: mostVersion}
+	e := entry{mode: modeLink, path: "link", size: 4000}
+	var err error
+	n := 0
+	for ; err == nil && n < mostLinks; n++ {
+		err = r.take(e, "")
+	}
+	if err == nil || err.Error() != tooManyFiles || n >= mostLinks || n*int(e.size) > maxKept+int(e.size) {
+		t.Errorf("%d links: %v", n, err)
+	}
+}
+
+// Without a submodule, .gitmodules says nothing about the commit.
+func TestGitmodulesWithoutASubmoduleIsNotRead(t *testing.T) {
+	g := newRig(t)
+	main := newRepo(t, "main")
+	g.allow(main.ssh())
+	g.wantReady(g.all(main.raw([2]string{"100644 .gitmodules", main.blob("[submodule")})))
 }

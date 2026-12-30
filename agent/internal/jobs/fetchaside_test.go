@@ -46,3 +46,18 @@ func TestAFetchUserWithAnotherGroupIsRefused(t *testing.T) {
 	w.units[fetchUnit41] = map[string]string{"Id": fetchUnit41, "User": fetchUser41, "SupplementaryGroups": other}
 	w.refuses("a group of the unit", "group", argsOf())
 }
+
+// Removing it by its name asks first, as every command that writes.
+func TestARemovalOfAFetchJobAsksFirst(t *testing.T) {
+	w := allowedWorld(t)
+	before := w.tree()
+	if err := w.s.removeFetchAlone(context.Background(), 41, strings.NewReader("no\n"), io.Discard); err == nil || w.tree() != before {
+		t.Errorf("a no changed something: %v", err)
+	}
+	if err := w.s.removeFetchAlone(context.Background(), 41, strings.NewReader("yes\n"), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if w.read(fetchFile41) != "" {
+		t.Error("the unit stays")
+	}
+}

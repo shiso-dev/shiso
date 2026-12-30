@@ -178,6 +178,23 @@ func (s server) makeFetch(ctx context.Context, f fetchJob) error {
 	return nil
 }
 
+// removeFetchAlone removes the fetch job by its own command: it says what goes, asks, and holds the lock of the server.
+// removeDeploy did both already when it calls removeFetch.
+func (s server) removeFetchAlone(ctx context.Context, environment int64, in io.Reader, out io.Writer) error {
+	name := fetchName(environment)
+	before := s.see(filepath.Join(unitDir, name+".service"))
+	fmt.Fprintf(out, "%s.service: the fetch job of environment %d goes, with its user and the code that it fetched. Releases stay.\n", name, environment)
+	lock, err := s.agreed(before, in, out)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := s.idle(ctx, name); err != nil {
+		return err
+	}
+	return s.removeFetch(ctx, environment)
+}
+
 // removeFetch takes the fetch job of an environment away, with the code that it fetched. What was placed as a release
 // stays. All of it may be gone already.
 func (s server) removeFetch(ctx context.Context, environment int64) error {
