@@ -106,7 +106,7 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 	if s.missing != nil {
 		if names := s.missing(); len(names) > 0 {
 			return f, nil, withLines{fmt.Errorf("this server lacks %s, which fetching code needs: install git, openssh-client and ca-certificates. %s",
-				strings.Join(names, ", "), seeLast), "  " + installLine}
+				strings.Join(names, ", "), seeLast), linesFor([]reached{{lines: installLine}})}
 		}
 	}
 	name := fetchName(l.Environment)
