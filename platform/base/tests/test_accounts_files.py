@@ -152,7 +152,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 help="Test a backup destination from a server, which gives that server the login "
                 "of the storage.",
             )
-            children.insert(keys.index("add_servers") + 2, connections)
+            children.insert(keys.index("discover_hosts"), connections)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"

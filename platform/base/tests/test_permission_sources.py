@@ -209,11 +209,11 @@ def test_the_loaded_catalogue_is_unchanged_by_the_move():
     ]
     assert group == [
         "configure_access",
+        "manage_connections",
         "discover_hosts",
         "adopt_inventory",
         "add_servers",
         "mail_clear_history",
-        "manage_connections",
     ]
 
 
