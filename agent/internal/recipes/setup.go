@@ -3,6 +3,7 @@ package recipes
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
@@ -28,6 +29,13 @@ func setupOutput(r deploy.Result) (map[string]any, error, error) {
 	out := map[string]any{"result": r["result"][0]}
 	if len(r["reason"]) == 1 {
 		out["reason"] = r["reason"][0]
+	}
+	if n := r["others"]; len(n) == 1 {
+		others, err := strconv.ParseInt(n[0], 10, 64)
+		if err != nil {
+			return nil, nil, errors.New("the answer of the setup job counts no number")
+		}
+		out["others"] = others
 	}
 	if lines, given := r[deploy.Text]; given {
 		list := []any{}

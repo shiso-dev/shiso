@@ -104,13 +104,17 @@ func (s server) lookAt(ctx context.Context, environment int64, l setup.Look) dep
 	if kept := s.keepLast(environment, l.Setup, &shown, err); kept != nil {
 		return refused(fmt.Errorf("the text cannot be kept on the server: %w", kept))
 	}
-	switch {
-	case err != nil:
+	if err != nil {
 		return refused(err)
-	case ready:
-		return deploy.Result{"result": {"ready"}, deploy.Text: shown.lines()}
 	}
-	return deploy.Result{"result": {"nothing"}, deploy.Text: shown.lines()}
+	answer := deploy.Result{"result": {"nothing"}, deploy.Text: shown.lines()}
+	if ready {
+		answer["result"] = []string{"ready"}
+	}
+	if shown.others != "" {
+		answer["others"] = []string{shown.others}
+	}
+	return answer
 }
 
 func (s server) obey(ctx context.Context, r setup.Request) deploy.Result {
@@ -268,7 +272,10 @@ func (s server) useUp(order statement.Statement) error {
 
 // screen is what a function shows. A line that an administrator could paste is for the server alone: whoever takes over
 // SHISO could show one of his own in its place.
-type screen struct{ full, sent bytes.Buffer }
+type screen struct {
+	full, sent bytes.Buffer
+	others     string // how many things beyond the environment its code reaches; "" when nothing looked
+}
 
 func (s *screen) Write(b []byte) (int, error) {
 	s.full.Write(b)

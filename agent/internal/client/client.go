@@ -78,6 +78,8 @@ type Options struct {
 	OnTask func(ctx context.Context, body []byte) error
 	// Unfinished lists the journal entries the heartbeat reports (section 6.2); nil means none.
 	Unfinished func() []Unfinished
+	// ApprovalKeys is what the heartbeat says about the yes for this server: empty means none, nil says nothing.
+	ApprovalKeys func() []string
 	// Hold, when it returns true, pauses polling for tasks (heartbeats go on): an agent in probation
 	// after an update takes no work until the updater confirms it (decision 0033).
 	Hold func() bool
@@ -100,11 +102,12 @@ type Samples interface {
 
 type Client struct {
 	Options
-	sampling bool         // the platform answered with `interval_s`: it takes `samples`
-	skewMs   atomic.Int64 // server time minus agent clock, from the latest measurement; 0 before the first
-	version  int          // Shiso-Agent-Protocol value in use
-	platform *Range
-	failures int
+	sampling    bool         // the platform answered with `interval_s`: it takes `samples`
+	takesServer bool         // the platform answered with `takes_server`: it takes `server`
+	skewMs      atomic.Int64 // server time minus agent clock, from the latest measurement; 0 before the first
+	version     int          // Shiso-Agent-Protocol value in use
+	platform    *Range
+	failures    int
 	// mu serialises requests: the main loop and the result reporter share one client, and call
 	// changes the key, the protocol version and the platform range.
 	mu        sync.Mutex
@@ -255,6 +258,12 @@ type heartbeatBody struct {
 	Unfinished   []Unfinished    `json:"unfinished"`
 	Samples      []sample.Sample `json:"samples,omitempty"`
 	Dropped      int64           `json:"dropped,omitempty"`
+	Server       *serverState    `json:"server,omitempty"`
+}
+
+// serverState is the yes for the server as the agent reads it now.
+type serverState struct {
+	ApprovalKeys []string `json:"approval_keys"` // empty: no order counts here
 }
 
 // Heartbeat posts one heartbeat and measures the clock skew from its response:
@@ -273,11 +282,19 @@ func (c *Client) Heartbeat(ctx context.Context) error {
 	if c.Samples != nil && c.sampling { // an older platform refuses fields it does not know
 		hb.Samples, hb.Dropped = c.Samples.Pending()
 	}
+	if c.ApprovalKeys != nil && c.takesServer { // as with samples
+		if keys := c.ApprovalKeys(); keys != nil {
+			hb.Server = &serverState{keys}
+		}
+	}
 	body, _ := json.Marshal(hb)
 	r, err := c.call(ctx, "POST", heartbeatPath, body)
 	if err != nil {
 		var ae *APIError
-		if len(hb.Samples) > 0 && errors.As(err, &ae) && ae.Status == http.StatusBadRequest {
+		refused := errors.As(err, &ae) && ae.Status == http.StatusBadRequest
+		if refused && hb.Server != nil {
+			c.takesServer = false // an older platform, after a rollback; the samples wait for the next one
+		} else if refused && len(hb.Samples) > 0 {
 			// An older platform (after a rollback) refuses the new fields: stop sending them and
 			// drop the batch, so a bad sample can never block heartbeats.
 			c.sampling = false
@@ -290,11 +307,13 @@ func (c *Client) Heartbeat(ctx context.Context) error {
 		Protocol     *Range            `json:"protocol"`
 		IntervalS    *int              `json:"interval_s"`
 		Probes       []json.RawMessage `json:"probes"`
+		TakesServer  bool              `json:"takes_server"`
 	}
 	if err := json.Unmarshal(r.body, &hr); err != nil || hr.ServerTimeMS == 0 {
 		return fmt.Errorf("heartbeat response is not the documented JSON: %v", err)
 	}
 	c.skewMs.Store(hr.ServerTimeMS - (r.sent.UnixMilli()+r.received.UnixMilli())/2)
+	c.takesServer = hr.TakesServer // asked again on every reply
 	if c.Samples != nil {
 		c.Samples.Ack(hb.Samples, hb.Dropped) // only a 200 empties the queue
 		c.sampling = hr.IntervalS != nil      // asked again on every reply

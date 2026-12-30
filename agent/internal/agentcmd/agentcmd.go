@@ -19,6 +19,7 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/client"
 	"github.com/shiso-dev/shiso/agent/internal/config"
 	"github.com/shiso-dev/shiso/agent/internal/helper"
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/journal"
 	"github.com/shiso-dev/shiso/agent/internal/logs"
 	"github.com/shiso-dev/shiso/agent/internal/sample"
@@ -240,6 +241,7 @@ func Run(ctx context.Context, env Env, cfg config.Config) error {
 		},
 	})
 	c.OnTask, c.Unfinished = engine.Handle, engine.Unfinished
+	c.ApprovalKeys = jobs.ApprovalKeys
 	sampler := sample.New(cfg.ProbeTargets, helper.Client{}, env.Log)
 	c.Samples = sampler
 	samplerDone := make(chan struct{})

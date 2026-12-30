@@ -134,6 +134,13 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
+	if s, ok := out.(*screen); ok { // SHISO tells people of a project this number, and no name
+		others := map[string]bool{}
+		for _, who := range shared {
+			others[who.what] = true // all that nobody can name is one
+		}
+		s.others = strconv.Itoa(len(others))
+	}
 	if len(w.changed) == 0 && !w.unread {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
