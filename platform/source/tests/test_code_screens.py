@@ -21,8 +21,8 @@ from source.tests.test_environment_branch import CHOSEN, MODELS, choose, environ
 pytestmark = pytest.mark.django_db
 ENVIRONMENT = "/api/v1/models/tenancy.environment/"
 CODE = (
-    "code_repository", "branch_choice", "newest_commit", "code_state", "code_reached_at",
-    "running_commit", "code_commits",
+    "code_repository", "branch_choice", "newest_commit", "newest_commit_state", "code_state",
+    "code_reached_at", "running_commit", "code_commits",
 )  # fmt: skip
 NO_REPOSITORY = {
     "id": None, "branch": None, "name": "", "gone": False, "repository": None,
@@ -144,8 +144,8 @@ def test_the_tab_code_says_since_when_the_host_is_not_reached(world: Any) -> Non
     assert parse_datetime(shown["code_reached_at"]) == then
     form = declarations()["tenancy.Environment"].form
     tab = next(node for node in form.children if node.key == "code")
-    assert [node.key for node in walk(tab)][3:6] == [
-        "newest_commit", "code_state", "code_reached_at",
+    assert [node.key for node in walk(tab)][3:7] == [
+        "newest_commit", "newest_commit_state", "code_state", "code_reached_at",
     ]  # fmt: skip
 
 

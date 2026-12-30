@@ -1,6 +1,7 @@
 """The page and the list of commits as a person reads them: what is said must be true, and what is
 advised must help."""
 
+import itertools
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -42,8 +43,12 @@ CONNECTOR = "https://git.example.com/oca/connector.git"
 PASSING = ("busy", "service", "no_copy")
 
 
+BOSSES = itertools.count()
+
+
 def page(commit: Commit, person: Any = None) -> dict[str, Any]:
-    row: dict[str, Any] = (person or api_of("boss")).get(f"{COMMITS}{commit.pk}").json()
+    person = person or api_of(f"boss{next(BOSSES)}")  # a new one: the name is taken once
+    row: dict[str, Any] = person.get(f"{COMMITS}{commit.pk}").json()
     return row
 
 
@@ -208,7 +213,9 @@ def test_environments_with_one_odoo_share_a_row(
     branch = EnvironmentBranch.objects.get().branch
     seen = [EnvironmentBranch.objects.get().environment]
     for at in range(7):
-        env = environment(world.a1, f"staging{at}")
+        env = Environment.objects.create(
+            project=world.a1, client=world.a1.client, kind="staging", name=f"staging{at}"
+        )
         EnvironmentBranch.objects.create(environment=env, branch=branch)
         seen.append(env)
     for env in seen:
@@ -391,7 +398,7 @@ def test_a_missing_repository_is_a_click_away_for_who_may_add_one(
     commit = read_with(world, holds, with_sub())
     (link,) = page(commit)["add_repository"]
     assert link["href"] == f"/repositories/new?project={world.a1.pk}&use=submodule"
-    reader = api_of("dev", "developer", project=world.a1)
+    reader = api_of("consultant", "functional_consultant", project=world.a1)
     assert page(commit, reader)["add_repository"] is None
 
 
