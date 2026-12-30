@@ -372,7 +372,7 @@ def test_on_a_phone_a_value_stands_by_its_label_and_a_line_starts_with_its_entri
     go(page, live_server, f"/operations/{operation.pk}?view=form")
     page.get_by_role("tab", name="Technical details").click()
     result = page.locator("section[aria-label=Result]")
-    expect(result).to_contain_text("Server, ID 1")
+    expect(result.get_by_text("ID 1", exact=True)).to_be_visible()
     gaps: dict[str, float] = result.evaluate("""s => {
       const rows = [...s.querySelectorAll('dt')].map(t => [t, t.nextElementSibling])
         .filter(([, d]) => !d.querySelector('dl'));
