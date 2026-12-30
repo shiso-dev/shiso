@@ -18,7 +18,8 @@
     <field name="inherit_id" ref="base.tenancy_project_view_list"/>
     <field name="arch" type="xml">
       <xpath expr="//field[@name='client_name']" position="after">
-        <field name="environment_health" string="Status" widget="status"/>
+        <field name="environment_health" string="Status" widget="status"
+               help="All healthy: every environment answers, and nothing else is wrong.&#10;N with a problem: the colour is the worst of them; the project's environments say which.&#10;N not monitored: no health check reports for them.&#10;N not known yet: monitored, with no fresh reading.&#10;N not monitored or not known: some of each.&#10;Empty: no environment that you can see."/>
       </xpath>
     </field>
   </record>

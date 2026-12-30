@@ -65,6 +65,8 @@
     order: 3;
   }
   .stacked td > div {
+    /* a cell cuts long text off; here it wraps, and the help icon's hit area reaches out */
+    overflow: visible;
     /* numbers start where the other values start */
     text-align: start;
     white-space: normal;

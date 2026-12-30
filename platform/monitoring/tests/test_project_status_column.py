@@ -39,6 +39,8 @@ def test_the_list_has_a_status_column_in_the_cards_words(world: SimpleNamespace)
     status = columns(make_admin("boss"))["environment_health"]
     assert (status["label"], status["widget"]) == ("Status", "status")
     assert not status.get("ordering")
+    for words in ("All healthy", "with a problem", "not monitored", "not known yet", "Empty:"):
+        assert words in status.get("help", ""), words
 
 
 def test_each_person_reads_only_what_the_card_would_show(world: SimpleNamespace) -> None:

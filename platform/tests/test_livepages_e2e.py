@@ -10,9 +10,13 @@ from playwright.sync_api import expect
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import make_admin
 from base.tests.outbox_helpers import committed
+from fleet.agents.models import Agent
+from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent, make_host
+from fleet.tests.test_u5a import operation_at
 from monitoring.tests.alerts_helpers import make_incident
 from monitoring.tests.monitoring_helpers import agent_sample, run_partitions
+from monitoring.tests.test_environment_status import monitored
 
 from .test_u4a_e2e import authenticate
 from .test_web_e2e import page as page  # noqa: F401
@@ -114,7 +118,7 @@ def test_the_health_panel_is_there_with_its_servers_page(page, live_server, worl
     held = hold(page, "monitoring/series")
     page.get_by_role("link", name="web-1").click()
     wait_for_one(page, held)  # the charts are asked for
-    page.wait_for_timeout(1000)  # and the page waits for them: the list is still there
+    page.wait_for_timeout(300)  # and the page waits a moment for them: the list is still there
     expect(page.get_by_role("link", name="web-1")).to_be_visible()
     release(page, held)
     expect(page.locator("main [role=tab]").first).to_be_visible(timeout=20_000)
@@ -124,22 +128,95 @@ def test_the_health_panel_is_there_with_its_servers_page(page, live_server, worl
     assert page.evaluate("shifts") == 0
 
 
-def test_a_finger_finds_the_help_of_a_row_and_does_not_open_it(page, live_server, world):  # noqa: F811
+# what a finger hits 11 px beside the middle of each help icon
+HITS = """b => {
+  const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  return [[11,0],[-11,0],[0,11],[0,-11]].filter(([dx,dy]) =>
+    !b.contains(document.elementFromPoint(x+dx, y+dy)));
+}"""
+
+
+def test_a_finger_finds_every_help_icon_and_does_not_open_the_row(page, live_server, world):  # noqa: F811
     authenticate(page, live_server, make_admin("finger-admin"))
     page.set_viewport_size({"width": 390, "height": 800})
+    env = world.envs["A1-stg"]
+    make_incident(environment=env, subject="down")
+    for address in ("/environments?view=list", "/projects?view=list", f"/environments/{env.pk}"):
+        page.goto(f"{live_server.url}{address}")
+        icons = page.locator("main button[aria-label^='Help:']:visible")
+        expect(icons.first).to_be_visible(timeout=20_000)
+        page.wait_for_load_state("networkidle")
+        missed = []
+        for button in icons.all():
+            button.evaluate("b => b.scrollIntoView({block: 'center'})")
+            if sides := button.evaluate(HITS):
+                missed.append((button.get_attribute("aria-label"), sides))
+        assert not missed, (address, missed[:5])
     page.goto(f"{live_server.url}/environments?view=list")
-    button = page.locator("main tbody button[aria-label^='Help:']").first
+    button = page.locator("main tbody button[aria-label^='Help:']:visible").first
     expect(button).to_be_visible(timeout=20_000)
-    button.scroll_into_view_if_needed()
-    hits = button.evaluate("""b => {
-      const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      return [[11,0],[-11,0],[0,11],[0,-11]].map(([dx,dy]) =>
-        b.contains(document.elementFromPoint(x+dx, y+dy)));
-    }""")
-    assert hits == [True] * 4
     box = button.bounding_box()
     assert box and box["width"] < 20  # the drawing keeps its size
     address = page.url
     page.mouse.click(box["x"] + box["width"] / 2 + 11, box["y"] + box["height"] / 2)
     page.wait_for_timeout(500)
     assert page.url == address
+
+
+def test_the_summary_follows_its_latest_operation(page, live_server, world):  # noqa: F811
+    admin = make_admin("summary-admin")
+    env = world.envs["A1-stg"]
+    operation = operation_at(admin, env, timezone.now().isoformat(), 1)
+    Operation.objects.filter(pk=operation).update(state="queued", status="Queued")
+    authenticate(page, live_server, admin)
+    page.goto(f"{live_server.url}/environments/{env.pk}")
+    latest = page.locator("main dt:text-is('Latest operation') + dd")
+    expect(latest).to_contain_text("Queued", timeout=20_000)
+    Operation.objects.filter(pk=operation).update(state="succeeded", status="Succeeded")
+    expect(latest).to_contain_text("Succeeded", timeout=25_000)
+
+
+# the height of every chart card, and where the message area stands, at every frame from now on
+FRAMES = """() => {
+  window.heights = new Set(); window.tops = [];
+  const frame = () => {
+    for (const card of document.querySelectorAll('main [class*=charts] > [class*=card]'))
+      heights.add(Math.round(card.getBoundingClientRect().height));
+    const found = document.querySelector('main [class*=chatter]');
+    const top = found && Math.round(found.getBoundingClientRect().top + scrollY);
+    if (found && tops.at(-1) !== top) tops.push(top);
+    requestAnimationFrame(frame);
+  };
+  frame();
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_the_charts_of_an_environment_keep_their_size(page, live_server, world, width):  # noqa: F811
+    authenticate(page, live_server, make_admin(f"charts-admin-{width}"))
+    env = world.envs["A1-stg"]
+    monitored(env, {"state": 1, "http_status": 200, "latency_ms": 40})
+    readings = {"host.cpu_permille": 120, "host.disk_used_bytes": 5, "host.disk_total_bytes": 9}
+    Agent.objects.get().on_samples([agent_sample(timezone.now(), **readings)], timezone.now())
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{live_server.url}/environments/{env.pk}")
+    expect(page.locator("main [class*=chatter] button").first).to_be_visible(timeout=20_000)
+    page.wait_for_load_state("networkidle")
+    page.evaluate(FRAMES)
+    held = hold(page, "monitoring/series")
+    page.get_by_role("tab", name="Health").click()
+    wait_for_one(page, held)
+    page.wait_for_timeout(500)
+    release(page, held)
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    assert len(page.evaluate("tops")) <= 2, page.evaluate("tops")  # one move at most
+    assert len(page.evaluate("[...heights]")) == 1, page.evaluate("[...heights]")
+    held = hold(page, "monitoring/series")
+    page.get_by_role("button", name="7d").click()
+    wait_for_one(page, held)
+    page.wait_for_timeout(300)
+    release(page, held)
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    assert len(page.evaluate("[...heights]")) == 1, page.evaluate("[...heights]")
