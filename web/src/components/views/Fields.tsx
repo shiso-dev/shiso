@@ -332,15 +332,18 @@ function Rows({
   value,
   hide,
   depth = 0,
+  label,
 }: {
   value: unknown;
   hide: string[];
   depth?: number;
+  /** What the row above is called; its value does not say it again. */
+  label?: string;
 }) {
   if (Array.isArray(value)) {
     if (value.length === 0) return "None";
     if (value.length === 1)
-      return <Rows value={value[0]} hide={hide} depth={depth} />;
+      return <Rows value={value[0]} hide={hide} depth={depth} label={label} />;
     return (
       <ul
         className={
@@ -357,7 +360,7 @@ function Rows({
   }
   if (isTarget(value, hide)) {
     const { type, id } = value as { type: string; id: number };
-    return `${TYPES[type] ?? readable(type)}, ID ${id}`;
+    return record(type, id, label);
   }
   if (isObject(value)) {
     const rows = shownRows(value, hide);
@@ -365,13 +368,21 @@ function Rows({
     return (
       <dl className={styles.detailRows}>
         {rows.map(([key, item]) => {
+          const name = LABELS[key] ?? readable(key.replace(/_at$/, ""));
           const words = named(key, item);
           const group = !words && isGroup(item, hide);
           return (
             <div key={key} style={{ "--depth": depth } as CSSProperties}>
-              <dt>{LABELS[key] ?? readable(key.replace(/_at$/, ""))}</dt>
+              <dt>{name}</dt>
               <dd className={group ? styles.detailNest : undefined}>
-                {words ?? <Rows value={item} hide={hide} depth={depth + 1} />}
+                {words ?? (
+                  <Rows
+                    value={item}
+                    hide={hide}
+                    depth={depth + 1}
+                    label={name}
+                  />
+                )}
               </dd>
             </div>
           );
@@ -389,6 +400,11 @@ function Rows({
 }
 /** The app's word for a kind of record, where the key is not it. */
 const TYPES: Record<string, string> = { host: "Server" };
+/** One record by its kind and number; the number alone where the label is the kind. */
+function record(type: string, id: number, label?: string) {
+  const kind = TYPES[type] ?? readable(type);
+  return kind === label ? `ID ${id}` : `${kind}, ID ${id}`;
+}
 /** A key that the tab Plan says in words of its own. */
 const LABELS: Record<string, string> = {
   host: TYPES.host,
@@ -399,7 +415,7 @@ const LABELS: Record<string, string> = {
 function named(key: string, value: unknown) {
   if (key === "digest" && value === "") return "Not shown";
   if (key === "host" && typeof value === "number")
-    return `${TYPES.host}, ID ${value}`;
+    return record(key, value, TYPES.host);
   if (key !== "shared") return null;
   if (typeof value === "number")
     return `${value} environment${value === 1 ? "" : "s"}`;

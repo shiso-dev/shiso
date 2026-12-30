@@ -1067,9 +1067,9 @@ p.menuItem {
   font-size: var(--text-13);
 }
 /* Technical details: one grid a section, and all that is nested takes its two columns over. */
-/* a section further down stands apart from the one above */
+/* a section further down stands about twice as far off as a row */
 section + section > .detailTitle {
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-12);
 }
 .detailRows {
   display: grid;
