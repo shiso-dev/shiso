@@ -52,6 +52,7 @@ FAILED = {
     "commit_gone": "This commit is not in the repository any more.",
     "loose": "This commit is on no branch or tag of the repository.",
     "contents": "This commit holds more files or modules than SHISO can read.",
+    "misfit": "The Git service's answer does not fit.",
     "busy": "Another call for this repository took the whole time.",
     "failed": "Git could not read the repository.",
 }
@@ -155,6 +156,7 @@ LAST_SECOND = 253_402_300_799  # of the year 9999, where dates end in Python and
 
 
 LONGEST_PATH = 500
+MOST_SUBMODULES = 200  # of one commit
 
 
 def plain(text: str, longest: int = LONGEST_TEXT) -> str:
@@ -181,7 +183,7 @@ MANIFESTS = ("__manifest__.py", "__openerp__.py")  # the first one counts
 PROBLEMS = {
     "manifest", "manifest_large", "manifest_ended", "requirements_large", "requirements_ended",
     "link", "link_nested", "entry", "name", "lfs", "compiled",
-    "submodule_path", "submodule_address",
+    "submodule_path", "submodule_address", "extension",
 }  # fmt: skip
 MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line
 RELATIVE = re.compile(r"(?:\.\.?/)+[A-Za-z0-9._~]" + _PATH)  # to the main repository's address
