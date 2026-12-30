@@ -26,6 +26,8 @@ type server struct {
 	chown func(path string, fd, uid, gid int) error
 	owner func(path string, info fs.FileInfo) (uid, gid string)
 	reach func(who accountOf, path string) error
+	// readOnly is nil but in the tests: whether the disk under path is one that this process may not write.
+	readOnly func(path string) bool
 	// taking: removeServer runs the other commands, after its own question and with the lock.
 	taking bool
 	// approve answers in place of an administrator: the setup job has it. It has the lock of the server too.
