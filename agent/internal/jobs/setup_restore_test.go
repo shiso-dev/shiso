@@ -22,7 +22,7 @@ const (
 func restoreWorld(t *testing.T) *world {
 	t.Helper()
 	w := backupWorld(t)
-	w.write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nodoo:x:4041:4041::/var/lib/odoo:/bin/false\nanna:x:1001:1001::/home/anna:/bin/sh\n")
+	w.write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nodoo:x:4041:4041::/var/lib/odoo:/bin/false\nanna:x:1001:1001::/home/deploy:/bin/sh\n")
 	w.write("/proc/self/mountinfo", "22 1 8:1 / / rw,relatime - ext4 /dev/sda1 rw\n")
 	w.write(codeFile, "code")
 	return w
@@ -110,7 +110,7 @@ func TestNoRestoreTestThatOpensMore(t *testing.T) {
 		"two names with one number":           {"shares its number", codeFolder, func(w *world) { w.users["alias"] = "4041 alias" }},
 		"a user that somebody else made":      {"did not make", codeFolder, func(w *world) { w.users["shiso-test-41"], w.groups["shiso-test-41"] = "990 shiso-test-41", "990" }},
 		"a folder of the system":              {"/etc is not for", "/etc/odoo", func(*world) {}},
-		"a home":                              {"home of the user anna", "/home/anna", func(w *world) { w.write("/home/anna/x.py", "") }},
+		"a home":                              {"home of the user anna", "/home/deploy", func(w *world) { w.write("/home/deploy/x.py", "") }},
 		"code that Odoo cannot reach": {"cannot reach", codeFolder, func(w *world) {
 			w.s.reach = func(_ accountOf, path string) error {
 				if strings.HasSuffix(path, codeFolder) {
