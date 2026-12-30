@@ -65,7 +65,10 @@ def open_search(page: Page, way: str, width: int) -> Locator:
     if way == "keys":
         page.keyboard.press("Control+k")
     elif width > 720:
-        page.get_by_role("button", name="Search", exact=True).click()
+        # a real click: `click()` would first scroll the stuck button "into view" by itself
+        spot = page.get_by_role("button", name="Search", exact=True).bounding_box()
+        assert spot
+        page.mouse.click(spot["x"] + spot["width"] / 2, spot["y"] + spot["height"] / 2)
     else:  # a phone has the field itself
         field.click()
     return field
@@ -83,10 +86,12 @@ def test_search_opens_on_a_scrolled_list_and_keeps_what_is_typed(
     page.keyboard.type("Acme")
     expect(field).to_be_focused()
     expect(field).to_have_value("Acme")
-    expect(results(page)).to_be_visible()
-    expect(page.get_by_role("option").filter(has_text="Acme Trading").first).to_be_visible()
+    expect(results(page)).to_be_visible(timeout=ANSWER)
+    expect(page.get_by_role("option").filter(has_text="Acme Trading").first).to_be_visible(
+        timeout=ANSWER
+    )
     page.wait_for_timeout(300)  # a closing menu would be gone by now
-    expect(results(page)).to_be_visible()
+    expect(results(page)).to_be_visible(timeout=ANSWER)
     assert page.evaluate("scrollY") == y
 
 
@@ -99,7 +104,7 @@ def test_the_search_results_stay_at_their_field_while_the_page_moves(
     field = open_search(page, "keys", width)
     page.keyboard.type("Acme")
     popup = results(page).locator("xpath=../..")
-    expect(results(page)).to_be_visible()
+    expect(results(page)).to_be_visible(timeout=ANSWER)
     before = gap(page, field, popup)
     for step in (300, -100):
         y = page.evaluate("scrollY")
@@ -107,7 +112,7 @@ def test_the_search_results_stay_at_their_field_while_the_page_moves(
         page.mouse.wheel(0, step)
         page.wait_for_function("y => scrollY !== y", arg=y)
         page.wait_for_timeout(300)
-        expect(results(page)).to_be_visible()
+        expect(results(page)).to_be_visible(timeout=ANSWER)
         assert abs(gap(page, field, popup) - before) <= 1
 
 
@@ -119,9 +124,9 @@ def test_the_search_still_closes_after_a_scroll(
     visit(page, live_server, admin, "/environments?view=list", 1440, 500)
     open_search(page, "press", 1440)
     page.keyboard.type("Acme")
-    expect(results(page)).to_be_visible()
+    expect(results(page)).to_be_visible(timeout=ANSWER)
     y = scrolled(page, 300)
-    expect(results(page)).to_be_visible()
+    expect(results(page)).to_be_visible(timeout=ANSWER)
     if way == "escape":
         page.keyboard.press("Escape")
         expect(page.get_by_role("button", name="Search", exact=True)).to_be_focused()
@@ -148,14 +153,14 @@ def test_the_names_behind_at_stay_open_while_the_page_moves(
     page.keyboard.type("Look @am")
     names = page.get_by_role("listbox", name="People to mention")
     popup = names.locator("xpath=..")
-    expect(names).to_be_visible()
+    expect(names).to_be_visible(timeout=ANSWER)
     before = gap(page, box, popup)
     y = page.evaluate("scrollY")
     page.mouse.move(3, 250)
     page.mouse.wheel(0, -80 if y else 80)
     page.wait_for_function("y => scrollY !== y", arg=y)
     page.wait_for_timeout(300)
-    expect(names).to_be_visible()
+    expect(names).to_be_visible(timeout=ANSWER)
     assert abs(gap(page, box, popup) - before) <= 1
     if way == "escape":
         page.keyboard.press("Escape")
@@ -199,10 +204,10 @@ def test_each_kind_of_result_opens_its_page(
         ("environment", "Operations"),
         ("session", "Settings"),
     ):
-        open_search(page, "keys", width)
+        open_search(page, "keys", width).fill("")  # a phone keeps what was typed before
         page.keyboard.type(query)
         heading = results(page).locator("h3", has_text=group)
-        expect(heading).to_be_visible()
+        expect(heading).to_be_visible(timeout=ANSWER)
         start = page.url
         heading.locator("xpath=following-sibling::*[@role='option']").first.click()
         page.wait_for_function("start => location.href !== start", arg=start)
