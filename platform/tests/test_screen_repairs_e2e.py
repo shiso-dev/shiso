@@ -115,7 +115,12 @@ def body_light(page: Page, reader: Page, button: Any) -> float:
     """How light the button's body is where it has no letters, as the screen shows it."""
     page.wait_for_timeout(300)  # the hover's own transition
     found = box(button)
-    at: FloatRect = {"x": found["x"] + 5, "y": found["y"] + found["height"] / 2, "width": 1, "height": 1}
+    at: FloatRect = {
+        "x": found["x"] + 5,
+        "y": found["y"] + found["height"] / 2,
+        "width": 1,
+        "height": 1,
+    }
     light: float = reader.evaluate(LIGHT, base64.b64encode(page.screenshot(clip=at)).decode())
     return light
 
