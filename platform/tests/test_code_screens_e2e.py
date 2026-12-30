@@ -282,8 +282,8 @@ def test_a_commit_shows_what_it_holds_and_what_stops_a_deploy(page, live_server,
         ("Submodules", 1, "github.com/OCA/server-tools"),
         ("Problems", 4, "github.com/OCA/server-tools is no repository of this project."),
     ):
-        page.get_by_role("tab", name=tab).click()
-        panel = page.get_by_role("tabpanel", name=tab)
+        page.get_by_role("tab", name=tab, exact=True).click()
+        panel = page.get_by_role("tabpanel", name=tab, exact=True)
         expect(panel.get_by_role("row")).to_have_count(rows + 1)
         expect(panel.get_by_text(words)).to_be_visible()
         settled(page)

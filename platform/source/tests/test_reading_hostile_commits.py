@@ -480,3 +480,32 @@ def test_the_client_passes_on_nothing_it_does_not_know(
     with pytest.raises(GitServiceError) as error:
         git_client.read(*ask)
     assert error.value.reason == "service"
+
+
+def test_a_link_to_a_folder_that_holds_only_links_is_told_too(read: Reading) -> None:
+    found = read(
+        {
+            ".repos": {"web_x": module()},
+            ".addons": {"web_x": link("../.repos/web_x")},
+            "addons": link(".addons"),
+            "docs": link("text"),
+            "text": {"a": b"a"},
+        }
+    )
+    assert [(one.path, one.to) for one in found.links] == [
+        (".addons/web_x", ".repos/web_x"),
+        ("addons", ".addons"),
+    ]
+
+
+def test_a_repository_shaped_like_a_collection_of_modules_gives_each_of_them_once(
+    read: Reading,
+) -> None:
+    """Sixty modules at the top, each again behind a link in `setup`, with one requirements.txt."""
+    names = [f"module_{at:02}" for at in range(60)]
+    behind = {name: {"odoo": {"addons": {name: link(f"../../../../{name}")}}} for name in names}
+    tree = {name: module() for name in names}
+    found = read({**tree, "setup": behind, "requirements.txt": b"openupgradelib\n"})
+    assert [one.folder for one in found.modules] == names
+    assert found.problems == []
+    assert [one.name for one in found.requirements] == ["openupgradelib"]

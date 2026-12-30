@@ -42,25 +42,25 @@
           <page name="modules_tab" string="Modules">
             <field name="modules_note" readonly="1" string="Modules"
                    invisible="[('modules_note', '=', '')]"/>
-            <field name="modules" readonly="1" string="Modules" widget="line_table" block="1"
+            <field name="modules" readonly="1" string="Found in this commit" widget="line_table" block="1"
                    invisible="[('modules_note', '!=', '')]"
                    help="In the order in which Odoo looks for them: the main repository first, then the submodules.&#10;Of two copies of a module the first one is loaded.&#10;Folders whose name starts with a dot count only through a link."/>
           </page>
           <page name="python_tab" string="Python packages">
             <field name="packages_note" readonly="1" string="Python packages"
                    invisible="[('packages_note', '=', '')]"/>
-            <field name="python_packages" readonly="1" string="Python packages" widget="line_table"
+            <field name="python_packages" readonly="1" string="Needed by this commit" widget="line_table"
                    block="1" invisible="[('packages_note', '!=', '')]"
                    help="What the manifests of the modules and the requirements.txt files beside them ask for.&#10;A package without a version stands in no requirements.txt, or without one."/>
           </page>
           <page name="submodules_tab" string="Submodules" invisible="[('has_submodules', '=', False)]">
-            <field name="submodules" readonly="1" string="Submodules" widget="line_table" block="1"
+            <field name="submodules" readonly="1" string="Repositories in this commit" widget="line_table" block="1"
                    help="Other repositories that this commit contains, each at one commit.&#10;Each of them has to be a repository of this project."/>
           </page>
           <page name="problems_tab" string="Problems">
             <field name="problems_note" readonly="1" string="Problems"
                    invisible="[('problems_note', '=', '')]"/>
-            <field name="problems" readonly="1" string="Problems" widget="line_table" block="1"
+            <field name="problems" readonly="1" string="What to correct" widget="line_table" block="1"
                    invisible="[('problems_note', '!=', '')]"
                    help="What stops a deploy comes first.&#10;A remark stops nothing."/>
           </page>

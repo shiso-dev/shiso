@@ -84,7 +84,7 @@ KINDS: dict[str, tuple[bool, str, str]] = {
         "Name it in requirements.txt, unless Odoo itself needs it.",
     ),
     "line_unpinned": (
-        False, "{package} has no exact version.", "Write the version, for example {package}==1.2.",
+        False, "{package} has no exact version.", "Write the exact version, for example ==1.2.",
     ),
     "line_bad": (False, "SHISO cannot read this line.", "Correct it: one package in each line."),
     "line_address": (
@@ -133,7 +133,7 @@ def problem(kind: str, file: str, **details: Any) -> CommitProblem:
 def _todo(kind: str) -> str:
     """For a text with details, without them: the text beside it has them."""
     words = KINDS[kind][2]
-    return words.format(inner="it", package="name")
+    return words.format(inner="it")
 
 
 def _row(file: str, text: str, todo: str, stops: bool) -> dict[str, str]:

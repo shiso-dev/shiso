@@ -237,6 +237,9 @@ class Commit:
                 self._problem("link", path)
         reached = self._reached(ways, {*modules, *self.call.folders})
         holds = {folder for one in modules for folder in above(one)}
+        # Also a folder that holds only such links: a link to it leads on.
+        leads = [path for path, (submodule, way) in ways.items() if submodule or way in holds]
+        holds |= {folder for path in leads for folder in above(path)}
         found = [
             {"path": path, "submodule": submodule, "to": way,
              "inside": any(one in modules or one in reached for one in above(path))}
