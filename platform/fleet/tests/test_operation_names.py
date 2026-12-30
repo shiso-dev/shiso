@@ -1,0 +1,29 @@
+"""The name of an operation has no full stop, in lists, links and Attention."""
+
+import pytest
+
+from base.tests.authority_helpers import world as world  # noqa: F401
+from base.tests.invitations_grants_helpers import api_as, make_admin
+from base.tests.operations_helpers import env_target
+from fleet.operations.models import Operation
+
+from .operations_helpers import create, set_state
+
+pytestmark = pytest.mark.django_db
+
+
+def test_the_name_in_lists_has_no_full_stop(world):  # noqa: F811
+    admin = make_admin()
+    operation = create(admin, [env_target(world.envs["A1-stg"])], "named")
+    found = api_as(admin).get(f"/api/v1/models/operations.operation/{operation.pk}/").json()
+    assert found["summary"] == found["title"]
+    assert not found["summary"].endswith(".")
+
+
+def test_attention_names_it_without_a_full_stop(world):  # noqa: F811
+    admin = make_admin()
+    operation = create(admin, [env_target(world.envs["A1-stg"])], "failed")
+    set_state(Operation.objects.filter(pk=operation.pk), "failed")
+    rows = api_as(admin).get("/api/v1/attention").json()["results"]
+    (label,) = [row["label"] for row in rows if row["id"] == str(operation.pk)]
+    assert not label.endswith(".")
