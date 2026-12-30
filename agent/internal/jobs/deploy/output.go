@@ -30,7 +30,7 @@ var Lists = []string{"changed", "shared", "shared_text", "addons_path", "addons_
 const Text = "text"
 
 // Every key a result can have, in the order it is written.
-var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", Text}, Lists...)
+var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", Text}, Lists...)
 
 // line is one line of the job's output. A result does not fit in one, so it comes in numbered parts, and the last line
 // says how many there were.
