@@ -57,8 +57,13 @@ func (r *room) take(e entry, last string) error {
 	if e.mode == modeLink {
 		r.links, r.kept = r.links+1, r.kept+len(e.path)+int(min(e.size, maxPath))
 	}
-	if r.listed > maxListed || r.links > mostLinks || r.kept > maxKept {
+	switch {
+	case r.listed > maxListed:
 		return fail(tooManyFiles)
+	case r.links > mostLinks:
+		return fail(tooManyLinks)
+	case r.kept > maxKept:
+		return fail(linksTooLong)
 	}
 	r.left -= (e.size + block - 1) / block * block
 	if e.size == 0 {

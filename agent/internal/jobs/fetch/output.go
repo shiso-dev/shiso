@@ -29,7 +29,9 @@ const (
 	timeOver         = "time"
 	tooLarge         = "size"
 	versionTooLarge  = "version_size"
-	tooManyFiles     = "too_many_files" // names or links, however little they take
+	tooManyFiles     = "too_many_files" // the lists of files, however little the files take
+	tooManyLinks     = "too_many_links"
+	linksTooLong     = "links_too_long" // their paths and targets
 	cannotWrite      = "cannot_write"
 	failed           = "failed"
 	oldForm          = "old_form"
