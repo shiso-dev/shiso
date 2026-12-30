@@ -78,6 +78,7 @@ class _Files:
             self.tree.links[path.decode("latin-1")] = target.decode("latin-1")
         self.names = sorted(self.tree.entries)
         self.reached = self.named = 0
+        self.ways: dict[str, str | None] = {}  # where each path leads, followed once
 
     def _count(self, name: str) -> None:
         self.reached += 1
@@ -92,12 +93,14 @@ class _Files:
     def _way(self, path: str) -> str | None:
         """Where a path leads, or None when it leads out or in a circle. A way too deep to follow
         could hold a change, so it is refused."""
-        try:
-            return self.tree.resolve(path, deepest=MOST_PARTS)[1]
-        except Deeper:
-            raise Refused("contents") from None
-        except Outside:
-            return None
+        if path not in self.ways:
+            try:
+                self.ways[path] = self.tree.resolve(path, deepest=MOST_PARTS)[1]
+            except Deeper:
+                raise Refused("contents") from None
+            except Outside:
+                self.ways[path] = None
+        return self.ways[path]
 
     def module(self, folder: str) -> dict[str, str]:
         """What a module holds, by the path from the module. A link to a folder brings its files; a
@@ -135,9 +138,11 @@ def compare(starter: Lists, call: Call) -> dict[str, Any]:
     whole = _Commit(starter, call, targets=True)
     deadline = whole.deadline
     same: dict[str, str] = {}
-    before = _Files(*whole.gather(old.commit, old.parts, on_branch=False), deadline, same)
-    whole.listed = whole.size = whole.said = 0  # the limits count for each commit
+    # The new one first: a list it asked for, with the check of the branch, serves the old one too.
     after = _Files(*whole.gather(call.commit, call.parts, on_branch=True), deadline, same)
+    whole.begin()
+    before = _Files(*whole.gather(old.commit, old.parts, on_branch=False), deadline, same)
+    whole.kept.clear()
     was = {folder.rpartition("/")[2]: folder for folder in old.folders}
     changed: dict[str, list[str]] = {}
     count = size = 0

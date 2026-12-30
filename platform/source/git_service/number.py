@@ -35,7 +35,16 @@ MOST_FILES = 100_000
 MOST_PARTS = 64  # folders of a path
 LARGEST_TARGETS = 4 * 1024**2  # bytes of all links' targets that a comparison follows
 LARGEST_LISTS = 32 * 1024**2  # bytes of the lists of one commit, submodules included
-LARGEST_CODE = 5 * 1024**3  # what a server takes for one version
+KEPT_LISTS = 8 * 1024**2  # bytes of submodules' lists that a comparison keeps for the other commit
+# What a server takes for one version, submodules included, as it counts it when it fetches
+# (`agent/internal/jobs/fetch/tree.go`). Never looser here: a number that no server can use must not
+# exist.
+LARGEST_CODE = 5 * 1024**3  # bytes on a disk
+BLOCK = 4096  # what a file or a folder takes at least, also an empty one
+MOST_LISTED = 64 * 1024**2  # bytes of the lists
+ENTRY_BYTES = 64  # what an entry takes in a list beside its name
+MOST_LINKS_OF_A_VERSION = 10_000
+MOST_LINK_BYTES = 8 * 1024**2  # of the paths and targets of all links
 
 File = tuple[bytes, str, str]  # path, type and the SHA-256 of its content
 
@@ -44,35 +53,49 @@ class Lists(Protocol):
     def call(self, path: str, call: Call, body: bytes) -> bytes: ...
 
 
-def records(listing: bytes) -> tuple[list[File], list[tuple[bytes, str]], int]:
+def records(listing: bytes) -> tuple[list[File], list[tuple[bytes, str]], int, list[int]]:
     """From `git ls-tree -r -z --long`: path, type and object of each file, path and commit of each
-    submodule, and the bytes of all files. Refused: what no folder on a disk can be, such as a path
-    twice or below a file, and more than the limits."""
+    submodule, the room on a disk, and the bytes of the list, the links and the bytes of the links.
+    Refused: what no folder on a disk can be, such as a path twice or below a file, and more than
+    the limits."""
     if listing.count(b"\0") > MOST_FILES + MOST_SUBMODULES:
         raise Refused("contents")
     files: list[File] = []
     submodules: list[tuple[bytes, str]] = []
-    total = 0
+    room = listed = links = link_bytes = 0
+    before: list[bytes] = []
     for line in listing.split(b"\0")[:-1]:
         head, _, path = line.partition(b"\t")
         mode, _, number, size = head.decode(errors="replace").split()
         _check_path(path)
+        length = 0
         if mode == SUBMODULE:
             submodules.append((path, number))
         elif mode in TYPES and size.isdigit():
             files.append((path, TYPES[mode], number))
-            total += int(size)
+            length = int(size)
         else:
             raise Refused("odd_entry")
-    if len(files) > MOST_FILES or len(submodules) > MOST_SUBMODULES or total > LARGEST_CODE:
+        listed += len(path) + ENTRY_BYTES
+        if TYPES.get(mode) == "link":
+            links += 1
+            link_bytes += len(path) + min(length, LONGEST_LINK)
+        folders = path.split(b"/")[:-1]
+        shared = 0
+        while shared < min(len(folders), len(before)) and folders[shared] == before[shared]:
+            shared += 1
+        # its blocks, one also when it is empty, and the folders that the one before did not need
+        room += (max(length, 1) + BLOCK - 1) // BLOCK * BLOCK + (len(folders) - shared) * BLOCK
+        before = folders
+    if len(files) > MOST_FILES or len(submodules) > MOST_SUBMODULES or room > LARGEST_CODE:
         raise Refused("contents")
     _no_path_below([path for path, _, _ in files] + [path for path, _ in submodules])
-    return files, submodules, total
+    return files, submodules, room, [listed, links, link_bytes]
 
 
 def _check_path(path: bytes) -> None:
     names = path.split(b"/")
-    if len(path) > LONGEST_NAME or len(names) > MOST_PARTS:
+    if len(path) >= LONGEST_NAME or len(names) > MOST_PARTS:
         raise Refused("odd_entry")
     if any(one in (b"", b".", b"..") or one.lower() == b".git" for one in names):
         raise Refused("odd_entry")
@@ -113,7 +136,7 @@ def _digests(
             if len(head) != 3 or head[:2] != [number.encode(), b"blob"]:
                 raise Refused("failed")
             size = int(head[2])
-            if number in links and not 0 < size <= LONGEST_LINK:
+            if number in links and not 0 < size < LONGEST_LINK:
                 raise Refused("odd_entry")
             total = hashlib.sha256()
             while size:
@@ -155,13 +178,14 @@ def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
                 raise Refused("loose")
         listed = ("ls-tree", "-r", "-z", "--long", "--full-tree", call.commit)
         said = git.run(where, *listed, failures=git.NOT_THERE, most=LARGEST_LIST)
-        files, submodules, size = records(said)
+        files, submodules, size, used = records(said)
         del said
         digests, targets = _digests(git, where, files, targets=call.targets)
     found: dict[str, Any] = {
         "files": [[path.decode("latin-1"), kind, digests[one]] for path, kind, one in files],
         "submodules": [[path.decode("latin-1"), commit] for path, commit in submodules],
         "size": size,
+        "used": used,
     }
     if call.targets:
         found["links"] = _links(files, targets)
@@ -182,7 +206,13 @@ class _Commit:
     def __init__(self, starter: Lists, call: Call, targets: bool = False) -> None:
         self.starter, self.call, self.targets = starter, call, targets
         self.deadline = time.monotonic() + call.seconds
+        self.kept: dict[tuple[int, str, str], bytes] = {}
+        self.begin()
+
+    def begin(self) -> None:
+        """The limits count for each commit."""
         self.listed = self.size = self.said = 0
+        self.used = [0, 0, 0]  # as `records` counts
 
     def of(self, repository: int, mark: str, commit: str, on_branch: bool) -> Any:
         left = int(self.deadline - time.monotonic())
@@ -193,16 +223,19 @@ class _Commit:
             "commit": commit, "on_branch": on_branch, "seconds": left, "targets": self.targets,
         }  # fmt: skip
         inner = replace(self.call, repository=repository, seconds=left)
-        answer = self.starter.call("/list", inner, json.dumps(body).encode())
+        key = (repository, mark, commit)  # a commit never changes, nor does its list
+        if (answer := self.kept.get(key)) is None:
+            answer = self.starter.call("/list", inner, json.dumps(body).encode())
+            if self.targets and on_branch and sum(map(len, self.kept.values())) < KEPT_LISTS:
+                self.kept[key] = answer
         self.said += len(answer)
         if self.said > LARGEST_LISTS:
-            raise Refused("contents")
+            raise Refused("too_many_files")
         found = json.loads(answer)
         del answer
         self.listed += len(found["files"])
         self.size += found["size"]
-        if self.listed > MOST_FILES or self.size > LARGEST_CODE:
-            raise Refused("contents")
+        self._count(found.get("used", [0, 0, 0]))
         files = found.pop("files")
         for at, (path, kind, digest) in enumerate(files):  # in place: each row once in memory
             files[at] = (path.encode("latin-1"), kind, digest)
@@ -212,6 +245,18 @@ class _Commit:
         }
         submodules = {path.encode("latin-1"): one for path, one in found["submodules"]}
         return files, submodules, links
+
+    def _count(self, used: list[int]) -> None:
+        self.used = [before + more for before, more in zip(self.used, used, strict=True)]
+        listed, links, link_bytes = self.used
+        if listed > MOST_LISTED:
+            raise Refused("too_many_files")
+        if links > MOST_LINKS_OF_A_VERSION:
+            raise Refused("too_many_links")
+        if link_bytes > MOST_LINK_BYTES:
+            raise Refused("links_too_long")
+        if self.listed > MOST_FILES or self.size > LARGEST_CODE:
+            raise Refused("contents")
 
     def gather(
         self, commit: str, parts: Sequence[tuple[str, int, str]], *, on_branch: bool

@@ -62,6 +62,9 @@ FAILED = {
     "commit_gone": "This commit is not in the repository any more.",
     "loose": "This commit is on no branch or tag of the repository.",
     "contents": "This commit holds more files or modules than SHISO can read.",
+    "too_many_files": "It holds more files than a server takes.",
+    "too_many_links": "It holds more links than a server takes.",
+    "links_too_long": "The paths and targets of its links are longer than a server takes.",
     "busy": "Another call for this repository took the whole time.",
     "failed": "Git could not read the repository.",
 }

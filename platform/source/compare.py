@@ -18,7 +18,10 @@ from source.models import Commit
 NUMBER_SECONDS = 300  # as for reading a commit (`source.reading.COMMIT_SECONDS`)
 LARGEST_QUESTION = LARGEST_MESSAGE // 2  # bytes of the module folders of both commits
 # Reasons of the Git service that are about the commits themselves, not about this moment.
-UNJUDGED = ("contents", "odd_entry", "commit_gone", "loose", "time", "submodules", "answer")
+UNJUDGED = (
+    "contents", "odd_entry", "commit_gone", "loose", "time", "submodules", "answer",
+    "too_many_files", "too_many_links", "links_too_long",
+)  # fmt: skip
 UNKNOWN_OLD = "The running commit is not known, or it is not ready."
 NOT_COMPARABLE = "SHISO cannot compare the two commits."
 
