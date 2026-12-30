@@ -1,0 +1,83 @@
+package fetch
+
+import (
+	"net/url"
+	"regexp"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// The addresses that SHISO's own Git service takes (platform/source/git_service/rules.py).
+const (
+	labelRe = `[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`
+	hostRe  = `(?P<host>` + labelRe + `(?:\.` + labelRe + `)*)`
+	portRe  = `(?::(?P<port>[1-9][0-9]{0,4}))?`
+	userRe  = `[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@`
+	pathRe  = `[A-Za-z0-9._~%+/-]{0,500})$`
+)
+
+var addressForms = []struct {
+	ssh  bool
+	form *regexp.Regexp
+}{
+	{false, regexp.MustCompile(`^https://` + hostRe + portRe + `/(?P<path>[A-Za-z0-9._~]` + pathRe)},
+	{true, regexp.MustCompile(`^ssh://` + userRe + hostRe + portRe + `/(?P<path>[A-Za-z0-9._~]` + pathRe)},
+	{true, regexp.MustCompile(`^` + userRe + hostRe + `:(?P<port>)(?P<path>[A-Za-z0-9._~/]` + pathRe)},
+}
+
+type address struct {
+	ssh        bool
+	host, port string // port is empty for the usual one
+	path       string // the same for every spelling of one repository
+}
+
+// place says which repository it is, whatever the address looks like: as SHISO's `source.addresses.place`.
+func (a address) place() string { return a.host + "/" + a.path }
+
+// hostLine is how a known_hosts file names the host.
+func (a address) hostLine() string {
+	if a.port == "" {
+		return a.host
+	}
+	return "[" + a.host + "]:" + a.port
+}
+
+var slashes = regexp.MustCompile(`/+`)
+
+func parseAddress(text string) (address, bool) {
+	for _, f := range addressForms {
+		m := f.form.FindStringSubmatch(text)
+		if m == nil {
+			continue
+		}
+		a := address{ssh: f.ssh, host: strings.ToLower(m[f.form.SubexpIndex("host")]), port: m[f.form.SubexpIndex("port")]}
+		if f.ssh && a.port == "22" || !f.ssh && a.port == "443" {
+			a.port = ""
+		}
+		path := m[f.form.SubexpIndex("path")]
+		if plain, err := url.PathUnescape(path); err == nil {
+			path = plain
+		}
+		a.path = strings.TrimSuffix(strings.Trim(slashes.ReplaceAllString(path, "/"), "/"), ".git")
+		return a, a.path != "" && len(a.port) <= 5 && (len(a.port) < 5 || a.port <= "65535")
+	}
+	return address{}, false
+}
+
+var notInBranch = regexp.MustCompile(`[\s~^:?*\[\\]|\.\.|@\{|//`)
+
+// isBranch is `is_branch` of rules.py: this program puts refs/heads/ in front, so refs/pull/1/head is no branch.
+func isBranch(name string) bool {
+	if !utf8.ValidString(name) || name == "" || len(name) > 250 || name == "@" || name == "HEAD" || notInBranch.MatchString(name) ||
+		strings.HasPrefix(name, "-") || strings.HasPrefix(name, "/") || strings.HasPrefix(name, "refs/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") ||
+		strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return true
+}
