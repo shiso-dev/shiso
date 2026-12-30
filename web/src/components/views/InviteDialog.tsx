@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
+import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
 import type { ModelConfig, RecordData } from "../../lib/view-types";
 import { FieldGroup, FieldRow } from "./FieldInput";
@@ -14,7 +15,7 @@ import {
 import { text } from "./Fields";
 import { recordPath } from "../../api/model-path";
 
-/** Send invitation: issues the person's sign-up link. The link exists only in this dialog's
+/** Create invitation link: issues the person's sign-up link. The link exists only in this dialog's
  * state: it is shown once, never put in the query cache, and gone when the dialog closes. */
 export default function InviteDialog({
   config,
@@ -32,6 +33,7 @@ export default function InviteDialog({
   const [pending, setPending] = useState(false);
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
+  const shown = useRef<HTMLInputElement>(null);
   async function issue() {
     if (busy.current) return;
     busy.current = true;
@@ -55,9 +57,10 @@ export default function InviteDialog({
   }
   const name = text(record.display_name);
   return (
-    <DialogShell dismissable={!pending} close={close}>
+    // the link is shown once: nothing but Done and the cross closes it
+    <DialogShell dismissable={!pending && !link} close={close}>
       <DialogHeader
-        title={again ? "Send invitation again" : "Send invitation"}
+        title={again ? "New invitation link" : "Invitation link"}
         close={close}
         disabled={pending}
       />
@@ -69,8 +72,9 @@ export default function InviteDialog({
               this window it cannot be shown again.
             </p>
             <FieldGroup>
-              <FieldRow label="Invitation link" htmlFor="invite-link">
+              <FieldRow label="Link" htmlFor="invite-link">
                 <input
+                  ref={shown}
                   id="invite-link"
                   readOnly
                   value={link}
@@ -92,9 +96,7 @@ export default function InviteDialog({
           <Button
             kind="primary"
             onPress={() => {
-              void navigator.clipboard.writeText(link).then(() => {
-                setCopied(true);
-              });
+              void copyText(link, shown.current, "link").then(setCopied);
             }}
           >
             {copied ? "Copied" : "Copy link"}

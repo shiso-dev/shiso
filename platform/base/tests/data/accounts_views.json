@@ -393,7 +393,7 @@
        "dialog": "",
        "key": "send_invitation",
        "kind": "primary",
-       "label": "Send invitation",
+       "label": "Create invitation link",
        "permission": "",
        "visible": null
       },
@@ -405,7 +405,7 @@
        "dialog": "",
        "key": "send_invitation_again",
        "kind": "primary",
-       "label": "Send invitation again",
+       "label": "Create new invitation link",
        "permission": "",
        "visible": null
       },
