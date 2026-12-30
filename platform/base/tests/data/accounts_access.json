@@ -70,7 +70,7 @@
     "create": 403,
     "delete": 405,
     "detail": 200,
-    "edit": 400,
+    "edit": 200,
     "list": 200
    },
    "visible": [
