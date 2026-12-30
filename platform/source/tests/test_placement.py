@@ -295,3 +295,9 @@ def test_a_start_that_failed_has_a_reason_too():
     old = placement.reason(None, {}, "unsupported_type")
     assert old == placement.REASONS["agent_too_old"]
     assert placement.reason({"message": "x"}, {}) == placement.REASONS["not_started"]
+
+
+@pytest.mark.parametrize("word", ["job_not_allowed", "bad_list", "not_allowed", "no_host_key"])
+def test_a_server_that_must_be_set_up_again_is_told_which_button(word: str):
+    said = placement.reason({"error": word}, {})
+    assert '"Set up on server"' in said and '"Server setup…"' in said

@@ -1527,6 +1527,7 @@ def malformed_setups() -> list[dict]:
                 "postgresql@16-..", "postgresql@16-a..b", "postgresql@%i",
             )
         },
+        "setup-repository-over-ssh-without-a-user": (deploys, {repo: "ssh://git.example.com/a/b"}),
         "setup-repository-is-a-program": (deploys, {repo: "ext::sh -c x"}),
         "setup-repository-is-a-file": (deploys, {repo: "file:///etc"}),
         "setup-repository-is-an-option": (deploys, {repo: "--upload-pack=x"}),
