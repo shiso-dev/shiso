@@ -209,6 +209,8 @@ DIST_FILES = {
     "shiso-agent-helper-linux-amd64": "application/octet-stream",
     "shiso-agent-linux-arm64": "application/octet-stream",
     "shiso-agent-helper-linux-arm64": "application/octet-stream",
+    "restic-linux-amd64": "application/octet-stream",
+    "restic-linux-arm64": "application/octet-stream",
 }
 
 

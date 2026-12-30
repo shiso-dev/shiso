@@ -418,13 +418,15 @@ jobs:
         run: for try in 1 2 3; do docker pull -q python:3.12.15-slim-bookworm && break; sleep 30; done
       - run: bash scripts/acceptance/git_service.sh
 
-  # Backup destinations with the real rclone and a storage server that knows versions and locks. No
-  # database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
+  # Backup destinations with the real rclone and restic and a storage server that knows versions and
+  # locks. No database: these tests only ask the storage. SHISO_NEEDS_STORAGE makes a missing program fail.
   storage:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
+      RESTIC_VERSION: "0.20.0" # the version and sum that build_agent_dist pins
+      RESTIC_SHA256: 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
       RCLONE_VERSION: "1.76.1"
       RCLONE_SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
       IMAGE: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
@@ -463,6 +465,25 @@ jobs:
           { echo "SHISO_TEST_STORAGE_ADDRESS=127.0.0.1:8333"; echo "SHISO_TEST_STORAGE_LOGIN=$key:$secret"; echo "SHISO_NEEDS_STORAGE=1"; } >> "$GITHUB_ENV"
       - run: uv sync --locked
       - run: uv run python -m pytest -q platform/base/tests/test_backup_real_storage.py
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # matches THIRD_PARTY.md / the dev container
+          cache: true
+          cache-dependency-path: agent/go.sum
+      - name: Install restic
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/restic.bz2" "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2"
+          echo "$RESTIC_SHA256  $RUNNER_TEMP/restic.bz2" | sha256sum -c -
+          bunzip2 "$RUNNER_TEMP/restic.bz2"
+          chmod 0755 "$RUNNER_TEMP/restic"
+          echo "SHISO_TEST_RESTIC=$RUNNER_TEMP/restic" >> "$GITHUB_ENV"
+      # A name that matches no test passes `go test`, so the line that says it passed is looked for.
+      - name: restic against locked storage, through the job's forwarder
+        working-directory: agent
+        run: |
+          set -o pipefail
+          go test -count=1 -v -run '^TestRealStorage$' ./internal/jobs/transfer/ | tee "$RUNNER_TEMP/real.log"
+          grep -q -- '^--- PASS: TestRealStorage ' "$RUNNER_TEMP/real.log"
 
   # Service control on real hosts. First the installed root helper under its own systemd restrictions, on
   # Debian and Ubuntu with systemd as PID 1 (the same for every Odoo, so in one leg only). Then a whole

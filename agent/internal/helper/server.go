@@ -173,8 +173,10 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 		return systemdList(ctx, s.systemctl, req)
 	case TypeServiceRestart, TypeServiceStart, TypeServiceStop, TypeDockerRestart, TypeDockerStart, TypeDockerStop:
 		return s.service.run(ctx, req)
+	case TypeJobMemory:
+		return s.service.memory(ctx, req)
 	case TypeDockerLogs, TypeJournalRead, TypeFileTail:
 		return s.logs.run(ctx, req)
 	}
-	return fail(CodeRefused, "unknown request type")
+	return fail(CodeRefused, UnknownType)
 }

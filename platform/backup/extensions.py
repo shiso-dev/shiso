@@ -66,6 +66,18 @@ class ResourceBackup(Extends):
         return with_the_same_id(records, request)  # type: ignore[arg-type]
 
 
+class DestinationBackup(Extends):
+    _inherit = "backup_storage.Destination"
+
+    def stays_because(self) -> str:
+        """A store's password and path belong to one client and one place."""
+        from backup.models import Repository
+        from backup.stores import HOLDS_BACKUPS
+
+        held = Repository.objects.filter(destination=self.pk).exists()
+        return super().stays_because() or (HOLDS_BACKUPS if held else "")  # type: ignore[misc]
+
+
 class OperationBackup(Extends):
     _inherit = "operations.Operation"
 
