@@ -163,7 +163,11 @@ func TestASubmoduleThatIsNotOnTheListIsRefused(t *testing.T) {
 		main.git("add", ".gitmodules")
 		main.link("web", inner)
 		g.allow(main.ssh())
-		if l := g.wantFailed(g.all(main.push("")), moduleNotAllowed); l.Folder != "web" {
+		word := moduleNotAllowed
+		if name != "not on the list" && name != "relative" {
+			word = unclearAddress // no address of a repository at all
+		}
+		if l := g.wantFailed(g.all(main.push("")), word); l.Folder != "web" {
 			t.Errorf("%s: it names %q", name, l.Folder)
 		}
 	}
@@ -275,7 +279,7 @@ func TestATreeThatLeavesItsFolderIsRefused(t *testing.T) {
 		"a carriage return":          {badTree, r.rawTree(modules("[submodule \"m\"]\n\tpath = \"web\r\"\n\turl = https://localhost/m\n"), [2]string{"160000 web\r", gitlink})},
 		"a submodule without a file": {moduleNoAddress, r.rawTree([2]string{"160000 web", gitlink})},
 		"without its address":        {moduleNoAddress, r.rawTree(modules(section("m", "other", "https://localhost/m")), [2]string{"160000 web", gitlink})},
-		"with two addresses":         {badModules, r.rawTree(modules(section("m", "web", "https://localhost/m")+section("n", "web", "https://localhost/n")), [2]string{"160000 web", gitlink})},
+		"with two addresses":         {unclearAddress, r.rawTree(modules(section("m", "web", "https://localhost/m")+section("n", "web", "https://localhost/n")), [2]string{"160000 web", gitlink})},
 		"no configuration":           {badModules, r.rawTree(modules("[submodule"), [2]string{"160000 web", gitlink})},
 	} {
 		out, _ := os.MkdirTemp("/tmp", "sw")
@@ -703,8 +707,9 @@ func TestARelativeSubmoduleAddress(t *testing.T) {
 	g.allow(main.ssh())
 	g.wantFailed(g.all(commit), moduleNotAllowed)
 	g.allow(main.ssh(), module.ssh())
-	for _, url := range []string{relative + "x", "../../../../../../../../.." + module.bare, "../%2e%2e/module.git"} {
-		g.wantFailed(g.all(link(url)), moduleNotAllowed)
+	g.wantFailed(g.all(link(relative+"x")), moduleNotAllowed)
+	for _, url := range []string{"../../../../../../../../.." + module.bare, "../%2e%2e/module.git"} {
+		g.wantFailed(g.all(link(url)), unclearAddress)
 	}
 	g.wantReady(g.all(commit))
 }

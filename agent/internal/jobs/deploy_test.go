@@ -59,8 +59,9 @@ type world struct {
 	comments   map[string]string // of the users that the command made
 	containers string
 	calls      []string
-	broken     bool // the helper does not start
-	repairs    bool // the deploy job puts a change back that was cut off
+	broken     bool   // the helper does not start
+	fails      string // this program ends with an error
+	repairs    bool   // the deploy job puts a change back that was cut off
 	// what happens on this server when systemd starts or stops a unit
 	starts, stopped func(unit string)
 	unitPath        string    // where systemd looks for units; "": the usual folders
@@ -134,6 +135,9 @@ func execLine(command, flags string) string {
 func (w *world) run(_ context.Context, uid int, name string, args ...string) (string, error) {
 	w.calls = append(w.calls, name+" "+strings.Join(args, " "))
 	last := args[len(args)-1]
+	if name == w.fails {
+		return "", fmt.Errorf("%s failed", name)
+	}
 	switch name {
 	case "systemctl":
 		return w.systemctl(args)
@@ -168,6 +172,9 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 	case "id":
 		if args[0] == "-G" {
 			groups := strings.Fields(w.users[last])[0]
+			if w.comments[last] != "" { // as getent above
+				groups = strconv.Itoa(os.Getgid())
+			}
 			if strings.HasSuffix(w.users[last], " staff") {
 				groups += " " + strconv.Itoa(os.Getgid())
 			}

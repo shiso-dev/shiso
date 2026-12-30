@@ -13,7 +13,7 @@ func (r *repo) gitmodules(text string) {
 	r.git("add", ".gitmodules")
 }
 
-// A submodule inside a submodule is taken when the main repository has that repository itself. Its folder stays empty:
+// A submodule inside a submodule is taken when the main repository has that repository itself. It has no folder:
 // the main one's own submodule, at its own commit, is what counts. A third level counts like the second.
 func TestASubmoduleInASubmoduleThatTheMainRepositoryHasItself(t *testing.T) {
 	g := newRig(t)
@@ -57,8 +57,8 @@ func TestASubmoduleInASubmoduleThatTheMainRepositoryHasItself(t *testing.T) {
 	g.wantReady(g.all(whole))
 	code := g.config.Store + "/ready/" + whole + "/code"
 	for _, folder := range []string{"tools/lib/web", "web/deep"} {
-		if inside, err := os.ReadDir(code + "/" + folder); err != nil || len(inside) != 0 {
-			t.Errorf("%s is not there and empty: %v %v", folder, inside, err)
+		if _, err := os.Lstat(code + "/" + folder); !os.IsNotExist(err) {
+			t.Errorf("%s is there: %v", folder, err)
 		}
 	}
 }

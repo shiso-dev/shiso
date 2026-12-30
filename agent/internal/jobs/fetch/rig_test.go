@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -157,6 +158,7 @@ type rig struct {
 	keys   map[string]string // what SHISO would give
 	during func(pid int)     // looks at the run while it goes on
 	given  bool              // the job asked for its keys
+	peak   int64             // KB of memory that the job took at most
 	name   int
 }
 
@@ -348,6 +350,7 @@ func (g *rig) runText(text string, names []string) Line {
 	raw, err := io.ReadAll(out)
 	ok(g.t, err)
 	cmd.Wait()
+	g.peak = cmd.ProcessState.SysUsage().(*syscall.Rusage).Maxrss
 	cancel()
 	g.given = <-gave == nil && len(values) > 0
 	if said.Len() > 0 {
