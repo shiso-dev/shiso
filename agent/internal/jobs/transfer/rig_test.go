@@ -117,7 +117,7 @@ func newRig(t *testing.T) *rig {
 	r.restic = filepath.Join(bin, "seen")
 	r.setRestic(10)
 	r.job = Job{
-		Requests: t.TempDir(), List: fixedList{}, Restic: filepath.Join(bin, "restic"), Base: "/", Owner: 0, Roots: roots, Out: r.out,
+		Environment: 7, Requests: t.TempDir(), List: fixedList{}, Restic: filepath.Join(bin, "restic"), Base: "/", Owner: 0, Roots: roots, Out: r.out,
 		Secrets: func(names ...string) (map[string]string, error) {
 			place, _ := json.Marshal(r.place)
 			return map[string]string{"STORAGE_KEY_ID": keyID, "STORAGE_SECRET": secretKey, "STORAGE_PLACE": string(place)}, nil

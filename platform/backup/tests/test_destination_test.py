@@ -2,6 +2,7 @@
 which destination and which job, what its job is told, and where the storage's login never shows."""
 
 import json
+import logging
 from typing import Any
 
 import pytest
@@ -189,8 +190,10 @@ def test_its_job_gets_the_login_and_the_place_and_they_show_nowhere(
     server: Server,
     admin: User,
     world: Any,  # noqa: F811
+    caplog: Any,
 ) -> None:
-    where = destination(world.a, allow_private=True)
+    caplog.set_level(logging.DEBUG)
+    where = destination(world.a, allow_private=True, endpoint="https://S3.Example.com")
     operation = ask(admin, server.env, where.pk)
     step, task = given(operation)
     said = server.secrets(task)
@@ -206,6 +209,7 @@ def test_its_job_gets_the_login_and_the_place_and_they_show_nowhere(
     shown = api_as(admin).get(f"/api/v1/operations/{operation.pk}").content.decode()
     assert SECRET not in shown and KEY_ID not in shown and "s3.example.com" not in shown
     assert operation.state == Operation.State.SUCCEEDED
+    assert SECRET not in caplog.text and KEY_ID not in caplog.text
     stored = everything_stored()
     assert SECRET not in stored
     # the key ID and the address stand on the record itself, and nowhere in what the operation left

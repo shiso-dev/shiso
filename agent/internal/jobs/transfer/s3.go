@@ -30,12 +30,14 @@ import (
 const (
 	defaultRegion = "us-east-1" // what a storage without regions expects in a signature
 	bodyLimit     = 64 << 10
+	mostVersion   = 1024 // as long as S3 lets the number of a version be
 )
 
 var (
 	hostRe    = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
 	bucketRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
-	plainRe   = regexp.MustCompile(`^[\x21-\x7e]{1,128}$`)
+	plainRe   = regexp.MustCompile(`^[\x21-\x7e]{1,200}$`) // as long as SHISO's record takes
+	versionRe = regexp.MustCompile(`^[\x21-\x7e]+$`)       // of at most mostVersion bytes
 	errorCode = regexp.MustCompile(`<Code>\s*([A-Za-z0-9]{1,60})\s*</Code>`)
 )
 
@@ -209,13 +211,17 @@ func (c *client) ask(ctx context.Context, method, key, version string, headers m
 	return answer{res.StatusCode, res.Header, text}, nil
 }
 
-// version is the storage's number of an object, "" where it keeps none or says something that is none.
-func (c *client) version(a answer) string {
+// version is the storage's number of an object, "" where it keeps none. A number that cannot be used is a failure: a
+// delete without it would only hide the file.
+func (c *client) version(a answer) (string, error) {
 	v := a.header.Get("x-amz-version-id")
-	if v == "null" || !plainRe.MatchString(v) || strings.Contains(v, c.keyID) || strings.Contains(v, c.secret) {
-		return ""
+	if v == "" || v == "null" {
+		return "", nil
 	}
-	return v
+	if len(v) > mostVersion || !versionRe.MatchString(v) || strings.Contains(v, c.keyID) || strings.Contains(v, c.secret) {
+		return "", &failure{word: notRemoved}
+	}
+	return v, nil
 }
 
 // tryOut writes a file, reads it back and removes it. It answers the day until which the bucket's lock keeps the file,
@@ -229,7 +235,7 @@ func (c *client) tryOut(ctx context.Context) (until string, err error) {
 	}
 	version := ""
 	if err == nil {
-		version = c.version(put)
+		version, err = c.version(put)
 	}
 	removed := false
 	defer func() { // the file can have arrived although the answer did not; the first reason is the one to show
@@ -252,7 +258,9 @@ func (c *client) tryOut(ctx context.Context) (until string, err error) {
 		return "", &failure{word: otherContent}
 	}
 	if version == "" {
-		version = c.version(found)
+		if version, err = c.version(found); err != nil {
+			return "", err
+		}
 	}
 	removed = true
 	return c.remove(ctx, key, version)
@@ -262,7 +270,9 @@ func (c *client) tryOut(ctx context.Context) (until string, err error) {
 func (c *client) remove(ctx context.Context, key, version string) (string, error) {
 	if version == "" {
 		if head, err := c.ask(ctx, "HEAD", key, "", nil, nil); err == nil && head.status == http.StatusOK {
-			version = c.version(head)
+			if version, err = c.version(head); err != nil {
+				return "", err
+			}
 		}
 	}
 	gone, err := c.ask(ctx, "DELETE", key, version, nil, nil)

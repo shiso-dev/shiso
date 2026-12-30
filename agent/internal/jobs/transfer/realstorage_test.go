@@ -94,7 +94,7 @@ func TestRealStorage(t *testing.T) {
 	for _, bucket := range []string{"plain", "compliance"} {
 		t.Run(bucket, func(t *testing.T) {
 			out := &bytes.Buffer{}
-			job := New(t.TempDir(), nil, func(...string) (map[string]string, error) {
+			job := New(7, t.TempDir(), nil, func(...string) (map[string]string, error) {
 				return map[string]string{keyIDName: keyID, secretName: secret,
 					placeName: `{"endpoint":"https://` + realName + `","region":"","bucket":"` + bucket + `","folder":"odoo","allow_private":true}`}, nil
 			}, out)
@@ -163,8 +163,8 @@ func TestRealStorage(t *testing.T) {
 				return
 			}
 			head, err := c.ask(ctx, "HEAD", store+"/config", "", nil, nil)
-			version := c.version(head)
-			if err != nil || head.status != 200 || version == "" {
+			version, bad := c.version(head)
+			if err != nil || bad != nil || head.status != 200 || version == "" {
 				t.Fatal(err, head.status, version)
 			}
 			gone, err := c.ask(ctx, "DELETE", store+"/config", version, nil, nil)

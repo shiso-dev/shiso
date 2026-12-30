@@ -1,12 +1,13 @@
 package transfer
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"errors"
 	"io"
+	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -69,46 +70,37 @@ func (j Job) forward(ctx context.Context, wanted, address string) (string, func(
 		return "", nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
+	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 8 << 10, ErrorLog: log.New(io.Discard, "", 0),
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodConnect || r.Host != wanted {
+				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			go j.pass(ctx, c, wanted, address)
-		}
-	}()
-	return ln.Addr().String(), func() { cancel(); ln.Close() }, nil
+			j.pass(ctx, w, address)
+		})}
+	go server.Serve(ln)
+	return ln.Addr().String(), func() { cancel(); server.Close() }, nil
 }
 
-func (j Job) pass(ctx context.Context, c net.Conn, wanted, address string) {
-	defer c.Close()
-	defer context.AfterFunc(ctx, func() { c.Close() })()
-	in := bufio.NewReaderSize(c, 8<<10)
-	first, err := in.ReadString('\n')
-	for line := first; err == nil && line != "\r\n"; {
-		var part []byte
-		part, err = in.ReadSlice('\n') // a head line that is longer than the buffer ends it
-		line = string(part)
-	}
-	if err != nil {
-		return
-	}
-	if !strings.HasPrefix(first, "CONNECT "+wanted+" HTTP/1.") {
-		io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
-		return
-	}
+func (j Job) pass(ctx context.Context, w http.ResponseWriter, address string) {
 	far, err := j.Dial(ctx, address)
 	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
 		return
 	}
 	defer far.Close()
-	defer context.AfterFunc(ctx, func() { far.Close() })()
+	c, buffered, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	// A taken-over connection is no longer the server's to close.
+	defer context.AfterFunc(ctx, func() { c.Close(); far.Close() })()
 	if _, err := io.WriteString(c, "HTTP/1.1 200 Connection established\r\n\r\n"); err != nil {
 		return
 	}
 	go func() {
-		io.Copy(far, in)
+		io.Copy(far, buffered)
 		far.Close()
 	}()
 	io.Copy(c, io.LimitReader(far, mostToRead))

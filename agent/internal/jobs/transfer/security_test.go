@@ -343,3 +343,45 @@ func TestTheAddressRulesAreThoseOfSHISO(t *testing.T) {
 		}
 	}
 }
+
+// The request is the agent's word. The environment is the unit's, so a taken-over agent cannot point the job at the
+// folders of another one.
+func TestARequestForAnotherEnvironmentIsRefused(t *testing.T) {
+	r := newRig(t)
+	base := folder(t, r)
+	os.MkdirAll(filepath.Join(base, "srv/theirs"), 0o755)
+	r.request(Request{ID: requestID, Environment: 8, Kind: "local", Folder: "/srv/theirs"})
+	r.wants("failed", "other_environment", "")
+	empty(t, filepath.Join(base, "srv/theirs"))
+}
+
+// A version that cannot be read must not count as none: a delete without it only hides the file.
+func TestAVersionThatCannotBeReadIsNotARemovedFile(t *testing.T) {
+	r := newRig(t)
+	r.store.answer = func(w http.ResponseWriter, _ *http.Request) bool {
+		w.Header().Set("x-amz-version-id", strings.Repeat("v", 1025))
+		return false
+	}
+	if l := r.run(); l.Event != "failed" || l.Error != "not_removed" {
+		t.Fatalf("%+v", l)
+	}
+}
+
+func TestALongVersionWorks(t *testing.T) {
+	r := newRig(t)
+	long := strings.Repeat("v", 300)
+	r.store.answer = func(w http.ResponseWriter, q *http.Request) bool {
+		if q.Method == "DELETE" && q.URL.Query().Get("versionId") == long {
+			delete(r.store.objects, q.URL.Path)
+			w.WriteHeader(204)
+			return true
+		}
+		if q.Method == "PUT" {
+			w.Header().Set("x-amz-version-id", long)
+		}
+		return false
+	}
+	if l := r.run(); l.Event != "tested" {
+		t.Fatalf("%+v %v", l, r.store.asked)
+	}
+}

@@ -34,23 +34,24 @@ type List interface {
 
 // Job is one run of the transfer job. New fills in what a server has.
 type Job struct {
-	Requests string // the request folder, which only the agent writes to
-	Restic   string
-	Base     string // what a folder of the list is walked from: "/"
-	Owner    uint32 // who alone may write the parents of such a folder: root
-	List     List
-	Secrets  func(names ...string) (map[string]string, error)
-	Lookup   func(ctx context.Context, host string) ([]netip.Addr, error)
-	Dial     func(ctx context.Context, address string) (net.Conn, error)
-	Roots    *x509.CertPool // nil: the server's own
-	Out      io.Writer
-	opened   func() // for a test: between the check of a folder and its use
+	Environment int64  // the unit's own, from the side that only root writes
+	Requests    string // the request folder, which only the agent writes to
+	Restic      string
+	Base        string // what a folder of the list is walked from: "/"
+	Owner       uint32 // who alone may write the parents of such a folder: root
+	List        List
+	Secrets     func(names ...string) (map[string]string, error)
+	Lookup      func(ctx context.Context, host string) ([]netip.Addr, error)
+	Dial        func(ctx context.Context, address string) (net.Conn, error)
+	Roots       *x509.CertPool // nil: the server's own
+	Out         io.Writer
+	opened      func() // for a test: between the check of a folder and its use
 }
 
 // New is the job as it runs on a server.
-func New(requests string, list List, secrets func(names ...string) (map[string]string, error), out io.Writer) Job {
+func New(environment int64, requests string, list List, secrets func(names ...string) (map[string]string, error), out io.Writer) Job {
 	return Job{
-		Requests: requests, List: list, Secrets: secrets, Out: out, Base: "/", Restic: "/usr/local/lib/shiso-agent/restic",
+		Environment: environment, Requests: requests, List: list, Secrets: secrets, Out: out, Base: "/", Restic: "/usr/local/lib/shiso-agent/restic",
 		Lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
 			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		},
@@ -71,7 +72,9 @@ func (j Job) Run(ctx context.Context) {
 	}
 	j.say(Line{Event: "started", ID: q.ID})
 	var until string
-	if q.Kind == localKind {
+	if q.Environment != j.Environment {
+		err = &failure{word: otherEnvironment}
+	} else if q.Kind == localKind {
 		err = j.testFolder(q)
 	} else {
 		until, err = j.testS3(ctx)

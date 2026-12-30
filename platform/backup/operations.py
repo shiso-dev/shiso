@@ -13,6 +13,7 @@ from django.utils.crypto import salted_hmac
 from backup import actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
+from base.backup_storage.connection import read_endpoint
 from base.backup_storage.models import Destination
 from base.backup_storage.services import destinations_for
 from base.tenancy.models import Environment
@@ -36,7 +37,8 @@ NO_SERVER = "This environment has no server with a database to test from."
 # As the agent says them (agent/internal/jobs/transfer/output.go).
 ERRORS = frozenset(
     {
-        "bad_request", "no_secrets", "not_found", "address_refused", "private_address",
+        "bad_request", "other_environment", "no_secrets", "not_found", "address_refused",
+        "private_address",
         "unreachable", "redirect", "answer_too_long", "storage", "other_content", "not_removed",
         "restic_missing", "restic_failed", "not_allowed_folder", "folder_unsafe", "cannot_write",
         "stopped", "failed", "time_limit", "memory_limit", "ended_without_result",
@@ -130,9 +132,10 @@ def _secrets(operation: Any, task: Any) -> dict[str, str]:
     ):
         return {}
     where = {
-        name: getattr(destination, name)
-        for name in ("endpoint", "region", "bucket", "folder", "allow_private")
+        name: getattr(destination, name) for name in ("region", "bucket", "folder", "allow_private")
     }
+    # As SHISO reads it (a name in small letters), so the server takes what SHISO takes.
+    where["endpoint"] = f"https://{read_endpoint(destination.endpoint)}"
     return {
         "STORAGE_KEY_ID": destination.access_key_id,
         "STORAGE_SECRET": secret,
