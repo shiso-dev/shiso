@@ -1,6 +1,7 @@
 """The number of a setup's text, against the vectors that the Go agent is tested with.
 
-The agent makes it (`agent/internal/jobs/setup`); SHISO makes it again from the text it shows and signs.
+The agent makes it (`agent/internal/jobs/setup`). SHISO makes it again from the text that it
+shows and signs.
 """
 
 import hashlib

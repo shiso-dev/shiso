@@ -1627,6 +1627,10 @@ def render(obj) -> bytes:
     return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
 
 
+def content_sum(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def setup_sum_vectors() -> dict:
     """The number of the text that a person reads before a server is set up (jobs/setup.Sum)."""
     texts = [
@@ -1640,7 +1644,7 @@ def setup_sum_vectors() -> dict:
             {
                 "id": name,
                 "lines": lines,
-                "sha256": hashlib.sha256("".join(f"{line}\n" for line in lines).encode()).hexdigest(),
+                "sha256": content_sum("".join(f"{line}\n" for line in lines)),
             }
             for name, lines in texts
         ]

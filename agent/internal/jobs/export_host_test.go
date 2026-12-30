@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -30,4 +31,33 @@ func AllowDeploy(answer string, args ...string) (string, error) {
 		out.WriteString(onTerminal(err))
 	}
 	return out.String(), err
+}
+
+// Logins is what the rules of every PostgreSQL of this server say about this system user: the roles as
+// "folder:port role", and what cannot be said for sure.
+func Logins(system string) (roles, doubts []string, err error) {
+	ctx := context.Background()
+	all, err := here.sockets()
+	if err != nil {
+		return nil, nil, err
+	}
+	postgres, err := here.postgresUser(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	uid, _ := strconv.Atoi(postgres.uid)
+	for _, set := range all {
+		rules, err := here.readRules(ctx, uid, set)
+		if err != nil {
+			return nil, nil, err
+		}
+		found, unsure := rules.rolesOf(system)
+		for _, r := range found {
+			roles = append(roles, here.serverOf(set)+" "+r)
+		}
+		for _, d := range unsure {
+			doubts = append(doubts, d.why)
+		}
+	}
+	return roles, doubts, nil
 }

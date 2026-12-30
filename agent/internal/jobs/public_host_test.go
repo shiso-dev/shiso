@@ -59,6 +59,9 @@ func TestServer0WhatEverybodyMayDo(t *testing.T) {
 	drop()
 	defer drop()
 	do("postgres", "postgres", "CREATE ROLE shiso_a LOGIN", "CREATE ROLE shiso_b LOGIN", "CREATE DATABASE shiso_a OWNER shiso_a TEMPLATE template0", "CREATE DATABASE shiso_b OWNER shiso_b TEMPLATE template0")
+	for _, name := range []string{"shiso_a", "shiso_b"} { // each is an Odoo's
+		do(name, name, "CREATE TABLE public.ir_module_module (id int)")
+	}
 
 	// open is what the look says of these databases, with the lines that close each.
 	open := func() (names string, lines map[string]string) {
