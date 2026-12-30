@@ -72,7 +72,7 @@ func backupType(name string, mutation bool, names []string, run func(ctx context
 func backupStart() Type {
 	t := backupType("core.backup.start", true, nil, func(ctx context.Context, unit, service string, args map[string]any) (map[string]any, error) {
 		remove, _ := args["remove"].(string)
-		return recipes.StartBackup(ctx, backupHost(), unit, service, jobs.RequestFolder(unit), remove, backupWait, servicePoll)
+		return recipes.StartBackup(ctx, backupHost(), unit, service, jobs.RequestFolder(unit), remove, 0, backupWait, servicePoll)
 	})
 	t.ValidateArgs = backupStartArgs
 	return t

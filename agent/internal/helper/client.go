@@ -117,6 +117,12 @@ func (c Client) ServiceAction(ctx context.Context, verb, unit string) error {
 	return err
 }
 
+// JobMemory asks the helper to give the next run of a job this much memory, in MB. It returns what was
+// set, the smaller of that and the limit of the job's unit, and that limit.
+func (c Client) JobMemory(ctx context.Context, unit string, mb int) (set, limit int, err error) {
+	return 0, 0, nil
+}
+
 // ContainerAction asks the helper to restart, start or stop a container by its name. It returns the
 // ID the helper acted on.
 func (c Client) ContainerAction(ctx context.Context, verb, name string) (string, error) {

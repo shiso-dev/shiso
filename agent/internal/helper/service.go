@@ -81,6 +81,10 @@ func verbRefused(verb, u string) bool {
 	return strings.HasPrefix(u, "shiso-") && !copyUnitRe.MatchString(u) && !(verb == "start" && jobUnitRe.MatchString(u))
 }
 
+// unitMemoryMB is the memory that the unit of each kind of job has, in jobs/unit.go and
+// jobs/restoretest.go. SHISO may ask for less and never for more.
+var unitMemoryMB = map[string]int{"backup": 2048, "transfer": 2048, "restoretest": 1024}
+
 // serviceCtl holds what the helper was started with; it is read once from helper.toml.
 type serviceCtl struct {
 	allowUnits, allowContainers []string

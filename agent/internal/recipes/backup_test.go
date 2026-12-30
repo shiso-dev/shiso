@@ -37,6 +37,12 @@ type unitHost struct {
 	onStart              func(*unitHost)
 	answer               error // of the start
 	verbs                []string
+	memory               error // the answer to the memory of the next run
+}
+
+func (h *unitHost) JobMemory(_ context.Context, unit string, mb int) (int, int, error) {
+	h.verbs = append(h.verbs, fmt.Sprintf("memory %d %s", mb, unit))
+	return min(mb, 2048), 2048, h.memory
 }
 
 func (h *unitHost) say(unit, run string, lines ...string) {
@@ -101,7 +107,11 @@ func start(h *unitHost) (map[string]any, error) {
 }
 
 func startWith(h *unitHost, folder, remove string) (map[string]any, error) {
-	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, 200*time.Millisecond, time.Millisecond)
+	return startMemory(h, folder, remove, 0)
+}
+
+func startMemory(h *unitHost, folder, remove string, mb int) (map[string]any, error) {
+	return StartBackup(context.Background(), h, job, "odoo.service", folder, remove, mb, 200*time.Millisecond, time.Millisecond)
 }
 
 func status(h *unitHost, run, cursor string) map[string]any {
@@ -141,6 +151,56 @@ func TestASecondStartChangesNothing(t *testing.T) {
 	}
 	if s := status(h, runB, out["cursor"].(string)); s["state"] != "running" || s["phase"] != "copy" || s["files_total"] != int64(9) {
 		t.Errorf("%v", s)
+	}
+}
+
+// The memory is asked for before every start, so neither the unit's own limit nor that of an earlier
+// run counts, also after a restart of the server.
+func TestTheMemoryIsSetBeforeEachStart(t *testing.T) {
+	h := newUnit()
+	h.onStart = func(h *unitHost) { h.say(job, runA, started(runA), doneAs) }
+	for _, mb := range []int{1024, 4096} {
+		h.verbs = nil
+		out, err := startMemory(h, "", "", mb)
+		if err != nil || out["memory_mb"] != min(mb, 2048) || out["memory_limit_mb"] != 2048 || out["memory_error"] != nil {
+			t.Fatalf("%v %v", out, err)
+		}
+		if want := []string{fmt.Sprintf("memory %d %s", mb, job), "start " + job}; !slices.Equal(h.verbs, want) {
+			t.Errorf("asked for %v, want %v", h.verbs, want)
+		}
+	}
+	h.verbs = nil
+	if out, err := start(h); err != nil || out["memory_mb"] != nil || !slices.Equal(h.verbs, []string{"start " + job}) { // a SHISO from before
+		t.Errorf("%v %v, asked for %v", out, err, h.verbs)
+	}
+	h.verbs, h.state = nil, "active"
+	if out, err := startMemory(h, "", "", 1024); err != nil || out["result"] != "already_running" || len(h.verbs) != 0 {
+		t.Errorf("%v %v, a job that runs was changed: %v", out, err, h.verbs)
+	}
+}
+
+func TestAnOlderHelperStartsWithTheUnitsOwnMemory(t *testing.T) {
+	h := newUnit()
+	h.memory = &helper.Error{Code: helper.CodeRefused, Message: helper.UnknownType}
+	h.onStart = func(h *unitHost) { h.say(job, runA, started(runA)) }
+	out, err := startMemory(h, "", "", 1024)
+	if err != nil || out["result"] != "started" || out["memory_error"] != "helper_too_old" || out["memory_mb"] != nil {
+		t.Errorf("%v %v", out, err)
+	}
+}
+
+// Without the memory that SHISO asked for nothing starts, and no order is left for a later run.
+func TestAMemoryThatIsRefusedStartsNothing(t *testing.T) {
+	for word, answer := range map[any]error{
+		"job_not_allowed": &helper.Error{Code: helper.CodeRefused, Message: helper.UnitNotAllowed},
+		nil:               &helper.Error{Code: helper.CodeUnavailable, Message: "cannot run systemctl"},
+	} {
+		h, dir := newUnit(), t.TempDir()
+		h.memory = answer
+		out, err := startMemory(h, dir, "20261223T101634Z-cgkwdxpx", 1024)
+		if err == nil || out["error"] != word || out["may_run"] != nil || slices.Contains(h.verbs, "start "+job) || len(orders(t, dir)) != 0 {
+			t.Errorf("%v: %v %v, asked for %v", word, out, err, h.verbs)
+		}
 	}
 }
 

@@ -133,7 +133,7 @@ const polls = 3 // how often a unit that has ended may still have nothing in the
 // the run shall delete before it looks at the space, "" for none; the order goes into folder, as in
 // CancelBackup, and counts for this run only: a start that failed takes it back. When a start fails and the job can be running all the same,
 // the answer has may_run: then nobody may take the service for free. When it was refused, the answer has the word for it in error.
-func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove string, wait, poll time.Duration) (map[string]any, error) {
+func StartBackup(ctx context.Context, h JobHost, unit, service, folder, remove string, memory int, wait, poll time.Duration) (map[string]any, error) {
 	if remove != "" && !backup.IsFinished(remove) {
 		return nil, fmt.Errorf("remove is not the name of a backup")
 	}

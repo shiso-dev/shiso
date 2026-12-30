@@ -97,6 +97,9 @@ type Response struct {
 	Generation string `json:"generation,omitempty"`
 }
 
+// UnknownType is the message for a type that this helper does not know: it may be older than the agent.
+const UnknownType = "unknown request type"
+
 // UnitNotAllowed begins the message of a refusal for a unit that the server's administrator did not allow.
 const UnitNotAllowed = "unit not allowed"
 
