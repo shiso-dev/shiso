@@ -120,7 +120,7 @@ func (s server) unitIsRoots(ctx context.Context, unit string, p properties, who 
 	if err := s.allRead(unit, p, files, strings.Fields(places[1]), text); err != nil {
 		return err
 	}
-	return s.writesNoUnit(ctx, strings.Fields(places[1]), who)
+	return s.writesNoUnit(ctx, strings.Fields(places[1]), who, p)
 }
 
 var (
@@ -234,12 +234,24 @@ var errCanWrite = errors.New("this user can write it")
 
 // writesNoUnit: this Odoo's user can write no unit of the server at all, of whatever type and whoever it belongs to, and
 // none that is not started. Whether another user can is not asked: the yes for the server says so.
-func (s server) writesNoUnit(ctx context.Context, places []string, who accountOf) error {
+func (s server) writesNoUnit(ctx context.Context, places []string, who accountOf, p properties) error {
 	text, err := s.run(ctx, 0, "id", "-G", "--", who.name)
 	if err != nil {
 		return err
 	}
 	groups := strings.Fields(text)
+	// The unit and its drop-ins can give more, by name or by number.
+	for _, group := range strings.Fields(p.one("SupplementaryGroups") + " " + p.one("Group")) {
+		if _, err := strconv.Atoi(group); err != nil {
+			line, err := s.run(ctx, 0, "getent", "group", "--", group)
+			f := strings.Split(line, ":")
+			if err != nil || len(f) < 3 {
+				return fmt.Errorf("there is no group %q", group)
+			}
+			group = f[2]
+		}
+		groups = append(groups, group)
+	}
 	can := func(path string) error {
 		err := s.walk(path, func(at string, info os.FileInfo) error {
 			st, mode := info.Sys().(*syscall.Stat_t), info.Mode()

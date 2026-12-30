@@ -52,10 +52,13 @@ const (
 
 var environmentID = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
 
+// SystemPath makes programs be looked for in the system's folders only, whoever started this one.
+func SystemPath() error { return os.Setenv("PATH", systemPath) }
+
 // Command is `shiso-agent job allow|list|remove`, which the server's administrator runs as root. It
 // shows what it is going to do and does nothing before the answer yes.
 func Command(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	if err := os.Setenv("PATH", systemPath); err != nil {
+	if err := SystemPath(); err != nil {
 		return err
 	}
 	if len(args) == 1 && args[0] == "list" {
@@ -459,8 +462,9 @@ func checkFolder(u backupUnit, uid, gid string) error {
 }
 
 func outsideOurs(option, folder string) error {
-	if inside(folder, "/opt/shiso") || parts.Named(folder) {
-		return fmt.Errorf("%s: %s is SHISO's own, choose a folder outside it", option, folder)
+	holds := slices.ContainsFunc(parts.Paths(), func(own string) bool { return inside(own, folder) })
+	if inside(folder, "/opt/shiso") || parts.Named(folder) || holds {
+		return fmt.Errorf("%s: %s is SHISO's own or holds what is, choose a folder outside", option, folder)
 	}
 	return nil
 }
@@ -769,6 +773,12 @@ func list(out io.Writer) error {
 			in = ", in " + j.folder
 		}
 		fmt.Fprintf(out, "%s  %s%s\n", j.unit, j.description, in)
+	}
+	exceptions, _ := filepath.Glob(here.at(listDir) + "/reach-*.json")
+	for _, f := range exceptions {
+		if id, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "reach-"), ".json"), 10, 64); err == nil {
+			fmt.Fprintf(out, "environment %d has an exception for its databases: %s\n", id, takeBack(id))
+		}
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Every role of a PostgreSQL is also PUBLIC, and up to version 14 PUBLIC may create functions in every database; a right
@@ -59,9 +60,10 @@ FROM (SELECT datname, pg_get_userbyid(datdba) AS owner, datname IN ('postgres', 
 // ask puts a question to one database, as the user the server runs as, who may do everything. So it runs nothing that
 // somebody made there: names are looked for in pg_catalog only, whatever the database is set to. psql would take a
 // database's name for an address if it looks like one, so it gets the name in quotes. The question changes nothing, and
-// the server ends it by itself when psql is gone.
+// the server ends it by itself when psql is gone. The answer comes as UTF-8, whatever the database is set to: in another
+// encoding a letter of a name could read as a quote or a backslash.
 func (s server) ask(ctx context.Context, owner int, set odooSettings, database, question string, answer any) error {
-	place := "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "' options='-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
+	place := "dbname='" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(database) + "' options='-c client_encoding=UTF8 -c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=30s'"
 	text, err := s.run(ctx, owner, "psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-h", set.Socket, "-p", strconv.Itoa(set.Port), "-d", place, "-c", question)
 	if err != nil {
 		return fmt.Errorf("psql, started as the user of the server, says: %s", reason(err))
@@ -74,14 +76,28 @@ func (s server) ask(ctx context.Context, owner int, set odooSettings, database, 
 }
 
 // calledLike is the name of a database for a text that SHISO gets. Its owner chooses the name, so one that is no name of an
-// Odoo's could be a line to paste: then it is a number there, and the name stands among the lines for the server.
+// Odoo's could be a line to paste: then it is a number there, and the name stands among the lines for the server, spelled
+// so that nothing in it can end its quotes.
 func calledLike(name string) (shown, line string) {
 	if (database.MatchString(name) || account.MatchString(name)) && !strings.Contains(name, "..") {
 		return strconv.Quote(name), ""
 	}
 	sum := sha256.Sum256([]byte(name))
 	shown = fmt.Sprintf("number-%x", sum[:6])
-	return shown, fmt.Sprintf("%s is called %q. ", shown, name)
+	return shown, fmt.Sprintf("%s is called \"%s\". ", shown, spelled(name))
+}
+
+// spelled writes every letter that SQL or a shell could read as more than a letter as its number.
+func spelled(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if r < 0x80 && (unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(" _.-/:=", r)) {
+			b.WriteRune(r)
+		} else {
+			fmt.Fprintf(&b, `\u%04x`, r)
+		}
+	}
+	return b.String()
 }
 
 // openToAll names the databases in which every role meets every other one: those of other environments that the role can
@@ -139,8 +155,8 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 			text += fmt.Sprintf(" Once it is closed, only its owner %s and roles with rights of their own can use it: first see that the Odoo of this database is one of them.", owner)
 		}
 		way := reached{what: what, text: text, lines: line}
-		if plain(may.Lines) != may.Lines { // shown as another letter, a line could close another database
-			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown: its administrator takes the rights of PUBLIC away by hand."
+		if !pasteable(may.Lines) { // read as other letters, a line could do something else
+			way.text += " No lines are given for it, because the name of the database, its owner, a schema or a table has a letter that cannot be shown or pasted safely: its administrator takes the rights of PUBLIC away by hand."
 		} else {
 			way.lines += "Its administrator closes it with these lines, connected to this database: " + may.Lines
 			if may.Tables > 1 {
@@ -166,6 +182,8 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 		if err == nil && !about.Odoo && !(about.Empty && toleratedEmpty(d.name, ownerHasOdoo)) {
 			way.text += " It is no database of an Odoo's."
 			way.beyond = &finding{Server: s.serverOf(set), Role: set.Role, Database: d.name}
+		} else if err == nil && about.Empty && (d.name == "postgres" || d.name == "template1") {
+			way.text += " Code that is deployed here could leave objects in it, and what is in template1 is copied into every new database."
 		}
 		open = append(open, way)
 	}
@@ -174,7 +192,7 @@ func (s server) openToAll(ctx context.Context, pg cluster, set odooSettings, l *
 
 // toleratedEmpty is the one place that says which empty database that is open to everybody is shown to who says yes,
 // and not refused: one of an owner who also has a real Odoo database, and the two that PostgreSQL itself makes, which
-// are open up to version 14. shortcut: whether "postgres" and "template1" stay here, the owner decides before landing.
+// are open up to version 14. "postgres" and "template1" are shown with a warning.
 func toleratedEmpty(name string, ownerHasOdoo func() bool) bool {
 	return name == "postgres" || name == "template1" || ownerHasOdoo()
 }

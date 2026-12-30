@@ -51,12 +51,12 @@ A deploy, and its setup, is refused when the code of the environment could reach
 - a database without Odoo's table `ir_module_module` that the role of `odoo.conf` reaches, or that `db_name` names;
 - a role that is a superuser, also when it has one database only;
 - any other role that the Odoo's system user can become on any PostgreSQL of this server, by `trust`, `peer` or `ident` in `pg_hba.conf`, if it reaches such a database;
-- a database that is open to every role and belongs to no Odoo. An empty one is shown instead when its owner also has an Odoo database, or when it is `postgres` or `template1`;
+- a database that is open to every role and belongs to no Odoo. An empty one is shown instead when its owner also has an Odoo database, or when it is `postgres` or `template1`. Those two are only warned about, with the lines that close them: deployed code could leave objects in them, and what is in `template1` is copied into every new database. Close them; with something in one it is refused;
 - a foreign server with a login in a database that is reached;
 - rules that cannot be read for sure: a line with a mistake, an included file, a regular expression, another method than a password, `trust`, `peer`, `ident` or `reject`, or a file that changed and was not loaded;
 - a PostgreSQL that does not answer or is on another server.
 
-A PostgreSQL that listens on TCP only, without a socket, is not found by the search for other roles.
+A PostgreSQL that listens on TCP only or on an abstract socket (`@...`) is not found by the search for other roles. One whose socket is listed but cannot be found, for example in a container on the server's network, is shown and refuses nothing.
 
 Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 
@@ -64,7 +64,7 @@ Close it: `sudo shiso-agent job last` has the lines. Or allow it, on the server:
 sudo shiso-agent job allow databases --environment 41
 ```
 
-Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
+Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. Where nobody can say who may log in or what is there, your yes covers whatever that allows, now and later. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
 
 ## What it writes
 

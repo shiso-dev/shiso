@@ -51,12 +51,18 @@ func texts(shared []reached) (all []string) {
 	return all
 }
 
-// linesFor are all lines that help against these, for the server.
+// pasteable is the rule for what somebody is told to paste: printable ASCII only. psql and a shell read bytes as their
+// own settings say, and a screen shows other letters as it likes.
+func pasteable(line string) bool {
+	return !strings.ContainsFunc(line, func(r rune) bool { return r < ' ' || r > '~' })
+}
+
+// linesFor are all lines that help against these, for the server. Every line that is printed to be pasted goes through it.
 func linesFor(shared []reached) string {
 	var all []string
 	for _, r := range shared {
-		if r.lines != "" {
-			all = append(all, plain(r.lines))
+		if r.lines != "" && pasteable(r.lines) {
+			all = append(all, r.lines)
 		}
 	}
 	return strings.Join(all, "\n")

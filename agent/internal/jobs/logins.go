@@ -138,6 +138,7 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 		return found
 	}
 	var asked []fs.FileInfo
+	var gone []odooSettings
 	listed := !filepath.IsAbs(l.Socket) // a server elsewhere has no socket here
 	for _, set := range all {
 		path := fmt.Sprintf("%s/.s.PGSQL.%d", set.Socket, set.Port)
@@ -149,7 +150,10 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 			info, err = os.Lstat(s.at("/proc/1/root" + path))
 		}
 		if errors.Is(err, fs.ErrNotExist) {
-			continue // nothing listens there any more
+			if !main { // the list's own is said below
+				gone = append(gone, set)
+			}
+			continue
 		}
 		listed = listed || main
 		if err != nil {
@@ -190,10 +194,35 @@ func (s server) otherLogins(ctx context.Context, l List, who accountOf) (found [
 			found = append(found, s.loginsOn(ctx, cluster{owner: uid}, set, l, who, main)...)
 		}
 	}
+	found = append(found, s.stillListening(gone)...)
 	if !listed {
 		unclear(l.database(), "", "no-socket", fmt.Sprintf("the socket of the PostgreSQL at %s is not among those that listen, so nobody can say who else may log in there", s.serverOf(l.database())))
 	}
 	return found
+}
+
+// stillListening says of the sockets that were not found those that are listed all the same: a PostgreSQL in a
+// container on this network has its file in the container. Any user can make any number of these, so they are one
+// finding, and it refuses nothing.
+func (s server) stillListening(gone []odooSettings) []reached {
+	if len(gone) == 0 {
+		return nil
+	}
+	now, err := s.sockets()
+	if err != nil {
+		now = gone
+	}
+	var ports []string
+	for _, set := range gone {
+		if port := strconv.Itoa(set.Port); slices.ContainsFunc(now, func(o odooSettings) bool { return o.Socket == set.Socket && o.Port == set.Port }) && !slices.Contains(ports, port) {
+			ports = append(ports, port)
+		}
+	}
+	if len(ports) == 0 {
+		return nil
+	}
+	ports = ports[:min(len(ports), openMax)]
+	return []reached{{what: "unknown", text: fmt.Sprintf("a PostgreSQL listens at port %s whose socket cannot be found here, for example one in a container: nobody can say who may log in there", strings.Join(ports, ", "))}}
 }
 
 // socketFolder: only PostgreSQL's user or root can put another socket in the place of this one. It also gives whose

@@ -16,6 +16,9 @@ const ExitNotComplete = 5
 // Job runs `shiso-agent job run <kind>`: the body of a shiso-job-* unit. What the job has to say goes
 // to out, one JSON line at a time, and nothing else does; the caller prints no error of its own.
 func Job(ctx context.Context, args []string, getenv func(string) string, out io.Writer) int {
+	if jobs.SystemPath() != nil {
+		return ExitFailure
+	}
 	if len(args) > 1 && args[0] == "run" && args[1] == "deploy" {
 		return jobs.RunDeploy(args[2:], out)
 	}
