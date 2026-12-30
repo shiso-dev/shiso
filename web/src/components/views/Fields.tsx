@@ -268,16 +268,14 @@ fields.add("number", ({ value, node, record }) => {
     </RecordLink>
   );
 });
-fields.add("status", ({ value, node, record }) => (
+fields.add("status", ({ value, node, record }) => {
   // a computed status may send the look of a word of its own with the row
-  <Status
-    value={value}
-    look={
-      (record[`${node.field}_look`] as Look | undefined) ??
-      node.looks?.[text(value)]
-    }
-  />
-));
+  const look =
+    (record[`${node.field}_look`] as Look | undefined) ??
+    node.looks?.[text(value)];
+  // an empty choice is drawn empty, not as an empty badge
+  return value === "" && !look ? null : <Status value={value} look={look} />;
+});
 fields.add("kind", ({ value, record }) => {
   const icon = (KIND_ICONS as Record<string, string>)[text(record.kind)];
   return (
