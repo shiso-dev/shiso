@@ -77,24 +77,24 @@ export default function WorkspaceView({
     ...recordQuery(spec.resource.endpoint, requested ?? ""),
     enabled: false,
   });
-  // Its row says what it says, while it is newer than the list; place and group are the list's.
+  // Its row says what it says, group too, while it is newer than the list; the order is the list's.
   const newest = (row: RecordData) =>
     String(row.id) === requested &&
     opened.data &&
     opened.dataUpdatedAt >= children.dataUpdatedAt
-      ? { ...row, ...opened.data, [spec.group_by]: row[spec.group_by] }
+      ? { ...row, ...opened.data }
       : row;
   const rows = [...(children.data?.results ?? [])]
-    .filter(
-      (row) =>
-        !spec.groups.length || spec.groups.includes(text(row[spec.group_by])),
-    )
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
         text(a[spec.title]).localeCompare(text(b[spec.title])),
     )
-    .map(newest);
+    .map(newest)
+    .filter(
+      (row) =>
+        !spec.groups.length || spec.groups.includes(text(row[spec.group_by])),
+    );
   useEffect(() => {
     setFilter("");
   }, [id]);
@@ -105,6 +105,16 @@ export default function WorkspaceView({
   const selected = requested
     ? rows.find((row) => String(row.id) === requested)
     : undefined;
+  // Its words, not the row: a row newer than the list is a new object in every draw, and the
+  // trail would be written again each time while the old address is still the one shown.
+  const selectedName =
+    selected &&
+    recordName(
+      selected,
+      spec.title,
+      childMetadata.data?.form.title_context,
+      true,
+    );
   useEffect(() => {
     if (!parent.data) return;
     const trail = location.state.breadcrumbs ?? [
@@ -128,21 +138,17 @@ export default function WorkspaceView({
           true,
         ),
         href: `${location.pathname}?view=workspace`,
-        recordTrail: selected
-          ? own
-            ? trail[index].recordTrail
-            : undefined
-          : location.state.recordTrail,
+        recordTrail:
+          selectedName !== undefined
+            ? own
+              ? trail[index].recordTrail
+              : undefined
+            : location.state.recordTrail,
       },
-      ...(selected
+      ...(selectedName !== undefined
         ? [
             {
-              label: recordName(
-                selected,
-                spec.title,
-                childMetadata.data?.form.title_context,
-                true,
-              ),
+              label: selectedName,
               href: location.href,
               recordTrail: location.state.recordTrail,
             },
@@ -153,11 +159,9 @@ export default function WorkspaceView({
       rewriteAddress(router, location.href, { ...location.state, breadcrumbs });
   }, [
     parent.data,
-    selected,
-    childMetadata.data,
+    selectedName,
     metadata.form.title,
     metadata.form.title_context,
-    spec.title,
     config.label,
     config.route,
     location.href,

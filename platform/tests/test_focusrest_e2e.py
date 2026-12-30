@@ -18,6 +18,7 @@ from .test_envlists_repair_e2e import EDIT, SLOW, press, sign_in
 from .test_focusback_e2e import RECORD, client_page, crumb, hold, reached, start_save, writes
 from .test_u4a_e2e import authenticate
 from .test_web_e2e import page as page  # noqa: F401
+from .ui_select import choose
 
 pytestmark = [pytest.mark.e2e, committed]
 HELD = 5.0  # seconds the record's read is held back
@@ -90,6 +91,16 @@ def test_a_click_during_the_save_leaves_on_the_answer(page, live_server, world):
     press(page, page.get_by_role("link", name="Renamed", exact=True))
     expect(page.get_by_role("heading", name="Renamed", level=1)).to_be_visible(timeout=SLOW)
     assert sent == ["PATCH"], sent
+
+
+def release(page: Any, lists: list[Any]) -> None:
+    """Lets the side list's read land and be drawn: what is asserted next is after it."""
+    reached(page, lists)
+    with page.expect_response(lambda r: "page_size=100" in r.url and r.request.method == "GET"):
+        for read in lists:
+            read.continue_()
+        page.unroute_all()
+    page.wait_for_timeout(500)
 
 
 def shown_at_once(page: Any, url: str, old: str, what: str) -> None:
@@ -217,10 +228,7 @@ def test_the_side_list_says_the_new_name_at_once(page, live_server, world):  # n
     spent = timed(page, lists, lambda: "Renamed" in row.inner_text())
     print(f"rule 1: marked row {spent:.2f} s after the answer")
     assert spent < 1, spent
-    reached(page, lists)
-    for read in lists:
-        read.continue_()
-    page.wait_for_load_state("networkidle")
+    release(page, lists)
     expect(row).to_contain_text("Renamed")
 
 
@@ -243,3 +251,30 @@ def test_record_created_comes_with_the_new_page(page, live_server, world):  # no
     expect(said).to_be_visible(timeout=SLOW)
     expect(page.get_by_role("heading", name="Fresh", level=1)).to_be_visible(timeout=1000)
     expect(save).to_have_count(0, timeout=1000)
+
+
+def test_a_new_type_moves_the_row_at_once(page, live_server, world):  # noqa: F811
+    env = world.envs["A1-stg"]
+    authenticate(page, live_server, make_admin("rest-admin"))
+    open_beside_the_side_list(page, live_server, env, (1440, 700))
+    expect(page.get_by_role("heading", name=env.name, level=1)).to_be_visible(timeout=SLOW)
+    page.wait_for_load_state("networkidle")
+    pane = page.get_by_role("complementary", name="Workspace items")
+    rows = pane.locator(f'a[href*="child={env.pk}"]')
+    under = pane.locator("details").filter(has=page.locator("summary", has_text="Development"))
+    press(page, page.get_by_role("button", **EDIT))
+    choose(page, "Environment type", "Development")
+    url = f"**/api/v1/models/*.environment/{env.pk}"
+    held = hold(page, url, "PATCH")
+    press(page, button(page, "Save changes"))
+    reached(page, held)
+    lists = hold(page, "**/api/v1/models/*.environment/?*", "GET")
+    answer(page, held)
+    said = page.get_by_text("Changes saved.").first
+    timed(page, lists, lambda: said.is_visible())
+    # the list's read is still held (3 s is well inside HELD)
+    expect(under.locator(f'a[href*="child={env.pk}"]')).to_have_count(1, timeout=3000)
+    expect(rows).to_have_count(1)
+    release(page, lists)
+    expect(under.locator(f'a[href*="child={env.pk}"]')).to_have_count(1)
+    expect(rows).to_have_count(1)
