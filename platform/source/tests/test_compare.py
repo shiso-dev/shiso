@@ -45,7 +45,7 @@ def numbers(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return found
 
 
-def read(project: Any, holds: Any, found: Any = None) -> Commit:
+def read(project: Any, holds: Any, found: Any = None) -> Commit:  # noqa: F811
     holds[number("one")] = found or contents()
     repository, _ = followed(project)
     checking.look(repository.pk)

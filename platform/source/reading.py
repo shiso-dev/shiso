@@ -47,7 +47,7 @@ def ask(commits: Any) -> None:
     for it."""
     now = timezone.now()
     repositories = list(commits.values_list("repository", flat=True).distinct())
-    if commits.update(state="reading", asked_at=now):
+    if commits.update(state="reading", asked_at=now, content_number=""):
         Repository.objects.filter(pk__in=repositories, failures=0).update(next_look_at=now)
 
 

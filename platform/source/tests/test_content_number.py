@@ -3,7 +3,6 @@ signed later, so every byte of a repository is hostile here."""
 
 import hashlib
 import threading
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -36,7 +35,7 @@ def digest(data: bytes) -> str:
 class Repo:
     """A repository at the test host, and SHISO's copy of it."""
 
-    def __init__(self, host: Any, service: Any, tmp: str, project: int = PROJECT) -> None:
+    def __init__(self, host: Any, service: Any, tmp: str, project: int = PROJECT) -> None:  # noqa: F811
         self.number, self.mark, self.project = next(NUMBERS), MARK, project
         self.folder = make_repository(host.folder / "repositories" / f"{tmp}-{self.number}.git")
         self.work = self.folder.with_suffix(".work")
@@ -44,7 +43,9 @@ class Repo:
 
     def fetch(self) -> None:
         remote = Remote(self.url, HERE, project=self.project)
-        git_client.fetch(self.service.url, self.number, self.mark, remote, ["main"], [], 30, 50 * MB)
+        git_client.fetch(
+            self.service.url, self.number, self.mark, remote, ["main"], [], 30, 50 * MB
+        )
 
     def commit(self, *cached: str) -> str:
         """Commit what is in the index, with `mode,object,path` entries added, and fetch it."""
@@ -120,7 +121,7 @@ def test_a_wrong_mark_is_refused_and_removes_nothing(repo: Any) -> None:
 def test_the_map_has_exactly_the_submodules_of_the_tree(repo: Any) -> None:
     main, sub, commit, _ = with_sub(repo)
     for parts in ((), (("oca/other", sub),), (("oca/web", sub), ("oca/other", sub))):
-        assert refused(lambda: main.number_of(commit, *parts)) == "submodules"
+        assert refused(lambda parts=parts: main.number_of(commit, *parts)) == "submodules"  # type: ignore[misc]
 
 
 def test_a_submodule_commit_on_no_branch_is_refused(repo: Any) -> None:
@@ -153,7 +154,9 @@ def test_the_inner_call_is_not_reachable(service: Any) -> None:  # noqa: F811
 def test_file_program_and_link_with_the_same_bytes_differ(repo: Any) -> None:
     main = repo()
     target = main.blob(b"README.txt")
-    found = {main.number_of(main.commit(f"{mode},{target},x")) for mode in ("100644", "100755", "120000")}
+    found = {
+        main.number_of(main.commit(f"{mode},{target},x")) for mode in ("100644", "100755", "120000")
+    }
     assert len(found) == 3
     assert content_number([README, (b"x", "link", digest(b"README.txt"))]) in found
 

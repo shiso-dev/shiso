@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from base.deadline import Tether, run_within
+from source.git_service.content_number import SHA256
 from source.git_service.rules import (
     HOST_KEY,
     LARGEST_MESSAGE,
@@ -54,6 +55,7 @@ class Remote:
     ip: str
     host_key: str | None = None
     key: str | None = field(default=None, repr=False)
+    project: int = 0  # whose repository it is; the copy keeps it for `number`
 
 
 @dataclass(frozen=True)
@@ -183,6 +185,7 @@ def fetch(
     first."""
     body = _body(repository, remote, seconds)
     body |= {"mark": mark, "branches": names, "tags": tags, "size": size}
+    body["project"] = remote.project
     answer = _call(service, "/fetch", body, seconds, _refs("size"))
     if answer["branches"].keys() != set(names) or answer["tags"].keys() != set(tags):
         raise GitServiceError("service")
@@ -216,6 +219,20 @@ def read(
         "on_branch": on_branch, "folders": list(folders), "seconds": seconds,
     }  # fmt: skip
     found: Contents = _call(service, "/read", body, seconds, _contents)
+    return found
+
+
+def number(
+    service: str, repository: int, mark: str, project: int, commit: str,
+    parts: list[tuple[str, int, str]], seconds: int,
+) -> str:  # fmt: skip
+    """The content number of a commit. `parts`: for each submodule its folder, the number of its
+    repository and that one's mark. All of them must have been fetched as this project's."""
+    body = {
+        "repository": repository, "mark": mark, "project": project, "commit": commit,
+        "parts": parts, "seconds": seconds,
+    }  # fmt: skip
+    found: str = _call(service, "/number", body, seconds, _number)
     return found
 
 
@@ -282,6 +299,13 @@ def _host_key(body: bytes) -> str:
 
 def _nothing(body: bytes) -> None:
     read_json(body, set())
+
+
+def _number(body: bytes) -> str:
+    number = read_json(body, {"number"})["number"]
+    if not isinstance(number, str) or not SHA256.fullmatch(number):
+        raise ValueError
+    return number
 
 
 def _can_write(body: bytes) -> bool:

@@ -45,9 +45,6 @@ LARGEST_GITMODULES = 1024 * 1024
 AT_ONCE = 8000  # objects of one question
 POINTER = re.compile(rb"version https://(?:git-lfs|hawser)\.github\.com/spec/")
 POINTER_SIZES = range(50, 1024)
-NOT_THERE = ((re.compile(r"[Nn]ot a valid object name|not a tree object|bad object"),
-              "commit_gone"),)  # fmt: skip
-NO_COMMIT = ((re.compile(r"no such commit|malformed object name|bad object|missing"), "loose"),)
 KINDS = {"manifest": b"m", "requirements": b"r"}
 Problem = dict[str, Any]
 
@@ -175,12 +172,14 @@ class Commit:
         enough."""
         if self.call.on_branch:
             ask = ("for-each-ref", "--count=1", f"--contains={self.call.commit}", HEADS, TAGS)
-            if not self.git.run(self.where, *ask, failures=NO_COMMIT):
+            if not self.git.run(self.where, *ask, failures=self.git.NO_COMMIT):
                 raise Refused("loose")
 
     def _list(self) -> None:
         ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", self.call.commit)
-        self.tree = Tree(self.git.run(self.where, *ask, failures=NOT_THERE, most=MOST_LISTED))
+        self.tree = Tree(
+            self.git.run(self.where, *ask, failures=self.git.NOT_THERE, most=MOST_LISTED)
+        )
 
     def _shows(self, folder: str) -> bool:
         if folder == "" or is_folder(folder):

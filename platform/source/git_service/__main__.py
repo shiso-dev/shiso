@@ -17,10 +17,12 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from source.git_service.number import number
 from source.git_service.processes import protect
 from source.git_service.rules import (
     BAD_CALL,
     FIELDS,
+    LARGEST_LIST,
     LARGEST_MESSAGE,
     REASONS,
     Call,
@@ -38,7 +40,10 @@ class Starter:
         self.control = control
         self.locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
 
-    def _ask(self, what: str, number: int, seconds: float | None, said: bytes = b"") -> bytes:
+    def _ask(
+        self, what: str, number: int, seconds: float | None, said: bytes = b"",
+        most: int = LARGEST_MESSAGE,
+    ) -> bytes:  # fmt: skip
         """What the program for this request answers, once it and its connection have ended."""
         deadline = None if seconds is None else time.monotonic() + seconds
         mine, theirs = socket.socketpair()
@@ -50,7 +55,7 @@ class Starter:
             with contextlib.suppress(ConnectionError):  # it ended early, or never started
                 mine.sendall(said)
                 mine.shutdown(socket.SHUT_WR)
-                while len(answer) <= LARGEST_MESSAGE + 1:
+                while len(answer) <= most + 1:
                     if deadline is not None:
                         mine.settimeout(max(0.001, deadline - time.monotonic()))
                     if not (more := mine.recv(65536)):
@@ -82,7 +87,8 @@ class Starter:
                 self._ask("make", number, SPARE_SECONDS)
             left = deadline - time.monotonic()
             said = f"{path} {left:.3f}\n".encode() + body
-            answer = self._ask("call", number, left + SPARE_SECONDS, said)
+            most = LARGEST_LIST if path == "/list" else LARGEST_MESSAGE
+            answer = self._ask("call", number, left + SPARE_SECONDS, said, most)
             if path == "/forget" and answer[:1] == b"+":
                 self._ask("end", number, None)
                 if self._ask("remove", number, SPARE_SECONDS) != b"+":
@@ -94,7 +100,7 @@ class Starter:
             self._clean(number)
             self._ask("end", number, None)
             lock.release()
-        if len(answer) > LARGEST_MESSAGE + 1:
+        if len(answer) > most + 1:
             raise Refused("answer")
         if answer[:1] != b"+":
             reason = answer[1:].decode(errors="replace")
@@ -139,6 +145,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(length))
         call = read_call(body, self.path)
         self.number = call.repository
+        if self.path == "/number":  # more than one repository: one process after the other
+            return _json(number(self.starter, call))
         return self.starter.call(self.path, call, body)
 
     def log_message(self, format: str, *args: object) -> None:

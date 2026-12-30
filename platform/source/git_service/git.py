@@ -8,10 +8,11 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from source.git_service.processes import end, finish, start
 from source.git_service.rules import LARGEST_MESSAGE, Call, Refused
@@ -36,6 +37,7 @@ ENVIRONMENT = {
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_CONFIG_GLOBAL": "/dev/null",
     "GIT_TERMINAL_PROMPT": "0",
+    "GIT_NO_REPLACE_OBJECTS": "1",  # a commit is what its number says
 }
 # What Git, ssh and curl say, and what SHISO says for it. A host can write into this text, so only
 # the reason is passed on, never the text. The first that fits counts.
@@ -127,6 +129,10 @@ def _ssh_command(call: Call, folder: Path, agent: Path) -> str:
 class Git:
     """Git for one call: where it connects, as whom, and until when."""
 
+    NOT_THERE = ((re.compile(r"[Nn]ot a valid object name|not a tree object|bad object"),
+                  "commit_gone"),)  # fmt: skip
+    NO_COMMIT = ((re.compile(r"no such commit|malformed object name|bad object|missing"), "loose"),)
+
     def __init__(self, call: Call, folder: Path, deadline: float, authority: str | None) -> None:
         self.call, self.folder, self.deadline = call, folder, deadline
         self.env = ENVIRONMENT | {
@@ -154,13 +160,7 @@ class Git:
     ) -> bytes:
         """Git's output, or Refused. `said` is its input, which goes through a file; `failures`
         count before FAILURES."""
-        settings = [part for one in self.settings for part in ("-c", one)]
-        # choom: when memory runs out, the kernel ends Git and not the service.
-        command = ["choom", "-n", "1000", "--", "git", *settings, *args]
-        with tempfile.TemporaryFile(dir=self.folder) as file:
-            file.write(said)
-            file.seek(0)
-            process = start(command, self.folder, self.env | (env or {}), file)
+        process = self._start(args, said, env)
         code, output, errors = finish(process, self.deadline, most, over)
         if code != 0:
             text = QUOTED.sub("", errors.decode(errors="replace"))
@@ -170,6 +170,45 @@ class Git:
         if len(output) > most:
             raise Refused("answer" if most == LARGEST_MESSAGE else "contents")
         return output
+
+    def _start(
+        self, args: Sequence[str], said: bytes, env: dict[str, str] | None = None
+    ) -> subprocess.Popen[bytes]:
+        settings = [part for one in self.settings for part in ("-c", one)]
+        # choom: when memory runs out, the kernel ends Git and not the service.
+        command = ["choom", "-n", "1000", "--", "git", *settings, *args]
+        with tempfile.TemporaryFile(dir=self.folder) as file:
+            file.write(said)
+            file.seek(0)
+            return start(command, self.folder, self.env | (env or {}), file)
+
+    @contextlib.contextmanager
+    def stream(self, *args: str, said: bytes) -> Iterator[IO[bytes]]:
+        """Git's output to read in parts, for what does not fit in memory. At the deadline Git is
+        ended, so the reader comes to an end."""
+        process = self._start(args, said)
+        assert process.stdout
+        late = threading.Event()
+
+        def stop() -> None:
+            late.set()
+            end(process)
+
+        timer = threading.Timer(max(0.0, self.deadline - time.monotonic()), stop)
+        timer.start()
+        try:
+            yield process.stdout
+        except Refused:
+            if late.is_set():
+                raise Refused("time") from None
+            raise
+        finally:
+            timer.cancel()
+            timer.join()
+            end(process)
+            for one in (process.stdout, process.stderr):
+                assert one
+                one.close()
 
     def ask_host(self, *args: str, **how: Any) -> bytes:
         """`run` for a command that talks to the host. Over HTTPS a host may offer Git's old form,

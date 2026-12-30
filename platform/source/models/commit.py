@@ -36,6 +36,8 @@ class Commit(models.Model):
     # Rows of `source.reading.Place` and `git_client.Requirement`.
     submodules = models.JSONField(default=list)
     requirements = models.JSONField(default=list)
+    # Set when it is first asked for (`source.compare`).
+    content_number = models.CharField(max_length=64, blank=True)
 
     class Meta:
         constraints = [

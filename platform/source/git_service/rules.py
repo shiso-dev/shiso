@@ -15,6 +15,9 @@ from typing import Any
 # The largest call and the largest answer: a branch takes about 80 bytes, so this is room for some
 # 100,000 of them. A host that names more ends in an error, not in a full memory.
 LARGEST_MESSAGE = 8 * 1024 * 1024
+# The files of one commit with its submodules, as the listing processes hand them to the service:
+# some 300,000. They never leave the service.
+LARGEST_LIST = 64 * 1024 * 1024
 
 # Each repository has a user id of its own in the service's container, whose image has a name for
 # each of them, because ssh works for no user without one. The last id is the end of what Docker
@@ -37,6 +40,9 @@ BAD_CALL = {
     "branch": "This is not the name of a branch.",
 }
 FAILED = {
+    "other_project": "A submodule's repository is not one of this project.",
+    "submodules": "The submodules that SHISO knows are not those of the commit.",
+    "odd_entry": "The commit holds something that no folder on a server can hold.",
     "host_unknown": "The Git host did not prove that it is the one on record.",
     "unreachable": "The Git host could not be reached.",
     "redirect": "The address leads to another one. Use that one instead.",
@@ -244,6 +250,8 @@ class Call:
     largest: int = 0  # of a manifest or requirements.txt, in bytes
     on_branch: bool = False
     folders: tuple[str, ...] = ()
+    project: int = 0  # whose repository it is; 0: not said
+    parts: tuple[tuple[str, int, str], ...] = ()  # submodules: folder, repository, mark
 
 
 def _positive(value: Any, reason: str) -> int:
@@ -317,6 +325,22 @@ def _folders(value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _project(value: Any) -> int:
+    if type(value) is not int or not 0 <= value < 2**63:
+        raise Refused("call")
+    return value
+
+
+def _parts(value: Any) -> tuple[tuple[str, int, str], ...]:
+    if not isinstance(value, list):
+        raise Refused("call")
+    if not all(isinstance(one, list) and len(one) == 3 and is_folder(one[0]) for one in value):
+        raise Refused("call")
+    if len({one[0] for one in value}) != len(value):
+        raise Refused("call")
+    return tuple((folder, _repository(number), _mark(mark)) for folder, number, mark in value)
+
+
 def _yes_or_no(value: Any) -> bool:
     if not isinstance(value, bool):
         raise Refused("call")
@@ -335,11 +359,14 @@ FIELDS = {
     "/host-key": HOST,
     "/branches": HOST | {"host_key", "key", "with_tags"},
     "/can-write": HOST | {"host_key", "key"},
-    "/fetch": HOST | {"host_key", "key", "mark", "branches", "tags", "size"},
+    "/fetch": HOST | {"host_key", "key", "mark", "project", "branches", "tags", "size"},
     "/commits": EVERY | {"mark", "known", "count"},
     "/read": EVERY | {"mark", "commit", "largest", "on_branch", "folders"},
     "/forget": EVERY,
+    "/number": EVERY | {"mark", "project", "commit", "parts"},
 }
+# What the service asks of its own processes; no caller can.
+INNER = {"/list": EVERY | {"mark", "project", "commit", "on_branch"}}
 
 
 OTHERS: dict[str, Callable[[Any], Any]] = {
@@ -354,12 +381,14 @@ OTHERS: dict[str, Callable[[Any], Any]] = {
     "largest": lambda value: _positive(value, "call"),
     "on_branch": _yes_or_no,
     "folders": _folders,
+    "project": _project,
+    "parts": _parts,
 }
 
 
 def read_call(body: bytes, path: str) -> Call:
     try:
-        said = read_json(body, FIELDS[path])
+        said = read_json(body, (FIELDS | INNER)[path])
     except ValueError:
         raise Refused("call") from None
     found: dict[str, Any] = {"repository": _repository(said["repository"])}
