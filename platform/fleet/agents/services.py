@@ -404,6 +404,17 @@ def record_replaced_key(agent: Agent) -> None:
         )
 
 
+@transaction.atomic
+def _keep_server_keys(agent: Agent, keys: list[str]) -> None:
+    before = (
+        Agent.objects.select_for_update().values_list("server_keys", flat=True).get(pk=agent.pk)
+    )
+    if before != keys:
+        Agent.objects.filter(pk=agent.pk).update(server_keys=keys)
+        agent.server_keys = keys
+        agent.on_server_keys(before)
+
+
 def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
     """Store version, protocol range, skew and the unfinished list, hand the samples on; True when
     the machine id is the enrolled one. A mismatch flags the agent (section 8) until a heartbeat
@@ -418,6 +429,8 @@ def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
         unfinished=body["unfinished"],
         wrong_host=not matches,
     )
+    if matches and "server" in body:  # absent: an older agent, or its first beat after a start
+        _keep_server_keys(agent, sorted(body["server"]["approval_keys"]))
     if body.get("samples"):
         agent.on_samples(body["samples"], timezone.now())
     return matches

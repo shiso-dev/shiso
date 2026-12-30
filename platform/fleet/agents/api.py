@@ -6,6 +6,8 @@ administrator-only. Anyone else gets 403, whatever client they belong to. Agent 
 `fleet.controllers.agent_views`.
 """
 
+from collections.abc import Callable
+from functools import cache, cached_property
 from typing import Any, cast
 from uuid import uuid4
 
@@ -34,7 +36,19 @@ SKEW_WARNING_SECONDS = 30  # agent-v1.md section 12
 EDITABLE = ("name", "location", "provider")
 
 
-def _agent_summary(agent: Agent | None) -> dict[str, Any] | None:
+def _permissions(agent: Agent, current: Callable[[], str | None]) -> str:
+    """What the agent says of the server's yes; "" when it never said."""
+    if agent.server_keys is None:
+        return ""
+    if not agent.server_keys:
+        return "monitoring"
+    key = current()
+    return "allowed" if key is None or key in agent.server_keys else "key_outdated"
+
+
+def _agent_summary(
+    agent: Agent | None, current: Callable[[], str | None] = Agent.approval_key
+) -> dict[str, Any] | None:
     if agent is None:
         return None
     skew = round(agent.clock_skew_ms / 1000)
@@ -48,6 +62,7 @@ def _agent_summary(agent: Agent | None) -> dict[str, Any] | None:
         "clock_skew_seconds": skew,
         "clock_skew_warning": abs(skew) >= SKEW_WARNING_SECONDS,
         "wrong_host": agent.wrong_host,
+        "permissions": _permissions(agent, current),
         "unfinished": len(agent.unfinished),
     }
 
@@ -113,13 +128,20 @@ class HostSerializer(ActionSerializer[Host]):
                 "clock_skew_seconds": serializers.IntegerField(),
                 "clock_skew_warning": serializers.BooleanField(),
                 "wrong_host": serializers.BooleanField(),
+                "permissions": serializers.ChoiceField(
+                    choices=["allowed", "monitoring", "key_outdated"], allow_blank=True
+                ),
                 "unfinished": serializers.IntegerField(),
             },
             allow_null=True,
         )
     )
     def get_agent(self, host: Host) -> dict[str, Any] | None:
-        return _agent_summary(latest_agent(host))
+        return _agent_summary(latest_agent(host), self._approval_key)
+
+    @cached_property
+    def _approval_key(self) -> Callable[[], str | None]:
+        return cache(Agent.approval_key)  # read once for a whole list, and only if it is needed
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_last_heartbeat(self, host: Host) -> str | None:

@@ -133,7 +133,7 @@ def _no_constant(token: str) -> float:
     raise ProtocolError("invalid_json", "The body is not valid JSON.")
 
 
-def check_value(value: Any) -> None:
+def check_value(value: Any, *, nul: bool = True) -> None:
     """Contract limits on a parsed value: no float, integers within 2^53 - 1, depth, encodable text.
 
     Raises ValueError; `parse_json` turns it into `schema_invalid`.
@@ -149,15 +149,17 @@ def check_value(value: Any) -> None:
             raise ValueError("integer out of range")
         if isinstance(item, str):
             item.encode("utf-8")  # a lone surrogate raises UnicodeEncodeError, a ValueError
+            if not nul and "\x00" in item:
+                raise ValueError("NUL")
         elif isinstance(item, list):
             stack.extend((v, depth + 1) for v in item)
         elif isinstance(item, dict):
             for key, v in item.items():
-                key.encode("utf-8")
-                stack.append((v, depth + 1))
+                stack.extend(((key, depth), (v, depth + 1)))
 
 
-def parse_json(raw: bytes) -> Any:
+def parse_json(raw: bytes, *, nul: bool = True) -> Any:
+    """`nul=False` for what is stored: the database refuses that character in text."""
     try:
         value = json.loads(
             raw.decode("utf-8"),
@@ -170,7 +172,7 @@ def parse_json(raw: bytes) -> Any:
     except RecursionError:
         raise ProtocolError("schema_invalid", "The body is nested too deeply.") from None
     try:
-        check_value(value)
+        check_value(value, nul=nul)
     except ValueError:
         raise ProtocolError("schema_invalid", "The body breaks a contract limit.") from None
     return value

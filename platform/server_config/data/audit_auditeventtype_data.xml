@@ -12,5 +12,17 @@
       <field name="action">server_config.environment_removed</field>
       <field name="detail_keys" eval="['approved_by', 'databases', 'operation', 'part']"/>
     </record>
+    <record id="audit_auditeventtype_server_config_server_allowed" model="audit.AuditEventType">
+      <field name="action">server_config.server_allowed</field>
+      <field name="detail_keys" eval="['agent_id', 'public_keys']"/>
+    </record>
+    <record id="audit_auditeventtype_server_config_server_not_allowed" model="audit.AuditEventType">
+      <field name="action">server_config.server_not_allowed</field>
+      <field name="detail_keys" eval="['agent_id', 'public_keys']"/>
+    </record>
+    <record id="audit_auditeventtype_server_config_server_key_changed" model="audit.AuditEventType">
+      <field name="action">server_config.server_key_changed</field>
+      <field name="detail_keys" eval="['agent_id', 'public_keys']"/>
+    </record>
   </data>
 </odoo>

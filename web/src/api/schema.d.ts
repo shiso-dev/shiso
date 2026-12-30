@@ -1859,6 +1859,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server-setup/{id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["server_setup_text_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session-limits": {
         parameters: {
             query?: never;
@@ -2067,6 +2083,7 @@ export interface components {
             clock_skew_seconds: number;
             clock_skew_warning: boolean;
             wrong_host: boolean;
+            permissions: components["schemas"]["PermissionsEnum"] | components["schemas"]["BlankEnum"];
             unfinished: number;
         };
         /**
@@ -2457,6 +2474,8 @@ export interface components {
          * @enum {string}
          */
         BackupTypeEnum: "manual" | "scheduled" | "before_deploy" | "before_restore";
+        /** @enum {unknown} */
+        BlankEnum: "";
         Branch: {
             readonly id: number;
             repository: number;
@@ -4616,6 +4635,7 @@ export interface components {
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
+            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
         };
         PatchedSavedFilterRequest: {
@@ -4736,6 +4756,13 @@ export interface components {
             lines: components["schemas"]["PermissionLine"][];
             choices: components["schemas"]["PermissionChoice"][];
         };
+        /**
+         * @description * `allowed` - allowed
+         *     * `monitoring` - monitoring
+         *     * `key_outdated` - key_outdated
+         * @enum {string}
+         */
+        PermissionsEnum: "allowed" | "monitoring" | "key_outdated";
         /** @description One person and their access: the record page of People and access. */
         Person: {
             readonly id: number;
@@ -5319,6 +5346,8 @@ export interface components {
             readonly adopt_inventory_label: string;
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
             readonly add_servers_label: string;
+            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
+            readonly manage_servers_label: string;
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
             readonly mail_clear_history_label: string;
         };
@@ -5462,6 +5491,20 @@ export interface components {
             path?: string;
             status?: number;
             version?: string;
+        };
+        ServerSetupText: {
+            /** @description The server's word for how the check ended. */
+            result: string;
+            /** @description Root's text, whole. */
+            lines: string[];
+            /** @description SHA-256 of the lines, which an order carries. */
+            sum: string;
+            /** @description Why the server refused. */
+            reason: string;
+            /** @description How much else the code would reach; null when not counted. */
+            others: number | null;
+            /** @description Why there is nothing to show. */
+            message: string;
         };
         ServiceAccount: {
             readonly id: number;
@@ -11081,6 +11124,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+        };
+    };
+    server_setup_text_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSetupText"];
                 };
             };
         };

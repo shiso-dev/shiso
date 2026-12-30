@@ -21,6 +21,9 @@ class ServerSetupTextSerializer(serializers.Serializer[dict[str, object]]):
     lines = serializers.ListField(child=serializers.CharField(), help_text="Root's text, whole.")
     sum = serializers.CharField(help_text="SHA-256 of the lines, which an order carries.")
     reason = serializers.CharField(help_text="Why the server refused.")
+    others = serializers.IntegerField(
+        allow_null=True, help_text="How much else the code would reach; null when not counted."
+    )
     message = serializers.CharField(help_text="Why there is nothing to show.")
 
 

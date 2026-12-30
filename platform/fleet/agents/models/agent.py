@@ -27,6 +27,9 @@ class Agent(models.Model):
     wrong_host = models.BooleanField(default=False)  # last heartbeat carried another machine id
     unfinished = models.JSONField(default=list, blank=True)  # informational, from the heartbeat
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # The approval keys of the server's yes as the agent last said them: [] is no yes, null is that
+    # it never said. For people to read; no order rests on it.
+    server_keys = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -64,6 +67,14 @@ class Agent(models.Model):
         from fleet.agents.services import count_samples
 
         count_samples(samples, received_at)
+
+    @classmethod
+    def approval_key(cls) -> str | None:
+        """The key SHISO signs orders with. Core signs none: `server_config` overrides this."""
+        return None
+
+    def on_server_keys(self, before: list[str] | None) -> None:
+        """`server_keys` changed from `before`. `server_config` records it (decision 0163)."""
 
     def probe_list(self) -> list[dict[str, str]]:
         """The probes this agent is asked to run, as the heartbeat reply carries them

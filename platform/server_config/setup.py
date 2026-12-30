@@ -40,6 +40,7 @@ MAX_VALUE = 8 * 1024  # of one job secret (fleet.agents.job_secrets)
 LOOK_RESULTS = frozenset({"ready", "nothing", "refused"})
 APPLY_RESULTS = frozenset({"done", "nothing", "changed", "busy", "refused", "failed"})
 
+MAX_OTHERS = 1024  # a count of what else the code reaches: more is no answer
 UNSHOWN = "The server's answer cannot be shown. Check again."
 GONE = "What the server said is not kept any more. Check again."
 NO_ANSWER = "The server has not answered."
@@ -97,7 +98,7 @@ def _is_line(value: Any) -> bool:
 
 def read_answer(output: Any, results: frozenset[str]) -> dict[str, Any] | None:
     """The answer of the setup job, or None when it is not one that SHISO can show whole."""
-    if not isinstance(output, dict) or not set(output) <= {"result", "text", "reason"}:
+    if not isinstance(output, dict) or not set(output) <= {"result", "text", "reason", "others"}:
         return None
     result, lines, reason = output.get("result"), output.get("text", []), output.get("reason", "")
     if not isinstance(result, str) or result not in results:
@@ -108,7 +109,10 @@ def read_answer(output: Any, results: frozenset[str]) -> dict[str, Any] | None:
         return None
     if scrub_document([reason, *lines]) != [reason, *lines]:  # a secret would have to be cut
         return None
-    return {"result": result, "lines": lines, "reason": reason}
+    others = output.get("others")
+    if "others" in output and not (type(others) is int and 0 <= others <= MAX_OTHERS):
+        return None
+    return {"result": result, "lines": lines, "reason": reason, "others": others}
 
 
 def _stored(operation: Operation) -> tuple[bool, Any]:
@@ -133,11 +137,13 @@ def shown(operation: Operation) -> dict[str, Any]:
     found = read_answer(output, LOOK_RESULTS) if answered else None
     if found is None:
         message = NO_ANSWER if not answered else GONE if output is None else UNSHOWN
-        return {"result": "", "lines": [], "sum": "", "reason": reason, "message": message}
+        nothing = {"result": "", "lines": [], "sum": "", "others": None}
+        return {**nothing, "reason": reason, "message": message}
     return {
         "result": found["result"],
         "lines": found["lines"],
         "sum": text_sum(found["lines"]),
+        "others": found["others"],
         "reason": reason or found["reason"],
         "message": "",
     }
@@ -326,7 +332,10 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
 
 
 def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:
-    return {"result": "answered"}
+    """The count of others, which has no name in it, outlives the text."""
+    answer = read_answer(output, LOOK_RESULTS)
+    others = None if answer is None else answer["others"]
+    return {"result": "answered", **({} if others is None else {"others": others})}
 
 
 def keep_apply(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:

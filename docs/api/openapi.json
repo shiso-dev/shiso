@@ -11722,6 +11722,16 @@
                     "wrong_host": {
                         "type": "boolean"
                     },
+                    "permissions": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PermissionsEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    },
                     "unfinished": {
                         "type": "integer"
                     }
@@ -11733,6 +11743,7 @@
                     "id",
                     "last_seen",
                     "mutations_allowed",
+                    "permissions",
                     "protocol",
                     "status",
                     "unfinished",
@@ -13138,6 +13149,11 @@
                 ],
                 "type": "string",
                 "description": "* `manual` - Manual\n* `scheduled` - Scheduled\n* `before_deploy` - Before deploy\n* `before_restore` - Before restore"
+            },
+            "BlankEnum": {
+                "enum": [
+                    ""
+                ]
             },
             "Branch": {
                 "type": "object",
@@ -21248,6 +21264,15 @@
                     "override"
                 ]
             },
+            "PermissionsEnum": {
+                "enum": [
+                    "allowed",
+                    "monitoring",
+                    "key_outdated"
+                ],
+                "type": "string",
+                "description": "* `allowed` - allowed\n* `monitoring` - monitoring\n* `key_outdated` - key_outdated"
+            },
             "Person": {
                 "type": "object",
                 "description": "One person and their access: the record page of People and access.",
@@ -23917,6 +23942,11 @@
                         "type": "string",
                         "description": "Why the server refused."
                     },
+                    "others": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "How much else the code would reach; null when not counted."
+                    },
                     "message": {
                         "type": "string",
                         "description": "Why there is nothing to show."
@@ -23925,6 +23955,7 @@
                 "required": [
                     "lines",
                     "message",
+                    "others",
                     "reason",
                     "result",
                     "sum"
