@@ -2416,10 +2416,11 @@ p.menuItem {
 }
 /* One tooltip for help and (later) shortcut hints: the menu shadow and the theme tokens. */
 .tooltip {
+  /* one width from the first frame: at the screen's edge it moves, and is not squeezed */
+  inline-size: max-content;
   max-inline-size: min(var(--tooltip-width), calc(100vw - var(--space-8)));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
-  background: var(--surface-raised);
   color: var(--text);
   box-shadow: var(--shadow-popover);
   font-size: var(--text-13);
@@ -2428,6 +2429,42 @@ p.menuItem {
   /* a help with one line for each state keeps its lines */
   white-space: pre-line;
   z-index: var(--layer-popover);
+  /* react-aria caps the height to the free space: what does not fit scrolls inside */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* a shade at an edge with more text behind it: the two covers scroll with the text and hide
+     the two shades at the start and the end, so a help that fits shows neither */
+  background:
+    linear-gradient(var(--surface-raised) 0 0) top / 100% 0.75rem no-repeat
+      local,
+    linear-gradient(var(--surface-raised) 0 0) bottom / 100% 0.75rem no-repeat
+      local,
+    linear-gradient(var(--scroll-shade), transparent) top / 100% 0.75rem
+      no-repeat,
+    linear-gradient(transparent, var(--scroll-shade)) bottom / 100% 0.75rem
+      no-repeat,
+    var(--surface-raised);
+}
+.tooltip:has(> .helpList) {
+  inline-size: min(var(--tooltip-list-width), calc(100vw - var(--space-8)));
+  max-inline-size: none;
+}
+/* starts under the row of heads: react-aria would move a too tall window up, so its height is
+   capped here, over react-aria's inline maximum */
+.tooltip.capped {
+  max-block-size: var(--help-room) !important;
+}
+.helpList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.helpList li + li {
+  margin-block-start: var(--space-1);
+}
+.helpList strong {
+  font-weight: var(--weight-semibold);
 }
 .kbds {
   display: inline-flex;

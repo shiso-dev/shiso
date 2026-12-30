@@ -66,7 +66,7 @@
           </page>
           <page name="plan" string="Plan">
             <field name="plan_rows" readonly="1" string="Changes" widget="line_table" block="1"
-                   help="What the operation does on the server, one line per change; + is added, − is removed.&#10;Release in use: the version of the code that runs.&#10;Add-ons path: the folders Odoo loads modules from, in this order.&#10;Also affects: other environments that use the same files or service."/>
+                   help="What the operation does on the server, one line per change; +&#160;is added, −&#160;is removed.&#10;Release in use: the version of the code that runs.&#10;Add-ons path: the folders Odoo loads modules from, in this order.&#10;Also affects: other environments that use the same files or service."/>
           </page>
           <page name="approvals_tab" string="Approvals">
             <field name="approval_note" readonly="1" string="Approvals"
