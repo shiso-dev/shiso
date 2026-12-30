@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, CSSProperties } from "react";
 import { registry } from "../../lib/registry";
 import type { Look, RecordData, ViewNode } from "../../lib/view-types";
 import { KIND_ICONS, STAGE_ICONS } from "../../lib/icon-names";
@@ -294,43 +294,86 @@ fields.add("time", Time);
 fields.add("person", Person);
 fields.add("timeline", Timeline);
 fields.add("mono", ({ value }) => <code>{text(value)}</code>);
-/** An object as rows of a readable label and its value; nested ones are indented. */
-function Rows({ value, hide }: { value: unknown; hide: string[] }) {
-  if (Array.isArray(value))
-    return value.length === 0 ? (
-      "None"
-    ) : (
-      <ul className={styles.detailList}>
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+/** `{type, id}` names one record and reads as one value, not as two rows; not where the view
+ * hides the id. */
+const isTarget = (value: unknown, hide: string[]) =>
+  isObject(value) &&
+  !hide.includes("id") &&
+  Object.keys(value).sort().join() === "id,type" &&
+  typeof value.id === "number";
+/** What has rows of its own stands under its label, not beside it. */
+const isGroup = (value: unknown, hide: string[]): boolean =>
+  Array.isArray(value)
+    ? value.some((item) => isGroup(item, hide))
+    : isObject(value) &&
+      !isTarget(value, hide) &&
+      Object.keys(value).length > 0;
+
+/** An object as rows of a label and its value. One grid holds a section, so all its values start
+ * at one place; what is nested indents its labels only. */
+function Rows({
+  value,
+  hide,
+  depth = 0,
+}: {
+  value: unknown;
+  hide: string[];
+  depth?: number;
+}) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "None";
+    if (value.length === 1)
+      return <Rows value={value[0]} hide={hide} depth={depth} />;
+    return (
+      <ul
+        className={
+          isGroup(value, hide) ? styles.detailEntries : styles.detailList
+        }
+      >
         {value.map((item, index) => (
           <li key={index}>
-            <Rows value={item} hide={hide} />
+            <Rows value={item} hide={hide} depth={depth} />
           </li>
         ))}
       </ul>
     );
-  if (value !== null && typeof value === "object") {
+  }
+  if (isTarget(value, hide)) {
+    const { type, id } = value as { type: string; id: number };
+    return `${TYPES[type] ?? readable(type)}, ID ${id}`;
+  }
+  if (isObject(value)) {
     const rows = Object.entries(value).filter(([key]) => !hide.includes(key));
-    return rows.length === 0 ? (
-      "None"
-    ) : (
+    if (rows.length === 0) return "None";
+    return (
       <dl className={styles.detailRows}>
-        {rows.map(([key, item]) => (
-          <div key={key}>
-            <dt>{LABELS[key] ?? readable(key)}</dt>
-            <dd>{named(key, item) ?? <Rows value={item} hide={hide} />}</dd>
-          </div>
-        ))}
+        {rows.map(([key, item]) => {
+          const words = named(key, item);
+          const group = !words && isGroup(item, hide);
+          return (
+            <div key={key} style={{ "--depth": depth } as CSSProperties}>
+              <dt>{LABELS[key] ?? readable(key.replace(/_at$/, ""))}</dt>
+              <dd className={group ? styles.detailNest : undefined}>
+                {words ?? <Rows value={item} hide={hide} depth={depth + 1} />}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     );
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value === null || value === "") return "None";
   return /^\d{4}-\d\d-\d\dT/.test(String(value)) ? (
-    <Time value={value} />
+    <Time value={value} detail />
   ) : (
     String(value)
   );
 }
+/** The app's word for a kind of record, where the key is not it. */
+const TYPES: Record<string, string> = { host: "Server" };
 /** A key that the tab Plan says in words of its own. */
 const LABELS: Record<string, string> = {
   unassigned: "Not linked to an environment",
@@ -351,6 +394,11 @@ export function readable(key: string) {
 }
 fields.add("detail_rows", ({ value, node }) => (
   <section aria-label={node.label}>
+    {node.block && (
+      <h2 className={styles.detailTitle}>
+        <LabelUnit label={node.label} help={node.help} reading />
+      </h2>
+    )}
     <Rows value={value} hide={node.hide?.split(",") ?? []} />
   </section>
 ));

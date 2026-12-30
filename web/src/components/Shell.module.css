@@ -195,7 +195,7 @@
 .searchButton {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-block-size: var(--control-height);
   padding: 0 var(--space-2);
   color: var(--text-muted);
@@ -206,6 +206,21 @@
 }
 .searchButton:hover {
   background: var(--surface-hover);
+}
+/* The shortcut is one key cap, not one for each key. */
+.searchButton > span {
+  gap: var(--space-half);
+  margin: 0;
+  padding-inline: var(--space-1);
+  border: var(--line-width) solid var(--border);
+  border-radius: var(--radius-small);
+}
+.searchButton kbd {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .searchField {
   position: absolute;
@@ -244,11 +259,14 @@
   max-inline-size: var(--account-width);
   min-block-size: var(--control-height);
   padding: var(--space-1) var(--space-2);
-  background: var(--surface-sunken);
+  background: transparent;
   color: var(--text);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--button-radius);
   cursor: pointer;
+}
+.userButton:hover {
+  background: var(--surface-hover);
 }
 .userButton[aria-current="page"] {
   color: var(--accent);
@@ -394,10 +412,6 @@
     var(--header-height, var(--topbar-height)) + var(--record-line, 0rem) +
       var(--line-room, 0rem) + var(--space-2)
   );
-}
-/* Beside the side list the line ends where the sheet ends. */
-.content:has([data-record-sheet]) [data-workspace-content] .controlPanel {
-  max-inline-size: var(--sheet-max);
 }
 /* A form with no button and no step tracker has no second row (decision 0119). */
 .content:has([data-bare-form]) .controlPanel {
@@ -806,7 +820,7 @@ body:has([data-not-found]) .recordCreate:empty {
     gap: var(--space-2);
   }
   .userName,
-  .searchButton kbd {
+  .searchButton > span {
     display: none;
   }
 }
@@ -975,6 +989,9 @@ body:has([data-not-found]) .recordCreate:empty {
 /* The step tracker ends where the sheet ends; the pager above it ends where every list's does. */
 .panelBottom {
   max-inline-size: var(--sheet-max);
+}
+[data-workspace-content] .panelBottom {
+  max-inline-size: none;
 }
 
 @media (max-width: 45rem) {

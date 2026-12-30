@@ -66,14 +66,15 @@ SECTIONS = """() => [...document.querySelectorAll('[role=tabpanel] section[aria-
   const base = e => { const mark = document.createElement('span');
     mark.style.cssText = 'display:inline-block;inline-size:0;block-size:0;vertical-align:baseline';
     e.prepend(mark); const y = mark.getBoundingClientRect().top; mark.remove(); return y; };
-  const heading = s.querySelector('h3');
+  const heading = s.querySelector('h2');
   const rows = [...s.querySelectorAll('dt')].map(t => {
     const d = t.nextElementSibling;
     const value = d && d.tagName === 'DD' && !d.querySelector('dl') ? d : null;
     return {label: t.textContent, indent: x(t) + parseFloat(getComputedStyle(t).paddingLeft),
       value: value && value.getBoundingClientRect().left,
       drift: value && Math.abs(base(t) - base(value)),
-      below: value && value.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1};
+      below: value && value.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1,
+      under: value && x(value) + parseFloat(getComputedStyle(value).paddingLeft)};
   });
   return {name: s.getAttribute('aria-label'), heading: heading && heading.textContent,
     over: heading && rows.length && heading.getBoundingClientRect().bottom
@@ -104,7 +105,8 @@ def test_technical_details_line_up(page, live_server, ui_world):
     assert "Created at" not in plan and "ago (" in plan.replace("Just now (", "ago (")
     page.set_viewport_size({"width": 375, "height": 900})
     phone = page.evaluate(SECTIONS)
-    assert all(r["below"] for s in phone for r in s["rows"] if r["value"] is not None)
+    for row in [r for s in phone for r in s["rows"] if r["value"] is not None]:
+        assert row["below"] and abs(row["under"] - row["indent"]) <= 1, row
 
 
 RIGHT_END = """() => {

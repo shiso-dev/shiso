@@ -93,6 +93,7 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     # The result and the plan are drawn as rows, never as JSON; the plan's digest sits with the
     # other technical details.
     form["latest_plan"]["widget"] = form["result"]["widget"] = "detail_rows"
+    form["latest_plan"]["block"] = form["result"]["block"] = True  # headed sections
     form["latest_plan"]["hide"] = "digest,id,targets,step_id,host_id,probe,resource"
     page = next(
         node

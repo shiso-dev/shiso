@@ -94,7 +94,7 @@ it("draws an object as rows, not as JSON", () => {
     },
     { widget: "detail_rows" },
   );
-  expect(text).toBe("Number2Digestabc" + "ContentTargetsTypehostId7");
+  expect(text).toBe("Number2Digestabc" + "ContentTargetsServer, ID 7");
   expect(fields.names()).not.toContain("json");
 });
 
