@@ -55,12 +55,12 @@ func TestTheFilesOfACommitWithItsSubmodules(t *testing.T) {
 	}
 	g.noWork()
 
-	// Asked again, it is there: no host is asked and no key.
+	// Asked again, it is there: no host is asked.
 	before := len(asked(main.name))
 	if l := g.run(g.all(commit)); l.Result != AlreadyThere || l.Files != len(want) {
 		t.Errorf("got %+v", l)
 	}
-	if len(asked(main.name)) != before || g.given {
+	if len(asked(main.name)) != before {
 		t.Error("it was fetched twice")
 	}
 	// But not for somebody who may not have it any more.
@@ -146,6 +146,31 @@ func TestOnlySoManyVersionsStay(t *testing.T) {
 	}
 	if _, err := os.Stat(fmt.Sprintf("%s/ready/%040d", g.config.Store, 0)); err == nil {
 		t.Error("the oldest one is still there")
+	}
+}
+
+// A tenth of the disk stays free. Here all of it has to, so there is never enough.
+func TestAFullDisk(t *testing.T) {
+	g := newRig(t)
+	main := newRepo(t, "main")
+	first := main.commit("", map[string]string{"a": "1"})
+	g.allow(main.https())
+	g.wantReady(g.all(first))
+	for i := range mostVersions - 1 {
+		ok(t, os.MkdirAll(fmt.Sprintf("%s/ready/%040d", g.config.Store, i), 0o700))
+		ok(t, os.WriteFile(fmt.Sprintf("%s/ready/%040d/%s", g.config.Store, i, recordFile), []byte(`{"repositories":["`+main.https()+`"]}`), 0o600))
+		old := time.Now().Add(-time.Hour)
+		ok(t, os.Chtimes(fmt.Sprintf("%s/ready/%040d", g.config.Store, i), old, old))
+	}
+	g.config.Limits.Free = 100
+	if l := g.run(g.all(first)); l.Result != AlreadyThere {
+		t.Errorf("what is there needs no space: %+v", l)
+	}
+	g.wantFailedReady(g.all(main.commit("", map[string]string{"a": "2"})), diskFull)
+	g.noWork()
+	// The oldest version made room, or a full disk would stay full.
+	if found, _ := filepath.Glob(g.config.Store + "/ready/*"); len(found) != mostVersions-1 || !slices.Contains(found, g.config.Store+"/ready/"+first) {
+		t.Errorf("%d versions: %v", len(found), found)
 	}
 }
 
@@ -325,6 +350,6 @@ func TestGitIsCalledAsSHISOsOwnServiceCallsIt(t *testing.T) {
 
 func writeFrom(t *testing.T, bare, commit string, l Allowed, out string, most int64) error {
 	t.Helper()
-	_, _, err := writeCommit(t.Context(), gitIn(bare, t.TempDir()), commit, l, func(string) *git { return gitIn(bare, t.TempDir()) }, out, most)
+	_, _, err := writeCommit(t.Context(), gitIn(bare, t.TempDir(), 0), commit, l, func(string) *git { return gitIn(bare, t.TempDir(), 0) }, out, most)
 	return err
 }

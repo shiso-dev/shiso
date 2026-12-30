@@ -83,7 +83,7 @@ const (
 	maxNames = 8 << 20
 	maxSaid  = 64 << 10
 	mostPack = 50 // each fetch leaves one, and each is a file more that Git opens
-	keepFree = 10 // percent of the disk
+	keepFree = 10 // percent of the disk, at least
 )
 
 // git is Git for one bare copy.
@@ -95,16 +95,16 @@ type git struct {
 	over       func() error // why it may not go on
 }
 
-func gitIn(copy, work string) *git {
-	return &git{copy: copy, work: work, programs: systemPrograms, over: func() error { return enoughFree(work) }}
+func gitIn(copy, work string, free uint64) *git {
+	return &git{copy: copy, work: work, programs: systemPrograms, over: func() error { return enoughFree(work, free) }}
 }
 
-func enoughFree(folder string) error {
+func enoughFree(folder string, percent uint64) error {
 	var st unix.Statfs_t
 	if err := unix.Statfs(folder, &st); err != nil {
 		return fail(cannotWrite)
 	}
-	if st.Bavail < st.Blocks/100*keepFree {
+	if st.Bavail < st.Blocks/100*max(percent, keepFree) {
 		return fail(diskFull)
 	}
 	return nil
@@ -179,6 +179,7 @@ type Repository struct {
 	Most      int64    // bytes that the copy may have
 	Authority string   // a file with the certificates that an HTTPS host may have, "" for the system's
 	Programs  string   // the folders with Git and ssh, "" for the system's
+	Free      uint64   // percent of the disk that stays free; a tenth always does
 }
 
 // Fetch brings the copy up to date with all branches and tags, and says which object each of them names. What is new
@@ -189,7 +190,7 @@ func (r Repository) Fetch(ctx context.Context) (refs map[string]string, err erro
 	if !good {
 		return nil, fail(notAllowed)
 	}
-	g := gitIn(r.Copy, r.Work)
+	g := gitIn(r.Copy, r.Work, r.Free)
 	if r.Programs != "" {
 		g.programs = r.Programs
 	}

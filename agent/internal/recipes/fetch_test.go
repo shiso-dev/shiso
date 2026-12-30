@@ -93,7 +93,7 @@ func TestAFetchStartsAndGetsItsKeys(t *testing.T) {
 	}
 }
 
-// A job that refuses the request, or has the files, takes no keys. Its own words are the answer to the next question.
+// A job that refuses the request takes no keys. Its own words are the answer to the next question.
 func TestAFetchThatEndsAtOnceIsStarted(t *testing.T) {
 	h, folder, r := newFetch(t)
 	h.onStart = func(*unitHost) {
@@ -103,6 +103,9 @@ func TestAFetchThatEndsAtOnceIsStarted(t *testing.T) {
 	out, err := startFetch(h, folder, r, map[string]string{"KEY_1": "a", "KEY_2": "b"})
 	if err != nil || out["result"] != "started" || time.Since(begin) > 10*time.Second {
 		t.Fatalf("got %v, %v after %s", out, err, time.Since(begin))
+	}
+	if entries, _ := os.ReadDir(folder); len(entries) != 1 { // or somebody could still ask for the keys
+		t.Errorf("the folder holds %v", entries)
 	}
 	got, err := FetchStatus(context.Background(), h, fetchUnit, runA, out["cursor"].(string), time.Millisecond)
 	if err != nil || got["state"] != "failed" || got["error"] != "not_allowed" || got["repository"] != int64(2) {
@@ -141,6 +144,7 @@ func TestAFetchThatMayNotStart(t *testing.T) {
 		t.Errorf("a request that the job cannot read: %v, %v", out, err)
 	}
 	h, folder, r = newFetch(t)
+	r.Repository, r.Repositories = "https://h/b", []string{"https://h/b"} // or it would only wait for its keys
 	h.onStart = func(*unitHost) {
 		h.state = "active"
 		h.say(runA, `{"v":1,"event":"started","id":"`+runB+`"}`)

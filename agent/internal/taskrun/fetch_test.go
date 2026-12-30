@@ -1,9 +1,12 @@
 package taskrun
 
 import (
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
 )
 
 func TestFetchTasks(t *testing.T) {
@@ -15,6 +18,23 @@ func TestFetchTasks(t *testing.T) {
 		"repositories": []any{"git@h:a.git", "https://h/b"}, "gigabytes": int64(5), "minutes": int64(30)}
 	if err := start.ValidateArgs(good); err != nil {
 		t.Fatal(err)
+	}
+	if start.Timeout > LongestTimeout(map[string]Type{"x": serviceType("start")}) || status.Timeout > start.Timeout {
+		t.Error("the agent would wait longer for its tasks when it stops")
+	}
+	// As it comes from SHISO, and as long as it can be.
+	long := maps.Clone(good)
+	var addresses []any
+	for i := range 16 {
+		addresses = append(addresses, fmt.Sprintf("git@%s:%02d%s.git", strings.Repeat("h", 63)+".example.com", i, strings.Repeat("p", 490)))
+	}
+	long["repository"], long["repositories"] = addresses[15], addresses
+	env, err := ParseEnvelope(opts{n: 1, typ: "core.fetch.start", args: long, resource: "environment:12", gen: 1}.envelope())
+	if err != nil || start.ValidateArgs(env.Args) != nil {
+		t.Fatalf("%v %v", err, start.ValidateArgs(env.Args))
+	}
+	if r, err := fetchRequest(env.Args, env.Resource); err != nil || len(r.Repositories) != 16 || len(fetch.KeyNames(r.Repositories)) != 16 || r.Environment != 12 {
+		t.Errorf("%+v %v", r, err)
 	}
 	r, err := fetchRequest(good, "environment:12")
 	if err != nil || r.Environment != 12 || len(r.Repositories) != 2 || r.Minutes != 30 || r.Gigabytes != 5 {

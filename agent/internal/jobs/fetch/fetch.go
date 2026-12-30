@@ -60,6 +60,7 @@ type limits struct {
 	Version   int64  // bytes of the files of one version, 0: 5 GB
 	Authority string // the certificates that a Git host over HTTPS may have, "" for the system's
 	Programs  string // the folders with Git and ssh, "" for the system's
+	Free      uint64 // percent of the disk that stays free; a tenth always does
 }
 
 // Run does what the request says and writes the answer. It is the whole life of its process, which it closes to others.
@@ -109,6 +110,12 @@ func (j Job) run(ctx context.Context) (Line, error) {
 	if len(Missing(j.programs(), systemCertificates)) > 0 {
 		return Line{}, fail(programsMissing)
 	}
+	// Before any Git: the agent gives the keys to the first of this user that asks, and what lies in the store could make
+	// Git run code as this user.
+	keys, err := j.keys(r)
+	if err != nil {
+		return Line{}, err
+	}
 	if err := j.forget(l); err != nil {
 		return Line{}, written(err)
 	}
@@ -125,7 +132,10 @@ func (j Job) run(ctx context.Context) (Line, error) {
 			return Line{Event: "done", Result: AlreadyThere, Files: done.Files, Bytes: done.Bytes}, nil
 		}
 	}
-	if err := j.fetch(ctx, r, l); err != nil || !last {
+	if err := j.makeRoom(); err != nil { // before the fetch, or a disk that is full of old versions stays full
+		return Line{}, written(err)
+	}
+	if err := j.fetch(ctx, r, l, keys); err != nil || !last {
 		return Line{Event: "done", Result: Fetched}, err
 	}
 	done, err := j.write(ctx, r, l)
@@ -179,7 +189,7 @@ func (j Job) git(address string) *git {
 	if _, err := os.Lstat(copy + "/packed-refs"); err != nil || prepare(copy) != nil {
 		return nil
 	}
-	g := gitIn(copy, j.work())
+	g := gitIn(copy, j.work(), j.limits.Free)
 	g.programs = j.programs()
 	return g
 }
@@ -233,24 +243,31 @@ func (j Job) ready(ctx context.Context, r Request) (record, bool) {
 	if g == nil {
 		return done, false
 	}
+	g.over = func() error { return nil } // reading needs no space
 	on, err := g.has(ctx, r.Commit, r.Branch)
 	return done, on && err == nil
 }
 
-func (j Job) fetch(ctx context.Context, r Request, l Allowed) error {
-	names, keys := KeyNames(r.Repositories), map[string]string{}
-	if len(names) > 0 {
-		var err error
-		if keys, err = secrets.Take(j.Request, j.Agent, names...); err != nil {
-			return fail(noKeys)
-		}
+func (j Job) keys(r Request) (map[string]string, error) {
+	names := KeyNames(r.Repositories)
+	if len(names) == 0 {
+		return nil, nil
 	}
+	keys, err := secrets.Take(j.Request, j.Agent, names...)
+	if err != nil {
+		return nil, fail(noKeys)
+	}
+	return keys, nil
+}
+
+func (j Job) fetch(ctx context.Context, r Request, l Allowed, keys map[string]string) error {
+	names := KeyNames(r.Repositories)
 	for i, address := range r.Repositories {
 		work := j.work() + "/" + strconv.Itoa(i+1)
 		if err := os.Mkdir(work, 0o700); err != nil {
 			return written(err)
 		}
-		one := Repository{Address: address, HostKeys: l.HostKeys, Copy: j.copyOf(address), Work: work, Most: r.Gigabytes << 30, Authority: j.limits.Authority, Programs: j.programs()}
+		one := Repository{Address: address, HostKeys: l.HostKeys, Copy: j.copyOf(address), Work: work, Most: r.Gigabytes << 30, Authority: j.limits.Authority, Programs: j.programs(), Free: j.limits.Free}
 		if a, _ := parseAddress(address); a.ssh {
 			one.Key, names = keys[names[0]], names[1:]
 		}
@@ -296,7 +313,7 @@ func (j Job) write(ctx context.Context, r Request, l Allowed) (done record, err 
 	}
 	text, _ := json.Marshal(done) // strings and numbers always marshal
 	target := filepath.Join(j.Store, "ready", r.Commit)
-	return done, written(errors.Join(os.WriteFile(version+"/"+recordFile, text, 0o600), synced(version), j.makeRoom(), os.RemoveAll(target), os.Rename(version, target)))
+	return done, written(errors.Join(os.WriteFile(version+"/"+recordFile, text, 0o600), synced(version), os.RemoveAll(target), os.Rename(version, target)))
 }
 
 // synced: after a power cut a version that has its name has its files too.

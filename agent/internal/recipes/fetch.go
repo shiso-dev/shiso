@@ -60,8 +60,11 @@ func StartFetch(ctx context.Context, h JobHost, unit, folder string, r fetch.Req
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel() // takes the socket away, when the job wanted no keys
 	started, given := make(chan error, 2), make(chan struct{})
+	defer func() { // the socket is gone before the answer, also when the job wanted no keys
+		cancel()
+		<-given
+	}()
 	go func() {
 		defer close(given)
 		begin := func(ctx context.Context) error {

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -537,6 +538,37 @@ func TestAKeyIsNowhereWhileTheJobRunsAndAfterAKill(t *testing.T) {
 	// The next run cleans up, whatever it is asked for.
 	g.during = nil
 	g.wantFailed(g.request(commit, "ssh://nobody@localhost/x.git"), notAllowed)
+}
+
+// The agent gives the keys to whoever asks first as the user of this job. What an earlier run left can hold code that
+// Git would run as that user, so no Git starts before the keys are here.
+func TestTheKeysAreTakenBeforeGitReadsAnything(t *testing.T) {
+	g := newRig(t)
+	main := newRepo(t, "main")
+	commit := main.commit("", map[string]string{"a": "1"})
+	g.allow(main.ssh())
+	g.wantReady(g.all(commit))
+
+	bin, log := g.folder+"/bin", g.folder+"/started"
+	ok(t, os.Mkdir(bin, 0o755))
+	for _, name := range []string{"git", "ssh", "ssh-agent"} {
+		path, err := exec.LookPath(name)
+		ok(t, err)
+		ok(t, os.WriteFile(bin+"/"+name, []byte("#!/bin/sh\necho "+name+" >> "+log+"\nexec "+path+" \"$@\"\n"), 0o755))
+	}
+	g.config.Limits.Programs = bin + ":" + systemPrograms
+	if l := g.runText(g.all(commit).Text(), nil); l.Error != noKeys { // nobody gives any
+		t.Errorf("got %+v", l)
+	}
+	if b, err := os.ReadFile(log); err == nil {
+		t.Errorf("started without the keys: %s", b)
+	}
+	if l := g.run(g.all(commit)); l.Result != AlreadyThere {
+		t.Errorf("got %+v", l)
+	}
+	if b, _ := os.ReadFile(log); !strings.Contains(string(b), "git") {
+		t.Error("this test does not see when Git starts")
+	}
 }
 
 func TestAKeyIsNowhereAfterARun(t *testing.T) {
