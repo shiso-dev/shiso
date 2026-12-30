@@ -121,7 +121,7 @@ def test_a_wrong_mark_is_refused_and_removes_nothing(repo: Any) -> None:
 def test_the_map_has_exactly_the_submodules_of_the_tree(repo: Any) -> None:
     main, sub, commit, _ = with_sub(repo)
     for parts in ((), (("oca/other", sub),), (("oca/web", sub), ("oca/other", sub))):
-        assert refused(lambda parts=parts: main.number_of(commit, *parts)) == "submodules"  # type: ignore[misc]
+        assert refused(lambda parts=parts: main.number_of(commit, *parts)) == "submodules"
 
 
 def test_a_submodule_commit_on_no_branch_is_refused(repo: Any) -> None:

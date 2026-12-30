@@ -138,8 +138,8 @@ def listing(call: Call, store: Path, authority: str | None) -> dict[str, Any]:
             ask = ("for-each-ref", "--count=1", f"--contains={call.commit}", HEADS, TAGS)
             if not git.run(where, *ask, failures=git.NO_COMMIT):
                 raise Refused("loose")
-        ask = ("ls-tree", "-r", "-z", "--long", "--full-tree", call.commit)
-        said = git.run(where, *ask, failures=git.NOT_THERE, most=LARGEST_LIST)
+        listed = ("ls-tree", "-r", "-z", "--long", "--full-tree", call.commit)
+        said = git.run(where, *listed, failures=git.NOT_THERE, most=LARGEST_LIST)
         files, submodules, size = records(said)
         del said
         digests = _digests(git, where, files)

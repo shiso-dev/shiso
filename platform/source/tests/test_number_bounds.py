@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from source.git_service import number
-from source.git_service.rules import Call, Refused, read_call
+from source.git_service.rules import MOST_SUBMODULES, Call, Refused, read_call
 
 ONE = "1" * 40
 MB = 1024 * 1024
@@ -53,13 +53,11 @@ def test_deep_folders_cost_no_quadratic_time() -> None:
 
 
 def test_more_than_two_hundred_submodules_are_refused() -> None:
-    listing = b"".join(
-        line(b"s%d" % n, 0, "160000", "commit") for n in range(number.MOST_SUBMODULES + 1)
-    )
+    listing = b"".join(line(b"s%d" % n, 0, "160000", "commit") for n in range(MOST_SUBMODULES + 1))
     assert refused(lambda: number.records(listing)) == "contents"
     body = {
         "repository": 1, "mark": "a" * 32, "project": 1, "commit": ONE, "seconds": 5,
-        "parts": [[f"s{n}", 2, "a" * 32] for n in range(number.MOST_SUBMODULES + 1)],
+        "parts": [[f"s{n}", 2, "a" * 32] for n in range(MOST_SUBMODULES + 1)],
     }  # fmt: skip
     assert refused(lambda: read_call(json.dumps(body).encode(), "/number")) == "contents"
 
@@ -104,6 +102,6 @@ def test_the_limit_of_files_counts_for_the_whole_commit() -> None:
 def test_a_clock_stops_the_work_between_repositories(monkeypatch: pytest.MonkeyPatch) -> None:
     lists = Lists(1, 5)
     ticks = iter(range(0, 10_000, 20))
-    monkeypatch.setattr(number.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(time, "monotonic", lambda: next(ticks))
     assert refused(lambda: number.number(lists, whole(5))) == "time"
     assert lists.asked < 6
