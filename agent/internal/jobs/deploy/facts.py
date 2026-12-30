@@ -19,7 +19,9 @@ def main():
     # Reads odoo.conf and the environment as Odoo does, and leaves its logging alone.
     (getattr(config, "_parse_config", None) or config.parse_config)(["-c", job["conf"], *job["options"]])
     initialize_sys_path()
-    answer = {"version": odoo.release.version, "own": own, "folders": list(odoo.addons.__path__)}
+    answer = {"version": odoo.release.version, "own": own}
+    # Only folders that are there: Odoo 18 makes one of any line below addons_path, and that line can be a password.
+    answer["folders"] = [folder for folder in odoo.addons.__path__ if os.path.isdir(folder)]
     if job["question"] == "modules":
         answer["databases"], answer["may_copy"] = modules(job, config)
     print(json.dumps(answer))
@@ -36,6 +38,7 @@ def modules(job, config):
             password=config.get("db_password") or None,
             host=config.get("db_host") or job["socket"],
             port=job["port"],
+            sslmode=config.get("db_sslmode") or None,
             connect_timeout=10,
         )
         try:

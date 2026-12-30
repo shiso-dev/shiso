@@ -46,10 +46,12 @@ class _Config(dict):
 config = _Config()
 `)
 	w.write("odoo/modules/__init__.py", "")
-	w.write("odoo/modules/module.py", `import odoo.addons
+	w.write("odoo/modules/module.py", `import os
+import odoo.addons
 from odoo.tools.config import config
 def initialize_sys_path():
     for p in [config['data_dir'] + '/addons/20.0'] + config['addons_path'].split(','):
+        p = os.path.abspath(p.strip())
         if p not in odoo.addons.__path__:
             odoo.addons.__path__.append(p)
 `)
@@ -71,11 +73,15 @@ class _Cursor:
     def __exit__(self, *a): pass
     def execute(self, query, *a): self.query = query
     def fetchmany(self, n): return ROWS[:n]
-    def fetchone(self): return (True,)
+    def fetchone(self): return (self.may,)
 class _Connection:
+    def __init__(self, may): self.may = may
     def set_session(self, **kw): pass
     def set_client_encoding(self, name): pass
-    def cursor(self): return _Cursor()
+    def cursor(self):
+        c = _Cursor()
+        c.may = self.may
+        return c
     def close(self): pass
 def connect(**kw):
     with open(`+fmt.Sprintf("%q", w.root+"/seen")+`, 'a') as seen:
@@ -83,7 +89,7 @@ def connect(**kw):
     with open(`+fmt.Sprintf("%q", w.root+"/given")+`, 'a') as given:
         given.write(repr(sorted(kw.items())) + '\n')
 `+before+`
-    return _Connection()
+    return _Connection(kw['dbname'] != 'closed')
 `)
 }
 
@@ -300,5 +306,37 @@ func TestMoreModulesThanAreReadAreNoShorterList(t *testing.T) {
 	w.driver("")
 	if code, out := w.run(NewFacts(id, "modules", "")); code == 0 || !strings.Contains(out, `"error":"too_large"`) {
 		t.Errorf("%d %.300s", code, out)
+	}
+}
+
+// Job test 10, the reading half: one database that the role may not copy is enough for "no".
+func TestARoleThatMayNotCopyADatabase(t *testing.T) {
+	for _, databases := range [][]string{{"closed"}, {"prod", "closed"}} {
+		w := newOdooFake(t)
+		t.Setenv("PYTHONPATH", w.root)
+		w.more = func(f *Facts) { f.Databases = databases }
+		if r := w.facts("modules", ""); !slices.Equal(r["may_copy"], []string{"no"}) {
+			t.Errorf("%v: %v", databases, r["may_copy"])
+		}
+	}
+}
+
+func TestPostgreSQLIsAskedWithTheSSLModeOfOdooConf(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.write("odoo.conf", w.read("odoo.conf")+"db_sslmode = verify-full\n")
+	w.facts("modules", "")
+	if given := w.read("given"); !strings.Contains(given, "('sslmode', 'verify-full')") {
+		t.Errorf("given to the driver: %s", given)
+	}
+}
+
+// F1: Odoo 18 takes a line that is indented below addons_path as one more folder, and it can be a password.
+func TestALineThatIsNoFolderIsNotShown(t *testing.T) {
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	w.write("odoo.conf", "[options]\ndata_dir = "+w.root+"/data\naddons_path = "+w.root+"/custom,\n  "+dbSecret+"\n")
+	if r := w.facts("modules", ""); len(r["folders"]) != 3 || !slices.Contains(r["modules"], "prod/acme,to upgrade,19.0.1.0,2") {
+		t.Errorf("%v", r)
 	}
 }
