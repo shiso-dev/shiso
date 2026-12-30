@@ -341,6 +341,20 @@ set_aside() {
         say "set aside: ${unit##*/}"
     done
     systemctl daemon-reload || true
+    # The users and groups of the jobs keep their files and lose their names: an environment of the same number of the
+    # new platform would take them, and their folders, for its own.
+    getent passwd | while IFS=: read -r name _ id _; do
+        case $name in
+            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+                usermod -l "shiso-old-$id" "$name" || say "NOT renamed: the user $name. Rename it before an environment is set up here: usermod -l shiso-old-$id $name" ;;
+        esac
+    done
+    getent group | while IFS=: read -r name _ id _; do
+        case $name in
+            shiso-transfer-[0-9]* | shiso-test-[0-9]*)
+                groupmod -n "shiso-old-$id" "$name" || say "NOT renamed: the group $name. Rename it before an environment is set up here: groupmod -n shiso-old-$id $name" ;;
+        esac
+    done
     if [ -e "$HELPER_UNIT" ]; then systemctl disable --now shiso-agent-helper.service >/dev/null 2>&1 || true; fi
     for name in helper.toml probe-targets jobs lines.json; do
         [ -e "$CONF_DIR/$name" ] || continue
