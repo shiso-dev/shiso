@@ -67,9 +67,7 @@ def test_a_target_the_person_may_not_see_is_not_named(named):
     admin = make_admin()
     mine, theirs = named.envs["A1-stg"], named.envs["B1-stg"]
     operation = create(admin, [env_target(mine)], "stored")
-    Operation.objects.filter(pk=operation.pk).update(
-        targets=[env_target(mine), env_target(theirs)]
-    )
+    Operation.objects.filter(pk=operation.pk).update(targets=[env_target(mine), env_target(theirs)])
     user = person("one-client", client=named.a)
     [label] = labels(user)
     assert MINE in label and THEIRS not in label
