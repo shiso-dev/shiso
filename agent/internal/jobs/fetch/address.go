@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -94,4 +95,23 @@ func Places(addresses []string) bool {
 		seen[a.place()] = true
 	}
 	return true
+}
+
+// relative is an address in .gitmodules that begins at the main repository's: `RELATIVE` of rules.py.
+var relative = regexp.MustCompile(`^(?:\.\.?/)+[A-Za-z0-9._~](?:` + pathRe)
+
+// modulePlace says which repository an address in .gitmodules means, "" for none: as `_place` of source/reading.py. It
+// allows nothing: the server's list has to have that repository.
+func modulePlace(main address, url string) string {
+	if !relative.MatchString(url) {
+		if a, good := parseAddress(url); good {
+			return a.place()
+		}
+		return ""
+	}
+	p := path.Clean(main.path + "/" + url)
+	if p == "." || strings.HasPrefix(p, "..") || strings.HasPrefix(p, "/") {
+		return ""
+	}
+	return main.host + "/" + strings.TrimSuffix(p, ".git")
 }

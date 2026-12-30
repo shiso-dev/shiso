@@ -183,6 +183,7 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 			places[a.place()] = address
 		}
 	}
+	root, _ := parseAddress(l.Repository) // covers has read it
 	r := &room{left: most}
 	entries, err := main.list(ctx, commit, r)
 	if err != nil {
@@ -205,12 +206,12 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 		if url == "" {
 			return nil, about(moduleNoAddress)
 		}
-		a, good := parseAddress(url)
-		if good && isEnterprise(a) {
+		place := modulePlace(root, url)
+		if isEnterprise(place) {
 			return nil, about(enterprise)
 		}
-		address := places[a.place()]
-		if !good || address == "" {
+		address := places[place]
+		if address == "" {
 			return nil, about(moduleNotAllowed)
 		}
 		g := copyOf(address)
@@ -243,7 +244,7 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 }
 
 // isEnterprise: that repository has a job, a user and a key of its own.
-func isEnterprise(a address) bool { return strings.EqualFold(a.place(), "github.com/odoo/enterprise") }
+func isEnterprise(place string) bool { return strings.EqualFold(place, "github.com/odoo/enterprise") }
 
 // writeCommit writes the stored bytes of every file below out, which is empty. No checkout: that may change them, and can
 // start programs that the repository names.

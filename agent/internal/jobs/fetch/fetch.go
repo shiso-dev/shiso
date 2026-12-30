@@ -154,7 +154,7 @@ func (l Allowed) covers(r Request) error {
 		return fail(notAllowed)
 	}
 	for i, address := range r.Repositories {
-		if a, _ := parseAddress(address); isEnterprise(a) {
+		if a, _ := parseAddress(address); isEnterprise(a.place()) {
 			return &Failure{Word: enterprise, Repository: i + 1}
 		}
 		if address != l.Repository && !slices.Contains(l.Submodules, address) {

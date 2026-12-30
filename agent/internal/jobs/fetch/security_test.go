@@ -685,3 +685,34 @@ func TestTheStoreIsClosedToOthers(t *testing.T) {
 		t.Errorf("got %+v", l)
 	}
 }
+
+// An address that begins at the main repository's counts when the repository that it means is on the list, and then as the
+// list has it.
+func TestARelativeSubmoduleAddress(t *testing.T) {
+	g := newRig(t)
+	main, module := newRepo(t, "main"), newRepo(t, "module")
+	inner := module.commit("", map[string]string{"a": "1"})
+	relative := "../.." + strings.TrimPrefix(module.bare, filepath.Dir(filepath.Dir(main.bare)))
+	link := func(url string) string {
+		ok(t, os.WriteFile(main.work+"/.gitmodules", []byte(section("m", "web", url)), 0o644))
+		main.git("add", ".gitmodules")
+		main.link("web", inner)
+		return main.push("")
+	}
+	commit := link(relative)
+	g.allow(main.ssh())
+	g.wantFailed(g.all(commit), moduleNotAllowed)
+	g.allow(main.ssh(), module.ssh())
+	for _, url := range []string{relative + "x", "../../../../../../../../.." + module.bare, "../%2e%2e/module.git"} {
+		g.wantFailed(g.all(link(url)), moduleNotAllowed)
+	}
+	g.wantReady(g.all(commit))
+}
+
+// Odoo's own repository is refused also when an address only begins at the main one's.
+func TestARelativeAddressThatMeansOdooEnterprise(t *testing.T) {
+	main, _ := parseAddress("git@github.com:odoo/addons.git")
+	if !isEnterprise(modulePlace(main, "../Enterprise.git")) {
+		t.Error("not seen")
+	}
+}
