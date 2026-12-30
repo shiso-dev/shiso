@@ -854,6 +854,17 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     )  # fmt: skip
 
 
+def make_stores() -> None:
+    """Of each environment one store at its client's destination."""
+    from backup.stores import store_for
+    from base.backup_storage.models import Destination
+    from base.tenancy.models import Environment
+
+    places = {place.client_id: place for place in Destination.objects.exclude(client=None)}
+    for environment in Environment.objects.filter(client__in=places):
+        store_for(environment, places[environment.client_id])
+
+
 def make_backups(nights: int) -> None:
     """One backup a night of each database, all complete: the newest counts, each older one expired
     when the next was there. Without operations, for which `PERSON_OPERATIONS` stands."""
@@ -885,6 +896,7 @@ def make_backups(nights: int) -> None:
                 )
             )  # fmt: skip
     Backup.objects.bulk_create(rows, batch_size=1000)
+    make_stores()
     Backup.objects.update(created_at=F("started_at"))
 
 
