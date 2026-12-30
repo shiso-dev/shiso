@@ -159,6 +159,7 @@ export default function ReferencePicker({
     const name = named.data?.name;
     if (typeof name === "string" && !selectedLabel.current) {
       selectedLabel.current = name;
+      if (typedText.current) return; // what was typed meanwhile stays
       typedText.current = name;
       setInput(name);
     }
