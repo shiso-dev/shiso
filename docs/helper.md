@@ -4,7 +4,7 @@ Decisions: 0050 (the discovery additions), 0022, 0031, 0032.
 
 The agent runs as the unprivileged user `shiso-agent`. Some facts it needs belong to root: `odoo`-owned 0640 configuration files and the Docker socket. `shiso-agent-helper` is a separate root-owned program with its own unit that serves **fifteen fixed requests: nine read-only ones (three of them for logs) and six that restart, start or stop one adopted service**. Everything in a request is treated as hostile, because the helper runs as root.
 
-`install.sh` installs it by default (`--with-helper`, the default for now; `--without-helper` leaves it out). Check it on a host with `sudo -u shiso-agent shiso-agent helper-status` (prints `helper reachable: version ...`, exits 1 otherwise).
+`install.sh` installs it by default (`--with-helper`, the default for now; `--without-helper` leaves it out). Check it on a host with `sudo -u shiso-agent shiso-agent helper-status` (prints `helper reachable: version ...`, exits 1 otherwise). The helper starts SHISO's jobs, so `--approval-key`, with which the installer asks whether SHISO may work on the server ([agent-install.md](agent-install.md#may-shiso-work-on-the-server)), cannot go with `--without-helper`.
 
 ## Who may ask
 

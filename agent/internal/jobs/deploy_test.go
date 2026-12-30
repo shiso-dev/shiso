@@ -133,9 +133,9 @@ func (w *world) service(name, user, command string) {
 	w.runsAs(pid, strings.Fields(w.users[user] + " " + user)[0])
 }
 
-// runsAs is what the kernel says about the user of a process.
+// runsAs is what the kernel says about the user of a process, which has the group of his number.
 func (w *world) runsAs(pid, uid string) {
-	w.write("/proc/"+pid+"/status", "Name:\tx\nUid:\t"+strings.Repeat(uid+"\t", 3)+uid+"\nGid:\t0\t0\t0\t0\n")
+	w.hasGroups(pid, uid, uid, uid)
 }
 
 func (w *world) stop(name string) {
