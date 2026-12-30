@@ -1,0 +1,61 @@
+"""A running job shows that it works: its ring moves, nothing else does, and reduced motion stops it."""
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from django.utils import timezone
+from playwright.sync_api import expect
+
+from base.tests.invitations_grants_helpers import make_admin
+from base.tests.m02_world import ensure_roles
+from base.tests.outbox_helpers import committed
+from fleet.operations.models import Operation
+from fleet.tests.agents_helpers import make_operation
+from fleet.tests.operations_helpers import set_state
+
+from .test_u4a_e2e import authenticate
+from .test_web_e2e import page as page  # noqa: F401
+
+pytestmark = [pytest.mark.e2e, committed]
+S = Operation.State
+SLOW = 20_000  # a busy PC
+STEPS = """() => [...document.querySelectorAll('ol[aria-label=Progress] li')]
+  .map((li) => { const b = li.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; })"""
+RING = """() => { const dot = document.querySelector('li[data-pulse] > span');
+  const style = getComputedStyle(dot, '::after');
+  return [style.animationName, style.animationDuration]; }"""
+
+
+def times(operation: Operation, state: str, **fields: Any) -> None:
+    set_state(Operation.objects.filter(pk=operation.pk), state, **fields)
+
+
+@pytest.mark.parametrize("width", [1800, 1280])
+def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa: F811
+    ensure_roles()
+    operation = make_operation()
+    now = timezone.now()
+    times(operation, S.RUNNING, started_at=now - timedelta(minutes=2))
+    authenticate(page, live_server, make_admin("job-admin"))
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(f"{live_server.url}/operations/{operation.pk}")
+    time = page.get_by_text("Running for 2 min")
+    expect(time).to_be_visible(timeout=SLOW)
+    box = time.bounding_box()
+    assert box and box["x"] + box["width"] <= width
+    name, duration = page.evaluate(RING)
+    assert (name != "none", duration) == (True, "1.6s")
+    running = page.evaluate(STEPS)
+    page.wait_for_timeout(800)  # half a breath
+    assert page.evaluate(STEPS) == running
+
+    page.emulate_media(reduced_motion="reduce")
+    assert page.evaluate(RING)[0] == "none"
+
+    # the bold word moves on to Finished: no step moves sideways or changes its size
+    times(operation, S.SUCCEEDED, finished_at=now)
+    page.reload()
+    expect(page.get_by_text("Took 2 min")).to_be_visible(timeout=SLOW)
+    assert page.locator("li[data-pulse]").count() == 0
+    assert page.evaluate(STEPS) == running
