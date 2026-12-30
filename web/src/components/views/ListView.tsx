@@ -152,9 +152,14 @@ export function ListView({
   const [natural, setNatural] = useState<Map<string, [number, number]>>(
     new Map(),
   );
+  // Measured for the rows first shown: paging leaves the columns where they are. Measured again
+  // when the columns or the window's width change (grouping draws another table).
+  const measuredFor = useRef("");
   const measure = () => {
     const element = frame.current;
     if (!element) return;
+    const at = `${columns.map((col) => col.key)}|${window.innerWidth}`;
+    if (measuredFor.current === at) return;
     const next = new Map<string, [number, number]>();
     const padding = new Map<string, number>();
     // The text is measured, not the box the column gave it: titles and cells are blocks.
@@ -198,6 +203,8 @@ export function ListView({
       .querySelectorAll<HTMLElement>("tbody td[data-column]")
       .forEach((td) => grow(td.querySelector("." + styles.cell), td, 1));
     delete element.dataset.measuring;
+    if (element.querySelector("tbody td[data-column]") && element.offsetWidth)
+      measuredFor.current = at;
     setNatural((previous) =>
       previous.size === next.size &&
       [...next].every(
