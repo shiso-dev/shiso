@@ -26,6 +26,7 @@ from source.models import (
     EnvironmentBranch,
     Repository,
 )
+from source.submodules import is_enterprise
 
 NOT_MAIN = "Choose a branch of the main repository of the environment's own project."
 NOT_ANOTHER = "This is the branch of one environment and cannot move to another."
@@ -232,7 +233,8 @@ class CommitContentsSerializer(CommitSerializer):
         """For whoever may add one, while a submodule is no repository of the project."""
         project = obj.repository.project_id
         known = commit_problems.repositories(project)
-        missing = any((one["host"], one["place"]) not in known for one in obj.submodules)
+        places = [(one["host"], one["place"]) for one in obj.submodules]
+        missing = any(where not in known and not is_enterprise(where) for where in places)
         if not missing or not manages(authority_of(self.context["request"]), project):
             return None
         href = f"/repositories/new?project={project}&use={Repository.Use.SUBMODULE}"

@@ -17,6 +17,7 @@ from source.git_service.contents import MOST_LINES as MOST_REQUIREMENTS
 from source.git_service.contents import MOST_LISTED, MOST_MODULES
 from source.git_service.rules import REASONS
 from source.models import BranchCommit, Commit, CommitProblem, Repository
+from source.submodules import is_enterprise
 
 STOPS, REMARK = "Stops a deploy", "Remark"
 # How the badge of each looks.
@@ -84,6 +85,11 @@ KINDS: dict[str, tuple[bool, str, str]] = {
         True,
         "The file .gitmodules has no address for this submodule that SHISO accepts.",
         "Use https://host/path or git@host:path there, without a password.",
+    ),
+    "submodule_enterprise": (
+        True,
+        "Odoo Enterprise is not fetched together with a project's code.",
+        "Remove this submodule.",
     ),
     "submodule_nested": (
         True,
@@ -194,7 +200,7 @@ def shown(commit: Commit, request: Request) -> list[dict[str, str]]:
 
 
 # The problems that leave a submodule unread, beside those of `waiting`.
-UNREAD = ("submodule_address", "submodule_path", "submodule_nested")
+UNREAD = ("submodule_address", "submodule_path", "submodule_nested", "submodule_enterprise")
 
 
 def unread(commit: Commit) -> list[str]:
@@ -212,6 +218,8 @@ def waiting(commit: Commit) -> list[dict[str, str]]:
     known = repositories(commit.repository.project_id)
     rows = []
     for one in commit.submodules:
+        if is_enterprise((one["host"], one["place"])):  # a problem of the commit itself
+            continue
         place = f"{one['host']}/{one['place']}"
         if (one["host"], one["place"]) not in known:
             text, todo = NO_REPOSITORY, TO_SUBMODULE

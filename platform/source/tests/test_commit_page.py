@@ -94,6 +94,21 @@ def test_a_nested_submodule_without_a_readable_address_still_stops(
     assert ".gitmodules" in problem["what_to_do"]
 
 
+@pytest.mark.parametrize("nested", [False, True])
+def test_odoo_enterprise_is_refused_and_never_advised_to_be_added(
+    world: Any,  # noqa: F811
+    holds: Any,  # noqa: F811
+    nested: bool,
+) -> None:
+    own = Submodule("x", "https://github.com/odoo/enterprise.git", SUB_COMMIT)
+    main, sub = (with_sub(), contents(submodules=[own])) if nested else (contents(submodules=[own]), None)
+    row = page(read_with(world, holds, main, sub))
+    (problem,) = row["problems"]
+    assert "Enterprise is not fetched" in problem["text"] and "Add" not in problem["what_to_do"]
+    assert problem["effect"] == "Stops a deploy" and row["add_repository"] is None
+    assert row["state"] == "problems"
+
+
 # --- M2: nothing is said to be missing where SHISO has not looked ---
 
 

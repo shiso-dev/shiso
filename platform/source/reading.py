@@ -203,7 +203,11 @@ class _Whole:
             self.problems.append(problem("submodule_address", submodule.path))
             return
         found: bool | None = None
-        if repository := known.get(where):
+        enterprise = nesting.is_enterprise(where)
+        if enterprise:
+            found = False
+            self.problems.append(problem("submodule_enterprise", submodule.path))
+        elif repository := known.get(where):
             # Folders that a module of the main repository links to count as part of it.
             folders = tuple(sorted({
                 link.to for link in self.main.links
@@ -218,7 +222,7 @@ class _Whole:
                 if error.reason not in GONE:
                     raise
                 found = None if error.reason == "no_copy" else False
-        self.waits = self.waits or not found
+        self.waits = self.waits or not (found or enterprise)
         self.places.append(
             {"path": submodule.path, "host": where[0], "place": where[1],
              "commit": submodule.commit, "found": found}
@@ -303,8 +307,10 @@ class _Whole:
     def _nested(self, outer: str, inner: str, address: str) -> None:
         own = {one.path: one.address for one in self.main.submodules}
         add = nesting.to_add(self.repository.address, own.values(), own[outer], address)
-        if add:
-            path = _join(outer, inner)
+        path = _join(outer, inner)
+        if add == nesting.ENTERPRISE:
+            self.problems.append(problem("submodule_enterprise", path))
+        elif add:
             words = "submodule_nested_unknown" if add == nesting.UNREADABLE else ""
             about = {"outer": outer, "path": path, "place": add}
             self.problems.append(problem("submodule_nested", path, words, **about))
