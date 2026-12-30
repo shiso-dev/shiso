@@ -1304,6 +1304,9 @@
    "host_a": {
     "body": {
      "actions": {
+      "allow_operations": {
+       "allowed": true
+      },
       "clear_history": {
        "allowed": true
       },
@@ -1323,6 +1326,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
+     "agent_permissions": "",
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [
@@ -1387,6 +1391,9 @@
    "host_b": {
     "body": {
      "actions": {
+      "allow_operations": {
+       "allowed": true
+      },
       "clear_history": {
        "allowed": true
       },
@@ -1406,6 +1413,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
+     "agent_permissions": "",
      "agent_version": "",
      "can_view_logs": true,
      "card_status": [

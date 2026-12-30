@@ -30,7 +30,9 @@ def permissions(world: World) -> Any:
 
 
 def said(world: World, keys: list[str]) -> None:
-    services.record_heartbeat(world.agent, {**HEARTBEAT, "server": {"approval_keys": keys}})
+    agent = Agent.objects.select_related("host").get(pk=world.agent.pk)
+    beat = {**HEARTBEAT, "machine_id": agent.host.machine_id, "server": {"approval_keys": keys}}
+    services.record_heartbeat(agent, beat)
 
 
 def test_agent_permissions_say_what_the_agent_reports(world: World) -> None:
