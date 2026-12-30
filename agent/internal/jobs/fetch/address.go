@@ -99,19 +99,22 @@ func Places(addresses []string) bool {
 }
 
 // relative is an address in .gitmodules that begins at the main repository's: `RELATIVE` of rules.py.
-var relative = regexp.MustCompile(`^(?:\.\.?/)+[A-Za-z0-9._~](?:` + pathRe)
+var relative = regexp.MustCompile(`^(?:\.\.?/)+([A-Za-z0-9._~]` + pathRe)
 
 // modulePlace says which repository an address in .gitmodules means, "" for none: as `_place` of source/reading.py. It
 // allows nothing: the server's list has to have that repository.
 func modulePlace(main address, url string) string {
-	if !relative.MatchString(url) {
+	after := relative.FindStringSubmatch(url)
+	if after == nil {
 		// "." and ".." as parts of a path, and "%" in a relative address, are other spellings of another place.
 		if a, good := parseAddress(url); good && !slices.ContainsFunc(strings.Split(a.path, "/"), func(part string) bool { return part == "." || part == ".." }) {
 			return a.place()
 		}
 		return ""
 	}
-	if strings.Contains(url, "%") {
+	// Behind the leading ones, Git reads an empty part, "." or ".." otherwise than path.Clean. It drops one last "/".
+	if strings.Contains(url, "%") || slices.ContainsFunc(strings.Split(strings.TrimSuffix(after[1], "/"), "/"),
+		func(part string) bool { return part == "" || part == "." || part == ".." }) {
 		return ""
 	}
 	p := path.Clean(main.path + "/" + url)
