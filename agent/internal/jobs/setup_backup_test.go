@@ -214,10 +214,10 @@ func TestTheTicksUnderABackup(t *testing.T) {
 // The settings file is called odoo.conf; that makes no program Odoo's.
 func TestTheSettingsFileMakesNoProgramOdoos(t *testing.T) {
 	for command, want := range map[string]bool{
-		"/usr/sbin/webserver -c /etc/odoo/odoo.conf":               false,
+		"/usr/sbin/webserver -c /etc/odoo/odoo.conf":                 false,
 		"/usr/bin/python3 /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf": true,
-		"/usr/bin/odoo -c /etc/odoo/odoo.conf":                     true,
-		"/usr/bin/python3 -m odoo -c /etc/odoo/odoo.conf":          true,
+		"/usr/bin/odoo -c /etc/odoo/odoo.conf":                       true,
+		"/usr/bin/python3 -m odoo -c /etc/odoo/odoo.conf":            true,
 	} {
 		if startsOdoo(strings.Fields(command)) != want {
 			t.Error(command)

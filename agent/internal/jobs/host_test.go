@@ -495,7 +495,7 @@ func TestHost3ABackup(t *testing.T) {
 	gid := sh(t, "id -g "+transfer)
 	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
 		st := info.Sys().(*syscall.Stat_t)
-		if want := map[bool]os.FileMode{true: 0o770, false: 0o660}[info.IsDir()]; strconv.Itoa(int(st.Gid)) != gid || info.Mode().Perm() != want {
+		if want := map[bool]os.FileMode{true: 0o750, false: 0o640}[info.IsDir()]; strconv.Itoa(int(st.Gid)) != gid || info.Mode().Perm() != want {
 			t.Errorf("%s: group %d, mode %v", p, st.Gid, info.Mode())
 		}
 		return nil
@@ -508,8 +508,20 @@ func TestHost3ABackup(t *testing.T) {
 	if !can(transfer, "cat "+dir+"/manifest.json "+dir+"/database.dump "+dir+"/files/*/* >/dev/null") {
 		t.Error("the transfer user cannot read the backup")
 	}
-	if !can(transfer, "rm -r "+dir) {
-		t.Error("the transfer user cannot delete the backup")
+	// It reads, and writes, renames and deletes nothing in the backup folder.
+	for _, s := range []string{"touch " + folder + "/x", "mv " + dir + " " + dir + "x", "rm -r " + dir, "rm " + dir + "/manifest.json", "echo x >>" + dir + "/database.dump", "touch " + dir + "/x"} {
+		if can(transfer, s) {
+			t.Errorf("the transfer user could: %s", s)
+		}
+	}
+	// An unfinished backup is the backup job's alone.
+	partial := folder + "/.partial-test"
+	sh(t, "runuser -u odoo -- sh -c 'mkdir -m 700 "+partial+" && echo secret >"+partial+"/database.dump'")
+	defer os.RemoveAll(partial)
+	for _, s := range []string{"ls " + partial, "cat " + partial + "/database.dump", "rm -r " + partial, "mv " + partial + " " + partial + "x"} {
+		if can(transfer, s) {
+			t.Errorf("the transfer user could: %s", s)
+		}
 	}
 
 	// The next run at once: another one, with a result of its own; the first keeps its result.

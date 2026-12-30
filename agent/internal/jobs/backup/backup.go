@@ -154,7 +154,7 @@ func typed(err error) *copydb.Error {
 // Run makes the backup. It returns nil only for a complete one, and only then is the last output
 // line "done". A backup without some files that no longer exist is the error "not_complete".
 func (j *Job) Run(ctx context.Context) error {
-	syscall.Umask(0o007) // the folder's group is the transfer job's, nobody else gets in
+	syscall.Umask(0o027) // the folder's group is the transfer job's: it reads, and nobody else gets in
 	j.out = &output{w: j.Out, now: time.Now}
 	j.out.write(Line{Event: "started", InvocationID: j.InvocationID})
 	started := time.Now()
@@ -279,6 +279,9 @@ func (j *Job) reach(point string, attempt int) {
 		j.hook(point, attempt)
 	}
 }
+
+// finishedMode is that of a finished backup's folder. Its group reads it.
+const finishedMode = 0o750
 
 var finishedName = regexp.MustCompile(`^\d{8}T\d{6}Z-[a-z2-7]{8}(\.not-complete)?$`)
 
@@ -780,9 +783,6 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 		return Line{}, copydb.FolderError(err)
 	}
 	defer dir.Close()
-	if err := dir.Chmod(0o770); err != nil { // nothing is written any more: the transfer job may come in
-		return Line{}, copydb.FolderError(err)
-	}
 	own, err := dir.Stat()
 	if err != nil {
 		return Line{}, copydb.FolderError(err)
@@ -796,6 +796,13 @@ func (j *Job) finish(ctx context.Context, fence *copydb.Session, folder *os.Root
 	}
 	if err := ctx.Err(); err != nil {
 		return Line{}, err
+	}
+	// Only now, with the name that makes it finished, may the transfer job come in; it reads, and changes nothing.
+	if err := dir.Chmod(finishedMode); err != nil {
+		return Line{}, copydb.FolderError(err)
+	}
+	if err := dir.Sync(); err != nil {
+		return Line{}, copydb.FolderError(err)
 	}
 	if err := folder.Rename(unfinished, name); err != nil {
 		return Line{}, copydb.FolderError(err)

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
@@ -222,6 +223,11 @@ func (s server) othersService(environment int64, unit string) error {
 		}
 	}
 	for _, j := range s.installed() {
+		name, backup := strings.CutPrefix(j.unit, "shiso-job-backup-")
+		if backup && !backupOfEnvironment.MatchString(j.unit) && strings.Contains(j.description, " "+unit+":") {
+			return withLines{fmt.Errorf("%s has the backup job %s, which was allowed by hand, and its name says no environment: take it away on the server (its backups stay), then set its backups up here. %s", unit, j.unit, seeLast),
+				linesFor([]reached{{lines: "sudo shiso-agent job remove backup --name " + name}})}
+		}
 		m := backupOfEnvironment.FindStringSubmatch(j.unit)
 		if m == nil && strings.HasPrefix(j.unit, "shiso-job-restoretest-") {
 			m = restoreOfEnvironment.FindStringSubmatch(j.description)
@@ -237,21 +243,7 @@ func (s server) othersService(environment int64, unit string) error {
 // rights, or somebody other than root wrote what systemd reads for it. The database is asked, not only odoo.conf,
 // which deployed code can write.
 func (s server) anOdooService(ctx context.Context, unit string) error {
-	units, err := s.units(ctx, unit)
-	if err != nil {
-		return err
-	}
-	p := units[0]
-	if p.one("LoadState") != "loaded" || p.one("Id") != unit {
-		return fmt.Errorf("%s is not a service of this server, or only another name of one", unit)
-	}
-	if p.one("User") == "" || p.one("DynamicUser") == "yes" {
-		return fmt.Errorf("%s runs as root, or without a user of its own: give the service one first", unit)
-	}
-	if pid := p.one("MainPID"); pid == "" || pid == "0" {
-		return fmt.Errorf("%s is not running: start it", unit)
-	}
-	who, err := s.account(ctx, p.one("User"))
+	p, who, err := s.serviceUnit(ctx, unit)
 	if err != nil {
 		return err
 	}
@@ -264,10 +256,7 @@ func (s server) anOdooService(ctx context.Context, unit string) error {
 	}
 	noOdoo := fmt.Errorf("%s is not an Odoo with a database here", unit)
 	// The start line is the unit's, which only root writes; a process can call itself what it likes.
-	// The settings file is left out: its name says odoo, whatever reads it.
-	if !slices.ContainsFunc(startLines(p), func(line []string) bool {
-		return startsOdoo(slices.DeleteFunc(slices.Clone(line), func(arg string) bool { return strings.HasSuffix(arg, ".conf") }))
-	}) {
+	if !slices.ContainsFunc(startLines(p), startsOdoo) {
 		return noOdoo
 	}
 	odoos := s.odoosOf(ctx, p, running, who.name)
@@ -306,16 +295,20 @@ func (s server) checkedTicks(ctx context.Context, environment int64, o statement
 	return t, errors.Join(s.othersService(environment, o.Unit), s.anOdooService(ctx, o.Unit))
 }
 
-// ticksOfDeploy are the ticks that stand under an order for deploys, said after its text. A command has none.
-func (s server) ticksOfDeploy(ctx context.Context, l List, out io.Writer) (ticking, error) {
-	if s.ticks == nil {
-		return ticking{}, nil
+// ticksUnder are the ticks that stand under an order for another part. A command has none.
+func (s server) ticksUnder(ctx context.Context, environment string) (ticking, error) {
+	id, err := strconv.ParseInt(environment, 10, 64)
+	if s.ticks == nil || err != nil {
+		return ticking{}, err
 	}
-	t, err := s.checkedTicks(ctx, l.Environment, *s.ticks)
-	if err == nil && (t.changes() || t.on[controlList] || t.on[logList]) {
+	return s.checkedTicks(ctx, id, *s.ticks)
+}
+
+// say prints them after the text of their part, when there is something to say.
+func (t ticking) say(out io.Writer) {
+	if t.changes() || t.on[controlList] || t.on[logList] {
 		t.print(out)
 	}
-	return t, err
 }
 
 // allowService is the part "service": the two ticks alone. To take both away nothing is asked of the service, which

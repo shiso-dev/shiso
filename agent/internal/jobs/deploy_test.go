@@ -58,8 +58,8 @@ type world struct {
 	roles      map[string]string // the answer about a role, by "folder role"; else pg
 	containers string
 	calls      []string
-	broken     bool // the helper does not start
-	repairs    bool // the deploy job puts a change back that was cut off
+	broken     bool                 // the helper does not start
+	repairs    bool                 // the deploy job puts a change back that was cut off
 	comments   map[string]string    // of users
 	owned      map[string][2]string // who owns what was given away, which a test cannot do on its disk
 	// what happens on this server when systemd starts or stops a unit
@@ -1021,11 +1021,11 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	}
 	u := good()
 	u.Folder = "/var/backups/new"
-	if err := checkFolder(u, "1", "1"); err != nil {
+	if err := here.checkFolder(u, "1", "1"); err != nil {
 		t.Error(err)
 	}
 	u.Folder = "/opt/shiso/envs/41/x"
-	if err := checkFolder(u, "1", "1"); err == nil {
+	if err := here.checkFolder(u, "1", "1"); err == nil {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer

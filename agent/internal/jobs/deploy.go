@@ -134,10 +134,11 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
-	ticks, err := s.ticksOfDeploy(ctx, l, out)
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
 	if err != nil {
 		return err
 	}
+	ticks.say(out)
 	if len(w.changed) == 0 && !w.unread && !ticks.changes() {
 		fmt.Fprintln(out, "\nEverything is as this command would make it: nothing changes.")
 		return nil
@@ -577,10 +578,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	if _, err := os.Lstat(s.at(reachPath(l.Environment))); err == nil {
 		fmt.Fprintf(out, "Its exception for databases stays, for when it is allowed again. To take it away: %s\n", takeBack(l.Environment))
 	}
-	ticks, err := s.ticksOfDeploy(ctx, l, out)
+	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
 	if err != nil {
 		return err
 	}
+	ticks.say(out)
 	whole, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
