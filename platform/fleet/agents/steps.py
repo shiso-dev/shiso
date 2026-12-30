@@ -24,7 +24,7 @@ from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import OBSERVATION_TYPES, issue_task
 from fleet.operations import approvals, leases, services
 from fleet.operations.actions import ACTIONS, needs_approval
-from fleet.operations.models import Operation, ResourceLease
+from fleet.operations.models import Operation, ResourceFence, ResourceLease
 
 # The lease must outlive the task and its reporting (section 11): an expired lease reads as stale.
 LEASE_GRACE = timedelta(minutes=5)
@@ -56,6 +56,36 @@ def has_jobs(operation: Operation) -> bool:
     return any("watch" in effect for effect in planned(operation))
 
 
+def turns(operation: Operation) -> set[str]:
+    """What the operation takes beside its services: a turn on each server where it starts a job
+    that shares the memory with others (`Action.job_memory`)."""
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.job_memory is None:
+        return set()
+    return {f"{leases.TURN}{e['host_id']}" for e in planned(operation) if "watch" in e}
+
+
+def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
+    """For a person: the step that waits until another operation's job on its server is over. Until
+    the operation has all it needs it has nothing. While somebody holds its service it does not wait
+    but fails soon."""
+    if operation.state != Operation.State.RUNNING or not (names := turns(operation)):
+        return None
+    effects = planned(operation)
+    wanted = [e["resource"] for e in effects]
+    held = ResourceLease.objects.filter(released_at=None)
+    if (
+        AgentTask.objects.filter(operation=operation).exists()
+        or held.filter(operation=operation).exists()
+        or held.filter(resource__in=wanted).exists()
+        or ResourceFence.objects.filter(resource__in=wanted, needs_reconciliation=True).exists()
+    ):
+        return None
+    busy = set(held.filter(resource__in=names).values_list("resource", flat=True))
+    waiting = [e for e in effects if f"{leases.TURN}{e['host_id']}" in busy]
+    return (waiting or effects)[0]
+
+
 def ended(operation: Operation) -> set[str]:
     """The ids of the steps whose end is recorded."""
     result = operation.result or {}
@@ -71,6 +101,35 @@ def running_jobs(operation: Operation) -> set[str]:
         operation=operation, step_id__in=open_steps, last_offered_at__isnull=False
     ).exclude(state__in=(AgentTask.State.FAILED, AgentTask.State.REJECTED), needs_attention=False)
     return set(starts.values_list("resource", flat=True))
+
+
+REFUSED_START = "refused"  # `<step>.refused-1`: the start that an older agent did not know
+
+
+def _with_memory(operation: Operation, step_id: str, args: dict[str, Any]) -> dict[str, Any]:
+    """The start of a job says how much memory it may use, as that is now. An agent that refused it
+    gets the start without it."""
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.job_memory is None or watch_of(operation, step_id) is None:
+        return args
+    if has_refused_memory(operation, step_id):
+        return args
+    return {**args, "memory_mb": action.job_memory(operation)}
+
+
+def has_refused_memory(operation: Operation, step_id: str) -> bool:
+    aside = f"{step_id}.{REFUSED_START}-1"
+    return AgentTask.objects.filter(operation=operation, step_id=aside).exists()
+
+
+def refused_memory(task: AgentTask) -> bool:
+    """An agent from before `memory_mb` refuses a start that has it, and has changed nothing: put
+    that task aside, so that `ensure_task` makes the same start once more without it."""
+    refused = task.results.filter(state=AgentTask.State.REJECTED, error_code="args_invalid")
+    if "memory_mb" not in task.args or not refused.exists():
+        return False
+    AgentTask.objects.filter(pk=task.pk).update(step_id=f"{task.step_id}.{REFUSED_START}-1")
+    return True
 
 
 def ensure_task(
@@ -130,8 +189,8 @@ def ensure_task(
                 generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
-                args=args, resource=resource, fencing_generation=generation,
-                authority_ref=authority_ref, ttl=ttl,
+                args=_with_memory(operation, step_id, args), resource=resource,
+                fencing_generation=generation, authority_ref=authority_ref, ttl=ttl,
             )  # fmt: skip
     except IntegrityError:  # two attempts raced; the constraint kept the first
         return AgentTask.objects.get(operation=operation, step_id=step_id)

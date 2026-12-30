@@ -151,19 +151,25 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     return now
 
 
-def _service_steps(operation: Operation) -> list[dict[str, Any]]:
+def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
     operation before the first service is touched. Safe to repeat, it finds its own leases. One that
-    was cancelled in between needs none: its next step does not start."""
-    now = _plan_that_holds(operation)
+    was cancelled in between needs none: its next step does not start. None while only the job of
+    another operation has its turn on the server: then this one holds nothing, not even its service.
+    """
+    canceling = operation.state == S.CANCELING  # and what changed meanwhile does not matter
+    now = steps.planned(operation) if canceling else _plan_that_holds(operation)
     for step in now:
         if "watch" in step and (asks := step["watch"]["task_type"]) not in OBSERVATION_TYPES:
             raise _non_retryable(f"{asks} changes something, so no job can be watched with it.")
     ttl = steps.lease_ttl(len(now)) + steps.watching_ttl(now)
     try:
         if operation.state == S.RUNNING:
-            leases.acquire(operation, [step["resource"] for step in now], ttl)
+            wanted = {step["resource"] for step in now} | steps.turns(operation)
+            leases.acquire(operation, wanted, ttl)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
+        if all(resource.startswith(leases.TURN) for resource in exc.resources):
+            return None
         raise ApplicationError(str(exc)) from exc
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
 
@@ -206,6 +212,7 @@ def _reason(entry: dict[str, Any], keep: object) -> str:
 def run_action(operation_id: str) -> dict[str, Any] | None:
     """Do the action's effect in the worker (`noop.echo`), or, for an agent action, return the
     step the workflow must hand to `run_agent_task`, or {"steps": [...]} when there are several.
+    {"wait": True}: it is not its turn yet, so the workflow asks again later.
     The result is recorded in the workflow's history, so what the workflow does with it replays the
     same way."""
     with transaction.atomic():
@@ -217,6 +224,8 @@ def run_action(operation_id: str) -> dict[str, Any] | None:
             return agent_step(content["targets"], content["arguments"])
         if _runs_plan(operation):
             planned = _service_steps(operation)
+            if planned is None:
+                return {"wait": True}
             return planned[0] if len(planned) == 1 else {"steps": planned}
         if operation.result is not None:
             return None  # a retry: the effect already happened and is recorded
@@ -359,6 +368,19 @@ def _settled(task: AgentTask) -> steps.Verdict:
         time.sleep(AGENT_POLL_SECONDS)
 
 
+def _answered(operation: Operation, **step: Any) -> tuple[AgentTask, steps.Verdict]:
+    """The step's task and its end. An older agent that does not know a job's memory gets the start
+    once more, without it."""
+    while True:
+        try:
+            task = steps.ensure_task(operation, **step)
+        except LeaseConflict as exc:  # held by another one, or awaits reconciliation: retry
+            raise ApplicationError(str(exc)) from exc
+        verdict = _settled(task)
+        if not steps.refused_memory(task):
+            return task, verdict
+
+
 def _judged(
     operation: Operation, step_id: str, task: AgentTask, verdict: steps.Verdict
 ) -> steps.Verdict:
@@ -400,14 +422,10 @@ def run_agent_task(
         raise _non_retryable(f"operation is {operation.state}, not running")
     if _is_called_off(operation, step_id):
         return {"outcome": "canceled", "reason": ""}
-    try:
-        task = steps.ensure_task(
-            operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
-            resource=resource,
-        )  # fmt: skip
-    except LeaseConflict as exc:  # another operation holds it, or it awaits reconciliation: retry
-        raise ApplicationError(str(exc)) from exc
-    verdict = _settled(task)
+    task, verdict = _answered(
+        operation, step_id=step_id, host_id=host_id, task_type=task_type, args=args,
+        resource=resource,
+    )  # fmt: skip
     watched = steps.watch_of(operation, step_id) is not None
     if watched:
         verdict = job_watch.judge_start(task, verdict)

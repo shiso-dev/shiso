@@ -249,7 +249,7 @@ def test_who_does_not_see_servers_reads_no_name_of_one_nor_of_the_other_client(s
         said = shown(user, second)
         if role == "operations":
             assert said["steps"][0]["note"] == "Waiting for another job on the server."
-        for text in (server.on.name, "one.service", str(first.pk), server.a.client.name):
+        for text in (server.on.name, "one.service", str(first.pk), server.a.name):
             assert text not in str(said["steps"])
 
 
