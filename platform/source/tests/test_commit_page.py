@@ -223,8 +223,9 @@ def test_environments_with_one_odoo_share_a_row(
     branch = EnvironmentBranch.objects.get().branch
     seen = [EnvironmentBranch.objects.get().environment]
     for at in range(7):
+        name = f"{world.a1.name} / staging{at}"  # as an import names them
         env = Environment.objects.create(
-            project=world.a1, client=world.a1.client, kind="staging", name=f"staging{at}"
+            project=world.a1, client=world.a1.client, kind="staging", name=name
         )
         EnvironmentBranch.objects.create(environment=env, branch=branch)
         seen.append(env)
@@ -234,6 +235,7 @@ def test_environments_with_one_odoo_share_a_row(
     assert len(rows) == 2
     for row in rows:
         assert "Odoo 19.0" in row["text"] and "and 3 more" in row["text"]
+        assert "staging0" in row["text"] and f"{world.a1.name} / " not in row["text"]
     other = next(row for row in rows if "made for Odoo 18.0" in row["text"])
     assert other["what_to_do"] == "Use the module's branch for Odoo 19.0."
     one = api_of("dev", "developer", environment=seen[1])

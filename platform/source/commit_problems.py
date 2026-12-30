@@ -249,7 +249,7 @@ def _for_environments(commit: Commit, request: Request) -> list[dict[str, str]]:
     modules = [one for one in commit.modules.all() if not one.hidden]
     on = BranchCommit.objects.filter(commit=commit, gone=False).values("branch")
     seen = visible_environments(authority_of(request)).filter(code_branch__branch__in=on)
-    environments = list(seen.order_by("name")) if modules else []
+    environments = list(seen.select_related("project").order_by("name")) if modules else []
     old = [one.name for one in modules if one.manifest == "__openerp__.py"]
     rows = []
     for version, names in _by_version(environments, request).items():
@@ -271,7 +271,7 @@ def _by_version(environments: list[Environment], request: Request) -> dict[str, 
     versions = versions_of(environments, request) if environments else {}
     for environment in environments:
         if version := re.fullmatch(r"(\d+\.\d+)\b[^,]*", versions.get(environment.pk, "")):
-            found[version[1]].append(environment.name)
+            found[version[1]].append(environment.name.removeprefix(f"{environment.project.name} / "))
     return found
 
 
