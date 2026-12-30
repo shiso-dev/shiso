@@ -214,6 +214,9 @@ func command(answer string, args ...string) (string, error) {
 	if len(args) > 2 && args[1] == "allow" && args[2] == "deploy" {
 		return jobs.AllowDeploy(answer, args[3:]...)
 	}
+	if len(args) > 2 && args[1] == "allow" && args[2] == "restoretest" {
+		return jobs.AllowRestoreTest(strings.NewReader(answer+"\n"), args[3:]...)
+	}
 	cmd := exec.Command("/usr/local/bin/shiso-agent", args...)
 	cmd.Stdin = strings.NewReader(answer + "\n")
 	b, err := cmd.CombinedOutput()
@@ -410,6 +413,12 @@ func TestHost1ThePrintedLinesLetInOneRole(t *testing.T) {
 	dir := filepath.Dir(sh(t, "ls /etc/postgresql/*/main/pg_hba.conf"))
 	sh(t, "cp -a "+dir+" /root/pgconf && runuser -u postgres -- psql -XAtqc 'CREATE ROLE \"all\" LOGIN' -c 'CREATE ROLE clientb LOGIN'")
 	defer sh(t, "cp -a /root/pgconf/. "+dir+"/ && systemctl reload postgresql && runuser -u postgres -- psql -XAtqc 'DROP ROLE \"all\"' -c 'DROP ROLE clientb'")
+	// A backup is only of a database that the role owns, with Odoo's table of modules.
+	owns := func(role string) {
+		sh(t, "runuser -u postgres -- psql -XAtq -d prod -c 'ALTER DATABASE prod OWNER TO "+role+"' -c 'ALTER TABLE ir_module_module OWNER TO "+role+"'")
+	}
+	owns(`"all"`)
+	defer owns("odoo") // before the role is dropped
 	os.WriteFile("/etc/odoo/odoo.conf", []byte(strings.TrimSpace(string(was))+"\ndb_user = all\n"), 0o644)
 	out, _ := command("no", allowArgs(nil)...)
 	os.WriteFile("/etc/odoo/odoo.conf", was, 0o644)
@@ -496,7 +505,7 @@ func TestHost3ABackup(t *testing.T) {
 	gid := sh(t, "id -g "+transfer)
 	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
 		st := info.Sys().(*syscall.Stat_t)
-		if want := map[bool]os.FileMode{true: 0o770, false: 0o660}[info.IsDir()]; strconv.Itoa(int(st.Gid)) != gid || info.Mode().Perm() != want {
+		if want := map[bool]os.FileMode{true: 0o750, false: 0o640}[info.IsDir()]; strconv.Itoa(int(st.Gid)) != gid || info.Mode().Perm() != want {
 			t.Errorf("%s: group %d, mode %v", p, st.Gid, info.Mode())
 		}
 		return nil
@@ -509,8 +518,20 @@ func TestHost3ABackup(t *testing.T) {
 	if !can(transfer, "cat "+dir+"/manifest.json "+dir+"/database.dump "+dir+"/files/*/* >/dev/null") {
 		t.Error("the transfer user cannot read the backup")
 	}
-	if !can(transfer, "rm -r "+dir) {
-		t.Error("the transfer user cannot delete the backup")
+	// It reads, and writes, renames and deletes nothing in the backup folder.
+	for _, s := range []string{"touch " + folder + "/x", "mv " + dir + " " + dir + "x", "rm -r " + dir, "rm " + dir + "/manifest.json", "echo x >>" + dir + "/database.dump", "touch " + dir + "/x"} {
+		if can(transfer, s) {
+			t.Errorf("the transfer user could: %s", s)
+		}
+	}
+	// An unfinished backup is the backup job's alone.
+	partial := folder + "/.partial-test"
+	sh(t, "runuser -u odoo -- sh -c 'mkdir -m 700 "+partial+" && echo secret >"+partial+"/database.dump'")
+	defer os.RemoveAll(partial)
+	for _, s := range []string{"ls " + partial, "cat " + partial + "/database.dump", "rm -r " + partial, "mv " + partial + " " + partial + "x"} {
+		if can(transfer, s) {
+			t.Errorf("the transfer user could: %s", s)
+		}
 	}
 
 	// The next run at once: another one, with a result of its own; the first keeps its result.

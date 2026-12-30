@@ -39,6 +39,7 @@ type backupUnit struct {
 	// way, which the job goes itself, without following links.
 	FilesRoot, Filestore string
 	Folder               string
+	noLogin              bool // the lines for pg_ident.conf and pg_hba.conf are worth printing; not in the unit
 }
 
 func (u backupUnit) unit() string { return "shiso-job-backup-" + u.Name }

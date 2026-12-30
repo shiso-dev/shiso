@@ -19,7 +19,7 @@ import (
 func TestWhatIsPastedIsPlainASCII(t *testing.T) {
 	w := newWorld(t)
 	w.doors(`["else",true,true]`)
-	w.inside = map[string]string{"else": `{"create":true,"tables":0,"owner":"a\"; é","lines":"REVOKE CREATE ON SCHEMA \"é\" FROM PUBLIC;"}`}
+	w.inside = map[string]string{"else": `{"create":true,"tables":0,"owner":"a\"; é","lines":"REVOKE CREATE ON SCHEMA \"é\" FROM PUBLIC;","names":["é"]}`}
 	out := w.mustAllow(argsOf())
 	if strings.Contains(out, "REVOKE") || strings.Contains(out, `a\"`) || strings.Contains(out, `a";`) || !strings.Contains(out, "No lines are given") ||
 		!strings.Contains(out, `is called "a\u0022\u003b \u00e9"`) {
@@ -152,7 +152,7 @@ func TestNoFolderAboveThoseOfSHISO(t *testing.T) {
 func TestTheCodeOfARestoreTestHoldsNothingOfSHISO(t *testing.T) {
 	var u restoreUnit
 	u.Environment = "41"
-	if err := u.checkCode("/usr/local/bin", nil); err == nil || !strings.Contains(err.Error(), "shiso") {
+	if err := here.checkCode(u, "/usr/local/bin", nil); err == nil || !strings.Contains(err.Error(), "shiso") {
 		t.Errorf("%v", err)
 	}
 }
@@ -214,13 +214,12 @@ func TestTheWarningForAnOpenPostgresAndTemplate1(t *testing.T) {
 // Whoever pastes the whole printed block gets every command: what is no command is a comment, and each database is
 // connected to before its lines.
 func TestTheCommandsStandOnLinesOfTheirOwn(t *testing.T) {
-	line := regexp.MustCompile(`^    (-- .*|\\connect ([a-zA-Z0-9_.-]+|-reuse-previous=on "dbname='.*'")|(REVOKE|GRANT) .*;)$`)
+	line := regexp.MustCompile(`^    (-- .*|\\(connect "dbname='.*'"|set here false|if :here|else|endif|echo not connected to this database, nothing changed) \\\\|SELECT .* AS here \\gset \\\\|BEGIN;|COMMIT;|(REVOKE|GRANT) .*;)$`)
 	w := newWorld(t)
-	w.doors(`["else",true,true],["postgres",true,true],["template1",true,true],["o'd \"b",true,true]`)
+	w.doors(`["else",true,true],["postgres",true,true],["template1",true,true],["o d.b",true,true]`)
 	open := `{"create":true,"tables":2,"owner":"a b","lines":"REVOKE CREATE ON SCHEMA public FROM PUBLIC;"}`
-	// The fake world knows a database by its name as it stands in the question.
-	w.inside = map[string]string{"else": open, "postgres": open, "template1": open, `o\'d "b`: open}
-	w.about = map[string]string{"else": aboutOther, "postgres": aboutEmpty, "template1": aboutEmpty, `o\'d "b`: aboutOdoo}
+	w.inside = map[string]string{"else": open, "postgres": open, "template1": open, "o d.b": open}
+	w.about = map[string]string{"else": aboutOther, "postgres": aboutEmpty, "template1": aboutEmpty, "o d.b": aboutOdoo}
 	refusal, _ := w.databases("no", "allow", "--environment", "41", "--unit", odoo)
 	w.about["else"] = aboutOdoo
 	for what, out := range map[string]string{"allow databases": refusal, "allow deploy": w.mustAllow(argsOf())} {
@@ -238,12 +237,11 @@ func TestTheCommandsStandOnLinesOfTheirOwn(t *testing.T) {
 			names = names[:1]
 		}
 		for _, name := range names {
-			if !strings.Contains(out, "    \\connect "+name+"\n    REVOKE CREATE ON SCHEMA public FROM PUBLIC;\n") {
+			if !strings.Contains(out, "    \\connect \"dbname='"+name+"' ") {
 				t.Errorf("%s: %s\n%s", what, name, out)
 			}
 		}
-		odd := `    \connect -reuse-previous=on "dbname='o\'d ""b'"`
-		if what == "allow deploy" && !strings.Contains(out, odd+"\n    REVOKE ") {
+		if what == "allow deploy" && !strings.Contains(out, `    \connect "dbname='o d.b' `) {
 			t.Errorf("%s:\n%s", what, out)
 		}
 		if printed == 0 || !strings.Contains(out, `    -- number-`) {

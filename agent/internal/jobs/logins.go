@@ -348,11 +348,13 @@ type loginRules struct {
 	Files   []string // pg_hba.conf and pg_ident.conf
 	Ident   string   // the second one, before PostgreSQL 15
 	Rules   []struct {
-		Method  string   `json:"auth_method"`
-		Users   []string `json:"user_name"`
-		Options []string
-		Error   string
-		File    string `json:"file_name"`
+		Type      string
+		Databases []string `json:"database"`
+		Method    string   `json:"auth_method"`
+		Users     []string `json:"user_name"`
+		Options   []string
+		Error     string
+		File      string `json:"file_name"`
 	}
 	Roles []struct {
 		Name   string
@@ -453,6 +455,38 @@ func (r loginRules) rolesOf(system string) (roles []string, doubts []doubt) {
 	}
 	slices.Sort(roles)
 	return slices.Compact(roles), doubts
+}
+
+// letsIn: the socket's rules certainly let the system user in as role, to database, without a password. PostgreSQL
+// takes the first rule that matches, so one that cannot be judged before it counts as no.
+func (r loginRules) letsIn(system, role, database string) bool {
+	// With a mistake in a file PostgreSQL keeps what it loaded before, which nobody can see.
+	mistake := slices.ContainsFunc(r.maps, func(m identLine) bool { return m.Error != "" })
+	for _, rule := range r.Rules {
+		mistake = mistake || rule.Error != ""
+	}
+	for _, rule := range r.Rules {
+		if r.Stale || mistake || rule.Type != "local" {
+			continue
+		}
+		users, unsure := r.matching(rule.Users)
+		here := false
+		for _, d := range rule.Databases {
+			here = here || d == "all" || d == database || d == "sameuser" && database == role
+			unsure = unsure || d == "samerole" || d == "samegroup" || strings.HasPrefix(d, "/")
+		}
+		switch {
+		case unsure:
+			return false
+		case !here || !slices.Contains(users, role):
+			continue
+		case rule.Method == "trust":
+			return true
+		}
+		roles, _ := r.asWhom(system, rule.Options, false)
+		return (rule.Method == "peer" || rule.Method == "ident") && slices.Contains(roles, role)
+	}
+	return false
 }
 
 // matching are the roles that one of these names of a rule or a map means; unsure: one is a regular expression.

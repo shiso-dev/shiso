@@ -143,19 +143,21 @@ func (w *world) besides() string {
 func TestALookChangesNothing(t *testing.T) {
 	other := deploys()
 	other.Unit = "nginx.service"
-	ticked := deploys()
-	ticked.Logs = true
+	withTick := deploys()
+	withTick.Logs = true
 	for name, c := range map[string]struct {
 		there bool // the environment is set up already
 		ask   statement.Setup
 		want  string
 	}{
-		"the first time":            {false, deploys(), "ready"},
-		"nothing to do":             {true, deploys(), "nothing"},
-		"take away":                 {true, noDeploys(), "ready"},
-		"refused":                   {false, other, "refused"},
-		"nothing to take away":      {false, noDeploys(), "refused"},
-		"a tick nobody can set yet": {false, ticked, "refused"},
+		"the first time":       {false, deploys(), "ready"},
+		"nothing to do":        {true, deploys(), "nothing"},
+		"take away":            {true, noDeploys(), "ready"},
+		"refused":              {false, other, "refused"},
+		"nothing to take away": {false, noDeploys(), "refused"},
+		"with a tick":          {false, withTick, "ready"},
+		"a tick alone":         {false, ticked(true, false), "ready"},
+		"no tick to take away": {false, ticked(false, false), "nothing"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := readyWorld(t)

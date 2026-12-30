@@ -176,13 +176,10 @@ func TestTheRemovalOfTheServerTakesAFetchJobWithoutADeploy(t *testing.T) {
 	w.fetchGone(t)
 }
 
-// checkFolder asks `here`, so this test does too.
 func TestAJobWithoutABackupFolderHoldsNone(t *testing.T) {
 	w := allowedWorld(t)
-	defer func(was server) { here = was }(here)
-	here = w.s
 	u := backupUnit{Name: "acme", Folder: "/var/backups/shiso/acme", FilesRoot: "/var/lib/odoo", Filestore: "filestore"}
-	if err := checkFolder(u, "1", "1"); err != nil {
+	if err := w.s.checkFolder(u, "1", "1"); err != nil {
 		t.Error(err)
 	}
 }

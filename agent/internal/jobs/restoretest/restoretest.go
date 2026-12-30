@@ -131,7 +131,7 @@ func (j job) check(ctx context.Context) error {
 	}
 	for _, c := range j.code {
 		if err := readable(c[0], c[1], j.closed); err != nil {
-			return fmt.Errorf("%w. Run shiso-agent job allow restoretest again", err)
+			return fmt.Errorf("%w. Set up the restore test of this environment in SHISO again", err)
 		}
 	}
 	if err := clear(j.folder); err != nil {

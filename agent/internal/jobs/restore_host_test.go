@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -24,7 +25,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/shiso-dev/shiso/agent/internal/jobs"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/deploy"
+	"github.com/shiso-dev/shiso/agent/internal/jobs/setup"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 const (
@@ -623,8 +627,25 @@ open("/run/shiso-job/folder/client", "w").write("client")
 	sh(t, "rm -r /srv/kept")
 }
 
+// lateAnswer runs a script before its answer is read.
+type lateAnswer struct {
+	script string
+	io.Reader
+}
+
+func (l *lateAnswer) Read(p []byte) (int, error) {
+	if l.script != "" {
+		try("bash", "-c", l.script)
+		l.script = ""
+	}
+	return l.Reader.Read(p)
+}
+
 // during answers yes to the command, but only after script has run.
 func during(script string, args ...string) (string, error) {
+	if args[1] == "allow" {
+		return jobs.AllowRestoreTest(&lateAnswer{script, strings.NewReader("yes\n")}, args[3:]...)
+	}
 	return try("bash", append([]string{"-c", `(sleep 2; ` + script + `; echo yes) | /usr/local/bin/shiso-agent "$@"`, "bash"}, args...)...)
 }
 
@@ -646,7 +667,7 @@ func TestRestore8Remove(t *testing.T) {
 	}
 	// SHISO can start the job while the question waits for its answer.
 	override(t, "ExecStart=\nExecStart=/bin/sleep 300\n")
-	for _, args := range [][]string{restoreArgs(nil), remove} {
+	for _, args := range [][]string{restoreArgs(map[string][]string{"code": {"/opt/acme/custom"}}), remove} { // something to ask about
 		before := sh(t, "cat /etc/systemd/system/"+testUnit) + rights(t, "/opt/acme")
 		if out, err := during("systemctl start "+testUnit, args...); err == nil || !strings.Contains(out, "Type yes") || !strings.Contains(out, "is running") {
 			t.Errorf("%s while the job runs: %v %s", args[1], err, out)
@@ -694,5 +715,60 @@ func TestRestore8Remove(t *testing.T) {
 	}
 	if out, err := command("yes", "job", "remove", "restoretest", "--name", "acme"); err != nil {
 		t.Errorf("%v %s", err, out)
+	}
+}
+
+func TestRestore9ThroughTheSetupJob(t *testing.T) {
+	sh(t, "printf '{\"agent_id\":\""+setupAgent+"\",\"machine_id\":\"%s\"}\\n' $(cat /etc/machine-id) >/etc/shiso-agent/enrolled.json")
+	if out, err := command("yes", "job", "allow", "server", "--approval-key", signerA); err != nil {
+		t.Fatal(err, out)
+	}
+	t.Cleanup(func() { command("yes", "job", "remove", "server") })
+	const (
+		made = "/etc/systemd/system/shiso-job-restoretest-e41.service"
+		sale = "/opt/acme/odoo/addons/sale"
+		home = "/home/shiso-code"
+	)
+	of := func(code ...string) statement.Setup {
+		return statement.Setup{Action: "allow", Part: "restoretest", Unit: "odoo-17.service", RestoreTest: &statement.SetupRestoreTest{Code: code}}
+	}
+	looks := func(o statement.Setup) string {
+		t.Helper()
+		a := asksSetup(t, setup.Request{Environment: 41, Look: &setup.Look{EnvironmentKind: "staging", Setup: o}})
+		return strings.Join(append(a.Result["result"], a.Result["reason"]...), ": ")
+	}
+	o := of(codeFolders[:2]...)
+
+	sh(t, "echo x >"+sale+"/root.py; chmod 0600 "+sale+"/root.py") // root's: Odoo cannot read it
+	if got := looks(o); !strings.HasPrefix(got, "refused") || !strings.Contains(got, "cannot read") {
+		t.Errorf("a file that Odoo cannot read: %s", got)
+	}
+	sh(t, "rm "+sale+"/root.py")
+
+	setsUpOnHost(t, o)
+	for script, may := range map[string]bool{"cat /opt/acme/odoo/odoo-bin": true, "cat /etc/odoo/odoo.conf": false, "echo >>/opt/acme/odoo/odoo-bin": false} {
+		if can(testUser, script) != may {
+			t.Errorf("%s: %v", script, !may)
+		}
+	}
+	if got := looks(o); got != "nothing" {
+		t.Errorf("a second time: %s", got)
+	}
+
+	// The setup job writes nothing below /home: what needs no writing works there, the rest is refused.
+	sh(t, "install -d -m 0755 "+home+" && echo x >"+home+"/a.py && chown -R odoo: "+home+" && chmod 0640 "+home+"/a.py")
+	t.Cleanup(func() { sh(t, "rm -r "+home) })
+	if got := looks(of(home)); !strings.HasPrefix(got, "refused") || !strings.Contains(got, "may not write") {
+		t.Errorf("private code below /home: %s", got)
+	}
+	sh(t, "chmod 0644 "+home+"/a.py")
+	if got := looks(of(home)); got != "ready" {
+		t.Errorf("code below /home that everybody reads: %s", got)
+	}
+
+	o.Action, o.RestoreTest = "remove", nil
+	setsUpOnHost(t, o)
+	if _, err := os.Stat(made); err == nil || rights(t, "/opt/acme") != rightsBefore {
+		t.Errorf("left behind: %v\n%s", err, rights(t, "/opt/acme"))
 	}
 }

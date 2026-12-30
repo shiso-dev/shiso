@@ -128,7 +128,7 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		if err := s.parents(d.path); err != nil {
 			return f, nil, err
 		}
-		info, err := os.Lstat(s.at(d.path))
+		info, uid, gid, err := s.ownerOf(d.path)
 		if errors.Is(err, fs.ErrNotExist) {
 			changed = append(changed, d.path)
 			continue
@@ -136,8 +136,7 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		if err != nil || !info.IsDir() {
 			return f, nil, fmt.Errorf("%s is a link or a file", d.path)
 		}
-		st := info.Sys().(*syscall.Stat_t)
-		if !there || strconv.Itoa(int(st.Uid)) != d.uid || strconv.Itoa(int(st.Gid)) != d.gid || st.Mode&0o7777 != d.mode {
+		if !there || uid != d.uid || gid != d.gid || info.Sys().(*syscall.Stat_t).Mode&0o7777 != d.mode {
 			changed = append(changed, d.path)
 		}
 	}
@@ -163,7 +162,7 @@ func (s server) makeFetch(ctx context.Context, f fetchJob) error {
 		return err
 	}
 	if !there {
-		if _, err := s.run(ctx, 0, "useradd", userAdd(fetch.User(f.environment), "--comment", fetchComment)...); err != nil {
+		if err := s.systemUser(ctx, fetch.User(f.environment), "--comment", fetchComment); err != nil {
 			return err
 		}
 		if who, there, err = s.fetchAccount(ctx, f.environment); err != nil || !there {

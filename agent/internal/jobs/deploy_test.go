@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -56,12 +58,13 @@ type world struct {
 	logins     map[string]string
 	maps       string            // pg_ident_file_mappings
 	roles      map[string]string // the answer about a role, by "folder role"; else pg
-	comments   map[string]string // of the users that the command made
 	containers string
 	calls      []string
-	broken     bool   // the helper does not start
-	fails      string // this program ends with an error
-	repairs    bool   // the deploy job puts a change back that was cut off
+	broken     bool                 // the helper does not start
+	fails      string               // this program ends with an error
+	repairs    bool                 // the deploy job puts a change back that was cut off
+	comments   map[string]string    // of users
+	owned      map[string][2]string // who owns what was given away, which a test cannot do on its disk
 	// what happens on this server when systemd starts or stops a unit
 	starts, stopped func(unit string)
 	unitPath        string    // where systemd looks for units; "": the usual folders
@@ -73,11 +76,22 @@ func newWorld(t *testing.T) *world {
 	os.Chmod(t.TempDir(), 0o755)
 	root := t.TempDir()
 	os.Chmod(root, 0o755)
-	w := &world{t: t, units: map[string]map[string]string{}, comments: map[string]string{}, sudo: "User odoo is not allowed to run sudo on host.",
+	w := &world{t: t, units: map[string]map[string]string{}, groups: map[string]string{}, comments: map[string]string{}, owned: map[string][2]string{}, sudo: "User odoo is not allowed to run sudo on host.",
 		users: map[string]string{"odoo": "4041 odoo", "other": "4042 other", "postgres": strconv.Itoa(os.Getuid()) + " postgres", "root": "0 root",
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
+	w.s.chown = func(path string, _, uid, gid int) error {
+		w.owned[path] = [2]string{strconv.Itoa(uid), strconv.Itoa(gid)}
+		return nil
+	}
+	w.s.owner = func(path string, info fs.FileInfo) (string, string) {
+		if o, ok := w.owned[path]; ok {
+			return o[0], o[1]
+		}
+		st := info.Sys().(*syscall.Stat_t)
+		return strconv.Itoa(int(st.Uid)), strconv.Itoa(int(st.Gid))
+	}
 	w.rest = `{"create":false,"tables":0,"lines":""}`
 	w.maps = "[]"
 	w.write("/proc/net/unix", "Num RefCount Protocol Flags Type St Inode Path\n"+unixSocket("/run/postgresql/.s.PGSQL.5432"))
@@ -147,11 +161,7 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 		}
 		_, number := strconv.Atoi(last) // getent takes a number for a number, and answers with the name
 		if f := strings.Fields(w.users[last]); args[0] == "passwd" && len(f) > 0 && number != nil {
-			gid := f[0]
-			if w.comments[last] != "" { // a test is not root: the group of what it makes is its own
-				gid = strconv.Itoa(os.Getgid())
-			}
-			return fmt.Sprintf("%s:x:%s:%s:%s:/var/lib/%s:/bin/false\n", last, f[0], gid, w.comments[last], last), nil
+			return fmt.Sprintf("%s:x:%s:%s:%s:/var/lib/%s:/bin/false\n", last, f[0], f[0], w.comments[last], last), nil
 		}
 		for _, name := range slices.Sorted(maps.Keys(w.users)) {
 			if _, odd := strconv.Atoi(name); odd == nil {
@@ -162,25 +172,27 @@ func (w *world) run(_ context.Context, uid int, name string, args ...string) (st
 			}
 		}
 		return "", fmt.Errorf("getent: exit status 2")
-	case "useradd":
-		w.users[last], w.comments[last] = strconv.Itoa(os.Getuid())+" "+last, args[slices.Index(args, "--comment")+1]
-		return "", nil
 	case "userdel":
 		delete(w.users, last)
+		delete(w.groups, last)
 		delete(w.comments, last)
 		return "", nil
 	case "id":
 		if args[0] == "-G" {
 			groups := strings.Fields(w.users[last])[0]
-			if w.comments[last] != "" { // as getent above
-				groups = strconv.Itoa(os.Getgid())
-			}
 			if strings.HasSuffix(w.users[last], " staff") {
 				groups += " " + strconv.Itoa(os.Getgid())
 			}
 			return groups + "\n", nil
 		}
 		return strings.Join(strings.Fields(w.users[last])[1:], " ") + "\n", nil
+	case "useradd":
+		uid := strconv.Itoa(5000 + len(w.users))
+		w.users[last], w.groups[last] = uid+" "+last, uid
+		if i := slices.Index(args, "--comment"); i >= 0 {
+			w.comments[last] = args[i+1]
+		}
+		return "", nil
 	case "sudo":
 		if w.sudo == "" {
 			return "", exec.ErrNotFound
@@ -1031,11 +1043,11 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	}
 	u := good()
 	u.Folder = "/var/backups/new"
-	if err := checkFolder(u, "1", "1"); err != nil {
+	if err := here.checkFolder(u, "1", "1"); err != nil {
 		t.Error(err)
 	}
 	u.Folder = "/opt/shiso/envs/41/x"
-	if err := checkFolder(u, "1", "1"); err == nil {
+	if err := here.checkFolder(u, "1", "1"); err == nil {
 		t.Error("a backup folder below the code of an environment")
 	}
 	var out bytes.Buffer
