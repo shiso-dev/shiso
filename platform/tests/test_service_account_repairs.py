@@ -13,12 +13,11 @@ from base.accounts import services
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import ApiToken, Role, User
 from base.tenancy.models import Client
+from base.tests.invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
+from base.tests.model_urls import TOKENS, tokens_of
 from base.tracking import track
 from mail.models import Follower, Message
 from mail.thread import check_tracked
-
-from .invitations_grants_helpers import api_as, make_admin, make_user, require_mfa_for
-from .model_urls import TOKENS, tokens_of
 
 pytestmark = pytest.mark.django_db
 
