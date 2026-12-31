@@ -523,7 +523,8 @@ def test_after_sign_in_the_link_of_an_email_opens_the_file(w):
         code_page = browser.post(
             asked["Location"], {"login": "ann", "password": "a-long-enough-password-7"}
         )
-        signed_in = browser.post(code_page["Location"], {"code": code_at(secret)})
+        code_taken = browser.post(code_page["Location"], {"code": code_at(secret)})
+    signed_in = browser.get(code_taken["Location"])  # the step "Trust this browser", not ticked
     assert signed_in.status_code == 302, signed_in.content[:2000]
     assert signed_in["Location"] == f"/api/v1/mail/attachments/{pk}/download"
 

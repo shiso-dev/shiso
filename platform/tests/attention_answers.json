@@ -1,6 +1,6 @@
 {
  "administrator": {
-  "count": 27,
+  "count": 29,
   "next": null,
   "previous": null,
   "results": [
@@ -50,6 +50,21 @@
     "list_label": ""
    },
    {
+    "kind": "tool_missing",
+    "id": "restic",
+    "label": "restic",
+    "detail": "",
+    "status": "Not downloaded",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/servers",
+    "client": null,
+    "client_name": "",
+    "count": 1,
+    "list_label": ""
+   },
+   {
     "kind": "scheduled_work",
     "id": "workers",
     "label": "Scheduled work",
@@ -76,6 +91,21 @@
     "route": "/operations/N",
     "client": "N",
     "client_name": "A",
+    "count": 1,
+    "list_label": ""
+   },
+   {
+    "kind": "agent_update_needed",
+    "id": "N",
+    "label": "host-X",
+    "detail": "This server needs the agent's update for backups to run: set auto_update = \"on\" in /etc/shiso-agent/agent.toml, then run sudo systemctl restart shiso-agent.",
+    "status": "Update the agent",
+    "tone": "danger",
+    "icon": "cross",
+    "raised_at": "T",
+    "route": "/hosts/N",
+    "client": null,
+    "client_name": "",
     "count": 1,
     "list_label": ""
    },
@@ -421,6 +451,10 @@
     "label": "Not running"
    },
    {
+    "key": "tool_missing",
+    "label": "Not downloaded"
+   },
+   {
     "key": "failed_operation",
     "label": "Failed"
    },
@@ -435,6 +469,10 @@
    {
     "key": "needs_separation",
     "label": "Needs separation"
+   },
+   {
+    "key": "agent_update_needed",
+    "label": "Update the agent"
    },
    {
     "key": "enterprise_ended",
