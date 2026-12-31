@@ -11,6 +11,7 @@ from rest_framework.request import Request
 
 from base import scheduling
 from base.accounts.models import ADMINISTRATOR
+from base.accounts.scoping import AuthorityContext
 from base.configuration.api import SettingViewSet
 from base.configuration.models import Setting
 from base.configuration.record_settings import field_name
@@ -82,9 +83,9 @@ def _section_pages() -> dict[str, Item]:
     }
 
 
-def _settings_with_a_page() -> QuerySet[Setting]:
-    """Those of Configuration, and those of a section that stands in the menu."""
-    return Setting.objects.filter(section__in=["", *_section_pages()])
+def _settings_with_a_page(ctx: AuthorityContext, listed: QuerySet[Setting]) -> QuerySet[Setting]:
+    """Those Configuration lists, and those of a section that stands in the menu."""
+    return listed | Setting.objects.filter(section__in=list(_section_pages()))
 
 
 def _setting_address(setting: Setting) -> str:
@@ -122,7 +123,7 @@ SEARCH = [
         SettingViewSet,
         sequence=70,
         label=attrgetter("label"),
-        rows=_settings_with_a_page,
+        openable=_settings_with_a_page,
         address=_setting_address,
     ),
 ]

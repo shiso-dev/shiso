@@ -20,6 +20,7 @@ import { FieldHelp } from "../ui/FieldHelp";
 import { RecordFormHost } from "../views/RecordForm";
 import { RecordLink } from "../views/RecordLink";
 import { RequestState } from "../views/RequestState";
+import { notify } from "../Toasts";
 import styles from "../views/Views.module.css";
 
 type Field = {
@@ -279,7 +280,7 @@ function SectionForm({ data }: { data: Section }) {
       metadata={metadata}
       record={data}
       stays
-      saved={() => {}}
+      saved={() => notify("Changes saved.")}
       discard={() => {}}
     >
       {(form) => <Fields data={data} form={form} />}

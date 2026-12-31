@@ -1626,7 +1626,7 @@ section + section > .detailTitle {
   justify-items: start;
   min-block-size: var(--control-height);
 }
-.kv dd > .fieldInput {
+.kv dd > :is(.fieldInput, .settingField) {
   justify-self: stretch;
 }
 .kv [data-unseen] {
@@ -1641,6 +1641,15 @@ section + section > .detailTitle {
   min-block-size: calc(
     var(--control-height) + var(--space-1) + var(--text-12) * var(--line-height)
   );
+}
+/* where the amber sentence takes two lines, two are kept */
+@media (max-width: 80rem) {
+  .settingField {
+    min-block-size: calc(
+      var(--control-height) + var(--space-1) + 2 * var(--text-12) *
+        var(--line-height)
+    );
+  }
 }
 /* one line each; the first one level with the label */
 .affects {

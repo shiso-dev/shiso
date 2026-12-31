@@ -155,8 +155,6 @@ class SearchKind:
     text_id: bool = False  # the id is no number, so it is sent as text
     # in place of `label`, for names that depend on who asks
     labels: Callable[[Request, list[Any]], list[str]] | None = None
-    # in place of the list's rows, where the search finds more than the list shows
-    rows: Callable[[], QuerySet[Any]] | None = None
     # The rows this caller has a page for, where reading one is not enough to open it.
     openable: Callable[[AuthorityContext, QuerySet[Any]], QuerySet[Any]] | None = None
 

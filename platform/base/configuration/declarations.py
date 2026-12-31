@@ -31,12 +31,18 @@ def installed() -> dict[str, Setting]:
 
 
 def _pages(modules: Sequence[Any]) -> list[str]:
-    """The section of every page of Settings: a client action says it in its context."""
-    records = xml_views.Registry(modules).records.values()
+    """The section of every page of Settings: a client action that a menu entry opens says it in
+    its context. An action without an entry is a page nobody reaches."""
+    registry = xml_views.Registry(modules)
+    opened = {
+        xml_views.menu_ref(menu, "action")
+        for menu in xml_views.merged_menus(registry).values()
+        if xml_views.menu_active(menu)
+    }
     contexts = (
         xml_views.literal(record.el, record.text("context", "{}"), dict)
-        for record in records
-        if record.model == "ir.actions.client"
+        for key, record in registry.records.items()
+        if record.model == "ir.actions.client" and key in opened
     )
     return [context["section"] for context in contexts if "section" in context]
 

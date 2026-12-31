@@ -134,7 +134,10 @@ export function RecordFormHost({
     if (chosen === "discard") form.show(record!);
     if (chosen !== "save") return chosen === "stay";
     const result = await form.save();
-    if (result) form.show(result);
+    if (result) {
+      form.show(result);
+      saved(result);
+    }
     return !result;
   }
   // Auto save: leaving a changed record inside the app saves it first and continues only when
