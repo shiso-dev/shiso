@@ -101,10 +101,6 @@ const metadata = {
     ],
   },
 } as never;
-const url = (verb: string) =>
-  `/api/v1/models/source.repository/7/actions/${verb}`;
-const said = () => getNotifications().items.map((item) => item.message);
-
 beforeEach(() => {
   shown = {
     id: 7,
@@ -133,9 +129,6 @@ afterEach(() => {
   getNotifications().items.forEach((item) => dismiss(item.id));
   vi.clearAllMocks();
 });
-const click = async (name: string) =>
-  userEvent.click(await screen.findByRole("button", { name }));
-
 it("gives the heading the focus once the message is closed", async () => {
   await userEvent.click(
     await screen.findByRole("button", { name: "Confirm Git host" }),
@@ -144,9 +137,7 @@ it("gives the heading the focus once the message is closed", async () => {
   act(() =>
     showErrorDialog({ kind: "message", title: "t", message: "m", facts: [] }),
   );
-  await userEvent.click(
-    within(dialog).getByRole("button", { name: "Cancel" }),
-  );
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await act(() => new Promise((done) => requestAnimationFrame(done)));
   (document.activeElement as HTMLElement).blur(); // its button is gone

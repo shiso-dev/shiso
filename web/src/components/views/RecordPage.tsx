@@ -13,6 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
+import { useErrorDialog } from "../../lib/error-dialog";
 import { recordInterval } from "../../lib/live";
 import { recordQuery } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
@@ -156,11 +157,13 @@ export function RecordPage({
   const [confirming, setConfirming] = useState<ViewNode | null>(null);
   const [asked, setAsked] = useState<RecordData | null>(null);
   const [operationVerb, setOperationVerb] = useState("");
-  // A window whose button has gone leaves the focus nowhere: the record's heading takes it.
+  // A window whose button has gone leaves the focus nowhere: the record's heading takes it,
+  // also when a message outlives the window.
+  const message = useErrorDialog();
   const opened = useRef(false);
   useEffect(() => {
     if (dialog) opened.current = true;
-    if (dialog || !opened.current) return;
+    if (dialog || message || !opened.current) return;
     opened.current = false;
     // In the next frame: the window gives the focus back in one that was asked for before this
     // one, however late it comes. A timer could come first.
@@ -171,7 +174,7 @@ export function RecordPage({
       heading.focus();
     });
     return () => cancelAnimationFrame(wait);
-  }, [dialog]);
+  }, [dialog, message]);
   // Set once the record is deleted, so leaving does not try to save it first.
   const released = useRef(false);
   // A deleted record stays drawn while the list loads, so it is not read again (it would be a 404);

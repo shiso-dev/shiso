@@ -1922,6 +1922,7 @@ section + section > .detailTitle {
   .tracker[data-compact] li:last-child .trackerTime {
     inset-inline: auto 0;
     min-inline-size: 100%;
+    text-align: start;
   }
 }
 .tracker[data-compact] .trackerDot {
