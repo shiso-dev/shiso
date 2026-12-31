@@ -1,10 +1,12 @@
-"""A commit on a client's server: the step that lets the server fetch it (`core.fetch.start`), the
-keys its job gets, and what SHISO believes of the job's answers.
+"""A commit on a client's server: the steps that let the server fetch it (`core.fetch.start`) and
+put it in place as a release (`core.place.start`), the keys that the fetch job gets, and what SHISO
+believes of the jobs' answers.
 
-No operation of this module has the step. One that deploys names it in its plan, together with
+No operation of this module has these steps. One that deploys names them in its plan, together with
 `secrets` and `checked` in its action. The server allows only the addresses on its own list, so
 SHISO sends which repositories to fetch and can add none."""
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -25,13 +27,18 @@ from source.models import Repository
 from source.operations import VERIFY_FIRST
 
 START, STATUS = "core.fetch.start", "core.fetch.status"
+PLACE_START, PLACE_STATUS = "core.place.start", "core.place.status"
+PLACE_MINUTES = 25  # the unit on the server ends after 20
+PLACED = ("placed", "already_there")
+MOST_RELEASES = 21  # the server keeps 20, and names one more when something else is there
+RELEASE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", re.ASCII)
 LONGEST_MINUTES = 115  # the unit on the server ends after two hours, whatever the setting says
 SPARE_MINUTES = 10  # to start, to write the files and to stop
 GAP_SECONDS = 300
 MOST = 2**53 - 1  # the largest number of the agent's protocol
 LONGEST_NAME = 150  # bytes, as the job cuts it (agent/internal/jobs/fetch/output.go)
 RESULTS = ("fetched", "ready", "already_there")
-NOT_READABLE = "The server's answer about this fetch cannot be right."
+NOT_READABLE = "The server's answer about this code cannot be right."
 
 SET_UP = (
     'On the environment, press "Set up on server" (once it is ready: "Server setup…" in the gear) '
@@ -110,6 +117,78 @@ REASONS: dict[str, str] = {
     ),
     "unreachable": "The server cannot reach the Git host of the repository {repository}.",
 }
+
+
+# Each word that the place job, its agent or SHISO itself can give for a placement that failed.
+PLACE_REASONS: dict[str, str] = {
+    "agent_too_old": "The agent on the server is too old to put code in place. Update it first.",
+    "not_started": (
+        f"The server did not start to put the code in place. The agent may be offline. {SET_UP}"
+    ),
+    "unknown": (
+        "The code was not put in place, for a reason that this version of SHISO does not know."
+    ),
+    "busy": "The server is still putting code in place for this environment. Try again later.",
+    "time_limit": "Putting the code in place took longer than 20 minutes and was stopped.",
+    "memory_limit": "Putting the code in place needed more memory than its job may use.",
+    "ended_without_result": "The job ended without a word, as after a restart of the server.",
+    "bad_request": "The server could not read what SHISO asked for. Update its agent.",
+    "locked": "Another job of SHISO's works on this environment. Try again when it has ended.",
+    "bad_state": f"The server's record of this environment cannot be read. {SET_UP}",
+    "unfinished": (
+        "An earlier change of the release is not finished. The server has to repair it first."
+    ),
+    "link_changed": 'Somebody other than SHISO changed the link "current" on the server.',
+    "name_taken": "The server has another release under this name.",
+    "not_fetched": "The server has not fetched this commit. Fetch it again.",
+    "too_many_releases": (
+        "The server holds 20 releases, the most it keeps, and none may be removed."
+    ),
+    "disk_full": "The disk of the server is too full. A tenth of it has to stay free.",
+    "cannot_write": f"The server cannot write into the folder for releases. {SET_UP}",
+    "version_size": "The files of this commit take more than 5 GB.",
+    "bad_tree": "The fetched files are not as a release may hold them. {folder}",
+    "bad_link": "A link in the commit leads out of it: {folder}",
+    "too_many_links": "The commit has more than 10,000 links, the most a server takes.",
+    "links_too_long": (
+        "The paths and targets of the commit's links take more than 8 MB, the most a server takes."
+    ),
+    "links_too_tangled": (
+        "The commit's links lead through each other so often that checking them would take "
+        "too long."
+    ),
+    "module_too_deep": (
+        "The module {folder} lies too deep. A module may lie at most two folders below the top."
+    ),
+    "content_number": "The files on the server are not those of this commit. Fetch it again.",
+}
+
+
+def place_step(
+    environment: Environment, host_id: int, commit: str, content_number: str, keep: Sequence[str]
+) -> dict[str, Any]:
+    """The step that puts the fetched `commit` in place. `content_number` is SHISO's own of the
+    commit, and `keep` names the releases that SHISO holds: the server removes every other one that
+    it does not protect by itself. A release with no packages of its own has the commit's name."""
+    return {
+        "effect": "agent_task",
+        "step_id": "place",
+        "task_type": PLACE_START,
+        "args": {
+            "unit": f"shiso-job-place-e{environment.pk}.service",
+            "release": commit,
+            "commit": commit,
+            "content_number": content_number,
+            "keep": sorted(set(keep)),
+        },
+        "resource": f"environment:{environment.pk}",
+        "host_id": host_id,
+        "watch": {
+            "task_type": PLACE_STATUS,
+            "longest_seconds": 60 * PLACE_MINUTES,
+            "gap_seconds": GAP_SECONDS,
+        },
+    }
 
 
 def fetch_steps(
@@ -205,6 +284,14 @@ def _number(value: Any) -> bool:
     return type(value) is int and 0 <= value <= MOST
 
 
+def _releases(value: Any) -> dict[str, list[str]]:
+    """The release folders that the server says it has: all of the list, or none of it."""
+    good = isinstance(value, list) and len(value) <= MOST_RELEASES
+    if not good or not all(fits(RELEASE, one) for one in value):
+        return {}
+    return {"releases": value}
+
+
 def checked(output: dict[str, Any]) -> dict[str, Any]:
     """`Action.check_answer`: of an answer about a run only what SHISO knows."""
     state = output.get("state")
@@ -217,11 +304,17 @@ def checked(output: dict[str, Any]) -> dict[str, Any]:
         return {"state": state, **kept}
     if state == "failed":
         word = output.get("error")
-        kept["error"] = word if isinstance(word, str) and word in REASONS else "unknown"
+        known = isinstance(word, str) and (word in REASONS or word in PLACE_REASONS)
+        kept["error"] = word if known else "unknown"
         if _number(output.get("repository")):
             kept["repository"] = output["repository"]
         names = {key: output[key] for key in NAMES if _name(output.get(key))}
-        return {"state": state, **kept, **names}
+        return {"state": state, **kept, **names, **_releases(output.get("releases"))}
+    if state == "done" and output.get("result") in PLACED:
+        releases = _releases(output.get("releases"))
+        if releases.get("releases"):  # a placement always says what is there: one at least
+            return {"state": state, **kept, "result": output["result"], **releases}
+        raise ValidationError(NOT_READABLE)
     counts = {key: output.get(key, 0) for key in ("files", "bytes")}
     if (
         state != "done"
@@ -233,13 +326,14 @@ def checked(output: dict[str, Any]) -> dict[str, Any]:
 
 
 def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
-    """Why a fetch failed, for a person: from the answer about its run, or from the start that
-    failed. `args` are those of the step."""
+    """Why a fetch or a placement failed, for a person: from the answer about its run, or from the
+    start that failed. `args` are those of the step."""
     said = output if isinstance(output, dict) else {}
+    table = PLACE_REASONS if "content_number" in args else REASONS
     word = said.get("error")
     if error_code.startswith("unsupported"):
         word = "agent_too_old"
-    elif not isinstance(word, str) or word not in REASONS:
+    elif not isinstance(word, str) or word not in table:
         word = "not_started"
     number = said.get("repository")
     repositories = args.get("repositories", [])
@@ -250,7 +344,7 @@ def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
         except AddressRefused:
             pass
     names = {key: said[key] if _name(said.get(key)) else "" for key in NAMES}
-    text = REASONS[word]
+    text = table[word]
     if word == "submodule_in_submodule" and not names["inner_name"]:
         text = NO_ADDRESS
     return text.format(repository=name, **names).strip()

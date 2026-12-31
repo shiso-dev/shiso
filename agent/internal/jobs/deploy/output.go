@@ -27,6 +27,9 @@ type Result map[string][]string
 // Lists are the keys that can come several times, or never.
 var Lists = []string{"changed", "shared", "shared_text", "addons_path", "addons_path_ignored"}
 
+// Releases is the key of the release folders that are there, which the place job says; a check has none.
+const Releases = "releases"
+
 // FactsLists are those of an answer of `job run facts`.
 var FactsLists = []string{"folders", "modules"}
 
@@ -34,7 +37,7 @@ var FactsLists = []string{"folders", "modules"}
 const Text = "text"
 
 // Every key a result can have, in the order it is written.
-var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", "version", "fingerprint", "may_copy", "next", Text}, slices.Concat(Lists, FactsLists)...)
+var resultKeys = append([]string{"result", "reason", "environment", "environment_kind", "service", "release", "addons_path_reason", "odoo_conf_fingerprint", "free_mb", "version", "fingerprint", "may_copy", "next", "folder", Releases, Text}, slices.Concat(Lists, FactsLists)...)
 
 // line is one line of the job's output. A result does not fit in one, so it comes in numbered parts, and the last line
 // says how many there were.
@@ -168,7 +171,7 @@ func (g *Gather) Add(text string) (ended bool, err error) {
 }
 
 func (g *Gather) part(l line) error {
-	known, several := false, l.Key == Text
+	known, several := false, l.Key == Text || l.Key == Releases
 	for _, k := range resultKeys {
 		known = known || k == l.Key
 	}

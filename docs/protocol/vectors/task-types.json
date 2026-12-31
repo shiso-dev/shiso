@@ -38,6 +38,10 @@
       "mutation": false
     },
     {
+      "name": "core.place.status",
+      "mutation": false
+    },
+    {
       "name": "core.service.restart",
       "mutation": true
     },
@@ -63,6 +67,10 @@
     },
     {
       "name": "core.fetch.start",
+      "mutation": true
+    },
+    {
+      "name": "core.place.start",
       "mutation": true
     }
   ],

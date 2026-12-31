@@ -382,7 +382,7 @@ func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 			t.Errorf("it can: %s", cannot)
 		}
 	}
-	sh(t, "rmdir /home/deploy/conf /home/deploy /opt/shiso/envs/42 /opt/shiso/envs/41/releases /var/lib/shiso-deploy/42; rm /usr/local/bin/tried; systemctl reset-failed "+deployUnit)
+	sh(t, "rmdir /home/deploy/conf /home/deploy /opt/shiso/envs/42 /var/lib/shiso-deploy/42; rm /usr/local/bin/tried; systemctl reset-failed "+deployUnit)
 }
 
 const envFolder, stateFolder = "/opt/shiso/envs/41", "/var/lib/shiso-deploy/41"
@@ -446,7 +446,7 @@ func TestServer2DKilledDuringAChange(t *testing.T) {
 	none, _ := os.ReadFile(stateFolder + "/state.json")
 	t.Cleanup(func() {
 		os.Remove(envFolder + "/current")
-		os.RemoveAll(envFolder + "/releases")
+		sh(t, emptyReleases)
 		os.WriteFile(stateFolder+"/state.json", none, 0o600)
 	})
 	unfinished, moved := 0, 0
@@ -478,6 +478,9 @@ func TestServer2DKilledDuringAChange(t *testing.T) {
 	}
 }
 
+// emptyReleases takes a test's releases away. The folder stays: the setup made it, and would ask to make it again.
+const emptyReleases = "find " + envFolder + "/releases -mindepth 1 -delete"
+
 // The unit has 512 MB. A large deploy fits in it, and somebody else's processes do not use it up.
 func TestServer2FTheMemoryOfTheDeployJob(t *testing.T) {
 	const files, size = 20000, 16 << 10
@@ -504,7 +507,7 @@ func TestServer2FTheMemoryOfTheDeployJob(t *testing.T) {
 	const dir = "/run/systemd/system/" + deployUnit + ".d"
 	os.MkdirAll(dir, 0o755)
 	t.Cleanup(func() {
-		sh(t, "systemctl stop neighbour; rm -rf "+dir+" "+envFolder+"/current "+envFolder+"/releases "+stateFolder+"/peak /usr/local/bin/peak /usr/local/bin/neighbour; systemctl daemon-reload")
+		sh(t, "systemctl stop neighbour; rm -rf "+dir+" "+envFolder+"/current "+stateFolder+"/peak /usr/local/bin/peak /usr/local/bin/neighbour; systemctl daemon-reload; "+emptyReleases)
 		os.WriteFile(stateFolder+"/state.json", none, 0o600)
 	})
 	os.WriteFile("/usr/local/bin/peak", []byte("#!/bin/bash\ncd /sys/fs/cgroup$(sed s/0::// /proc/self/cgroup) && cat memory.max memory.peak >"+stateFolder+"/peak\n"), 0o755)
@@ -661,7 +664,7 @@ func TestServer2GTheFoldersInTheSettings(t *testing.T) {
 		sh(t, "chown "+strings.Fields(rights)[0]+" "+conf+"; chmod "+strings.Fields(rights)[1]+" "+conf)
 		os.WriteFile(rootUnit, unit, 0o644)
 		os.Remove(envFolder + "/current")
-		os.RemoveAll(envFolder + "/releases")
+		sh(t, emptyReleases)
 		os.WriteFile(stateFolder+"/state.json", state, 0o600)
 		sh(t, "rm -f /etc/odoo/root.conf; systemctl daemon-reload; systemctl restart odoo-root; systemctl reset-failed "+deployUnit)
 	})

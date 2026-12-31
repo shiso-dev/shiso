@@ -786,7 +786,25 @@ The facts job of one environment, `shiso-job-facts-e<environment id>.service`, s
 
 **Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`, with `--addons-path` and `--data-dir` when the service's start command has them: they count over `odoo.conf`. For a database server elsewhere the command also has `--database-addresses`: what its name had at the administrator's yes. The unit reaches these only, and the job connects to the first that answers, with no name server; where none does, a `modules` question answers `refused` with a sentence that names the way out. No other option of the start command is passed on; the role and the port of the database come from the list. The setup takes both from the `ExecStart` line of the unit: an interpreter and a script by their full paths, or a script alone whose first line names a Python. It refuses a start with `python -m` and says what to write instead.
 
-### E.7 Log reads
+### E.12 `core.place.start`, `core.place.status` (`type_version` 1)
+
+The place job of one environment, `shiso-job-place-e<id>.service`, puts a fetched commit in place as a release, `/opt/shiso/envs/<id>/releases/<name>`. It runs as root, with the one right to read what others own, without a network, starts no program, and alone creates and deletes release folders. No task waits for its end. The folder `/opt/shiso/envs/<id>` is `0750`, of root and the group of the Odoo service; setting up the deploys makes it so, and the unit does it again before each run.
+
+| Type | `args` | Mutation | Result |
+|---|---|---|---|
+| `core.place.start` | `unit`; `release`, the folder's name: the commit, or the commit, `-` and more; `commit`; `content_number` of the commit's files (64 hex digits); `keep`, the names of the releases that SHISO holds | yes | `result` `started`, `invocation_id`, `cursor`. When it fails and the job may be running all the same: `may_run` `true`. When it was refused: `error`, a word |
+| `core.place.status` | `unit`, `invocation_id`, `cursor` | no | `state` `running`, `done` or `failed`, `invocation_id`, `cursor` (where the run began). With `done`: `result`, `placed` or `already_there`. With `failed`: `error`, a word; `folder`, when it is about one. With either, `releases`: the release folders that are there, when the job came that far |
+
+The `resource` of both is `environment:<id>`, and the unit has to be that environment's.
+
+- **One lock.** The job takes the environment's lock without waiting; the deploy job and the command that allows deploys take the same one. While another has it (`locked`), or a change of the release is unfinished (`unfinished`), nothing is written or deleted.
+- **What stays.** Whatever `keep` says, the release behind `current`, the one that the state names as running, and the one asked for stay. Every other release that `keep` does not name is removed before a new one is placed. A request for a release that is there removes nothing.
+- **The files** are those of the fetch job's version of the commit, copied without following a link. Every file has to be that job's user's own and have one name. Links have to stay inside (`bad_link`); `.git`, empty folders and whatever is no file, folder or link are refused (`bad_tree`). The content number is counted over the copy (`content_number`). Then the copy gets its name in one step, root's, with no right to write for anybody. A release that is there is never written to (`name_taken` when it is another one).
+- **Limits that no request changes:** 5 GB for a release, 20 releases for an environment (`too_many_releases`), a tenth of the disk and of its files stays free, 10,000 links with 8 MB of paths and targets; links that lead through each other so often that following them all would cost more than 10 million steps are refused (`links_too_tangled`). A module (a folder with `__manifest__.py` and `__init__.py`) that is not part of another one lies at most two folders below the top (`module_too_deep`).
+
+**Between the agent and the job.** The request is one line of JSON with `id`, `environment`, `release`, `commit`, `content_number` and `keep`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal, in the form of E.9: `started` with the `id`, numbered `part`s, `done` with their number.
+
+### E.7 Log reads (decision 0170)
 
 A log read is **not a task**: tasks and their results are stored, and a log line must never be. The platform asks and the agent answers through two routes of the `monitoring` module, and the request and the reply travel on the platform's PostgreSQL bus (`LISTEN`/`NOTIFY`), which writes no table.
 

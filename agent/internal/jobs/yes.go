@@ -538,12 +538,14 @@ func (s server) endJob(ctx context.Context, j installedJob, out io.Writer) error
 		err = s.removeDeploy(ctx, []string{"--name", name}, answer, out)
 	case "setup":
 		err = s.removeSetup(ctx)
-	case "facts", "fetch", "try": // the removal of its deploys may have taken it already
+	case "facts", "fetch", "place", "try": // the removal of its deploys may have taken it already
 		var environment int64
 		switch _, err = fmt.Sscanf(name, "e%d", &environment); {
 		case err != nil:
 		case kind == "facts":
 			err = s.removeFacts(ctx, environment)
+		case kind == "place":
+			err = s.removePlace(ctx, environment)
 		case kind == "try":
 			err = s.removeTry(environment)
 		default:

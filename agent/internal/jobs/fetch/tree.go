@@ -15,12 +15,14 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/releases"
 )
 
 const (
-	mostVersion = 5 << 30 // bytes of the files of one version
+	mostVersion = releases.MostBytes // bytes of the files of one version
 
-	block      = 4096    // a file or folder takes at least so much of a disk, also an empty one
+	block      = releases.Block
 	maxPath    = 4096    // as Linux has it, with the byte at its end
 	maxPart    = 255     // bytes of one name in a path
 	maxModules = 1 << 20 // bytes of .gitmodules
@@ -31,8 +33,8 @@ const (
 	mostFiles      = 150_000  // files, programs and links of a version, as SHISO numbers them
 	maxListed      = 64 << 20 // bytes of the lists of all repositories of a version
 	entryBytes     = 64       // what an entry takes in a list beside its name
-	mostLinks      = 10_000   // of a version
-	maxKept        = 8 << 20  // bytes of the paths and targets of all links of a version
+	mostLinks      = releases.MostLinks
+	maxKept        = releases.MostKept
 
 	unclear = "?" // the address of a submodule that .gitmodules says in two ways; it means no place
 )
@@ -53,15 +55,17 @@ type room struct {
 	left                int64
 	listed, links, kept int
 	files               int
+	under               string // the submodule's folder with its "/", "" for the main repository
 }
 
 func (r *room) take(e entry, last string) error {
-	r.listed += len(e.path) + entryBytes
+	long := len(r.under) + len(e.path)
+	r.listed += long + entryBytes
 	if e.mode != modeModule {
 		r.files++
 	}
 	if e.mode == modeLink {
-		r.links, r.kept = r.links+1, r.kept+len(e.path)+int(min(e.size, maxPath))
+		r.links, r.kept = r.links+1, r.kept+long+int(min(e.size, maxPath))
 	}
 	switch {
 	case r.listed > maxListed, r.files > mostFiles:
@@ -106,7 +110,7 @@ func (g *git) list(ctx context.Context, commit string, r *room) (entries []entry
 				return fail(badTree)
 			}
 			e, good := parseEntry(string(text[:len(text)-1]))
-			if !good || !cleanPath(e.path) {
+			if !good || !cleanPath(e.path) || len(r.under)+len(e.path) >= maxPath {
 				return &Failure{Word: badTree, Folder: folderOf(e)}
 			}
 			if e.mode == modeModule {
@@ -281,6 +285,7 @@ func plan(ctx context.Context, main *git, commit string, l Allowed, copyOf func(
 		if !there {
 			return nil, about(moduleCommit)
 		}
+		r.under = e.path + "/"
 		files, err := g.list(ctx, e.object, r)
 		if err != nil {
 			var known *Failure

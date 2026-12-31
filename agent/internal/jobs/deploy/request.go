@@ -48,7 +48,7 @@ var whileReading = func() {}
 // start. The folder belongs to the agent, so its name can be a link, a pipe or a folder, and can change at any moment.
 // found is false when there is none.
 func TakeFile(folder *os.Root) (raw []byte, found bool, err error) {
-	raw, err = readRequest(folder)
+	raw, err = ReadRequest(folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -79,7 +79,8 @@ func Take(folder *os.Root) (r Request, found bool, err error) {
 
 var errNotPlain = errors.New("not a small file of its own")
 
-func readRequest(folder *os.Root) ([]byte, error) {
+// ReadRequest reads it and leaves it there: a small plain file of the folder's owner.
+func ReadRequest(folder *os.Root) ([]byte, error) {
 	f, info, raw, err := readWhole(folder, RequestFile, maxRequest)
 	if err != nil {
 		return nil, err

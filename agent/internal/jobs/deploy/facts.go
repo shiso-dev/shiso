@@ -84,7 +84,7 @@ func NewFacts(id, question, from string) string {
 // Run answers the request. It leaves the request: the folder is the agent's, who deletes it.
 func (f Facts) Run() int {
 	out := Output{W: f.Out}
-	raw, err := readRequest(f.Request)
+	raw, err := ReadRequest(f.Request)
 	if errors.Is(err, fs.ErrNotExist) {
 		out.Done(nil)
 		return 0
