@@ -119,6 +119,12 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     form["latest_plan"]["help"] = "The plan as SHISO stores it, for support."
     for section in (ids, form["latest_plan"], form["result"]):
         next(n for n in page["children"] if n["key"] == section["key"])["block"] = True  # headed
+    # An operation that is for one environment names it in place of its targets.
+    targets = form["targets"]
+    targets["visible"] = ["!", ["environment", "!=", None]]
+    details = next(n for n in walk_plain(declaration["form"]) if targets in n.get("children", []))
+    named = {**targets, "key": "environment", "field": "environment", "label": "Environment"}
+    details["children"].insert(0, {**named, "visible": None})
     # The verbs now come from the model API, in the order its registration lists them.
     declaration["verbs"] = ["delete", "approve", "reject", "revise", "cancel", "fail", "retry"]
     return expected

@@ -169,12 +169,12 @@ OPERATION_API = ModelAPI(
     ),
     filter_params={
         "action_version": "action_version",
-        "environment": "target_rows__target_environment_id",
         "project": "target_rows__target_project_id",
         "client": "target_rows__target_client_id",
         "host": "target_rows__target_host_id",
     },
     filter_records={
+        "environment": record_filters.in_environment,
         "within_project": record_filters.within_project,
         "resource": record_filters.on_resource,
     },

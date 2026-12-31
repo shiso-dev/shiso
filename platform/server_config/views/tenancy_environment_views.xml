@@ -9,8 +9,9 @@
     <field name="arch" type="xml">
       <data>
         <xpath expr="//group[@name='state']" position="inside">
-          <field name="server_setup" readonly="1" string="Server setup"
-                 help="Whether its jobs are installed on the server; set up with Set up on server, later in the gear menu; needs the agent permission."/>
+          <field name="server_setup" readonly="1" string="Server setup" widget="reference"
+                 route="/operations" reference_id="server_setup_operation"
+                 help="Whether the server is prepared for what SHISO does here, such as backups. An administrator sets it up with Set up on server, later in the gear menu.&#10;Things of others: databases, services and folders of other environments that this Odoo's code can reach."/>
         </xpath>
         <xpath expr="//button[@name='delete']" position="before">
           <button name="set_up_server" string="Set up on server" dialog="server_setup"/>

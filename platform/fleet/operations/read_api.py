@@ -34,7 +34,7 @@ from fleet.agents import job_watch
 from fleet.agents import operation_recovery as recovery
 from fleet.agents import steps as agent_steps
 from fleet.agents.models import AgentTask, AgentTaskResult, Host
-from fleet.operations import approvals, decisions, plan_view, services
+from fleet.operations import approvals, decisions, plan_view, record_filters, services
 from fleet.operations.actions import (
     ACTIONS,
     ATTENTION_WORDS,
@@ -45,6 +45,7 @@ from fleet.operations.actions import (
 from fleet.operations.models import Approval, Operation
 
 MAX_MESSAGE = 500  # what the agent cuts its own to
+UNREAD_REASON = "You do not see the reason: that needs full access to the logs."
 OLDER_SOFTWARE = (
     "The {} on {} is too old for this setting: the memory of the job. "
     "The limit in the job's own unit applies."
@@ -59,6 +60,56 @@ class OperationSerializer(ActionSerializer[Operation]):
     title = serializers.SerializerMethodField()
     requester = serializers.SerializerMethodField()
     status_look = serializers.SerializerMethodField()
+    environment = serializers.SerializerMethodField()
+
+    @cached_property
+    def page_operations(self) -> list[Operation]:
+        objects = self.parent.instance if self.parent is not None else [self.instance]
+        assert objects is not None
+        return list(objects)
+
+    @cached_property
+    def first_steps(self) -> dict[Any, Any]:
+        return record_filters.first_steps(self.page_operations)
+
+    @cached_property
+    def named_environments(self) -> dict[Any, dict[str, Any]]:
+        """The environment of each operation of the page, for who may see it."""
+        of = record_filters.environments_of(self.page_operations, self.first_steps)
+        rows = (
+            visible_environments(authority_of(self.context["request"]))
+            .filter(pk__in=of.values())
+            .values_list("pk", "name", "kind", "project_id", "project__name")
+        )
+        seen = {
+            pk: {
+                "type": "environment",
+                "id": pk,
+                "name": f"{project_name} / {name}",
+                "production": kind == "production",
+                "project": project,
+            }
+            for pk, name, kind, project, project_name in rows
+        }
+        return {operation: seen[pk] for operation, pk in of.items() if pk in seen}
+
+    @extend_schema_field(
+        inline_serializer(
+            "OperationEnvironment",
+            fields={
+                "type": serializers.CharField(),
+                "id": serializers.IntegerField(),
+                "name": serializers.CharField(),
+                "production": serializers.BooleanField(),
+                "project": serializers.IntegerField(),
+            },
+            many=True,
+            allow_null=True,
+        )
+    )
+    def get_environment(self, obj: Operation) -> list[dict[str, Any]] | None:
+        found = self.named_environments.get(obj.pk)
+        return [found] if found else None
 
     @extend_schema_field(
         inline_serializer(
@@ -73,7 +124,10 @@ class OperationSerializer(ActionSerializer[Operation]):
         names = [target["name"] for target in self.get_targets(obj) if "name" in target]
         action = ACTIONS.get(obj.action_type)
         subject = self.subjects.get(obj.pk, "")
-        return action.heading(names, subject=subject) if action else "Operation"
+        if not action:
+            return "Operation"
+        step = self.first_steps.get(obj.pk) if action.heading_of else None
+        return action.heading(names, subject=subject, step=step)
 
     @cached_property
     def subjects(self) -> dict[Any, str]:
@@ -214,6 +268,7 @@ class OperationSerializer(ActionSerializer[Operation]):
             "id", "state", "action_type", "action_version", "targets", "plan_revision",
             "status_url", "actions",
             "created_at", "updated_at", "requester", "title", "summary", "status_look",
+            "environment",
         ]  # fmt: skip
 
     def get_status_url(self, obj: Operation) -> str:
@@ -495,7 +550,7 @@ class OperationDetailSerializer(OperationSerializer):
         )
         progress = job_watch.progress(obj)
         withdrawn = AgentTask.State.PENDING if obj.state == Operation.State.FAILED else None
-        return [
+        steps = [
             {
                 "id": str(task.pk),
                 **_step_words(
@@ -532,6 +587,27 @@ class OperationDetailSerializer(OperationSerializer):
             *self._step_that_waits(obj),
             *self._steps_not_run(obj, {task.step_id for task in tasks}, level),
         ]
+        return self._as_ended(obj, steps, level)
+
+    def _as_ended(
+        self, obj: Operation, steps: list[dict[str, Any]], level: str
+    ) -> list[dict[str, Any]]:
+        """Each step under the operation's own title, and no failed operation ends with a step
+        that says "Succeeded": the agent's task did, and what it answered was not what was asked."""
+        action = ACTIONS.get(obj.action_type)
+        if action and action.heading_of and (first := self.first_steps.get(obj.pk)):
+            title = action.heading_of(first)[0]
+            for row in steps:
+                if row["type"] == obj.action_type:
+                    row["title"] = title
+        if obj.state == Operation.State.FAILED and steps and steps[-1]["state"] == "succeeded":
+            note = _kept_reason(obj) if level == "full" else UNREAD_REASON
+            steps[-1].update(
+                state="failed",
+                status_look=_step_words(steps[-1]["type"], "failed")["status_look"],
+                **({"note": note} if note else {}),
+            )
+        return steps
 
     def _server(self, host_id: int) -> str:
         """The server's name, for who may see servers."""
@@ -613,8 +689,17 @@ def _step_note(task: Any, level: str) -> dict[str, str]:
             words = f"Reason given by the server: {code}." if code else "The server gave no reason."
         return {"note": words} if words else {}
     if failed:
-        return {"note": "You do not see the reason: that needs full access to the logs."}
+        return {"note": UNREAD_REASON}
     return {}
+
+
+def _kept_reason(obj: Operation) -> str:
+    """Why the operation failed, as it kept it (`Action.keep_result`)."""
+    result = obj.result or {}
+    for entry in result["steps"].values() if "steps" in result else [result]:
+        if reason := (entry.get("output") or {}).get("reason"):
+            return str(scrub_error_text(str(reason)))[:MAX_MESSAGE]
+    return ""
 
 
 def _service_of(task_type: str, args: dict[str, Any]) -> dict[str, str]:

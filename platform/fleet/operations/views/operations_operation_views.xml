@@ -48,7 +48,9 @@
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
         <group name="details" string="Operation">
-          <field name="targets" readonly="1" string="Applies to" widget="reference"/>
+          <field name="environment" readonly="1" string="Environment" widget="reference"/>
+          <field name="targets" readonly="1" string="Applies to" widget="reference"
+                 invisible="[('environment', '!=', None)]"/>
         </group>
         <group name="timing">
           <field name="requester" readonly="1" string="Requested by" widget="person"/>

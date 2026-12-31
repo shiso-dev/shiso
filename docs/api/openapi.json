@@ -15667,6 +15667,11 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "server_setup_operation": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "code_repository": {
                         "type": "array",
                         "nullable": true,
@@ -15839,6 +15844,7 @@
                     "running_commit",
                     "runtime_sharing",
                     "server_setup",
+                    "server_setup_operation",
                     "server_sharing",
                     "sharing_resources",
                     "summary"
@@ -16982,6 +16988,7 @@
                     },
                     "agent_permissions": {
                         "type": "string",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "sole_client": {
@@ -18343,7 +18350,7 @@
                     },
                     "body": {
                         "type": "string",
-                        "description": "A tracking message's own text holds raw field names; `changes` says it in words.",
+                        "description": "A tracked change's own text holds raw field names; `changes` says it in words. A line\nof a program (`message_log`) has no values, and its words are shown.",
                         "readOnly": true
                     },
                     "created_at": {
@@ -18359,7 +18366,7 @@
                     },
                     "created": {
                         "type": "boolean",
-                        "description": "The record's \"Created\" entry: a tracking message with no changed value.",
+                        "description": "The record's first entry, \"Created\".",
                         "readOnly": true
                     },
                     "changes": {
@@ -19047,6 +19054,14 @@
                         ],
                         "readOnly": true
                     },
+                    "environment": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OperationEnvironment"
+                        },
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19061,6 +19076,7 @@
                     "action_version",
                     "actions",
                     "created_at",
+                    "environment",
                     "id",
                     "plan_revision",
                     "status",
@@ -19261,6 +19277,14 @@
                         ],
                         "readOnly": true
                     },
+                    "environment": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OperationEnvironment"
+                        },
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "approvals": {
                         "type": "array",
                         "items": {
@@ -19362,6 +19386,11 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "server_answer": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "repository_status": {
                         "type": "string",
                         "nullable": true,
@@ -19378,6 +19407,7 @@
                     "can_cancel",
                     "can_revise",
                     "created_at",
+                    "environment",
                     "has_blocked_resources",
                     "has_steps",
                     "id",
@@ -19387,6 +19417,7 @@
                     "plan_revision",
                     "rejection_reason",
                     "repository_status",
+                    "server_answer",
                     "status",
                     "status_look",
                     "status_url",
@@ -19394,6 +19425,33 @@
                     "targets",
                     "title",
                     "updated_at"
+                ]
+            },
+            "OperationEnvironment": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "production": {
+                        "type": "boolean"
+                    },
+                    "project": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "production",
+                    "project",
+                    "type"
                 ]
             },
             "OperationListResponse": {

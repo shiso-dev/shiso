@@ -38,7 +38,7 @@ def said(world: World, keys: list[str]) -> None:
 
 
 def test_agent_permissions_say_what_the_agent_reports(world: World) -> None:
-    assert permissions(world) == ""  # an agent that never said anything
+    assert permissions(world) == "Not reported yet"  # an agent that never said anything
     said(world, [])
     assert permissions(world) == "Monitoring only"
     said(world, [server_config.public_key()])
@@ -47,7 +47,7 @@ def test_agent_permissions_say_what_the_agent_reports(world: World) -> None:
     said(world, [server_config.public_key(), OTHER_KEY])
     assert permissions(world) == "Operations allowed since 3 January 2027"  # no new yes
     said(world, [OTHER_KEY])
-    assert permissions(world) == "Key outdated"
+    assert permissions(world) == "Has an old key of SHISO"
     said(world, [])
     assert permissions(world) == "Monitoring only"
     said(world, [server_config.public_key()])

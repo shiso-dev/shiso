@@ -21,6 +21,7 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { object, ProductionSign, text } from "./Fields";
+import { RecordLink } from "./RecordLink";
 import ServerSaid from "./ServerSaid";
 import { modelRoute, recordPath } from "../../api/model-path";
 import styles from "./Views.module.css";
@@ -156,6 +157,10 @@ function Targets({ record, verb }: { record: RecordData; verb: string }) {
   const production = Array.isArray(record.also_affects_production)
     ? record.also_affects_production
     : [];
+  // the environment says more than the server, which the title already names
+  const environment = Array.isArray(record.environment)
+    ? record.environment
+    : null;
   return (
     <>
       {verb !== "acknowledge" && text(record.title) && (
@@ -163,14 +168,24 @@ function Targets({ record, verb }: { record: RecordData; verb: string }) {
           <span>{text(record.title)}</span>
         </FieldRow>
       )}
-      <FieldRow label="Applies to" field={false}>
-        {targets.map((item, index) => {
+      <FieldRow
+        label={environment ? "Environment" : "Applies to"}
+        field={false}
+      >
+        {(environment ?? targets).map((item, index) => {
           const target = object(item);
           return (
             <span key={index}>
               {index > 0 && ", "}
               {target.production === true && <ProductionSign />}
-              <span>{text(target.name) || "Target"}</span>
+              {environment ? (
+                <RecordLink
+                  to={`/environments/${text(target.id)}`}
+                  label={text(target.name)}
+                />
+              ) : (
+                <span>{text(target.name) || "Target"}</span>
+              )}
             </span>
           );
         })}

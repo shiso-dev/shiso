@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Why a server refused a set-up, in its own words, under the steps of the operation. -->
+  <record id="operations_operation_view_form_inherit_server_config" model="ir.ui.view">
+    <field name="name">operations.form.server_config</field>
+    <field name="model">operations.Operation</field>
+    <field name="inherit_id" ref="fleet.operations_operation_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='steps_tab']" position="inside">
+        <field name="server_answer" readonly="1" string="Reason" widget="server_reason" block="1"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>
