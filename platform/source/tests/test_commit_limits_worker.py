@@ -29,7 +29,8 @@ from source.tests.test_reading_commits import (  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 NOTHING: dict[str, list[Any]] = {
-    "modules": [], "links": [], "submodules": [], "requirements": [], "problems": [], "used": [0] * 6,
+    "modules": [], "links": [], "submodules": [], "requirements": [], "problems": [],
+    "used": [1] * 6,
 }  # fmt: skip
 
 
