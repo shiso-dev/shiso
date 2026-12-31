@@ -95,7 +95,10 @@ export async function endSessionOn(response: Response) {
   );
   if (
     (response.status === 401 && code === "session_expired") ||
-    (response.status === 403 && code === NOT_SIGNED_IN)
+    // Not while the person's own Sign out is on its way: it takes the page.
+    (response.status === 403 &&
+      code === NOT_SIGNED_IN &&
+      Date.now() >= signIn.signingOutUntil)
   )
     signIn.go(signIn.href());
   if (code === TWO_STEP_REQUIRED && !settingUp) {

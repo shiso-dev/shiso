@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 
 import pytest
 from allauth.account.internal.flows.login import AUTHENTICATION_METHODS_SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.test import Client as WebClient
 
 from base.accounts import services
@@ -251,3 +252,32 @@ def test_files_a_browser_asks_for_do_not_replace_the_wanted_page():
     for path in ("/apple-touch-icon.png", "/site.webmanifest", "/shiso-wordmark.svg"):
         client.get(path)
     assert client.session["two_step_wanted"] == "/projects/1"
+
+
+# A browser drops tabs and line breaks from a link, so these become "//evil..." there, and Django's
+# check of an address lets them through.
+BROKEN = ["/\t//evil.example/x", "/\n//evil.example/x", "/\t\\/evil.example"]
+
+
+def assert_stays_here(address: str) -> None:
+    assert address.startswith("/") and address[1:2] not in ("/", "\\"), repr(address)
+    assert not any(char <= " " for char in address), repr(address)
+
+
+@pytest.mark.parametrize("broken", BROKEN)
+def test_a_broken_address_never_leads_to_another_site(broken):
+    client = newcomer()
+    client.get(f"{ACTIVATE}?{urlencode({'next': broken})}")
+    codes = set_up(client)["Location"]
+    assert_stays_here(open_shiso_link(client, codes))
+    assert_stays_here(open_shiso_link(client, f"{CODES}?{urlencode({'next': broken})}"))
+    assert_stays_here(client.get(f"{ACTIVATE}?{urlencode({'next': broken})}")["Location"])
+    page = client.get(DEACTIVATE, HTTP_REFERER=broken).content.decode()
+    back = page.split('<a class="btn btn-secondary" href="', 1)[1].split('"', 1)[0]
+    assert_stays_here(back)
+
+
+def test_a_request_of_nobody_signed_in_leaves_no_session():
+    before = Session.objects.count()
+    WebClient().get(DEACTIVATE, HTTP_REFERER="http://testserver/projects/1")
+    assert Session.objects.count() == before
