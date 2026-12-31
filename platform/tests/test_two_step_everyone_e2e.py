@@ -9,12 +9,14 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from base.accounts import services
-from base.tests.invitations_grants_helpers import make_admin
+from base.tests.invitations_grants_helpers import make_admin, require_mfa_for
 from base.tests.m02_world import ensure_roles
+from base.tests.mfa_flow_helpers import make_user
 from base.tests.mfa_helpers import clock, code_at
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
+from .test_u4a_e2e import authenticate
 from .test_web_e2e import page as page
 
 pytestmark = [pytest.mark.e2e, committed]
@@ -59,3 +61,78 @@ def test_an_invited_person_without_a_role_gets_in(page: Page, live_server: Any, 
     expect(page).to_have_url(re.compile(rf"^{re.escape(live_server.url)}/(?!accounts)"))
     expect(page.get_by_role("main")).to_be_visible()
     page.screenshot(path=str(SHOTS / f"shiso-{size[0]}.png"), full_page=True)
+
+
+def sign_in(page: Page, username: str) -> None:
+    page.locator('[name="login"]').fill(username)
+    page.locator('[name="password"]').fill(PASSWORD)
+    page.locator('form button[type="submit"]').click()
+
+
+def activate(page: Page, secret: str) -> None:
+    page.locator('[name="code"]').fill(code_at(secret))
+    page.get_by_role("button", name="Activate two-step sign-in").click()
+
+
+def test_a_dark_first_set_up_keeps_the_wanted_page_and_survives_back(page: Page, live_server: Any):
+    ensure_roles()
+    make_user("dev", "developer")
+    page.context.add_cookies([{"name": "shiso_theme", "value": "dark", "url": live_server.url}])
+    wanted = f"{live_server.url}/preferences"
+
+    page.goto(wanted)
+    sign_in(page, "dev")
+    expect(page.get_by_role("heading", name="Set up two-step sign-in")).to_be_visible()
+    expect(page.locator(".qr-code")).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(page.locator(".qr-code")).to_have_css("border-top-color", "rgb(255, 255, 255)")
+    page.get_by_text("Enter a setup key instead").click()
+    secret = page.locator(".secret").inner_text().strip()
+    with clock():
+        page.locator('[name="code"]').fill("000000" if code_at(secret) != "000000" else "111111")
+        page.get_by_role("button", name="Activate two-step sign-in").click()
+        expect(page.get_by_text("Incorrect code.")).to_be_visible()
+        activate(page, secret)
+        expect(page.get_by_role("heading", name="Save your recovery codes")).to_be_visible()
+    expect(page.get_by_role("link", name="Open SHISO")).to_have_attribute("href", "/preferences")
+
+    page.go_back()  # no browser error page, and no "cannot be turned off"
+    expect(page).to_have_url(wanted)
+    expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
+
+    page.goto(f"{live_server.url}/accounts/2fa/totp/deactivate/", referer=wanted)
+    expect(page.locator("body")).to_contain_text("SHISO asks everyone for two-step sign-in, so it")
+    expect(page.locator("body")).not_to_contain_text("Your role requires it")
+    page.get_by_role("link", name="Back", exact=True).click()
+    expect(page).to_have_url(wanted)
+
+
+def test_a_click_in_an_open_page_opens_there_after_set_up_and_an_ended_session_signs_in(
+    page: Page, live_server: Any
+):
+    ensure_roles()
+    require_mfa_for("administrator")
+    user = make_user("dev", "developer")
+    authenticate(page, live_server, user)
+    page.goto(f"{live_server.url}/preferences")
+    expect(page.get_by_role("heading", name="Two-step sign-in")).to_be_visible()
+
+    require_mfa_for("everyone")
+    page.get_by_role("link", name="SHISO: All apps", exact=True).click()
+    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Projects").click()
+    page.wait_for_url("**/accounts/reauthenticate/**")  # this session never gave the password
+    page.locator('[name="password"]').fill(PASSWORD)
+    page.get_by_role("button", name="Confirm password", exact=True).click()
+    page.get_by_text("Enter a setup key instead").click()
+    secret = page.locator(".secret").inner_text().strip()
+    with clock():
+        activate(page, secret)
+        page.get_by_role("link", name="Open SHISO").click()
+    expect(page).to_have_url(re.compile(r"/projects"))
+    expect(page.get_by_role("main")).to_be_visible()
+    wanted = page.url
+
+    page.get_by_role("link", name="SHISO: All apps", exact=True).click()
+    services.end_sessions(user)  # set up or reset in another browser
+    page.get_by_role("navigation", name="Apps").get_by_role("link", name="Projects").click()
+    expect(page.get_by_role("heading", name="Sign in to SHISO")).to_be_visible()
+    assert "next=%2Fprojects" in page.url, (page.url, wanted)

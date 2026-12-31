@@ -103,7 +103,10 @@ def test_a_second_click_on_activate_shows_the_recovery_codes():
 
     with patch.object(ActivateTOTPForm, "clean_code", the_first_click_lands_meanwhile):
         answer = enrol(client)
-    assert (answer.status_code, answer["Location"]) == (302, "/accounts/2fa/recovery-codes/")
+    assert (answer.status_code, answer["Location"]) == (
+        302,
+        "/accounts/2fa/recovery-codes/?next=%2F",
+    )
     assert Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).count() == 1
 
 

@@ -5,9 +5,11 @@ from collections.abc import Callable
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
 
 from base.accounts import services, session_timeout
 from base.accounts.models import User
+from base.accounts.trust_views import WANTED_KEY
 
 
 class RequireMfaEnrolmentMiddleware:
@@ -21,7 +23,13 @@ class RequireMfaEnrolmentMiddleware:
                 return JsonResponse(
                     {"code": "two_step_required", "detail": "MFA enrolment required."}, status=403
                 )
-            return HttpResponseRedirect(reverse("mfa_activate_totp"))
+            if request.method == "GET" and request.path != "/":
+                # "Open SHISO" leads here after set-up (trust_views.SetUpTwoStepView).
+                request.session[WANTED_KEY] = request.get_full_path()
+            response = HttpResponseRedirect(reverse("mfa_activate_totp"))
+            # Or Back after set-up finds this redirect in the browser's cache, and loops.
+            add_never_cache_headers(response)
+            return response
         return self.get_response(request)
 
     @staticmethod

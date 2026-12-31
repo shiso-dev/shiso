@@ -20,15 +20,9 @@ from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
 pytestmark = pytest.mark.django_db
 
-REAUTHENTICATE = "/accounts/reauthenticate/"
-
 
 def open_activation(client: WebClient):
-    """allauth asks for the password once more before adding an authenticator."""
-    response = client.get(ACTIVATE)
-    assert (response.status_code, response["Location"].split("?")[0]) == (302, REAUTHENTICATE)
-    assert client.get(response["Location"]).status_code == 200
-    assert client.post(response["Location"], {"password": PASSWORD}).status_code == 302
+    """Right after signing in, the set-up page opens without the password again."""
     return client.get(ACTIVATE)
 
 
