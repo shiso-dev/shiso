@@ -66,10 +66,15 @@ def test_the_line_runs_from_the_word_to_the_next_ring(page, live_server, width):
 
 @pytest.mark.parametrize("width", [1800, 1440, 1280])
 @pytest.mark.parametrize(
-    ("took", "words"), [(timedelta(), "Took under 1 min"), (timedelta(hours=26, minutes=17), "Took 26 h 17 min")]
+    ("took", "words"),
+    [(timedelta(), "Took under 1 min"), (timedelta(hours=26, minutes=17), "Took 26 h 17 min")],
 )
 def test_the_time_of_the_last_step_ends_with_the_card(
-    page, live_server, width, took, words  # noqa: F811
+    page,
+    live_server,
+    width,
+    took,
+    words,  # noqa: F811
 ):
     ensure_roles()
     operation = make_operation()

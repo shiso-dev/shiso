@@ -162,7 +162,7 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
 
 
 def _note_wait(operation: Operation) -> None:
-    """Note that it asked, which keeps its place among those that wait. Its clock has not started."""
+    """Note that it asked, which keeps its place among those that wait. Its clock stands still."""
     # not `save`: nothing about the operation changed that its followers need to hear
     Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
     services.job_waits(operation)
