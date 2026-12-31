@@ -12,8 +12,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -395,22 +397,73 @@ func TestAStartRepairsAnUnfinishedChange(t *testing.T) {
 	}
 }
 
-// What the unit may do: no more than the look at the rules, the request, the link and odoo.conf need.
+// What the unit may do: no more than the look at the rules, the request, the link, odoo.conf, the mark that keeps Odoo
+// closed and the question whether Odoo answers need.
 func TestTheRightsOfTheDeployUnit(t *testing.T) {
 	w := allowed(t)
 	unit := w.read(unit41)
-	for _, line := range []string{"ReadWritePaths=/opt/shiso/envs/41 /var/lib/shiso-deploy/41 " + requests, "ReadOnlyPaths=-/opt/shiso/envs/41/releases", "RestrictAddressFamilies=AF_UNIX", "IPAddressDeny=any",
+	for _, line := range []string{"ReadOnlyPaths=-/opt/shiso/envs/41/releases", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "IPAddressDeny=any", "IPAddressAllow=localhost",
 		"MemoryMax=512M", "MemorySwapMax=0", "TasksMax=64", "ProtectHome=read-only", "InaccessiblePaths=-/run/docker.sock", "NoNewPrivileges=yes", "AmbientCapabilities=",
-		"CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_SETUID CAP_SETGID CAP_SYS_PTRACE", "RuntimeMaxSec=2min"} {
+		"CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_SETUID CAP_SETGID CAP_SYS_PTRACE", "TimeoutStopSec=60", "ProtectSystem=strict", "WantedBy=multi-user.target"} {
 		if !strings.Contains(unit, "\n"+line+"\n") {
 			t.Errorf("the unit does not say %s", line)
 		}
 	}
-	if strings.Contains(unit, "IPAddressAllow") {
-		t.Error("the unit reaches programs of this server over the network")
+	var writable []string
+	for _, p := range regexp.MustCompile(`(?m)^ReadWritePaths=(.*)$`).FindAllStringSubmatch(unit, -1) {
+		writable = append(writable, strings.Fields(p[1])...)
+	}
+	for _, p := range []string{"/opt/shiso/envs/41", "/var/lib/shiso-deploy/41", requests, "/var/lib/shiso-closed"} {
+		if !slices.Contains(writable, p) && !slices.Contains(writable, "-"+p) {
+			t.Errorf("the unit cannot write %s: %q", p, writable)
+		}
+	}
+	if strings.Count(unit, "IPAddressAllow") != 1 {
+		t.Error("the unit reaches more than this server itself")
 	}
 	if strings.Contains(unit, "\nUser=") { // systemd 255 then takes CAP_SETUID away, and PostgreSQL cannot be asked
 		t.Error("the unit names a user")
+	}
+}
+
+// part is what a unit says in one of its sections.
+func part(unit, section string) string {
+	_, after, _ := strings.Cut(unit, "\n["+section+"]\n")
+	body, _, _ := strings.Cut(after, "\n[")
+	return "\n" + body + "\n"
+}
+
+// The job that cannot put a change back ends with 75 and is started again each minute, without a last time.
+func TestTheDeployUnitTriesAgainUntilOdooIsOpen(t *testing.T) {
+	unit := allowed(t).read(unit41)
+	for section, lines := range map[string][]string{
+		"Unit":    {"StartLimitIntervalSec=0"},
+		"Service": {"Restart=on-abnormal", "RestartForceExitStatus=75", "RestartSec=1min"},
+	} {
+		for _, line := range lines {
+			if !strings.Contains(part(unit, section), "\n"+line+"\n") {
+				t.Errorf("[%s] does not say %s", section, line)
+			}
+		}
+	}
+}
+
+// 45 minutes and 15 for each database, written at the setup.
+func TestTheDeployUnitHasTimeForEachDatabase(t *testing.T) {
+	for n, names := range map[int][]string{1: {"prod"}, 3: {"aa", "bb", "cc"}} {
+		d := deployable(t, databases(names...))
+		m := regexp.MustCompile(`(?m)^RuntimeMaxSec=(.+)$`).FindStringSubmatch(d.read(unit41))
+		if m == nil {
+			t.Fatal("no RuntimeMaxSec")
+		}
+		text := strings.NewReplacer("min", "m", "sec", "s", " ", "").Replace(m[1])
+		if _, err := strconv.Atoi(text); err == nil {
+			text += "s"
+		}
+		got, err := time.ParseDuration(text)
+		if want := time.Duration(45+15*n) * time.Minute; err != nil || got != want {
+			t.Errorf("%d databases: RuntimeMaxSec=%s, want %s", n, m[1], want)
+		}
 	}
 }
 

@@ -875,7 +875,8 @@ func TestDeployTheLastNumber(t *testing.T) {
 		}
 	}
 	w := newWorld(t)
-	for last, want := range map[string]string{"5": now, "0": now, "9007199254740991": now, "1800000060000": "1800000060000"} {
+	const removed = "1800000600000" // a typed removal writes the clock and 10 minutes
+	for last, want := range map[string]string{"5": removed, "0": removed, "9007199254740991": removed, "1800000900000": "1800000900000"} {
 		w.mustAllow(argsOf())
 		put(w, last)
 		if _, err := w.remove("yes"); err != nil {
