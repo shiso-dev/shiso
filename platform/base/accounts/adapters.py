@@ -1,18 +1,40 @@
+import logging
 from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.mfa.adapter import DefaultMFAAdapter
 from allauth.mfa.models import Authenticator
-from django.http import HttpRequest
+from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpRequest, HttpResponse
 
 from base.accounts import services
 from base.vault.crypto import cipher
+
+logger = logging.getLogger(__name__)
 
 
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         """Accounts come only from setup and invitation tokens, never from public sign-up."""
         return False
+
+    def get_client_ip(self, request: HttpRequest) -> str:
+        """allauth raises ImproperlyConfigured when X-Forwarded-For has fewer addresses than the
+        proxy count. A signed-in person keeps working with the proxy's address; a sign-in gets 400,
+        or a stranger's own header could count as the address."""
+        try:
+            return str(super().get_client_ip(request))
+        except ImproperlyConfigured:
+            logger.error(
+                "SHISO_TRUSTED_PROXY_COUNT is higher than the number of addresses in "
+                "X-Forwarded-For: set it to the number of proxies in front of SHISO"
+            )
+            if request.user.is_authenticated:
+                return str(request.META.get("REMOTE_ADDR", ""))
+            words = "SHISO cannot take sign-ins: tell your administrator."
+            answer = HttpResponse(words, status=400, content_type="text/plain; charset=utf-8")
+            raise ImmediateHttpResponse(answer) from None
 
     def authenticate(self, request: HttpRequest, **credentials: Any) -> Any:
         """Service accounts authenticate with API tokens only, never a password."""

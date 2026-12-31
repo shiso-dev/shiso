@@ -3,6 +3,7 @@
 A missing required variable raises ImproperlyConfigured naming the variable, never its value.
 """
 
+import ipaddress
 import itertools
 import os
 import re
@@ -12,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
+from django.core.checks.security.base import _check_secret_key  # type: ignore[attr-defined]
 from django.core.exceptions import ImproperlyConfigured
 
 from base.accounts import permission_files
@@ -192,6 +194,7 @@ THIRD_PARTY_APPS = [
 INSTALLED_APPS = [*THIRD_PARTY_APPS, *(app for module in SHISO_MODULES for app in module.apps)]
 
 MIDDLEWARE = [
+    "shiso.middleware.BodyLimitMiddleware",  # first: it refuses before anything reads the body
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "shiso.middleware.ContentSecurityPolicyMiddleware",
@@ -330,13 +333,29 @@ _PLACEHOLDER_FERNET_KEYS = {
     "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
     "c2hpc28tZG9jdW1lbnRlZC1leGFtcGxlLWtleS0wMDE=",
 }
-# Anything but a local debug run is a real deployment: refuse the .env.example placeholders there.
+# A public address, https, or anything but a local debug run is a real deployment.
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
-_REAL_INSTALL = SHISO_BASE_URL.startswith("https://") or (
-    not DEBUG
-    and (
-        urlsplit(SHISO_BASE_URL).hostname not in _LOCAL_HOSTS
-        or any(h not in _LOCAL_HOSTS for h in ALLOWED_HOSTS)
+_OWN_NETWORK = (".localhost", ".test", ".internal", ".local", ".lan", ".home.arpa")
+
+
+def _is_public(host: str) -> bool:
+    """A name with a dot outside the own network's endings, or an address Python does not call
+    private, loopback or link-local."""
+    host = host.lower().strip("[].")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host and not host.endswith(_OWN_NETWORK)
+    return not (address.is_private or address.is_loopback or address.is_link_local)
+
+
+_BASE_HOST = urlsplit(SHISO_BASE_URL).hostname or ""
+_REAL_INSTALL = (
+    SHISO_BASE_URL.startswith("https://")
+    or any(_is_public(host) for host in (_BASE_HOST, *ALLOWED_HOSTS))
+    or (
+        not DEBUG
+        and (_BASE_HOST not in _LOCAL_HOSTS or any(h not in _LOCAL_HOSTS for h in ALLOWED_HOSTS))
     )
 )
 if _REAL_INSTALL:
@@ -357,6 +376,32 @@ if _REAL_INSTALL:
     ):
         if _value.startswith("change-me") or _value in _PLACEHOLDER_FERNET_KEYS:
             raise ImproperlyConfigured(f"{_name} still has its .env.example placeholder value")
+
+# Named all together, so that one start shows everything there is to set.
+_open: list[str] = []
+if SHISO_BASE_URL.startswith("https://") and not ALLAUTH_TRUSTED_PROXY_COUNT:
+    _open.append(
+        "SHISO_TRUSTED_PROXY_COUNT is 0 with an https SHISO_BASE_URL: set it to the number of "
+        "proxies in front of SHISO, 1 for one nginx, Caddy, Traefik or cloudflared, 2 for one "
+        "behind the other"
+    )
+if _REAL_INSTALL:
+    if DEBUG:
+        _open.append("SHISO_DEBUG is on: remove it")
+    if "*" in ALLOWED_HOSTS:
+        _open.append("SHISO_ALLOWED_HOSTS contains *: list the names SHISO is reached by")
+    if not _check_secret_key(SECRET_KEY):
+        _open.append(
+            "SHISO_SECRET_KEY is too weak: set a random one of at least 50 characters, at least 5 "
+            "of them different, not starting with django-insecure-"
+        )
+if _is_public(_BASE_HOST) and not SHISO_BASE_URL.startswith("https://"):
+    _open.append(
+        "SHISO_BASE_URL is a public address without https: set its https address, starting with "
+        "https://"
+    )
+if _open:
+    raise ImproperlyConfigured("; ".join(_open))
 
 # Shared by all workers: allauth's TOTP replay protection and rate limits live in the cache, so a
 # per-process memory cache would let a code be replayed on another worker.
