@@ -13,6 +13,7 @@ import (
 
 	"github.com/shiso-dev/shiso/agent/internal/release"
 	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 // StateFile lies in the environment's folder below /var/lib/shiso-deploy.
@@ -45,6 +46,16 @@ func NoState() State { return State{Version: 1} }
 func (s State) Text() string {
 	b, _ := json.Marshal(s) // strings, numbers and lists of them always marshal
 	return string(b) + "\n"
+}
+
+// Use is the state with the number of an order used up. It only rises: whoever writes the number of an order comes here,
+// under the lock of the records.
+func (s State) Use(number int64) (State, error) {
+	if number <= s.LastNumber {
+		return s, statement.ErrOldNumber
+	}
+	s.LastNumber = number
+	return s, nil
 }
 
 // ParseState reads exactly what Text writes.

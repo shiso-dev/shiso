@@ -32,6 +32,7 @@ type Run struct {
 	WasRunning bool   `json:"was_running"`
 	// What came later has omitempty: a record of the agent before stays one that is written byte for byte.
 	Database string `json:"database,omitempty"` // that a refusal is about
+	Number   int64  `json:"number,omitempty"`   // of the order; it counts even when the state never got it
 }
 
 // ReadRun is the record of the last run; found is false when there was none.

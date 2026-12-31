@@ -24,6 +24,9 @@ func (s server) inUseNow(l List) (text string, known bool) {
 
 var errNotCertain = errors.New("odoo.conf does not say for certain which releases are in use")
 
+// errCannotFollow: an add-ons folder is written so that only Odoo can say which it is.
+var errCannotFollow = errors.New("write its full path there, without $, ~ or a pattern, and set up this environment again in SHISO")
+
 func (s server) readInUse(l List) (string, error) {
 	conf, err := s.readConf(l.Conf)
 	if err == nil {
@@ -45,9 +48,10 @@ func (s server) readInUse(l List) (string, error) {
 		used.Back = old.Back
 	}
 	used.Version, used.Saved = 1, nil
-	for _, folder := range strings.Split(discover.ParseOptions(conf)["addons_path"], ",") {
-		if strings.ContainsAny(folder, "$~*?[") { // only Odoo can say what it fills in there
-			return "", errNotCertain
+	for i, folder := range strings.Split(discover.ParseOptions(conf)["addons_path"], ",") {
+		if strings.ContainsAny(folder, "$~*?[") {
+			// By its place, never by its value: it can be anything of the file.
+			return "", fmt.Errorf("only Odoo can say what add-ons folder %d in %s is: %w", i+1, l.Conf, errCannotFollow)
 		}
 		below, ours := strings.CutPrefix(path.Clean(strings.TrimSpace(folder)), l.releases()+"/")
 		name, _, _ := strings.Cut(below, "/")

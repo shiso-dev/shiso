@@ -304,7 +304,10 @@ func (s server) useUp(order statement.Statement) error {
 	} else if err != nil {
 		return err
 	}
-	state.LastNumber = order.Number
+	// Again: a deploy may have taken a higher number since the order was checked.
+	if state, err = state.Use(order.Number); err != nil {
+		return err
+	}
 	return writeFile(s.at(l.stateFolder()+"/"+deploy.StateFile), state.Text(), 0o600)
 }
 

@@ -501,7 +501,10 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		{unitDir + "/" + tried, trying, 0o644}, {unitDir + "/" + asked, w.facts.pending, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	// Before the units, which are what can place a release.
-	if used, known := s.inUseNow(l); known {
+	switch used, err := within(readLimit, func() (string, error) { return s.readInUse(l) }); {
+	case errors.Is(err, errCannotFollow): // no release could ever be placed here
+		return w, err
+	case err == nil:
 		w.files = slices.Insert(w.files, 1, file{l.stateFolder() + "/" + deploy.InUseFile, used, 0o600})
 	}
 	for _, f := range w.files {

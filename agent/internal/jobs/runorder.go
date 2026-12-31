@@ -54,13 +54,13 @@ func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int 
 		return 0
 	}
 	ctx := context.Background()
-	order, word, err := s.counts(ctx, l, e, sent)
+	order, word, err := s.counts(ctx, l, e, sent, last.Number)
 	if word != "" { // an order that does not count changes nothing
 		out.Done(answerOf(deploy.Run{Outcome: runRefused, Reason: word}, sent))
 		toJournal(err)
 		return 0
 	}
-	run := deploy.Run{Version: 1, Order: hash, Operation: order.OperationID, Phase: deploy.RunAccepted, AcceptedAt: s.now().UTC().Format(time.RFC3339)}
+	run := deploy.Run{Version: 1, Order: hash, Operation: order.OperationID, Phase: deploy.RunAccepted, AcceptedAt: s.now().UTC().Format(time.RFC3339), Number: order.Number}
 	write := func() bool {
 		runStep()
 		err := e.WriteRun(run)
@@ -116,12 +116,14 @@ func toJournal(err error) {
 	}
 }
 
-// counts is whether the order is one for this server as it is now. word says why not.
-func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent deploy.Order) (order statement.Statement, word string, err error) {
+// counts is whether the order is one for this server as it is now. word says why not. recorded is the number in the
+// record of the last run: after a cut, or a full disk, the state does not have it.
+func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent deploy.Order, recorded int64) (order statement.Statement, word string, err error) {
 	// A stopped, failed or restarting Odoo has no process to judge. A deploy that repairs an Odoo which does not start
 	// needs a judgment of its own, and it belongs here.
-	if state, err := s.systemctl(ctx, "is-active", "--", l.systemd()); strings.TrimSpace(state) != "active" {
-		return order, "not_running", err
+	if state, _ := s.systemctl(ctx, "is-active", "--", l.systemd()); strings.TrimSpace(state) != "active" {
+		unit := l.systemd()
+		return order, "not_running", fmt.Errorf("%s is not running, or it restarts again and again: see why with journalctl -u %s, get it to run, then deploy again", unit, unit)
 	}
 	conf, err := s.readConf(l.Conf)
 	if err == nil {
@@ -148,6 +150,7 @@ func (s server) counts(ctx context.Context, l List, e *deploy.Environment, sent 
 		return order, cannot, err
 	}
 	facts.AgentID, facts.MachineID, facts.Separate = agent, machine, len(shared) == 0
+	facts.LastNumber = max(facts.LastNumber, recorded)
 	verify := func() (statement.Statement, error) {
 		return statement.Verify([]byte(sent.Statement), sent.Signature, facts, s.now())
 	}
@@ -224,11 +227,17 @@ func (s server) setUpAsNow(ctx context.Context, l List) (factsJob, error) {
 		return facts, err
 	}
 	confFolder, _ := s.confFolder(l) // without it a check says why
+	var names []string
 	for _, unit := range [][2]string{{l.unitName(), l.render(confFolder)}, {pendingName(l.Environment), facts.pending}, {tryName(l.Environment), trying}} {
+		names = append(names, unit[0]+".service")
 		file := unitDir + "/" + unit[0] + ".service"
 		if text, err := s.readOwn(file); err != nil || string(text) != unit[1] {
 			return facts, errors.Join(fmt.Errorf("%s is not as this version of the agent writes it", file), err)
 		}
+	}
+	// The files can be right while systemd still works with older text of them.
+	if unread, err := s.unread(ctx, names...); err != nil || unread {
+		return facts, errors.Join(fmt.Errorf("systemd has not read %s as it stands on the disk", strings.Join(names, ", ")), err)
 	}
 	return facts, nil
 }

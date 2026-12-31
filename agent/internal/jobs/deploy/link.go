@@ -94,11 +94,10 @@ func (e *Environment) Accept(o statement.Statement) error {
 	if e.State.Change != nil {
 		return ErrUnfinished
 	}
-	if o.Number <= e.State.LastNumber {
-		return statement.ErrOldNumber
+	next, err := e.State.Use(o.Number)
+	if err != nil {
+		return err
 	}
-	next := e.State
-	next.LastNumber = o.Number
 	e.at()
 	if err := e.save(next); err != nil {
 		return err
