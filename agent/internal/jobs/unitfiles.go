@@ -38,7 +38,7 @@ func (s server) walk(path string, each func(at string, info os.FileInfo) error) 
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
 			if links++; links > 40 {
-				return fmt.Errorf("%s goes through too many links", path)
+				return fmt.Errorf("%s goes through too many links", shownFile(path))
 			}
 			target, err := os.Readlink(s.at(at))
 			if err != nil {
@@ -67,10 +67,14 @@ func (s server) rootsAlone(path string) error {
 		if at == devNull || int(info.Sys().(*syscall.Stat_t).Uid) == s.uid && (info.Mode()&fs.ModeSymlink != 0 || info.Mode().Perm()&0o022 == 0) {
 			return nil
 		}
-		return fmt.Errorf("somebody other than root can change %s, and systemd does as root what it says. Give %s to root alone (or the folder that it is in), run systemctl daemon-reload, and look again", path, at)
+		return fmt.Errorf("somebody other than root can change %s, and systemd does as root what it says. Give %s to root alone (or the folder that it is in), run systemctl daemon-reload, and look again", shownFile(path), shownFile(at))
 	})
-	if errors.Is(err, fs.ErrNotExist) {
+	var unseen *fs.PathError
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil // all that is there is root's
+	case errors.As(err, &unseen): // it names the file that it could not look at
+		return fmt.Errorf("%s cannot be looked at", shownFile(path))
 	}
 	return err
 }
@@ -230,11 +234,22 @@ func (s server) allRead(unit string, p properties, files, places []string, manag
 	return nil
 }
 
-// groupsOf are the numbers of all groups that code of this user can have: those of the user database, and those that
-// the unit of any of its services gives, with its drop-ins, by name or by number.
+// groupsOf are the numbers of all groups that code of this user can have, under any name of his number: those of the
+// user database, those that the unit of any of its services gives, with its drop-ins, by name or by number, and those
+// that a process of his has now.
 func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
-	text, err := s.run(ctx, 0, "id", "-G", "--", who.name)
-	if err != nil {
+	var groups []string
+	asked := map[string]bool{}
+	database := func(name string) error {
+		if asked[name] {
+			return nil
+		}
+		asked[name] = true
+		text, err := s.run(ctx, 0, "id", "-G", "--", name)
+		groups = append(groups, strings.Fields(text)...)
+		return err
+	}
+	if err := database(who.name); err != nil {
 		return nil, err
 	}
 	names, err := s.everyService(ctx)
@@ -245,13 +260,25 @@ func (s server) groupsOf(ctx context.Context, who accountOf) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	groups := strings.Fields(text)
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
-		if user := p.one("User"); user != who.name && user != who.uid {
+		running, _ := s.running(p)
+		for _, r := range running {
+			if slices.Contains(r.uids, who.uid) {
+				groups = append(groups, r.gids...)
+			}
+		}
+		other := s.accountOfUnit(ctx, p, accounts)
+		if other.uid != who.uid {
 			continue
 		}
+		if err := database(other.name); err != nil {
+			return nil, err
+		}
 		for _, group := range strings.Fields(p.one("SupplementaryGroups") + " " + p.one("Group")) {
-			if _, err := strconv.Atoi(group); err != nil {
+			if n, err := strconv.Atoi(group); err == nil {
+				group = strconv.Itoa(n) // systemd takes 050 for 50
+			} else {
 				line, err := s.run(ctx, 0, "getent", "group", "--", group)
 				f := strings.Split(line, ":")
 				if err != nil || len(f) < 3 {
@@ -291,7 +318,7 @@ func (s server) writesNoUnit(ctx context.Context, places []string, who accountOf
 			return nil
 		})
 		if errors.Is(err, errCanWrite) {
-			return fmt.Errorf("the user %s can change %s, which systemd reads as root: give it to root alone, and look again", who.name, path)
+			return fmt.Errorf("the user %s can change %s, which systemd reads as root: give it to root alone, and look again", who.name, shownFile(path))
 		}
 		return nil // what is not there, or leads nowhere, is no unit
 	}
