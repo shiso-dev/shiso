@@ -56,17 +56,11 @@ ACTIVITY_TIMEOUT = timedelta(seconds=60)
 # often, up to the gap that its action names. Nothing waits in between but a timer.
 FIRST_GAP = timedelta(seconds=10)
 # While another job has its turn on the server, the question for ours comes less and less often too.
-<<<<<<< refs/heads/bk2c
-# shortcut: a question is about eleven entries in the history, which ends at 51,200, so this is good
-# for about six days of waiting; who asks first when the turn is free gets it.
-TURN_GAP = timedelta(minutes=2)
-=======
 # shortcut: who asks first when the turn is free gets it.
 TURN_GAP = timedelta(minutes=2)
 # A question is about eleven entries in the history, which ends at 51,200: good for six days.
 TURN_LIMIT = timedelta(days=5)
 NO_TURN = "The server was busy with other jobs for five days."
->>>>>>> refs/remotes/public/development
 # Past the job's longest time SHISO goes on asking this long: it may have been off, and an agent
 # takes up to a minute to come back, perhaps with an end that has been known for hours.
 LAST_WORDS = timedelta(minutes=3)
@@ -176,20 +170,13 @@ class OperationWorkflow:
         """What `run_action` answers, once it is this operation's turn on its server. Nothing is
         held meanwhile. A cancel wakes this up: the activity then answers with the steps, and the
         first of them is not started. No history from before has a "wait"."""
-<<<<<<< refs/heads/bk2c
-        gap = FIRST_GAP
-=======
         gap, give_up = FIRST_GAP, workflow.now() + TURN_LIMIT
->>>>>>> refs/remotes/public/development
         while True:
             step = await self._activity("run_action", operation_id, retry=ACTION_RETRY)
             if not step or "wait" not in step:
                 return step
-<<<<<<< refs/heads/bk2c
-=======
             if workflow.now() >= give_up:
                 raise _AgentStepFailed(NO_TURN)
->>>>>>> refs/remotes/public/development
             try:
                 await workflow.wait_condition(lambda: self._cancel_hint, timeout=gap)
                 self._cancel_hint = False

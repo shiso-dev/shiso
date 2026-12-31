@@ -1105,7 +1105,6 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 		return err
 	}
 	defer lock.Close()
-<<<<<<< refs/heads/bk2c
 	// The transfer job first: a removal that is cut off then finds the backup job still there, and can be run again.
 	switch {
 	case job.environment == "":
@@ -1117,11 +1116,8 @@ func (s server) removeBackup(ctx context.Context, u backupUnit, in io.Reader, ou
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(os.Remove(s.at(filepath.Join(unitDir, unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
-=======
 	// The unit goes last: as long as it is there, the removal can be run again.
 	if err := s.writeTicks(ctx, ticks); err != nil {
->>>>>>> refs/remotes/public/development
 		return err
 	}
 	if err := s.unlist(ctx, unit); err != nil {

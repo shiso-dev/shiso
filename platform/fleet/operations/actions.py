@@ -61,12 +61,9 @@ class Action:
     # start is made, so it is no part of the plan. Jobs with such a limit run one after another on
     # a server, and an operation whose turn it is not waits. None: its jobs do neither.
     job_memory: Callable[[Any], int] | None = None  # (Operation)
-<<<<<<< refs/heads/bk2c
     # What the start of a watched job says beside its planned arguments, asked as `job_memory` is:
     # a change of it while the operation waits fails no plan.
     start_args: Callable[[Any], dict[str, Any]] | None = None  # (Operation)
-=======
->>>>>>> refs/remotes/public/development
     # What the operation keeps of a step's answer, which all who see its logs read (None: all of
     # it). A "reason" in what it keeps means the step failed, for that reason (not for a job that is
     # watched: its own end decides).
