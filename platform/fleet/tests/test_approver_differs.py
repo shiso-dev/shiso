@@ -183,7 +183,8 @@ def test_t4_the_role_and_the_state_are_said_first(world):
     assert offered(dev, op)[0]["approve"]["reason"] == action_reasons.APPROVAL
     own = create(admin, [client_target(world.a)], "k2")
     services.transition(own, "canceled")
-    assert offered(admin, own)[0]["approve"]["reason"] == action_reasons.OPERATION_STATE
+    said = action_reasons.DECIDED_TOO_LATE["canceled"]
+    assert offered(admin, own)[0]["approve"]["reason"] == said
 
 
 def test_t5_on_and_off_again_while_it_waits(world):

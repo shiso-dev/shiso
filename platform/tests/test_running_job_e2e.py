@@ -44,7 +44,7 @@ def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa
     authenticate(page, live_server, make_admin("job-admin"))
     page.set_viewport_size({"width": width, "height": 800})
     page.goto(f"{live_server.url}/operations/{operation.pk}")
-    time = page.get_by_text("Running for 2 min")
+    time = page.get_by_text("for 2 min")
     expect(time).to_be_visible(timeout=SLOW)
     box = time.bounding_box()
     sheet = page.evaluate(SHEET)
@@ -61,7 +61,7 @@ def test_only_the_ring_of_a_running_job_moves(page, live_server, width):  # noqa
 
     # the word changes, and the bold one moves on: no step moves, and the record stays where it is
     for state, shown, end in (
-        (S.CANCELING, "Cancelling", None),
+        (S.CANCELING, "Running for 2 min", None),
         (S.FAILED, "Failed", now),
         (S.SUCCEEDED, "Took 2 min", now),
         (S.QUEUED, "Requested", None),

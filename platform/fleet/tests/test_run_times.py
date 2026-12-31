@@ -1,5 +1,4 @@
-"""When a job began to run and when it ended, how long the page is told it took, and what
-somebody reads who decides too late."""
+"""When a job began to run and when it ended, and how long the page is told it took."""
 
 from datetime import timedelta
 from typing import Any
@@ -8,14 +7,11 @@ import pytest
 from django.utils import timezone
 
 from base.accounts.models import User
-from base.tests.authority_helpers import world as world
 from base.tests.invitations_grants_helpers import api_as, make_admin
-from base.tests.operations_helpers import env_target
 from fleet.operations import services
 from fleet.operations.models import Operation
 
 from .agents_helpers import make_operation
-from .operations_helpers import create, set_state
 
 pytestmark = pytest.mark.django_db
 S = Operation.State
@@ -100,11 +96,3 @@ def test_the_list_has_no_run_time():
     walk(*RUN)
     [row] = api_as(make_admin()).get(URL).json()["results"]
     assert not {"run_seconds", "started_at", "finished_at"} & set(row)
-
-
-def test_a_late_reject_names_the_reject_and_the_state(world):
-    admin = make_admin()
-    operation = create(admin, [env_target(world.envs["A1-prod"])], "late")
-    set_state(Operation.objects.filter(pk=operation.pk), S.REJECTED)
-    said = page(operation, admin)["actions"]["reject"]["reason"]
-    assert said == "This operation cannot be rejected. Its status is now: Rejected."

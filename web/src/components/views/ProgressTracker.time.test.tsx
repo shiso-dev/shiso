@@ -13,8 +13,8 @@ const at = (value: string, state: string, run_seconds: number | null) =>
   ).container;
 
 it.each([
-  ["Running", "running", 120, "Running for 2 min", "Running"],
-  ["Running", "verifying", 20, "Running for less than 1 min", "Running"],
+  ["Running", "running", 120, "for 2 min", "Running"],
+  ["Running", "verifying", 20, "for under 1 min", "Running"],
   ["Cancelling", "canceling", 120, "Running for 2 min", "Cancelling"],
 ])(
   "pulses the step of a job that is %s",
@@ -46,7 +46,7 @@ it.each([
 ])("shows no time and no movement for %s without one", (value, state) => {
   const found = at(value, state, null);
   expect(found.querySelector("[data-pulse]")).toBeNull();
-  expect(found.textContent).not.toMatch(/Running for|Took/);
+  expect(found.textContent).not.toMatch(/for \S|Took/);
 });
 
 it("keeps the room of the widest word of each step", () => {
@@ -57,4 +57,10 @@ it("keeps the room of the widest word of each step", () => {
   expect(rooms).toHaveLength(4);
   expect(rooms[2]).toContain("Cancelling");
   expect(rooms[1]).toContain("Rejected");
+  expect(rooms[2]).toContain("Needs attention");
+});
+
+it("says of a job that ended at once that it took under 1 min", () => {
+  at("Succeeded", "succeeded", 5);
+  expect(screen.getByText("Took under 1 min")).toBeTruthy();
 });
