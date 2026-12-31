@@ -15,7 +15,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -27,7 +27,13 @@ from fleet.agents.models import Agent, AgentTask, Host
 from fleet.agents.tasks import OBSERVATION_TYPES, issue_task
 from fleet.operations import approvals, leases, services
 from fleet.operations.actions import ACTIONS, needs_approval
-from fleet.operations.models import Approval, Operation, ResourceFence, ResourceLease
+from fleet.operations.models import (
+    Approval,
+    Operation,
+    PlanRevision,
+    ResourceFence,
+    ResourceLease,
+)
 
 # The lease must outlive the task and its reporting (section 11): an expired lease reads as stale.
 LEASE_GRACE = timedelta(minutes=5)
@@ -81,8 +87,10 @@ def _blocked(operation: Operation) -> bool:
 
 
 def turns_ahead(operation: Operation) -> set[str]:
-    """The turns it leaves to those that were approved to run before it, wait for the same one and
-    can take it. One that has ended, or that nobody asks for any more, stops nobody."""
+    """The turns it leaves to the oldest of those that were approved to run before it, wait for the
+    same one and are not held up by their services. One that has ended, or that nobody asks for any
+    more, stops nobody. One that works on two servers is waited for while its other turn is taken,
+    so this server is idle meanwhile: letting others pass would starve it."""
     names = turns(operation)
     if not names or _blocked(operation):
         return set()
@@ -91,12 +99,20 @@ def turns_ahead(operation: Operation) -> set[str]:
         since=Coalesce(Subquery(approved.values("approved_at")[:1]), "created_at")
     )
     own = queue.get(pk=operation.pk)
+    on_the_same = Q()  # asked of the database: those of other servers cost nothing here
+    for effect in planned(operation):
+        if "watch" in effect:
+            on_the_same |= Q(content__contains={"effects": [{"host_id": effect["host_id"]}]})
     waiting = queue.filter(
         Q(since__lt=own.since) | Q(since=own.since, pk__lt=own.pk),
+        Exists(PlanRevision.objects.filter(on_the_same, operation=OuterRef("pk"))),
         state=Operation.State.RUNNING,
         turn_asked_at__gte=timezone.now() - timedelta(seconds=3 * LONGEST_TURN_GAP),
     )
-    return {name for other in waiting if not _blocked(other) for name in names & turns(other)}
+    for other in waiting.order_by("since", "pk"):
+        if (shared := names & turns(other)) and not _blocked(other):
+            return shared
+    return set()
 
 
 def waits_for_turn(operation: Operation) -> dict[str, Any] | None:
