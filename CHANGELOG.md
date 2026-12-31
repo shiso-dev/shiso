@@ -13,6 +13,7 @@ Each release can have these parts: Before you upgrade (steps by hand, and versio
 - On a server where a site was removed from the web proxy before this release, only administrators can read the web proxy's log for 30 days from the first complete scan: SHISO did not keep whose site it was. After that other people read the lines written from then on; the older ones stay with administrators.
 
 - The proxy in front of SHISO must send `/api/v1/bus` to the async process (port 8001), as it does with `/agent/v1/logs/`, and wait at least 30 seconds for an answer. Without it the bell still works, but a page shows new notifications only when you open another page or come back to the window.
+- After the update, restart every worker (`run_worker` and `run_background_worker`): until then no alerts go out, neither by email nor in the app.
 
 ### Added
 
