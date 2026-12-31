@@ -71,7 +71,7 @@ def test_a_role_that_does_not_require_two_step_can_turn_it_off_and_lands_on_pref
     enrol(client)
     response = client.post(f"{DEACTIVATE}?next={PREFERENCES}", {"next": PREFERENCES})
     assert totp_count(dev) == 0
-    assert (response.status_code, response["Location"]) == (302, PREFERENCES)
+    assert (response.status_code, response["Location"]) == (302, BACK)
 
 
 def test_turning_it_off_never_redirects_to_another_site():
