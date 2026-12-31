@@ -18,7 +18,7 @@ from rest_framework.request import Request
 
 from base.accounts import action_reasons as reasons
 from base.accounts import permission_keys
-from base.accounts.authority import AuthorityContext
+from base.accounts.authority import CAPABILITY_LEVELS, AuthorityContext
 from base.accounts.list_permissions import may_use_list
 from base.accounts.scoping import authority_of
 from base.tenancy.api import EnvironmentSerializer, ProjectSerializer, ProjectViewSet
@@ -26,6 +26,7 @@ from base.tenancy.models import Client, Environment
 from base.view_engine.model_api import save_audited
 from discovery import adoption, visibility, workspace
 from discovery.models import Relation, Resource
+from discovery.permission_keys import ADOPT_INVENTORY
 from fleet.permission_keys import DISCOVER_HOSTS
 
 K = Resource.Kind
@@ -196,7 +197,7 @@ def run(request: Request, data: Any, *, commit: bool) -> dict[str, Any]:
 def related(request: Request, ids: list[int]) -> list[dict[str, Any]]:
     """Found items that belong with the selection (an Odoo service's databases, their filestores
     and the proxy routes to it) and that the caller may adopt, so the dialog can pre-check them."""
-    ctx = adoption.adopt_context(request.user)
+    ctx = authority_of(request, ADOPT_INVENTORY, CAPABILITY_LEVELS, fresh_in_writes=True)
     # only what the caller may adopt is named: the notes carry the names of the selected items
     ids = list(visibility.visible_resources(ctx).filter(pk__in=ids).values_list("pk", flat=True))
     notes: dict[int, str] = {}

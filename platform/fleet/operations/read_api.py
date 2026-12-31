@@ -317,7 +317,8 @@ class OperationDetailSerializer(OperationSerializer):
         if not self.reads_plan(obj):
             return []
         request = self.context["request"]
-        return plan_view.rows(obj, services.latest_effects(obj), request.user)
+        ctx = authority_of(request, fresh_in_writes=True)
+        return plan_view.rows(obj, services.latest_effects(obj), request.user, ctx)
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_also_affects(self, obj: Operation) -> list[str]:
