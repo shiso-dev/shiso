@@ -19,15 +19,32 @@ import styles from "../views/Views.module.css";
 /** How long the pointer rests before a tooltip opens. */
 export const TOOLTIP_DELAY_MS = 300;
 
-/** When the person last moved the pointer or pressed Tab. */
-let lastMove = 0;
-const note = () => (lastMove = performance.now());
+/** The last press, until the pointer has left its spot or Tab moves on. */
+let pressed: { x: number; y: number; at: number } | null = null;
+const SPOT_PX = 8; // a hand is never quite still
 window.addEventListener(
-  "pointermove",
-  (event) => (event.movementX || event.movementY) && note(),
+  "pointerdown",
+  (e) => (pressed = { x: e.clientX, y: e.clientY, at: performance.now() }),
   true,
 );
-window.addEventListener("keydown", (e) => e.key === "Tab" && note(), true);
+window.addEventListener(
+  "pointermove",
+  (e) => {
+    if (
+      pressed &&
+      Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > SPOT_PX
+    )
+      pressed = null;
+  },
+  true,
+);
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Tab") pressed = null;
+  },
+  true,
+);
 
 /** The space between a window and what it stands beside. */
 const GAP = 4;
@@ -35,8 +52,8 @@ const GAP = 4;
 /** The one tooltip (decision 0130): react-aria's, with the menu shadow and the theme tokens.
  * It opens on hover and on keyboard focus after a short delay, closes on Escape, and is linked
  * to its trigger by aria-describedby. The child must be a react-aria Button or Link. Help
- * icons and, later, shortcut hints are both this component. A button that comes under a resting
- * pointer (Save, where Edit was pressed) opens none: it would also take the next Escape. */
+ * icons and, later, shortcut hints are both this component. A button drawn where the person has
+ * just pressed (Save, in Edit's place) opens none: it would also take the next Escape. */
 export function Tooltip({
   content,
   children,
@@ -70,7 +87,7 @@ export function Tooltip({
       closeDelay={closeDelay}
       isOpen={isOpen ?? open}
       onOpenChange={(next) => {
-        if (next && lastMove && lastMove < drawn) return;
+        if (next && pressed && pressed.at < drawn) return;
         setOpen(next);
         onOpenChange?.(next);
       }}
