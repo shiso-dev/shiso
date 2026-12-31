@@ -18,6 +18,7 @@ import type { ViewMetadata, ViewNode } from "../../lib/view-types";
 const DAYS = "backup__enterprise_notice_days";
 const SPEED = "backup__upload_limit";
 const NIGHTLY = "sample__nightly";
+const PERIOD = "sample__period";
 const WARNING = "Outside the suggested range (7 to 90). You can still save it.";
 const NUMBER = { type: "text", inputmode: "numeric", required: false };
 const LINE =
@@ -115,6 +116,14 @@ const metadata: ViewMetadata = {
               { type: "checkbox", required: false },
               { default: "true", default_text: "Yes" },
             ),
+            own(PERIOD, "Period", {
+              type: "select",
+              required: false,
+              choices: [
+                { value: "daily", label: "Every day" },
+                { value: "weekly", label: "Every week" },
+              ],
+            }),
           ]),
         ],
       },
@@ -135,11 +144,12 @@ let writes: { method: string; body: Record<string, unknown> }[];
 
 beforeAll(warmViews, 60_000);
 beforeEach(() => {
-  stored = { [DAYS]: null, [SPEED]: null, [NIGHTLY]: null };
+  stored = { [DAYS]: null, [SPEED]: null, [NIGHTLY]: null, [PERIOD]: null };
   inherited = {
     [DAYS]: GLOBAL("30"),
     [SPEED]: FROM("500"),
     [NIGHTLY]: FROM("true"),
+    [PERIOD]: GLOBAL("weekly"),
   };
   editable = true;
   refusal = null;
@@ -272,6 +282,20 @@ it("offers the way back as the first choice of a yes or no", async () => {
   expect(
     screen.getAllByRole("option").map((option) => option.textContent),
   ).toEqual(["Yes (from Acme Trading)", "Yes", "No"]);
+});
+
+it.each([
+  ["Nightly", ["Yes (from Settings)", "Yes", "No"], GLOBAL("true")],
+  ["Period", ["Every week (from Settings)", "Every day", "Every week"], null],
+])("offers the way back to Settings for %s", async (label, options, from) => {
+  if (from) inherited = { ...inherited, [NIGHTLY]: from };
+  const user = await edit();
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(`^(?!Help:).*${label}`) }),
+  );
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(options);
 });
 
 it("warns while one types outside the suggested range, and saves all the same", async () => {

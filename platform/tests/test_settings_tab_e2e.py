@@ -18,6 +18,7 @@ from fleet.tests.agents_helpers import make_host
 
 from .test_u4a_e2e import authenticate
 from .test_web_e2e import page as page  # noqa: F401
+from .ui_select import choose
 
 pytestmark = [pytest.mark.e2e, committed]
 
@@ -71,8 +72,15 @@ def set_value(world, key: str, record: Any, raw: str) -> None:
 
 
 def place(locator) -> tuple[int, ...]:
-    found = locator.bounding_box()
-    return tuple(round(found[key]) for key in ("x", "y", "width", "height"))
+    """Where it stands on the record's sheet, so that a scrolled page changes nothing."""
+    x, y, width, height = locator.evaluate(
+        """e => {
+            const sheet = e.closest("[data-record-sheet]").getBoundingClientRect();
+            const box = e.getBoundingClientRect();
+            return [box.x - sheet.x, box.y - sheet.y, box.width, box.height];
+        }"""
+    )
+    return round(x), round(y), round(width), round(height)
 
 
 @pytest.mark.parametrize("width", SIZES)
@@ -92,6 +100,29 @@ def test_a_longer_fetch_timeout_for_one_project_and_back(page, world, width):  #
     press(page, "Save changes")
     expect(panel(page)).not_to_contain_text("Inherited:")
     expect(panel(page).get_by_text("30", exact=True)).to_be_visible()
+    assert not SettingValue.objects.exists()
+
+
+def test_an_inherited_value_is_grey_and_an_own_one_is_not(page, world):  # noqa: F811
+    set_value(world, TIMEOUT_KEY, world["project"], "90")
+    world["go"](f"/projects/{world['project'].pk}#tab=settings")
+    colour = "e => getComputedStyle(e).color"
+    own = panel(page).get_by_text("90", exact=True).evaluate(colour)
+    inherited = panel(page).get_by_text("No limit", exact=True).evaluate(colour)
+    assert own != inherited
+
+
+def test_a_value_outside_a_narrowed_range_is_shown_with_its_reason(page, world):  # noqa: F811
+    set_value(world, TIMEOUT_KEY, world["project"], "900")
+    Setting.objects.filter(key=TIMEOUT_KEY).update(ceiling=100)
+    forget()
+    world["go"](f"/projects/{world['project'].pk}#tab=settings")
+    expect(panel(page)).to_contain_text("900")
+    expect(panel(page)).to_contain_text("must be at most 100")
+    press(page, "Edit")
+    box(page, TIMEOUT).fill("")
+    press(page, "Save changes")
+    expect(panel(page)).not_to_contain_text("must be at most 100")
     assert not SettingValue.objects.exists()
 
 
@@ -168,8 +199,7 @@ def test_a_new_record_has_the_tab_without_fields_and_is_saved(page, world, kind)
         )
         page.get_by_role("option").first.click()
     if kind == "environment":
-        page.get_by_role("button", name="Environment type").click()
-        page.get_by_role("option", name="Staging").click()
+        choose(page, "Environment type", "Staging")
     page.get_by_role("tab", name="Settings").click()
     expect(panel(page)).to_contain_text(f"Save the {kind} to give it values of its own.")
     expect(panel(page).get_by_role("textbox")).to_have_count(0)

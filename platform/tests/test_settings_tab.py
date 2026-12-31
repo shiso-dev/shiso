@@ -2,7 +2,6 @@
 draws there, for whom, and what SHISO refuses at start."""
 
 from collections.abc import Iterator
-from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -33,7 +32,7 @@ pytestmark = pytest.mark.django_db
 UPLOAD, BEFORE = "backup.upload_limit", "backup.enterprise_notice_days"
 SIZE, TIMEOUT = "source.largest_repository_gb", "source.longest_fetch_minutes"
 FORMS = {
-    "tenancy.Client": [BEFORE, UPLOAD],
+    "tenancy.Client": [UPLOAD, BEFORE],
     "tenancy.Project": [UPLOAD, SIZE, TIMEOUT],
     "tenancy.Environment": [UPLOAD],
     "agents.Host": [UPLOAD],
@@ -102,7 +101,7 @@ def node_of(tab: dict[str, Any], key: str) -> dict[str, Any]:
 def test_each_record_form_ends_in_a_tab_with_every_setting_of_its_level(admin, model):
     tab = tab_of(admin, model)
     assert tab["label"] == "Settings"
-    assert sorted(fields_of(tab)) == sorted(map(field, FORMS[model]))
+    assert fields_of(tab) == [field(key) for key in FORMS[model]]  # subject, sequence, key
     form = views(admin, model).json()["form"]
     tabs = [n["key"] for n in walk(form) if n.get("type") == "tab"]
     assert tabs[-1] == "settings", tabs
@@ -130,9 +129,7 @@ def test_a_heading_is_the_name_of_the_page_in_settings_in_the_menu_order(admin, 
 def test_a_small_heading_stands_only_where_a_subject_has_two_of_them(admin):
     project = tab_of(admin, "tenancy.Project")
     assert headings(project) == ["Backups", "Code", "Repositories", "Fetching"]
-    assert headings(tab_of(admin, "tenancy.Client")) == ["Backups", "Subscription", "Storage"] or (
-        headings(tab_of(admin, "tenancy.Client")) == ["Backups", "Storage", "Subscription"]
-    )
+    assert headings(tab_of(admin, "tenancy.Client")) == ["Backups", "Storage", "Subscription"]
     assert headings(tab_of(admin, "agents.Host")) == ["Backups"]
 
 
@@ -200,11 +197,15 @@ def granted(name: str, role: str, client: Client) -> User:
     return user
 
 
-def of_no_administrator(user: User) -> None:
+RECORDS_ABOVE = {"tenancy.Client", "tenancy.Project", "tenancy.Environment"}
+
+
+def of_no_administrator(user: User, opens: set[str] = RECORDS_ABOVE) -> None:
+    """`opens`: the models whose views this person is given at all."""
     for model in FORMS:
         answer = views(user, model)
-        if answer.status_code != 200:
-            assert answer.status_code in (403, 404), (model, answer.status_code)
+        assert answer.status_code == (200 if model in opens else 404), (model, answer.status_code)
+        if model not in opens:
             continue
         form = answer.json()["form"]
         assert not [n for n in walk(form) if n.get("key") == "settings"], model
@@ -233,8 +234,7 @@ def test_adding_servers_brings_no_tab(admin):
     Grant.objects.create(user=user, role=role, client=Client.objects.create(name="A", slug="a"))
     make_host()
     tab_of(admin, "agents.Host")
-    assert views(user, "agents.Host").status_code == 200
-    of_no_administrator(user)
+    of_no_administrator(user, {"agents.Host"})
 
 
 def test_an_administrator_without_two_step_sign_in_gets_no_tab(admin):
@@ -265,6 +265,7 @@ def test_a_service_account_and_its_token_get_no_tab(admin):
     for model in FORMS:
         tab_of(admin, model)
         answer = api.get(f"/api/v1/views/{model}")
+        assert answer.status_code == (200 if model in RECORDS_ABOVE else 404), model
         assert b"backup__" not in answer.content and b"source__" not in answer.content
 
 
@@ -319,7 +320,18 @@ def built(modules: list[Any]) -> Any:
 
 
 def form_tree(made: Any, model: str) -> dict[str, Any]:
-    return asdict(made.models[model].form)
+    """The built form, its nodes named as the views answer names them."""
+
+    def plain(node: Any) -> dict[str, Any]:
+        return {
+            "type": type(node).__name__.lower(),
+            "key": node.key,
+            "label": node.label,
+            "field": getattr(node, "field", None),
+            "children": [plain(child) for child in getattr(node, "children", ())],
+        }
+
+    return plain(made.models[model].form)
 
 
 def test_one_more_setting_with_levels_needs_no_view_on_any_of_the_four_forms(tmp_path, monkeypatch):
