@@ -367,7 +367,7 @@ def test_the_updater_units_are_a_confined_root_oneshot_started_by_a_path_unit():
         "ReadWritePaths=/usr/local/bin /var/lib/shiso-agent /var/lib/shiso-agent-update",
         "PrivateNetwork=yes",
         "RestrictAddressFamilies=AF_UNIX",
-        "TimeoutStartSec=infinity",  # never killed between the swap and the rollback, and it waits for a deploy
+        "TimeoutStartSec=infinity",  # never killed before the rollback, and it waits for a deploy
         "StartLimitIntervalSec=0",  # a rolled-back run must not block the next release
     ):
         assert required in lines, required

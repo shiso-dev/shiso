@@ -56,6 +56,7 @@ GROWS: dict[str, tuple[str, str]] = {
     "audit_auditevent": ("prune_audit_events", "base.audit_retention_days"),
     "agents_agentnonce": ("prune_agent_nonces", "fixed: protocol.NONCE_RETENTION_SECONDS"),
     "agents_agenttask": ("prune_operations", "fleet.operation_retention_days"),
+    "server_config_signedorder": ("prune_operations", "fleet.operation_retention_days"),
     "agents_agenttaskresult": ("prune_task_outputs", "fleet.task_output_retention_days"),
     "operations_operation": ("prune_operations", "fleet.operation_retention_days"),
     "operations_operationtarget": ("prune_operations", "fleet.operation_retention_days"),

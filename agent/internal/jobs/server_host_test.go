@@ -378,7 +378,7 @@ func TestServer2CTheSandboxOfTheDeployJob(t *testing.T) {
 	address := sh(t, "hostname -I | cut -d' ' -f1")
 	try := func(script string) bool {
 		os.WriteFile("/usr/local/bin/tried", []byte("#!/bin/bash\n"+script+"\n"), 0o755)
-		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nReadWritePaths=-/home/deploy/conf\nType=oneshot\nRuntimeMaxSec=infinity\nExecStart=\nExecStart=/usr/local/bin/tried\n"), 0o644)
+		os.WriteFile(dir+"/test.conf", []byte("[Unit]\nStartLimitIntervalSec=0\n[Service]\nReadWritePaths=-/home/deploy/conf\nType=oneshot\nRestartForceExitStatus=\nRuntimeMaxSec=infinity\nExecStart=\nExecStart=/usr/local/bin/tried\n"), 0o644)
 		sh(t, "systemctl daemon-reload")
 		return exec.Command("systemctl", "start", deployUnit).Run() == nil
 	}
@@ -578,7 +578,7 @@ func TestServer2FTheMemoryOfTheDeployJob(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	inUnit("Type=oneshot\nRuntimeMaxSec=infinity\nEnvironment=LARGE=" + number + "\nExecStart=\nExecStart=/usr/local/bin/host.test -test.v -test.run=^TestServer2FTheMemoryOfTheDeployJob$\n")
+	inUnit("Type=oneshot\nRestartForceExitStatus=\nRuntimeMaxSec=infinity\nEnvironment=LARGE=" + number + "\nExecStart=\nExecStart=/usr/local/bin/host.test -test.v -test.run=^TestServer2FTheMemoryOfTheDeployJob$\n")
 	if out, err := try("systemctl", "start", deployUnit); err != nil {
 		t.Fatal(out, sh(t, "journalctl -o cat -n 30 -u "+deployUnit))
 	}
