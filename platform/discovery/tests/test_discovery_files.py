@@ -129,11 +129,7 @@ def nothing_is_created(models: dict[str, Any]) -> None:
     snapshot still said that everybody may."""
     for model in ("discovery.Resource", "discovery.Candidate"):
         if "create" in models.get(model, {}):
-            word = "resources" if model.endswith("Resource") else "candidates"
-            models[model]["create"] = {
-                "allowed": False,
-                "reason": f"Your role does not allow adding {word}.",
-            }
+            models[model]["create"] = {"allowed": False}
 
 
 def without_model_words(node: Any) -> Any:
