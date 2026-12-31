@@ -398,11 +398,8 @@ SERVICE_ACCOUNT_API = ModelAPI(
     ),
     filter_params={"owner": "service_account_owner_id", "is_active": "is_active"},
     ordering_fields=("id", "username", "date_joined"),
-    search_fields=("name", "owner_name", "access"),
-    search_words={
-        "name": lambda request, word: Q(username__icontains=word),
-        "access": _access_holds,
-    },
+    search_fields=("username", "owner_name", "access"),
+    search_words={"access": _access_holds},
 )
 
 

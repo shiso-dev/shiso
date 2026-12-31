@@ -12,6 +12,7 @@
   "initiate_prod_deploy": "Start a deployment to production. It still needs an approval.",
   "mail_clear_history": "Delete all messages, notes, tracked changes and files of a record. A server needs the level All.",
   "manage_connections": "Test a backup destination from a server, which gives that server the login of the storage.",
+  "manage_servers": "Check and set up what a server does for SHISO. What a server says names everything on it, of every client.",
   "manage_source": "Change which code repository and branch an environment uses.",
   "overwrite_prod": "Overwrite a production environment with a backup.",
   "postgres_console": "Run queries directly on an environment's database.",
@@ -36,6 +37,7 @@
   "initiate_prod_deploy": "Deploy production",
   "mail_clear_history": "Clear history",
   "manage_connections": "Manage connections and secrets",
+  "manage_servers": "Manage servers",
   "manage_source": "Manage source",
   "overwrite_prod": "Replace production",
   "postgres_console": "Database console",
@@ -54,6 +56,7 @@
    "discover_hosts",
    "adopt_inventory",
    "add_servers",
+   "manage_servers",
    "mail_clear_history"
   ],
   "Backups and servers": [
@@ -90,6 +93,7 @@
   "initiate_prod_deploy": "Projects and deployments",
   "mail_clear_history": "Administration",
   "manage_connections": "Administration",
+  "manage_servers": "Administration",
   "manage_source": "Projects and deployments",
   "overwrite_prod": "Backups and servers",
   "postgres_console": "Backups and servers",
@@ -153,6 +157,10 @@
    "none"
   ],
   "manage_connections": [
+   "all",
+   "none"
+  ],
+  "manage_servers": [
    "all",
    "none"
   ],
@@ -242,6 +250,7 @@
   "discover_hosts",
   "mail_clear_history",
   "manage_connections",
+  "manage_servers",
   "manage_source",
   "receive_alerts",
   "view_inventory",
@@ -383,6 +392,16 @@
    ]
   ],
   "manage_connections": [
+   [
+    "none",
+    "None"
+   ],
+   [
+    "all",
+    "All"
+   ]
+  ],
+  "manage_servers": [
    [
     "none",
     "None"
@@ -1015,6 +1034,38 @@
    "override": null
   },
   {
+   "capability": "manage_servers",
+   "choices": [
+    {
+     "description": "Uses the level from this person's role.",
+     "label": "Same as role",
+     "value": "same"
+    },
+    {
+     "description": "Not allowed.",
+     "label": "None",
+     "value": "none"
+    },
+    {
+     "description": "Everywhere, on every client.",
+     "label": "All",
+     "value": "all"
+    }
+   ],
+   "differs": false,
+   "group": "Administration",
+   "help": "Check and set up what a server does for SHISO. What a server says names everything on it, of every client.",
+   "label": "Manage servers",
+   "lines": [
+    {
+     "effective_level": "none",
+     "role": "Developer",
+     "role_level": "none"
+    }
+   ],
+   "override": null
+  },
+  {
    "capability": "mail_clear_history",
    "choices": [
     {
@@ -1088,6 +1139,8 @@
    "mail_clear_history_label": "All",
    "manage_connections": "all",
    "manage_connections_label": "All",
+   "manage_servers": "all",
+   "manage_servers_label": "All",
    "manage_source": "all",
    "manage_source_label": "All",
    "name": "Administrator",
@@ -1144,6 +1197,8 @@
    "mail_clear_history_label": "None",
    "manage_connections": "none",
    "manage_connections_label": "None",
+   "manage_servers": "none",
+   "manage_servers_label": "None",
    "manage_source": "assigned",
    "manage_source_label": "Assigned only",
    "name": "Developer",
@@ -1200,6 +1255,8 @@
    "mail_clear_history_label": "None",
    "manage_connections": "none",
    "manage_connections_label": "None",
+   "manage_servers": "none",
+   "manage_servers_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Functional consultant",
@@ -1256,6 +1313,8 @@
    "mail_clear_history_label": "None",
    "manage_connections": "none",
    "manage_connections_label": "None",
+   "manage_servers": "none",
+   "manage_servers_label": "None",
    "manage_source": "none",
    "manage_source_label": "None",
    "name": "Operations staff",

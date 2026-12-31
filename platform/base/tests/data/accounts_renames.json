@@ -14,7 +14,7 @@
    "items": {
     "access": "base.accounts_user_menu",
     "roles": "base.accounts_role_menu",
-    "service-accounts": "base.accounts_menu_service_accounts",
+    "service-accounts": "base.accounts_serviceaccount_menu",
     "security": "base.accounts_menu_security"
    }
   },

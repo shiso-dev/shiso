@@ -123,3 +123,11 @@ reason = "The permissions that came after the older version, from accounts_role_
 [[accepted]]
 difference = '''configuration_setting.default: values changed'''
 reason = "Two-step sign-in is for everyone now: the shipped default of base.mfa_required_roles (0181 point 1; migration configuration 0010)."
+
+[[accepted]]
+difference = '''mail_follower.model: values changed'''
+reason = "mail 0004_service_account_history: what was written about a service account moves from its person model to its own page."
+
+[[accepted]]
+difference = '''mail_message.model: values changed'''
+reason = "mail 0004_service_account_history: what was written about a service account moves from its person model to its own page."

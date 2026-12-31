@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
                 ('unit', models.CharField(max_length=255)),
                 ('environment_kind', models.CharField(max_length=16)),
                 ('control', models.BooleanField(default=False)),
-                ('logs', models.BooleanField(default=False)),
+                ('read_logs', models.BooleanField(default=False)),
                 ('set_up', models.BooleanField(default=False)),
                 ('refused', models.BooleanField(default=False)),
                 ('others', models.PositiveIntegerField(blank=True, null=True)),
