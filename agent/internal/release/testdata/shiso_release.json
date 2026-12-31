@@ -1,0 +1,14 @@
+{
+  "kind": "shiso-release",
+  "version": "9.0.0",
+  "date": "2026-12-31",
+  "built_images": {
+    "SHISO_IMAGE": {"linux/amd64": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  },
+  "other_images": [
+    "postgres:16@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "downloads": [
+    {"name": "shiso-9.0.0-deploy.tar.gz", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "size": 1}
+  ]
+}
