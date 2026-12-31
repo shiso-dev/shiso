@@ -8,6 +8,7 @@ import { CancelledError } from "@tanstack/react-query";
 import {
   ApiError,
   NOT_SIGNED_IN,
+  SESSION_EXPIRED,
   refusalCode,
   TWO_STEP_REQUIRED,
 } from "../api/client";
@@ -171,7 +172,12 @@ export function routeError(error: unknown, where: Where = {}): ErrorRoute {
     if (error.status === 401) return "signin";
     // The sign-in or set-up page is on its way (api/client.ts).
     const code = refusalCode(error.detail);
-    if (code === NOT_SIGNED_IN || code === TWO_STEP_REQUIRED) return "signin";
+    if (
+      code === SESSION_EXPIRED ||
+      code === NOT_SIGNED_IN ||
+      code === TWO_STEP_REQUIRED
+    )
+      return "signin";
     if (where.query) return "inline";
     if (error.status >= 500) return "full";
     if (error.status === 400 && where.fields && fieldShaped(error.detail))
