@@ -3,7 +3,7 @@ operation, so nothing in the operations has to know about backups."""
 
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from django.db.models import Model
@@ -76,6 +76,16 @@ class DestinationBackup(Extends):
 
         held = Repository.objects.filter(destination=self.pk).exists()
         return super().stays_because() or (HOLDS_BACKUPS if held else "")  # type: ignore[misc]
+
+
+class EnvironmentBackup(Extends):
+    _inherit = "tenancy.Environment"
+
+    @classmethod
+    def setting_servers(cls) -> dict[str, Callable[[Any], Any]]:
+        from backup.send import LIMIT, server_of
+
+        return {**super().setting_servers(), LIMIT: server_of}  # type: ignore[misc]
 
 
 class OperationBackup(Extends):

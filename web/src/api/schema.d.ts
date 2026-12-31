@@ -2626,6 +2626,7 @@ export interface components {
             readonly attention_count: number;
             readonly has_chatter: boolean;
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
             readonly inherited_settings: {
                 [key: string]: {
                     value: string;
@@ -2654,6 +2655,7 @@ export interface components {
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
         };
         /** @description The list never shows people; only the detail and writes carry them. */
         ClientList: {
@@ -3085,6 +3087,18 @@ export interface components {
                 name: string;
                 href: string;
             }[] | null;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    value: string;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /**
          * @description * `production` - Production
@@ -3138,12 +3152,25 @@ export interface components {
                 icon: string;
             } | null;
             readonly open_incidents: number | null;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    value: string;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         /** @description What saves an environment, and its answer. */
         EnvironmentWriteRequest: {
             project: number;
             name: string;
             kind: components["schemas"]["EnvironmentKindEnum"];
+            backup__upload_limit?: string | null;
         };
         FollowBodyRequest: {
             /** @description Default: yourself */
@@ -3451,6 +3478,18 @@ export interface components {
             };
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
+            backup__upload_limit?: string | null;
+            readonly inherited_settings: {
+                [key: string]: {
+                    value: string;
+                    /** @description The record it stands on; null: it counts for everybody. */
+                    source: {
+                        level: string;
+                        id: string;
+                        name: string;
+                    } | null;
+                };
+            };
         };
         HostListResponse: components["schemas"]["HostPage"] | components["schemas"]["ListGroups"];
         HostPage: {
@@ -4520,6 +4559,7 @@ export interface components {
             tax_id?: string;
             contacts?: components["schemas"]["ClientContactRequest"][];
             backup__enterprise_notice_days?: string | null;
+            backup__upload_limit?: string | null;
         };
         PatchedColumnsRequest: {
             columns?: string[];
@@ -4550,6 +4590,7 @@ export interface components {
             project?: number;
             name?: string;
             kind?: components["schemas"]["EnvironmentKindEnum"];
+            backup__upload_limit?: string | null;
         };
         /**
          * @description The server's own page and what saves it. Whoever may add servers edits one, but only an
@@ -4559,6 +4600,7 @@ export interface components {
             name?: string;
             location?: string;
             provider?: string;
+            backup__upload_limit?: string | null;
         };
         PatchedInterfaceRequest: {
             start_page?: components["schemas"]["StartPageEnum"];
@@ -4606,6 +4648,7 @@ export interface components {
         PatchedProjectDetailRequest: {
             client?: number;
             name?: string;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };
@@ -4901,6 +4944,7 @@ export interface components {
             } | null;
             readonly open_incidents: number | null;
             readonly environment_problems: number | null;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
             readonly inherited_settings: {
@@ -4919,6 +4963,7 @@ export interface components {
         ProjectDetailRequest: {
             client: number;
             name: string;
+            backup__upload_limit?: string | null;
             source__largest_repository_gb?: string | null;
             source__longest_fetch_minutes?: string | null;
         };

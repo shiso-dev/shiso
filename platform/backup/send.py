@@ -18,15 +18,18 @@ from base.accounts.models import User
 from base.backup_storage import keys
 from base.backup_storage.models import Destination
 from base.backup_storage.services import destinations_for
+from base.configuration.values import UnreadableValue, settings_value
 from base.tenancy.models import Environment
+from discovery.resolve import hosts_for_environment
 from fleet.agents import job_watch
 from fleet.agents.job_answers import fits
-from fleet.agents.models import AgentTask
+from fleet.agents.models import AgentTask, Host
 from fleet.operations import leases, services
 from fleet.operations.actions import Action
 from fleet.operations.models import Operation
 
 SEND = "backup.backup.send"
+LIMIT = "backup.upload_limit"
 START, ASK, CANCEL = "core.transfer.send", "core.transfer.status", "core.transfer.cancel"
 # The job ends itself after 12 hours, its unit 5 minutes later, and it has a while to stop.
 LONGEST = timedelta(hours=12, minutes=10)
@@ -61,6 +64,13 @@ def _store(environment: Environment, destination: Destination) -> Repository | N
             ready_at__isnull=False, expires_at=None,
         ).first()
     )  # fmt: skip
+
+
+def server_of(environment: Environment) -> Host | None:
+    """Whose own upload speed counts for this environment. None while it runs on no server, or on
+    several: then the server level is skipped."""
+    found = hosts_for_environment(environment.pk)
+    return found[0] if len(found) == 1 else None
 
 
 def _plan(
@@ -99,6 +109,11 @@ def _plan(
     if store.stored_at is None:
         args["new"] = True
     host = backup.database.host_id
+    try:
+        if limit := settings_value(LIMIT, environment):
+            args["limit_kbs"] = limit
+    except UnreadableValue as exc:
+        raise _refuse(str(exc)) from None
     return [
         {
             "effect": "agent_task",

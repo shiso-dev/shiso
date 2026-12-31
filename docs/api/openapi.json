@@ -13749,6 +13749,11 @@
                         "nullable": true,
                         "maxLength": 500
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "inherited_settings": {
                         "type": "object",
                         "additionalProperties": {
@@ -13881,6 +13886,11 @@
                         }
                     },
                     "backup__enterprise_notice_days": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "backup__upload_limit": {
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
@@ -15610,6 +15620,48 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string"
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -15627,6 +15679,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "logs",
                     "name",
@@ -15838,6 +15891,48 @@
                         "type": "integer",
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string"
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -15848,6 +15943,7 @@
                     "health_status",
                     "health_status_look",
                     "id",
+                    "inherited_settings",
                     "kind",
                     "name",
                     "observation",
@@ -15872,6 +15968,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -17056,6 +17157,48 @@
                     "logs": {
                         "type": "object",
                         "readOnly": true
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "inherited_settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "value": {
+                                    "type": "string"
+                                },
+                                "source": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "The record it stands on; null: it counts for everybody.",
+                                    "properties": {
+                                        "level": {
+                                            "type": "string"
+                                        },
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "level",
+                                        "id",
+                                        "name"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "source"
+                            ]
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17073,6 +17216,7 @@
                     "enrolled_at",
                     "health",
                     "id",
+                    "inherited_settings",
                     "last_heartbeat",
                     "logs",
                     "machine_id",
@@ -20617,6 +20761,11 @@
                         "type": "string",
                         "nullable": true,
                         "maxLength": 500
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -20718,6 +20867,11 @@
                     },
                     "kind": {
                         "$ref": "#/components/schemas/EnvironmentKindEnum"
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -20737,6 +20891,11 @@
                     "provider": {
                         "type": "string",
                         "maxLength": 120
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     }
                 }
             },
@@ -20877,6 +21036,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     },
                     "source__largest_repository_gb": {
                         "type": "string",
@@ -21779,6 +21943,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
                     "source__largest_repository_gb": {
                         "type": "string",
                         "nullable": true,
@@ -21854,6 +22023,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    },
+                    "backup__upload_limit": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
                     },
                     "source__largest_repository_gb": {
                         "type": "string",
