@@ -1,8 +1,8 @@
 # What `shiso-agent job run try-copy` has the service's own Python do: look whether the databases
-# of an order can be copied, copy them, put them back, or drop the copies, as Odoo's database role, connected to the database
-# "postgres" only. It prints one line of JSON. A copy is never written over, and no copy or old
-# database ever takes a connection, so no scheduled action runs on one. The database password of
-# odoo.conf is in here, and goes to PostgreSQL only.
+# of an order can be copied, copy them, put them back, or drop the copies, as Odoo's database
+# role, connected to the database "postgres" only. It prints one line of JSON. A copy is never
+# written over, and no copy or old database ever takes a connection, so no scheduled action runs
+# on one. The database password of odoo.conf is in here, and goes to PostgreSQL only.
 import json
 import os
 import sys
@@ -360,5 +360,6 @@ def drop_one(cursor, d, said):
                 said.append(reason(error))
         word = "not_dropped"
     return word
+
 
 main()
