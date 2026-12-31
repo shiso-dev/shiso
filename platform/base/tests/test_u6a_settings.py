@@ -9,6 +9,7 @@ from base.tracking import track
 from .actions_helpers import actor
 from .authority_helpers import world as world
 from .invitations_grants_helpers import api_as, make_admin
+from .mfa_helpers import add_totp
 
 pytestmark = pytest.mark.django_db
 TABS = {
@@ -253,6 +254,7 @@ def test_deactivate_and_reactivate_keep_access_audit_and_end_the_session(world):
 
     admin = make_admin("u6a-admin")
     person = staff("leaver")
+    add_totp(person)  # every person has two-step sign-in
     grant = Grant.objects.create(user=person, role=Role.objects.get(key="developer"))
     web = WebClient()
     web.force_login(person)

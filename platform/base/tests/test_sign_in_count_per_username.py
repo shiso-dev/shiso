@@ -12,7 +12,7 @@ from django.test import Client as WebClient
 
 from base.accounts.adapters import AccountAdapter
 
-from .invitations_grants_helpers import make_user
+from .invitations_grants_helpers import make_user_without_two_step as make_user
 from .mfa_flow_helpers import AUTHENTICATE, logged_in
 from .mfa_helpers import add_totp, clock, code_at
 from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
