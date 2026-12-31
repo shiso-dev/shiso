@@ -175,12 +175,12 @@ def ended(operation: Operation) -> set[str]:
 def running_jobs(operation: Operation) -> set[str]:
     """The resources beside which a job of this operation may still run: its start reached the agent
     and did not fail, and SHISO never heard the end. Nobody may take them for free. A start that
-    found another run on started none of this operation."""
+    found another run on started none of this operation, unless its word came too late to count."""
     open_steps = {e["step_id"] for e in planned(operation) if "watch" in e} - ended(operation)
     starts = AgentTask.objects.filter(
         operation=operation, step_id__in=open_steps, last_offered_at__isnull=False
     ).exclude(state__in=(AgentTask.State.FAILED, AgentTask.State.REJECTED), needs_attention=False)
-    starts = starts.exclude(results__output__result="already_running")
+    starts = starts.exclude(needs_attention=False, results__output__result="already_running")
     return set(starts.values_list("resource", flat=True))
 
 

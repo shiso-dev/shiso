@@ -125,6 +125,16 @@ def test_an_answer_that_does_not_count_is_a_failure(world: Any, git: Any) -> Non
     assert done["outcome"] == "failed" and "Try again" in done["reason"]
 
 
+def test_the_end_is_what_the_repository_says(world: Any) -> None:  # noqa: F811
+    """Without a look since the start, the word "works" ends nothing well."""
+    repository = working(world.a1)
+    Repository.objects.filter(pk=repository.pk).update(checked_at=timezone.now())
+    operation = started(repository)
+    assert run("claim_for_fetch", str(operation.pk))["repository"] == repository.pk
+    assert run("fetched", str(operation.pk), "works")["outcome"] == "failed"
+    assert not Operation.objects.get(pk=operation.pk).result
+
+
 def test_it_waits_for_a_look_that_runs(world: Any) -> None:  # noqa: F811
     """That one may have asked the host before the push."""
     repository = working(world.a1)
