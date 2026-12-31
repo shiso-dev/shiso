@@ -242,6 +242,8 @@ export interface ClientActionModule {
     services: Pick<Services, "data" | "navigation">,
     queryClient: QueryClient,
     search: string,
+    /** What the permission check gave the page. */
+    parameters: Record<string, string>,
   ) => Promise<unknown>[];
 }
 

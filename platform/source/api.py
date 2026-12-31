@@ -178,9 +178,10 @@ class RepositorySerializer(ActionSerializer[Repository]):
         return bool(_with_open(obj).fetching)
 
     def get_next_step(self, obj: Repository) -> str | None:
-        """Until the key was tried, for whoever can go on from here."""
+        """Until the key was tried, for whoever can go on from here; after a limit of the
+        settings, what to do about it."""
         waits = obj.state == "new" and obj.public_key and not _verify_check(self.authority, obj)
-        return ADD_KEY if waits else None
+        return ADD_KEY if waits else services.limit_reached(obj)
 
     def get_actions(self, obj: Repository) -> dict[str, dict[str, Any]]:
         return actions(

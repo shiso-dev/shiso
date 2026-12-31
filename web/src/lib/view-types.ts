@@ -130,6 +130,7 @@ export interface InputSchema {
     | "password"
     | "number"
     | "datetime"
+    | "time"
     | "checkbox"
     | "select"
     | "reference"

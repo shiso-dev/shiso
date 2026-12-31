@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { KeyboardEvent } from "react";
-import { appsOf } from "../lib/navigation";
+import { appsOf, searchOf } from "../lib/navigation";
 import { usePrefetch } from "../lib/prefetch";
 import { useServices } from "../lib/services";
 import { useTyping } from "../lib/shortcuts";
@@ -55,7 +55,7 @@ export default function HomePage() {
                 <Link
                   to={first.route}
                   {...prefetch.onPath(first.route)}
-                  search={() => first.action.parameters}
+                  search={() => searchOf(first.action)}
                   className={styles.tile}
                   onKeyDown={move}
                   state={{

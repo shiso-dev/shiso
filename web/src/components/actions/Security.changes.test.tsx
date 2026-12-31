@@ -8,7 +8,14 @@ import Security from "./Security";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const LIMITS = { idle_minutes: 30, max_hours: 12 };
+const RANGE = { minimum: 5, maximum: 120, floor: 1, ceiling: 1000 };
+const LIMITS = {
+  idle_minutes: 30,
+  max_hours: 12,
+  ranges: {
+    idle_minutes: { ...RANGE, warning: "Suggested: 5 to 120. Check." },
+  },
+};
 
 function setup() {
   vi.stubGlobal(
@@ -53,4 +60,16 @@ it("sends only the limit that was changed, so the other one stays as somebody el
       { idle_minutes: 45 },
     ),
   );
+});
+
+it("says the suggested range once, also for a value outside it", async () => {
+  const { user } = setup();
+  const input = await screen.findByLabelText(
+    "Sign out after inactivity (minutes)",
+  );
+  await screen.findByText("Suggested: 5 to 120.");
+  await user.clear(input);
+  await user.type(input, "300");
+  expect(await screen.findAllByText(/Suggested/)).toHaveLength(1);
+  expect(screen.getByText("Suggested: 5 to 120. Check.")).toBeTruthy();
 });

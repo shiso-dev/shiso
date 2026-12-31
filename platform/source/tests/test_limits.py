@@ -62,7 +62,7 @@ def test_too_many_branches_are_not_fetched_until_they_are_few_enough(
     git.asked.clear()
     look(repository)
     assert repository.state == "branches" and "fetch" not in asked(git)
-    assert repository.get_state_display() == "More branches than the limit in the settings"
+    assert repository.get_state_display() == "Too many branches"
     assert Branch.objects.filter(repository=repository, gone_since=None).count() == 10
     git.branches = branches(3)
     Repository.objects.update(next_look_at=timezone.now())  # nobody has to do anything

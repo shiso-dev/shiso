@@ -157,8 +157,9 @@ export default function Security() {
               const range = limits.data?.ranges?.[field];
               const suggested =
                 range?.minimum != null && range.maximum != null
-                  ? `Suggested ${range.minimum} to ${range.maximum}. `
+                  ? `Suggested: ${range.minimum} to ${range.maximum}.`
                   : "";
+              const outside = !errors[field] && outsideSuggestion(value, range);
               return (
                 <div className={styles.column} key={id}>
                   <FieldGroup>
@@ -174,14 +175,13 @@ export default function Security() {
                       />
                       <FieldHelp
                         id={`${id}-help`}
-                        tone={errors[field] ? "error" : "hint"}
+                        tone={
+                          errors[field] ? "error" : outside ? "issue" : "hint"
+                        }
                       >
                         {errors[field]?.join(" ") ??
-                          `${suggested}${help}`.trim()}
+                          `${outside ? range?.warning : suggested} ${help}`.trim()}
                       </FieldHelp>
-                      {!errors[field] && outsideSuggestion(value, range) && (
-                        <FieldHelp tone="issue">{range?.warning}</FieldHelp>
-                      )}
                     </FieldRow>
                   </FieldGroup>
                 </div>

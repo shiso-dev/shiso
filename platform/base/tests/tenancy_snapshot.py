@@ -163,6 +163,8 @@ ADDED_MENU_ITEMS = {  # after the snapshot
     "monitoring.monitoring_maintenancewindow_menu",
     "base.mail_server_mailserver_menu",
     "mail.mail_notification_menu",
+    "backup.backup_menu_backups",
+    "source.source_menu_code",
     "base.tenancy_client_menu",  # Clients had no entry of its own before the app switcher
 }
 
