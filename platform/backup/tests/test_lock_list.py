@@ -9,7 +9,18 @@ from django.utils import timezone
 
 from base.tests.backup_storage_helpers import storage  # noqa: F401
 
-from .lock_helpers import DAY, FILES, Locks, bucket, closed, counts, root, second_copy, send_to
+from .lock_helpers import (
+    DAY,
+    FILES,
+    Locks,
+    bucket,
+    closed,
+    counts,
+    rested,
+    root,
+    second_copy,
+    send_to,
+)
 from .look_helpers import Restic, Sent, look, restic
 from .test_send import (
     _roles,
@@ -59,6 +70,7 @@ def test_2500_files_on_three_pages_and_only_new_ones_asked_again(
     bucket.cut, bucket.lists, bucket.heads = False, [], []
     connected: list[str] = bucket.connected  # type: ignore[attr-defined]
     made = len(connected)
+    rested()
     look()
     assert counts(sent.copy)
     assert bucket.lists == [root(sent)] * 3
@@ -100,6 +112,7 @@ def test_a_run_that_ended_early_goes_on_where_it_was(
     assert not counts(sent.copy)
     assert not closed(sent)
     bucket.heads_left, bucket.heads = None, []
+    rested()
     look()
     assert 0 < len(bucket.heads) < len(files)  # on, and not from the beginning
     # what the run before found about a file is not lost

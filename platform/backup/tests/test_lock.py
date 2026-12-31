@@ -20,6 +20,7 @@ from .lock_helpers import (
     closed,
     counts,
     fill,
+    rested,
     root,
     second_copy,
     send_to,
@@ -55,8 +56,8 @@ def usable(sent: Sent) -> bool:
     return bool(sent.backup.state == Backup.State.USABLE)
 
 
-def refused_as_unlocked(sent: Sent, *, was_usable: bool = False) -> None:
-    """The copy does not count, the destination loses its word, and the store takes no more."""
+def refused_as_unlocked(sent: Sent, *, was_usable: bool = False, word: str = "changeable") -> None:
+    """The copy does not count and the store takes no more; `word`: what the destination keeps."""
     copy = sent.copy
     assert copy.unseen_why == "not_locked"
     assert not counts(copy) and copy.seen_at is not None  # it was found, only not safe
@@ -64,7 +65,7 @@ def refused_as_unlocked(sent: Sent, *, was_usable: bool = False) -> None:
     assert copy.state == "stored"  # it is there: nothing is sent again, nothing deleted
     assert closed(sent) and store_of(sent).closed_why
     where = Destination.objects.get(pk=copy.destination_id)
-    assert where.protection == "changeable" and where.protection_reason
+    assert where.protection == word and bool(where.protection_reason) is (word == "changeable")
 
 
 def test_a_copy_whose_files_are_all_locked_counts(sent: Sent, bucket: Locks) -> None:
@@ -112,10 +113,13 @@ def test_one_file_without_a_lock_and_the_copy_does_not_count(
 ) -> None:
     fill(bucket, sent)  # the bucket says it locks: what one file has counts, not that
     spoil(bucket, sent, case)
+    # a hidden or written-over file says nothing about what the destination locks today
+    unlocked = case.startswith(("a file of", "a lock that"))
+    word = "changeable" if unlocked else "unchangeable"
     look()
-    refused_as_unlocked(sent)
+    refused_as_unlocked(sent, word=word)
     look()
-    refused_as_unlocked(sent)
+    refused_as_unlocked(sent, word=word)
 
 
 @pytest.mark.parametrize("name", ["snapshots/s1", "locks/l1", "unlocked locks/l2"])
@@ -238,6 +242,7 @@ def test_a_storage_that_does_not_answer_changes_nothing(
     assert not closed(sent)
     assert Destination.objects.get(pk=copy.destination_id).protection == "unchangeable"
     bucket.refuses_lists = bucket.refuses_heads = False
+    rested()
     look()
     assert counts(sent.copy) and usable(sent)
     assert (sent.copy.unseen_why, sent.copy.unseen_since) == ("", None)
@@ -252,5 +257,6 @@ def test_a_list_without_the_files_that_restic_found_proves_nothing(
     assert bucket.lists
     assert not counts(sent.copy) and not usable(sent)
     bucket.lists_nothing = False
+    rested()
     look()
     assert counts(sent.copy) and usable(sent)

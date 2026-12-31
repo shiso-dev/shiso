@@ -184,6 +184,11 @@ def second_copy(sent: Sent, restic: Restic) -> BackupCopy:
     return copy
 
 
+def rested() -> None:
+    """The hour after a failed look has passed."""
+    Repository.objects.update(locks_failed_at=timezone.now() - dt.timedelta(minutes=61))
+
+
 def counts(copy: BackupCopy) -> bool:
     """Of one copy and of many: the property and the `Q` say the same."""
     row = BackupCopy.objects.get(pk=copy.pk)
