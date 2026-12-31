@@ -11,6 +11,7 @@ from django.test import Client as WebClient
 from django.urls import resolve
 
 from .mfa_flow_helpers import ACTIVATE, login, make_user
+from .mfa_helpers import add_totp
 
 pytestmark = [
     pytest.mark.django_db,
@@ -41,5 +42,8 @@ def test_an_add_on_route_goes_through_the_two_step_gate():
     client = login(make_user("root", "administrator"))  # no two-step set up
     response = client.get("/signin-example/status")
     assert (response.status_code, response["Location"]) == (302, ACTIVATE)
-    ok = login(make_user("dev", "developer")).get("/signin-example/status")
+    dev = make_user("dev", "developer")
+    signed_in = login(dev)
+    add_totp(dev)  # judged on the next question
+    ok = signed_in.get("/signin-example/status")
     assert (ok.status_code, ok.content) == (200, b"example add-on")

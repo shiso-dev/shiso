@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import errno
 import http.server
+import ipaddress
 import json
 import os
 import socket
@@ -174,11 +175,36 @@ def is_own(address: str) -> bool:
     return True
 
 
+ROUTES = Path("/proc/net/route")  # the kernel's table of the container's networks
+
+
+def is_neighbour(address: str) -> bool:
+    """Whether the address is another one of a network the container is on, and not that network's
+    gateway: the host's own connections come from the gateway. Without the table nobody is."""
+    try:
+        rows = [line.split() for line in ROUTES.read_text("ascii").splitlines()[1:]]
+    except OSError:
+        return False
+
+    def read(field: str) -> str:  # written as the machine holds the number
+        return str(ipaddress.IPv4Address(int(field, 16).to_bytes(4, sys.byteorder)))
+
+    gateways = {read(row[2]) for row in rows if int(row[2], 16)}
+    networks = [
+        ipaddress.IPv4Network(f"{read(row[1])}/{read(row[7])}")
+        for row in rows
+        if not int(row[2], 16) and int(row[7], 16)
+    ]
+    caller = ipaddress.IPv4Address(address)
+    return address not in gateways and any(caller in network for network in networks)
+
+
 class Server(http.server.ThreadingHTTPServer):
     def verify_request(self, request: Any, client_address: Any) -> bool:
-        """A program that Git started must not order something under another repository's number:
-        a connection from inside the container is closed unread."""
-        return not is_own(client_address[0])
+        """The service asks for no proof, so only a neighbour of its network is read: not the host,
+        nor anyone further away. And a program that Git started must not order something under
+        another repository's number: a connection from inside the container is closed unread."""
+        return not is_own(client_address[0]) and is_neighbour(client_address[0])
 
 
 def _json(answer: dict[str, Any]) -> bytes:

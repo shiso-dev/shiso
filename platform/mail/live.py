@@ -83,6 +83,8 @@ def look(request: HttpRequest) -> HttpResponse:
     asked.META = {**request.META, f"HTTP_{BACKGROUND_HEADER.upper().replace('-', '_')}": "1"}
     asked.__dict__.pop("headers", None)
     asked.__dict__.pop("_cached_user", None)  # found by the web process, where it serves the poll
+    for kept in ("_authority", "_readings"):  # what `authority_of` remembers is for one look
+        asked.__dict__.pop(kept, None)
     set_urlconf("shiso.urls")  # the checks name pages of the web process
     try:
         answer = _checked()(asked)

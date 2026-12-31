@@ -8,7 +8,12 @@ from django.utils import timezone
 
 from base.accounts import services as account_services
 from base.tests.approvals_helpers import events, grant
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+)
 from base.tests.u6b1_retry_helpers import UNKNOWN
 from fleet.agents.models import AgentTask
 from fleet.operations import leases, services
@@ -221,7 +226,7 @@ def test_reconcile_is_refused_for_everyone_but_an_administrator():
     operation, resource = blocked(admin)
     dev = make_user("dev")
     grant(dev, "developer")
-    nomfa = make_user("nomfa")
+    nomfa = make_user_without_two_step("nomfa")
     grant(nomfa, "administrator")
     for who in (dev, nomfa):
         assert reconcile(who, resource, note="Checked.").status_code == 403

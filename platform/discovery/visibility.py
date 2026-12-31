@@ -39,6 +39,14 @@ def attributes_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     return {k: v for k, v in attributes.items() if k not in _RUNTIME_DATABASE_KEYS}
 
 
+def members_for(ctx: AuthorityContext, resource: Resource) -> list[dict[str, Any]]:
+    """The environments sharing `resource` that this caller sees; it asks the database nothing."""
+    members: list[dict[str, Any]] = resource.derived.get("members", [])
+    if ctx.is_administrator:
+        return members
+    return [m for m in members if m["environment"] in ctx.environment_ids]
+
+
 def derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     """`_derived_for`, computed once per loaded row: a serializer asks from several fields."""
     cached = resource.__dict__.get("_scoped_derived")
@@ -55,7 +63,7 @@ def _derived_for(ctx: AuthorityContext, resource: Resource) -> dict[str, Any]:
     derived: dict[str, Any] = resource.derived
     if ctx.is_administrator:
         return derived
-    members = [m for m in derived.get("members", []) if m["environment"] in ctx.environment_ids]
+    members = members_for(ctx, resource)
     if resource.kind == Resource.Kind.POSTGRES_SERVER:
         seen = set(
             visible_resources(ctx)

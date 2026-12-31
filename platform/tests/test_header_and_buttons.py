@@ -13,6 +13,7 @@ from base.mail_server.models import MailServer
 from base.tenancy.models import Client, Environment, Project
 from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.m02_world import ensure_roles
+from base.tests.mfa_helpers import add_totp
 from base.view_engine.registry import declarations
 from fleet.operations import services
 from fleet.tests.agents_helpers import make_host
@@ -40,6 +41,7 @@ def world() -> dict[str, Any]:
         project=project, client=client, name="Acme ERP / Staging", kind="staging"
     )
     consultant = User.objects.create(username="hb-consultant")
+    add_totp(consultant)
     Grant.objects.create(
         user=consultant, role=Role.objects.get(key="functional_consultant"), client=client
     )

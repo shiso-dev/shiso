@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 from lxml import etree
@@ -190,6 +191,7 @@ def test_lowering_the_approvers_permission_ends_their_approval(world, monkeypatc
 def test_a_raise_still_needs_the_mfa_the_role_requires(world):
     require_mfa_for("developer")
     user = dev(world)
+    Authenticator.objects.filter(user=user).delete()
     override(user, "approve_prod_change", "all")
     assert view(user).granted_client_ids == frozenset()
     add_totp(user)

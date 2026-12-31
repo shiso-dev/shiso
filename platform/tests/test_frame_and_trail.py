@@ -5,6 +5,7 @@ import pytest
 from django.test import Client as WebClient
 
 from base.accounts.models import Grant, Role, User
+from base.tests.mfa_helpers import add_totp
 from base.tests.outbox_helpers import committed
 from base.view_engine.declarations import Input, walk
 from base.view_engine.registry import declarations
@@ -15,6 +16,7 @@ pytestmark = [committed]
 
 
 def web(user: User) -> WebClient:
+    add_totp(user)  # everyone has two-step sign-in, or only the set-up answers
     client = WebClient()
     client.force_login(user)
     return client

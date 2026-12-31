@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import ErrorDetail, NotAuthenticated
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -34,7 +34,8 @@ from base.view_engine.looks import look
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     """Service-level ValidationError and a taken unique value become a 400 instead of a 500, and a
-    missing value is asked for in a person's words."""
+    missing value is asked for in a person's words. A request of nobody signed in carries a code,
+    so the web app goes to sign-in instead of saying "not found"."""
     if isinstance(exc, IntegrityError) and (said := taken_in_database(exc, context.get("view"))):
         exc = serializers.ValidationError(said)
     if isinstance(exc, DjangoValidationError):
@@ -43,7 +44,10 @@ def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | Non
         )
     if isinstance(exc, serializers.ValidationError):
         exc.detail = _say_required(exc.detail)
-    return drf_exception_handler(exc, context)
+    response = drf_exception_handler(exc, context)
+    if response is not None and isinstance(exc, NotAuthenticated):
+        response.data["code"] = "not_signed_in"
+    return response
 
 
 def _say_required(detail: Any) -> Any:
@@ -182,15 +186,26 @@ def _grant_lines(holder: User, context: Mapping[str, Any]) -> list[dict[str, Any
 class PersonSerializer(UserSerializer):
     """One person and their access: the record page of People and access."""
 
+    two_step = serializers.SerializerMethodField()
     grants = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        fields = [*UserSerializer.Meta.fields, "first_name", "last_name", "grants", "permissions"]
+        fields = [
+            *UserSerializer.Meta.fields,
+            "first_name",
+            "last_name",
+            "two_step",
+            "grants",
+            "permissions",
+        ]
         read_only_fields = [
             f for f in fields if f not in ("username", "email", "first_name", "last_name")
         ]
         extra_kwargs = {"email": {"required": True, "allow_blank": False}}
+
+    def get_two_step(self, obj: User) -> str:
+        return "On" if services.has_totp(obj) else "Not set up"
 
     def get_grants(self, obj: User) -> list[dict[str, Any]]:
         return _grant_lines(obj, self.context)

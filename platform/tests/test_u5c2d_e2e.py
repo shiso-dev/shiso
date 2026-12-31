@@ -17,6 +17,7 @@ from base.accounts.models import Grant, Role, User
 from base.audit.models import AuditEvent
 from base.configuration.values import settings_value
 from base.tenancy.models import Client
+from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.outbox_helpers import committed
 from base.tests.setup_admin_helpers import GOOD_PASSWORD
 
@@ -80,13 +81,14 @@ def browser_errors(page):
 
 @pytest.fixture
 def person(ui_world) -> User:
-    """A developer who can sign in with a password (no two-step code is required of developers)."""
+    """A developer who can sign in with a password and, as everyone does, a two-step code."""
     user = User.objects.create_user("u5c2d-person", "person@example.com", GOOD_PASSWORD)
     Grant.objects.create(
         user=user,
         role=Role.objects.get(key="developer"),
         client=Client.objects.get(slug="u4a-acme"),
     )
+    add_totp(user)
     return user
 
 
@@ -149,7 +151,10 @@ def test_warning_stay_signed_in_then_expiry_and_back_to_the_same_page(
     page.locator('[name="login"]').fill(person.username)
     page.locator('[name="password"]').fill(GOOD_PASSWORD)
     page.get_by_role("button", name="Sign in", exact=True).click()
-    expect(page).to_have_url(f"{live_server.url}/clients?view=list")
+    with clock():
+        page.locator('[name="code"]').fill(code_at(add_totp(person)))  # the secret they have
+        page.get_by_role("button", name="Verify code").click()
+        expect(page).to_have_url(f"{live_server.url}/clients?view=list")
     settled(page)
 
 

@@ -15,8 +15,8 @@ from .u6c1_permissions_helpers import dev
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALL: set[str] = set(level_sets.LEVELS)
-CHECKS = {"for_user", "holds", "capable_grants", "has_capability", "effective_level", "_capable",
-          "holds_capability"}  # fmt: skip
+CHECKS = {"for_user", "for_people", "authority_of", "holds", "has_capability",
+          "_capable", "holds_capability"}  # fmt: skip
 
 
 NOT_SHOWN_YET = {"trigger_backup"}  # works, and comes to the role page later

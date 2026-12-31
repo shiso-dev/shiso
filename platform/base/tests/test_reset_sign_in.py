@@ -92,7 +92,7 @@ def test_the_link_sets_a_new_password_once_and_the_person_signs_in_without_a_cod
     browser = APIClient()
     response = browser.post("/accounts/login/", {"login": user.username, "password": NEW_PASSWORD})
     assert response.status_code == 302 and not asks_for_code(response)
-    assert browser.get(SEEN).status_code == 200
+    assert browser.get(SEEN).json()["code"] == "two_step_required"
 
 
 def test_a_second_reset_replaces_the_first_link(admin, person):
