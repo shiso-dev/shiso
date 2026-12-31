@@ -66,6 +66,7 @@ def test_people_and_pending_invitations_are_administrator_only():
         "is_archived": False,
         "is_service_account": False,
         "two_step_missing": False,
+        "pending_invitation": False,
         "last_login": None,
         "actions": {
             "edit": {"allowed": True},
