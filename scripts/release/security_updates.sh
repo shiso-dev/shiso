@@ -1,7 +1,7 @@
 #!/bin/sh
 # An image with waiting security updates is not released.
 #   security_updates.sh <image>
-# Exit 1 if apt names a package from Debian's security archive, or if the look did not work.
+# Exit 3 if apt names a package from Debian's security archive, 1 if the look did not work.
 set -u
 export LC_ALL=C
 [ $# -eq 1 ] || { echo "usage: security_updates.sh <image>" >&2; exit 2; }
@@ -20,5 +20,5 @@ fi
 waiting=$(printf '%s\n' "$said" | sed -n '/^Inst .*Debian-Security:/s/^Inst \([^ ]*\).*/\1/p')
 if [ -n "$waiting" ]; then
     echo "security_updates: $1 lacks security updates of Debian: $(printf '%s' "$waiting" | tr '\n' ' ')" >&2
-    exit 1
+    exit 3
 fi

@@ -105,7 +105,14 @@ inside 'cd /opt/shiso && test -s LICENSE && test -s COPYING && test -s NOTICE' |
 sums='LC_ALL=C sha256sum -- *'
 [ "$(inside "cd /opt/shiso/agent-dist && $sums")" = "$(cd "$WORK/agent" && eval "$sums")" ] ||
   fail "the agent's files in the image are not the ones handed to the build"
-sh scripts/release/security_updates.sh "$IMAGE"
+# Waiting updates stop a release, not a test release: Debian's new packages are no fault of a change.
+updates=0
+sh scripts/release/security_updates.sh "$IMAGE" || updates=$?
+case $updates in
+  0) ;;
+  3) echo "::warning::The image has waiting security updates: move the pin of its base image" ;;
+  *) fail "the look for security updates did not work" ;;
+esac
 
 key() { head -c 32 /dev/urandom | base64 | tr '+/' '-_'; }
 docker run -d --name "$NAME" -p 127.0.0.1::8000 --read-only --tmpfs /tmp --cap-drop ALL \
