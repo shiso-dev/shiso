@@ -199,8 +199,8 @@ def test_two_environments_of_one_name_give_two_subjects(w, smtp):
         type(made.env).objects.filter(pk=made.env.pk).update(name="Production")
         say(w.ann if made is w.a else w.bob, made.env, "x", mentions=[w.admin.pk])
     assert sorted(m["Subject"] for m in send(smtp)) == [
-        "Environment Project a / Production",
-        "Environment Project b / Production",
+        "Environment: Project a / Production",
+        "Environment: Project b / Production",
     ]
 
 
@@ -269,7 +269,9 @@ def test_an_incident_says_what_is_wrong_and_names_its_project_once(w, smtp, stor
     api = api_as(reader)
     titles = [f"{incident.rule.label} on Env a" for incident in found]
     for incident, title in zip(found, titles, strict=True):
-        shown = api.get(f"/api/v1/models/monitoring.incident/{incident.pk}/").json()
+        response = api.get(f"/api/v1/models/monitoring.incident/{incident.pk}")
+        assert response.status_code == 200, response.content
+        shown = response.json()
         assert (shown["title"], shown["project_name"]) == (title, "Project a")
     rows = api.get("/api/v1/models/mail.notification/").json()["results"]
     assert sorted((row["record_context"], row["record"]) for row in rows) == sorted(

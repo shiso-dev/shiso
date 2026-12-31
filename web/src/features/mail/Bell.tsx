@@ -27,7 +27,9 @@ const entry =
   (section: DropdownItem["section"], opened?: (id: number) => void) =>
   (row: RecordData): DropdownItem => ({
     key: String(row.id),
-    label: recordName(row, "record", "record_context"),
+    // the project is cut first, so the name of the place stays in sight
+    lead: row.record_context ? `${text(row.record_context)} / ` : "",
+    label: recordName(row, "record", "record_context", true),
     description: [
       text(row.record_type),
       age(new Date(text(row.created_at))),
