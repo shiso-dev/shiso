@@ -317,6 +317,30 @@ type work struct {
 	changed []string // the paths that are not yet as they will be
 	unread  bool     // systemd has not read the units since they changed
 	fetch   fetchJob
+	group   string // the number of the group of the Odoo service, which may read the code
+}
+
+// The folder of an environment is closed to everybody but root and the group of its Odoo service, and with it all
+// that lies below: one client's code is not for another one's.
+const codeMode = 0o750
+
+// serviceGroup is the number of the group that the Odoo service runs in: Group= of its unit, else that of its user.
+func (s server) serviceGroup(ctx context.Context, l List) (string, error) {
+	units, err := s.units(ctx, l.systemd())
+	if err != nil {
+		return "", err
+	}
+	name := units[0].one("Group")
+	if name == "" {
+		who, err := s.account(ctx, l.User)
+		return who.gid, err
+	}
+	line, err := s.run(ctx, 0, "getent", "group", "--", name)
+	f := strings.Split(strings.TrimSpace(line), ":")
+	if err != nil || len(f) != 4 {
+		return "", fmt.Errorf("there is no group %q", name)
+	}
+	return f[2], nil
 }
 
 func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
@@ -335,7 +359,7 @@ func dropIn(unit, python string, closable bool) string {
 }
 
 // Below a release's code, a module lies at most three levels deep: OCA/server-tools/<module> is one of a submodule.
-// The agent may list these folders and read the manifests, and nothing else of the client's code. The helper matches
+// Of the client's code the agent may list these folders and read the manifests, through the helper, and no more. The helper matches
 // the real path, so the link that names the running release is of no use here.
 func (l List) readable() []string {
 	code := l.folder() + "/releases/*/code"
@@ -350,8 +374,11 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	}
 	unit := l.unitName() + ".service"
 	root, group := strconv.Itoa(s.uid), strconv.Itoa(s.gid)
+	if w.group, err = s.serviceGroup(ctx, l); err != nil {
+		return w, err
+	}
 	w.folders = []folder{
-		{envDir, root, group, 0o755}, {l.folder(), root, group, 0o755}, {l.stateFolder(), root, group, 0o700},
+		{envDir, root, group, 0o755}, {l.folder(), root, w.group, codeMode}, {l.stateFolder(), root, group, 0o700},
 		{l.releases(), root, group, 0o755}, {helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
 		{requestDir, root, group, 0o755}, {RequestFolder(unit), agentUser.uid, group, 0o750},
 		{RequestFolder(place.Unit(l.Environment)), agentUser.uid, group, 0o750},
@@ -365,6 +392,10 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 			w.changed = append(w.changed, f.path)
 		} else if err != nil || !info.IsDir() || f.uid == root && !s.rootOnly(f.path) {
 			return w, fmt.Errorf("%s is a link or a file, or somebody other than root can write there", f.path)
+		} else if f.path == l.folder() { // an earlier setup left it open to every user of the server
+			if _, _, gid, err := s.ownerOf(f.path); err != nil || gid != f.gid || info.Mode().Perm() != codeMode {
+				w.changed = append(w.changed, f.path)
+			}
 		}
 	}
 	if err := s.idle(ctx, placeName(l.Environment)); err != nil {
@@ -406,7 +437,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + placing, placeText(l.Environment), 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + placing, placeText(l.Environment, w.group), 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -509,6 +540,7 @@ This Odoo gets a drop-in, and is not restarted now:
 %s
 `, dropIn(w.list.systemd(), w.list.pythonPath(), true))
 	}
+	fmt.Fprintf(out, "\nRoot and the group number %s of %s can read the code that is deployed here, and no other user. Whatever else runs in that group, the Odoo of another environment too, can read it.\n", w.group, w.list.systemd())
 	if len(shared) > 0 {
 		fmt.Fprintln(out, "\nSHARED: code that is deployed here can reach more than this environment, so every deploy needs a person with the code:")
 		for _, who := range shared {

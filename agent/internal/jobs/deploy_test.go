@@ -798,7 +798,7 @@ func TestDeployWhatIsWritten(t *testing.T) {
 			t.Errorf("%s", call)
 		}
 	}
-	for path, mode := range map[string]os.FileMode{"/var/lib/shiso-closed": 0o755, "/opt/shiso/envs/41": 0o755, "/var/lib/shiso-deploy/41": 0o700, state41: 0o600, list41: 0o644, RequestFolder("/var/lib/shiso-jobs/shiso-job-deploy-acme-prod")[len("/var/lib/shiso-jobs"):]: 0o750} {
+	for path, mode := range map[string]os.FileMode{"/var/lib/shiso-closed": 0o755, "/opt/shiso/envs/41": 0o750, "/var/lib/shiso-deploy/41": 0o700, state41: 0o600, list41: 0o644, RequestFolder("/var/lib/shiso-jobs/shiso-job-deploy-acme-prod")[len("/var/lib/shiso-jobs"):]: 0o750} {
 		if info, err := os.Lstat(w.s.at(path)); err != nil || info.Mode().Perm() != mode { // case 11: nobody else reads the requests
 			t.Errorf("%s: %v %v", path, info, err)
 		}
@@ -1053,5 +1053,34 @@ func TestBackupFolderBesideADeployJob(t *testing.T) {
 	var out bytes.Buffer
 	if list(&out); !strings.HasSuffix(out.String(), "\nshiso-job-deploy-acme-prod  SHISO deploy to odoo-17.service: environment 41\nshiso-job-fetch-e41  SHISO fetch for environment 41\nshiso-job-place-e41  SHISO place for environment 41\n") {
 		t.Error(out.String())
+	}
+}
+
+// The code is for root and the group of the Odoo service alone, also in a folder that an earlier setup left open.
+func TestDeployClosesTheCodeToOtherUsers(t *testing.T) {
+	const envFolder = "/opt/shiso/envs/41"
+	w := newWorld(t)
+	out := w.mustAllow(argsOf())
+	if got := w.owned[w.s.at(envFolder)]; got != [2]string{strconv.Itoa(os.Getuid()), "4041"} {
+		t.Errorf("owner: %v of %v", got, w.owned)
+	}
+	if !strings.Contains(out, "group number 4041") {
+		t.Errorf("the group is not said: %s", out)
+	}
+	if unit := w.read("/etc/systemd/system/shiso-job-place-e41.service"); !strings.Contains(unit, "ExecStartPre=+/usr/local/bin/shiso-agent job run place --environment 41 --group 4041\n") {
+		t.Errorf("unit: %s", unit)
+	}
+	os.Chmod(w.s.at(envFolder), 0o755)
+	w.mustAllow(argsOf())
+	if info, err := os.Lstat(w.s.at(envFolder)); err != nil || info.Mode().Perm() != 0o750 {
+		t.Errorf("not closed again: %v %v", info, err)
+	}
+	if out := w.mustAllow(argsOf()); !strings.Contains(out, "nothing changes") {
+		t.Errorf("again: %s", out)
+	}
+	w.units[odoo]["Group"], w.groups["web"] = "web", "4077"
+	w.mustAllow(argsOf())
+	if got := w.owned[w.s.at(envFolder)][1]; got != "4077" {
+		t.Errorf("Group= of the unit: %s", got)
 	}
 }

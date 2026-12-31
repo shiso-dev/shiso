@@ -77,10 +77,14 @@ Add `--unit odoo-17.service` while the environment was never set up. It shows wh
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
 | `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
-| `/opt/shiso/envs/<environment>/` | The releases |
+| `/opt/shiso/envs/<environment>/` | The releases. Only root and the group of the Odoo service can enter this folder, so no other user of the server reads the code |
+| `/etc/systemd/system/shiso-job-fetch-e<environment>.service` | The job that fetches code, as a user of its own, `shiso-fetch-<environment>`, which alone can read what it fetched |
+| `/etc/systemd/system/shiso-job-place-e<environment>.service` | The job that puts fetched code in place as a release. It runs as root with one right, to read what others own, can write only in `releases/`, and has no network |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
 | `/var/lib/shiso-deploy/<environment>/fingerprint.key` | A random key, for root only. The job names the state of `odoo.conf` by a mark made with it, so nobody can try passwords with that mark |
-| `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. No other file of the code can be read |
+| `/etc/shiso-agent/helper.toml` | The job on the helper's lists, and for the scans the folders of the releases with the `__manifest__.py` of each module. The agent can read no other file of the code |
+
+The group of the Odoo service is the `Group=` of its unit, and without one the group of its user. Whatever else runs in that group can read the code, so two environments whose services have the same group can read each other's code: give each service a group of its own to keep them apart. A service of `--also` that runs as another user needs that group to read the code. After you change the group of a service, set up deploys again.
 
 ## What a deploy changes in `odoo.conf`
 

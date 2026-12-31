@@ -760,7 +760,7 @@ The `resource` of both is `environment:<id>`. The agent refuses a unit that does
 
 ### E.11 `core.place.start`, `core.place.status` (`type_version` 1)
 
-The place job of one environment, `shiso-job-place-e<id>.service`, puts a fetched commit in place as a release, `/opt/shiso/envs/<id>/releases/<name>`. It runs as root, with the one right to read what others own, without a network, starts no program, and alone creates and deletes release folders. No task waits for its end.
+The place job of one environment, `shiso-job-place-e<id>.service`, puts a fetched commit in place as a release, `/opt/shiso/envs/<id>/releases/<name>`. It runs as root, with the one right to read what others own, without a network, starts no program, and alone creates and deletes release folders. No task waits for its end. The folder `/opt/shiso/envs/<id>` is `0750`, of root and the group of the Odoo service; setting up the deploys makes it so, and the unit does it again before each run.
 
 | Type | `args` | Mutation | Result |
 |---|---|---|---|
@@ -772,7 +772,7 @@ The `resource` of both is `environment:<id>`, and the unit has to be that enviro
 - **One lock.** The job takes the environment's lock without waiting; the deploy job and the command that allows deploys take the same one. While another has it (`locked`), or a change of the release is unfinished (`unfinished`), nothing is written or deleted.
 - **What stays.** Whatever `keep` says, the release behind `current`, the one that the state names as running, and the one asked for stay. Every other release that `keep` does not name is removed before a new one is placed. A request for a release that is there removes nothing.
 - **The files** are those of the fetch job's version of the commit, copied without following a link. Every file has to be that job's user's own and have one name. Links have to stay inside (`bad_link`); `.git`, empty folders and whatever is no file, folder or link are refused (`bad_tree`). The content number is counted over the copy (`content_number`). Then the copy gets its name in one step, root's, with no right to write for anybody. A release that is there is never written to (`name_taken` when it is another one).
-- **Limits that no request changes:** 5 GB for a release, 20 releases for an environment (`too_many_releases`), a tenth of the disk and of its files stays free, 10,000 links with 8 MB of paths and targets. A module (a folder with `__manifest__.py` and `__init__.py`) that is not part of another one lies at most two folders below the top (`module_too_deep`).
+- **Limits that no request changes:** 5 GB for a release, 20 releases for an environment (`too_many_releases`), a tenth of the disk and of its files stays free, 10,000 links with 8 MB of paths and targets; links that lead through each other so often that following them all would cost more than 10 million steps are refused (`links_too_tangled`). A module (a folder with `__manifest__.py` and `__init__.py`) that is not part of another one lies at most two folders below the top (`module_too_deep`).
 
 **Between the agent and the job.** The request is one line of JSON with `id`, `environment`, `release`, `commit`, `content_number` and `keep`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal, in the form of E.9: `started` with the `id`, numbered `part`s, `done` with their number.
 

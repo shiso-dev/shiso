@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"text/template"
 
 	"github.com/shiso-dev/shiso/agent/internal/jobs/place"
@@ -24,14 +26,31 @@ func placeName(environment int64) string {
 
 // RunPlace is `job run place`: the body of the unit, which root wrote.
 func RunPlace(args []string, out io.Writer) int {
-	var environment int64
+	var environment, group int64
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.Int64Var(&environment, "environment", 0, "")
+	f.Int64Var(&group, "group", 0, "") // only close the environment's folder, and give it to this group
 	if f.Parse(args) != nil || f.NArg() > 0 || environment < 1 {
 		return 2
 	}
-	return here.runPlace(context.Background(), environment, out)
+	if group > 0 {
+		return here.closeFolder(List{Environment: environment}, group)
+	}
+	// An end from outside, as after the time limit, is noticed: what is half copied goes.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	return here.runPlace(ctx, environment, out)
+}
+
+// closeFolder runs before the job and outside its sandbox, which can write in releases/ alone: it closes a folder of
+// the environment that was left open.
+func (s server) closeFolder(l List, group int64) int {
+	if err := s.ownFolder(l.folder(), strconv.Itoa(s.uid), strconv.FormatInt(group, 10), codeMode); err != nil {
+		fmt.Fprintln(os.Stderr, "place:", err)
+		return 1
+	}
+	return 0
 }
 
 // runPlace opens the four folders of the job. On the way to each only root can write.
@@ -59,10 +78,10 @@ func (s server) runPlace(ctx context.Context, environment int64, out io.Writer) 
 	return job.Run(ctx)
 }
 
-func placeText(environment int64) string {
+func placeText(environment int64, group string) string {
 	l := List{Environment: environment}
 	var b strings.Builder
-	if err := placeTemplate.Execute(&b, map[string]any{"Environment": environment, "Store": fetchStore(environment), "State": l.stateFolder(),
+	if err := placeTemplate.Execute(&b, map[string]any{"Environment": environment, "Group": group, "Store": fetchStore(environment), "State": l.stateFolder(),
 		"Releases": l.releases(), "Request": RequestFolder(place.Unit(environment))}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
@@ -113,13 +132,15 @@ func (s server) removePlaceAlone(ctx context.Context, environment int64, in io.R
 
 // The job runs as root and reads a folder that another user writes. So it has one right of root's, to read what others
 // own, and may write in the releases of its environment alone. It has no network and no socket of Docker, and it may
-// start no program but itself, which is one static file.
+// start no program but itself, which is one static file. NoExecPaths names no folder that is emptied here: systemd
+// would mount the server's own one over the empty one.
 var placeTemplate = template.Must(template.New("place").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
 Description=SHISO place for environment {{.Environment}}
 
 [Service]
 Type=exec
+ExecStartPre=+/usr/local/bin/shiso-agent job run place --environment {{.Environment}} --group {{.Group}}
 ExecStart=/usr/local/bin/shiso-agent job run place --environment {{.Environment}}
 RuntimeMaxSec=20min
 TimeoutStopSec=60
@@ -139,7 +160,7 @@ TemporaryFileSystem=/run:ro /var:ro
 BindReadOnlyPaths={{.Store}} {{.State}} {{.Request}}
 ReadWritePaths={{.Releases}}
 InaccessiblePaths=-/srv -/mnt -/media
-NoExecPaths=/ /run /var /var/tmp {{.Store}} {{.State}} {{.Request}} {{.Releases}}
+NoExecPaths=/ /var/tmp {{.Releases}}
 ExecPaths=/usr/local/bin/shiso-agent
 ProtectHome=yes
 PrivateTmp=yes
