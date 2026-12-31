@@ -86,7 +86,12 @@ export interface ViewNode {
   dialog?:
     "operation" | "module" | "history" | "allow_operations" | "server_setup";
   input?: InputSchema;
-  columns?: { name: string; label: string; input: InputSchema }[];
+  columns?: {
+    name: string;
+    label: string;
+    input: InputSchema;
+    weight?: number;
+  }[];
   weight?: number;
   phone_priority?: number;
   context?: string;
@@ -221,6 +226,8 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
 }
 export interface ListContext {
   page: ListPage;

@@ -60,6 +60,10 @@ class Action:
     # What the job of this operation's task needs to know, by name ({} for a step that needs
     # nothing): only the operation's own values. No request can name one (fleet.agents.job_secrets).
     secrets: Callable[[Any, Any], dict[str, str]] | None = None  # (Operation, AgentTask)
+    # How much of the server's memory each job of this operation may use, in MB: asked when its
+    # start is made, so it is no part of the plan. Jobs with such a limit run one after another on
+    # a server, and an operation whose turn it is not waits. None: its jobs do neither.
+    job_memory: Callable[[Any], int] | None = None  # (Operation)
     # What the operation keeps of a step's answer, which all who see its logs read (None: all of
     # it). A "reason" in what it keeps means the step failed, for that reason (not for a job that is
     # watched: its own end decides).

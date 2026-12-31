@@ -89,7 +89,8 @@ def test_the_operation_starts_the_job_of_this_database_and_watches_it(env, boss)
 def test_the_service_is_held_until_the_end(env, boss):
     operation = take(boss, env)
     start(operation, begin(operation)[0])
-    lease = ResourceLease.objects.get(operation=operation)
+    held = ResourceLease.objects.filter(operation=operation)
+    lease = held.get(resource__startswith="service:")
     assert lease.expires_at > timezone.now() + timedelta(hours=6)
 
 

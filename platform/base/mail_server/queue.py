@@ -21,6 +21,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from base.audit.redaction import scrub_error_text
@@ -37,6 +38,7 @@ MAX_ERROR = 300
 NOT_WRITTEN = "The email could not be written. The server log has the details."
 NO_SOURCE = "Nothing can write this email any more."
 BAD_ADDRESS = "The address is not one email address."
+UNFINISHED = "Gave up: the last attempts did not finish."
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,16 @@ def check_retry_minutes(raw: str, record: object = None) -> None:
     retry_steps(raw)
 
 
+def retry_warning() -> str:
+    """Said on the setting's form while `backoff` uses the default instead of the value."""
+    try:
+        retry_steps(str(settings_value("base.mail_retry_minutes")))
+    except ValueError as error:
+        used = ",".join(map(str, DEFAULT_STEPS))
+        return f"This value is not used, {used} counts instead: it {error}."
+    return ""
+
+
 def backoff(attempts: int) -> timedelta:
     """The wait after attempt number `attempts`: the steps in minutes, the last one repeating."""
     try:
@@ -103,6 +115,13 @@ def backoff(attempts: int) -> timedelta:
     ):  # the setting is checked when saved; a value that got in anyway cannot stop sending
         steps = DEFAULT_STEPS
     return timedelta(minutes=steps[min(attempts, len(steps)) - 1])
+
+
+def is_due(now: datetime) -> Q:
+    """Due, or waiting longer than any wait can be: set under a wrong clock or an older version.
+    The hour is for clocks that differ a little between workers."""
+    latest = now + timedelta(minutes=LONGEST_STEP, hours=1)
+    return Q(next_attempt_at__lte=now) | Q(next_attempt_at__gt=latest)
 
 
 def max_attempts() -> int:
@@ -137,7 +156,7 @@ def claim(now: datetime) -> OutgoingMail | None:
     with transaction.atomic():
         row = (
             OutgoingMail.objects.select_for_update(skip_locked=True)
-            .filter(state__in=OutgoingMail.WAITING, next_attempt_at__lte=now)
+            .filter(is_due(now), state__in=OutgoingMail.WAITING)
             .order_by("priority", "next_attempt_at", "id")
             .first()
         )
@@ -178,6 +197,9 @@ def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
 
 def attempt(row: OutgoingMail, content: Content | None = None) -> OutgoingMail:
     """Send a claimed row and store the result. `content`: from a caller with no source."""
+    # no result was ever stored for the earlier ones: the worker died, or storing failed
+    if row.source and row.attempts > max_attempts():
+        return _settle(row, services.Sent(ok=False, error=UNFINISHED))
     found = content or _composed(row)
     if isinstance(found, Content):
         row.address = (found.to or row.address)[:254]
@@ -207,11 +229,11 @@ def _settle(claimed: OutgoingMail, result: services.Sent | Skip) -> OutgoingMail
         if row.state != OutgoingMail.State.FAILED:
             row.next_attempt_at, row.stopped_at = None, timezone.now()
         row.save()
-        _tell(row)
+        tell(row)
         return row
 
 
-def _tell(row: OutgoingMail) -> None:
+def tell(row: OutgoingMail) -> None:
     """A source that fails to take the result must not undo it: a sent email would go again."""
     if source := _sources.get(row.source):
         try:

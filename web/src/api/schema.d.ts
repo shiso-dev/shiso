@@ -1353,6 +1353,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Whoever opens a commit has it read, once. */
         get: operations["models_source.commit_retrieve"];
         put?: never;
         post?: never;
@@ -2651,20 +2652,58 @@ export interface components {
         };
         Commit: {
             readonly id: number;
-            repository: number;
+            readonly repository: number;
             readonly repository_address: string;
             readonly name: string;
-            number: string;
-            title?: string;
-            author?: string;
+            readonly number: string;
+            readonly title: string;
+            readonly author: string;
             /** Format: date-time */
-            committed_at: string;
+            readonly committed_at: string;
             /**
              * @description Empty for a commit that force pushes took from every branch. The first ones only, and
              *     "and more" when there are others.
              */
             readonly branch_names: string[];
             readonly on_branch: boolean;
+            readonly state: components["schemas"]["CommitStateEnum"];
+            readonly state_label: string;
+        };
+        /** @description The page of one commit: also what it holds, once it was read. */
+        CommitContents: {
+            readonly id: number;
+            readonly repository: number;
+            readonly repository_address: string;
+            readonly name: string;
+            readonly number: string;
+            readonly title: string;
+            readonly author: string;
+            /** Format: date-time */
+            readonly committed_at: string;
+            /**
+             * @description Empty for a commit that force pushes took from every branch. The first ones only, and
+             *     "and more" when there are others.
+             */
+            readonly branch_names: string[];
+            readonly on_branch: boolean;
+            readonly state: components["schemas"]["CommitStateEnum"];
+            readonly state_label: string;
+            readonly reading: boolean;
+            readonly modules_note: string;
+            readonly packages_note: string;
+            readonly problems_note: string;
+            readonly has_submodules: boolean;
+            readonly has_modules: boolean;
+            readonly has_packages: boolean;
+            readonly modules_count: number | null;
+            readonly add_repository: {
+                name: string;
+                href: string;
+            }[] | null;
+            readonly modules: components["schemas"]["ModuleRow"][];
+            readonly python_packages: components["schemas"]["PackageRow"][];
+            readonly submodules: components["schemas"]["SubmoduleRow"][];
+            readonly problems: components["schemas"]["ProblemRow"][];
         };
         CommitListResponse: components["schemas"]["CommitPage"] | components["schemas"]["ListGroups"];
         CommitPage: {
@@ -2675,6 +2714,15 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Commit"][];
         };
+        /**
+         * @description * `unread` - Not read yet
+         *     * `reading` - Reading
+         *     * `waiting` - Waiting for a submodule
+         *     * `ready` - Ready
+         *     * `problems` - Has problems
+         * @enum {string}
+         */
+        CommitStateEnum: "unread" | "reading" | "waiting" | "ready" | "problems";
         /**
          * @description * `gt` - above
          *     * `ge` - at or above
@@ -3012,6 +3060,7 @@ export interface components {
                 name: string;
                 href: string;
             }[] | null;
+            readonly newest_commit_state: string | null;
             readonly code_state: string | null;
             /** Format: date-time */
             readonly code_reached_at: string | null;
@@ -3739,6 +3788,18 @@ export interface components {
                 };
             };
         };
+        ModuleRow: {
+            /** Module */
+            name: string;
+            version: string;
+            /** Depends on */
+            depends: string;
+            folder: string;
+            licence: string;
+            /** System programs */
+            system: string;
+            note: string;
+        };
         NamedLabel: {
             label: string;
             name: string;
@@ -4002,6 +4063,12 @@ export interface components {
         };
         OwnSessions: {
             sessions: components["schemas"]["OwnSession"][];
+        };
+        PackageRow: {
+            package: string;
+            /** Version */
+            rule: string;
+            asked_by: string;
         };
         Page: {
             /** @description Every entry: the number Clear history confirms */
@@ -4786,6 +4853,14 @@ export interface components {
             mentions?: number[];
             files?: string[];
         };
+        ProblemRow: {
+            effect: string;
+            /** Problem */
+            text: string;
+            /** Where */
+            file: string;
+            what_to_do: string;
+        };
         Project: {
             readonly id: number;
             client: number;
@@ -5567,6 +5642,12 @@ export interface components {
          * @enum {string}
          */
         StartPageEnum: "attention" | "projects" | "project";
+        SubmoduleRow: {
+            /** Folder */
+            path: string;
+            repository: string;
+            commit: string;
+        };
         Subtype: {
             key: string;
             name: string;
@@ -9521,6 +9602,7 @@ export interface operations {
                 search?: string;
                 /** @description Restrict search to one declared search field. */
                 search_field?: string;
+                state?: string;
                 /** @description IANA zone for date groups; defaults to the server time zone. */
                 timezone?: string;
             };
@@ -9556,7 +9638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Commit"];
+                    "application/json": components["schemas"]["CommitContents"];
                 };
             };
         };

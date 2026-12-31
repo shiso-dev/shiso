@@ -197,6 +197,7 @@ def test_a_backup_on_the_same_server_says_nothing_to_the_other_client(servers):
     start(first, begin(first)[0])
     user = person("operations of B", servers)
     second = take(user, b, "k2")
-    assert start(second, begin(second)[0])["outcome"] == "succeeded"  # another service, no waiting
+    assert begin(second) == [{"wait": True}]  # one job after another on a server
     text = str(api_as(user).get(f"{OPERATIONS}{second.pk}").data)
-    assert "one.service" not in text and str(first.pk) not in text
+    assert "Waiting for another job on the server." in text
+    assert "one.service" not in text and str(first.pk) not in text and on.name not in text

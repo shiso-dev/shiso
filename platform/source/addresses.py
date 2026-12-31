@@ -24,6 +24,7 @@ PRIVATE = (
 THIS_NETWORK = ipaddress.ip_network("0.0.0.0/8")
 LOOKUP_SECONDS = 5  # a person waits, and so does a thread of the web process
 LONGEST_PATH = 500  # what `Repository.path` holds
+BROKEN_ESCAPE = re.compile(r"%(?![0-9A-Fa-f]{2})")
 STILL_LOOKING_UP = "SHISO is still looking up your last address. Try again in a moment."
 # Who waits for a lookup, in this process: one person holds one of its threads at most.
 _looking: set[int] = set()
@@ -39,8 +40,10 @@ def parse(text: str) -> Address:
         address = read_address(text)
         if not address.host.rpartition(".")[2][0].isalpha():
             ipaddress.IPv4Address(address.host)  # not 127.1 or 0x7f000001
+        if BROKEN_ESCAPE.search(address.url):  # the server leaves such a path as it is
+            raise ValueError
         path = place(address)[1]
-        if len(path) > LONGEST_PATH or not path.isprintable():  # %00 is a zero byte by now
+        if not path or len(path) > LONGEST_PATH or not path.isprintable():  # %00 is a zero byte
             raise ValueError
     except (Refused, ValueError):
         raise AddressRefused(OTHER_FORM) from None
@@ -49,10 +52,11 @@ def parse(text: str) -> Address:
 
 def place(address: Address) -> tuple[str, str]:
     """Host and path, the same for every spelling of one repository."""
-    path = address.url.partition("://")[2].partition("/")[2]
-    if not path:  # git@host:path
+    if address.url.startswith(("https://", "ssh://")):
+        path = address.url.split("/", 3)[3]
+    else:  # git@host:path, where "://" is part of the path
         path = address.url.partition(":")[2]
-    path = re.sub(r"/+", "/", unquote(path)).strip("/")
+    path = re.sub(r"/+", "/", unquote(path, errors="strict")).strip("/")
     return address.host, path.removesuffix(".git")
 
 

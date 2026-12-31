@@ -8,6 +8,8 @@
     <field name="arch" type="xml">
       <list name="commits.list" string="Commits">
         <field name="name" string="Commit" weight="3"/>
+        <field name="state_label" string="Status" widget="status" ordering="state"
+               help="SHISO reads the newest commit of each branch that an environment follows, and any other one when somebody opens it.&#10;Ready: nothing stops a deploy; there can be remarks.&#10;Has problems: at least one problem stops a deploy.&#10;Waiting for a submodule: nothing else stops a deploy, but SHISO cannot read a submodule yet; the tab Problems says why."/>
         <field name="author" string="Author" ordering="author"/>
         <field name="committed_at" string="Date" widget="time" ordering="committed_at"/>
         <field name="branch_names" string="Branch" phone_priority="2"/>
@@ -23,6 +25,8 @@
     <field name="arch" type="xml">
       <form name="commits.form" string="Commit" title="name">
         <group name="details" string="Commit">
+          <field name="state_label" readonly="1" string="Status" widget="status"
+                 help="SHISO reads the newest commit of each branch that an environment follows, and any other one when somebody opens it.&#10;Ready: nothing stops a deploy; there can be remarks.&#10;Has problems: at least one problem stops a deploy.&#10;Waiting for a submodule: nothing else stops a deploy, but SHISO cannot read a submodule yet; the tab Problems says why."/>
           <field name="author" readonly="1" string="Author"/>
           <field name="committed_at" readonly="1" string="Date" widget="time"/>
           <field name="branch_names" readonly="1" string="Branch"
@@ -34,7 +38,37 @@
                  route="/repositories" reference_id="repository"/>
           <field name="number" readonly="1" string="Hash" widget="copy_clipboard"
                  help="The full number of the commit, by which Git and your Git host know it."/>
+          <field name="modules_count" readonly="1" string="Modules"/>
         </group>
+        <notebook>
+          <page name="modules_tab" string="Modules">
+            <field name="modules_note" readonly="1" string="Modules" block="1"
+                   invisible="[('modules_note', '=', '')]"/>
+            <field name="modules" readonly="1" string="Found in this commit" widget="line_table" block="1"
+                   invisible="[('has_modules', '=', False)]"
+                   help="In the order in which Odoo looks for them: the main repository first, then the submodules.&#10;Of two copies of a module the first one is loaded.&#10;Folders whose name starts with a dot count only through a link."/>
+          </page>
+          <page name="python_tab" string="Python packages">
+            <field name="packages_note" readonly="1" string="Python packages" block="1"
+                   invisible="[('packages_note', '=', '')]"/>
+            <field name="python_packages" readonly="1" string="Needed by this commit" widget="line_table"
+                   block="1" invisible="[('has_packages', '=', False)]"
+                   help="What the manifests of the modules and the requirements.txt files beside them ask for.&#10;A package without a version stands in no requirements.txt, or without one."/>
+          </page>
+          <page name="problems_tab" string="Problems">
+            <field name="problems_note" readonly="1" string="Problems"
+                   invisible="[('problems_note', '=', '')]"/>
+            <field name="add_repository" readonly="1" string="Missing repository" widget="reference"
+                   invisible="[('add_repository', '=', None)]"/>
+            <field name="problems" readonly="1" string="What to correct" widget="line_table" block="1"
+                   invisible="[('problems_note', '!=', '')]"
+                   help="What stops a deploy comes first.&#10;A remark stops nothing."/>
+          </page>
+          <page name="submodules_tab" string="Submodules" invisible="[('has_submodules', '=', False)]">
+            <field name="submodules" readonly="1" string="Repositories in this commit" widget="line_table" block="1"
+                   help="Other repositories that this commit contains, each at one commit.&#10;Each of them has to be a repository of this project."/>
+          </page>
+        </notebook>
       </form>
     </field>
   </record>
@@ -51,6 +85,9 @@
         <filter name="committed_at" string="Date" context="{'group_by': 'committed_at'}"/>
         <filter name="repository" string="Repository" context="{'group_by': 'repository'}"
                 label_field="repository_address"/>
+        <filter name="state" string="State" context="{'group_by': 'state'}"/>
+        <filter name="problems" string="Has problems" domain="[('state', '=', 'problems')]"/>
+        <filter name="waiting" string="Waiting for a submodule" domain="[('state', '=', 'waiting')]"/>
         <filter name="on_branch" string="On a branch" domain="[('on_branch', '=', True)]"/>
         <filter name="off_branch" string="On no branch" domain="[('on_branch', '=', False)]"/>
       </search>

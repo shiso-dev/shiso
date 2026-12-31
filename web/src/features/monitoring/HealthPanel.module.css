@@ -18,8 +18,14 @@
 
 .muted,
 .label,
+.name,
 .detail {
   color: var(--text-muted);
+}
+
+/* a chart's name before its readings, as SeriesChart writes it */
+.name {
+  font-size: var(--text-13);
 }
 
 .advice {
@@ -77,6 +83,11 @@
   .charts > :only-child {
     grid-column: 1 / -1;
   }
+}
+
+/* the size a chart takes, before it is there and when there is none */
+.charts > .card {
+  min-block-size: calc(var(--space-12) * 5);
 }
 
 .tiles .card {

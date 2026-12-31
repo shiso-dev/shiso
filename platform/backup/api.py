@@ -8,7 +8,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from backup import texts
+from backup import services, texts
 from backup.models import Backup
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
@@ -34,8 +34,9 @@ class BackupSerializer(ActionSerializer[Backup]):
             return texts.ERRORS.get(obj.error, texts.ERRORS["unknown"])
         if obj.state == Backup.State.RUNNING:
             operation = obj.operation
-            unheard = operation and operation.state == Operation.State.NEEDS_ATTENTION
-            return texts.UNHEARD if unheard else texts.RUNNING
+            if operation and operation.state == Operation.State.NEEDS_ATTENTION:
+                return texts.UNHEARD
+            return texts.RUNNING if obj.started_at else texts.WAITING
         if obj.state == Backup.State.UNSURE:
             return texts.UNSURE
         if obj.state == Backup.State.EXPIRED:
@@ -69,6 +70,15 @@ class BackupSerializer(ActionSerializer[Backup]):
         read_only_fields = fields
 
 
+class BackupDetailSerializer(BackupSerializer):
+    """With the memory its job had, which costs queries of its own."""
+
+    def get_text(self, obj: Backup) -> str:
+        if obj.error == "memory_limit" and (memory := services.memory_of(obj)):
+            return texts.MEMORY_LIMIT.format(memory)
+        return super().get_text(obj)
+
+
 def _prepare(rows: QuerySet[Backup], ctx: AuthorityContext, action: str | None) -> QuerySet[Backup]:
     return rows.select_related("environment", "database__host", "operation").order_by(
         "-created_at", "-id"
@@ -79,7 +89,7 @@ BACKUP_API = ModelAPI(
     model="backup.Backup",
     prepare=_prepare,
     list_serializer=BackupSerializer,
-    detail_serializer=BackupSerializer,
+    detail_serializer=BackupDetailSerializer,
     read_only=True,
     declared=False,  # no screen yet
     grouped=False,

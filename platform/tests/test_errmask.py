@@ -255,7 +255,7 @@ def test_the_prune_worker_masks_too(monkeypatch):
 
 def _settled_step(monkeypatch: Any, reason: str) -> str:
     """What `run_agent_task` hands to the workflow for a step that ends with `reason`."""
-    task = SimpleNamespace(type="host.facts")
+    task = SimpleNamespace(type="host.facts", args={})
     monkeypatch.setattr(activities, "_is_called_off", lambda *args: False)
     monkeypatch.setattr(steps, "ensure_task", lambda *args, **kwargs: task)
     monkeypatch.setattr(activities, "_settled", lambda task: Verdict("failed", reason))
