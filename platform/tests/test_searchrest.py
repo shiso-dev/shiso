@@ -8,6 +8,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from base.configuration.models import Setting
 from base.tenancy.models import Client, Environment, Project
 from base.tests.authority_helpers import world as world  # noqa: F401
 from base.tests.invitations_grants_helpers import api_as, make_admin
@@ -15,9 +16,12 @@ from base.tests.permission_surface_helpers import principal
 from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
 from discovery.models import Scan
+from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
 from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_host, make_operation
+from monitoring.tests.alerts_helpers import make_incident
+from tests.test_inbox import mention
 
 pytestmark = pytest.mark.django_db
 
@@ -167,13 +171,64 @@ def test_a_search_says_nothing_about_a_name_the_person_may_not_see(world) -> Non
     assert _rows(api, "operations.operation", query) == []
 
 
+def _global(api: Any, word: str, kind: str = "operation") -> list[str]:
+    response = api.get("/api/v1/search", {"q": word})
+    assert response.status_code == 200, response.content
+    return [hit["id"] for hit in response.json()["results"] if hit["kind"] == kind]
+
+
+def test_the_search_of_every_page_finds_an_operation_by_the_words_of_its_columns(world) -> None:
+    admin = make_admin("search-global")
+    operation = _operation(world, admin, "global", "A1-stg")
+    api = api_as(admin)
+    for word in ("echo", world.envs["A1-stg"].name, "search-global"):
+        assert str(operation.pk) in _global(api, word), word
+    assert _global(api, "noop") == []
+
+
+def test_the_search_of_every_page_keeps_hidden_names_hidden(world) -> None:
+    operation = _operation(world, make_admin("search-global-rights"), "hidden", "A1-stg")
+    OperationTarget.objects.create(operation=operation, target_host=make_host("secretbox"))
+    assert _global(api_as(make_admin("search-global-boss")), "secretbox") == [str(operation.pk)]
+    for role in ("developer", "functional_consultant"):
+        assert _global(api_as(principal(world, role)), "secretbox") == [], role
+
+
+def test_the_search_of_every_page_reads_no_column_the_person_is_not_sent(world) -> None:
+    resource = seed_resource(make_host("secretbox"), "odoo-shown", world.envs["A1-stg"])
+    boss = api_as(make_admin("search-server-boss"))
+    assert _global(boss, "secretbox", "resource") == [resource.pk]
+    assert _global(boss, "id-odoo", "resource") == [resource.pk]  # the identity is no column
+    key = Setting.objects.get(key="base.search_rate_per_minute")
+    assert _global(boss, key.key, "setting") == [key.pk]
+    api = api_as(principal(world, "developer"))
+    assert _global(api, "odoo-shown", "resource") == [resource.pk]
+    assert _global(api, "secretbox", "resource") == []
+
+
+def test_the_inbox_runs_every_offered_search_over_its_records(world) -> None:
+    admin, ann = make_admin("search-inbox"), make_admin("search-ann")
+    operation = _operation(world, admin, "inbox", "A1-stg")
+    env = world.envs["A1-stg"]
+    for record in (env, operation, make_incident(environment=env)):
+        mention(admin, record, ann)
+    api = api_as(ann)
+    for query in ("", *(f"&search_field={key}" for key in _offered("mail.Notification"))):
+        _rows(api, "mail.notification", f"search=zz{query}")
+    assert len(_rows(api, "mail.notification", "")) == 3
+
+
+def _offered(model: str) -> list[str]:
+    views = declarations()[model]
+    return [key for key in views.list.search if key in views.view().search_fields]
+
+
 def test_every_offered_search_runs() -> None:
     api = api_as(make_admin("search-every"))
     for model, views in sorted(declarations().items()):
         if views.list is None or model.startswith("sample_extension"):
             continue
-        offered = [key for key in views.list.search if key in views.view().search_fields]
-        for query in ("search=zz", *(f"search=zz&search_field={key}" for key in offered)):
+        for query in ("search=zz", *(f"search=zz&search_field={key}" for key in _offered(model))):
             response = api.get(f"/api/v1/models/{model.lower()}/?{query}")
             assert response.status_code == 200, (model, query, response.status_code)
 
