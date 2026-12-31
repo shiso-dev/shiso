@@ -2,7 +2,9 @@ import { useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
 import { reportError } from "../../lib/error-routing";
+import { copyText } from "../../lib/copy";
 import { useServices } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import type { ModelConfig, RecordData } from "../../lib/view-types";
 import { FieldGroup, FieldRow } from "./FieldInput";
 import {
@@ -12,37 +14,50 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { text } from "./Fields";
+import styles from "./Views.module.css";
 import { recordPath } from "../../api/model-path";
 
-/** Send invitation: issues the person's sign-up link. The link exists only in this dialog's
- * state: it is shown once, never put in the query cache, and gone when the dialog closes. */
+export interface Link {
+  activation_url: string;
+  expires_at: string;
+}
+
+/** Create invitation link: issues the person's sign-up link. Also shows the `newSignIn` link a
+ * confirmed Reset sign-in answered with. A link exists only in React state: it is shown once, never
+ * put in the query cache, and gone when the dialog closes. */
 export default function InviteDialog({
   config,
   record,
   again,
+  newSignIn = null,
   close,
 }: {
   config: ModelConfig;
   record: RecordData;
   again: boolean;
+  newSignIn?: Link | null;
   close: () => void;
 }) {
   const { queryClient, startData } = useServices();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [link, setLink] = useState("");
+  const [made, setMade] = useState(newSignIn);
+  // the window keeps the heading it opened with: making the link turns the person into one invited
+  const [anew] = useState(again);
   const [copied, setCopied] = useState(false);
+  const shown = useRef<HTMLInputElement>(null);
+  useBeforeUnload(() => Boolean(link));
   async function issue() {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     try {
-      const result = await writeJSON<{ activation_url: string }>(
+      const result = await writeJSON<Link>(
         recordPath(config.endpoint, record.id, "send_invitation"),
         "POST",
         startData.csrf_token,
       );
-      setLink(result.activation_url);
+      setMade(result);
       await queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "views",
       });
@@ -54,10 +69,30 @@ export default function InviteDialog({
     }
   }
   const name = text(record.display_name);
+  const link = made?.activation_url ?? "";
   return (
-    <DialogShell dismissable={!pending} close={close}>
+    // the link is shown once: nothing but Done and the cross closes it
+    <DialogShell
+      dismissable={!pending && !link}
+      close={close}
+      // Back to what opened it, said by name: the first invitation puts another button there, and
+      // the menu behind a new sign-in link may not have the focus again when this window is drawn.
+      restoreFocus={({ defaultTarget }) =>
+        document.querySelector<HTMLElement>(
+          newSignIn
+            ? '[aria-label="Record actions"]'
+            : '[data-action="send_invitation_again"]',
+        ) ?? defaultTarget
+      }
+    >
       <DialogHeader
-        title={again ? "Send invitation again" : "Send invitation"}
+        title={
+          newSignIn
+            ? "New sign-in link"
+            : anew
+              ? "New invitation link"
+              : "Invitation link"
+        }
         close={close}
         disabled={pending}
       />
@@ -69,8 +104,9 @@ export default function InviteDialog({
               this window it cannot be shown again.
             </p>
             <FieldGroup>
-              <FieldRow label="Invitation link" htmlFor="invite-link">
+              <FieldRow label="Link" htmlFor="invite-link">
                 <input
+                  ref={shown}
                   id="invite-link"
                   readOnly
                   value={link}
@@ -78,10 +114,20 @@ export default function InviteDialog({
                 />
               </FieldRow>
             </FieldGroup>
+            <p className={styles.muted}>
+              The link works once and expires at{" "}
+              <time dateTime={made!.expires_at}>
+                {new Date(made!.expires_at).toLocaleString("en-GB", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+              .
+            </p>
           </>
         ) : (
           <p>
-            {again
+            {anew
               ? `This makes a new link for ${name}. The link sent before stops working.`
               : `This makes a link ${name} uses to set a password and sign in.`}
           </p>
@@ -92,9 +138,7 @@ export default function InviteDialog({
           <Button
             kind="primary"
             onPress={() => {
-              void navigator.clipboard.writeText(link).then(() => {
-                setCopied(true);
-              });
+              void copyText(link, shown.current, "link").then(setCopied);
             }}
           >
             {copied ? "Copied" : "Copy link"}

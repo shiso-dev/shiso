@@ -288,6 +288,7 @@ STEP_TITLES = {
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.deploy.facts": "Read Odoo version and modules",
     "discover.systemd": "Scan systemd services",
     "discover.compose": "Scan Docker Compose",
     "discover.odoo_files": "Scan Odoo files",

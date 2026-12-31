@@ -220,6 +220,11 @@ func (s server) check(ctx context.Context, l List, e *deploy.Environment) deploy
 	if changed := l.changedTo(now); len(changed) > 0 {
 		r["changed"] = changed
 	}
+	if l.Socket == now.Socket && l.Port == now.Port { // another database server than the one allowed is not asked
+		if mb, ok := s.freeDisk(ctx, l); ok {
+			r["free_mb"] = []string{strconv.FormatInt(mb, 10)}
+		}
+	}
 	for _, other := range shared {
 		r["shared"] = append(r["shared"], plain(other.what))
 		text := plain(other.text)

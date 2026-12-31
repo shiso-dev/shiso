@@ -162,6 +162,7 @@ export function ActionButton({
         type="button"
         className={styles.button}
         data-kind={node.kind}
+        data-action={node.action}
         aria-disabled={!allowed}
         aria-describedby={!allowed ? reasonId : undefined}
         onClick={() => {

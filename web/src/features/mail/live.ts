@@ -1,3 +1,5 @@
+import { signIn } from "../../api/client";
+
 const BUS = "/api/v1/bus";
 const FIRST_WAIT = 1_000;
 const LONGEST_WAIT = 60_000;
@@ -32,9 +34,12 @@ function inFront(page: AbortSignal) {
 }
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Holds one long poll and calls `changed` when the person's notifications did. It never speaks up:
- * without an answer it asks again, later each time, and the pages read the number themselves. Not
- * through the API client, whose failures would say that SHISO cannot be reached. */
+/** Holds one long poll and calls `changed` when the person's notifications did. A 401 makes the
+ * page ask whether the session still stands, within about 20 s of whoever ended it; without the
+ * bus (`startData.live` off) the page asks at its limits and when its tab comes to the front.
+ * Otherwise it never speaks up: without an answer it asks again, later each time, and the pages
+ * read the number themselves. Not through the API client, whose failures would say that SHISO
+ * cannot be reached. */
 export async function follow(page: AbortSignal, changed: () => void) {
   let at = "";
   let wait = FIRST_WAIT;
@@ -48,8 +53,11 @@ export async function follow(page: AbortSignal, changed: () => void) {
         headers: { "X-SHISO-Background": "1" },
         signal: held.signal,
       });
-      // Signed out: the next thing the person does says so.
-      if (answer.status === 401 || answer.status === 403) return;
+      // A hint, not a proof: a changed password moves the session to a new cookie while this
+      // poll holds the old one.
+      if (answer.status === 401) signIn.check();
+      // The session is there, two-step sign-in is not set up yet.
+      if (answer.status === 403) return;
       if (!answer.ok) throw new Error(String(answer.status));
       const next = ((await answer.json()) as { at: string }).at;
       if (next !== at) changed();

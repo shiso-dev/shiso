@@ -50,7 +50,7 @@ export function notify(
   link?: ToastLink,
   look?: Look,
 ) {
-  if (!message) return;
+  if (!message) return 0;
   lastAt = Date.now();
   const item = { id: ++serial, message, kind, link, look };
   state = {
@@ -59,6 +59,7 @@ export function notify(
     [kind === "error" ? "error" : "polite"]: { id: item.id, message },
   };
   emit();
+  return item.id;
 }
 export function announce(message: string) {
   state = { ...state, polite: { id: ++serial, message } };

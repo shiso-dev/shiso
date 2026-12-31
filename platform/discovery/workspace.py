@@ -5,11 +5,13 @@ from typing import Any
 
 from django.db.models import Q, QuerySet
 
+from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
 from base.view_engine.looks import look
 from discovery.capabilities import effective_value
 from discovery.models import Relation, Resource
 from discovery.read_serializers import resource_status
+from fleet.permission_keys import DISCOVER_HOSTS
 
 K = Resource.Kind
 ODOO, POSTGRES, PROXY, FOUND = "Odoo services", "PostgreSQL", "Web proxy", "Found but not adopted"
@@ -155,6 +157,17 @@ def looks_like(resource: Resource, derived: dict[str, Any]) -> str:
         count = len(derived.get("shared_by", []))
         return f"Used by {count} Odoo service{'' if count == 1 else 's'}"
     return ""
+
+
+def opens_servers(ctx: AuthorityContext) -> bool:
+    return ctx.holds(DISCOVER_HOSTS, "all")
+
+
+def with_a_page(ctx: AuthorityContext, resources: QuerySet[Resource]) -> QuerySet[Resource]:
+    """Those of `resources` that `resource_route` gives this caller an address."""
+    if opens_servers(ctx):
+        return resources
+    return resources.filter(environment_id__in=ctx.environment_ids)
 
 
 def resource_route(resource: Resource, *, servers: bool, project: int | None) -> str | None:

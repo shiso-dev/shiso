@@ -23,12 +23,13 @@ export function GlobalSearch({ phone }: { phone: boolean }) {
     if (phone) return;
     // What was typed last time stays, selected, so new typing replaces it.
     if (open) {
-      input.current?.focus();
+      // the field is already in view, in the header: focusing it must not move the page
+      input.current?.focus({ preventScroll: true });
       input.current?.select();
     }
     // Closed with the focus still in the field that is now gone: back to the button.
     else if (wasOpen.current && document.activeElement === document.body)
-      button.current?.focus();
+      button.current?.focus({ preventScroll: true });
     wasOpen.current = open;
   }, [open, phone]);
   const [armed, setArmed] = useState(false);
@@ -43,9 +44,11 @@ export function GlobalSearch({ phone }: { phone: boolean }) {
   const rowCount = armed ? count : 0;
   useShortcut("commands", (event) => {
     event.preventDefault();
+    // over a window the search would open where nothing can be seen or typed
+    if (document.querySelector("[data-window]")) return;
     setArmed(true);
     setOpen(true);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   });
   return (
     <div
@@ -105,7 +108,7 @@ export function GlobalSearch({ phone }: { phone: boolean }) {
               if (event.key === "Escape") {
                 event.preventDefault();
                 setOpen(false);
-                input.current?.focus();
+                input.current?.focus({ preventScroll: true });
               }
               if (["ArrowDown", "ArrowUp"].includes(event.key)) {
                 event.preventDefault();
@@ -143,6 +146,7 @@ export function GlobalSearch({ phone }: { phone: boolean }) {
             selected={selected}
             setSelected={setSelected}
             input={input}
+            box={box}
             popover={popover}
             menu={menu}
             setCount={setCount}
