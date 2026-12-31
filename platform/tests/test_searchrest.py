@@ -29,6 +29,7 @@ from base.view_engine.trimming import trimmed
 from discovery.models import Scan
 from discovery.tests.discovery_access_helpers import seed_resource
 from fleet.operations import services
+from fleet.operations.api import _targets_named
 from fleet.operations.models import Operation, OperationTarget
 from fleet.tests.agents_helpers import make_host, make_operation
 from mail import followers
@@ -466,3 +467,26 @@ def test_the_search_by_a_person_reads_only_the_name_the_row_shows(world) -> None
     mention(nameless, world.envs["A1-stg"], named)
     api = api_as(named)
     assert len(found("mail.notification", "author", "search-nameless")) == 1
+
+
+def test_the_names_a_search_of_targets_reads_are_only_those_sent(world) -> None:
+    """The record rule hides these operations as well: the condition is asked by itself."""
+    operation = _operation(world, make_admin("search-trim"), "trim", "A1-stg")
+    env = world.envs["B1-stg"]
+    targets = {
+        "zzclient": ("target_client", world.b),
+        "zzproject": ("target_project", env.project),
+        "zzenv": ("target_environment", env),
+        "zzhost": ("target_host", make_host("zzhost")),
+    }
+    for word, (field, record) in targets.items():
+        type(record)._base_manager.filter(pk=record.pk).update(name=word)
+        owner = None if field == "target_host" else world.b
+        OperationTarget.objects.create(operation=operation, client=owner, **{field: record})
+    reader, boss = principal(world), make_admin("search-trim-boss")
+    for word in targets:
+        for user, expected in ((reader, False), (boss, True)):
+            request = Request(APIRequestFactory().get("/"))
+            request.user = user
+            found = Operation.objects.filter(_targets_named(request, word))
+            assert found.exists() is expected, (word, user.username)
