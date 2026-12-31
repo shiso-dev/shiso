@@ -27,10 +27,12 @@ __all__ = ["boss", "one_connection", "server", "world"]
 pytestmark = pytest.mark.django_db
 
 
-def with_status(user, word: str) -> set[str]:
+def with_status(user, word: str, *of: Operation) -> set[str]:
+    """Those of `of` among the rows the condition finds; the fixtures leave others behind."""
     domain = json.dumps([["status", "in", [word]]])
     rows = api_as(user).get(OPERATIONS, {"domain": domain}).json()["results"]
-    return {row["id"] for row in rows}
+    assert {row["status"] for row in rows} <= {word}
+    return {row["id"] for row in rows} & {str(one.pk) for one in of}
 
 
 def groups(user) -> dict[str, int]:
@@ -50,9 +52,9 @@ def test_one_that_waits_is_queued_until_it_has_its_turn(server, boss):
     assert word(boss, second) == ("Queued", "Queued")
     assert shown(boss, second)["status_look"]["icon"] == "clock"
     assert word(boss, first) == ("Running", "Running")
-    assert with_status(boss, "Queued") == {str(second.pk)}
-    assert with_status(boss, "Running") == {str(first.pk)}
-    assert groups(boss) == {"Queued": 1, "Running": 1}
+    assert with_status(boss, "Queued", first, second) == {str(second.pk)}
+    assert with_status(boss, "Running", first, second) == {str(first.pk)}
+    assert groups(boss)["Running"] == 1
 
     assert ask(second) == WAIT  # asked again: still so
     assert word(boss, second) == ("Queued", "Queued")
@@ -61,8 +63,8 @@ def test_one_that_waits_is_queued_until_it_has_its_turn(server, boss):
     close(first, end(first, finished()))
     assert ask(second) != WAIT
     assert word(boss, second) == ("Running", "Running")
-    assert with_status(boss, "Running") == {str(second.pk)}
-    assert with_status(boss, "Queued") == set()
+    assert with_status(boss, "Running", first, second) == {str(second.pk)}
+    assert with_status(boss, "Queued", first, second) == set()
 
 
 def test_a_cancelled_wait_says_cancelling(server, boss):
