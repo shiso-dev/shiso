@@ -57,7 +57,8 @@ def _proof_days() -> int:
     return int(settings_value(UNSEEN_DAYS))
 
 
-def _proven_since() -> datetime:
+def proven_since() -> datetime:
+    """Since when a good look still counts."""
     return timezone.now() - timedelta(days=_proof_days())
 
 
@@ -68,7 +69,7 @@ def usable_by(client_id: int | None) -> QuerySet[Destination]:
     allowed = Q(
         client=None,
         protection=Protection.UNCHANGEABLE,
-        protection_seen_at__gte=_proven_since(),
+        protection_seen_at__gte=proven_since(),
     )
     if client_id is not None:
         allowed |= Q(client=client_id)
@@ -88,7 +89,7 @@ def unused_because(destination: Destination) -> str:
     if destination.protection != Protection.UNCHANGEABLE:
         return NOT_PROVEN
     seen = destination.protection_seen_at
-    return "" if seen and seen >= _proven_since() else UNSEEN.format(days=_proof_days())
+    return "" if seen and seen >= proven_since() else UNSEEN.format(days=_proof_days())
 
 
 # whether it works --------------------------------------------------------------------------------
@@ -246,7 +247,7 @@ def _unseen_too_long(asked: Destination, why: str) -> bool:
             pk=asked.pk,
             protection=Protection.UNCHANGEABLE,
             protection_seen_at=asked.protection_seen_at,  # no test has proven it meanwhile
-            protection_seen_at__lt=_proven_since(),
+            protection_seen_at__lt=proven_since(),
         )
         if (row := now.first()) is None or row.place() != asked.place():
             return False

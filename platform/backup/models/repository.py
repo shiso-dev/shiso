@@ -1,6 +1,7 @@
 from django.db import models
 
 from base.backup_storage.models import Destination
+from base.backup_storage.services import proven_since
 from base.tenancy.models import Environment
 from base.vault import services as vault
 
@@ -11,6 +12,12 @@ class Repository(models.Model):
     each month has its own, because nothing can be cleaned up inside one."""
 
     pruned_when_unusable = True  # `prune_expired_rows`, some time after `expires_at`
+
+    @staticmethod
+    def looked_lately() -> "models.QuerySet[Repository]":
+        """The stores whose last whole look at the locks still counts."""
+        return Repository.objects.filter(locks_looked_at__gte=proven_since())
+
     # why a store is closed; `BackupCopy.unseen_why` says the same words
     NOT_LOCKED, LOCK_SHORT = "not_locked", "lock_short"
 

@@ -80,6 +80,7 @@ class BackupCopy(models.Model):
         """The copies that count, as `counts` says it of one."""
         locked = models.Q(
             repository__locks_looked_at__gte=models.F("checked_at"),
+            repository__in=Repository.looked_lately(),
             repository__locked_at_least_until__gte=models.F("backup__received_at") + LOCK_AT_LEAST,
         ) & ~models.Q(repository__closed_why=Repository.NOT_LOCKED)
         return models.Q(
@@ -111,7 +112,8 @@ class BackupCopy(models.Model):
         if looked is None or until is None or ended is None or heard is None:
             return False
         sound = store.closed_why != Repository.NOT_LOCKED
-        return sound and looked >= ended and until >= heard + LOCK_AT_LEAST
+        lately = Repository.looked_lately().filter(pk=store.pk).exists()
+        return sound and lately and looked >= ended and until >= heard + LOCK_AT_LEAST
 
     def __str__(self) -> str:
         return f"{self.backup}, {self.destination_id}"

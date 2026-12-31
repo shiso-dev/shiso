@@ -33,6 +33,7 @@ THREADS = 8
 # A file can show up after a newer one, while it is being sent: those this young are asked again.
 SETTLE = timedelta(minutes=10)
 NO_ANSWER = "no_lock_answer"
+LOOK_OLD = "lock_look_old"  # no whole look succeeded for so long that the copy counts no more
 REST = timedelta(hours=1)  # after a failed look: each one lists the store, which costs
 EVERY = timedelta(hours=24)  # a store whose copies all count is looked at again
 # what a look finds: every file locked, else whether only the store is closed or the destination
@@ -218,7 +219,7 @@ def _judge(pk: int, looked: datetime | None, found: str = LOCKED) -> None:
                 _close(store, Repository.LOCK_SHORT)
                 _say(copy, Repository.LOCK_SHORT)
             else:
-                if copy.unseen_why == NO_ANSWER:
+                if copy.unseen_why in (NO_ANSWER, LOOK_OLD):
                     _say(copy, "")
                 send.use_if_counting(copy)
 
@@ -284,6 +285,20 @@ def _look(store: Repository, last: float) -> bool:
     return True
 
 
+def _say_old() -> None:
+    """Say on the copies of each store whose last whole look no longer counts why they do not. A
+    word of the list or of a verdict stays."""
+    old = BackupCopy.objects.filter(
+        state=BackupCopy.State.STORED,
+        seen_at__isnull=False,
+        repository__locks_looked_at__isnull=False,
+        unseen_why__in=("", NO_ANSWER),
+    ).exclude(BackupCopy.needing_no_lock())
+    old = old.exclude(repository__in=Repository.looked_lately())
+    old.filter(unseen_since=None).update(unseen_since=timezone.now())
+    old.update(unseen_why=LOOK_OLD)
+
+
 def look_at_locks(away: set[int], end: float, last: float | None = None) -> list[str]:
     """One look at each store that waits, none begun after `end` and none at a destination in
     `away`. A look ends at the latest at `last`, or else when the last look at a copy may, so the
@@ -301,4 +316,5 @@ def look_at_locks(away: set[int], end: float, last: float | None = None) -> list
         except Exception:  # one store never stops the others
             logger.exception("store %s could not be looked at", store.pk)
             broken.append(f"store {store.pk}")
+    _say_old()
     return broken

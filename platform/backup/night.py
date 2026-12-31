@@ -28,7 +28,7 @@ SNAPSHOT_ID = re.compile(r"[0-9a-f]{64}")
 S = BackupCopy.State
 # what the look at the locks says of a copy; a list neither writes over a verdict nor clears any
 VERDICTS = (Repository.NOT_LOCKED, Repository.LOCK_SHORT)
-LOCK_WORDS = (*VERDICTS, locks.NO_ANSWER)
+LOCK_WORDS = (*VERDICTS, locks.NO_ANSWER, locks.LOOK_OLD)
 logger = logging.getLogger(__name__)
 
 

@@ -150,7 +150,8 @@ def look_at_copies() -> int:
     # looks end early enough to leave the copies some of theirs, and the lists all of theirs.
     first = start + min(RUN_SECONDS, locks.FIRST_SECONDS)
     no_locks = set[int]()  # a store that cannot be read says nothing about the copies beside it
-    broken = locks.look_at_locks(no_locks, first, first)
+    # each of these begins with at least half of the share left
+    broken = locks.look_at_locks(no_locks, (start + first) / 2, first)
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
     rows = list(waiting.select_related("backup", "destination", "repository"))
     for at, copy in enumerate(rows, 1):
