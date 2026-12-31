@@ -126,6 +126,7 @@ EMPTY = {
     "accounts_user_groups": "Django's groups: SHISO gives roles",
     "accounts_user_user_permissions": "Django's permissions: SHISO gives roles",
     "auth_group": "Django's groups: SHISO gives roles",
+    "backup_backupcopy": "the load data has no storage destination, so no backup has a copy",
     "auth_group_permissions": "Django's groups: SHISO gives roles",
     "configuration_settingvalue": "no setting of SHISO has a value of its own for a record yet",
     "discovery_placename": "every Odoo of the load data runs on the server of its PostgreSQL",
