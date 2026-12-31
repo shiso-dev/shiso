@@ -513,7 +513,7 @@ jobs:
     if: needs.plan.outputs.run == 'full'
     needs: [plan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       RCLONE_VERSION: "1.76.1"
       RCLONE_SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
@@ -565,6 +565,24 @@ jobs:
           bunzip2 -c "$RUNNER_TEMP"/tools/restic_*_linux_amd64.bz2 > "$RUNNER_TEMP/restic"
           chmod 0755 "$RUNNER_TEMP/restic"
           echo "SHISO_TEST_RESTIC=$RUNNER_TEMP/restic" >> "$GITHUB_ENV"
+      # A look opens the storage from SHISO's side and keeps what it found, so it needs the database.
+      - name: Start PostgreSQL 16.15 and run the init scripts
+        run: |
+          {
+            echo "SHISO_DB_HOST=localhost"
+            for name in POSTGRES_PASSWORD SHISO_DB_PASSWORD SHISO_MIGRATE_DB_PASSWORD SHISO_PRUNE_DB_PASSWORD; do
+              echo "$name=$(openssl rand -hex 16)"
+            done
+          } >> "$RUNNER_TEMP/db.env"
+          cat "$RUNNER_TEMP/db.env" >> "$GITHUB_ENV"
+          set -a; . "$RUNNER_TEMP/db.env"; set +a
+          export PGHOST=localhost PGPORT=5432 PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD"
+          for try in 1 2 3; do docker pull -q postgres:16.15-bookworm && break; sleep 30; done
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_USER -e POSTGRES_PASSWORD postgres:16.15-bookworm
+          timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 2; done'
+          for script in deploy/dev/postgres-init/*.sh; do bash "$script"; done
+      - name: Look at a store with the real restic
+        run: uv run python -m pytest -q platform/backup/tests/test_look_real_storage.py
       # A name that matches no test passes `go test`, so the line that says it passed is looked for.
       - name: Send and test with restic against the storage server, and into a small disk
         working-directory: agent

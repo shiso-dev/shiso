@@ -19,6 +19,7 @@ NO_PRUNE = {
     "mail_send_queue",
     "make_store_passwords",
     "send_backups",
+    "look_at_copies",
     "monitoring_evaluate",
     "monitoring_send_due",
     "monitoring_heartbeat",

@@ -1,0 +1,9 @@
+[
+  {"folder": "odoo", "escaped": "odoo"},
+  {"folder": "odoo#1", "escaped": "odoo%231"},
+  {"folder": "50% off", "escaped": "50%25%20off"},
+  {"folder": "a b", "escaped": "a%20b"},
+  {"folder": "?x=1", "escaped": "%3Fx%3D1"},
+  {"folder": "نسخ", "escaped": "%D9%86%D8%B3%D8%AE"},
+  {"folder": "kept/by-us_1.~", "escaped": "kept/by-us_1.~"}
+]
