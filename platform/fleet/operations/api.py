@@ -142,6 +142,7 @@ OPERATION_API = ModelAPI(
             ),
             arguments=body("arguments"),
             atomic=False,
+            denial="operation.revise_denied",
         ),
         ModelAction(
             key="cancel",

@@ -2,15 +2,20 @@
 a result reaches. Who may not see an environment reads a count of it, never its name or number.
 Judged for each reader when read; the stored plan keeps the numbers."""
 
+import logging
 from collections.abc import Iterator
 from typing import Any
+
+from django.db import transaction
 
 from base.accounts.authority import AuthorityContext, visible_environments
 from base.accounts.models import User
 from base.audit.redaction import scrub_document
-from fleet.operations.actions import ACTIONS, reach
+from fleet.operations.actions import ACTIONS, Action, reach
 from fleet.operations.models import Operation
 from fleet.service_control import planning
+
+logger = logging.getLogger(__name__)
 
 # the names of `server_change` effects, in usual words
 CHANGES = {"release_link": "Release in use", "addons_path": "Add-ons path"}
@@ -19,6 +24,15 @@ UNPLACED = (
     "a service or database that is not linked to an environment. "
     "Only an administrator can approve this."
 )
+# whoever approves must not take the general rows for the whole plan
+INCOMPLETE = {
+    "what": "SHISO cannot show all details of this plan. "
+    "Look at Technical details before you approve.",
+    "file": "",
+    "before": "",
+    "after": "",
+    "what_look": {"tone": "warning", "icon": "warning"},
+}
 
 
 def counted(document: Any, ctx: AuthorityContext) -> Any:
@@ -68,12 +82,22 @@ def rows(operation: Operation, effects: list[dict[str, Any]], viewer: User) -> l
     action = ACTIONS.get(operation.action_type)  # None: its module is not loaded any more
     # an action gets no number that the reader may not see, so its rows cannot show one
     read = counted(scrub_document(effects), AuthorityContext.for_user(viewer))
+    return _own_or_general(operation.action_type, action, read, viewer) + _reached(effects, viewer)
+
+
+def _own_or_general(
+    action_type: str, action: Action | None, read: list[dict[str, Any]], viewer: User
+) -> list[dict[str, Any]]:
+    notice: list[dict[str, Any]] = []
     if action is not None and action.rows is not None:
-        found = action.rows(read, viewer)
-    else:
-        title = action.title if action else "Operation"
-        found = [_general(title, effect) for effect in read]
-    return found + _reached(effects, viewer)
+        try:
+            with transaction.atomic():  # a failed query must not spoil the caller's transaction
+                return action.rows(read, viewer)
+        except Exception:  # the page and Cancel must not depend on a module's code
+            logger.exception("The Plan rows of the action %s failed", action_type)
+            notice = [INCOMPLETE]
+    title = action.title if action else "Operation"
+    return [*notice, *(_general(title, effect) for effect in read)]
 
 
 def _general(title: str, effect: dict[str, Any]) -> dict[str, Any]:
