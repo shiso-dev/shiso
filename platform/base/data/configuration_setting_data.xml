@@ -47,10 +47,10 @@
     </record>
     <record id="configuration_setting_mfa_required_roles" model="configuration.Setting">
       <field name="key">base.mfa_required_roles</field>
-      <field name="label">Roles that must use two-step sign-in (role codes, comma separated)</field>
-      <field name="help">A person with one of these roles gets its rights only after setting up two-step sign-in. Administrators always need it, so administrator must stay in the list. The other codes are developer, operations and functional_consultant.</field>
+      <field name="label">Who must use two-step sign-in</field>
+      <field name="help">everyone asks every person, with or without a role. Or name role codes, separated by commas, to ask only those roles. Administrators always need it, so administrator must stay in such a list. Other built-in codes: developer, operations, functional_consultant.</field>
       <field name="type">text</field>
-      <field name="default">administrator</field>
+      <field name="default">everyone</field>
       <field name="sensitive" eval="True"/>
     </record>
     <record id="configuration_setting_password_min_length" model="configuration.Setting">

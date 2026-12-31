@@ -156,15 +156,26 @@ class PermissionLevelSerializer(serializers.Serializer[Any]):
 class PersonSerializer(UserSerializer):
     """One person and their access: the record page of People and access."""
 
+    two_step = serializers.SerializerMethodField()
     grants = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        fields = [*UserSerializer.Meta.fields, "first_name", "last_name", "grants", "permissions"]
+        fields = [
+            *UserSerializer.Meta.fields,
+            "first_name",
+            "last_name",
+            "two_step",
+            "grants",
+            "permissions",
+        ]
         read_only_fields = [
             f for f in fields if f not in ("username", "email", "first_name", "last_name")
         ]
         extra_kwargs = {"email": {"required": True, "allow_blank": False}}
+
+    def get_two_step(self, obj: User) -> str:
+        return "Not set up" if obj.two_step_missing else "On"  # type: ignore[attr-defined]
 
     def get_grants(self, obj: User) -> list[dict[str, Any]]:
         rows = grant_queryset().filter(user=obj).order_by("id")

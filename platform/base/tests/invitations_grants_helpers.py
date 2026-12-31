@@ -10,15 +10,17 @@ from .setup_admin_helpers import GOOD_PASSWORD as PASSWORD
 
 def make_user(username: str) -> User:
     # The same name gives the same person back (a test that changes settings twice as "changer").
-    return User.objects.filter(username=username).first() or User.objects.create_user(
-        username, f"{username}@example.com", PASSWORD
-    )
+    found = User.objects.filter(username=username).first()
+    if found is not None:
+        return found
+    user = User.objects.create_user(username, f"{username}@example.com", PASSWORD)
+    add_totp(user)  # every person has two-step sign-in (0181)
+    return user
 
 
 def make_admin(username: str = "boss") -> User:
     user = make_user(username)
     Grant.objects.create(user=user, role=Role.objects.get(key="administrator"))
-    add_totp(user)  # administrator authority needs MFA (P08)
     return user
 
 

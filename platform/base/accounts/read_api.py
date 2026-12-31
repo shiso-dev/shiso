@@ -108,6 +108,7 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
         )
         .annotate(
             invited=Exists(pending),
+            two_step_missing=~services.totp_of("pk"),
             # Deactivated after signing in: not active, and the password still works once back.
             inactive=ExpressionWrapper(
                 Q(is_active=False) & ~Q(password__startswith="!"), output_field=BooleanField()

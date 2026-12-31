@@ -1,4 +1,4 @@
-"""Keep users who hold an MFA-required grant inside TOTP enrolment until they have enrolled."""
+"""Keep people who must use two-step sign-in inside TOTP enrolment until they have enrolled."""
 
 from collections.abc import Callable
 
@@ -17,7 +17,10 @@ class RequireMfaEnrolmentMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         if self._must_enrol(request):
             if request.path.startswith("/api/"):
-                return JsonResponse({"detail": "MFA enrolment required."}, status=403)
+                # The web app loads the set-up page on this code.
+                return JsonResponse(
+                    {"code": "two_step_required", "detail": "MFA enrolment required."}, status=403
+                )
             return HttpResponseRedirect(reverse("mfa_activate_totp"))
         return self.get_response(request)
 
@@ -35,3 +38,16 @@ class RequireMfaEnrolmentMiddleware:
             return False
         assert isinstance(request.user, User)
         return services.mfa_enrolment_required(request.user)
+
+
+def two_step_context(request: HttpRequest) -> dict[str, Callable[[], bool]]:
+    """What the sign-in pages say about two-step; a template asks only when it uses it."""
+
+    def must_set_up() -> bool:
+        user = request.user
+        return isinstance(user, User) and services.mfa_enrolment_required(user)
+
+    return {
+        "two_step_for_everyone": services.mfa_for_everyone,
+        "must_set_up_two_step": must_set_up,
+    }
