@@ -109,6 +109,7 @@ it.each([
   await check();
   expect(writes[0].arguments).toEqual({
     environment: 5,
+    service: 11,
     part: "service",
     action,
     control,
