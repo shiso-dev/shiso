@@ -12,11 +12,11 @@ vi.mock("../api/client", async (original) => ({
 }));
 
 const OPERATIONS = "/api/v1/models/operations.operation/";
-const page = (...states: string[]) => ({
-  count: states.length,
+const page = (...words: string[]) => ({
+  count: words.length,
   next: null,
   previous: null,
-  results: states.map((state, i) => ({ id: i + 1, state })),
+  results: words.map((state, i) => ({ id: i + 1, state })),
 });
 
 beforeEach(() => {

@@ -155,7 +155,7 @@ def test_a_finger_finds_every_help_icon_and_does_not_open_the_row(page, live_ser
     page.goto(f"{live_server.url}/environments?view=list")
     button = page.locator("main tbody button[aria-label^='Help:']:visible").first
     expect(button).to_be_visible(timeout=20_000)
-    box = button.bounding_box()
+    box = button.locator("svg").bounding_box()
     assert box and box["width"] < 20  # the drawing keeps its size
     address = page.url
     page.mouse.click(box["x"] + box["width"] / 2 + 11, box["y"] + box["height"] / 2)
