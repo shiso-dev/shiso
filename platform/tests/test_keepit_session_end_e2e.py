@@ -158,8 +158,9 @@ def test_a_password_change_in_another_window_keeps_the_half_written_message(
     message_half_written(page, live_server, request)
     address = page.url
     page.wait_for_timeout(1500)
-    other = page.context.new_page()
-    other.goto(f"{live_server.url}/accounts/password/change/")
+    with page.expect_popup() as opened:
+        page.evaluate("() => void window.open('/accounts/password/change/')")
+    other = opened.value
     other.locator('[name="oldpassword"]').fill(PASSWORD)
     for name in ("password1", "password2"):
         other.locator(f'[name="{name}"]').fill(PASSWORD + " again")
