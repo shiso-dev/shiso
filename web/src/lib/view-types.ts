@@ -225,6 +225,8 @@ export interface GroupPage {
   }[];
   count: number;
   has_more: boolean;
+  /** Set by the page itself (`live.ts`): an operation of the list can still change. */
+  under_way?: boolean;
 }
 export interface ListContext {
   page: ListPage;

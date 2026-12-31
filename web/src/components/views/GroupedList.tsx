@@ -14,7 +14,7 @@ import type { ViewMetadata } from "../../lib/view-types";
 import { ListPager } from "./ListPager";
 import type { Selection } from "./Selection";
 import { ErrorNotice } from "./ErrorNotice";
-import { failedBefore } from "./RequestState";
+import { failedBefore, useToldFailure } from "./RequestState";
 import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import styles from "./Views.module.css";
@@ -89,7 +89,9 @@ function Group({
   const page = useQuery({
     ...listQuery(endpoint, search),
     enabled: isExpanded,
+    refetchInterval: false, // read again with the heads (`readGroups`)
   });
+  const told = useToldFailure(page);
   return (
     <section className={styles.group}>
       <Button
@@ -112,13 +114,13 @@ function Group({
       </Button>
       {isExpanded && (
         <div id={id}>
-          {(page.error || failedBefore(page)) && (
+          {told && (
             <ErrorNotice
-              error={page.error}
-              asking={failedBefore(page)}
-              retry={() => page.refetch()}
+              error={told.error}
+              asking={failedBefore(told)}
+              retry={() => told.refetch()}
             >
-              {page.data
+              {told.data
                 ? "Could not refresh. Your last data is still shown."
                 : "Could not load this group."}
             </ErrorNotice>

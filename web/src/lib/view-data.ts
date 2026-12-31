@@ -9,8 +9,8 @@ import {
 import type { ComponentType } from "react";
 import { readJSON } from "../api/client";
 import { refetching } from "./background";
+import { groupsInterval, readGroups, rowsInterval } from "./live";
 import type {
-  GroupPage,
   ListPage,
   RecordData,
   ViewAction,
@@ -21,6 +21,13 @@ import { CLIENT_ACTION_GC_MS, STALE_FRESH_MS, STALE_SLOW_MS } from "./limits";
 import type { Services } from "./services";
 import { recordPath } from "../api/model-path";
 import { registry } from "./registry";
+
+/** What a field of a page's first tab reads for itself, once the record is in: a widget registers
+ * it, and the route loader waits for it. */
+export const arrivalReads =
+  registry.category<
+    (record: RecordData, client: QueryClient) => Promise<unknown>
+  >("arrival_reads");
 
 /** A read the route loader made, on a page that stays while the read's address changes. `useQuery`
  * asks again for a failed read when its key changes, whatever `retryOnMount` says; `useQueries`
@@ -71,7 +78,8 @@ export function groupsQuery(endpoint: string, search: string) {
   }
   return queryOptions({
     queryKey: ["groups", endpoint, params.toString()],
-    queryFn: () => readJSON<GroupPage>(`${endpoint}?${params}`),
+    queryFn: (context) => readGroups(endpoint, params, context),
+    refetchInterval: (query) => groupsInterval(query.state.data),
     staleTime: STALE_FRESH_MS,
   });
 }
@@ -81,6 +89,7 @@ export function listQuery(endpoint: string, search = "") {
     queryKey: ["list", endpoint, search],
     queryFn: (context) =>
       readJSON<ListPage>(endpoint + search, refetching(context)),
+    refetchInterval: (query) => rowsInterval(endpoint, query.state.data),
     staleTime: STALE_FRESH_MS,
   });
 }
@@ -111,14 +120,17 @@ export function relatedQuery(node: ViewNode, id: unknown, background = false) {
     ...(node.ordering ? { ordering: node.ordering } : {}),
     page_size: String(node.table ? TABLE_ROWS : LATEST_ROWS),
   }).toString();
-  const read = (url: string) => readJSON<ListPage>(url, background);
   return queryOptions({
     queryKey: ["related-records", endpoint, query],
     // to show the worst first, all of them are needed, not the first hundred by name
-    queryFn: () =>
-      node.rank
+    queryFn: (context) => {
+      const read = (url: string) =>
+        readJSON<ListPage>(url, background || refetching(context));
+      return node.rank
         ? readPages(`${endpoint}?${query}`, read)
-        : read(`${endpoint}?${query}`),
+        : read(`${endpoint}?${query}`);
+    },
+    refetchInterval: (query) => rowsInterval(endpoint, query.state.data),
     retry: false,
   });
 }
