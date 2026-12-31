@@ -502,6 +502,8 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
     }
     valid = {"noop.echo": {"message": "x"}, "agent.noop_marker": {"name": "m"}}
 
+    repositories = dict(apps.get_model("source.Repository").objects.values_list("project_id", "pk"))
+
     def state(response: Any) -> Any:
         return response.json().get("state")
 
@@ -511,6 +513,8 @@ def request_probes(take: Taken, world: Any, who: dict[str, Any]) -> None:
         for kind, action in sorted(ACTIONS.items()):
             for target_type in sorted(action.target_types):
                 for label, (type_, pk) in targets[target_type].items():
+                    if kind.startswith("source."):  # names the project's own repository
+                        valid[kind] = {"repository": repositories[pk]}
                     body = {
                         "action_type": kind,
                         "action_version": action.version,
