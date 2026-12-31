@@ -38,6 +38,10 @@ from base.tenancy.models import Client, Environment, Project
 from base.tracking import log, track
 
 Scope = Client | Project | Environment | None
+OWNER_INACTIVE = (
+    "The owner of this account is inactive. Reactivate the owner, or create a new account with "
+    "another owner."
+)
 
 _ADMIN_GRANTS_LOCK = 0x5348495F4F02  # serialises revokes: concurrent ones cannot remove every admin
 
@@ -403,7 +407,9 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
             f"{scope.name}. Give the owner access there first, or choose something the owner "
             "can see."
         )
-        if mfa_enrolment_required(sa.service_account_owner):  # type: ignore[arg-type]
+        if not sa.service_account_owner.is_active:  # type: ignore[union-attr]
+            message = OWNER_INACTIVE
+        elif mfa_enrolment_required(sa.service_account_owner):  # type: ignore[arg-type]
             message = (
                 "The owner of this account has not set up two-step sign-in, so not all of their "
                 "access counts yet. Ask them to set it up, then give this access again."
@@ -449,10 +455,7 @@ def issue_api_token(
     if not sa.is_service_account or not sa.is_active:
         raise ValidationError("Tokens can only be issued to an active service account.")
     if sa.service_account_owner is None or not sa.service_account_owner.is_active:
-        raise ValidationError(
-            "The owner of this account is inactive. Reactivate the owner, or create a new account "
-            "with another owner."
-        )
+        raise ValidationError(OWNER_INACTIVE)
     now = timezone.now()
     longest = token_lifetimes()[1]
     if expires_at is not None and not now < expires_at <= now + longest:

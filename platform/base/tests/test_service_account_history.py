@@ -217,3 +217,13 @@ def test_an_account_whose_owner_is_inactive_says_so(admin, owner):
     assert INACTIVE_OWNER in str(meta)
     services.deactivate_service_account(admin, ServiceAccount.objects.get(pk=account.pk))
     assert row_of(admin, account)["status"] == "Inactive"
+
+
+def test_a_grant_for_an_inactive_owner_says_to_reactivate_them(admin, owner, client):
+    services.create_grant(admin, owner, role(), client)
+    account = account_of(admin, owner)
+    inactive(owner)
+    line = {"user": account.pk, "role": "developer", "client": client.pk}
+    refused = api_as(admin).post(GRANTS, line, format="json")
+    assert refused.status_code == 400, refused.content
+    assert "Reactivate the owner" in refused.content.decode()
