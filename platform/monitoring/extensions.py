@@ -84,9 +84,7 @@ class EnvironmentMonitoring(Extends):
         return health.for_environments(records, servers=servers, ctx=ctx)
 
     @computed(schema=STOPPED, detail_only=True)
-    def stopped_on_purpose(
-        cls, records: Sequence[Environment], request: Request
-    ) -> dict[Any, Any]:
+    def stopped_on_purpose(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """By whom and when its Odoo was stopped; who only for who may read that operation."""
         states = environment_state.states(request, records)
         ids = [state.stop for state in states.values() if state.stop]
@@ -102,7 +100,7 @@ class EnvironmentMonitoring(Extends):
             }
             for op in found
         }
-        return {pk: stops.get(state.stop) for pk, state in states.items()}
+        return {pk: stops.get(s.stop) if s.stop else None for pk, s in states.items()}
 
 
 ALERT = {

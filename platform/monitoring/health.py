@@ -522,9 +522,7 @@ def _each_server(found: dict[int, Judged], now: datetime) -> dict[tuple[int, int
     return _host_parts({(pk, host): {host} for pk, one in found.items() for host in one.shown}, now)
 
 
-def server_values(
-    found: dict[int, Judged], now: datetime
-) -> dict[int, list[list[dict[str, Any]]]]:
+def server_values(found: dict[int, Judged], now: datetime) -> dict[int, list[list[dict[str, Any]]]]:
     """The values of each server of each environment."""
     result: dict[int, list[list[dict[str, Any]]]] = {pk: [] for pk in found}
     for (pk, _), part in _each_server(found, now).items():
@@ -544,9 +542,7 @@ def _named(ctx: AuthorityContext | None, found: dict[int, Judged]) -> dict[tuple
     if ctx is None or not single:
         return {}
     seen = access.load().scoped("discovery.Resource", ctx)
-    visible = set(
-        seen.filter(pk__in=[r.pk for r in single.values()]).values_list("pk", flat=True)
-    )
+    visible = set(seen.filter(pk__in=[r.pk for r in single.values()]).values_list("pk", flat=True))
     return {
         key: service.name.removesuffix(".service")
         for key, service in single.items()

@@ -1,8 +1,8 @@
 """Which environments were stopped on purpose, and up to when a start after it says nothing yet
 (no table: the operations and samples say it)."""
 
-from collections import defaultdict
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import NamedTuple, cast
@@ -79,8 +79,9 @@ def _history(
     events: list[Event], own: set[str], ran: Callable[[datetime, datetime], bool]
 ) -> tuple[Event | None, datetime | None]:
     """For the services of one environment: the stop since which all of them are stopped on
-    purpose, and the end of the first start or restart that succeeded after the last such stop. `ran` says whether
-    the environment was seen running between two moments: then the stops before are forgotten."""
+    purpose, and the end of the first start or restart that succeeded after the last such stop.
+    `ran` says whether the environment was seen running between two moments: then the stops before
+    are forgotten."""
     down: set[str] = set()
     since: Event | None = None
     border = None

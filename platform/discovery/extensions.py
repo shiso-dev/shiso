@@ -381,7 +381,7 @@ def check_accept_change(ctx: AuthorityContext, resource: Any) -> str | None:
 
 
 def _accept_change(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
-    from discovery.api import run_service  # the API of this module imports the models' extensions
+    from discovery.guided_api import run_service  # an API module; not at model start
 
     run_service(lambda: adoption.resolve_proposal(request.user, _open_change(resource).pk, True))
     return {}
@@ -403,7 +403,7 @@ def check_assign_again(ctx: AuthorityContext, resource: Any) -> str | None:
 
 
 def _assign_again(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
-    from discovery.api import run_service
+    from discovery.guided_api import run_service  # an API module; not at model start
 
     same = {"environment": resource.environment_id}
     run_service(lambda: adoption.change_resource(request.user, resource.pk, "edit", same))
@@ -477,7 +477,9 @@ class ResourceRepair(Extends):
         database = None
         if doubt == "replaced":
             served = resource.relations_out.filter(kind="serves").values("target")
-            database = visibility.visible_resources(ctx).filter(pk__in=served).order_by("pk").first()
+            database = (
+                visibility.visible_resources(ctx).filter(pk__in=served).order_by("pk").first()
+            )
         return {
             "tone": "warning",
             "icon": "triangle-alert",

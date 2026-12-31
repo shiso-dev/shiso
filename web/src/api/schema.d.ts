@@ -3075,7 +3075,7 @@ export interface components {
             readonly probed: boolean;
             readonly health: {
                 /** @enum {string} */
-                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown" | "stopped";
                 status_label: string;
                 look: {
                     label: string;
@@ -3089,6 +3089,14 @@ export interface components {
                     name: string;
                     href: string;
                 } | null;
+                /** @description On an environment with Odoo services on several servers: each server with its own values. Else absent. */
+                servers?: {
+                    name?: string;
+                    href?: string;
+                    service?: string;
+                    tiles: Record<string, never>[];
+                    values: Record<string, never>[];
+                }[];
                 /** @description The newest values that matter, while the agent is heard from. */
                 tiles: {
                     /** @enum {string} */
@@ -3115,7 +3123,7 @@ export interface components {
                     key: string;
                     label: string;
                     /** @enum {string} */
-                    state: "ok" | "failed" | "unknown" | "off";
+                    state: "ok" | "failed" | "unknown" | "off" | "stopped";
                     look: {
                         label: string;
                         tone: string;
@@ -3141,6 +3149,12 @@ export interface components {
                     unit: string;
                 }[];
             };
+            readonly stopped_on_purpose: {
+                /** Format: date-time */
+                at: string;
+                by: string | null;
+                href: string | null;
+            } | null;
             readonly alert: {
                 tone: string;
                 icon: string;
@@ -3384,7 +3398,7 @@ export interface components {
             readonly scanned: boolean;
             readonly health: {
                 /** @enum {string} */
-                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown" | "stopped";
                 status_label: string;
                 look: {
                     label: string;
@@ -3398,6 +3412,14 @@ export interface components {
                     name: string;
                     href: string;
                 } | null;
+                /** @description On an environment with Odoo services on several servers: each server with its own values. Else absent. */
+                servers?: {
+                    name?: string;
+                    href?: string;
+                    service?: string;
+                    tiles: Record<string, never>[];
+                    values: Record<string, never>[];
+                }[];
                 /** @description The newest values that matter, while the agent is heard from. */
                 tiles: {
                     /** @enum {string} */
@@ -3424,7 +3446,7 @@ export interface components {
                     key: string;
                     label: string;
                     /** @enum {string} */
-                    state: "ok" | "failed" | "unknown" | "off";
+                    state: "ok" | "failed" | "unknown" | "off" | "stopped";
                     look: {
                         label: string;
                         tone: string;
@@ -3510,7 +3532,7 @@ export interface components {
             readonly scanned: boolean;
             readonly health: {
                 /** @enum {string} */
-                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown";
+                status: "healthy" | "service_stopped" | "odoo_hung" | "business_failed" | "agent_gone" | "unknown" | "stopped";
                 status_label: string;
                 look: {
                     label: string;
@@ -3524,6 +3546,14 @@ export interface components {
                     name: string;
                     href: string;
                 } | null;
+                /** @description On an environment with Odoo services on several servers: each server with its own values. Else absent. */
+                servers?: {
+                    name?: string;
+                    href?: string;
+                    service?: string;
+                    tiles: Record<string, never>[];
+                    values: Record<string, never>[];
+                }[];
                 /** @description The newest values that matter, while the agent is heard from. */
                 tiles: {
                     /** @enum {string} */
@@ -3550,7 +3580,7 @@ export interface components {
                     key: string;
                     label: string;
                     /** @enum {string} */
-                    state: "ok" | "failed" | "unknown" | "off";
+                    state: "ok" | "failed" | "unknown" | "off" | "stopped";
                     look: {
                         label: string;
                         tone: string;
@@ -5449,6 +5479,19 @@ export interface components {
             }[] | null;
             readonly looks_like: string;
             readonly workspace_route: string | null;
+            readonly open_change: string;
+            readonly service_doubt: {
+                tone: string;
+                icon: string;
+                text: string;
+                href: string | null;
+                more: number;
+                tab: string;
+                link: {
+                    label: string;
+                    href: string;
+                } | null;
+            } | null;
             readonly has_chatter: boolean;
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
@@ -8168,7 +8211,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "accept" | "clear_history" | "edit" | "reject" | "restart" | "start" | "stop" | "unadopt";
+                action: "accept" | "accept_change" | "assign_again" | "clear_history" | "edit" | "reject" | "restart" | "start" | "stop" | "unadopt";
                 id: number;
             };
             cookie?: never;
