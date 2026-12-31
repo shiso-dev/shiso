@@ -20,11 +20,20 @@ import (
 	"github.com/shiso-dev/shiso/agent/internal/release"
 )
 
-const tool = "restic"
+// program is what is particular about one program that comes after the agent. Its name, version, file and sum are
+// SHISO's signed list's.
+type program struct {
+	name     string
+	neededBy string // the units that run it
+	ask      string // the argument that makes it say "<name> <version> ..."
+}
 
-// backupsSetUp: the setup of a backup made a transfer job, the one thing that runs restic.
-func backupsSetUp(units string) bool {
-	found, _ := filepath.Glob(filepath.Join(units, "shiso-job-transfer-e*.service"))
+// The one so far: the setup of a backup makes a transfer job, the one thing that runs restic.
+var tool = program{name: "restic", neededBy: "shiso-job-transfer-e*.service", ask: "version"}
+
+// needed: a unit that runs the program is there.
+func needed(units string) bool {
+	found, _ := filepath.Glob(filepath.Join(units, tool.neededBy))
 	return len(found) > 0
 }
 
@@ -40,10 +49,10 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func (s *Stager) toolWanted() bool { return s.Layout.Tool != "" && backupsSetUp(s.Layout.Units) }
+func (s *Stager) toolWanted() bool { return s.Layout.Tool != "" && needed(s.Layout.Units) }
 
 func (s *Stager) toolLeftOver() bool {
-	return s.Layout.Tool != "" && !backupsSetUp(s.Layout.Units) && exists(s.Layout.Tool) && !inUse(s.Layout.Tool)
+	return s.Layout.Tool != "" && !needed(s.Layout.Units) && exists(s.Layout.Tool) && !inUse(s.Layout.Tool)
 }
 
 // stageTool stages the program when the release of this very version names another one than the one here.
@@ -51,14 +60,14 @@ func (s *Stager) stageTool(ctx context.Context, root *os.Root, manifestRaw, sig 
 	if !s.toolWanted() {
 		return nil
 	}
-	m, err := release.VerifyInstalled(manifestRaw, sig, []ed25519.PublicKey{s.Key, s.NextKey}, s.Version, s.GOOS, s.GOARCH, tool)
+	m, err := release.VerifyInstalled(manifestRaw, sig, []ed25519.PublicKey{s.Key, s.NextKey}, s.Version, s.GOOS, s.GOARCH, tool.name)
 	if errors.Is(err, release.ErrOtherVersion) || errors.Is(err, release.ErrNoTool) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("not staging %s: %w", tool, err)
+		return fmt.Errorf("not staging %s: %w", tool.name, err)
 	}
-	name := release.ToolFile(tool, s.GOOS, s.GOARCH)
+	name := release.ToolFile(tool.name, s.GOOS, s.GOARCH)
 	if f, err := os.Open(s.Layout.Tool); err == nil {
 		sum, n, err := release.Digest(f, release.MaxBinaryBytes)
 		f.Close()
@@ -79,7 +88,7 @@ func (s *Stager) stageTool(ctx context.Context, root *os.Root, manifestRaw, sig 
 		s.clearStaged(root)
 		return err
 	}
-	s.Log.Info("staged a program for the updater", "program", tool, "version", m.Files[name].Version)
+	s.Log.Info("staged a program for the updater", "program", tool.name, "version", m.Files[name].Version)
 	return nil
 }
 
@@ -113,14 +122,14 @@ func (s *Stager) wait(ctx context.Context, sleep func(context.Context, time.Dura
 func (a *Applier) tool(ctx context.Context, root *os.Root) (Result, error) {
 	held, err := parts.Hold(a.Layout.Tool, syscall.LOCK_EX|syscall.LOCK_NB)
 	if err != nil {
-		a.Log.Info("a transfer job uses the program: it stays as it is for now", "program", tool, "detail", err.Error())
+		a.Log.Info("a transfer job uses the program: it stays as it is for now", "program", tool.name, "detail", err.Error())
 		return Result{Outcome: OutcomeNone}, nil
 	}
 	defer held.Close()
-	if !backupsSetUp(a.Layout.Units) {
+	if !needed(a.Layout.Units) {
 		return Result{Outcome: OutcomeNone}, gone(os.Remove(a.Layout.Tool))
 	}
-	name := release.ToolFile(tool, a.GOOS, a.GOARCH)
+	name := release.ToolFile(tool.name, a.GOOS, a.GOARCH)
 	if _, err := root.Lstat(stagedDir + "/" + name); err != nil {
 		return Result{Outcome: OutcomeNone}, nil
 	}
@@ -132,10 +141,10 @@ func (a *Applier) tool(ctx context.Context, root *os.Root) (Result, error) {
 	defer os.RemoveAll(work)
 	version, err := a.placeTool(ctx, root, work, name)
 	if err != nil {
-		a.Log.Warn("the program was refused; nothing was changed", "program", tool, "reason", release.CodeOf(err), "detail", err.Error())
+		a.Log.Warn("the program was refused; nothing was changed", "program", tool.name, "reason", release.CodeOf(err), "detail", err.Error())
 		return Result{Outcome: OutcomeRefused, Reason: release.CodeOf(err), Detail: err.Error()}, nil
 	}
-	a.Log.Info("the program is in place", "program", tool, "version", version)
+	a.Log.Info("the program is in place", "program", tool.name, "version", version)
 	return Result{Outcome: OutcomeNone}, nil
 }
 
@@ -151,7 +160,7 @@ func (a *Applier) placeTool(ctx context.Context, root *os.Root, work, name strin
 	if err := errors.Join(err1, err2); err != nil {
 		return "", err
 	}
-	m, err := release.VerifyInstalled(manifestRaw, sig, []ed25519.PublicKey{a.Key, a.NextKey}, a.Version, a.GOOS, a.GOARCH, tool)
+	m, err := release.VerifyInstalled(manifestRaw, sig, []ed25519.PublicKey{a.Key, a.NextKey}, a.Version, a.GOOS, a.GOARCH, tool.name)
 	if err != nil {
 		return "", err
 	}
@@ -185,14 +194,14 @@ func install(ctx context.Context, src, dst, version string) error {
 	defer os.Remove(beside) // gone already after the rename
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, beside, "version")
+	cmd := exec.CommandContext(ctx, beside, tool.ask)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	out, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("%s does not run: %w", tool, err)
+		return fmt.Errorf("%s does not run: %w", tool.name, err)
 	}
-	if !strings.HasPrefix(string(out), tool+" "+version+" ") {
-		return fmt.Errorf("%s does not say version %q", tool, version)
+	if !strings.HasPrefix(string(out), tool.name+" "+version+" ") {
+		return fmt.Errorf("%s does not say version %q", tool.name, version)
 	}
 	if err := os.Rename(beside, dst); err != nil {
 		return err

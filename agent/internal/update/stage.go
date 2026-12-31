@@ -160,7 +160,7 @@ func (s *Stager) stage(ctx context.Context, root *os.Root, m release.Manifest, m
 }
 
 func (s *Stager) clearStaged(root *os.Root) {
-	names := append([]string{release.ManifestFile, release.SignatureFile, release.ToolFile(tool, s.GOOS, s.GOARCH)}, release.BinaryFiles(s.GOOS, s.GOARCH)...)
+	names := append([]string{release.ManifestFile, release.SignatureFile, release.ToolFile(tool.name, s.GOOS, s.GOARCH)}, release.BinaryFiles(s.GOOS, s.GOARCH)...)
 	for _, name := range names {
 		removeRoot(root, stagedDir+"/"+name)
 		removeRoot(root, stagedDir+"/"+name+".tmp")
