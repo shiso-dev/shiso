@@ -91,7 +91,7 @@ def test_a_message_over_a_window_is_part_of_neither_outside(
     page.keyboard.press("F6")  # the keyboard reaches it
     expect(cross).to_be_focused()
     page.keyboard.press("F6")  # and comes back
-    expect(window.locator(":focus")).to_have_count(1)
+    assert window.evaluate("w => w.contains(document.activeElement)")
     cross.click()
     expect(cross).to_have_count(0)
     expect(window).to_be_visible()
@@ -131,7 +131,7 @@ def test_ctrl_k_does_nothing_over_a_window(page: Any, live_server: Any, ui_world
     page.keyboard.press("Control+k")
     page.wait_for_timeout(1500)
     expect(page.get_by_role("combobox", name=SEARCH)).to_have_count(0)
-    expect(window.locator(":focus")).to_have_count(1)
+    assert window.evaluate("w => w.contains(document.activeElement)")
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])

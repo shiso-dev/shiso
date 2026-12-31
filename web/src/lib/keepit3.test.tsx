@@ -58,6 +58,17 @@ it("takes the message away when the value is selected no more", async () => {
   await waitFor(() => expect(messages()).toEqual([]));
 });
 
+it("keeps the message while the keyboard is on it", async () => {
+  userEvent.setup();
+  refused();
+  render(<Toasts />);
+  await act(async () => void (await copyText("a", shownValue(), "link")));
+  act(() => screen.getByRole("button", { name: /Dismiss/ }).focus());
+  window.getSelection()!.removeAllRanges();
+  document.dispatchEvent(new Event("selectionchange"));
+  expect(messages()).toHaveLength(1);
+});
+
 it("keeps a panel open when a message is pressed", async () => {
   const user = userEvent.setup();
   const closed = vi.fn();

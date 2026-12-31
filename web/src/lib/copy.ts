@@ -47,6 +47,9 @@ function select(shown: Element | null) {
 function whileSelected(element: Element, gone: () => void) {
   const selected = () => {
     if (!element.isConnected || element.closest("[hidden]")) return false;
+    // reading the message itself takes nothing back
+    if (document.activeElement?.closest("[data-react-aria-top-layer]"))
+      return true;
     if (element instanceof HTMLInputElement)
       return (
         element === document.activeElement &&
