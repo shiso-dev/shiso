@@ -17,6 +17,7 @@ from base.backup_storage.connection import read_endpoint
 from base.backup_storage.models import Destination
 from base.backup_storage.services import destinations_for
 from base.tenancy.models import Environment
+from fleet.agents import tools
 from fleet.agents.job_answers import CURSOR, RUN, fits
 from fleet.operations import leases, services
 from fleet.operations.actions import Action
@@ -84,6 +85,8 @@ def _plan(
         raise _refuse(MISSING)
     if destination.kind not in KINDS:
         raise _refuse(NOT_FROM_A_SERVER)
+    if destination.kind == "s3" and (problem := tools.problem("restic")):
+        raise _refuse(problem)
     servers = sorted({db.host_id for db in actions.databases(environment_id) if db.host_id})
     if not servers:
         raise _refuse(NO_SERVER)

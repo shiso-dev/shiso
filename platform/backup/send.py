@@ -21,7 +21,7 @@ from base.backup_storage.services import destinations_for
 from base.configuration.values import UnreadableValue, settings_value
 from base.tenancy.models import Environment
 from discovery.resolve import hosts_for_environment
-from fleet.agents import job_watch
+from fleet.agents import job_watch, tools
 from fleet.agents.job_answers import fits
 from fleet.agents.models import AgentTask, Host
 from fleet.operations import leases, services
@@ -228,6 +228,8 @@ def _send(copy: BackupCopy) -> bool:
     if environment is None or backup.state not in SENDABLE or backup.operation is None:
         _fail(copy, "not_started")
         return False
+    if tools.problem("restic"):
+        return False  # no restic yet: it waits, and the backup stays on its server
     try:
         if stores.store_for(environment, copy.destination) is None:
             return False  # no recovery key yet
