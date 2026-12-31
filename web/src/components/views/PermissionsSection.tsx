@@ -45,7 +45,9 @@ export default function PermissionsSection({ value, record }: FieldProps) {
         text(g.id),
         scope === "Everything"
           ? text(g.role_name)
-          : `${text(g.role_name)} on ${scope}`,
+          : g.only_added === true
+            ? `${text(g.role_name)}, ${scope.toLowerCase()}`
+            : `${text(g.role_name)} on ${scope}`,
       ];
     }),
   );
