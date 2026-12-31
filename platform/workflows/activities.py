@@ -167,6 +167,13 @@ def _note_wait(operation: Operation) -> None:
     Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
 
 
+def _refused(exc: LeaseConflict) -> ApplicationError:
+    """What a person reads when something is taken: it says what, and never names a turn."""
+    named = [r for r in exc.resources if not r.startswith(leases.TURN)]
+    words = str(LeaseConflict(named)) if named else "Another job runs on the server."
+    return ApplicationError(words)
+
+
 def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
     operation before the first service is touched. Safe to repeat, it finds its own leases. One that
@@ -191,8 +198,7 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
             _note_wait(operation)
             return None
-        named = [r for r in exc.resources if not r.startswith(leases.TURN)]  # says what is taken
-        raise ApplicationError(str(LeaseConflict(named))) from exc
+        raise _refused(exc) from exc
     if operation.turn_asked_at:
         Operation.objects.filter(pk=operation.pk).update(turn_asked_at=None)
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
@@ -402,7 +408,7 @@ def _answered(operation: Operation, **step: Any) -> tuple[AgentTask, steps.Verdi
         try:
             task = steps.ensure_task(operation, **step)
         except LeaseConflict as exc:  # held by another one, or awaits reconciliation: retry
-            raise ApplicationError(str(exc)) from exc
+            raise _refused(exc) from exc
         verdict = _settled(task)
         if not steps.refused_memory(task):
             return task, verdict
