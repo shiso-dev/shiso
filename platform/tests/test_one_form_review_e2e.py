@@ -2,6 +2,7 @@
 """What the user review of the one form found (decisions 0122, 0223): no label without a value
 that nobody can fill in there, the same head with any name, nothing typed lost by Escape."""
 
+import base64
 import json
 import re
 from functools import partial
@@ -385,3 +386,98 @@ def test_the_globe_keeps_its_colour_while_editing(signed_in, live_server, ui_wor
     read = page.locator(badge).evaluate(colour)
     edit(page)
     assert page.locator(badge).evaluate(colour) == read
+
+
+# the first and last row and the first column of the letters in a picture of the title; a line
+# from side to side is a border, not a letter
+INK_JS = r"""async png => {
+  const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+  const image = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+  const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
+  g.drawImage(image, 0, 0);
+  const d = g.getImageData(0, 0, image.width, image.height).data;
+  const grey = (x, y) => { const i = 4 * (y * image.width + x); return d[i] + d[i + 1] + d[i + 2]; };
+  const ground = grey(0, 0);
+  let far = 0;
+  for (let y = 0; y < image.height; y++)
+    for (let x = 0; x < image.width; x++) far = Math.max(far, Math.abs(ground - grey(x, y)));
+  const rows = [], columns = [];
+  for (let y = 0; y < image.height; y++) {
+    const ink = [...Array(image.width).keys()].filter(x => Math.abs(ground - grey(x, y)) > far / 2);
+    if (ink.length && ink.length < image.width * 0.8) { rows.push(y); columns.push(ink[0]); }
+  }
+  return [rows[0], rows.at(-1), Math.min(...columns)];
+}"""
+
+# where the words of the title stand while read, with room around them
+TITLE_JS = r"""() => {
+  scrollTo(0, 0);
+  const title = document.querySelector('main [data-title-stack] :is(h1, h2)');
+  const range = document.createRange();
+  range.selectNodeContents(document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode());
+  const words = range.getBoundingClientRect();
+  return {x: Math.floor(words.left) - 3, y: Math.floor(words.top) - 4,
+          width: Math.min(Math.floor(words.width) + 3, 60), height: Math.ceil(words.height) + 8};
+}"""
+
+
+def ink(page: Page, clip: dict[str, int]) -> list[int]:
+    page.evaluate("() => { document.activeElement?.blur(); scrollTo(0, 0) }")
+    page.mouse.move(0, 0)
+    picture = page.screenshot(clip=clip, animations="disabled")  # type: ignore[arg-type]
+    return list(page.evaluate(INK_JS, base64.b64encode(picture).decode()))
+
+
+def title_on_edit(page: Page, address: str, width: int) -> tuple[list[int], list[int]] | None:
+    """The letters of the title while read and in Edit; nothing where Edit is not offered."""
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(address)
+    page.locator("main article[data-record-sheet]").wait_for()
+    page.wait_for_load_state("networkidle")
+    page.evaluate("() => document.fonts.ready")
+    button = page.get_by_role("button", name="Edit", exact=True)
+    if button.count() != 1 or not button.is_enabled():
+        return None
+    windows = page.get_by_role("dialog")
+    while windows.count():  # a side request for a record that does not exist may say so
+        windows.last.get_by_role("button", name="Close").first.click()
+        page.wait_for_timeout(300)
+    clip = page.evaluate(TITLE_JS)
+    read = ink(page, clip)
+    edit(page)
+    seen = read, ink(page, clip)
+    page.get_by_role("button", name="Discard changes").click()
+    return seen
+
+
+@pytest.mark.parametrize("width", (1440, 375))
+def test_the_title_does_not_move_on_edit_in_any_form(signed_in, live_server, ui_world, width):
+    page = signed_in
+    faults, walked = [], 0
+    for declaration in declarations().values():
+        if declaration.model in ("discovery.Resource", "discovery.Candidate"):
+            continue
+        found = page.request.get(live_server.url + declaration.endpoint).json()
+        results = found.get("results") if isinstance(found, dict) else found
+        keys = [results[0]["id"]] if results else []
+        if declaration.model == "tenancy.Environment":
+            keys = [ui_world["prod"].pk, ui_world["envs"][0].pk]
+        mock = None
+        if not keys:
+            if (bare := minimal(page, live_server, declaration)) is None:
+                continue
+            keys, mock = [1], re.compile(
+                re.escape(f"{live_server.url}{declaration.endpoint.rstrip('/')}/1") + r"/?(\?.*)?$"
+            )
+            page.route(mock, partial(answer, json.dumps(bare[0])))
+        for key in keys:
+            address = f"{live_server.url}{declaration.route}/{key}?view=form"
+            if (seen := title_on_edit(page, address, width)) is None:
+                continue
+            walked += 1
+            if seen[0] != seen[1]:
+                faults.append(f"{declaration.model} {key}: read {seen[0]}, Edit {seen[1]}")
+        if mock:
+            page.unroute(mock)
+    assert walked > 10, walked
+    assert not faults, f"top, bottom and left of the letters at {width}\n" + "\n".join(faults)
