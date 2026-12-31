@@ -351,13 +351,15 @@ func (s server) useNumber(environment, number int64) error {
 	return s.writeNumber(l, number)
 }
 
-// writeNumber is useNumber for who holds that lock. It never lowers the number.
+// writeNumber is useNumber for who holds that lock. A number that is covered already changes nothing.
 func (s server) writeNumber(l List, number int64) error {
 	state, err := s.recordedState(l)
 	if err != nil {
 		return err
 	}
-	state.LastNumber = max(state.LastNumber, number)
+	if next, err := state.Use(number, s.now()); err == nil {
+		state = next
+	}
 	return s.writeState(l, state)
 }
 

@@ -56,13 +56,15 @@ func (s State) Text() string {
 	return string(b) + "\n"
 }
 
-// Floor is the number that an order has to be above. One that is recorded further ahead of the clock than any order
-// could be is left out.
-func (s State) Floor(now time.Time) int64 {
-	if statement.NumberAhead(s.LastNumber, now) {
-		return 0
+// Floor is the number that an order has to be above: the highest one recorded here that is not further ahead of the
+// clock than any order could be.
+func (s State) Floor(now time.Time) (floor int64) {
+	for _, number := range append([]int64{s.LastNumber}, s.Used...) {
+		if number > floor && !statement.NumberAhead(number, now) {
+			floor = number
+		}
 	}
-	return s.LastNumber
+	return floor
 }
 
 // Spent says whether an order with this number was accepted here.
@@ -90,10 +92,23 @@ func (s State) Use(number int64, now time.Time) (State, error) {
 	return s, nil
 }
 
+// listed: the other numbers are as remember keeps them.
+func (s State) listed() bool {
+	lowest := int64(1)
+	for _, number := range s.Used {
+		if number < lowest {
+			return false
+		}
+		lowest = number + 1
+	}
+	return len(s.Used) <= remembered
+}
+
 // ParseState reads exactly what Text writes.
 func ParseState(raw []byte) (State, error) {
 	var s State
 	if json.Unmarshal(raw, &s) != nil || !bytes.Equal([]byte(s.Text()), raw) || s.Version != 1 || s.LastNumber < 0 ||
+		!s.listed() ||
 		s.Current != nil && !s.Current.Valid() || s.Change != nil && (!s.Change.New.Valid() || s.Change.Phase != phaseLink && s.Change.Phase != phaseConf) {
 		return State{}, errors.New("it does not have the form that this version of the agent writes")
 	}

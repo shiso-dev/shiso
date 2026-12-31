@@ -67,7 +67,7 @@ func (s server) cancelAsked(l List, run deploy.Run) bool {
 		return false
 	}
 	_, err := os.Lstat(s.at(RequestFolder(l.unitName()+".service") + "/cancel-" + id))
-	return err == nil
+	return !errors.Is(err, fs.ErrNotExist) // a look that fails is not "nobody asked"
 }
 
 // dropInAsNow is an error unless the drop-in that keeps a closed Odoo closed is there, and systemd has read it.
@@ -99,6 +99,10 @@ func (s server) busy(ctx context.Context, l List) (word string, err error) {
 		if other.systemd() == l.systemd() {
 			ofHere[factsName(other.Environment)+".service"] = always
 		}
+	}
+	// installed() takes a folder that cannot be listed for one without jobs.
+	if _, err := os.ReadDir(s.at(unitDir)); err != nil {
+		return "cannot_judge", fmt.Errorf("%s cannot be listed: %w", unitDir, err)
 	}
 	environment := strconv.FormatInt(l.Environment, 10)
 	for _, j := range s.installed() {
@@ -164,11 +168,16 @@ func (s server) backups(ctx context.Context, l List, d []statement.Backup) (word
 // backup compares one backup in folder with what the order says of it. The job's user writes there, so no link is
 // followed, and nothing is made of the manifest before its bytes are the signed ones.
 func (s server) backup(ctx context.Context, folder string, b statement.Backup) (word string, err error) {
-	if err := s.parents(folder); err != nil {
-		return backupMissing, errors.New("the way to its folder is not root's alone")
-	}
-	raw, err := untilDone(ctx, func() ([]byte, error) { return readManifest(ctx, s.at(folder), b.ID) })
-	if err != nil { // what the system says can name folders
+	raw, err := untilDone(ctx, func() ([]byte, error) {
+		if s.parents(folder) != nil {
+			return nil, errNotRootsWay
+		}
+		return readManifest(ctx, s.at(folder), b.ID)
+	})
+	switch {
+	case errors.Is(err, errNotRootsWay):
+		return backupMissing, err
+	case err != nil: // what the system says can name folders
 		return backupMissing, errors.New("there is no such backup, or its manifest cannot be read")
 	}
 	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != b.ManifestSHA256 {
@@ -186,7 +195,10 @@ func (s server) backup(ctx context.Context, folder string, b statement.Backup) (
 	return "", nil
 }
 
-var errNotPlain = errors.New("a link, or not what it has to be")
+var (
+	errNotPlain    = errors.New("a link, or not what it has to be")
+	errNotRootsWay = errors.New("the way to its folder is not root's alone")
+)
 
 // readManifest reads <folder>/<id>/manifest.json without following a link.
 func readManifest(ctx context.Context, folder, id string) ([]byte, error) {

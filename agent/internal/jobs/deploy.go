@@ -559,7 +559,8 @@ func (s server) noForeignRelease(l List) error {
 // unread: systemd still works with older text of one of these units, because a run of the command was cut off.
 func (s server) unread(ctx context.Context, units ...string) (bool, error) {
 	text, err := s.systemctl(ctx, append([]string{"show", "--property=NeedDaemonReload", "--"}, units...)...)
-	return strings.Contains(text, "NeedDaemonReload=yes"), err
+	// Each unit has to say that it was read: an empty answer is none.
+	return err == nil && strings.Count(text, "NeedDaemonReload=no") != len(units), err
 }
 
 func wanted(unit string) string { return unitDir + "/multi-user.target.wants/" + unit }

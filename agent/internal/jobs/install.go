@@ -625,6 +625,9 @@ func outsideOurs(option, folder string) error {
 // parents: every folder above path that is there already belongs to root alone.
 func (s server) parents(path string) error {
 	for at := filepath.Dir(path); ; at = filepath.Dir(at) {
+		if s.onTheWay != nil {
+			s.onTheWay(at)
+		}
 		if _, err := os.Lstat(s.at(at)); err == nil && !s.rootOnly(at) {
 			return fmt.Errorf("%s is a link, or somebody other than root can write there", at)
 		}
