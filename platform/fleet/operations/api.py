@@ -65,7 +65,10 @@ def _summary_holds(request: Request, word: str) -> Q:
     """The column reads "<title of the action> on <names>".
     shortcut: what an action adds to its title is not found; store the heading if missed."""
     titles = {key: action.title for key, action in ACTIONS.items()}
-    return Q(action_type__in=keys_named(word, titles)) | _targets_named(request, word)
+    named = Q(action_type__in=keys_named(word, titles)) | _targets_named(request, word)
+    if word.casefold() == "on":  # the heading's own joining word, so a whole heading is found
+        named |= Q(pk__in=OperationTarget.objects.values("operation_id"))
+    return named
 
 
 def _requester_holds(request: Request, word: str) -> Q:
