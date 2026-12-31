@@ -12,8 +12,17 @@ from playwright.sync_api import expect
 
 from base.tests.outbox_helpers import committed
 from fleet.operations.models import Operation
-from source.models import Branch, BranchCommit, Commit, EnvironmentBranch, Repository
+from source.commit_problems import problem
+from source.models import (
+    Branch,
+    BranchCommit,
+    Commit,
+    CommitModule,
+    EnvironmentBranch,
+    Repository,
+)
 
+from .screen_rules import measure
 from .test_jitter_e2e import open_page
 from .test_u4a_e2e import authenticate
 from .test_u4a_e2e import browser_errors as browser_errors
@@ -230,3 +239,82 @@ def test_without_a_branch_or_repository_the_tab_says_what_to_do(page, live_serve
     expect(page).to_have_url(
         re.compile(rf"/repositories/new\?project={ui_world['prod'].project_id}$")
     )
+
+
+def read_commit(code) -> Commit:
+    """The newest commit of `main`, as SHISO has read it: modules, a submodule, problems."""
+    commit = Commit.objects.get(number=code.main.commit)
+    place = {"host": "github.com", "place": "OCA/server-tools", "commit": "a" * 40}
+    commit.submodules = [{"path": "oca/server-tools", "found": None, **place}]
+    line = {"condition": "", "marks": [], "file": "requirements.txt"}
+    commit.requirements = [
+        {"line": 1, "name": "phonenumbers", "rule": "==8.13.1", **line},
+        {"line": 2, "name": "xlrd", "rule": "", **line},
+    ]
+    commit.state = "problems"
+    commit.save()
+    for position, (folder, python) in enumerate(
+        (("addons/acme_sale", ["phonenumbers"]), ("addons/acme_stock", []), ("oca/acme_sale", []))
+    ):
+        name = folder.rpartition("/")[2]
+        CommitModule.objects.create(
+            commit=commit, folder=folder, name=name, position=position, hidden=position == 2,
+            manifest="__manifest__.py", version="18.0.1.0.0", licence="LGPL-3", python=python,
+        )  # fmt: skip
+    for row in (
+        problem("lfs", "addons/acme_sale/static/logo.png"),
+        problem("line_unpinned", "requirements.txt, line 2", package="xlrd"),
+        problem("hidden", "oca/acme_sale", name="acme_sale", first="addons/acme_sale"),
+    ):
+        row.commit = commit
+        row.save()
+    return commit
+
+
+def test_a_commit_shows_what_it_holds_and_what_stops_a_deploy(page, live_server, ui_world, code):
+    commit = read_commit(code)
+    open_page(page, live_server, ui_world, f"/commits/{commit.pk}")
+    main = page.locator("main")
+    expect(main.get_by_text("Has problems").first).to_be_visible()
+    for tab, rows, words in (
+        ("Modules", 3, "Not loaded: another copy comes first"),
+        ("Python packages", 2, "requirements.txt, acme_sale"),
+        ("Submodules", 1, "github.com/OCA/server-tools"),
+        ("Problems", 4, "github.com/OCA/server-tools is no repository of this project."),
+    ):
+        page.get_by_role("tab", name=tab, exact=True).click()
+        panel = page.get_by_role("tabpanel", name=tab, exact=True)
+        expect(panel.get_by_role("row")).to_have_count(rows + 1)
+        expect(panel.get_by_text(words)).to_be_visible()
+        settled(page)
+        axe(page)
+        for width in WIDTHS[:3]:
+            page.set_viewport_size({"width": width, "height": 900})
+            settled(page)
+            assert measure(page, []) == []
+        fits(page)
+    first = page.get_by_role("tabpanel", name="Problems").get_by_role("row").nth(1)
+    expect(first).to_contain_text("Stops a deploy")
+
+
+def test_an_unread_commit_says_so_and_shows_what_was_found_without_a_reload(
+    page, live_server, ui_world, code
+):
+    commit = Commit.objects.get(number=code.main.commit)
+    open_page(page, live_server, ui_world, f"/commits/{commit.pk}")
+    expect(page.locator("main").get_by_text("SHISO is reading this commit.")).to_be_visible()
+    commit.refresh_from_db()
+    assert commit.state == "reading"
+    commit.state = "ready"
+    commit.save()
+    expect(page.locator("main").get_by_text("No Odoo module")).to_be_visible(timeout=30_000)
+    expect(page.get_by_role("tab", name="Submodules")).to_have_count(0)
+
+
+def test_the_list_finds_the_commits_with_problems(page, live_server, ui_world, code):
+    read_commit(code)
+    open_page(page, live_server, ui_world, "/commits?state=problems")
+    expect(page.locator("main").get_by_role("row")).to_have_count(2)
+    expect(page.locator("main").get_by_text("Has problems").first).to_be_visible()
+    axe(page)
+    fits(page)

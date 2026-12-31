@@ -51,7 +51,7 @@ def _items(request: Request, view: Any) -> list[dict[str, Any]]:
     for row in _foreign(view):
         environment = row.environment
         assert environment is not None  # `_foreign`
-        label = f"{row.database_name}, {environment.name}"
+        label = f"Database {row.database_name}, {environment.name}"
         if servers and row.database:  # other clients may be on it: not everybody learns its name
             label += f", on the server {row.database.host.name}"
         items.append(

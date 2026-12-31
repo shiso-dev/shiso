@@ -285,14 +285,18 @@ func (s server) anOdooService(ctx context.Context, unit string) error {
 	return noOdoo
 }
 
-// checkedTicks are the planned ones. The service is looked at only when a line is to come: to take one away it may be
-// stopped or gone.
+// checkedTicks are the planned ones. Whose the service is counts for every tick that is on. The service itself is looked
+// at only when a line is to come: to take one away it may be stopped or gone.
 func (s server) checkedTicks(ctx context.Context, environment int64, o statement.Setup) (ticking, error) {
 	t, err := s.plannedTicks(environment, o)
-	if err != nil || len(t.after) == 0 {
+	if err != nil || !t.on[controlList] && !t.on[logList] {
 		return t, err
 	}
-	return t, errors.Join(s.othersService(environment, o.Unit), s.anOdooService(ctx, o.Unit))
+	err = s.othersService(environment, o.Unit)
+	if len(t.after) > 0 {
+		err = errors.Join(err, s.anOdooService(ctx, o.Unit))
+	}
+	return t, err
 }
 
 // ticksUnder are the ticks that stand under an order for another part. A command has none.

@@ -61,6 +61,15 @@ def scrub_document(value: Any) -> Any:
     return scrub_secrets(value) if isinstance(value, str) else value
 
 
+def scrub_audit_detail(detail: Any) -> Any:
+    """An audit row's detail as it is shown. Its `reason` may be a stored error text from before
+    these were masked."""
+    shown = scrub_document(detail)
+    if isinstance(shown, dict) and isinstance(shown.get("reason"), str):
+        shown["reason"] = scrub_error_text(shown["reason"])
+    return shown
+
+
 _API_TOKEN = re.compile(r"shiso_[0-9a-f]{8}_[A-Za-z0-9_-]{20,}")
 _BEARER = re.compile(r"(?i)\b(bearer\s+)[^\s'\",;]+")
 _AUTHORIZATION = re.compile(r"(?i)(authorization['\"]?\s*[:=]\s*)(?:'[^']*'|\"[^\"]*\"|[^\r\n]*)")

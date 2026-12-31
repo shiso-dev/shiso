@@ -57,9 +57,10 @@ func parseAddress(text string) (address, bool) {
 		if f.ssh && a.port == "22" || !f.ssh && a.port == "443" {
 			a.port = ""
 		}
-		path := m[f.form.SubexpIndex("path")]
-		if plain, err := url.PathUnescape(path); err == nil {
-			path = plain
+		// As SHISO: a broken "%" or bytes that are no text name no repository.
+		path, err := url.PathUnescape(m[f.form.SubexpIndex("path")])
+		if err != nil || !utf8.ValidString(path) {
+			return address{}, false
 		}
 		a.path = strings.TrimSuffix(strings.Trim(slashes.ReplaceAllString(path, "/"), "/"), ".git")
 		return a, a.path != "" && len(a.port) <= 5 && (len(a.port) < 5 || a.port <= "65535")

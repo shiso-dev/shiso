@@ -1,7 +1,7 @@
-"""The content number of a folder: one SHA-256 over all its files. SHISO calculates it from its own
-Git copy and signs it; the server calculates it again from the folder that was placed (the Go
-package `internal/statement`; the same vectors). Standard library only, as `release_keys`: it is
-also used where no Django runs."""
+"""The content number of a folder: one SHA-256 over all its files. SHISO's Git service calculates it
+from its own copy and SHISO signs it; the server calculates it again from the folder that was placed
+(the Go package `internal/statement`; the same vectors). Standard library only: the Git service has
+no Django."""
 
 import hashlib
 import re

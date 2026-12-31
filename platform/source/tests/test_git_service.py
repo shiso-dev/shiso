@@ -179,6 +179,13 @@ def call(**changes: Any) -> dict[str, Any]:
         "size": MB,
         "known": {"main": []},
         "count": 20,
+        "commit": "0" * 40,
+        "largest": MB,
+        "on_branch": False,
+        "folders": [],
+        "project": 1,
+        "parts": [],
+        "old": {"commit": "0" * 40, "parts": [], "folders": []},
     }
     return plain | changes
 
@@ -1402,7 +1409,7 @@ def test_shiso_starts_without_the_service_and_makes_up_no_address(
     run_python: Any, url: str
 ) -> None:
     code = "from django.conf import settings; print(repr(settings.SHISO_GIT_SERVICE))"
-    started = run_python(code, SHISO_BASE_URL=url)
+    started = run_python(code, SHISO_BASE_URL=url, SHISO_TRUSTED_PROXY_COUNT="1")
     assert (started.returncode, started.stdout.strip()) == (0, "''"), started.stderr
 
 

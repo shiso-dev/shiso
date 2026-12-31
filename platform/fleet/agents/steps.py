@@ -136,8 +136,10 @@ def has_refused_memory(operation: Operation, step_id: str) -> bool:
 def refused_memory(task: AgentTask) -> bool:
     """An agent from before `memory_mb` refuses a start that has it, and has changed nothing: put
     that task aside, so that `ensure_task` makes the same start once more without it."""
+    if "memory_mb" not in task.args:
+        return False
     refused = task.results.filter(state=AgentTask.State.REJECTED, error_code="args_invalid")
-    if "memory_mb" not in task.args or not refused.exists():
+    if not refused.exists():
         return False
     AgentTask.objects.filter(pk=task.pk).update(step_id=f"{task.step_id}.{REFUSED_START}-1")
     return True

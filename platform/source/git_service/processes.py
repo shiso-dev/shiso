@@ -28,14 +28,17 @@ def protect() -> None:
 
 
 def start(
-    command: list[str], folder: Path, env: dict[str, str], stdin: IO[bytes] | None = None
+    command: list[str],
+    folder: Path,
+    env: dict[str, str],
+    stdin: IO[bytes] | int = subprocess.DEVNULL,
 ) -> subprocess.Popen[bytes]:
     with _lock:
         process = subprocess.Popen(
             command,
             cwd=folder,
             env=env,
-            stdin=stdin or subprocess.DEVNULL,
+            stdin=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
