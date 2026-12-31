@@ -283,6 +283,12 @@ func (r repository) open(ctx context.Context, isNew bool) error {
 	case 0:
 		return nil
 	case noStore:
+		// restic makes a missing bucket with a new store, and tells a missing one from a missing store to nobody.
+		if r.s3 != nil {
+			if _, err := r.s3.tryOut(ctx); err != nil {
+				return err
+			}
+		}
 		if !isNew {
 			return &failure{word: storeGone}
 		}
