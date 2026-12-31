@@ -402,3 +402,17 @@ def test_no_offered_label_holds_an_underscore() -> None:
             f"{model} {item.get('key')} {item['label']}" for item in offered if "_" in item["label"]
         ]
     assert raw == [], " | ".join(raw)
+
+
+def test_more_keys_grow_the_query_about_evenly() -> None:
+    """Security review M2: each key's subquery must not hold the earlier keys'."""
+    Project.objects.create(name="a", client=Client.objects.create(name="Al Noor", slug="al-noor"))
+    api = api_as(make_admin("search-growth"))
+    sizes = []
+    for count in (2, 8):
+        keys = ",".join(f"~{n}" for n in range(1, count + 1))
+        text = "%0A".join("a" * count)
+        with CaptureQueriesContext(connection) as queries:
+            assert _rows(api, "tenancy.project", f"search={text}&search_field={keys}")
+        sizes.append(max(len(q["sql"]) for q in queries))
+    assert sizes[1] < 8 * sizes[0], sizes

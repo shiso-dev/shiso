@@ -107,11 +107,12 @@ class FieldSearchFilter(ListSearchFilter, WordSearchFilter):
         # every named field, also one that has no text
         if set(map(field_of, fields)) - {"", *self.get_search_fields(view, request)}:
             raise ValidationError({"search_field": "Contains an unsupported search field."})
+        base = queryset  # each key's subquery from this, or the query doubles with every key
         for field, texts in by_field(terms).items():
             either = Q()
             for text in texts:
                 self.one = (field, text)
-                found = WordSearchFilter.filter_queryset(self, request, queryset, view)
+                found = WordSearchFilter.filter_queryset(self, request, base, view)
                 either |= Q(pk__in=found.values("pk"))
             queryset = queryset.filter(either)
         return queryset
