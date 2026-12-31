@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from django.apps import apps
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -91,7 +92,7 @@ def every_rule(model: str, ctx: AuthorityContext) -> set[Any]:
     for rule in built.rules[model]:
         assert rule.groups
         if any(access.who_passes(*group, ctx) for group in rule.groups):
-            rows = access.apps.get_model(model)._default_manager.filter(access.rule_q(rule, ctx))
+            rows = apps.get_model(model)._default_manager.filter(access.rule_q(rule, ctx))
             found |= set(rows.values_list("pk", flat=True))
     return found
 
@@ -126,7 +127,7 @@ def one_more_of_each(n: int, world: Any) -> None:
     a1, stg, b_stg = world.envs["A1-stg"], world.envs["A1-prod"], world.envs["B1-stg"]
     operation("failed", a1)
     operation("waiting_for_approval", a1, b_stg)
-    runtime = shared(f"runtime-{n}", "needs_separation", a1, b_stg)
+    shared(f"runtime-{n}", "needs_separation", a1, b_stg)
     server = shared(f"postgres-{n}", "same_project_not_approved", a1, stg)
     Resource.objects.filter(pk=server.pk).update(kind="postgres_server")
     stale = seed_resource(make_host(), f"proposal-{n}", a1)
