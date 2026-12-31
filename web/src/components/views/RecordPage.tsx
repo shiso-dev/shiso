@@ -601,7 +601,13 @@ export function RecordPage({
             endpoint={config.endpoint}
             verb={operationVerb}
             record={data}
-            close={() => setDialog(null)}
+            close={() => {
+              setDialog(null);
+              // a set-up writes its line while the window is open
+              void services.queryClient.invalidateQueries({
+                queryKey: ["chatter"],
+              });
+            }}
           />
         </Suspense>
       )}

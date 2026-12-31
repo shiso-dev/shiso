@@ -74,15 +74,28 @@ class Action:
     # What each of these operations is about, beside its targets, as far as this person may see it:
     # {operation id: name}. For the title; asked once for a whole list.
     subjects: Callable[[list[Any], AuthorityContext], dict[Any, str]] | None = None
+    # For a title that depends on the plan: its first step -> (the title, the words before the
+    # targets' names).
+    heading_of: Callable[[dict[str, Any]], tuple[str, str]] | None = None
     # The tab Plan: (effects, the person who reads) -> rows of "what", "file", "before", "after".
     # None: the general shape (`fleet.operations.plan_rows`).
     rows: Callable[[list[dict[str, Any]], User], list[dict[str, Any]]] | None = None
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
-    def heading(self, names: list[str], *, client: bool = False, subject: str = "") -> str:
+    def heading(
+        self,
+        names: list[str],
+        *,
+        client: bool = False,
+        subject: str = "",
+        step: dict[str, Any] | None = None,
+    ) -> str:
         title = self.client_title if client and self.client_title else self.title
+        on = " on "
+        if step and self.heading_of:
+            title, on = self.heading_of(step)
         title = f"{title} {subject}" if subject else title
-        return f"{title} on {', '.join(names)}" if names else title
+        return f"{title}{on}{', '.join(names)}" if names else title
 
 
 def involves_production_targets(targets: Targets) -> bool:
@@ -289,7 +302,7 @@ STEP_TITLES = {
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
     "core.setup.look": "Check server setup",
-    "core.setup.apply": "Set up server",
+    "core.setup.apply": "Set up on server",
     "discover.systemd": "Scan systemd services",
     "discover.compose": "Scan Docker Compose",
     "discover.odoo_files": "Scan Odoo files",

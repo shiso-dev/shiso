@@ -65,6 +65,7 @@ def plain(value: Any) -> Any:
 ADDED_TABS = ("health_tab", "logs_tab", "incidents_tab", "repositories", "code", "environments")
 # the environment's columns, filter and line added since, and the client's counter of environments
 ADDED_PARTS = (
+    "server_answer",
     "alert",
     "health_status",
     "open_incidents",

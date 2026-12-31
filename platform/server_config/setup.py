@@ -28,7 +28,6 @@ from fleet.operations.actions import Action, Targets
 from fleet.operations.models import Operation
 from fleet.permission_keys import MANAGE_SERVERS
 from fleet.service_control import planning
-from mail.models import Message
 from server_config import checks
 from server_config import services as signing
 
@@ -422,10 +421,6 @@ def _ticks_words(order: dict[str, Any]) -> str:
     return f"start and stop {_allowed(order['control'])}, logs {_allowed(order['logs'])}"
 
 
-def _what(about: dict[str, Any]) -> str:
-    return " ".join([about["part"], *about["databases"]])
-
-
 def _tell(operation: Operation) -> None:
     """The audit line and the message on the environment, which its people read: this environment's
     databases and nothing of the server's words."""
@@ -455,16 +450,10 @@ def _tell(operation: Operation) -> None:
         said = f"Changed on the server: {_ticks_words(order)}."
     else:
         did = "Removed from" if removed else "Set up on"
-        said = f"{did} the server: {_what(about)}; {_ticks_words(order)}."
+        said = f"{did} the server: {_planned(about)}; {_ticks_words(order)}."
     if len(services_of(environment.pk)) > 1:
         said = f"{said[:-1]} ({order['unit']})."
-    Message.objects.create(
-        model=environment._meta.label_lower,
-        record_id=str(environment.pk),
-        kind=Message.Kind.TRACKING,
-        author=approver,
-        body=said,
-    )
+    environment.message_log(said, approver)  # type: ignore[attr-defined]
 
 
 def _action(title: str, **how: Any) -> Action:
@@ -486,6 +475,12 @@ def _planned(about: dict[str, Any]) -> str:
 
 def _row(what: str, after: str) -> dict[str, Any]:
     return {"what": what, "file": "", "before": "", "after": after}
+
+
+def _heading(step: dict[str, Any]) -> tuple[str, str]:
+    """ "Set up on server erp-01" or "Remove server setup on erp-01"."""
+    removes = step["order"]["action"] == "remove" and step["about"]["part"] != "service"
+    return ("Remove server setup", " on ") if removes else ("Set up on server", " ")
 
 
 def _apply_row(step: dict[str, Any]) -> dict[str, Any]:
@@ -512,7 +507,8 @@ ACTIONS = {
         ],
     ),
     APPLY: _action(
-        "Set up server",
+        "Set up on server",
+        heading_of=_heading,
         validate=validate_apply,
         plan=plan_apply,
         requires_approval=True,

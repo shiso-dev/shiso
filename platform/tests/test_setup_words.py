@@ -9,10 +9,10 @@ from fleet.operations.models import Operation
 from mail.models import Message
 from server_config import services as server_config
 from server_config import setup
+from tests.deploy_check_helpers import World
 from tests.test_environment_setup_screens import said, state, url
 from tests.test_server_heartbeat import OTHER_KEY
 from tests.test_server_setup import applied, create, looked, world
-from tests.deploy_check_helpers import World
 
 pytestmark = pytest.mark.django_db
 __all__ = ["world"]
@@ -80,9 +80,7 @@ def test_an_operation_names_its_environment(allowed: World) -> None:
 
 def test_a_removal_is_named_as_that(allowed: World) -> None:
     applied(allowed, {"result": "done"})
-    operation = create(
-        allowed, setup.APPLY, {"look": str(looked(allowed, action="remove").pk)}
-    )
+    operation = create(allowed, setup.APPLY, {"look": str(looked(allowed, action="remove").pk)})
     assert operation_of(allowed, operation)["title"] == (
         f"Remove server setup on {allowed.c.host.name}"
     )

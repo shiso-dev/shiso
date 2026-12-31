@@ -24,7 +24,7 @@ const entry: Entry = {
 describe("a line of the program", () => {
   it("shows its own words", () => {
     render(<EntryItem entry={entry} path="/x/" afterDelete={() => null} />);
-    expect(screen.getByText(entry.body)).toBeInTheDocument();
+    expect(screen.getByText(entry.body)).toBeTruthy();
     expect(screen.queryByText("A change you cannot see.")).toBeNull();
   });
 });

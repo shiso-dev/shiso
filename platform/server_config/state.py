@@ -16,14 +16,17 @@ from server_config.models import EnvironmentSetup
 
 NOT_SET_UP = "Not set up"
 REFUSED = "Refused"
-NO_PERMISSION = "Agent permissions: this server allows no operations from SHISO."
+_ALLOW = "Open the server and choose Allow operations…"
+NO_PERMISSION = "{} allows no operations from SHISO yet. " + _ALLOW
+OLD_KEY = "{} has an old key of SHISO. " + _ALLOW
+WAITING = "Waiting for approval"
 NOTHING_TO_SET_UP = NotAllowed("This environment has no Odoo to set up.")
 # the operations of a server are seen with that right only, so a check could be asked and never read
 NOT_SEEN = (
     "Setting up a server also needs the permission “Run scans”: without it you cannot see what the "
     "server answers."
 )
-OTHER_KEY, OTHER_HOST = "the server's key", "another server"
+OTHER_KEY, OTHER_HOST = "the server has an old key of SHISO", "another server"
 OTHER_UNIT, OTHER_KIND = "another Odoo service", "another kind of environment"
 
 
@@ -80,10 +83,13 @@ def remember(step: dict[str, Any], answer: dict[str, Any]) -> None:
         of_service.update(**ticks)
 
 
-def _key_is_current(host_id: int) -> bool:
+def _keys(host_id: int) -> list[str]:
     agent = Agent.objects.filter(host_id=host_id, revoked_at__isnull=True).first()
-    keys = (agent and agent.server_keys) or []
-    return Agent.approval_key() in keys
+    return (agent and agent.server_keys) or []
+
+
+def _key_is_current(host_id: int) -> bool:
+    return Agent.approval_key() in _keys(host_id)
 
 
 def _outdated(
@@ -104,22 +110,41 @@ def _outdated(
     return list(dict.fromkeys(found))
 
 
-def words(environment: Environment, rows: list[EnvironmentSetup]) -> str:
+def _ready(rows: list[EnvironmentSetup], several: bool) -> str:
+    """ "backups, start and stop". The two ticks belong to a service, so of several each says its
+    own, and a service added later is not taken as ready too."""
+    units: dict[str, list[EnvironmentSetup]] = {}
+    for row in rows:
+        units.setdefault(row.unit, []).append(row)
+    said: dict[str, list[str]] = {}  # the words -> the services they are true of
+    for unit, of_unit in units.items():
+        parts = [setup.PARTS[r.part].word for r in of_unit if r.part in setup.PARTS]
+        ticks = [(of_unit[0].control, "start and stop"), (of_unit[0].logs, "logs")]
+        words = ", ".join(dict.fromkeys([*parts, *(word for tick, word in ticks if tick)]))
+        said.setdefault(words, []).append(unit)
+    if not several:
+        return ", ".join(said)
+    return "; ".join(f"{words} for {', '.join(of)}" for words, of in said.items())
+
+
+def words(environment: Environment, rows: list[EnvironmentSetup], *, waiting: bool) -> str:
     ready = [row for row in rows if row.set_up]
     runtimes = list(setup.services_of(environment.pk).values()) if ready else []
     if outdated := _outdated(environment, ready, runtimes):
         said = f"Outdated: {', '.join(outdated)}"
     elif ready:
-        parts = dict.fromkeys(setup.PARTS[r.part].word for r in ready if r.part in setup.PARTS)
-        said = f"Ready: {', '.join(parts)}"
-        if len(runtimes) > 1:  # so that a service added later is not taken as ready too
-            said += f" for {', '.join(dict.fromkeys(row.unit for row in ready))}"
+        said = f"Ready: {_ready(ready, len(runtimes) > 1)}"
+    elif waiting:
+        said = WAITING
     else:
         said = REFUSED if any(row.refused for row in rows) else NOT_SET_UP
+    if waiting and said != WAITING:
+        said = f"{said} · {WAITING}"
     others = max((row.others or 0 for row in rows), default=0)
     if not others:
         return said
-    return f"{said} · {others} {'other' if others == 1 else 'others'} can be reached"
+    things = "thing" if others == 1 else "things"
+    return f"{said} · its code can also reach {others} {things} of others"
 
 
 def _blocked(odoo: checks.Odoo, *, set_up: bool) -> str | None:
@@ -127,8 +152,9 @@ def _blocked(odoo: checks.Odoo, *, set_up: bool) -> str | None:
     what is set up for it can still be taken away."""
     if odoo.problem:
         return odoo.problem
-    if not _key_is_current(odoo.runtime.host_id):
-        return NO_PERMISSION
+    host = odoo.runtime.host
+    if not _key_is_current(host.pk):
+        return (OLD_KEY if _keys(host.pk) else NO_PERMISSION).format(host.name)
     if (doubt := odoo.runtime.judged()[1]) in planning.DOUBTS:
         return checks.NOT_SURE[doubt]
     if not set_up and checks.serves_two_clients(odoo.runtime.judged()[0]):

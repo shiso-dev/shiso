@@ -181,7 +181,7 @@ class HostSerializer(ActionSerializer[Host]):
 PERMISSION_WORDS = {
     "allowed": "Operations allowed",
     "monitoring": "Monitoring only",
-    "key_outdated": "Key outdated",
+    "key_outdated": "Has an old key of SHISO",
 }
 
 
@@ -194,12 +194,12 @@ class HostDetailSerializer(RecordSettings, HostSerializer):
     class Meta(HostSerializer.Meta):
         fields = [*HostSerializer.Meta.fields, "agent_permissions"]
 
-    def get_agent_permissions(self, host: Host) -> str:
+    def get_agent_permissions(self, host: Host) -> str | None:
         agent = latest_agent(host)
         if agent is None or agent.revoked_at is not None:
-            return ""
+            return None  # a server that waits to enrol has no such field
         said = _permissions(agent, self._approval_key)
-        words = PERMISSION_WORDS.get(said, "")
+        words = PERMISSION_WORDS.get(said, "Not reported yet")
         if said != "allowed" or agent.server_keys_since is None:
             return words
         return f"{words} since {format_date(localtime(agent.server_keys_since), 'j F Y')}"

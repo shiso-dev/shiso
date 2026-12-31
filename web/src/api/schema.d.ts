@@ -3096,6 +3096,7 @@ export interface components {
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
             readonly server_setup: string;
+            readonly server_setup_operation: string | null;
             readonly code_repository: {
                 name: string;
                 href: string;
@@ -3419,7 +3420,7 @@ export interface components {
                     hidden?: true;
                 };
             };
-            readonly agent_permissions: string;
+            readonly agent_permissions: string | null;
             readonly sole_client: number | null;
             readonly client_count: number;
             readonly scanned: boolean;
@@ -3762,13 +3763,16 @@ export interface components {
             readonly id: number;
             readonly kind: components["schemas"]["ChatterEntryKindEnum"];
             readonly author: components["schemas"]["ChatterPerson"] | null;
-            /** @description A tracking message's own text holds raw field names; `changes` says it in words. */
+            /**
+             * @description A tracked change's own text holds raw field names; `changes` says it in words. A line
+             *     of a program (`message_log`) has no values, and its words are shown.
+             */
             readonly body: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly edited_at: string | null;
-            /** @description The record's "Created" entry: a tracking message with no changed value. */
+            /** @description The record's first entry, "Created". */
             readonly created: boolean;
             readonly changes: components["schemas"]["Change"][];
             readonly attachments: components["schemas"]["Attachment"][];
@@ -3932,6 +3936,7 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            readonly environment: components["schemas"]["OperationEnvironment"][] | null;
             readonly status: components["schemas"]["OperationStatusEnum"];
         };
         OperationAudit: {
@@ -3983,6 +3988,7 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            readonly environment: components["schemas"]["OperationEnvironment"][] | null;
             readonly approvals: components["schemas"]["Approval"][];
             readonly steps?: components["schemas"]["OperationStep"][];
             readonly result?: unknown;
@@ -4007,7 +4013,15 @@ export interface components {
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
+            readonly server_answer: string | null;
             readonly repository_status: string | null;
+        };
+        OperationEnvironment: {
+            type: string;
+            id: number;
+            name: string;
+            production: boolean;
+            project: number;
         };
         OperationListResponse: components["schemas"]["OperationPage"] | components["schemas"]["ListGroups"];
         OperationPage: {

@@ -30,6 +30,7 @@ from mail import clear_history, followers, routing
 from mail.models import Follower, Message, Subtype, TrackingValue
 
 log = logging.getLogger("mail")
+CREATED = "Created"  # the text of the record's first message
 SECRET_WORDS = ("password", "secret", "token", "key", "private", "authorization")
 SAVE_ARGS = ("force_insert", "force_update", "using", "update_fields")  # Model.save, in order
 
@@ -282,7 +283,7 @@ class MailThread(Extends):
         }
         if not adding and not changed:
             return
-        body = "Created" if adding else "Changed: " + ", ".join(f.name for f in changed)
+        body = CREATED if adding else "Changed: " + ", ".join(f.name for f in changed)
         key = self.track_subtype({f.name for f in changed}) if changed else ""
         message = self._write(body, Subtype.objects.filter(key=key).first() if key else None)
         TrackingValue.objects.bulk_create(
@@ -301,13 +302,19 @@ class MailThread(Extends):
             # until `track` does.
             Message.objects.filter(pk=message.pk).update(author=_system_actor())
 
-    def _write(self, body: str, subtype: Subtype | None) -> Message:
+    def message_log(self, body: str, author: Any = None) -> None:
+        """A program's own line (Odoo's `_message_log`): nobody can edit or delete it. `body` is
+        SHISO's own words, never a text that a server sent."""
+        self._write(body, None, author)
+
+    def _write(self, body: str, subtype: Subtype | None, author: Any = None) -> Message:
         return Message.objects.create(
             model=_label(self),
             record_id=str(self.pk),
             kind=Message.Kind.TRACKING,
             body=body,
             subtype=subtype,
+            author=author,
         )
 
     @staticmethod
