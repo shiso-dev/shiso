@@ -67,16 +67,16 @@ def _operation_clients(request: Request, view: Any) -> Iterable[int | None]:
 def _operation_items(request: Request, view: Any) -> list[dict[str, Any]]:
     operations = list(_waiting_operations(request, view))
     clients, production = _operation_targets(operations)
-    serializer = OperationSerializer(operations, many=True, context={"request": request})
+    titles = _operation_names(request, operations)
     reasons = decisions.rejection_reasons(operations)
     items = []
-    for obj, data in zip(operations, serializer.data, strict=True):
+    for obj, title in zip(operations, titles, strict=True):
         reason = reasons.get(str(obj.pk))
         items.append(
             attention_item(
                 _OPERATION_KINDS.get(obj.state, obj.state),
                 obj,
-                data["title"],
+                title,
                 obj.updated_at,
                 f"/operations/{obj.pk}",
                 clients.get(obj.pk, set()),
