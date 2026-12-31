@@ -32,8 +32,11 @@ import { useRecordFrameHost } from "../PageFrame";
 import { later } from "../../lib/error-routing";
 import { notify } from "../Toasts";
 import {
+  filterTags,
   holdsOf,
   leftOfFavourite,
+  toggledFilters,
+  tornApart,
   withoutUnknownSearches,
   type Values,
 } from "./search-holds";
@@ -308,14 +311,16 @@ export function ListToolbar({
       icon: "filter",
       remove: () => sendTerms(standing.filter(([at]) => at !== key)),
     })),
-    ...active.map((key) => ({
-      key: `filter:${key}`,
-      part: `filter:${key}`,
-      label: filters.find((filter) => filter.key === key)?.label ?? key,
+    ...filterTags(active, filters).map(({ keys, label }) => ({
+      key: `filter:${keys[0]}`,
+      part: `filter:${keys[0]}`,
+      label,
       icon: "filter",
       remove: () =>
         send({
-          filter: active.filter((item) => item !== key).join(",") || undefined,
+          filter:
+            active.filter((item) => !keys.includes(item)).join(",") ||
+            undefined,
         }),
     })),
     ...(domain
@@ -346,9 +351,10 @@ export function ListToolbar({
   ];
   // An applied favourite is one tag: what it holds stands in it, what came after beside it.
   const favourite = standingParams.get("favorite");
-  const rest = favourite
+  const left = favourite
     ? leftOfFavourite(standingParams, node?.filter_options)
     : null;
+  const rest = tornApart(left, active, filters) ? "broken" : left;
   if (favourite && rest !== "broken") {
     const star: Facet = {
       key: "favorite",
@@ -477,6 +483,17 @@ export function ListToolbar({
               triggerRef={searchBox}
               container={layer}
               filters={filters}
+              toggle={(key) =>
+                send({
+                  filter:
+                    toggledFilters(
+                      active,
+                      filters,
+                      key,
+                      rest && rest !== "broken" ? rest.held : undefined,
+                    ).join(",") || undefined,
+                })
+              }
               groups={groups}
               params={standingParams}
               node={node}

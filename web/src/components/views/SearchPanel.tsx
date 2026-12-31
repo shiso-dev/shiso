@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Popover } from "../ui/Popover";
 import { OVER_PANEL, useDismissOutside } from "../../lib/use-dismiss-outside";
 import type { ViewNode } from "../../lib/view-types";
@@ -6,9 +6,11 @@ import SavedFilters from "./SavedFilters";
 import { CustomFilter } from "./CustomFilter";
 import { Select } from "../ui/Select";
 import styles from "./Views.module.css";
+import { fieldName } from "./domain-facets";
 
 export default function SearchPanel({
   filters,
+  toggle,
   triggerRef,
   container,
   groups,
@@ -24,6 +26,7 @@ export default function SearchPanel({
   applySaved,
 }: {
   filters: ViewNode[];
+  toggle: (key: string) => void;
   triggerRef: React.RefObject<HTMLDivElement | null>;
   /** Where the panel is drawn when the list's bar is hosted in the page's top line. */
   container: HTMLElement | null;
@@ -126,24 +129,21 @@ export default function SearchPanel({
             {(filters.length > 0 || !!node?.filter_options?.length) && (
               <PanelColumn label="Filters">
                 {filters.map((filter, index) => (
-                  <button
-                    key={filter.key}
-                    data-panel-item
-                    tabIndex={index === 0 ? 0 : -1}
-                    className={styles.panelItem}
-                    aria-pressed={active.includes(filter.key)}
-                    onClick={() =>
-                      change({
-                        filter:
-                          (active.includes(filter.key)
-                            ? active.filter((key) => key !== filter.key)
-                            : [...active, filter.key]
-                          ).join(",") || undefined,
-                      })
-                    }
-                  >
-                    {filter.label}
-                  </button>
+                  <Fragment key={filter.key}>
+                    {index > 0 &&
+                      filter.group !== filters[index - 1]!.group && <hr />}
+                    <button
+                      data-panel-item
+                      tabIndex={index === 0 ? 0 : -1}
+                      className={styles.panelItem}
+                      aria-pressed={active.some(
+                        (key) => fieldName(key) === filter.key,
+                      )}
+                      onClick={() => toggle(filter.key)}
+                    >
+                      {filter.label}
+                    </button>
+                  </Fragment>
                 ))}
                 {!!node?.filter_options?.length && (
                   <>

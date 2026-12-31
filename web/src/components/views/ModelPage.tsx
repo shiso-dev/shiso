@@ -55,6 +55,7 @@ import { ColumnOptions } from "./ColumnOptions";
 import { useFoldedTitle, useIsFolded } from "../PageFrame";
 import { notify } from "../Toasts";
 import { ErrorNotice } from "./ErrorNotice";
+import { filterTags } from "./search-holds";
 import styles from "./Views.module.css";
 import { canCreate } from "./CreateButton";
 
@@ -197,13 +198,11 @@ export function ModelPage({ config }: { config: ModelConfig }) {
   }
   function open(record: RecordData, pointer: boolean, context?: ListContext) {
     const active = (params.get("filter") ?? "").split(",").filter(Boolean);
-    const filterLabel = active
-      .map(
-        (key) =>
-          metadata.data?.filters.children?.find((node) => node.key === key)
-            ?.label,
-      )
-      .filter(Boolean)
+    const filterLabel = filterTags(
+      active,
+      metadata.data?.filters.children ?? [],
+    )
+      .map((tag) => tag.label)
       .join(", ");
     const crumbs = listBreadcrumbs(
       location.state.breadcrumbs,
