@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from email.message import EmailMessage
 from email.policy import default as email_policy
 from importlib import import_module
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -29,6 +30,7 @@ from tests.test_mail_queue import mail_server
 
 DOMAIN = "mail.example.com"
 SECRET_NAME = "Project a"  # a linked record of the environment
+pytestmark = pytest.mark.django_db
 
 
 def queue() -> Any:
@@ -44,7 +46,7 @@ def mails() -> Any:
 
 
 @pytest.fixture
-def w(db: None, settings: Any, tmp_path: Any) -> Any:
+def w(settings: Any, tmp_path: Any) -> Any:
     settings.MEDIA_ROOT = str(tmp_path)
     settings.SHISO_BASE_URL = "https://shiso.example.com"
     ensure_roles()
@@ -139,7 +141,7 @@ def test_a_reply_and_a_bounce_address_verify_and_nothing_else_does(w, settings):
     assert addresses().read_reply(made) is None
 
 
-def test_the_longest_reply_address_fits_and_verifies(w):
+def test_the_longest_reply_address_fits_and_verifies(w, monkeypatch):
     """A UUID record, a person and a content type far above any real number."""
     from django.contrib.contenttypes.models import ContentType
     from django.utils.module_loading import import_string
@@ -147,8 +149,10 @@ def test_the_longest_reply_address_fits_and_verifies(w):
     operation = import_string("fleet.operations.models.Operation")(
         pk="ffffffff-ffff-ffff-ffff-ffffffffffff"
     )
-    ContentType.objects.filter(pk=ContentType.objects.get_for_model(operation).pk).update(id=46655)
-    ContentType.objects.clear_cache()
+    meta = operation._meta
+    found = SimpleNamespace(pk=46655, app_label=meta.app_label, model=meta.model_name)
+    monkeypatch.setattr(ContentType.objects, "get_for_model", lambda *a, **k: found)
+    monkeypatch.setattr(ContentType.objects, "get_for_id", lambda pk: found)
     local = addresses().reply_address("message", operation, 2**31 - 1, DOMAIN).partition("@")[0]
     assert len(local) <= 64, len(local)
     assert addresses().read_reply(local)[2] == str(operation.pk)
@@ -367,14 +371,14 @@ def test_a_link_to_a_file_asks_for_sign_in_and_checks_access(w):
     assert answer.status_code == 302
     assert answer["Location"] == f"/accounts/login/?next={path}"
     assert Browser().get(path).status_code in (401, 403)  # not a browser: no redirect
-    assert api_as(w.bob).get(path, HTTP_ACCEPT="text/html").status_code == 404
+    assert api_as(w.bob).get(path, HTTP_ACCEPT="text/html,*/*").status_code == 404
 
 
 def test_after_sign_in_the_link_of_an_email_opens_the_file(w):
     message = tell(w, files=[upload("a.txt", 10)])
     pk = Message.objects.get(pk=message).attachments.get().pk
     browser = Browser()
-    asked = browser.get(f"/api/v1/mail/attachments/{pk}/download", HTTP_ACCEPT="text/html")
+    asked = browser.get(f"/api/v1/mail/attachments/{pk}/download", HTTP_ACCEPT="text/html,*/*")
     w.ann.set_password("a-long-enough-password-7")
     w.ann.save()
     signed_in = browser.post(
