@@ -923,17 +923,13 @@ def test_the_prune_password_may_come_from_a_file(tmp_path):
 
 
 def test_no_production_service_gets_a_password_it_does_not_use():
-    """Every service that runs the platform reads the shared `.env`. One that needs a password of
-    this list (the prune worker, the migrations) becomes an exception here, by name."""
+    """Each service that runs the platform is given its secrets as files, one by one. Only the prune
+    worker has the prune role's password and the recovery key, only the migrations the owner's."""
     compose = yaml.safe_load((ROOT / "deploy" / "prod" / "compose.yaml").read_text("utf-8"))
     ours = {n: s for n, s in compose["services"].items() if "SHISO_IMAGE" in s.get("image", "")}
     assert "web" in ours
-    names = ("SHISO_PRUNE_DB_PASSWORD", "SHISO_MIGRATE_DB_PASSWORD", "POSTGRES_PASSWORD",
-             "TEMPORAL_DB_PASSWORD", "SHISO_RECOVERY_KEY")  # fmt: skip
-    held = {
-        (service, name)
-        for service, given in ours.items()
-        for name in (*names, *(f"{n}_FILE" for n in names))
-        if (given.get("environment") or {}).get(name) != ""
-    }
-    assert held == set()
+    special = {"db_prune_password", "recovery_key", "db_owner_password", "postgres_password",
+               "temporal_password"}  # fmt: skip
+    held = {(n, secret) for n, s in ours.items() for secret in special & set(s.get("secrets", []))}
+    assert held == {("prune", "db_prune_password"), ("prune", "recovery_key"),
+                    ("migrate", "db_owner_password")}  # fmt: skip
