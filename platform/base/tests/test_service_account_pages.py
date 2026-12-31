@@ -78,6 +78,9 @@ def test_the_views_are_a_list_and_a_form_with_tokens_messages_and_the_gear(admin
     assert len(tokens) == 1
     assert [n["label"] for n in nodes if n["type"] == "tab"] == ["Tokens"]
     assert any(n["type"] == "chatter" for n in nodes)
+    # New shows neither: there is no status and no day of creation before the save
+    fields = {n["field"]: n for n in nodes if n.get("field")}
+    assert fields["status"]["visible"] and fields["date_joined"]["visible"]
     buttons = {n["action"]: n for n in nodes if n["type"] == "button"}
     # Clear history stands on every record that has messages.
     assert set(buttons) == {"deactivate", "clear_history"}
@@ -86,9 +89,14 @@ def test_the_views_are_a_list_and_a_form_with_tokens_messages_and_the_gear(admin
     assert buttons["deactivate"]["final"] is True  # no Undo: nothing reactivates an account
 
 
-def test_the_owner_field_offers_people_by_name(admin, owner):
-    rows = api_as(admin).get("/api/v1/models/accounts.user/?search=owner&ordering=name")
-    assert [row["name"] for row in rows.json()["results"]] == ["owner"]
+def test_the_owner_field_offers_people_sorted_by_the_name_that_is_shown(admin, owner):
+    last = make_user("zz-first")
+    last.first_name = "Aaron"
+    last.save()
+    rows = api_as(admin).get("/api/v1/models/accounts.user/?ordering=name")
+    assert rows.status_code == 200, rows.content
+    shown = [row["display_name"] for row in rows.json()["results"]]
+    assert shown[0] == "Aaron" and shown == sorted(shown, key=str.casefold)
 
 
 def test_the_menu_opens_the_list_for_the_same_people(admin, owner):

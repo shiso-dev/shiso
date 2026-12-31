@@ -10,7 +10,9 @@ from django.db.models import (
     Prefetch,
     Q,
     QuerySet,
+    Value,
 )
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -32,8 +34,6 @@ def scope_label(grant: Grant) -> str:
 
 class UserSerializer(ActionSerializer[User]):
     display_name = serializers.SerializerMethodField()
-    # A field that picks a person shows `name`, as on every other model.
-    name = serializers.SerializerMethodField(method_name="get_display_name")
     status = serializers.SerializerMethodField()
     access = serializers.SerializerMethodField()
     inactive = serializers.SerializerMethodField()
@@ -41,8 +41,8 @@ class UserSerializer(ActionSerializer[User]):
     class Meta:
         model = User
         fields = [
-            "id", "username", "display_name", "name", "email", "status", "access", "is_active",
-            "inactive", "is_archived", "is_service_account", "last_login", "actions",
+            "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
+            "is_archived", "is_service_account", "last_login", "actions",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -109,6 +109,10 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
             (User.objects.all() if users is None else users).filter(is_service_account=False)
         )
         .annotate(
+            # `ordering=name`, as every list is asked: by the name `display_name` shows.
+            name=Coalesce(
+                NullIf(Trim(Concat("first_name", Value(" "), "last_name")), Value("")), "username"
+            ),
             invited=Exists(pending),
             # Deactivated after signing in: not active, and the password still works once back.
             inactive=ExpressionWrapper(

@@ -145,7 +145,7 @@ USER_API = ModelAPI(
         ),
     ),
     filter_params={"is_active": "is_active", "inactive": "inactive", "is_archived": "is_archived"},
-    ordering_fields=("id", "username"),
+    ordering_fields=("id", "username", "name"),
     search_fields=("username", "first_name", "last_name", "email"),
 )
 

@@ -35,6 +35,9 @@ def make_account(page: Page, live_server, keyboard: bool) -> User:
     page.goto(f"{live_server.url}/service-accounts")
     settled(page)
     press(page, page.get_by_role("button", name="New", exact=True), keyboard)
+    # nothing that only a saved account has
+    expect(page.get_by_text("Created", exact=True)).to_have_count(0)
+    expect(page.get_by_text("Status", exact=True)).to_have_count(0)
     page.get_by_role("textbox", name="Name").fill("ci-bot")
     page.get_by_role("combobox", name="Owner", exact=True).fill("u4a-admin")
     press(page, page.get_by_role("option", name="u4a-administrator"), keyboard)
@@ -47,6 +50,7 @@ def make_account(page: Page, live_server, keyboard: bool) -> User:
 @pytest.mark.parametrize(("width", "keyboard"), [(1440, False), (375, False), (1440, True)])
 def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world, width, keyboard):
     authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=live_server.url)
     page.set_viewport_size({"width": width, "height": 900})
     account = make_account(page, live_server, keyboard)
 
@@ -55,6 +59,11 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     press(page, issue.get_by_role("button", name="Issue", exact=True), keyboard)
     secret = issue.get_by_role("textbox", name="Token").input_value()
     assert len(secret) >= 20
+    press(page, issue.get_by_role("button", name="Copy token", exact=True), keyboard)
+    expect(issue.get_by_role("button", name="Copied", exact=True)).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()") == secret
+    page.keyboard.press("Escape")
+    expect(issue).to_be_visible()  # only Done and the cross close a shown token
     press(page, issue.get_by_role("button", name="Done", exact=True), keyboard)
     expect(issue).to_have_count(0)
     assert secret not in page.content()
@@ -74,6 +83,20 @@ def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world,
     expect(tokens).to_contain_text("Revoked")
     assert ApiToken.objects.get(service_account=account).revoked_at
 
+    # the owner leads to the person; nothing on the record can be edited
+    expect(page.get_by_role("link", name="u4a-administrator", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Edit", exact=True)).to_have_count(0)
+    press(page, page.get_by_role("button", name="Log note", exact=True), keyboard)
+    note = page.locator("main textarea:visible").last
+    note.fill("Used by the release pipeline.")
+    note.press("Control+Enter")
+    expect(page.get_by_text("Used by the release pipeline.")).to_be_visible()
+
+    press(page, page.get_by_role("button", name="Record actions"), keyboard)
+    press(page, page.get_by_role("menuitem", name="Clear history", exact=True), keyboard)
+    clear = page.get_by_role("dialog")
+    press(page, clear.get_by_role("button", name="Cancel", exact=True), keyboard)
+    expect(clear).to_have_count(0)
     press(page, page.get_by_role("button", name="Record actions"), keyboard)
     press(page, page.get_by_role("menuitem", name="Deactivate"), keyboard)
     confirm = page.get_by_role("dialog", name="Deactivate svc-ci-bot?")

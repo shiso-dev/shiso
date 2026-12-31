@@ -4821,7 +4821,6 @@ export interface components {
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
             username: string;
             readonly display_name: string;
-            readonly name: string;
             /**
              * Email address
              * Format: email
@@ -5725,7 +5724,6 @@ export interface components {
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
             readonly username: string;
             readonly display_name: string;
-            readonly name: string;
             /**
              * Email address
              * Format: email
