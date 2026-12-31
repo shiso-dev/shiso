@@ -31,7 +31,8 @@
     <field name="name">monitoring.incident.form</field>
     <field name="model">monitoring.Incident</field>
     <field name="arch" type="xml">
-      <form name="monitoring.incident.form" string="Incident" title="subject">
+      <form name="monitoring.incident.form" string="Incident" title="subject"
+            title_context="project_name">
         <header>
           <button name="acknowledge" dialog="operation" string="Acknowledge" class="btn-primary" invisible="[('state', '!=', 'open')]"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"

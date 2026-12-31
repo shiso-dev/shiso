@@ -29,7 +29,7 @@
     <field name="name">operations.form</field>
     <field name="model">operations.Operation</field>
     <field name="arch" type="xml">
-      <form name="operations.form" string="Operation" title="title">
+      <form name="operations.form" string="Operation" title="title" title_context="project_name">
         <header>
           <button name="approve" dialog="operation" string="Approve operation" class="btn-primary"
                   invisible="['|', ('state', 'not in', ['waiting_for_approval', 'queued']),

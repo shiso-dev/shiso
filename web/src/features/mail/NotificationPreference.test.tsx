@@ -100,7 +100,7 @@ it("shows the choice beside Two-step sign-in, with a help for both", async () =>
 });
 
 it("shows the address the server names, and what a person is told about", async () => {
-  const { draw, user } = setup();
+  const { draw, user } = setup({ notification: "email" });
   draw();
   await radio("By email");
   expect(screen.getByText("Emails go to ann@example.com.")).toBeTruthy();
@@ -108,6 +108,12 @@ it("shows the address the server names, and what a person is told about", async 
   expect((await screen.findByRole("tooltip")).textContent).toContain(
     "Creating a record or writing on it makes you follow it.",
   );
+});
+
+it("names no address while In SHISO is chosen", async () => {
+  setup().draw();
+  await radio("In SHISO");
+  expect(screen.queryByText(/emails go to/i)).toBeNull();
 });
 
 it("saves a choice at once and says so", async () => {

@@ -3944,6 +3944,8 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            /** @description The projects of the environments it acts on that its title does not name already. */
+            readonly project_name: string;
             readonly status: components["schemas"]["OperationStatusEnum"];
         };
         OperationAudit: {
@@ -3995,6 +3997,8 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            /** @description The projects of the environments it acts on that its title does not name already. */
+            readonly project_name: string;
             readonly approvals: components["schemas"]["Approval"][];
             readonly steps?: components["schemas"]["OperationStep"][];
             readonly result?: unknown;

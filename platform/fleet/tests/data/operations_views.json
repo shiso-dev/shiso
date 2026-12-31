@@ -567,7 +567,7 @@
    "label": "Operation",
    "permission": "",
    "title": "title",
-   "title_context": "",
+   "title_context": "project_name",
    "title_placeholder": "",
    "visible": null
   },

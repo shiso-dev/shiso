@@ -88,7 +88,11 @@ export default function NotificationPreference() {
               !facts.data.can_send ? (
                 <FieldHelp tone="issue">{NO_SERVER}</FieldHelp>
               ) : (
-                <FieldHelp>{facts.data.note}</FieldHelp>
+                // the address counts only by email; without one, the note says why not
+                (facts.data.notification === "email" ||
+                  !facts.data.has_email) && (
+                  <FieldHelp>{facts.data.note}</FieldHelp>
+                )
               )}
             </div>
           </>

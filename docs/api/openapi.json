@@ -19082,6 +19082,11 @@
                         ],
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19098,6 +19103,7 @@
                     "created_at",
                     "id",
                     "plan_revision",
+                    "project_name",
                     "status",
                     "status_look",
                     "status_url",
@@ -19296,6 +19302,11 @@
                         ],
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "approvals": {
                         "type": "array",
                         "items": {
@@ -19420,6 +19431,7 @@
                     "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
+                    "project_name",
                     "rejection_reason",
                     "repository_status",
                     "status",
