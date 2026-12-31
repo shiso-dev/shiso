@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 	"reflect"
 	"regexp"
@@ -148,7 +149,7 @@ func (c serviceCtl) unit(ctx context.Context, verb string, req Request) Response
 }
 
 // memory gives the next run of a job less memory than its unit says, never more, and never more than an
-// administrator's own lower limit. The value stays until the server restarts, so it is asked for before
+// administrator's own lower limit, save one that a lower value of SHISO's own hides until the server restarts. The value stays until the server restarts, so it is asked for before
 // every start. What it may do is decided here alone: the unit has to be one of the kinds above, by its
 // only name, and at rest.
 func (c serviceCtl) memory(ctx context.Context, req Request) Response {
@@ -173,7 +174,7 @@ func (c serviceCtl) memory(ctx context.Context, req Request) Response {
 	}
 	most := unitMemoryMB[kind[1]]
 	set := min(req.Limit, most)
-	if theirs, lower := lowerLimit(req.Unit, p["DropInPaths"], p["MemoryMax"], set); lower {
+	if theirs, lower := c.lowerLimit(req.Unit, p["DropInPaths"], p["MemoryMax"], set); lower {
 		return Response{OK: true, MemoryMB: theirs, LimitMB: most}
 	}
 	if resp := c.change(ctx, "--runtime", "set-property", "--", req.Unit, fmt.Sprintf("MemoryMax=%dM", set)); !resp.OK {
@@ -183,12 +184,16 @@ func (c serviceCtl) memory(ctx context.Context, req Request) Response {
 }
 
 // lowerLimit is the unit's memory limit in MB when it is below set and somebody else than SHISO added to
-// the unit: then it is an administrator's, and it stays.
-func lowerLimit(unit, dropIns, memoryMax string, set int) (int, bool) {
+// the unit: then it is an administrator's, and it stays. A value that SHISO's own file holds is not theirs.
+func (c serviceCtl) lowerLimit(unit, dropIns, memoryMax string, set int) (int, bool) {
 	own := "/run/systemd/system.control/" + unit + ".d/50-MemoryMax.conf" // what set-property --runtime writes
 	others := slices.ContainsFunc(strings.Fields(dropIns), func(path string) bool { return path != own })
 	bytes, err := strconv.ParseUint(memoryMax, 10, 64) // not a number: no limit
 	if !others || err != nil || bytes>>20 >= uint64(set) {
+		return 0, false
+	}
+	written, err := os.ReadFile(c.root + own) // systemd writes it in bytes
+	if err == nil && slices.Contains(strings.Fields(string(written)), "MemoryMax="+memoryMax) {
 		return 0, false
 	}
 	return int(bytes >> 20), true
