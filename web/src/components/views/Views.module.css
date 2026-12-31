@@ -1868,7 +1868,7 @@ section + section > .detailTitle {
   display: grid;
   grid-template-columns: auto auto minmax(var(--space-4), 1fr);
   align-items: center;
-  column-gap: var(--space-2);
+  gap: 0 var(--space-2);
   padding-inline-end: 0;
 }
 .tracker[data-compact]:not([data-steps]) li:last-child {
@@ -1918,9 +1918,11 @@ section + section > .detailTitle {
   line-height: var(--space-4);
 }
 /* The last time ends with the card, however long; a short one begins at its ring. */
-.tracker[data-compact] li:last-child .trackerTime {
-  inset-inline: auto 0;
-  min-inline-size: 100%;
+@media (min-width: 40.0625rem) {
+  .tracker[data-compact] li:last-child .trackerTime {
+    inset-inline: auto 0;
+    min-inline-size: 100%;
+  }
 }
 .tracker[data-compact] .trackerDot {
   inline-size: var(--space-6);
@@ -2388,15 +2390,15 @@ span + .frame:has(> .lineTable) {
   .tracker[data-compact]:not([data-steps]) li::before {
     padding-inline-end: var(--space-4);
   }
+  .tracker[data-compact]:not([data-steps]) li:not([aria-current="step"]) {
+    grid-template-columns: auto var(--space-3);
+    column-gap: 0;
+  }
   .tracker[data-compact]:not([data-steps]) li:last-child {
     grid-template-columns: auto auto;
   }
   .tracker[data-compact]:not([data-steps]) li:last-child::before {
     padding-inline-end: 0;
-  }
-  .tracker[data-compact]:not([data-steps]) li:not([aria-current="step"]) {
-    grid-template-columns: auto var(--space-3);
-    column-gap: 0;
   }
   .tracker[data-compact] li:not([aria-current="step"])::before {
     display: none;

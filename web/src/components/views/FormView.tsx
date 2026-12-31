@@ -507,7 +507,7 @@ export function FormView({
         {(tabs.length > 1 || lone) && (
           <KeptHeight>
             <Tabs
-              selectedKey={selected}
+              selectedKey={selected!}
               onSelectionChange={(key) => {
                 void navigate({
                   to: location.pathname,

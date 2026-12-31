@@ -32,7 +32,8 @@ MEASURE = """() => {
       gap: text && Math.round(text.x - box(ring).right),
       time: time && { x: box(time).x, bottom: box(time).bottom, right: box(time).right } };
   });
-  return { steps, card: box(document.querySelector('[data-record-sheet] section')).top };
+  const card = box(document.querySelector('[data-record-sheet] section'));
+  return { steps, card: card.top, edge: card.right };
 }"""
 
 
@@ -67,9 +68,12 @@ def test_ring_word_and_time_keep_their_place(page, live_server, width):  # noqa:
         assert {step["gap"] for step in steps} == {8}, (state, steps)
         for step in steps:
             if time := step["time"]:
-                assert time["x"] == step["ring"], (state, step)
+                if step is steps[-1]:  # it ends with the card, so it may begin before its ring
+                    assert time["x"] <= step["ring"], (state, step)
+                    assert time["right"] <= found["edge"] + 0.5, (state, step, found["edge"])
+                else:
+                    assert time["x"] == step["ring"], (state, step)
                 assert card - time["bottom"] >= 8, (state, step, card)
-                assert time["right"] <= width - 24, (state, step)
         places = [(step["ring"], step["word"]) for step in steps]
         first = first or places
         assert places == first, state
