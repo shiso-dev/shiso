@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { HelpTip } from "../ui/Tooltip";
+import { CutTip, HelpTip } from "../ui/Tooltip";
 import { Link } from "@tanstack/react-router";
 import {
   Cell,
@@ -25,7 +25,8 @@ import { NARROW_COLUMN_WEIGHT } from "../../lib/limits";
 
 const NO_COLUMNS: ViewNode[] = [];
 
-/** Give the cell at or under `target` its whole text as a title, only while it is cut. */
+/** Give the cell at or under `target` its whole text as a title, only while it is cut, and hand
+ * that cell back. */
 function showCut(target: EventTarget) {
   const element = target as Element;
   const cell =
@@ -35,11 +36,28 @@ function showCut(target: EventTarget) {
   const cut = [cell, ...cell.querySelectorAll<HTMLElement>("*")].some(
     (part) => part.scrollWidth > part.clientWidth,
   );
-  if (!cut) return cell.removeAttribute("title");
+  if (!cut) return void cell.removeAttribute("title");
   cell.title = [...cell.childNodes]
     .filter((part) => !(part as Element).classList?.contains("phone-label"))
-    .map((part) => part.textContent)
+    // a line under the value stays a line of its own
+    .map(
+      (part) =>
+        ((part as Element).classList?.contains(styles.below) ? "\n" : "") +
+        part.textContent,
+    )
     .join("");
+  return cell;
+}
+
+/** What the keyboard's tooltip shows for `target`: its own cut cell, or, with the focus on a
+ * whole row (the arrow keys), every cut cell of that row. */
+function cutAt(target: Element) {
+  const cells = target.matches('tr, [role="row"]')
+    ? [...target.querySelectorAll(`.${styles.cell}`)]
+    : [target];
+  const cut = cells.map(showCut).filter((cell) => cell !== undefined);
+  if (!cut.length || !target.matches(":focus-visible")) return null;
+  return { cell: cut[0]!, text: cut.map((cell) => cell.title).join("\n") };
 }
 
 /** A link in a row opens its own target, not the row as well: the press stays with the link. */
@@ -141,6 +159,7 @@ export function ListView({
       : sizes["--column-min"];
   const [widths, setWidths] = useState<Map<string, number>>(new Map());
   const pointer = useRef(false);
+  const [tip, setTip] = useState<ReturnType<typeof cutAt>>(null);
   const frame = useRef<HTMLDivElement>(null);
   // A last column of numbers needs no room for text: it keeps the initial column width.
   const lastMin =
@@ -152,9 +171,14 @@ export function ListView({
   const [natural, setNatural] = useState<Map<string, [number, number]>>(
     new Map(),
   );
+  // Measured for the rows first shown: paging leaves the columns where they are. Measured again
+  // when the columns or the window's width change (grouping draws another table).
+  const measuredFor = useRef("");
   const measure = () => {
     const element = frame.current;
     if (!element) return;
+    const at = `${columns.map((col) => col.key)}|${window.innerWidth}`;
+    if (measuredFor.current === at) return;
     const next = new Map<string, [number, number]>();
     const padding = new Map<string, number>();
     // The text is measured, not the box the column gave it: titles and cells are blocks.
@@ -198,6 +222,8 @@ export function ListView({
       .querySelectorAll<HTMLElement>("tbody td[data-column]")
       .forEach((td) => grow(td.querySelector("." + styles.cell), td, 1));
     delete element.dataset.measuring;
+    if (element.querySelector("tbody td[data-column]") && element.offsetWidth)
+      measuredFor.current = at;
     setNatural((previous) =>
       previous.size === next.size &&
       [...next].every(
@@ -483,16 +509,24 @@ export function ListView({
       aria-label={node.label}
       aria-describedby={describedBy}
       className={`${styles.frame} ${layout.stacked}`}
-      // A value cut with "..." shows all of itself on hover or focus.
+      // A value cut with "..." shows all of itself on hover (the title) or keyboard focus (the
+      // tooltip: no browser shows a title on focus).
       onPointerOver={(event) => showCut(event.target)}
-      onFocus={(event) => showCut(event.target)}
+      onFocus={(event) => {
+        // react-aria passes the table's own focus on late, when a row already has it
+        const at = event.target;
+        if (at === document.activeElement) setTip(cutAt(at));
+      }}
+      onBlur={() => setTip(null)}
       onPointerDownCapture={() => {
         pointer.current = true;
       }}
-      onKeyDownCapture={() => {
+      onKeyDownCapture={(event) => {
         pointer.current = false;
+        if (event.key === "Escape") setTip(null);
       }}
     >
+      {tip && <CutTip {...tip} close={() => setTip(null)} />}
       {columnControl && (
         <div className={styles.tableOptions}>{columnControl}</div>
       )}

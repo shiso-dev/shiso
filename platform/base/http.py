@@ -13,6 +13,11 @@ from django.core.exceptions import ImproperlyConfigured
 from django.views.decorators.http import require_http_methods
 
 NO_SESSION = "no_session"
+# The largest body an agent may send, and with it the most the async process reads of any request.
+MAX_BODY_BYTES = 256 * 1024
+# A view class that sets this to True takes a multipart form over Django's
+# DATA_UPLOAD_MAX_MEMORY_SIZE, and limits its files itself.
+LARGE_FORM = "takes_large_form"
 
 
 def no_session[T: Callable[..., Any]](view: T) -> T:

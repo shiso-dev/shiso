@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from base.tests.environment import FAKE_ENV
+
 LOAD = "from django.conf import settings; print(settings.SECRET_KEY)"
 PLACEHOLDERS = {
     "SHISO_SECRET_KEY": "change-me-django-secret-key",
@@ -33,18 +35,20 @@ def test_placeholder_allowed_on_localhost(run_python, base_url):
     assert proc.returncode == 0, proc.stderr
 
 
-def test_placeholder_allowed_when_debug_is_on(run_python):
+def test_placeholder_allowed_in_the_own_network_when_debug_is_on(run_python):
     proc = run_python(
         LOAD,
-        SHISO_BASE_URL="http://shiso.example.com",
+        SHISO_BASE_URL="http://shiso.lan",
         SHISO_DEBUG="true",
         SHISO_SECRET_KEY=PLACEHOLDERS["SHISO_SECRET_KEY"],
     )
     assert proc.returncode == 0, proc.stderr
 
 
-def test_real_secrets_pass_on_any_host(run_python):
-    assert run_python(LOAD, SHISO_BASE_URL="http://shiso.example.com").returncode == 0
+@pytest.mark.parametrize("base_url", ["http://shiso.lan", "https://shiso.example.com"])
+def test_real_secrets_pass_on_any_host(run_python, base_url):
+    proc = run_python(LOAD, SHISO_BASE_URL=base_url, SHISO_TRUSTED_PROXY_COUNT="1")
+    assert proc.returncode == 0, proc.stderr
 
 
 def test_file_variable_supplies_a_secret(run_python, tmp_path: Path):
@@ -59,7 +63,7 @@ def test_plain_variable_wins_over_file_variable(run_python, tmp_path: Path):
     secret = tmp_path / "secret"
     secret.write_text("from-file")
     proc = run_python(LOAD, SHISO_SECRET_KEY_FILE=str(secret))
-    assert proc.stdout.strip() == "sentinel-secret-key-0123456789"
+    assert proc.stdout.strip() == FAKE_ENV["SHISO_SECRET_KEY"]
 
 
 @pytest.mark.parametrize("content", [None, "  \n"])
