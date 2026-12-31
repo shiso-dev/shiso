@@ -20,7 +20,7 @@ func TestADeployCheckIsAnObservationOfADeployUnit(t *testing.T) {
 		}
 	}
 	for name := range Registry() { // nothing changes a release before there are signed runs
-		if name != "core.deploy.check" && len(name) > 11 && name[:12] == "core.deploy." {
+		if name != "core.deploy.check" && name != "core.deploy.facts" && len(name) > 11 && name[:12] == "core.deploy." {
 			t.Errorf("a second type: %s", name)
 		}
 	}

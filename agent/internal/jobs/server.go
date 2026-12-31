@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"io/fs"
+	"net/netip"
 	"path/filepath"
 	"time"
 
@@ -37,6 +38,8 @@ type server struct {
 	approve func() error
 	// ticks are those of the order for deploys that the setup job obeys; nil: a command, which changes none.
 	ticks *statement.Setup
+	// lookup asks the name server for a database server elsewhere; nil: that of this server.
+	lookup func(ctx context.Context, name string) ([]netip.Addr, error)
 	// beforeLock runs before each try for the lock of the server, where a command may end what holds it.
 	beforeLock func()
 }
