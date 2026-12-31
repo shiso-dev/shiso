@@ -20,6 +20,10 @@ export const PREFETCH_INTENT_MS = 50;
 export const ARRIVAL_WAIT_MS = 1000;
 export const POLL_OVERVIEW_MS = MS_PER_MINUTE;
 export const POLL_OPERATION_MS = 10_000;
+/** While a person looks at a window that waits for a server: often for the first minute. */
+export const POLL_WAITING_MS = 2000;
+export const waitPoll = (since: number) =>
+  Date.now() - since < MS_PER_MINUTE ? POLL_WAITING_MS : POLL_OPERATION_MS;
 export const POLL_HEALTH_MS = MS_PER_MINUTE;
 
 /** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */

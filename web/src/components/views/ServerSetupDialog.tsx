@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { writeJSON } from "../../api/client";
 import { modelRoute, recordPath } from "../../api/model-path";
 import { refetching } from "../../lib/background";
-import { reportError } from "../../lib/error-routing";
-import { POLL_OPERATION_MS } from "../../lib/limits";
+import { dialogInfo, reportError, routeError } from "../../lib/error-routing";
+import { waitPoll } from "../../lib/limits";
 import { useServices } from "../../lib/services";
 import type { RecordData } from "../../lib/view-types";
 import { useAskedOnce } from "../../lib/use-asked-once";
@@ -19,7 +19,7 @@ import { FieldGroup, FieldRow } from "./FieldInput";
 import OperationDialog from "./OperationDialogs";
 import { RecordLink } from "./RecordLink";
 import { RequestState } from "./RequestState";
-import ServerSaid, { SaidBox, useServerWords } from "./ServerSaid";
+import { SaidBox, useServerWords, type ServerWords } from "./ServerSaid";
 import styles from "./Views.module.css";
 
 const OPERATIONS = modelRoute("operations.operation");
@@ -58,7 +58,12 @@ interface Ticks {
   logs: boolean;
 }
 
+const CONTROL_HELP = "SHISO may start, stop and restart this Odoo service.";
 const LOGS_HELP = "The log can hold names and email addresses of customers";
+const ONLY_LOOKS =
+  "Check only looks: you read what would change and approve it before anything is done.";
+const FOR_BACKUPS =
+  "Prepares the server, so that SHISO can make these backups.";
 
 /** One thing to ask the server for. */
 interface Choice {
@@ -66,33 +71,57 @@ interface Choice {
   part: string;
   action: "allow" | "remove";
   database?: number;
+  /** The database's name, where one is set up. */
+  name?: string;
 }
 
-const choicesOf = (given: Service): Choice[] => [
+/** What was asked, as it was asked: the steps after the first show this. */
+type Asked = Choice &
+  Ticks &
+  Pick<Service, "host" | "server" | "unit"> & { service: number };
+
+/** A check that was closed while the server looked, to go on with. */
+interface Kept {
+  look: string;
+  asked: Asked;
+}
+
+/** What is ready is left out, unless the set-up is outdated and has to be made again. What takes
+ * something away stands last: it is never what a window starts on beside something else. */
+const choicesOf = (given: Service, outdated: boolean): Choice[] => [
   ...given.parts.flatMap((part) =>
-    part.databases.map((database) => ({
-      label: `${part.label}: ${database.name}`,
-      part: part.key,
-      action: "allow" as const,
-      database: database.id,
-    })),
+    part.databases
+      .filter(
+        (database) =>
+          outdated ||
+          !given.ready.some(
+            (one) => one.part === part.key && one.database === database.id,
+          ),
+      )
+      .map((database) => ({
+        label: `${part.label}: ${database.name}`,
+        part: part.key,
+        action: "allow" as const,
+        database: database.id,
+        name: database.name,
+      })),
   ),
+  // the two ticks alone, where there is a set-up that they stand beside
+  ...(given.ready.length
+    ? [
+        {
+          label: "Change what SHISO may do",
+          part: "service",
+          action: "allow" as const,
+        },
+      ]
+    : []),
   ...given.ready.map((one) => ({
     label: `Take away: ${one.label}`,
     part: one.part,
     action: "remove" as const,
     ...(one.database ? { database: one.database } : {}),
   })),
-  // the two ticks alone, where there is a set-up that they stand beside
-  ...(given.ready.length
-    ? [
-        {
-          label: "Change the ticks",
-          part: "service",
-          action: "allow" as const,
-        },
-      ]
-    : []),
 ];
 
 /** The ticks a choice starts from. What is taken away last takes them along: afterwards this page
@@ -102,8 +131,6 @@ const ticksFor = (given: Service, choice: Choice): Ticks =>
     ? { control: false, logs: false }
     : { control: given.control, logs: given.logs };
 
-const said = (allowed: boolean) => (allowed ? "allowed" : "not allowed");
-
 interface Operation extends RecordData {
   state: string;
 }
@@ -111,6 +138,8 @@ interface Operation extends RecordData {
 /** An operation of this window, read again while it is under way. */
 function useOperation(id: string) {
   const { data, queryClient } = useServices();
+  // the minute of asking often starts again with every state: after an approval the server works
+  const since = useRef({ state: "", at: 0 });
   const found = useQuery({
     queryKey: ["server-setup-operation", id],
     queryFn: (context) =>
@@ -119,15 +148,20 @@ function useOperation(id: string) {
         refetching(context),
       ) as Promise<Operation>,
     enabled: Boolean(id),
-    refetchInterval: (query) =>
-      UNDER_WAY.includes(query.state.data?.state ?? "")
-        ? POLL_OPERATION_MS
-        : false,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state ?? "";
+      if (!UNDER_WAY.includes(state)) return false;
+      if (since.current.state !== state)
+        since.current = { state, at: Date.now() };
+      return waitPoll(since.current.at);
+    },
   });
   // what it changed is on the page behind the window
   const ended = found.data && !UNDER_WAY.includes(found.data.state);
   useEffect(() => {
-    if (ended) void queryClient.invalidateQueries({ queryKey: ["record"] });
+    if (!ended) return;
+    void queryClient.invalidateQueries({ queryKey: ["record"] });
+    void queryClient.invalidateQueries({ queryKey: ["chatter"] });
   }, [ended, queryClient]);
   return found;
 }
@@ -145,7 +179,7 @@ export default function ServerSetupDialog({
   record: RecordData;
   close: () => void;
 }) {
-  const { data, startData } = useServices();
+  const { data, queryClient, startData } = useServices();
   const choices = useAskedOnce(() =>
     writeJSON<{ services: Service[]; gone?: Gone[] }>(
       recordPath(endpoint, record.id, verb),
@@ -153,12 +187,16 @@ export default function ServerSetupDialog({
       startData.csrf_token,
     ),
   );
-  const [picked, setPicked] = useState(0); // the service, where there are several
+  const keptKey = ["server-setup-look", record.id];
+  const [kept] = useState(() => queryClient.getQueryData<Kept>(keptKey));
+  // the service, where there are several
+  const [picked, setPicked] = useState(kept?.asked.service ?? 0);
   const [chosen, setChosen] = useState(0);
-  const [asked, setAsked] = useState<(Choice & Ticks) | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(kept?.asked ?? null);
   const [ticked, setTicked] = useState<Ticks | null>(null);
-  const [look, setLook] = useState("");
+  const [look, setLook] = useState(kept?.look ?? "");
   const [apply, setApply] = useState("");
+  const [refusal, setRefusal] = useState("");
   const [approving, setApproving] = useState(false);
   const [pending, setPending] = useState(false);
   const services = choices.data?.services;
@@ -166,35 +204,50 @@ export default function ServerSetupDialog({
   const given = several
     ? services!.find((one) => one.id === picked)
     : services?.[0];
-  const options = given && !given.reason ? choicesOf(given) : [];
+  const outdated = String(record.server_setup ?? "").startsWith("Outdated");
+  const options = given && !given.reason ? choicesOf(given, outdated) : [];
   const unavailable = given?.parts.filter((part) => part.reason) ?? [];
   const ticks =
     ticked ?? (options.length ? ticksFor(given!, options[chosen]) : null);
 
-  async function create(kind: string, args: object) {
+  const looked = useOperation(look);
+  const lookState = looked.data?.state ?? "queued";
+  const words = useServerWords(look, lookState);
+  const looking = UNDER_WAY.includes(lookState);
+  const answer = looking ? undefined : words.data;
+  const applied = useOperation(apply);
+  const approval = applied.data?.actions?.approve;
+
+  async function create(
+    kind: string,
+    host: number,
+    args: object,
+    refused: (failure: unknown) => void = reportError,
+  ) {
     setPending(true);
     try {
       const made = (await data.write(OPERATIONS, "POST", {
         action_type: kind,
         action_version: 1,
-        targets: [{ type: "host", id: given!.host }],
+        targets: [{ type: "host", id: host }],
         arguments: args,
       })) as { id: string };
       return made.id;
     } catch (failure) {
-      reportError(failure);
+      refused(failure);
       return "";
     } finally {
       setPending(false);
     }
   }
   async function check() {
+    setRefusal("");
     const choice = options[chosen];
     const { control, logs } = ticks!;
     // the two ticks alone: with neither of them it takes them away
     const action =
       choice.part !== "service" || control || logs ? choice.action : "remove";
-    const id = await create("core.setup.look", {
+    const id = await create("core.setup.look", given!.host, {
       environment: record.id,
       service: given!.id,
       part: choice.part,
@@ -204,20 +257,40 @@ export default function ServerSetupDialog({
       logs,
       ...(choice.database ? { database: choice.database } : {}),
     });
-    setAsked({ ...choice, control, logs });
+    if (!id) return;
+    const { host, server, unit, id: service } = given!;
+    const ticked = { control, logs, host, server, unit, service };
+    const now = { ...choice, action, ...ticked };
+    setAsked(now);
     setLook(id);
+    queryClient.setQueryData<Kept>(keptKey, { look: id, asked: now });
   }
-  async function setUp() {
-    setApply(await create("core.setup.apply", { look }));
-    setApproving(true);
-  }
+  const forget = () => queryClient.removeQueries({ queryKey: keptKey });
   const again = () => {
+    forget();
     setLook("");
     setApply("");
   };
+  // somebody else may have checked since: the server's sentence, and back to the choice
+  const refused = (failure: unknown) => {
+    const route = routeError(failure, { fields: true });
+    if (route !== "message" && route !== "fields") return reportError(failure);
+    setRefusal(dialogInfo(failure, "message").message);
+    again();
+  };
+  async function setUp() {
+    const id = await create("core.setup.apply", asked!.host, { look }, refused);
+    if (!id) return;
+    forget();
+    setApply(id);
+    setApproving(true);
+  }
+  // only a check that is still under way is gone on with
+  const leave = () => {
+    if (!looking) forget();
+    close();
+  };
 
-  const applied = useOperation(apply);
-  const approval = applied.data?.actions?.approve;
   if (
     approving &&
     applied.data?.state === "waiting_for_approval" &&
@@ -237,119 +310,139 @@ export default function ServerSetupDialog({
       />
     );
 
+  const failed = looked.error ?? words.error;
+  const nothing = !apply && answer?.result === "nothing";
   return (
-    <DialogShell close={close}>
-      <DialogHeader title="Server setup" close={close} />
+    <DialogShell close={leave} wide>
+      <DialogHeader title="Server setup" close={leave} />
       <DialogBody>
         {!services ? (
           <RequestState error={choices.error} retry={() => choices.mutate()} />
         ) : !look ? (
-          <FieldGroup>
-            <FieldRow
-              label="Odoo service"
-              htmlFor={several ? "server-setup-service" : undefined}
-              field={several}
-            >
-              {several ? (
-                <select
-                  id="server-setup-service"
-                  required
-                  value={picked || ""}
-                  onChange={(event) => {
-                    setPicked(Number(event.target.value));
-                    setChosen(0);
-                    setTicked(null);
-                  }}
-                >
-                  <option value="" disabled />
-                  {services.map((one) => (
-                    <option key={one.id} value={one.id}>
-                      {one.unit} on {one.server}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span>
-                  {given!.unit} on {given!.server}
-                </span>
-              )}
-            </FieldRow>
-            {given?.reason && (
+          <>
+            {refusal && (
               <p role="alert" className={styles.notice}>
-                {given.reason}
+                {refusal}
               </p>
             )}
-            {given && !given.reason && (
-              <FieldRow label="What to do" htmlFor="server-setup-choice">
-                {options.length || unavailable.length ? (
+            {options.length > 0 && (
+              <p>
+                {options[chosen].part === "backup" &&
+                  options[chosen].action === "allow" &&
+                  `${FOR_BACKUPS} `}
+                {ONLY_LOOKS}
+              </p>
+            )}
+            <FieldGroup>
+              <FieldRow
+                label="Odoo service"
+                htmlFor={several ? "server-setup-service" : undefined}
+                required={several}
+                field={several}
+              >
+                {several ? (
                   <select
-                    id="server-setup-choice"
-                    value={chosen}
+                    id="server-setup-service"
+                    required
+                    value={picked || ""}
                     onChange={(event) => {
-                      setChosen(Number(event.target.value));
+                      setPicked(Number(event.target.value));
+                      setChosen(0);
                       setTicked(null);
                     }}
                   >
-                    {options.map((option, index) => (
-                      <option key={option.label} value={index}>
-                        {option.label}
-                      </option>
-                    ))}
-                    {unavailable.map((part) => (
-                      <option key={part.key} disabled>
-                        {part.label}: {part.reason}
+                    <option value="" disabled>
+                      Choose the Odoo service
+                    </option>
+                    {services.map((one) => (
+                      <option key={one.id} value={one.id}>
+                        {one.unit} on {one.server}
                       </option>
                     ))}
                   </select>
                 ) : (
-                  <span>
-                    {several
-                      ? "This Odoo service serves no database of this environment."
-                      : "This environment has no database on this server to set up."}
-                  </span>
+                  <span>{given!.unit}</span>
                 )}
               </FieldRow>
-            )}
-            {ticks &&
-              (
-                [
-                  ["control", "Start and stop", undefined],
-                  ["logs", "Logs", LOGS_HELP],
-                ] as const
-              ).map(([key, label, help]) => (
-                <FieldRow
-                  key={key}
-                  label={label}
-                  htmlFor={`server-setup-${key}`}
-                  help={help}
-                  field={false}
-                >
-                  <input
-                    id={`server-setup-${key}`}
-                    type="checkbox"
-                    checked={ticks[key]}
-                    onChange={(event) =>
-                      setTicked({ ...ticks, [key]: event.target.checked })
-                    }
-                  />
+              {given && (
+                <FieldRow label="Server" field={false}>
+                  <span>{given.server}</span>
                 </FieldRow>
+              )}
+              {given?.reason && (
+                <p role="alert" className={styles.notice}>
+                  {given.reason}
+                </p>
+              )}
+              {given && !given.reason && (
+                <FieldRow
+                  label="What to do"
+                  htmlFor={
+                    options.length > 1 || unavailable.length
+                      ? "server-setup-choice"
+                      : undefined
+                  }
+                >
+                  {options.length > 1 || unavailable.length ? (
+                    <select
+                      id="server-setup-choice"
+                      value={chosen}
+                      onChange={(event) => {
+                        setChosen(Number(event.target.value));
+                        setTicked(null);
+                      }}
+                    >
+                      {options.map((option, index) => (
+                        <option key={option.label} value={index}>
+                          {option.label}
+                        </option>
+                      ))}
+                      {unavailable.map((part) => (
+                        <option key={part.key} disabled>
+                          {part.label}: {part.reason}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span>
+                      {options[0]?.label ??
+                        (several
+                          ? "This Odoo service serves no database of this environment."
+                          : "This environment has no database on this server to set up.")}
+                    </span>
+                  )}
+                </FieldRow>
+              )}
+              {ticks && <TickRows ticks={ticks} change={setTicked} />}
+              {choices.data!.gone?.map((one) => (
+                <p key={one.command} className={styles.notice}>
+                  {one.label}: the Odoo service it was set up for is gone. To
+                  take it away, type on {one.server}: <code>{one.command}</code>
+                </p>
               ))}
-            {choices.data!.gone?.map((one) => (
-              <p key={one.command} className={styles.notice}>
-                {one.label}: the Odoo service it was set up for is gone. To take
-                it away, type on {one.server}: <code>{one.command}</code>
-              </p>
-            ))}
-          </FieldGroup>
+            </FieldGroup>
+          </>
         ) : apply ? (
           <Ending
-            server={given!.server}
+            asked={asked!}
             operation={applied.data}
             id={apply}
             reason={approval?.allowed ? undefined : approval?.reason}
           />
         ) : (
-          <Look id={look} choice={asked!} given={given!} />
+          <>
+            <AskedRows asked={asked!} />
+            {failed ? (
+              <RequestState
+                error={failed}
+                retry={() =>
+                  void Promise.all([looked.refetch(), words.refetch()])
+                }
+              />
+            ) : (
+              <Look server={asked!.server} answer={answer} />
+            )}
+          </>
         )}
       </DialogBody>
       <DialogFooter>
@@ -362,78 +455,130 @@ export default function ServerSetupDialog({
           >
             Check
           </Button>
-        ) : (
-          <NextStep
-            look={look}
-            apply={apply}
-            state={applied.data?.state}
-            pending={pending}
-            setUp={() => void setUp()}
+        ) : apply ? (
+          <Working
+            state={applied.data?.state ?? "queued"}
+            button={buttonOf(asked!)}
             again={again}
           />
+        ) : nothing || failed ? null : !answer ? (
+          <Button kind="primary" loading>
+            Check
+          </Button>
+        ) : answer.result === "ready" ? (
+          <Button kind="primary" loading={pending} onPress={() => void setUp()}>
+            {buttonOf(asked!)}
+          </Button>
+        ) : (
+          <Button kind="primary" onPress={again}>
+            Check again
+          </Button>
         )}
-        <Button onPress={close}>Close</Button>
+        <Button kind={nothing ? "primary" : "secondary"} onPress={leave}>
+          Close
+        </Button>
       </DialogFooter>
     </DialogShell>
   );
 }
 
-/** What the server said to the check, under what was asked in SHISO's words. */
-function Look({
-  id,
-  choice,
-  given,
+const buttonOf = (asked: Asked) =>
+  asked.action === "remove" ? "Take away" : "Set up";
+
+/** The two rights: ticked in the first step, only shown afterwards. */
+function TickRows({
+  ticks,
+  change,
 }: {
-  id: string;
-  choice: Choice & Ticks;
-  given: Service;
+  ticks: Ticks;
+  change?: (ticks: Ticks) => void;
 }) {
-  const operation = useOperation(id);
-  const state = operation.data?.state ?? "queued";
-  const words = useServerWords(id, state);
-  const failed = operation.error ?? words.error;
-  if (failed)
-    return (
-      <RequestState
-        error={failed}
-        retry={() => void Promise.all([operation.refetch(), words.refetch()])}
-      />
-    );
-  if (UNDER_WAY.includes(state) || !words.data)
-    return <p role="status">The server is looking. Nothing changes.</p>;
-  const { result, reason, message } = words.data;
   return (
-    <>
-      <p>
-        You ask for: {choice.label}, {given.unit} on {given.server}. Start and
-        stop: {said(choice.control)}. Logs: {said(choice.logs)}.
-      </p>
-      {result === "ready" ? (
-        <ServerSaid operation={id} server={given.server} />
-      ) : reason ? (
-        <SaidBox server={given.server} service={words.data.service}>
-          {reason}
-        </SaidBox>
-      ) : (
-        <p role="alert" className={styles.notice}>
-          {result === "nothing"
-            ? "Nothing to change: the server is set up this way."
-            : message}
-        </p>
-      )}
-    </>
+    [
+      ["control", "Start and stop", CONTROL_HELP],
+      ["logs", "Logs", LOGS_HELP],
+    ] as const
+  ).map(([key, label, help]) => (
+    <FieldRow
+      key={key}
+      label={label}
+      htmlFor={`server-setup-${key}`}
+      help={help}
+      field={false}
+    >
+      <input
+        id={`server-setup-${key}`}
+        type="checkbox"
+        checked={ticks[key]}
+        disabled={!change}
+        onChange={(event) =>
+          change?.({ ...ticks, [key]: event.target.checked })
+        }
+      />
+    </FieldRow>
+  ));
+}
+
+function AskedRows({ asked }: { asked: Asked }) {
+  return (
+    <FieldGroup>
+      <FieldRow label="Odoo service" field={false}>
+        <span>{asked.unit}</span>
+      </FieldRow>
+      <FieldRow label="Server" field={false}>
+        <span>{asked.server}</span>
+      </FieldRow>
+      <FieldRow label="What to do" field={false}>
+        <span>{asked.label}</span>
+      </FieldRow>
+      <TickRows ticks={asked} />
+    </FieldGroup>
   );
 }
+
+/** What the server said to the check, under what was asked in SHISO's words. */
+function Look({
+  server,
+  answer,
+}: {
+  server: string;
+  answer: ServerWords | undefined;
+}) {
+  if (!answer)
+    return <p role="status">The server is looking. Nothing changes.</p>;
+  const { result, reason, message, lines, service } = answer;
+  // the text and the button that acts on it come from one answer, so they arrive together
+  const said = result === "ready" ? lines.join("\n") : reason;
+  if (said)
+    return (
+      <SaidBox server={server} service={service}>
+        {said}
+      </SaidBox>
+    );
+  return result === "nothing" ? (
+    <p role="status">Nothing to change: the server is set up this way.</p>
+  ) : (
+    <p role="alert" className={styles.notice}>
+      {message}
+    </p>
+  );
+}
+
+const WORKING: Record<string, string> = {
+  remove: "The server is taking it away.",
+  service: "The server is making the change.",
+  allow: "The server is setting it up.",
+};
 
 /** From the approval to the end. */
 function Ending({
   id,
   operation,
   reason,
-  server,
+  asked,
 }: {
   id: string;
-  server: string;
+  asked: Asked;
   operation: Operation | undefined;
   reason: string | undefined;
 }) {
@@ -448,54 +593,62 @@ function Ending({
         {reason ?? "Waiting for approval."} {link}
       </p>
     );
-  if (UNDER_WAY.includes(state))
-    return <p role="status">The server is setting it up.</p>;
-  if (state === "succeeded") return <p role="status">Done.</p>;
+  if (UNDER_WAY.includes(state)) {
+    const doing =
+      asked.action === "remove"
+        ? "remove"
+        : asked.part === "service"
+          ? "service"
+          : "allow";
+    return <p role="status">{WORKING[doing]}</p>;
+  }
+  if (state === "succeeded")
+    return (
+      <>
+        <p role="status">Done.</p>
+        {asked.part === "backup" && asked.action === "allow" && (
+          <p>
+            SHISO can now back up{" "}
+            <RecordLink
+              to={`/hosts/${asked.host}?view=workspace&child=${asked.database}`}
+              label={asked.name!}
+            />
+            . The set-up itself made no backup.
+          </p>
+        )}
+      </>
+    );
   return (
     <>
       <p role="alert" className={styles.notice}>
         {NOT_RUN.includes(state)
           ? "The set-up was not run."
-          : words.data?.outcome || DID_NOT_END}{" "}
-        {link}
+          : words.data?.outcome || DID_NOT_END}
       </p>
       {words.data?.reason && (
-        <SaidBox server={server} service={words.data.service}>
+        <SaidBox server={asked.server} service={words.data.service}>
           {words.data.reason}
         </SaidBox>
       )}
+      <p>{link}</p>
     </>
   );
 }
 
-function NextStep({
-  look,
-  apply,
+/** The footer after the approval: the button keeps its place while the server works. */
+function Working({
   state,
-  pending,
-  setUp,
+  button,
   again,
 }: {
-  look: string;
-  apply: string;
-  state: string | undefined;
-  pending: boolean;
-  setUp: () => void;
+  state: string;
+  button: string;
   again: () => void;
 }) {
-  const operation = useOperation(look);
-  const words = useServerWords(look, operation.data?.state ?? "queued");
-  const looking = UNDER_WAY.includes(operation.data?.state ?? "queued");
-  if (apply)
-    return state && !UNDER_WAY.includes(state) && state !== "succeeded" ? (
-      <Button kind="primary" onPress={again}>
-        Check again
-      </Button>
-    ) : null;
-  if (looking || !words.data) return null;
-  return words.data.result === "ready" ? (
-    <Button kind="primary" loading={pending} onPress={setUp}>
-      Set up
+  if (state === "succeeded" || state === "waiting_for_approval") return null;
+  return UNDER_WAY.includes(state) ? (
+    <Button kind="primary" loading>
+      {button}
     </Button>
   ) : (
     <Button kind="primary" onPress={again}>

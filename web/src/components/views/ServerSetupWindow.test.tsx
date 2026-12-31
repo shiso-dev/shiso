@@ -106,6 +106,9 @@ function open({
 const press = async (name: string) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 const button = (name: string) => screen.queryByRole("button", { name });
+/** The footer's Close: the header's cross has the same name and stands first. */
+const leave = () =>
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
 const options = () => screen.getAllByRole("option").map((o) => o.textContent);
 
 it("says what the window is for, and helps with the right it gives", async () => {
@@ -220,7 +223,7 @@ it("goes on with a check that was under way when it was closed", async () => {
   const { again } = open({ look: { state: "running" } });
   await press("Check");
   await screen.findByText(/The server is looking/);
-  await press("Close");
+  leave();
   again();
   expect(await screen.findByText(/The server is looking/)).toBeTruthy();
 });
@@ -229,7 +232,7 @@ it("starts from the choice after an answer that was on the screen", async () => 
   const { again } = open();
   await press("Check");
   await screen.findByRole("button", { name: "Set up" });
-  await press("Close");
+  leave();
   again();
   await waitFor(() => expect(button("Check")).toBeTruthy());
   expect(screen.queryByText(/root says/)).toBeNull();

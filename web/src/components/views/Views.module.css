@@ -2952,8 +2952,13 @@ span + .frame:has(> .lineTable) {
 }
 
 .said pre {
-  max-height: 40vh;
+  /* ends in the middle of a line, so that a cut text is seen to be cut */
+  max-height: 14.5lh;
   overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  scrollbar-color: var(--text-muted) transparent;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: var(--text-13) / var(--line-height) var(--font-mono);

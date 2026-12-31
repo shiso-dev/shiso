@@ -246,6 +246,8 @@ export default function OperationDialog({
     <DialogShell
       swipeable={false}
       dismissable={!write.pending}
+      // the server's text is read in lines, and the top stays while it arrives
+      wide={toRead}
       close={close}
       description={
         config.field || needsCode ? "Fields marked * are required." : undefined

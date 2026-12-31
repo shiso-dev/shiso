@@ -1,25 +1,45 @@
+import { useEffect } from "react";
 import { writeJSON } from "../../api/client";
 import { recordPath } from "../../api/model-path";
 import { useServices } from "../../lib/services";
 import { useAskedOnce } from "../../lib/use-asked-once";
-import type { RecordData, ViewNode } from "../../lib/view-types";
+import { waitPoll } from "../../lib/limits";
+import type { RecordData } from "../../lib/view-types";
 import { Button } from "../ui/Button";
-import { CopyValue } from "./CopyValue";
+import { CommandBox } from "./CopyValue";
 import {
   DialogBody,
   DialogFooter,
   DialogHeader,
   DialogShell,
 } from "./DialogFrame";
-import { FieldGroup, FieldRow } from "./FieldInput";
+import { text } from "./Fields";
 import { RequestState } from "./RequestState";
 
 interface Line {
   command: string;
-  key: string;
 }
 
-/** The yes for a server is typed on the server: this shows the line and SHISO's key. */
+/** The yes is typed on the server, so the page behind is read again while the window is open. */
+function useReadAgain(endpoint: string, id: string) {
+  const { queryClient } = useServices();
+  useEffect(() => {
+    const since = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      timer = setTimeout(() => {
+        void queryClient.invalidateQueries({
+          queryKey: ["record", endpoint, id],
+        });
+        wait();
+      }, waitPoll(since));
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [queryClient, endpoint, id]);
+}
+
+/** The yes for a server is typed on the server: this shows the line with SHISO's key. */
 export default function AllowOperationsDialog({
   endpoint,
   record,
@@ -37,9 +57,13 @@ export default function AllowOperationsDialog({
       startData.csrf_token,
     ),
   );
+  useReadAgain(endpoint, String(record.id));
   return (
     <DialogShell close={close}>
-      <DialogHeader title="Allow operations" close={close} />
+      <DialogHeader
+        title={`Allow operations on ${text(record.name)}`}
+        close={close}
+      />
       <DialogBody>
         {line.data ? (
           <>
@@ -47,22 +71,15 @@ export default function AllowOperationsDialog({
               Run this on the server. It first says what SHISO may then do
               there, and asks for your yes.
             </p>
-            <FieldGroup>
-              <FieldRow label="Command" field={false}>
-                <CopyValue
-                  record={record}
-                  value={line.data.command}
-                  node={{ label: "Command" } as ViewNode}
-                />
-              </FieldRow>
-              <FieldRow label="Key" field={false}>
-                <code>{line.data.key}</code>
-              </FieldRow>
-            </FieldGroup>
+            <CommandBox value={line.data.command} what="Command" />
             <p>
-              The server shows the key with its question: check that both are
-              the same. To take the yes back, run{" "}
-              <code>sudo shiso-agent job remove server</code> there.
+              The server shows this key with its question: check that it is the
+              same.
+            </p>
+            <p>
+              To take the yes back, run{" "}
+              <code>sudo shiso-agent job remove server</code> there. This also
+              removes every setup on this server.
             </p>
           </>
         ) : (
