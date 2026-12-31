@@ -84,7 +84,11 @@ func TestAnOrderThatDoesNotCountChangesNothing(t *testing.T) {
 		"two orders in one": {func(d *deploying) *setup.Order {
 			return signedText(d.order().Statement+d.order().Statement, signerKey)
 		}, word(statement.ErrBadStatement)},
-		"a setup": {func(d *deploying) *setup.Order { return sign(d.orderFor(deploys())) }, word(statement.ErrWrongOrder)},
+		"a setup": {func(d *deploying) *setup.Order {
+			s := deploys()
+			s.Seen = strings.Repeat("0", 64) // a whole order of its kind, but no deploy
+			return sign(d.orderFor(s))
+		}, word(statement.ErrWrongOrder)},
 		"another agent": {func(d *deploying) *setup.Order {
 			return d.order(set("agent_id", "0a1b2c3d-0000-4000-8000-000000000002"))
 		}, word(statement.ErrWrongServer)},
