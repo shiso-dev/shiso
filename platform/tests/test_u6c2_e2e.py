@@ -49,7 +49,7 @@ def test_raise_clear_and_lower_one_permission_for_a_person(page, live_server, ui
     expect(select_button(page, "View logs")).to_contain_text("None")
     row = level(page, live_server, pk, "view_logs")
     assert (row["override"], row["lines"][0]["effective_level"]) == ("none", "none")
-    expect(page.get_by_text("Backups and servers")).to_have_count(0)
+    expect(page.get_by_text("Download backups")).to_have_count(0)  # nothing reads it yet
 
 
 def test_a_role_level_is_edited_on_the_role_form(page, live_server, ui_world):

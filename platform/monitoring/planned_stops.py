@@ -1,63 +1,108 @@
-"""Which environments were stopped on purpose (no table: the operations and samples say it)."""
+"""Which environments were stopped on purpose, and up to when a start after it says nothing yet
+(no table: the operations and samples say it)."""
 
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime
-from typing import cast
+from typing import NamedTuple, cast
 
 from django.db import connection
+from django.db.models import Q
 
 from base.tenancy.models import Environment
-from fleet.operations import record_filters
-from fleet.operations.models import Operation
+from fleet.operations import record_filters, services
+from fleet.operations.models import Operation, PlanRevision
 from fleet.service_control import planning
 from monitoring import catalogue, health
 from monitoring.ingest import environment_uuid
 from monitoring.models.metric import SubjectKind
 from monitoring.models.probe_slot import ProbeSlot
 
-STOP = "core.service.stop"
+START, STOP = "core.service.start", "core.service.stop"
+SERVICE_ACTIONS = ("core.service.restart", START, STOP)
 HTTP_ERROR = 400
-SERVICE_ACTIONS = ("core.service.restart", "core.service.start", STOP)
 # shortcut: a good sample older than this is not seen; an Odoo that ran again and went down has
 # its incident, which is judged on, long before.
 LOOKBACK_DAYS = 1
 
 
-def _stopped_at(environment_id: int) -> datetime | None:
-    """When the last of its Odoo services was stopped, if the last successful service operation
-    of every one of them is a stop."""
-    ends = []
-    for runtime in planning.serving(environment_id):
-        last = (
-            Operation.objects.filter(
-                record_filters.on_services([runtime]),
-                state=Operation.State.SUCCEEDED,
-                action_type__in=SERVICE_ACTIONS,
-                finished_at__isnull=False,
+class Stops(NamedTuple):
+    quiet: set[int]  # stopped on purpose
+    before_start: dict[int, datetime]  # the end of the first start that succeeded after such a stop
+
+
+class Event(NamedTuple):
+    at: datetime
+    action: str
+    succeeded: bool
+    services: set[str]
+
+
+def _events() -> list[Event]:
+    """What says something, oldest first: each service operation that succeeded, and each start
+    that ran and came to another end."""
+    done = Q(
+        state=Operation.State.SUCCEEDED,
+        action_type__in=SERVICE_ACTIONS,
+        finished_at__isnull=False,
+    )
+    ran = Q(action_type=START, started_at__isnull=False) & ~Q(state__in=services.RUNNING_STATES)
+    found = Operation.objects.filter(done | ran)
+    rows = list(found.values_list("pk", "action_type", "state", "started_at", "finished_at"))
+    if not any(action == STOP for _, action, *_ in rows):
+        return []  # so a pass where nothing was ever stopped costs one query
+    plans = PlanRevision.objects.filter(operation__in=found.values("pk")).order_by("number")
+    steps = dict(plans.values_list("operation_id", "content__effects"))  # the newest one stays
+    return sorted(
+        (
+            Event(
+                cast(datetime, finished or started),
+                action,
+                state == Operation.State.SUCCEEDED,
+                {step["resource"] for step in steps.get(pk) or ()},
             )
-            .order_by("-finished_at")
-            .values_list("action_type", "finished_at")
-            .first()
-        )
-        if last is None or last[0] != STOP:
-            return None
-        ends.append(cast(datetime, last[1]))
-    return max(ends, default=None)
+            for pk, action, state, started, finished in rows
+        ),
+        key=lambda event: event.at,
+    )
+
+
+def _history(events: list[Event], own: set[str]) -> tuple[datetime | None, datetime | None]:
+    """For the services of one environment: since when all of them are stopped on purpose, and the
+    end of the first start or restart that succeeded after the last such stop."""
+    down: set[str] = set()
+    since = border = None
+    awaited = False
+    for event in events:
+        mine = event.services & own
+        if not mine:
+            continue
+        if event.action == STOP:
+            down |= mine
+            if down == own:
+                since, border, awaited = event.at, None, True
+        else:
+            down -= mine
+            if awaited and event.succeeded:
+                border, awaited = event.at, False
+    return (since if down == own else None), border
 
 
 def _seen_running(environment_id: int, since: datetime, until: datetime) -> bool:
-    """A sample that the agent took after `since` says that the Odoo runs: its process does, or,
-    for a probe that only asks over HTTP, it answers without an error."""
+    """A sample that was taken after `since` says that the Odoo runs: its process does, or, for a
+    probe that only asks over HTTP, it answers without an error. Taken after it by the agent's
+    clock, or so long after it that it cannot be a late one, whatever that clock says."""
     slots = list(
         ProbeSlot.objects.filter(environment_id=environment_id).values_list("slot", flat=True)
     )
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT layout, v FROM monitoring_sample "
-            "WHERE subject_kind = %s AND subject_id = %s AND agent_at > %s "
+            "WHERE subject_kind = %s AND subject_id = %s "
+            "AND (agent_at > %s OR received_at > %s + interval '5 minutes') "
             "AND received_at > greatest(%s, %s - make_interval(days => %s)) "
             "AND received_at <= %s",
-            [int(SubjectKind.ENVIRONMENT), environment_uuid(environment_id), since,
+            [int(SubjectKind.ENVIRONMENT), environment_uuid(environment_id), since, since,
              since, until, LOOKBACK_DAYS, until],
         )  # fmt: skip
         rows = cursor.fetchall()
@@ -75,12 +120,21 @@ def _seen_running(environment_id: int, since: datetime, until: datetime) -> bool
     return False
 
 
-def planned_stops(environments: Iterable[Environment], now: datetime) -> set[int]:
-    """The ids of those that are stopped on purpose: every adopted Odoo service that serves one
-    was stopped last, and it was not seen running since."""
-    stops = Operation.objects.filter(action_type=STOP, state=Operation.State.SUCCEEDED)
-    if not stops.exists():  # so a pass where nothing was ever stopped costs one query
-        return set()
-    return {
-        e.pk for e in environments if (at := _stopped_at(e.pk)) and not _seen_running(e.pk, at, now)
-    }
+def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
+    """An environment is stopped on purpose when every adopted Odoo service that serves it was
+    stopped last, and it was not seen running since."""
+    found = Stops(set(), {})
+    events = _events()
+    if not events:
+        return found
+    own: defaultdict[int, set[str]] = defaultdict(set)
+    for runtime in planning.serving_of([e.pk for e in environments]):
+        step = record_filters.step_of(runtime)  # a service without a name was never stopped
+        own[runtime.served].add(step["resource"] if step else f"unnamed {runtime.pk}")
+    for environment_id, names in own.items():
+        since, border = _history(events, names)
+        if since and not _seen_running(environment_id, since, now):
+            found.quiet.add(environment_id)
+        elif border:
+            found.before_start[environment_id] = border
+    return found

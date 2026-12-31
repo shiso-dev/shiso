@@ -291,7 +291,7 @@ def create_operation(self: Any, request: Request, **kwargs: Any) -> Response:
             reason=data.get("reason"),
             as_request=data.get("as_request"),
         )
-    except services.AnswerChanged as exc:
+    except (services.AnswerChanged, services.AlreadyWaiting) as exc:
         raise Conflict(str(exc)) from None
     except services.IdempotencyConflict:
         raise Conflict("This Idempotency-Key was used with a different request.") from None

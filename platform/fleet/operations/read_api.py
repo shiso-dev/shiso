@@ -200,12 +200,16 @@ class OperationSerializer(ActionSerializer[Operation]):
         request = self.context["request"]
         return approvals.approval_context(request.user, request)
 
+    @cached_property
+    def answer_right(self) -> approvals.Right:
+        return approvals.judged_once(self.context["request"])
+
     def get_actions(self, obj: Operation) -> dict[str, dict[str, Any]]:
         user = self.context["request"].user
         # The row came from the scoped queryset, so the requester is in scope.
         return actions(
-            approve=approvals.check_approve(self.approval_authority, obj),
-            reject=approvals.check_reject(self.approval_authority, obj),
+            approve=approvals.check_approve(self.approval_authority, obj, self.answer_right),
+            reject=approvals.check_reject(self.approval_authority, obj, self.answer_right),
             revise=approvals.check_revise(user, obj, True),
             cancel=decisions.check_cancel(self.authority, user, obj, True),
             fail=recovery.check_fail(self.authority, obj),

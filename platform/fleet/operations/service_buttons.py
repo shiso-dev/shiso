@@ -60,7 +60,7 @@ def _under_way(on: Q) -> str:
         .values_list("action_type", "state")
         .first()
     )
-    return f"A {found[0].rpartition('.')[2]} is {UNDER_WAY[found[1]]}." if found else ""
+    return services.under_way_words(found[0], UNDER_WAY[found[1]]) if found else ""
 
 
 def _blocked(

@@ -10,6 +10,7 @@ serves, only an administrator controls it, through its server. This module is im
 """
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from django.apps import apps
@@ -77,16 +78,23 @@ def _refuse(field: str, message: str) -> ValidationError:
     return ValidationError({field: [message]})
 
 
-def serving(environment_id: int) -> Any:
-    """The adopted runtimes whose last scan found them serving a database of the environment."""
+def serving_of(environment_ids: Sequence[int]) -> Any:
+    """The adopted runtimes whose last scan found them serving a database of one of these
+    environments: a row for each pair, which `served` names."""
     resources = apps.get_model("discovery", "Resource")
-    return resources.objects.filter(
+    found = resources.objects.filter(
         kind="runtime",
         state="adopted",
         relations_out__kind="serves",
         relations_out__last_scan=F("last_scan"),
-        relations_out__target__environment_id=environment_id,
-    ).distinct()
+        relations_out__target__environment_id__in=environment_ids,
+    )
+    return found.annotate(served=F("relations_out__target__environment_id")).distinct()
+
+
+def serving(environment_id: int) -> Any:
+    """The adopted runtimes that serve the environment."""
+    return serving_of([environment_id])
 
 
 def not_own(targets: Targets) -> bool:
