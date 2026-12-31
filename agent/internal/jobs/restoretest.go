@@ -1,11 +1,13 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -13,11 +15,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"text/template"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/shiso-dev/shiso/agent/internal/helper"
 	"github.com/shiso-dev/shiso/agent/internal/jobs/restoretest"
 	"github.com/shiso-dev/shiso/agent/internal/parts"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
 )
 
 const (
@@ -42,68 +48,101 @@ func (u restoreUnit) Files() string  { return u.Folder() + "/files" }
 // Root is an empty folder in which the unit builds what the test sees.
 func (u restoreUnit) Root() string { return u.Folder() + "/root" }
 
-// restoreCommand is `job allow restoretest` and `job remove restoretest`.
-func restoreCommand(ctx context.Context, verb string, args []string, in io.Reader, out io.Writer) error {
+// restoreCommand is `job remove restoretest`. A restore test is set up by the setup job.
+func restoreCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
 	var u restoreUnit
-	var code several
 	f := flag.NewFlagSet("job", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.StringVar(&u.Name, "name", "", "")
-	if verb == "allow" {
-		f.StringVar(&u.Environment, "environment", "", "")
-		f.StringVar(&u.Service, "unit", "", "")
-		f.Var(&code, "code", "")
-	}
 	if err := f.Parse(args); err != nil || f.NArg() > 0 {
 		return errors.New(usage)
 	}
 	if !jobName.MatchString(u.Name) {
 		return fmt.Errorf("--name %q: up to 40 small letters, digits and hyphens", u.Name)
 	}
-	conf, err := ready(ctx, u.unit())
-	if err != nil {
+	if _, err := ready(ctx, u.unit()); err != nil {
 		return err
 	}
-	if verb == "remove" {
-		err = here.removeRestoreTest(ctx, u, in, out)
-	} else {
-		err = allowRestoreTest(ctx, u, code, conf.AgentUser, in, out)
-	}
-	if err != nil {
-		return errors.New(plain(err.Error()))
+	if err := here.removeRestoreTest(ctx, u, in, out); err != nil {
+		return errors.New(onTerminal(err))
 	}
 	return nil
 }
 
-func allowRestoreTest(ctx context.Context, u restoreUnit, code []string, agent string, in io.Reader, out io.Writer) error {
+// restoreTestOf is the name of the environment's restore test, "" when it has none.
+func (s server) restoreTestOf(environment string) string {
+	for _, j := range s.installed() {
+		name, ok := strings.CutPrefix(j.unit, "shiso-job-restoretest-")
+		if m := restoreOfEnvironment.FindStringSubmatch(j.description); ok && m != nil && m[1] == environment {
+			return name
+		}
+	}
+	return ""
+}
+
+// restorePart is the restore test of an environment: its job is named by the environment's number. One that was
+// allowed by hand keeps its name.
+func (s server) restorePart(ctx context.Context, environment int64, o statement.Setup, out io.Writer) error {
+	u := restoreUnit{Environment: fmt.Sprint(environment), Service: o.Unit}
+	there := s.restoreTestOf(u.Environment)
+	u.Name = cmp.Or(there, "e"+u.Environment)
+	if err := s.idle(ctx, u.unit()); err != nil {
+		return err
+	}
+	s.ticks = &o
+	if o.Action == "remove" {
+		description := "SHISO restore test of " + o.Unit + ": environment " + u.Environment
+		if !slices.ContainsFunc(s.installed(), func(j installedJob) bool { return j.unit == u.unit() && j.description == description }) {
+			return fmt.Errorf("a restore test of %s is not set up for environment %d", o.Unit, environment)
+		}
+		return s.removeRestoreTest(ctx, u, strings.NewReader(""), out)
+	}
+	conf, err := s.helperConfig()
+	if err != nil {
+		return err
+	}
+	return s.allowRestoreTest(ctx, u, o.RestoreTest.Code, conf.AgentUser, strings.NewReader(""), out)
+}
+
+func (s server) allowRestoreTest(ctx context.Context, u restoreUnit, code []string, agent string, in io.Reader, out io.Writer) error {
 	if !environmentID.MatchString(u.Environment) {
 		return fmt.Errorf("--environment %q is not the number of an environment in SHISO", u.Environment)
 	}
-	before := here.see(filepath.Join(unitDir, u.unit()+".service"))
-	old, err := u.beside()
-	if err != nil {
-		return err
-	}
-	if _, err := here.lone(ctx, u.User()); err != nil {
-		return err
-	}
-	if err := u.inspect(ctx, code); err != nil {
-		return err
-	}
-	agentUser, err := user.Lookup(agent)
-	if err != nil {
-		return err
-	}
 	unit := u.unit() + ".service"
+	before := s.see(filepath.Join(unitDir, unit), helper.DefaultConfig, linesPath)
+	old, err := s.restoreBeside(ctx, u)
+	if err != nil {
+		return err
+	}
+	who, err := s.inspectCode(ctx, &u, code)
+	if err != nil {
+		return err
+	}
+	agentUser, err := s.account(ctx, agent)
+	if err != nil {
+		return err
+	}
 	for _, dir := range []string{u.Files(), u.Root(), RequestFolder(unit)} { // before anything is made
-		if err := here.parents(dir); err != nil {
+		if err := s.parents(dir); err != nil {
 			return err
 		}
-		if info, err := os.Lstat(dir); err == nil && !info.IsDir() {
+		if info, err := os.Lstat(s.at(dir)); err == nil && !info.IsDir() {
 			return fmt.Errorf("%s is a link or a file", dir)
 		}
 	}
+	ticks, err := s.ticksUnder(ctx, u.Environment)
+	if err != nil {
+		return err
+	}
+	open, err := s.toOpen(ctx, u, old, who)
+	if err != nil {
+		return err
+	}
 	text := u.render()
+	if !ticks.changes() && !open.missing && s.restoreIsThere(ctx, u, text, agentUser) {
+		fmt.Fprintln(out, "Everything is as this command would make it: nothing changes.")
+		return nil
+	}
 	fmt.Fprintf(out, `SHISO may restore backups of this environment here and test them in a closed place, and nothing else about it:
 
   environment  %s, service %s
@@ -111,75 +150,262 @@ func allowRestoreTest(ctx context.Context, u restoreUnit, code []string, agent s
   never reads  %s
   works in     %s, which every test empties
 
-Look at the folders that it reads. This command knows the live files of this Odoo and the usual folder of PostgreSQL, but
-not the data of another Odoo or of another program.
+Look at the folders that it reads. This command knows the live files of the Odoos that run as services here and the usual
+folder of PostgreSQL, but not the data of another program.
 
 The test has no network and sees no other file of this server. This command makes the user and group %s, which gets the
-right to read the folders of code, and the folders %s and %s,
+right to read in the folders of code what %s can read already, and the folders %s and %s,
 allows %s in %s, and restarts the helper. The unit, %s/%s:
 
 %s`, u.Environment, u.Service, strings.Join(u.folders(), "\n               "), strings.Join(u.Closed, "\n               "), u.Files(),
-		u.User(), u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
-	lock, err := here.agreed(before, in, out)
+		u.User(), who.name, u.Folder(), RequestFolder(unit), unit, helper.DefaultConfig, unitDir, unit, text)
+	ticks.say(out)
+	lock, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	if err := here.idle(ctx, u.unit()); err != nil { // the question may have waited for hours
+	if err := s.idle(ctx, u.unit()); err != nil {
 		return err
 	}
-	if err := u.make(ctx, text, old, agentUser); err != nil {
+	if err := s.makeRestoreTest(ctx, u, text, old, agentUser, open.files); err != nil {
+		return err
+	}
+	if err := s.writeTicks(ctx, ticks); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "\nSHISO can now start %s.\n", unit)
 	return nil
 }
 
-// make writes everything. The unit comes first: it says that the user, the folders and the rights are ours, for the next
-// run of the command and for its removal, also when this one is cut off.
-func (u restoreUnit) make(ctx context.Context, text string, old restoreUnit, agent *user.User) error {
+// restoreFolders are those of the job, with their owner. gid is that of the test's own group.
+func (s server) restoreFolders(u restoreUnit, gid string, agent accountOf) []folder {
+	return []folder{{restoreDir, "0", "0", 0o755}, {u.Folder(), "0", "0", 0o755}, {u.Root(), "0", "0", 0o755}, {u.Files(), "0", gid, 0o2770},
+		{requestDir, "0", "0", 0o755}, {RequestFolder(u.unit() + ".service"), agent.uid, gid, 0o2770}} // the test takes its request away
+}
+
+// restoreIsThere: all but the rights in the code is as makeRestoreTest would make it.
+func (s server) restoreIsThere(ctx context.Context, u restoreUnit, text string, agent accountOf) bool {
+	who, err := s.account(ctx, u.User())
+	return err == nil && s.jobIsThere(ctx, u.unit()+".service", text) && s.foldersAre(s.restoreFolders(u, who.gid, agent)...)
+}
+
+// makeRestoreTest writes everything. The unit comes first: it says that the user, the folders and the rights are ours,
+// for the next setup and for its removal, also when this one is cut off.
+func (s server) makeRestoreTest(ctx context.Context, u restoreUnit, text string, old restoreUnit, agent accountOf, open map[fileID]bool) error {
 	unit := u.unit() + ".service"
-	if who, err := user.Lookup(u.User()); err == nil {
+	if who, err := s.account(ctx, u.User()); err == nil {
 		for _, folder := range old.folders() {
-			if err := unshareFrom(folder, who); !slices.Contains(u.folders(), folder) && err != nil {
-				return err
+			if err := s.unshareFrom(folder, who, stored); !slices.Contains(u.folders(), folder) && err != nil {
+				return s.inFolder(folder, err)
 			}
 		}
 	}
-	if err := replaceFile(filepath.Join(unitDir, unit), text); err != nil {
+	if err := replaceFile(s.at(filepath.Join(unitDir, unit)), text); err != nil {
 		return err
 	}
-	if err := here.systemUser(ctx, u.User(), "--comment", testComment); err != nil {
+	if err := s.systemUser(ctx, u.User(), "--comment", testComment); err != nil {
 		return err
 	}
-	who, err := user.Lookup(u.User())
+	who, err := s.account(ctx, u.User())
 	if err != nil {
 		return err
 	}
-	for _, f := range []folder{{restoreDir, "0", "0", 0o755}, {u.Folder(), "0", "0", 0o755}, {u.Root(), "0", "0", 0o755}, {u.Files(), "0", who.Gid, 0o2770},
-		{requestDir, "0", "0", 0o755}, {RequestFolder(unit), agent.Uid, who.Gid, 0o2770}} { // the test takes its request away
-		if err := here.ownFolder(f.path, f.uid, f.gid, f.mode); err != nil {
+	for _, f := range s.restoreFolders(u, who.gid, agent) {
+		if err := s.ownFolder(f.path, f.uid, f.gid, f.mode); err != nil {
 			return err
 		}
 	}
-	uid, err := strconv.ParseUint(who.Uid, 10, 32)
+	uid, err := strconv.ParseUint(who.uid, 10, 32)
 	if err != nil {
 		return err
 	}
 	for _, folder := range u.folders() {
-		if err := share(folder, uint32(uid), u.Closed); err != nil {
-			return err
+		if err := share(s.at(folder), uint32(uid), s.allAt(u.Closed), func(path string, f *os.File, was, list []aclEntry) error {
+			if id, err := idOf(f); (err != nil || !open[id]) && !slices.Equal(was, list) {
+				return s.codeFile(folder, path, "its files changed while the setup ran: check again")
+			}
+			return stored(path, f, was, list)
+		}); err != nil {
+			return s.inFolder(folder, err)
 		}
 	}
-	return here.startable(ctx, unit)
+	return s.startable(ctx, unit)
 }
 
-func unshareFrom(folder string, who *user.User) error {
-	uid, err := strconv.ParseUint(who.Uid, 10, 32)
+func (s server) allAt(paths []string) (all []string) {
+	for _, p := range paths {
+		all = append(all, s.at(p))
+	}
+	return all
+}
+
+func (s server) unshareFrom(folder string, who accountOf, write listWrite) error {
+	uid, err := strconv.ParseUint(who.uid, 10, 32)
 	if err != nil {
 		return err
 	}
-	return unshare(folder, uint32(uid))
+	return unshare(s.at(folder), uint32(uid), write)
+}
+
+// fileID is a file, whatever its names.
+type fileID struct{ disk, number uint64 }
+
+func idOf(f *os.File) (fileID, error) {
+	var st unix.Stat_t
+	err := unix.Fstat(int(f.Fd()), &st)
+	return fileID{uint64(st.Dev), st.Ino}, err
+}
+
+// isReadOnly: the disk on which path lies is one that this process may not write, as the setup job sees /usr, /home
+// and /root.
+func (s server) isReadOnly(path string) bool {
+	if s.readOnly != nil {
+		return s.readOnly(path)
+	}
+	var st unix.Statfs_t
+	return unix.Statfs(path, &st) == nil && st.Flags&unix.ST_RDONLY != 0
+}
+
+// inFolder keeps the name of a file out of an error: Odoo's user chooses the names below a folder of code.
+func (s server) inFolder(folder string, err error) error {
+	if err == nil || errors.As(err, new(withLines)) {
+		return err
+	}
+	why := "a file in it cannot be opened or closed for the test"
+	if errors.Is(err, errThroughLink) {
+		why = "the way to it goes through a link"
+	}
+	return withLines{fmt.Errorf("%s: %s. %s", folder, why, seeLast), linesFor([]reached{{lines: "# " + spelled(err.Error())}})}
+}
+
+// unclosable is a folder or file of an Odoo that stays closed and cannot be named in the unit. Its user chooses the name.
+func unclosable(path string) error {
+	return withLines{errors.New("an Odoo of this server keeps files under a name that the unit cannot close, or that is not there. " + seeLast),
+		linesFor([]reached{{lines: "# " + spelled(path)}})}
+}
+
+// codeFile is a refusal about one file of a folder of code. Odoo's user chooses the names in there, so the name is
+// for the server alone.
+func (s server) codeFile(folder, path, why string) error {
+	return withLines{fmt.Errorf("%s: %s. %s", folder, why, seeLast), linesFor([]reached{{lines: "# " + spelled(strings.TrimPrefix(path, s.root))}})}
+}
+
+const notWritable = "it has files that not everybody can read, and the setup job may not write there (it keeps /usr, /home and /root read-only). Keep the code outside these folders, or let everybody read it, then check again"
+
+// opening is what a setup of a restore test does in the folders of code.
+type opening struct {
+	files   map[fileID]bool // those that not everybody can read: the only ones that may get an entry
+	missing bool            // the test's user lacks an entry
+}
+
+// toOpen looks at the folders of code and writes nothing. A file is opened only when the user of this Odoo can read it
+// already, asked as that user along the whole path, and only when it has one name: a second one can be a closed file's.
+func (s server) toOpen(ctx context.Context, u, old restoreUnit, odoo accountOf) (all opening, err error) {
+	all.files = map[fileID]bool{}
+	uid := uint64(aclNobody) // no user yet: nothing has an entry of its
+	if who, err := s.account(ctx, u.User()); err == nil {
+		if uid, err = strconv.ParseUint(who.uid, 10, 32); err != nil {
+			return all, err
+		}
+		for _, folder := range old.folders() { // what goes back has to be writable too
+			if slices.Contains(u.folders(), folder) {
+				continue
+			}
+			if err := s.unshareFrom(folder, who, s.writable(folder)); err != nil {
+				return all, s.inFolder(folder, err)
+			}
+		}
+	}
+	for _, folder := range u.folders() {
+		var paths []string
+		var ids []fileID
+		if err := share(s.at(folder), uint32(uid), s.allAt(u.Closed), func(path string, f *os.File, was, list []aclEntry) error {
+			info, err := f.Stat()
+			if err != nil {
+				return err
+			}
+			id, err := idOf(f)
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() && info.Sys().(*syscall.Stat_t).Nlink > 1 {
+				return s.codeFile(folder, path, "a file in it that not everybody can read has a second name, which can be that of a closed file")
+			}
+			if !slices.Equal(was, list) {
+				all.missing = true
+				if s.isReadOnly(path) {
+					return s.codeFile(folder, path, notWritable)
+				}
+			}
+			all.files[id] = true
+			paths, ids = append(paths, path), append(ids, id)
+			return nil
+		}); err != nil {
+			return all, s.inFolder(folder, err)
+		}
+		if path, err := s.mayRead(odoo, paths, ids); err != nil {
+			return all, s.codeFile(folder, path, fmt.Sprintf("the user %s cannot read everything in it, and the test gets no more than its Odoo has", odoo.name))
+		}
+	}
+	return all, nil
+}
+
+// writable is a listWrite that writes nothing, and is an error on a disk that may not be written.
+func (s server) writable(folder string) listWrite {
+	return func(path string, _ *os.File, _, _ []aclEntry) error {
+		if s.isReadOnly(path) {
+			return s.codeFile(folder, path, notWritable)
+		}
+		return nil
+	}
+}
+
+// mayRead asks, as who, whether he can read each of these files. It names the first that he cannot.
+func (s server) mayRead(who accountOf, paths []string, ids []fileID) (string, error) {
+	if len(paths) == 0 {
+		return "", nil
+	}
+	if s.reach != nil { // the tests are not root
+		for _, path := range paths {
+			if err := s.reach(who, strings.TrimPrefix(path, s.root)); err != nil {
+				return path, err
+			}
+		}
+		return "", nil
+	}
+	u, err := user.Lookup(who.name)
+	if err != nil {
+		return paths[0], err
+	}
+	at := ""
+	err = asUser(u, func() error {
+		for i, path := range paths {
+			at = path
+			if err := opens(path, ids[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return at, err
+}
+
+// opens is an error when path, opened for reading, is not this file, or cannot be opened or entered.
+func opens(path string, id fileID) error {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	now, err := idOf(f)
+	if err == nil && now != id {
+		err = errors.New("another file is there now")
+	}
+	if info, failed := f.Stat(); err == nil && failed == nil && info.IsDir() {
+		err = unix.Stat(path+"/.", new(unix.Stat_t))
+	}
+	return err
 }
 
 var (
@@ -209,15 +435,20 @@ func (u restoreUnit) folders() (all []string) {
 	return all
 }
 
-// beside finds the unit of an earlier run. Without one, a user that is there must be the one that the removal left:
+// restoreBeside finds the unit of an earlier run. Without one, a user that is there must be the one that the removal left:
 // somebody else made any other, for something that a test may not get.
-func (u restoreUnit) beside() (old restoreUnit, err error) {
-	for _, j := range here.installed() {
+func (s server) restoreBeside(ctx context.Context, u restoreUnit) (old restoreUnit, err error) {
+	// Before anything else, every time: a member of the group reads what a test restores.
+	gid, err := s.lone(ctx, u.User())
+	if err != nil {
+		return old, err
+	}
+	for _, j := range s.installed() {
 		name, ok := strings.CutPrefix(j.unit, "shiso-job-restoretest-")
 		if !ok {
 			continue
 		}
-		other, _ := here.installedRestoreTest(name)
+		other, _ := s.installedRestoreTest(name)
 		switch {
 		case name == u.Name && other.Environment != u.Environment:
 			return old, fmt.Errorf("--name %s belongs to environment %s here: take another name, or remove that one first", u.Name, other.Environment)
@@ -227,82 +458,180 @@ func (u restoreUnit) beside() (old restoreUnit, err error) {
 			return other, nil
 		}
 	}
-	who, err1 := user.Lookup(u.User())
-	group, err2 := user.LookupGroup(u.User())
-	left := err1 == nil && err2 == nil && who.Name == testComment && who.Gid == group.Gid
-	if (err1 == nil || err2 == nil) && !left {
-		return old, fmt.Errorf("the user or group %s is there already, and this command did not make it", u.User())
+	who, err1 := s.account(ctx, u.User())
+	left := err1 == nil && gid != "" && who.comment == testComment && who.gid == gid
+	if (err1 == nil || gid != "") && !left {
+		var rename []string
+		if err1 == nil {
+			rename = append(rename, fmt.Sprintf("usermod -l shiso-old-%s %s", who.uid, u.User()))
+		}
+		if gid != "" {
+			rename = append(rename, fmt.Sprintf("groupmod -n shiso-old-%s %s", gid, u.User()))
+		}
+		return old, withLines{fmt.Errorf("the user or group %s is there already, and this program did not make it: give it another name on the server, and check again. %s", u.User(), seeLast),
+			linesFor([]reached{{lines: strings.Join(rename, "; ")}})}
 	}
 	return old, nil
 }
 
-// inspect asks the running Odoo what has to stay closed, and looks at the folders of code.
-func (u *restoreUnit) inspect(ctx context.Context, code []string) error {
-	_, _, conf, s, err := here.odooService(ctx, u.Service)
+// inspectCode asks the running Odoo what has to stay closed, and looks at the folders of code. It gives Odoo's user.
+func (s server) inspectCode(ctx context.Context, u *restoreUnit, code []string) (accountOf, error) {
+	p, who, conf, set, err := s.odooService(ctx, u.Service)
 	if err != nil {
-		return err
+		return who, err
 	}
-	if u.homes, err = homes(); err != nil {
-		return err
+	// Every unit that is added makes systemd read all of them again.
+	if err := errors.Join(s.unitIsRoots(ctx, u.Service, p, who), s.isOdoo(p)); err != nil {
+		return who, err
 	}
-	u.Port = s.Port
+	if u.homes, err = s.homes(); err != nil {
+		return who, err
+	}
+	u.Port = set.Port
 	var confs []string // may lie beside the code, where the unit hides it
-	for i, p := range []string{conf, s.DataDir, s.DataDir + "/filestore"} {
-		real, err := filepath.EvalSymlinks(p)
+	closed := func(path string, isConf bool) error {
+		real, err := s.real(path)
 		if err != nil {
 			return err
 		}
-		for _, name := range []string{filepath.Clean(p), real} {
+		for _, name := range []string{filepath.Clean(path), real} {
 			if err := checkPath("a path that stays closed", name); err != nil {
 				return err
 			}
 			u.Closed = append(u.Closed, name)
-			if i == 0 {
+			if isConf {
 				confs = append(confs, name)
 			}
+		}
+		return nil
+	}
+	for i, path := range []string{conf, set.DataDir, set.DataDir + "/filestore"} {
+		if err := closed(path, i == 0); err != nil {
+			return who, unclosable(path)
+		}
+	}
+	others, data, err := s.otherOdoos(ctx, u.Service, who)
+	if err != nil {
+		return who, err
+	}
+	for i, path := range append(others, data...) {
+		// One that never ran has no data folder.
+		if err := closed(path, i < len(others)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return who, unclosable(path)
 		}
 	}
 	slices.Sort(u.Closed)
 	u.Closed = slices.Compact(u.Closed)
 	for _, folder := range code {
 		if err := checkPath("--code", folder); err != nil {
-			return err
+			return who, err
 		}
-		real, err := filepath.EvalSymlinks(folder)
+		real, err := s.real(folder)
 		if err != nil {
-			return fmt.Errorf("--code: %w", err)
+			return who, fmt.Errorf("--code: %w", err)
 		}
-		if err := u.checkCode(real, confs); err != nil {
-			return fmt.Errorf("--code %s: %w", folder, err)
+		if err := s.checkCode(*u, real, confs); err != nil {
+			return who, fmt.Errorf("--code %s: %w", folder, err)
 		}
-		source, err := restoretest.Source(real)
+		source, err := restoretest.SourceIn(s.at(mountTable), real)
 		if err != nil {
-			return err
+			return who, err
 		}
 		if err := errors.Join(checkPath("--code", real), checkPath("the place of --code on its disk", source)); err != nil {
-			return err
+			return who, err
+		}
+		if err := s.mayEnter(who, real); err != nil {
+			return who, fmt.Errorf("the user %s cannot reach %s, and the test gets no more than its Odoo has: %w", who.name, real, err)
 		}
 		if !slices.Contains(u.folders(), real) {
 			u.Code = append(u.Code, [2]string{real, source})
 		}
 	}
 	if len(u.Code) == 0 {
-		return errors.New("--code FOLDER is missing: once for each folder with code of this Odoo, its Python included")
+		return who, errors.New("--code FOLDER is missing: once for each folder with code of this Odoo, its Python included")
 	}
-	return nil
+	return who, nil
+}
+
+// otherOdoos are the odoo.conf and the data folders of every other Odoo that is a service here: they stay closed too.
+// One that runs as the same user and cannot be read is an error, because nothing would keep its files from the test.
+func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (confs, data []string, err error) {
+	names, err := s.everyService(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	all, err := s.units(ctx, names...)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, p := range all {
+		if p.one("Id") == unit || p.one("LoadState") != "loaded" {
+			continue
+		}
+		running, unseen := s.running(p)
+		if !slices.ContainsFunc(startLines(p), startsOdoo) && !slices.ContainsFunc(running, func(r process) bool { return startsOdoo(r.argv) }) {
+			continue
+		}
+		hidden := false // one of the same user that nobody can read
+		// look reads one Odoo of the unit, which runs as the user of this name or number.
+		look := func(argv []string, name string) (read bool) {
+			user, err := s.account(ctx, name)
+			path := configPath(argv)
+			if err == nil && path != "" {
+				if text, _, err := s.readSmall(path, 0); err == nil && isOdooConf(text) {
+					set, err := readSettings(argv, text, user.name, s.dataDefault(user))
+					if read = err == nil && filepath.IsAbs(set.DataDir); read {
+						confs = append(confs, path)
+						data = append(data, set.DataDir, set.DataDir+"/filestore")
+					}
+				}
+			}
+			hidden = hidden || !read && (err != nil || user.uid == who.uid)
+			return read
+		}
+		running = slices.DeleteFunc(running, func(r process) bool { return !startsOdoo(r.argv) || strings.HasPrefix(r.argv[0], "odoo: ") })
+		known := false
+		for _, r := range running {
+			known = look(r.argv, r.uids[1]) || known
+		}
+		// What a start line leaves open says nothing when the Odoo that runs there is known.
+		was := hidden
+		for _, argv := range startLines(p) {
+			if startsOdoo(argv) {
+				look(argv, cmp.Or(p.one("User"), "0"))
+			}
+		}
+		if known {
+			hidden = was
+		}
+		if hidden || unseen != nil && p.one("User") == who.name {
+			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
+		}
+	}
+	return confs, data, nil
+}
+
+// real is path without links, when something is there.
+func (s server) real(path string) (string, error) {
+	if _, err := os.Stat(s.at(path)); err != nil {
+		return "", err
+	}
+	return s.realFolder(path), nil
 }
 
 // systemFolders hold more than code, or what a unit makes itself.
 var systemFolders = []string{"/etc", "/run", "/proc", "/sys", "/dev", "/boot", "/root", "/tmp", "/var/tmp"}
 
-func (u restoreUnit) checkCode(path string, confs []string) error {
-	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+const mountTable = "/proc/self/mountinfo"
+
+func (s server) checkCode(u restoreUnit, path string, confs []string) error {
+	if info, err := os.Stat(s.at(path)); err != nil || !info.IsDir() {
 		return errors.New("not a folder")
 	}
 	if strings.Count(path, "/") < 2 {
 		return errors.New("a folder of the first level holds more than code: name the folders in it")
 	}
-	mounts, err := restoretest.Mounts()
+	mounts, err := restoretest.Mounts(s.at(mountTable))
 	if err != nil {
 		return err
 	}
@@ -313,13 +642,13 @@ func (u restoreUnit) checkCode(path string, confs []string) error {
 	// Of /opt/shiso the block below says what may be read.
 	ours := slices.DeleteFunc(parts.Paths(), func(p string) bool { return inside(p, "/opt/shiso") })
 	for _, own := range slices.Concat(systemFolders, ours) { // the wider folder first: it is the one to name
-		if in, holds := g.overlap(path, resolved(own)); in || holds {
+		if in, holds := g.overlap(path, s.realFolder(own)); in || holds {
 			return fmt.Errorf("%s is not for the code of an Odoo", own)
 		}
 	}
-	if in, holds := g.overlap(path, resolved("/opt/shiso")); in || holds {
+	if in, holds := g.overlap(path, s.realFolder("/opt/shiso")); in || holds {
 		own := envDir + "/" + u.Environment
-		if in, _ := g.overlap(path, resolved(own)); !in {
+		if in, _ := g.overlap(path, s.realFolder(own)); !in {
 			return fmt.Errorf("of /opt/shiso, only %s can hold code of this environment", own)
 		}
 	}
@@ -341,11 +670,11 @@ func (u restoreUnit) checkCode(path string, confs []string) error {
 			return fmt.Errorf("it is or holds %s, which stays closed: name the folders with code one by one", closed)
 		}
 	}
-	for _, j := range here.installed() {
+	for _, j := range s.installed() {
 		if j.folder == "" {
 			continue
 		}
-		if in, holds := g.overlap(path, resolved(j.folder)); in || holds {
+		if in, holds := g.overlap(path, s.realFolder(j.folder)); in || holds {
 			return fmt.Errorf("%s uses %s", j.unit, j.folder)
 		}
 	}
@@ -353,22 +682,14 @@ func (u restoreUnit) checkCode(path string, confs []string) error {
 }
 
 // homes are the home folders in /etc/passwd. Many a user of a service has "/", which says nothing.
-func homes() (all [][2]string, err error) {
-	text, err := os.ReadFile("/etc/passwd")
+func (s server) homes() (all [][2]string, err error) {
+	text, err := os.ReadFile(s.at("/etc/passwd"))
 	for line := range strings.Lines(string(text)) {
-		if f := strings.Split(line, ":"); len(f) == 7 && filepath.IsAbs(f[5]) && resolved(f[5]) != "/" {
-			all = append(all, [2]string{f[0], resolved(f[5])})
+		if f := strings.Split(line, ":"); len(f) == 7 && filepath.IsAbs(f[5]) && s.realFolder(f[5]) != "/" {
+			all = append(all, [2]string{f[0], s.realFolder(f[5])})
 		}
 	}
 	return all, err
-}
-
-// resolved is path without links, or path when it is not there.
-func resolved(path string) string {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return real
-	}
-	return path
 }
 
 // ground is what is mounted on this server. A mount gives a folder a second name.
@@ -403,13 +724,26 @@ func (g ground) overlap(path, other string) (in, holds bool) {
 // out of a folder of code still names it, and the next user of this server could get its number.
 func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Reader, out io.Writer) error {
 	unit := u.unit() + ".service"
-	before := s.see(filepath.Join(unitDir, unit))
+	before := s.see(filepath.Join(unitDir, unit), helper.DefaultConfig, linesPath)
 	u, found := s.installedRestoreTest(u.Name)
 	if !found {
 		return fmt.Errorf("there is no %s", unit)
 	}
+	ticks, err := s.ticksUnder(ctx, u.Environment)
+	if err != nil {
+		return err
+	}
+	if who, err := s.account(ctx, u.User()); err == nil {
+		for _, folder := range u.folders() { // before anything goes
+			if err := s.unshareFrom(folder, who, s.writable(folder)); errors.As(err, new(withLines)) {
+				return withLines{fmt.Errorf("%s: the setup job may not write there. Take the restore test away on the server. %s", folder, seeLast),
+					linesFor([]reached{{lines: "sudo shiso-agent job remove restoretest --name " + u.Name}})}
+			}
+		}
+	}
 	fmt.Fprintf(out, "%s: SHISO can no longer test backups of environment %s here. These go: its unit, the folder %s, and the right to read\n  %s\nThe user %s stays, without a login: the next user of this server could get its number, and read a file that was moved out of these folders. No backup is deleted.\n",
 		unit, u.Environment, u.Folder(), strings.Join(u.folders(), "\n  "), u.User())
+	ticks.say(out)
 	lock, err := s.agreed(before, in, out)
 	if err != nil {
 		return err
@@ -421,10 +755,10 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	if err := s.idle(ctx, u.unit()); err != nil { // the question may have waited for hours; from here on nothing starts it
 		return fmt.Errorf("%w, and run this command again. SHISO cannot start it any more", err)
 	}
-	if who, err := user.Lookup(u.User()); err == nil {
+	if who, err := s.account(ctx, u.User()); err == nil {
 		for _, folder := range u.folders() {
-			if err := unshareFrom(folder, who); err != nil {
-				return fmt.Errorf("the right to read stays, and with it the unit: %w", err)
+			if err := s.unshareFrom(folder, who, stored); err != nil {
+				return fmt.Errorf("the right to read stays, and with it the unit: %w", s.inFolder(folder, err))
 			}
 		}
 	}
@@ -435,8 +769,10 @@ func (s server) removeRestoreTest(ctx context.Context, u restoreUnit, in io.Read
 	if err := os.Remove(s.at(filepath.Join(unitDir, unit))); err != nil { // the last: until here the command can be run again
 		return err
 	}
-	_, err = s.systemctl(ctx, "daemon-reload")
-	return err
+	if _, err = s.systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	return s.writeTicks(ctx, ticks)
 }
 
 func (u restoreUnit) render() string {
@@ -461,7 +797,7 @@ func (u restoreUnit) render() string {
 // may keep it from starting: a folder of code that went away during the test does not (the job itself refuses then), and
 // /tmp is memory that goes with the last process. With PrivateTmp a full one would stay, and count for the clean-up too.
 // The names of the server's services, below /sys/fs/cgroup, can be names of clients.
-var restoreTemplate = template.Must(template.New("restoretest").Parse(`# Made by "shiso-agent job allow restoretest". Run that command again to change it.
+var restoreTemplate = template.Must(template.New("restoretest").Parse(`# Made by the setup of this environment in SHISO. Set it up there again to change it.
 [Unit]
 Description=SHISO restore test of {{.U.Service}}: environment {{.U.Environment}}
 

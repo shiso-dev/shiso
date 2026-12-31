@@ -30,7 +30,10 @@ const (
 	aclNobody  = ^uint32(0) // the ID of an entry that names nobody
 )
 
-var errNoLists = errors.New("its disk has no access lists")
+var (
+	errNoLists     = errors.New("its disk has no access lists")
+	errThroughLink = errors.New("goes through a link")
+)
 
 type aclEntry struct {
 	Tag, Perm uint16
@@ -118,8 +121,23 @@ func setACL(f *os.File, list []aclEntry) error {
 	return unix.Fsetxattr(int(f.Fd()), aclName, raw, 0)
 }
 
-// share lets uid read what is below folder, except the paths that stay closed to it.
-func share(folder string, uid uint32, closed []string) error {
+// listWrite is asked about one file: the access list it has, and the one that it should have.
+type listWrite func(path string, f *os.File, was, list []aclEntry) error
+
+// stored writes the list when it is another one.
+func stored(path string, f *os.File, was, list []aclEntry) error {
+	if slices.Equal(was, list) {
+		return nil
+	}
+	if err := setACL(f, list); err != nil {
+		return fmt.Errorf("%s cannot be opened for the test: %w", path, err)
+	}
+	return nil
+}
+
+// share gives write every file below folder that not everybody can read, except the paths that stay closed: with it
+// the list that lets uid read it.
+func share(folder string, uid uint32, closed []string, write listWrite) error {
 	return eachFile(folder, func(path string, f *os.File, info fs.FileInfo) error {
 		if slices.Contains(closed, path) {
 			return nil
@@ -131,22 +149,21 @@ func share(folder string, uid uint32, closed []string) error {
 		if uint16(info.Mode())&need == need {
 			return nil
 		}
-		list, err := getACL(f)
+		was, err := getACL(f)
+		var list []aclEntry
 		if err == nil {
-			list, err = withReader(list, uid, need)
-		}
-		if err == nil {
-			err = setACL(f, list)
+			list, err = withReader(was, uid, need)
 		}
 		if err != nil {
 			return fmt.Errorf("%s cannot be opened for the test: %w", path, err)
 		}
-		return nil
+		return write(path, f, was, list)
 	})
 }
 
-// unshare takes away what share gave. A folder that is gone has nothing to take away.
-func unshare(folder string, uid uint32) error {
+// unshare gives write every file that share gave something, with the list without it. A folder that is gone has
+// nothing to take away.
+func unshare(folder string, uid uint32, write listWrite) error {
 	err := eachFile(folder, func(path string, f *os.File, _ fs.FileInfo) error {
 		list, err := getACL(f)
 		if errors.Is(err, errNoLists) {
@@ -156,7 +173,7 @@ func unshare(folder string, uid uint32) error {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		if left, changed := withoutReader(list, uid); changed {
-			return setACL(f, left)
+			return write(path, f, list, left)
 		}
 		return nil
 	})
@@ -176,7 +193,7 @@ func eachFile(path string, do func(path string, f *os.File, info fs.FileInfo) er
 	}
 	defer f.Close()
 	if at, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", f.Fd())); err != nil || at != filepath.Dir(path) {
-		return fmt.Errorf("the way to %s goes through a link", path)
+		return fmt.Errorf("the way to %s %w", path, errThroughLink)
 	}
 	return eachBelow(parent, filepath.Base(path), path, do)
 }
