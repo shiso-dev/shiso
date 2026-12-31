@@ -42,7 +42,7 @@ def scan_of() -> Any:
 def answered(agent: Any, operation: Operation, answers: dict[str, Any]) -> None:
     for n, (task_type, output) in enumerate(answers.items()):
         schema = f"discover-{task_type.removeprefix('discover.').replace('_', '-')}-output.json"
-        assert protocol.schema_problem(schema, output) == ""  # the agent may send this
+        assert not protocol.schema_problem(schema, output)  # the agent may send this
         task = make_task(agent, type=task_type, operation=operation, step_id=f"s{n}", args={})
         AgentTaskResult.objects.create(
             task=task, state=AgentTask.State.SUCCEEDED, output=output, journal_seq=n,

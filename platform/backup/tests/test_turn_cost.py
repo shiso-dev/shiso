@@ -34,6 +34,8 @@ def test_those_who_wait_on_another_server_cost_nothing_more(server, boss):
             waits(take(boss, other, f"far-{n}"))
 
     def queries() -> int:
+        # the newest request again, so that all who wait were approved before it
+        Operation.objects.filter(pk=own.pk).update(created_at=timezone.now())
         with CaptureQueriesContext(connection) as seen:
             assert steps.turns_ahead(own) == set()
         return len(seen)
