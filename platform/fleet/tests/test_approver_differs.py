@@ -14,7 +14,12 @@ from base.configuration.models import Setting
 from base.configuration.values import forget, settings_value
 from base.tests.approvals_helpers import URL, events, grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+)
 from base.tests.mfa_helpers import add_totp, clock, code_at
 from base.tests.operations_helpers import client_target, env_target
 from base.tests.production_approval_code_helpers import setup as setup
@@ -238,7 +243,7 @@ def test_t11_with_fewer_than_two_approving_administrators_it_saves_and_warns(wor
     assert warned(admin) == ""  # off
     switch(True)
     assert warned(admin) == FEW
-    bare = make_user("no-two-step")
+    bare = make_user_without_two_step("no-two-step")
     grant(bare, "administrator")
     robot = account_services.create_service_account(admin, admin, "robot")
     grant(robot, "administrator")  # create_grant refuses it; a row that exists still counts not
