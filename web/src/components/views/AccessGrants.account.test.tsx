@@ -133,6 +133,11 @@ it("offers no new access to an inactive account, and keeps Revoke", () => {
   expect(screen.getByRole("button", { name: "Revoke" })).toBeTruthy();
 });
 
+it("gives nothing new to a service account whose owner is inactive", () => {
+  show({ service_account_owner: 2, is_active: true, status: "Owner inactive" });
+  expect(screen.queryByRole("button", { name: "Grant access" })).toBeNull();
+});
+
 it("still offers access to an inactive person", () => {
   show({ username: "omar", is_active: false });
   expect(screen.getByRole("button", { name: "Grant access" })).toBeTruthy();

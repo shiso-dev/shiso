@@ -317,8 +317,10 @@ function Grants({ value, record }: FieldProps) {
   >(null);
   if (String(record.id) === "new" || !Array.isArray(value)) return null;
   const lines = value.map(object);
-  // A service account that is switched off stays off: nothing new can be given to it.
-  const off = "service_account_owner" in record && record.is_active === false;
+  // Nothing new for a service account that is switched off, or whose owner is: the server refuses it.
+  const off =
+    "service_account_owner" in record &&
+    (record.is_active === false || record.status === "Owner inactive");
   return (
     <div>
       {lines.length === 0 ? (
