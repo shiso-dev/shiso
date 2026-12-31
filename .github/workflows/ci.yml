@@ -705,11 +705,15 @@ jobs:
           case $GITHUB_REF in refs/heads/ci/*) BASE=origin/development ;; refs/tags/*) BASE=no-such-commit ;; esac
           changed=$(git diff --name-only "$BASE...HEAD") || changed=scripts/acceptance/backup_unit.sh
           runs='[{"run": "none"}]'
-          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy|facts|fetch|place)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore|fetch|try)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+          if grep -E '^(agent/(cmd/|internal/(client|copydb|helper|jobs|releases|statement|taskrun)/|internal/discover/ini\.go$|internal/(agentcmd/job|recipes/(backup|deploy|facts|fetch|place)))|platform/fleet/agents/scripts/install\.sh$|scripts/acceptance/(backup|restore|fetch|try|database)_|deploy/dev/hosts/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
             runs='[
               {"run": "backup_capture.sh pg postgres:13-bookworm", "images": "postgres:13-bookworm"},
               {"run": "backup_capture.sh pg postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
               {"run": "backup_capture.sh pg postgres:18-bookworm", "images": "postgres:18-bookworm"},
+              {"run": "database_copy.sh postgres:14-bookworm", "images": "postgres:14-bookworm"},
+              {"run": "database_copy.sh postgres:15-bookworm", "images": "postgres:15-bookworm"},
+              {"run": "database_copy.sh postgres:16.15-bookworm", "images": "postgres:16.15-bookworm"},
+              {"run": "database_copy.sh postgres:17-bookworm", "images": "postgres:17-bookworm"},
               {"run": "backup_unit.sh debian", "images": "debian:12-slim"},
               {"run": "backup_unit.sh ubuntu", "images": "ubuntu:24.04"},
               {"run": "restore_unit.sh debian", "images": "debian:12-slim"},
