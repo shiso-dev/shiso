@@ -532,6 +532,13 @@ func TestDeployAsksAndMarksWhatChanges(t *testing.T) {
 			t.Errorf("%s was not written again:\n%s", path, out)
 		}
 	}
+	releases := "/opt/shiso/envs/41/releases"
+	if err := os.Remove(w.s.at(releases)); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := w.allow("no", argsOf()); !strings.Contains(out, "  "+releases+"\n") {
+		t.Errorf("a folder that is gone is not asked for:\n%s", out)
+	}
 	os.Remove(w.s.at(agentDropIn))
 	if out, _ := w.allow("yes", argsOf()); !strings.Contains(out, agentDropIn) || w.read(agentDropIn) != agentDropInText {
 		t.Errorf("the agent's drop-in was not written again:\n%s", out)
