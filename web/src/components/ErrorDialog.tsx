@@ -33,11 +33,15 @@ export function ErrorDialogHost() {
 
 function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
   const [open, setOpen] = useState(false);
+  const [asText, setAsText] = useState(false);
   const panel = useId();
   const hasDetails = info.facts.length > 0 || !!info.trace;
   const shown = useRef<HTMLDivElement>(null);
   function reveal() {
-    flushSync(() => setOpen(true));
+    flushSync(() => {
+      setOpen(true);
+      setAsText(true);
+    });
     return shown.current;
   }
   async function copy() {
@@ -77,18 +81,26 @@ function ErrorDialog({ info }: { info: ErrorDialogInfo }) {
               hidden={!open}
               className={styles.details}
             >
-              <dl className={styles.facts}>
-                {info.facts.map((fact) => (
-                  <div key={fact.label}>
-                    <dt>{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {info.trace && (
+              {asText ? (
                 <pre className={styles.trace} tabIndex={0}>
-                  {info.trace}
+                  {detailsText(info)}
                 </pre>
+              ) : (
+                <>
+                  <dl className={styles.facts}>
+                    {info.facts.map((fact) => (
+                      <div key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {info.trace && (
+                    <pre className={styles.trace} tabIndex={0}>
+                      {info.trace}
+                    </pre>
+                  )}
+                </>
               )}
             </div>
           </>
