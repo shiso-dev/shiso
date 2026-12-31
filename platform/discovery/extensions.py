@@ -22,6 +22,7 @@ from discovery.models import DriftProposal, Resource, Scan
 from discovery.models.relation import HAS_SERVED
 from discovery.read_serializers import ObservationSerializer
 from fleet.agents.models import Host
+from fleet.operations import service_buttons
 from fleet.operations.models import Operation
 from fleet.permission_keys import DISCOVER_HOSTS
 from mail.extensions import with_chatter
@@ -351,6 +352,14 @@ class HostDiscovery(Extends):
             )
         )
         return {host.pk: host.pk in done for host in records}
+
+
+class ResourceServiceControl(Extends):
+    """Restart, start and stop of one Odoo service, for who may control it on its server."""
+
+    _inherit = "discovery.Resource"
+
+    record_actions = tuple(service_buttons.service_button(verb) for verb in service_buttons.VERBS)
 
 
 class ResourceThread(MailThread):

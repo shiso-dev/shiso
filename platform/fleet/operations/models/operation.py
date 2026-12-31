@@ -64,6 +64,10 @@ class Operation(models.Model):
     idempotency_key = models.CharField(max_length=200)
     request_hash = models.CharField(max_length=64)  # SHA-256 hex of the canonical request
     targets = models.JSONField()  # canonical list of {"type", "id"}, sorted and deduplicated
+    # Whoever asked may not do it themselves, so another person who may has to approve it. Decided
+    # when it is made; it cannot be worked out later from the targets and the plan.
+    is_request = models.BooleanField(default=False, editable=False)
+    reason = models.CharField(max_length=500, blank=True, default="", editable=False)
     # When it last asked for a turn on a server and was told to wait; empty once it has its turn.
     turn_asked_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Written once by the workflow's run_action activity, which skips the effect when it is set.

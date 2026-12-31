@@ -2,6 +2,7 @@
 the list a person may see anyway (`services.visible_operations`), and nothing here names a target a
 second time: a project is that of the targets, a resource is what the steps of the plan are for."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from django.db.models import OuterRef, Q, Subquery
@@ -67,13 +68,25 @@ def on_resource(user: Any, resource_id: int) -> Q:
     page = AuthorityContext.for_user(user, VIEW_INVENTORY)
     resource = access.load().scoped("discovery.Resource", page).filter(pk=resource_id).first()
     step = _step_of(resource) if resource else None
-    if step is None:
-        return NONE
+    return naming_step(step) if step else NONE
+
+
+def naming_step(step: dict[str, Any]) -> Q:
+    """Whose newest plan holds a step with these values."""
     newest = PlanRevision.objects.filter(operation=OuterRef("operation")).order_by("-number")
     plans = PlanRevision.objects.filter(
         pk=Subquery(newest.values("pk")[:1]), content__effects__contains=[step]
     )
     return Q(pk__in=plans.values("operation"))
+
+
+def on_services(runtimes: Iterable[Any]) -> Q:
+    """Whose newest plan has a step for one of these Odoo services."""
+    found = NONE
+    for runtime in runtimes:
+        if step := _step_of(runtime):
+            found |= naming_step(step)
+    return found
 
 
 def _step_of(resource: Any) -> dict[str, Any] | None:

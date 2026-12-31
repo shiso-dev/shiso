@@ -134,8 +134,9 @@
     <field name="key">restart_service</field>
     <field name="name">Control services</field>
     <field name="group" ref="shiso_permission_group_backups"/>
-    <field name="help">Restart an environment's Odoo service.</field>
+    <field name="help">Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.</field>
     <field name="levels" eval="['request', 'assigned', 'assigned_nonprod', 'all']"/>
+    <field name="shown" eval="True"/>
   </record>
   <record id="shiso_permission_container_shell" model="shiso.permission">
     <field name="key">container_shell</field>

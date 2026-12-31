@@ -40,9 +40,9 @@ from fleet.operations import approvals, decisions, plan_view, record_filters, se
 from fleet.operations.actions import (
     ACTIONS,
     ATTENTION_WORDS,
-    needs_approval,
     reach,
     step_title,
+    waits_for_approval,
 )
 from fleet.operations.models import Approval, Operation
 from fleet.service_control.planning import under_project
@@ -399,14 +399,19 @@ class OperationDetailSerializer(OperationSerializer):
         if approvals.is_own_request(viewer.pk, obj):
             if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
                 return approvals.own_request_reason(obj)
-        unassigned = reach(services.latest_effects(obj))[1]
-        if unassigned or any(t["type"] == "host" for t in obj.targets):
+        effects = services.latest_effects(obj)
+        if obj.is_request:
+            excluded = approvals.requester_ids(obj)
+            return approvals.waits_words(
+                True, obj.action_type, obj.targets, effects, excluded, viewer
+            )
+        if reach(effects)[1] or any(t["type"] == "host" for t in obj.targets):
             return "Waits for an administrator."
-        return "Waits for somebody who may approve for all environments it affects."
+        return approvals.ANY_APPROVER
 
     def _needs_none(self, obj: Operation) -> bool:
-        return obj.action_type in ACTIONS and not needs_approval(
-            obj.action_type, obj.targets, services.latest_effects(obj)
+        return obj.action_type in ACTIONS and not waits_for_approval(
+            obj, services.latest_effects(obj)
         )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
@@ -471,7 +476,14 @@ class OperationDetailSerializer(OperationSerializer):
             self.log_level(obj) == "full"
             or obj.principal_id == self.context["request"].user.pk
             or covers_targets(self.approval_authority, obj.targets)
+            or (obj.is_request and self._may_answer(obj))
         )
+
+    def _may_answer(self, obj: Operation) -> bool:
+        """A request is answered without the right to approve, outside production."""
+        effects = services.latest_effects(obj)
+        ctx = self.approval_authority
+        return approvals.may_answer(ctx, True, obj.action_type, obj.targets, effects)
 
     def visible_fields(self) -> set[str]:
         fields = super().visible_fields()
@@ -712,6 +724,7 @@ class OperationDetailSerializer(OperationSerializer):
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
             "approval_note", "has_steps", "run_seconds", "skips_approval",
+            "is_request", "reason",
         ]  # fmt: skip
 
 

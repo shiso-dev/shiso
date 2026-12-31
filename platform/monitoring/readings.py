@@ -34,6 +34,7 @@ from monitoring import catalogue, health, schedule_runs
 from monitoring.ingest import environment_uuid
 from monitoring.models import AlertRule, ProbeSlot
 from monitoring.models.metric import SubjectKind
+from monitoring.planned_stops import planned_stops
 
 FAILED, GOOD, UNKNOWN = "failed", "good", "unknown"
 COMPARE = {"gt": operator.gt, "ge": operator.ge, "lt": operator.lt, "le": operator.le}
@@ -47,6 +48,8 @@ STALE_NAMES = 5  # job ids named in an incident's text
 # shortcut: the two metrics for which silence is failure are listed here, not in the rule record;
 # make it a field of the rule when an add-on needs another.
 LIVENESS = {"probe.state", "host.uptime_s"}
+# what an Odoo that somebody stopped fails: no alarm for these while it is stopped on purpose
+PROCESS_METRICS = {"probe.state", "probe.http_status", "probe.check_ok"}
 
 Cells = dict[str, float | None]
 # A subject, the times that were judged (oldest first) and the verdict of each.
@@ -394,6 +397,17 @@ def judge_failed_operations(
     ]
 
 
+def _without_planned_stops(
+    memo: Memo, last: datetime, subjects: list[Subject], open_ones: list[Environment]
+) -> list[Subject]:
+    """An environment that was stopped on purpose is not judged, unless this rule has an open
+    incident for it: that one recovers its usual way."""
+    if "planned_stops" not in memo:
+        memo["planned_stops"] = planned_stops(memo["environments"].values(), last)
+    quiet = memo["planned_stops"] - {e.pk for e in open_ones}
+    return [s for s in subjects if s.environment is None or s.environment.pk not in quiet]
+
+
 def judge(rule: AlertRule, minutes: list[datetime], active: Sequence[Any], memo: Memo) -> Judged:
     """The verdicts of `rule` for every subject it judges: those with recent samples, and those
     with an incident still open (so a subject that went silent is still followed to recovery)."""
@@ -414,4 +428,6 @@ def judge(rule: AlertRule, minutes: list[datetime], active: Sequence[Any], memo:
         if kind == SubjectKind.ENVIRONMENT
         else hosts(memo, minutes[-1], host_list)
     )
+    if rule.metric in PROCESS_METRICS:
+        subjects = _without_planned_stops(memo, minutes[-1], subjects, envs)
     return judge_rows(rule, kind, subjects, minutes, memo)

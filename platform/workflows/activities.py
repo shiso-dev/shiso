@@ -31,7 +31,7 @@ from fleet.agents import job_watch, steps
 from fleet.agents.models import AgentTask
 from fleet.agents.tasks import OBSERVATION_TYPES
 from fleet.operations import approvals, leases, services
-from fleet.operations.actions import ACTIONS, agent_step, needs_approval, reads_check
+from fleet.operations.actions import ACTIONS, agent_step, reads_check, waits_for_approval
 from fleet.operations.leases import LeaseConflict
 from fleet.operations.models import Approval, Operation
 from fleet.schedules import LEASE_SWEEP
@@ -56,7 +56,7 @@ def _judge(operation: Operation, approval_id: int) -> str:
     that needs no approval (non-production service control, 0170) is sent id 0 at creation."""
     values.forget()  # the platform writes settings in another process: judge by them as they are
     effects = services.latest_effects(operation)
-    if approval_id == 0 and not needs_approval(operation.action_type, operation.targets, effects):
+    if approval_id == 0 and not waits_for_approval(operation, effects):
         return "" if operation.state == S.QUEUED else f"state_{operation.state}"
     approval = (
         Approval.objects.select_related("operation", "plan_revision", "approver")

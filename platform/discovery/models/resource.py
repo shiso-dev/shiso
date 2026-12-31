@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db import models
 
 from base.tenancy.models import Environment
@@ -30,6 +32,14 @@ LOST = MISSING | models.Q(status__unlisted=True)
 # The basis of a link to a database that was assigned before a scan found the service on it: the
 # service may be another client's, until an administrator assigns the database again.
 UNCONFIRMED = "unconfirmed"
+
+
+def is_stopped(status: dict[str, Any]) -> bool:
+    """The unit has no main process (stopped, failed, or waiting to be restarted), or the container
+    was created or has exited."""
+    if "active_state" in status:
+        return status["active_state"] != "active" and not status.get("main_pid")
+    return status.get("state") in ("created", "exited", "dead")
 
 
 class Resource(Trackable, models.Model):
@@ -111,6 +121,12 @@ class Resource(Trackable, models.Model):
         constraints = [
             models.UniqueConstraint(fields=["kind", "identity"], name="resource_identity_uniq")
         ]
+
+    def runs(self) -> bool | None:
+        """Whether this Odoo service ran when last seen; None: nothing seen says."""
+        if "active_state" not in self.status and "state" not in self.status:
+            return None
+        return not is_stopped(self.status)
 
     def doubt_databases(self) -> None:
         """The service of these names may be another one from now on. The links stay: they also keep

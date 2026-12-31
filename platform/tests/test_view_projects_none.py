@@ -402,6 +402,12 @@ def may_set_up_a_server(user: User, world: Any) -> bool:
     return True
 
 
+def may_restart(user: User, world: Any) -> bool:
+    return services.may_request(
+        user, "core.service.restart", [{"type": "environment", "id": world.a.env.pk}]
+    )
+
+
 def reads(user: User, model: str) -> bool:
     return api_as(user).get(f"{MODELS}/{model}/").status_code == 200
 
@@ -421,6 +427,7 @@ CASES: dict[str, Callable[[User, Any], bool]] = {
     "manage_servers": may_set_up_a_server,
     "manage_source": changes_a_repository,
     "view_logs": allowed_logs,
+    "restart_service": may_restart,
     "mail_clear_history": may_clear,
     "receive_alerts": lambda u, w: u in recipients.recipients_for(w.a.incident),
 }

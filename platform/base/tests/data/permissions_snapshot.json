@@ -17,7 +17,7 @@
   "postgres_console": "Run queries directly on an environment's database.",
   "receive_alerts": "Be told when an environment or server in scope has an incident.",
   "record_staging_acceptance": "Mark a staging version as accepted and ready for production.",
-  "restart_service": "Restart an environment's Odoo service.",
+  "restart_service": "Restart, start and stop an environment's Odoo service. At Can request, somebody else has to approve it.",
   "restore_new_nonprod": "Restore a backup into a new test or staging environment.",
   "trigger_backup": "Start a backup of an environment's database and files.",
   "view_inventory": "See clients, projects and environments, with their incidents and operations. Servers also stay visible to whoever may run scans or add servers.",
@@ -244,6 +244,7 @@
   "manage_connections",
   "manage_source",
   "receive_alerts",
+  "restart_service",
   "view_inventory",
   "view_logs"
  ],

@@ -7,6 +7,7 @@ from typing import Any
 from rest_framework.request import Request
 
 from base.inheritance import Extends, computed
+from fleet.operations import service_buttons
 from mail import followers
 from mail.thread import MailThread
 
@@ -27,6 +28,19 @@ class OperationFleet(Extends):
         from fleet.operations.decisions import CANCELABLE, stops_a_job
 
         return {o.pk: o.state in CANCELABLE or stops_a_job(o) for o in records}
+
+
+class EnvironmentServiceControl(Extends):
+    """Restart, start and stop of the environment's Odoo: one button for who does it and one, with
+    other words, for who asks; at most one of the two is offered."""
+
+    _inherit = "tenancy.Environment"
+
+    record_actions = tuple(
+        service_buttons.environment_button(verb, ask)
+        for ask in (False, True)
+        for verb in service_buttons.VERBS
+    )
 
 
 class HostThread(MailThread):

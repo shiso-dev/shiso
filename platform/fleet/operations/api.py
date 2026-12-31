@@ -217,6 +217,10 @@ OPERATION_API = ModelAPI(
                 min_length=1,
             ),
             "arguments": serializers.DictField(),
+            "reason": serializers.CharField(
+                required=False, allow_blank=True, max_length=services.REASON_LENGTH
+            ),
+            "as_request": serializers.BooleanField(required=False),
         },
     ),
     responses={200: OperationSerializer, 202: OperationSerializer},
@@ -234,7 +238,11 @@ def create_operation(self: Any, request: Request, **kwargs: Any) -> Response:
             targets=data.get("targets"),
             arguments=data.get("arguments"),
             idempotency_key=request.headers.get("Idempotency-Key", ""),
+            reason=data.get("reason"),
+            as_request=data.get("as_request"),
         )
+    except services.AnswerChanged as exc:
+        raise Conflict(str(exc)) from None
     except services.IdempotencyConflict:
         raise Conflict("This Idempotency-Key was used with a different request.") from None
     payload = OperationSerializer(

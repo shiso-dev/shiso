@@ -4073,6 +4073,8 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            reason?: string;
+            as_request?: boolean;
         };
         /** @description Detail view only: the live validity check costs queries per approval. */
         OperationDetail: {
@@ -4131,6 +4133,8 @@ export interface components {
             readonly run_seconds: number | null;
             /** @description It needs no approval and never had one: its page shows no approval step. */
             readonly skips_approval: boolean;
+            readonly is_request: boolean;
+            readonly reason: string;
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
@@ -8156,7 +8160,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "accept" | "clear_history" | "edit" | "reject" | "unadopt";
+                action: "accept" | "clear_history" | "edit" | "reject" | "restart" | "start" | "stop" | "unadopt";
                 id: number;
             };
             cookie?: never;
@@ -10669,7 +10673,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "change_server_setup" | "clear_history" | "set_up_server";
+                action: "change_server_setup" | "clear_history" | "request_restart" | "request_start" | "request_stop" | "restart" | "set_up_server" | "start" | "stop";
                 id: number;
             };
             cookie?: never;
