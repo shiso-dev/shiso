@@ -87,7 +87,8 @@ FOCUS = """() => { const line = document.querySelector('[data-page-frame]')
   const seen = e => (e.closest('[data-title-stack]') ?? e.labels?.[0] ?? e)
     .getBoundingClientRect().top >= line && e.getBoundingClientRect().top >= line &&
     e.getBoundingClientRect().bottom <= innerHeight;
-  const all = [...document.querySelectorAll('main [data-field] input:not([type=checkbox])')];
+  const all = [...document.querySelectorAll(
+    'main [data-field] :is(input:not([type=checkbox]), textarea)')];
   const now = document.activeElement;
   return { field: all.includes(now), title: now === all[0], seen: seen(now),
     any: all.some(seen) } }"""
@@ -196,7 +197,7 @@ def record_address(record: str, world: Any) -> str:
 
 # the focus
 TYPING = """() => { const now = document.activeElement;
-  return { field: now.tagName === 'INPUT' && now.type !== 'range' && !!now.closest('main form')
+  return { field: ['INPUT', 'TEXTAREA'].includes(now.tagName) && now.type !== 'range' && !!now.closest('main form')
       && !now.closest('table, [role=tablist], [data-chatter]'),
     name: now.name, label: now.labels?.[0]?.textContent } }"""
 TITLE_SEEN = """() => { const line = document.querySelector('[data-page-frame]')

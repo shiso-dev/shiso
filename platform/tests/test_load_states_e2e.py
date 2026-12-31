@@ -254,7 +254,7 @@ def test_edit_without_a_network_opens_the_form_at_once(page: Page, live_server, 
     lose_network(page)
     page.get_by_role("button", name="Edit", exact=True).click()
     expect(page.get_by_role("button", name="Discard changes")).to_be_visible(timeout=10000)
-    name = page.locator("main form input:visible").first
+    name = page.locator("main form textarea:visible").first
     expect(name).to_have_value(title)
     expect(page.get_by_role("tab").first).to_be_visible()
     page.wait_for_timeout(2000)

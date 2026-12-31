@@ -241,6 +241,10 @@ export function FieldInput({
   );
 }
 
+/** Once, as it is drawn: the first cursor stands at the end of the text, as in an input. */
+const toEnd = (area: HTMLTextAreaElement | null) =>
+  area?.setSelectionRange(area.value.length, area.value.length);
+
 /** One line of text that wraps as it is read and grows with it: Enter saves, as in an input, and
  * no line break gets in. */
 export function WrappingText({
@@ -250,6 +254,7 @@ export function WrappingText({
   return (
     <textarea
       {...props}
+      ref={toEnd}
       rows={1}
       data-wraps
       autoComplete="off"

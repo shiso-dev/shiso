@@ -282,6 +282,16 @@ export default function LineTable({
                               )
                             }
                           />
+                        ) : spec.type === "password" ? (
+                          // a secret is taken to the letter, so an input: no break becomes a space
+                          <input
+                            {...props}
+                            type="text"
+                            value={String(row.data[column.name] ?? "")}
+                            maxLength={spec.max_length}
+                            minLength={spec.min_length}
+                            onChange={(event) => change(event.target.value)}
+                          />
                         ) : (
                           <WrappingText
                             {...props}
