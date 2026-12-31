@@ -6,8 +6,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from allauth.account.adapter import get_adapter
+from allauth.account.models import EmailAddress
 from django.db.models import F
 from django.test import Client as WebClient
+from django.urls import NoReverseMatch, reverse
 
 from base.accounts import services
 from base.accounts.models import User
@@ -140,7 +143,6 @@ def test_a_waiting_sign_in_can_be_finished_when_nothing_changed(person):
     assert logged_in(waiting)
 
 
-@pytest.mark.xfail(strict=True, reason="needs a newer sign-in library")
 def test_a_password_change_ends_a_waiting_sign_in(person):
     user, secret = person
     waiting = waiting_browser(user)
@@ -159,3 +161,17 @@ def test_a_reset_sign_in_ends_a_waiting_sign_in(person):
     assert (response.status_code, response["Location"]) == (302, LOGIN)
     finish(waiting, secret)
     assert not logged_in(waiting)
+
+
+# --- what a newer version offers stays off --------------------------------------------------------
+
+
+def test_no_code_by_mail_confirms_who_one_is(person):
+    """Also for a person the library knows a confirmed address of."""
+    user, _ = person
+    EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+    offered = {method["id"] for method in get_adapter().get_reauthentication_methods(user)}
+    assert offered == {"reauthenticate", "mfa_reauthenticate"}
+    for name in ("request", "confirm"):
+        with pytest.raises(NoReverseMatch):
+            reverse(f"account_{name}_reauthentication_code")
