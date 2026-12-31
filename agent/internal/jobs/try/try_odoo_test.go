@@ -36,7 +36,7 @@ class ShisoTry(models.Model):
 
     name = fields.Char()
 `
-	write("__manifest__.py", `{"name": "SHISO try", "version": "`+series+`.0.1", "depends": ["base"], "license": "LGPL-3", "installable": True}`)
+	write("__manifest__.py", `{"name": "SHISO try", "version": "`+series+`.0.1.0", "depends": ["base"], "license": "LGPL-3", "installable": True}`)
 	// What the server was told about workers and jobs, and as whom it runs.
 	const said = "/tmp/shiso_try_said"
 	write("__init__.py", `import os

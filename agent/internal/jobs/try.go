@@ -77,7 +77,9 @@ func (s server) trial(ctx context.Context, l List) string {
 		return "time_limit"
 	}
 	_, _ = s.run(ctx, 0, "journalctl", "--sync")
-	text, _ = s.run(ctx, 0, "journalctl", "--after-cursor="+cursor, "--output=cat", "_SYSTEMD_UNIT="+unit)
+	// --unit, not the unit's own lines alone: systemd 252 and 255 leave out the first match after a cursor that is not one
+	// itself. With it the first is what systemd says of the start.
+	text, _ = s.run(ctx, 0, "journalctl", "--after-cursor="+cursor, "--output=cat", "--unit="+unit)
 	answer := deploy.Gather{}
 	for _, line := range strings.Split(text, "\n") {
 		if !strings.HasPrefix(line, "{") {
