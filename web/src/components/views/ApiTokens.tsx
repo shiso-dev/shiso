@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../ui/Button";
 import { modelRoute, recordPath } from "../../api/model-path";
+import { copyText } from "../../lib/copy";
 import { reportError } from "../../lib/error-routing";
 import { useServices } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import type { RecordData } from "../../lib/view-types";
 import { notify } from "../Toasts";
 import ConfirmDialog from "./ConfirmDialog";
@@ -41,6 +43,8 @@ function IssueToken({
   const { data } = useServices();
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
+  const shown = useRef<HTMLInputElement>(null);
+  useBeforeUnload(() => Boolean(secret));
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   async function issue() {
@@ -63,7 +67,8 @@ function IssueToken({
     }
   }
   return (
-    <DialogShell dismissable={!pending} close={close}>
+    // the token is shown once: nothing but Done and the cross closes it
+    <DialogShell dismissable={!pending && !secret} close={close}>
       <DialogHeader title="Issue token" close={close} disabled={pending} />
       <DialogBody>
         {secret ? (
@@ -75,6 +80,7 @@ function IssueToken({
             <FieldGroup>
               <FieldRow label="Token" htmlFor="api-token">
                 <input
+                  ref={shown}
                   id="api-token"
                   readOnly
                   value={secret}
@@ -95,9 +101,7 @@ function IssueToken({
           <Button
             kind="primary"
             onPress={() => {
-              void navigator.clipboard.writeText(secret).then(() => {
-                setCopied(true);
-              });
+              void copyText(secret, shown.current, "token").then(setCopied);
             }}
           >
             {copied ? "Copied" : "Copy token"}

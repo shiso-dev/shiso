@@ -248,4 +248,4 @@ def test_operation_list_and_status_roles(page, live_server, ui_world, role):
         "link", name="Waiting for approval", exact=True
     ).click()
     expect(page.get_by_text("1–3 of 3", exact=True)).to_be_visible()
-    assert "ordering=state" in page.url and "filter=waiting_for_approval" in page.url
+    assert "ordering=status" in page.url and "filter=waiting_for_approval" in page.url

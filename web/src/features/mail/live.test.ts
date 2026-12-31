@@ -1,5 +1,6 @@
 /** The browser's side of the long poll: when it asks again, and when it stays quiet. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { signIn } from "../../api/client";
 import { follow } from "./live";
 
 let answers: (() => Promise<Response>)[];
@@ -81,9 +82,39 @@ it("holds nothing in a tab at the back, and asks at once when it is in front", a
   expect(asked).toHaveLength(2);
 });
 
-it("stops when the session ended", async () => {
-  answers = [() => Promise.resolve(new Response("{}", { status: 401 }))];
+const refused = (status: number) => () =>
+  Promise.resolve(new Response("{}", { status }));
+const hints = () => vi.spyOn(signIn, "check").mockImplementation(() => {});
+
+it("hands a 401 to the page's own check and asks again, later each time", async () => {
+  const check = hints();
+  answers = [refused(401), refused(401), mark("a")];
+  void follow(page.signal, vi.fn());
+  await settle();
+  expect([asked.length, check.mock.calls.length]).toEqual([1, 1]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect([asked.length, check.mock.calls.length]).toEqual([2, 2]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect([asked.length, check.mock.calls.length]).toEqual([4, 2]);
+});
+
+it("stops on a 403: the session is there, two-step sign-in is not set up", async () => {
+  const check = hints();
+  answers = [refused(403)];
   void follow(page.signal, vi.fn());
   await vi.advanceTimersByTimeAsync(300_000);
   expect(asked).toHaveLength(1);
+  expect(check).not.toHaveBeenCalled();
+});
+
+it("asks a tab at the back nothing until it comes to the front", async () => {
+  const check = hints();
+  seen = "hidden";
+  answers = [refused(401)];
+  void follow(page.signal, vi.fn());
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(asked).toHaveLength(0);
+  show("visible");
+  await settle();
+  expect(check).toHaveBeenCalledTimes(1);
 });

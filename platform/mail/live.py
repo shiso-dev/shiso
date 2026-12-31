@@ -82,9 +82,13 @@ def look(request: HttpRequest) -> HttpResponse:
     asked = copy.copy(request)
     asked.META = {**request.META, f"HTTP_{BACKGROUND_HEADER.upper().replace('-', '_')}": "1"}
     asked.__dict__.pop("headers", None)
+    asked.__dict__.pop("_cached_user", None)  # found by the web process, where it serves the poll
     set_urlconf("shiso.urls")  # the checks name pages of the web process
     try:
-        return _checked()(asked)
+        answer = _checked()(asked)
+        # A refusal deletes "the" session cookie; after a changed password that is the new one.
+        answer.cookies.clear()
+        return answer
     finally:
         set_urlconf(None)
         connection.close()  # back to the pool before the wait

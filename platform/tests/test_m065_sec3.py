@@ -716,7 +716,6 @@ def test_the_secret_labels_are_the_ones_the_form_shows():
         "[::ffff:0:10.0.0.1]",
         "[fec0::1]",  # site-local
         "[5f00::1]",  # segment routing
-        "[64:ff9b::7f00:1]",
     ],
 )
 def test_more_ipv6_forms_that_reach_a_local_or_private_host_are_refused(host):

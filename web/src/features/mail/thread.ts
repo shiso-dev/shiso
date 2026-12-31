@@ -7,6 +7,7 @@ import { writable } from "../../lib/error-routing";
 import { scrollBack } from "../../lib/redraw";
 import { useServices } from "../../lib/services";
 import { useShortcut } from "../../lib/shortcuts";
+import { warnBeforeUnload } from "../../lib/unsaved";
 
 type Schemas = components["schemas"];
 export type Entry = Schemas["Message"];
@@ -88,7 +89,10 @@ export function useKeptPlace(
   }, [key, box]);
 }
 
-const drafts = new Map<string, unknown>();
+const drafts = new Map<string, { value: unknown; written: boolean }>();
+// also what waits for another record, whose chatter is not drawn
+if (typeof window !== "undefined")
+  warnBeforeUnload(() => [...drafts.values()].some((draft) => draft.written));
 const readers = new Set<() => void>();
 const listen = (reader: () => void) => {
   readers.add(reader);
@@ -96,9 +100,10 @@ const listen = (reader: () => void) => {
 };
 /** State that outlives its component: Edit of the record draws the form again, and what a person
  * was writing in the chatter must still be there. What the drawing before it still does (a post
- * under way, an open file window) reaches the new one. `null` ends the draft. */
-export function useDraft<T>(key: string) {
-  const read = () => (drafts.get(key) as T | undefined) ?? null;
+ * under way, an open file window) reaches the new one. `null` ends the draft; `written` says
+ * whether it holds something a reload would lose. */
+export function useDraft<T>(key: string, written: (value: T) => boolean) {
+  const read = () => (drafts.get(key)?.value as T | undefined) ?? null;
   return [
     useSyncExternalStore(listen, read),
     (next: T | null | ((now: T | null) => T)) => {
@@ -107,7 +112,7 @@ export function useDraft<T>(key: string) {
           ? (next as (now: T | null) => T)(read())
           : next;
       if (value === null) drafts.delete(key);
-      else drafts.set(key, value);
+      else drafts.set(key, { value, written: written(value) });
       readers.forEach((reader) => reader());
     },
   ] as const;

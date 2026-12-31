@@ -75,6 +75,11 @@ it("shows a new token once, also while the list is read again", async () => {
     .getAll()
     .map((query) => query.state.data);
   expect(JSON.stringify(cached)).not.toContain(SECRET);
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeTruthy(); // only Done and the cross close it
+  const leaving = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leaving);
+  expect(leaving.defaultPrevented).toBe(true); // the browser asks before the token is lost
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(container.ownerDocument.body.innerHTML).not.toContain(SECRET);

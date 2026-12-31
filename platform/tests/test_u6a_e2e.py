@@ -53,10 +53,10 @@ def test_a_person_is_created_invited_granted_and_revoked(page, live_server, ui_w
     pk = int(page.url.rsplit("/", 1)[1])
     assert person(page, live_server, pk)["status"] == "Not invited"  # created, not invited
 
-    page.get_by_role("button", name="Send invitation", exact=True).click()
-    dialog = page.get_by_role("dialog", name="Send invitation")
+    page.get_by_role("button", name="Create invitation link", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Invitation link", exact=True)
     dialog.get_by_role("button", name="Create link").click()
-    link = page.get_by_role("textbox", name="Invitation link")
+    link = page.get_by_role("textbox", name="Link", exact=True)
     expect(link).to_be_visible()
     shown = link.input_value()
     assert "/" in shown
@@ -65,7 +65,9 @@ def test_a_person_is_created_invited_granted_and_revoked(page, live_server, ui_w
     assert shown not in page.content()  # the link is shown once
     expect(page.get_by_text("Invited", exact=True)).to_be_visible()
     assert person(page, live_server, pk)["status"] == "Invited"
-    expect(page.get_by_role("button", name="Send invitation again", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("button", name="Create new invitation link", exact=True)
+    ).to_be_visible()
 
     page.get_by_role("button", name="Grant access", exact=True).click()
     grant = page.get_by_role("dialog", name="Grant access to Amina")

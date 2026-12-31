@@ -1,4 +1,4 @@
-Dev container image, compose stack for postgres + temporal.
+The dev container image and the compose stack: PostgreSQL, Temporal, SHISO with its workers, and the Git service.
 
 ## PostgreSQL init scripts
 
@@ -25,7 +25,7 @@ A database made before `shiso_prune` existed: add `SHISO_PRUNE_DB_PASSWORD` (any
 
 `PUBLIC` has no `CONNECT` on `shiso_app` and no `CREATE` on its `public` schema. No managed Odoo database is created or configured here.
 
-## Fixture hosts (packet A4)
+## Fixture hosts
 
 `host-debian` (Debian 12) and `host-ubuntu` (Ubuntu 24.04) are small servers for testing the agent: systemd as PID 1, `openssh-server`, `curl`. They are in the compose profile `hosts`, so a plain `up` does not start them:
 
@@ -46,15 +46,15 @@ What systemd needed on Docker Desktop with WSL2 (cgroup v2), and nothing more:
 | `CMD ["/sbin/init"]` | starts systemd |
 | `systemd-firstboot`, `getty`, `udev`, `resolved` masked in the image | they fail or are useless in a container (firstboot waits for a console and left the system `degraded`) |
 
-No `cgroup: host`, no extra capabilities, no seccomp changes. The fixtures publish no ports and have **one volume**, `dind-socket`, the Docker-in-Docker sidecar's socket (below); they never mount `/var/run/docker.sock`, the Windows named pipe or any host path (decisions 0025, 0032). They reach the platform's server in the dev container as `dev:8000`.
+No `cgroup: host`, no extra capabilities, no seccomp changes. The fixtures publish no ports and have **one volume**, `dind-socket`, the Docker-in-Docker sidecar's socket (below); they never mount `/var/run/docker.sock`, the Windows named pipe or any host path. They reach the platform's server in the dev container as `dev:8000`.
 
 Each fixture creates its own `/etc/machine-id` (systemd, first boot) and its own SSH host keys (`fixture-hostkeys.service`, first boot), so two containers of one image differ. `fixture-platform-forward.service` runs `socat` from `127.0.0.1:8000` to `dev:8000`: the agent accepts plain `http` only for `localhost`, and Django only for its `ALLOWED_HOSTS`, so inside a fixture the platform is `http://127.0.0.1:8000` and both rules stay as they are. Root logs in over SSH by key only; `scripts/acceptance/a4_enrolment.sh` generates a throwaway key pair in the dev container and adds the public half to the fixture.
 
 `openssh-client` (for the `ssh_install` command) is part of the dev image: after pulling this change run `docker compose -f deploy/dev/compose.yaml up -d --build dev`. The container is recreated, so its `/tmp/venv` is gone; run `UV_PROJECT_ENVIRONMENT=/tmp/venv uv sync --locked` again.
 
-## Docker-in-Docker sidecar and helper fixtures (packet A6)
+## Docker-in-Docker sidecar and helper fixtures
 
-`dind` (`docker:29.8.1-dind`, profile `hosts`, privileged) is the Docker daemon the fixtures see, so the helper's Docker probes never touch the owner's real Docker. It runs `dockerd --host=unix:///dind/docker.sock` **only** (the image's default arguments would add an unauthenticated `tcp://0.0.0.0:2375`), publishes no port and listens on no TCP port. The socket is in the named volume `dind-socket`, mounted by `host-debian` and `host-ubuntu` at `/dind` and by nothing else; `fixture-docker.conf` (tmpfiles.d) links `/run/docker.sock` to it, so `/var/run/docker.sock` works on the fixtures as on any host. Why a volume and not TCP: decision 0032. `docker -H unix:///dind/docker.sock ...` inside `dind` creates test containers (`scripts/acceptance/a6_helper.sh` starts `a6-probe`).
+`dind` (`docker:29.8.1-dind`, profile `hosts`, privileged) is the Docker daemon the fixtures see, so the helper's Docker probes never touch the owner's real Docker. It runs `dockerd --host=unix:///dind/docker.sock` **only** (the image's default arguments would add an unauthenticated `tcp://0.0.0.0:2375`), publishes no port and listens on no TCP port. The socket is in the named volume `dind-socket`, mounted by `host-debian` and `host-ubuntu` at `/dind` and by nothing else; `fixture-docker.conf` (tmpfiles.d) links `/run/docker.sock` to it, so `/var/run/docker.sock` works on the fixtures as on any host. A volume, not TCP, so that nothing listens on the network. `docker -H unix:///dind/docker.sock ...` inside `dind` creates test containers (`scripts/acceptance/a6_helper.sh` starts `a6-probe`).
 
 Fixture files for the probes: `/etc/odoo/odoo.conf` (fake values, `odoo:odoo` 0640 in a 0750 directory, as a package install leaves it: only root with `CAP_DAC_READ_SEARCH` can read it), a decoy `/etc/shiso-fixture-decoy/decoy.conf` outside every allow-listed path, and `odoo-fixture.service` (a running unit with a fake secret in `Environment=`).
 
@@ -62,4 +62,4 @@ Two stacks side by side (a second checkout): `docker compose -p <name> -f deploy
 
 ## Workers
 
-The dev container starts everything itself at every start (`deploy/dev/run-platform.sh`): it builds the web app, runs the migrations, then runs the platform on `dev:8000`, the dispatcher (`run_dispatcher`) and three workers, and starts any of them again when it stops. Their output is in the container's log. The postgres, temporal and dev services restart with Docker (`restart: unless-stopped`). The workers are `uv run python platform/manage.py run_worker` (operations, scans people start, lease sweep and the commands that need no special role; it also reconciles the schedules), `uv run python platform/manage.py run_background_worker` (the automatic scans, on queue `<SHISO_TASK_QUEUE>:background`) and `uv run python platform/manage.py run_prune_worker` (the append-only prunes and the sample partitions, on queue `<SHISO_TASK_QUEUE>:prune`). Only the last needs `SHISO_PRUNE_DB_PASSWORD` (the `shiso_prune` password from the init scripts above), and it refuses to start without it while one of its jobs is enabled. Set `SHISO_PRUNE_SCHEDULES=false` and `SHISO_COMMAND_SCHEDULES=false` to run neither the schedules nor the prune worker in dev; the second also stops the alerts.
+The dev container starts everything itself at every start (`deploy/dev/run-platform.sh`): it builds the web app, runs the migrations, then runs the platform on `dev:8000`, the async process for held requests on port 8001, the dispatcher and three workers, and starts any of them again when it stops. Their output is in the container's log. The postgres, temporal and dev services restart with Docker (`restart: unless-stopped`). What each worker runs and which settings it needs: [Workflow worker](../../docs/development.md#workflow-worker). Set `SHISO_PRUNE_SCHEDULES=false` and `SHISO_COMMAND_SCHEDULES=false` to run neither the schedules nor the prune worker in dev; the second also stops the alerts.
