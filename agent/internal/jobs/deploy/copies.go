@@ -20,6 +20,7 @@ const (
 // The verbs of the unit.
 const (
 	CopyVerb    = "copy"
+	LookVerb    = "look" // whether a copy could be made: nothing is changed
 	PutBackVerb = "put_back"
 	DropVerb    = "drop"
 )
@@ -44,10 +45,10 @@ func NamesFor(environment int64, i int, name string) CopyNames {
 }
 
 // believable: every name is that of its place, and no database is one of our own names.
-func believable(environment int64, all []CopyNames) bool {
+func believable(environment int64, all []Copied) bool {
 	seen := map[string]bool{}
 	for i, d := range all {
-		if d != NamesFor(environment, i, d.Name) || d.Name == "" || len(d.Name) > 63 || strings.ContainsRune(d.Name, 0) ||
+		if d.CopyNames != NamesFor(environment, i, d.Name) || d.Name == "" || len(d.Name) > 63 || strings.ContainsRune(d.Name, 0) ||
 			strings.HasPrefix(d.Name, copyPrefix) || strings.HasPrefix(d.Name, oldPrefix) || seen[d.Name] {
 			return false
 		}
@@ -71,11 +72,9 @@ type Copies struct {
 	Databases []Copied `json:"databases"`
 }
 
-func (c Copies) Names() (all []CopyNames) {
-	for _, d := range c.Databases {
-		all = append(all, d.CopyNames)
-	}
-	return all
+// Ask is what the unit is to do with the databases of the record, their marks included.
+func (c Copies) Ask(verb string, minutes int) CopyOrder {
+	return CopyOrder{Version: 1, Order: c.Order, Verb: verb, Databases: c.Databases, Modules: []string{}, Minutes: minutes}
 }
 
 // Holds says whether the record gives this name to a copy or an old database.
@@ -93,7 +92,7 @@ var errNotOurs = errors.New("it does not have the form that this version of the 
 // ParseCopies reads exactly what Text writes for this environment. Any fault and nothing of it is believed.
 func ParseCopies(raw []byte, environment int64) (Copies, error) {
 	var c Copies
-	if json.Unmarshal(raw, &c) != nil || !bytes.Equal([]byte(c.Text()), raw) || c.Version != 1 || !believable(environment, c.Names()) {
+	if json.Unmarshal(raw, &c) != nil || !bytes.Equal([]byte(c.Text()), raw) || c.Version != 1 || !believable(environment, c.Databases) {
 		return Copies{}, errNotOurs
 	}
 	return c, nil
@@ -101,12 +100,12 @@ func ParseCopies(raw []byte, environment int64) (Copies, error) {
 
 // CopyOrder is update.json.
 type CopyOrder struct {
-	Version   int         `json:"version"`
-	Order     string      `json:"order"`
-	Verb      string      `json:"verb"`
-	Databases []CopyNames `json:"databases"`
-	Modules   []string    `json:"modules"`
-	Minutes   int         `json:"minutes"` // for each database, and for each statement
+	Version   int      `json:"version"`
+	Order     string   `json:"order"`
+	Verb      string   `json:"verb"`
+	Databases []Copied `json:"databases"`
+	Modules   []string `json:"modules"`
+	Minutes   int      `json:"minutes"` // for each database, and for each statement
 }
 
 // MaxMinutes is what a signed order may say at most.
@@ -117,13 +116,13 @@ func (o CopyOrder) Text() string {
 	return string(b) + "\n"
 }
 
-// parseCopyOrder reads an order of this environment. A copy is made only of a database of the list; putting back
+// parseCopyOrder reads an order of this environment. A database is looked at or copied only when the list has it; putting back
 // and dropping go by what root's record holds, also when the list has changed since.
 func parseCopyOrder(raw []byte, environment int64, list []string) (CopyOrder, error) {
 	var o CopyOrder
 	if json.Unmarshal(raw, &o) != nil || !bytes.Equal([]byte(o.Text()), raw) || o.Version != 1 || o.Minutes < 1 || o.Minutes > MaxMinutes ||
-		!believable(environment, o.Databases) || !slices.Contains([]string{CopyVerb, PutBackVerb, DropVerb}, o.Verb) ||
-		o.Verb == CopyVerb && slices.ContainsFunc(o.Databases, func(d CopyNames) bool { return !slices.Contains(list, d.Name) }) {
+		!believable(environment, o.Databases) || !slices.Contains([]string{LookVerb, CopyVerb, PutBackVerb, DropVerb}, o.Verb) ||
+		(o.Verb == LookVerb || o.Verb == CopyVerb) && slices.ContainsFunc(o.Databases, func(d Copied) bool { return !slices.Contains(list, d.Name) }) {
 		return CopyOrder{}, errNotOurs
 	}
 	return o, nil
@@ -137,6 +136,11 @@ func (e *Environment) WriteCopies(c Copies) error {
 // WriteCopyOrder replaces update.json.
 func (e *Environment) WriteCopyOrder(o CopyOrder) error {
 	return written(e.writeRecord(CopyOrderFile, o.Text()))
+}
+
+// RemoveCopyOrder takes update.json away, so that the unit has no verb to repeat.
+func (e *Environment) RemoveCopyOrder() error {
+	return written(errors.Join(e.Records.Remove(CopyOrderFile), synced(e.Records)))
 }
 
 // RemoveCopies takes copies.json away, for good.

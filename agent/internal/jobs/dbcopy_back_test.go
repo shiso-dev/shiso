@@ -30,7 +30,7 @@ func TestRootMarksOnlyTheDatabasesThatItSeesBack(t *testing.T) {
 		t.Fatalf("marked before anything was put back: %v", got)
 	}
 	c.unit = func(job copyJob) string {
-		answer := c.does(job)
+		answer := c.exchanges(job)
 		c.there[job.Databases[1].Name] = aDatabase{"odoo", false}
 		return answer
 	}
@@ -54,9 +54,9 @@ func TestACopyThatWasLostIsNeverTakenForADatabaseThatIsBack(t *testing.T) {
 	}
 }
 
-// Once marked, putting back again is done, and a later drop does not send the marks to the unit.
+// Once marked, putting back again is done, and the copies and old databases can be dropped.
 func TestAMarkedDatabaseNeedsNoCopyAnyMore(t *testing.T) {
-	c := copiedServer(t)
+	c := exchangedServer(t)
 	for range 2 {
 		if word, database := c.putBack(); word != "" {
 			t.Fatalf("%q %q", word, database)

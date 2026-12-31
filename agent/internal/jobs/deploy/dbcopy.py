@@ -1,5 +1,5 @@
-# What `shiso-agent job run try-copy` has the service's own Python do: copy the databases of an
-# order, put them back, or drop the copies, as Odoo's database role, connected to the database
+# What `shiso-agent job run try-copy` has the service's own Python do: look whether the databases
+# of an order can be copied, copy them, put them back, or drop the copies, as Odoo's database role, connected to the database
 # "postgres" only. It prints one line of JSON. A copy is never written over, and no copy or old
 # database ever takes a connection, so no scheduled action runs on one. The database password of
 # odoo.conf is in here, and goes to PostgreSQL only.
@@ -65,9 +65,8 @@ def run(job, config, said):
         connection.set_client_encoding("UTF8")
         with connection.cursor() as cursor:
             end_leftovers(cursor, job["program"])
-            {"copy": copy, "put_back": put_back, "drop": drop}[job["verb"]](
-                cursor, job["databases"], said
-            )
+            verbs = {"look": look, "copy": copy, "put_back": put_back, "drop": drop}
+            verbs[job["verb"]](cursor, job["databases"], said)
     except psycopg2.Error as error:
         said.append(reason(error))
         raise Stop("copy_failed") from None
@@ -136,13 +135,19 @@ def in_use(said, name, others):
         )
 
 
-def copy(cursor, order, said):
+def look(cursor, order, said):
+    """The databases are there and no name of ours is taken."""
     there = databases(cursor)
     for i, d in enumerate(order):
         if d["copy"] in there or d["old"] in there:
             raise Stop("copy_in_the_way", i)
         if d["name"] not in there:
             raise Stop("database_unclear", i)
+    return there
+
+
+def copy(cursor, order, said):
+    there = look(cursor, order, said)
     may = rows(
         cursor,
         "SELECT rolcreatedb OR rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user",
@@ -258,29 +263,22 @@ def set_one(cursor, copied, role, key, value):
 
 def put_back(cursor, order, said):
     """What is there decides what is done next. The names say how far it came, so
-    nothing is put back twice. Every database is exchanged before any old one is
-    dropped: after a cut, an old one still says that its database was exchanged."""
+    nothing is put back twice. Nothing is dropped here: the old database stays until
+    root has seen the exchange and has marked it."""
     import psycopg2
 
-    exchanged = []
     for i, d in enumerate(order):
         try:
-            if exchange(cursor, i, d["name"], d["copy"], d["old"], said):
-                exchanged.append((i, d))
-        except psycopg2.Error as error:
-            said.append(reason(error))
-            raise Stop(word_for(error, "database_unclear"), i) from None
-    for i, d in exchanged:
-        try:
-            statement(cursor, "DROP DATABASE {}", d["old"])
+            exchange(cursor, i, d, said)
         except psycopg2.Error as error:
             said.append(reason(error))
             raise Stop(word_for(error, "database_unclear"), i) from None
 
 
-def exchange(cursor, i, name, copied, old, said):
-    """Puts the copy in the place of the database and opens it. True when an old one
-    is left to drop."""
+def exchange(cursor, i, d, said):
+    """Puts the copy in the place of the database and opens it."""
+    name, copied, old = d["name"], d["copy"], d["old"]
+    back = d.get("back")  # root saw this database back
     there = databases(cursor)
     has = (name in there, copied in there, old in there)
     # A copy of ours is closed and whole: any other database of that name is not one.
@@ -288,21 +286,20 @@ def exchange(cursor, i, name, copied, old, said):
     # A database that stays as it is has to be whole itself.
     if has in ((True, False, True), (True, False, False)) and there[name][1] == BROKEN:
         raise Stop("database_unclear", i)
-    if has == (True, True, False) and whole:
+    if has == (True, True, False) and whole and not back:
         # Closed first, so that nobody comes back; an old database is never open.
         statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS false", name)
         end_connections(cursor, i, name, said)
         statement(cursor, "ALTER DATABASE {} RENAME TO {}", name, old)
         has = (False, True, True)
-    if has == (False, True, True) and whole:
+    if has == (False, True, True) and whole and not back:
         statement(cursor, "ALTER DATABASE {} RENAME TO {}", copied, name)
         has = (True, False, True)
     if has == (True, False, True):
         statement(cursor, "ALTER DATABASE {} ALLOW_CONNECTIONS true", name)
-        return True
-    if has == (True, False, False):
-        return False
-    raise Stop("database_unclear", i)
+    # Alone and without the mark, its copy was lost.
+    elif not (has == (True, False, False) and back):
+        raise Stop("database_unclear", i)
 
 
 def end_connections(cursor, i, name, said):
@@ -328,25 +325,40 @@ def end_connections(cursor, i, name, said):
 
 def drop(cursor, order, said):
     """Copies and old databases go; each is tried, and the first that stays is named."""
+    kept = []
+    for i, d in enumerate(order):
+        word = drop_one(cursor, d, said)
+        if word:
+            kept.append((word, i))
+    if kept:
+        raise Stop(*kept[0])
+
+
+def drop_one(cursor, d, said):
+    """-> nothing, or why something of this database stays"""
     import psycopg2
 
-    kept = None
-    for i, d in enumerate(order):
-        for target in (d["copy"], d["old"]):
-            there = databases(cursor)
-            if target not in there:
+    there = databases(cursor)
+    name = d["name"]
+    # The copy and the old database can be all that is left of it: they go only beside
+    # a database that is whole and open, and an old one only once root has seen it.
+    if name not in there or not there[name][0] or there[name][1] == BROKEN:
+        return "database_unclear"
+    if d["old"] in there and not d.get("back"):
+        return "database_unclear"
+    word = None
+    for target in (d["copy"], d["old"]):
+        if target not in there:
+            continue
+        if there[target][0]:
+            said.append(f"{target!r} takes connections, so SHISO does not drop it")
+        else:
+            try:
+                statement(cursor, "DROP DATABASE {}", target)
                 continue
-            if target == d["copy"] and there[target][0]:
-                said.append(f"{target!r} takes connections, so it is no copy of SHISO's")
-            else:
-                try:
-                    statement(cursor, "DROP DATABASE {}", target)
-                    continue
-                except psycopg2.Error as error:
-                    said.append(reason(error))
-            kept = i if kept is None else kept
-    if kept is not None:
-        raise Stop("not_dropped", kept)
-
+            except psycopg2.Error as error:
+                said.append(reason(error))
+        word = "not_dropped"
+    return word
 
 main()
