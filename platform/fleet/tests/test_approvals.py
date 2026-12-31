@@ -13,7 +13,12 @@ from base.accounts.authority import has_capability
 from base.accounts.models import Role
 from base.tests.approvals_helpers import CAP, URL, allow, events, grant
 from base.tests.authority_helpers import world as world
-from base.tests.invitations_grants_helpers import api_as, make_admin, make_user
+from base.tests.invitations_grants_helpers import (
+    api_as,
+    make_admin,
+    make_user,
+    make_user_without_two_step,
+)
 from base.tests.operations_helpers import body, client_target, env_target, post, project_target
 from base.tracking import track
 from fleet.operations import approvals, services
@@ -132,7 +137,7 @@ def test_a_service_account_can_never_approve_even_if_its_role_and_owner_could(wo
 def test_an_administrator_without_mfa_cannot_approve(world):
     admin = make_admin()
     op = create(admin, [client_target(world.a)], "k")
-    nomfa = make_user("nomfa")
+    nomfa = make_user_without_two_step("nomfa")
     grant(nomfa, "administrator")  # no authenticator enrolled
     assert not has_capability(nomfa, CAP, op.targets)
     assert approve(nomfa, op).status_code == 404  # no authority at all, so not even visible

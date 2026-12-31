@@ -4,6 +4,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -61,6 +62,7 @@ def users(world) -> dict[str, User]:
     grant(admin, "administrator")
     add_totp(admin)  # administrator authority needs MFA (P08)
     no_mfa = make_user("nomfa")
+    Authenticator.objects.filter(user=no_mfa).delete()
     grant(no_mfa, "administrator")
     client_a, project_a1, env_a1_stg = make_user("clienta"), make_user("proja1"), make_user("enva1")
     grant(client_a, "developer", client=world.a)
