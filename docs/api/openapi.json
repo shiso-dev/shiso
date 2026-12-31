@@ -2054,7 +2054,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "is_active",
