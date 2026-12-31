@@ -81,6 +81,11 @@ class Operation(models.Model):
             )
         ]
 
+    @property
+    def waits_for_turn(self) -> bool:
+        """Running by its state, but told to wait for its turn on a server."""
+        return self.state == self.State.RUNNING and self.turn_asked_at is not None
+
     def audit_targets(self) -> list[tuple[str, list[str]]]:
         """(audit target type, ids of that kind of row) whose events belong to this operation's
         history; a higher module overrides this to add the rows it ties to an operation."""

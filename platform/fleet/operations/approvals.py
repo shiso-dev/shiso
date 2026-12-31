@@ -106,6 +106,11 @@ def own_request_reason(operation: Operation) -> str:
     return reasons.SELF_APPROVAL_NOBODY
 
 
+def _too_late(operation: Operation) -> str:
+    """One that waits for its turn is "Queued" to who reads it, so it is queued here too."""
+    return reasons.DECIDED_TOO_LATE[S.QUEUED if operation.waits_for_turn else operation.state]
+
+
 def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
     """The role and the state: all that rejecting asks, and what approving asks first."""
     # the targets first: who has no right there needs no look at the plan
@@ -115,7 +120,7 @@ def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
     if not _covers_reach(ctx, operation.targets, effects):
         return reasons.APPROVAL
     if operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
-        return reasons.DECIDED_TOO_LATE[operation.state]
+        return _too_late(operation)
     if operation.action_type not in ACTIONS:
         return reasons.OPERATION_STATE
     # one that waits is decided also when its environment needs no approval any more
@@ -311,7 +316,7 @@ def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
     reason = check_decide(ctx, operation)
     if reason == reasons.APPROVAL or operation.state == S.WAITING_FOR_APPROVAL:
         return reason
-    return reasons.DECIDED_TOO_LATE[operation.state]
+    return _too_late(operation)
 
 
 def is_requester(actor: User, operation: Operation, in_scope: bool) -> bool:

@@ -650,7 +650,7 @@ def display_name(user: Any) -> str:
 
 def status_word(operation: Operation) -> str:
     """The status a person reads; one that waits for its turn is in its server's queue."""
-    if operation.state == Operation.State.RUNNING and operation.turn_asked_at:
+    if operation.waits_for_turn:
         return "Queued"
     return STATUS_WORDS[operation.state]
 
