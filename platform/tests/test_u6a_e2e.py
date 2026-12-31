@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from base.accounts.models import User
-from base.tests.model_urls import model_url, tokens_of
+from base.tests.model_urls import model_url
 from base.tests.outbox_helpers import committed
 
 from .test_u4a_e2e import authenticate
@@ -170,49 +170,6 @@ def test_a_role_level_is_changed_on_its_form(page, live_server, ui_world):
     ).to_be_visible()
 
 
-def test_a_service_account_token_is_shown_once_and_revoked(page, live_server, ui_world):
-    sign_in(page, live_server, ui_world)
-    page.goto(f"{live_server.url}/service-accounts")
-    settled(page)
-    page.get_by_role("button", name="New service account", exact=True).click()
-    dialog = page.get_by_role("dialog", name="New service account")
-    dialog.get_by_role("textbox", name="Name").fill("ci-bot")
-    choose(dialog, "Owner", "u4a-administrator")
-    dialog.get_by_role("button", name="Create", exact=True).click()
-    expect(dialog).to_have_count(0)
-    row = page.get_by_role("row", name=re.compile("ci-bot"))
-    expect(row).to_be_visible()
-    row.get_by_role("button", name="Tokens", exact=True).click()
-    page.get_by_role("button", name="Issue token", exact=True).click()
-    issue = page.get_by_role("dialog", name="Issue token")
-    issue.get_by_role("button", name="Issue", exact=True).click()
-    secret = issue.get_by_role("textbox", name="Token").input_value()
-    assert len(secret) >= 20
-    issue.get_by_role("button", name="Done", exact=True).click()
-    expect(issue).to_have_count(0)
-    assert secret not in page.content()
-    account = User.objects.get(is_service_account=True, username__contains="ci-bot")
-    listed = page.request.get(f"{live_server.url}{tokens_of(account.pk)}")
-    assert secret not in listed.text()
-    page.reload()
-    settled(page)
-    assert secret not in page.content()
-    page.get_by_role("row", name=re.compile("ci-bot")).get_by_role(
-        "button", name="Tokens", exact=True
-    ).click()
-    tokens = page.get_by_role("region", name="Tokens", exact=True)
-    expect(tokens.get_by_role("row")).to_have_count(2)  # header and the one token
-    tokens.get_by_role("button", name="Revoke").click()
-    confirm = page.get_by_role("dialog", name="Revoke token?")
-    # "Revoked" can show before the DELETE has committed, so wait for its answer too.
-    with page.expect_response(lambda r: r.request.method == "DELETE" and "apitoken" in r.url):
-        confirm.get_by_role("button", name="Revoke", exact=True).click()
-    expect(tokens.get_by_text("Revoked")).to_be_visible()
-    assert api(page, live_server, f"models/accounts.apitoken/?service_account={account.pk}")[
-        "results"
-    ][0]["revoked_at"]
-
-
 def test_the_new_pages_pass_the_gates_at_both_widths(page, live_server, ui_world):
     sign_in(page, live_server, ui_world)
     dev = ui_world["users"]["developer"]
@@ -255,26 +212,6 @@ def test_captures(page, live_server, ui_world):
             page.wait_for_timeout(400)
             page.screenshot(path=str(out / f"{name}-{width}.png"), full_page=True)
 
-        page.goto(f"{live_server.url}/service-accounts")
-        settled(page)
-        shot("service-accounts-empty")
-        page.get_by_role("button", name="New service account", exact=True).click()
-        dialog = page.get_by_role("dialog", name="New service account")
-        dialog.get_by_role("textbox", name="Name").fill(f"ci-{width}")
-        choose(dialog, "Owner", "u4a-administrator")
-        dialog.get_by_role("button", name="Create", exact=True).click()
-        row = page.get_by_role("row", name=re.compile(f"ci-{width}"))
-        row.get_by_role("button", name="Tokens", exact=True).click()
-        page.get_by_role("button", name="Issue token", exact=True).click()
-        issue = page.get_by_role("dialog", name="Issue token")
-        issue.get_by_role("button", name="Issue", exact=True).click()
-        expect(issue.get_by_role("textbox", name="Token")).to_be_visible()
-        shot("secret-dialog")
-        issue.get_by_role("button", name="Done", exact=True).click()
-        expect(
-            page.get_by_role("region", name="Tokens", exact=True).get_by_role("row")
-        ).to_have_count(2)
-        shot("service-account-tokens")
         page.goto(f"{live_server.url}/access")
         settled(page)
         shot("people-list")

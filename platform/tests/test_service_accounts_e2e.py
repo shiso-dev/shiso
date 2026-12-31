@@ -1,0 +1,84 @@
+"""Service accounts in the built browser app: an administrator makes an account on its own page,
+issues a token, revokes it and deactivates the account, at 1440 and 375 px and by keyboard only."""
+
+import re
+
+import pytest
+from playwright.sync_api import Locator, Page, expect
+
+from base.accounts.models import ApiToken, User
+from base.tests.outbox_helpers import committed
+
+from .test_u4a_e2e import authenticate
+from .test_u4a_e2e import ui_world as ui_world
+from .test_u5b_e2e import settled
+from .test_web_e2e import axe as axe
+from .test_web_e2e import page as page
+from .ui_select import choose
+
+pytestmark = [pytest.mark.e2e, committed]
+
+
+def press(page: Page, target: Locator, keyboard: bool) -> None:
+    if not keyboard:
+        target.click()
+        return
+    expect(target).to_be_enabled()
+    target.focus()
+    page.keyboard.press("Enter")
+
+
+def make_account(page: Page, live_server, keyboard: bool) -> User:
+    page.goto(f"{live_server.url}/service-accounts")
+    settled(page)
+    press(page, page.get_by_role("button", name="New", exact=True), keyboard)
+    page.get_by_role("textbox", name="Name").fill("ci-bot")
+    choose(page, "Owner", "u4a-administrator")
+    press(page, page.get_by_role("button", name="Save changes", exact=True), keyboard)
+    page.wait_for_url(re.compile(r"/service-accounts/\d+$"))
+    settled(page)
+    return User.objects.get(username="svc-ci-bot")
+
+
+@pytest.mark.parametrize(("width", "keyboard"), [(1440, False), (375, False), (1440, True)])
+def test_an_account_and_its_token_from_start_to_end(page, live_server, ui_world, width, keyboard):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    page.set_viewport_size({"width": width, "height": 900})
+    account = make_account(page, live_server, keyboard)
+
+    press(page, page.get_by_role("button", name="Issue token", exact=True), keyboard)
+    issue = page.get_by_role("dialog", name="Issue token")
+    press(page, issue.get_by_role("button", name="Issue", exact=True), keyboard)
+    secret = issue.get_by_role("textbox", name="Token").input_value()
+    assert len(secret) >= 20
+    press(page, issue.get_by_role("button", name="Done", exact=True), keyboard)
+    expect(issue).to_have_count(0)
+    assert secret not in page.content()
+    page.reload()
+    settled(page)
+    assert secret not in page.content()
+
+    tokens = page.get_by_role("region", name="Tokens", exact=True)
+    revoke = tokens.get_by_role("button", name="Revoke", exact=True)
+    expect(revoke).to_be_in_viewport(ratio=1)  # no sideways scroll to reach it
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    axe(page)
+    press(page, revoke, keyboard)
+    confirm = page.get_by_role("dialog", name="Revoke token?")
+    press(page, confirm.get_by_role("button", name="Revoke", exact=True), keyboard)
+    expect(tokens.get_by_text("Revoked", exact=True)).to_be_visible()
+    assert ApiToken.objects.get(service_account=account).revoked_at
+
+    press(page, page.get_by_role("button", name="Record actions"), keyboard)
+    press(page, page.get_by_role("menuitem", name="Deactivate"), keyboard)
+    confirm = page.get_by_role("dialog", name="Deactivate svc-ci-bot?")
+    expect(confirm).to_contain_text("Its tokens stop working straight away.")
+    press(page, confirm.get_by_role("button", name="Deactivate", exact=True), keyboard)
+    expect(page.get_by_text("svc-ci-bot was deactivated.")).to_be_visible()
+    expect(page.get_by_role("button", name="Undo")).to_have_count(0)
+    expect(page.get_by_role("button", name="Issue token")).to_have_count(0)
+    account.refresh_from_db()
+    assert not account.is_active
+    page.goto(f"{live_server.url}/service-accounts")
+    settled(page)
+    expect(page.get_by_text("Inactive", exact=True)).to_be_visible()
