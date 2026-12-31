@@ -1407,8 +1407,11 @@ section + section > .detailTitle {
 [data-title-stack]:has(.titleField) {
   flex: 0 1 auto;
 }
-/* The "?" of a title stands after it, on its first line and clear of the input's error mark. */
+/* The "?" of a title stands after it, on its first line, and then the star, as beside a label: the
+   box keeps the room of both, read or edited. */
 [data-title-stack]:has(> .titleHelp) {
+  --help-room: calc(var(--space-2) + var(--help-gap) + var(--text-14));
+  --star-room: calc(var(--help-room) + var(--space-4));
   grid-template-columns: minmax(0, auto) auto;
   justify-content: start;
 }
@@ -1421,11 +1424,7 @@ section + section > .detailTitle {
   inline-size: calc(var(--help-gap) + var(--text-14));
   block-size: var(--control-height);
   /* with --help-gap before the picture: as far from the name as the gear is */
-  margin-inline-start: var(--space-2);
-}
-/* A refused name has its mark just after the box, past the star. */
-[data-title-stack]:has([aria-invalid="true"]) > .titleHelp {
-  margin-inline-start: var(--space-8);
+  margin-inline-start: calc(var(--space-2) - var(--star-room));
 }
 [data-record-kind] {
   margin: 0;
@@ -2200,7 +2199,9 @@ section + section > .detailTitle {
   align-items: center;
   inset-block: 0;
   /* in the room the box keeps after its words, on the last line of them */
-  inset-inline-start: calc(100% - var(--star-room) + var(--space-1));
+  inset-inline-start: calc(
+    100% - var(--star-room) + var(--help-room, 0rem) + var(--space-1)
+  );
   align-items: flex-end;
   padding-block-end: max(0rem, (var(--control-height) - 1lh) / 2);
   font-size: var(--title-size);

@@ -332,7 +332,10 @@ def test_the_star_follows_the_words_and_lies_on_nothing(signed_in, live_server, 
         if typed:
             page.get_by_role("textbox", name="Name", exact=True).fill(typed)
         seen = page.evaluate(TITLE_JS)
-        assert 0 <= seen["star"][0] - seen["words"] <= 8, (route, seen)
+        # as beside a label: the words, their help if they have one, then the star
+        before = seen["help"][1] if seen["help"] else seen["words"]
+        assert 0 <= seen["star"][0] - before <= 8, (route, seen)
+        assert not seen["help"] or 0 <= seen["help"][0] - seen["words"] <= 14, (route, seen)
     go(page, live_server, "/secrets/new", width)
     page.get_by_role("button", name="Save changes").click()
     page.locator("main article [data-state=error]").first.wait_for()
