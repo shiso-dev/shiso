@@ -21,6 +21,48 @@ export const holdsOf = (values: Values) =>
 export const termPart = (term: Term) => JSON.stringify(term);
 const list = (value: string | null) => (value ?? "").split(",").filter(Boolean);
 
+type Preset = { key: string; label: string; group?: number };
+
+/** The active filters as their tags: those of one group are one ("a or b"). A numbered key
+ * (`name~1`, added to a favourite) stands apart. */
+export function filterTags(active: string[], filters: Preset[]) {
+  const of = (key: string) =>
+    filters.find((filter) => filter.key === fieldName(key));
+  const tags = new Map<string, string[]>();
+  for (const key of active) {
+    const tag = `${of(key)?.group ?? 0}${key.slice(fieldName(key).length)}`;
+    tags.set(tag, [...(tags.get(tag) ?? []), key]);
+  }
+  return [...tags.values()].map((keys) => ({
+    keys,
+    label: keys.map((key) => of(key)?.label ?? key).join(" or "),
+  }));
+}
+
+/** The filters after a press in the menu. What is added to a favourite must match it too, so
+ * beside a held filter of its group it takes a number, as words do. */
+export function toggledFilters(
+  active: string[],
+  filters: Preset[],
+  key: string,
+  held = new Set<string>(),
+) {
+  const others = active.filter((item) => fieldName(item) !== key);
+  if (others.length < active.length) return others;
+  let add = key;
+  for (
+    let n = 1;
+    filterTags([...active, add], filters).some(
+      (tag) =>
+        tag.keys.includes(add) &&
+        tag.keys.some((item) => held.has(`filter:${item}`)),
+    );
+    n++
+  )
+    add = `${key}~${n}`;
+  return [...active, add];
+}
+
 /** What of the address is the favourite's (`held`: the words and keys of the tags it stands for),
  * and the change that clears it. Null without a note of it, "broken" once a part is gone. */
 export function leftOfFavourite(
@@ -71,8 +113,11 @@ export function leftOfFavourite(
       // what was added is now the field's own again
       ...writeTerms(left.map(([key, text]) => [fieldName(key), text])),
       filter:
-        filters.filter((key) => !heldFilters.includes(key)).join(",") ||
-        undefined,
+        [
+          ...new Set(
+            filters.filter((key) => !heldFilters.includes(key)).map(fieldName),
+          ),
+        ].join(",") || undefined,
       domain,
       ...(group && { group_by: undefined, expanded: undefined }),
       favorite: undefined,

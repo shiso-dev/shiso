@@ -30,6 +30,8 @@ export interface ViewNode {
   children?: ViewNode[];
   group_by?: { key: string; label: string; periods?: string[] }[];
   shared_filters?: boolean;
+  /** A filter's group (0 where absent): those of one group mean "or". */
+  group?: number;
   /** Row selection with one action for the selected rows (the list declares it). */
   bulk?: { key: string; label: string };
   filter_options?: FilterOption[];
