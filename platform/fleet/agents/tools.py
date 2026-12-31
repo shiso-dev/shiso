@@ -13,6 +13,7 @@ import platform
 import re
 import socket
 import ssl
+import stat
 import tempfile
 import time
 from collections.abc import Iterator
@@ -56,6 +57,7 @@ PROGRAMS = {
 }
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_PROGRAM = 128 * 1024 * 1024  # what an agent takes (release.MaxBinaryBytes)
+MODE = 0o755  # of a kept program: SHISO runs it too, and only its owner writes it
 MAX_REDIRECTS = 4
 TIMEOUT = 600.0  # seconds, for one archive
 LONGEST_PAUSE = 6 * 3600
@@ -122,7 +124,12 @@ def kept(name: str) -> Path | None:
     if (entry := named(name)) is None:
         return None
     path = folder() / entry.sha256
-    return path if path.is_file() and path.stat().st_size == entry.size else None
+    if not path.is_file() or (found := path.stat()).st_size != entry.size:
+        return None
+    if stat.S_IMODE(found.st_mode) != MODE:
+        with contextlib.suppress(OSError):  # not its owner: the agents are served all the same
+            path.chmod(MODE)
+    return path
 
 
 def path_of(program: str) -> Path | None:
@@ -277,7 +284,7 @@ def _keep(name: str, packed: bytes) -> None:
                 beside.write(program)
                 beside.flush()
                 os.fsync(beside.fileno())
-                os.chmod(beside.name, 0o644)  # the web process reads it, whoever wrote it
+                os.chmod(beside.name, MODE)  # the web process reads it, whoever wrote it
                 os.replace(beside.name, folder() / entry.sha256)
             finally:
                 Path(beside.name).unlink(missing_ok=True)
