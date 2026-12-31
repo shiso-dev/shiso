@@ -6,6 +6,8 @@ import type { paths } from "./schema";
 export const TWO_STEP_REQUIRED = "two_step_required";
 /** The code of a 403 for a request of nobody signed in: the session was ended elsewhere. */
 export const NOT_SIGNED_IN = "not_signed_in";
+/** The code of a refusal of a session the server has ended. */
+export const SESSION_EXPIRED = "session_expired";
 const TWO_STEP_SET_UP = "/accounts/2fa/totp/activate/";
 
 /** The `code` of a coded refusal, from its parsed body. */
@@ -81,7 +83,7 @@ const nextHere = () =>
 
 let settingUp = false; // every request is refused: the page is loaded once
 
-/** A 401 with the code `session_expired` means the server signed the person out (decision
+/** A 401 or 403 with the code `session_expired` means the server signed the person out (decision
  * 0123): go to sign-in and come back to this route; so does a 403 with `not_signed_in`. A 403
  * with `two_step_required` means the person must set up two-step sign-in: load that page, which
  * opens this route afterwards. Nothing is saved on the way out. */
@@ -94,7 +96,7 @@ export async function endSessionOn(response: Response) {
       .catch(() => null),
   );
   if (
-    (response.status === 401 && code === "session_expired") ||
+    code === SESSION_EXPIRED ||
     // Not while the person's own Sign out is on its way: it takes the page.
     (response.status === 403 &&
       code === NOT_SIGNED_IN &&
