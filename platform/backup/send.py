@@ -70,7 +70,7 @@ def _store(environment: Environment, destination: Destination) -> Repository | N
         Repository.objects.filter(
             environment=environment, destination=destination, key=key.fingerprint,
             period=stores.period(destination, timezone.now()),
-            ready_at__isnull=False, expires_at=None,
+            ready_at__isnull=False, expires_at=None, closed_at=None,
         ).first()
     )  # fmt: skip
 
@@ -309,14 +309,24 @@ def _was_seen(copy: BackupCopy) -> bool:
 
 def _ended(copy: BackupCopy, error: str, code: str) -> None:
     """A server without restic gets it by itself, and what the storage does not hold is sent once
-    more: such a copy waits and is sent by a new operation."""
-    if error not in SENT_AGAIN or copy.retries >= len(RETRY_PAUSES):
+    more: such a copy waits and is sent by a new operation. So is one whose store was closed before
+    its job asked for the password: the next operation takes the next store."""
+    closed = error == "no_secrets" and _store_closed(copy)
+    if not (error in SENT_AGAIN or closed) or copy.retries >= len(RETRY_PAUSES):
         _fail(copy, error, code)
         return
     copy.state, copy.error, copy.code, copy.operation = S.WAITING, error, code, None
     copy.retry_at = timezone.now() + RETRY_PAUSES[copy.retries]
     copy.retries += 1
     copy.save(update_fields=["state", "error", "code", "operation", "retry_at", "retries"])
+
+
+def _store_closed(copy: BackupCopy) -> bool:
+    """Whether the store that this send was planned for is closed: a copy that was seen keeps its
+    old one until the send succeeds."""
+    assert copy.operation is not None  # only a send's own end says `no_secrets`
+    planned = services.latest_effects(copy.operation)[0]["store"]
+    return Repository.objects.filter(pk=planned, closed_at__isnull=False).exists()
 
 
 def start_given(task: AgentTask) -> None:

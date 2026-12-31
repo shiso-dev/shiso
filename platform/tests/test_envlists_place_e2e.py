@@ -76,8 +76,8 @@ def round_trip(page: Any, field: str, to: int) -> None:
             expect(discard).to_be_visible()
             stays(page, mark, step + " Edit")
             now = focused(page)
-            if now["tag"] != "FORM":  # no field in view: the form around the sheet
-                assert now["inside"], (step, now)
+            assert now["inside"], (step, now)
+            if not now["title"]:  # the title field also out of view: never the form
                 assert now["line"] - 1 <= now["top"] and now["bottom"] <= now["page"] + 1, now
             if end == "Save":
                 type_in(page.get_by_role("textbox", name=field, exact=True), f"Renamed{n}")

@@ -17,7 +17,7 @@ from django.db import connections, transaction
 from django.db.models import F, Min, Q, QuerySet
 from django.utils import timezone
 
-from backup import looking, restic, send, services
+from backup import locks, looking, restic, send, services
 from backup.models import BackupCopy, Repository
 from base.vault import services as vault
 
@@ -26,13 +26,16 @@ ASK_AGAIN = timedelta(hours=1)  # the least between the two answers that say a s
 AT_ONCE = 4
 SNAPSHOT_ID = re.compile(r"[0-9a-f]{64}")
 S = BackupCopy.State
+# what the look at the locks says of a copy; a list neither writes over these nor clears them
+LOCK_WORDS = (Repository.NOT_LOCKED, Repository.LOCK_SHORT, locks.NO_ANSWER)
 logger = logging.getLogger(__name__)
 
 
 def _listable() -> QuerySet[BackupCopy]:
     """The copies that a list of their store is compared with: those that SHISO saw once."""
     seen = Q(state=S.STORED, seen_at__isnull=False) | Q(state=S.MISSING)
-    return looking.own_copies().filter(seen)
+    own = BackupCopy.in_its_own_store()
+    return BackupCopy.objects.filter(own, seen, destination__kind="s3")
 
 
 def _due() -> list[Repository]:
@@ -122,6 +125,9 @@ def _gone(looked: BackupCopy) -> None:
 
 @transaction.atomic
 def _back(looked: BackupCopy) -> None:
+    # the files may have been laid there anew: only a new whole look at the locks lets it count.
+    # The store's row first, as the look at the locks takes them.
+    Repository.objects.filter(pk__in=[looked.repository_id]).update(locks_looked_at=None)
     rows = looking._still(looked).select_for_update(of=("self",))
     if (copy := rows.first()) is None:
         return
@@ -135,18 +141,19 @@ def _back(looked: BackupCopy) -> None:
 def _not_seen(copies: list[BackupCopy], why: str) -> None:
     rows = BackupCopy.objects.filter(pk__in=[one.pk for one in copies])
     rows.filter(unseen_since=None).update(unseen_since=timezone.now())
-    rows.update(unseen_why=why)
+    rows.exclude(unseen_why__in=LOCK_WORDS).update(unseen_why=why)
 
 
 def _compare(store: Repository, copies: list[BackupCopy], found: set[str]) -> None:
     seen = BackupCopy.objects.filter(pk__in=[one.pk for one in copies])
-    seen.exclude(unseen_since=None).update(unseen_since=None, unseen_why="")
+    mine = seen.exclude(unseen_why__in=LOCK_WORDS)
+    mine.exclude(unseen_since=None).update(unseen_since=None, unseen_why="")
     for copy in copies:
         if copy.state == S.STORED and copy.snapshot not in found:
             _gone(copy)
     known = BackupCopy.objects.filter(repository=store).values_list("snapshot", flat=True)
     Repository.objects.filter(pk=store.pk).update(
-        unknown_snapshots=len(found - set(known)), looked_at=timezone.now()
+        unknown_snapshots=len(found - set(known)), looked_at=timezone.now(), no_store_since=None
     )
 
 
@@ -154,16 +161,20 @@ def _no_store(store: Repository, copies: list[BackupCopy]) -> None:
     """One such answer can be the storage in maintenance: the copies stop counting, and the store
     stays due. A second one an hour later, with no answer of another kind between, says they are
     gone."""
-    stored = [one for one in copies if one.state == S.STORED]
-    if any(one.unseen_why != "no_store" for one in stored):
-        with transaction.atomic():  # the word never stands without its hour
-            _not_seen(copies, "no_store")
-            rows = BackupCopy.objects.filter(pk__in=[one.pk for one in stored])
-            rows.update(look_tried_at=timezone.now())  # when this was first said
-        return
-    since = timezone.now() - ASK_AGAIN
-    if all(one.look_tried_at and one.look_tried_at <= since for one in stored):
-        _compare(store, copies, set())
+    if any(one.state == S.STORED for one in copies):
+        if store.no_store_since is None:
+            with transaction.atomic():  # the word never stands without its hour
+                _not_seen(copies, "no_store")
+                Repository.objects.filter(pk=store.pk).update(no_store_since=timezone.now())
+            return
+        if store.no_store_since > timezone.now() - ASK_AGAIN:
+            return
+    _compare(store, copies, set())
+
+
+def _another_answer(store: Repository) -> None:
+    """Anything but "no store there" ends the wait for a second such answer."""
+    Repository.objects.filter(pk=store.pk).update(no_store_since=None)
 
 
 def _looked(looks: Looks) -> None:
@@ -222,6 +233,7 @@ class _Run:
             try:
                 found = done.result()
             except restic.CouldNotLook as error:
+                _another_answer(store)
                 _not_seen(copies, error.why)
                 self.leave_out(store, error)
                 return
@@ -263,6 +275,7 @@ class _Run:
         logger.exception("store %s could not be listed", store.pk)
         self.broken.append(f"store {store.pk}")
         try:
+            _another_answer(store)
             copies = _copies(store) if copies is None else copies
             if only:
                 rows = BackupCopy.objects.filter(pk__in=[one.pk for one in copies], state=only)

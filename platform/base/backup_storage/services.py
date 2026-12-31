@@ -203,6 +203,13 @@ def _protect(
         audit.record(actor, "destination.protection_changed", destination, detail=detail)
 
 
+def lock_missing(destination: Destination, reason: str) -> None:
+    """A file on it was found without its lock: it loses "Unchangeable" until a test proves it
+    again. Call it inside a transaction that holds the destination's row."""
+    row = Destination.objects.select_for_update().get(pk=destination.pk)
+    _protect(None, row, Protection.CHANGEABLE, reason, looked=False)
+
+
 def look_again() -> tuple[int, int, int]:
     """Whether every "Unchangeable" is still true, by reading only: how many were seen, lost it,
     and could not be asked. It takes the word away and never gives it: that needs a test. A storage

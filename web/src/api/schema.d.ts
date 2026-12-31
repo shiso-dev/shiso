@@ -153,6 +153,22 @@ export interface paths {
         patch: operations["mail_messages_partial_update"];
         trace?: never;
     };
+    "/api/v1/mail/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mail_preferences_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["mail_preferences_partial_update"];
+        trace?: never;
+    };
     "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
         parameters: {
             query?: never;
@@ -3608,6 +3624,11 @@ export interface components {
                 };
             };
             readonly severity_look: components["schemas"]["IncidentSeverityLook"] | null;
+            /**
+             * @description What is wrong and where. The page shows the project before it, so a place that already
+             *     starts with the project's name gives that start up.
+             */
+            readonly title: string;
         };
         IncidentListResponse: components["schemas"]["IncidentPage"] | components["schemas"]["ListGroups"];
         IncidentPage: {
@@ -3955,6 +3976,18 @@ export interface components {
                 };
             };
         };
+        NotificationChoice: {
+            notification: components["schemas"]["NotificationEnum"];
+            readonly has_email: boolean;
+            readonly can_send: boolean;
+            readonly note: string;
+        };
+        /**
+         * @description * `bell` - bell
+         *     * `email` - email
+         * @enum {string}
+         */
+        NotificationEnum: "bell" | "email";
         Observation: {
             /** Format: date-time */
             observed_at: string | null;
@@ -3990,6 +4023,8 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            /** @description The projects of the environments it acts on that its title does not name already. */
+            readonly project_name: string;
             readonly status: components["schemas"]["OperationStatusEnum"];
         };
         OperationAudit: {
@@ -4041,6 +4076,8 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            /** @description The projects of the environments it acts on that its title does not name already. */
+            readonly project_name: string;
             readonly approvals: components["schemas"]["Approval"][];
             readonly steps?: components["schemas"]["OperationStep"][];
             readonly result?: unknown;
@@ -4713,6 +4750,9 @@ export interface components {
             /** Format: date-time */
             ends_at?: string;
             reason?: string;
+        };
+        PatchedNotificationChoiceRequest: {
+            notification?: components["schemas"]["NotificationEnum"];
         };
         /** @description One person and their access: the record page of People and access. */
         PatchedPersonRequest: {
@@ -6117,6 +6157,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    mail_preferences_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChoice"];
+                };
+            };
+        };
+    };
+    mail_preferences_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedNotificationChoiceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChoice"];
                 };
             };
         };

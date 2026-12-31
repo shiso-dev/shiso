@@ -26,10 +26,12 @@ class AlertMute(models.Model):
                 fields=["user", "environment"],
                 condition=models.Q(environment__isnull=False),
                 name="alertmute_user_environment_uniq",
+                violation_error_message="You already muted this.",
             ),
             models.UniqueConstraint(
                 fields=["user", "project"],
                 condition=models.Q(project__isnull=False),
                 name="alertmute_user_project_uniq",
+                violation_error_message="You already muted this.",
             ),
         ]

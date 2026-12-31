@@ -220,6 +220,7 @@ def later(minutes: int) -> None:
     """Time goes by since each copy's last answer."""
     ago = timedelta(minutes=minutes)
     BackupCopy.objects.update(look_tried_at=F("look_tried_at") - ago)
+    Repository.objects.update(no_store_since=F("no_store_since") - ago)
 
 
 def states() -> set[str]:

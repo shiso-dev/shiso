@@ -6,6 +6,7 @@ Also the people, service-account and API-token endpoints (administrator only).
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.permissions import BasePermission
@@ -25,10 +26,13 @@ from base.accounts.read_api import (
 )
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.unique_words import taken_in_database
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
-    """Service-level ValidationError becomes a 400 instead of a 500."""
+    """Service-level ValidationError and a taken unique value become a 400 instead of a 500."""
+    if isinstance(exc, IntegrityError) and (said := taken_in_database(exc, context.get("view"))):
+        exc = serializers.ValidationError(said)
     if isinstance(exc, DjangoValidationError):
         exc = serializers.ValidationError(
             exc.message_dict if hasattr(exc, "error_dict") else exc.messages

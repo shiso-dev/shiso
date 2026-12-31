@@ -11,10 +11,10 @@ from typing import Any
 
 from django.core.management import CommandError
 from django.db import transaction
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, QuerySet
 from django.utils import timezone
 
-from backup import restic, send
+from backup import locks, restic, send
 from backup.models import BackupCopy, Repository
 from base.vault import services as vault
 
@@ -23,24 +23,14 @@ RUN_SECONDS = 20 * 60  # a run begins no look after this; read at each use
 logger = logging.getLogger(__name__)
 
 
-def own_copies() -> QuerySet[BackupCopy]:
-    """The copies that SHISO may look for, each only in the environment's own store on a destination
-    of its client or of everybody. Of a deleted environment only the store still says whose."""
-    deleted = Q(backup__environment=None)
-    mine = Q(destination__client=None) | Q(destination__client=F("backup__environment__client"))
-    same = Q(repository__environment=F("backup__environment"))
-    return BackupCopy.objects.filter(
-        mine | deleted,
-        same | (deleted & Q(repository__environment=None)),
-        destination__kind="s3",
-        repository__destination=F("destination"),
-    )
-
-
 def _unseen() -> QuerySet[BackupCopy]:
     """What is to be looked for."""
-    return own_copies().filter(
-        state=BackupCopy.State.STORED, seen_at=None, backup__environment__isnull=False
+    return BackupCopy.objects.filter(
+        BackupCopy.in_its_own_store(),
+        state=BackupCopy.State.STORED,
+        seen_at=None,
+        destination__kind="s3",
+        backup__environment__isnull=False,
     )
 
 
@@ -75,7 +65,7 @@ def _folder(listed: Any, copy: BackupCopy) -> str | None:
 def _held(copy: BackupCopy) -> bool:
     """Whether the store holds the backup as it was made."""
     store = copy.repository
-    assert store is not None  # `own_copies`
+    assert store is not None  # `in_its_own_store`
     password = vault.get(store.secret_name)
     with restic.opened(copy.destination, password, store.path) as opened:
         listed, manifest = bytearray(), hashlib.sha256()
@@ -110,6 +100,8 @@ def _found(looked: BackupCopy, there: bool) -> None:
     copy.seen_at = timezone.now() if there else None
     copy.save(update_fields=["seen_at", "unseen_since", "unseen_why"])
     if there:
+        # the store answered: what said it was gone begins anew
+        Repository.objects.filter(pk__in=[copy.repository_id]).update(no_store_since=None)
         send.use_if_counting(copy)
     else:
         send.not_in_storage(copy)
@@ -146,13 +138,19 @@ def _look(copy: BackupCopy) -> bool:
 
 def look_at_copies() -> int:
     """One look at each copy not seen yet, the one whose last try is longest ago first; then the
-    lists of the stores that are due (`night`). Returns how many copies; after all of them, raises
-    when one broke."""
+    lists of the stores that are due (`night`) and a look at the locks of the stores that need it.
+    Returns how many copies; after all, raises when one broke."""
     from backup import night  # it imports this module
 
-    end = time.monotonic() + RUN_SECONDS
-    half = end - RUN_SECONDS / 2  # the rest is for the lists, however slow these looks are
-    looked, broken, away = 0, [], set()
+    start = time.monotonic()
+    end = start + RUN_SECONDS
+    half = start + RUN_SECONDS / 2  # the rest is for the lists, however slow these looks are
+    looked, away = 0, set[int]()
+    # The stores that waited since the last run first: the copies below may use up their time. These
+    # looks end early enough to leave the copies some of theirs, and the lists all of theirs.
+    first = start + min(RUN_SECONDS, locks.FIRST_SECONDS)
+    no_locks = set[int]()  # a store that cannot be read says nothing about the copies beside it
+    broken = locks.look_at_locks(no_locks, first, first)
     waiting = _unseen().order_by(F("look_tried_at").asc(nulls_first=True), "pk")
     rows = list(waiting.select_related("backup", "destination", "repository"))
     for at, copy in enumerate(rows, 1):
@@ -170,6 +168,7 @@ def look_at_copies() -> int:
             logger.exception("copy %s could not be looked at", copy.pk)
             broken.append(f"copy {copy.pk}")
     broken += night.list_stores(end)
+    broken += locks.look_at_locks(away | no_locks, end)
     if broken:
         raise CommandError(f"not looked at, because of an error: {', '.join(broken)}")
     return looked

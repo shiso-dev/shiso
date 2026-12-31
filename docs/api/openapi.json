@@ -524,6 +524,69 @@
                 }
             }
         },
+        "/api/v1/mail/preferences": {
+            "get": {
+                "operationId": "mail_preferences_retrieve",
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "mail_preferences_partial_update",
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificationChoiceRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
             "get": {
                 "operationId": "mail_threads_attachments_list",
@@ -17700,6 +17763,11 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "What is wrong and where. The page shows the project before it, so a place that already\nstarts with the project's name gives that start up.",
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -17726,7 +17794,8 @@
                     "severity",
                     "severity_look",
                     "state",
-                    "subject"
+                    "subject",
+                    "title"
                 ]
             },
             "IncidentListResponse": {
@@ -19098,6 +19167,40 @@
                     "text"
                 ]
             },
+            "NotificationChoice": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
+                    },
+                    "has_email": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_send": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "note": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "can_send",
+                    "has_email",
+                    "note",
+                    "notification"
+                ]
+            },
+            "NotificationEnum": {
+                "enum": [
+                    "bell",
+                    "email"
+                ],
+                "type": "string",
+                "description": "* `bell` - bell\n* `email` - email"
+            },
             "Observation": {
                 "type": "object",
                 "properties": {
@@ -19235,6 +19338,11 @@
                         ],
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19251,6 +19359,7 @@
                     "created_at",
                     "id",
                     "plan_revision",
+                    "project_name",
                     "status",
                     "status_look",
                     "status_url",
@@ -19449,6 +19558,11 @@
                         ],
                         "readOnly": true
                     },
+                    "project_name": {
+                        "type": "string",
+                        "description": "The projects of the environments it acts on that its title does not name already.",
+                        "readOnly": true
+                    },
                     "approvals": {
                         "type": "array",
                         "items": {
@@ -19583,6 +19697,7 @@
                     "passed_approval",
                     "plan_identifiers",
                     "plan_revision",
+                    "project_name",
                     "rejection_reason",
                     "repository_status",
                     "run_seconds",
@@ -21313,6 +21428,14 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    }
+                }
+            },
+            "PatchedNotificationChoiceRequest": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
                     }
                 }
             },

@@ -20,5 +20,9 @@
       <field name="action">backup.lost</field>
       <field name="detail_keys" eval="['backup', 'database', 'destination']"/>
     </record>
+    <record id="audit_auditeventtype_backup_store_closed" model="audit.AuditEventType">
+      <field name="action">backup.store_closed</field>
+      <field name="detail_keys" eval="['destination', 'environment', 'number', 'reason']"/>
+    </record>
   </data>
 </odoo>

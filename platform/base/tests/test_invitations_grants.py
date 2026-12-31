@@ -229,8 +229,10 @@ def test_roles_are_visible_to_any_authenticated_user_but_not_anonymous(developer
         "functional_consultant",
     }
     assert (
-        len(roles["developer"]) == 21
-    )  # 16 of the matrix, two of 0049, add_servers (0117), receive_alerts (0170), Clear history
+        len(roles["developer"]) == 22
+    )  # 16 of the matrix, two of 0049, add_servers (0117), receive_alerts (0170), Clear history,
+    # manage_connections
+    assert roles["developer"]["manage_connections"] == "none"
     assert roles["developer"]["initiate_prod_deploy"] == "request"
 
 

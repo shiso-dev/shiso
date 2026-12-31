@@ -78,6 +78,7 @@ class Operation(models.Model):
             models.UniqueConstraint(
                 fields=["principal", "action_type", "idempotency_key"],
                 name="operation_idempotency_uniq",
+                violation_error_message="This operation was already requested.",
             )
         ]
 

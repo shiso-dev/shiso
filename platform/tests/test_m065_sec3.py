@@ -249,7 +249,7 @@ def test_a_mail_attempt_that_was_given_up_sends_nothing_and_leaves_nothing(
         server = server_for(found, security)
         started = time.monotonic()
         sent = mail.deliver(server, "to@example.com", "s", "b")
-        assert not sent.ok and sent.error == "Timed out."
+        assert not sent.ok and sent.error == "Timed out. Check the host, the port and the firewall."
         assert time.monotonic() - started < LIMIT + 1.5
         gone_quietly(found, before)
         assert found.messages == []
@@ -340,7 +340,7 @@ def test_one_step_over_the_timeout_still_fails():
     with peer(smtp_handler(greet)) as found:
         started = time.monotonic()
         sent = mail.deliver(server_for(found), "to@example.com", "s", "b")
-        assert not sent.ok and sent.error == "Timed out."
+        assert not sent.ok and sent.error == "Timed out. Check the host, the port and the firewall."
         assert time.monotonic() - started < LIMIT + 1
 
 

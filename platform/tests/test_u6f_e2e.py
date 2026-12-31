@@ -91,7 +91,9 @@ def test_an_administrator_adds_a_client_with_an_address_and_two_people_then_edit
     page.get_by_role("textbox", name="Row 2 Name").fill("Twin")
     page.get_by_role("textbox", name="Row 2 Email").fill("sana@gamma.test")
     page.get_by_role("button", name="Save changes", exact=True).click()
-    expect(page.get_by_text("Another person here already has this email.").first).to_be_visible()
+    expect(
+        page.get_by_text("This client already has a contact with this email.").first
+    ).to_be_visible()
     assert len(client_row(page, live_server, "gamma")["contacts"]) == 1
 
 

@@ -71,8 +71,12 @@ def test_a_target_the_person_may_not_see_is_not_named(named):
     user = person("one-client", client=named.a)
     [label] = labels(user)
     assert MINE in label and THEIRS not in label
-    title = api_as(user).get(f"/api/v1/models/operations.operation/{operation.pk}").json()["title"]
-    assert label == title
+    Project.objects.filter(pk=theirs.project_id).update(name="Borealis project")
+    url = f"/api/v1/models/operations.operation/{operation.pk}"
+    shown = api_as(user).get(url).json()
+    assert label == shown["title"]
+    assert shown["project_name"] == "Cedar project"
+    assert api_as(admin).get(url).json()["project_name"] == "Borealis project, Cedar project"
     assert THEIRS in labels(admin)[0]
 
 

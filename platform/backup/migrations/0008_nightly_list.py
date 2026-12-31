@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('backup', '0006_copy_seen'),
+        ('backup', '0007_store_locks'),
         ('discovery', '0010_place_name_and_served'),
         ('operations', '0013_when_a_job_ran'),
         ('tenancy', '0007_client_is_active'),
@@ -25,6 +25,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='repository',
             name='looked_at',
+            field=models.DateTimeField(null=True),
+        ),
+        migrations.AddField(
+            model_name='repository',
+            name='no_store_since',
             field=models.DateTimeField(null=True),
         ),
         migrations.AddField(

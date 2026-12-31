@@ -20,6 +20,8 @@ from base.view_engine import access
 from base.view_engine.declarations import Chatter
 from base.view_engine.registry import declarations
 
+ACCOUNT = "accounts.user"  # the record label of a person's own account
+
 
 def chatter_api(label: str) -> Any | None:
     """The model API of `label` (any case) when its form has a `<chatter/>`, else None."""
@@ -149,3 +151,8 @@ def readers(api: Any, record_id: str, among: Iterable[int] | None = None) -> lis
 
 def person_name(person: User) -> str:
     return person.get_full_name() or person.username
+
+
+def author_name(author: User | None) -> str:
+    """Who wrote; "System" where no person is named, as the system actor itself is called."""
+    return person_name(author) if author else "System"
