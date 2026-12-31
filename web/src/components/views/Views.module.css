@@ -2331,7 +2331,8 @@ span + .frame:has(> .lineTable) {
     flex-basis: 100%;
   }
   /* at most three lines of tags, then they scroll inside; the pictures at the ends stand still */
-  .searchTags {
+  /* from the fourth tag on: up to three tags never need more than three lines */
+  .searchTags:has(> :nth-child(4)) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
