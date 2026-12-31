@@ -92,3 +92,12 @@ def test_a_box_of_several_tags_uses_the_width(page: Page, live_server, ui_world,
         else:
             # three lines of tags and the field's own, the rest scrolls inside
             assert at["height"] <= 4 * 44 + 8, at
+
+
+def test_an_unknown_search_field_is_left_out_and_said(page: Page, live_server, ui_world):
+    authenticate(page, live_server, ui_world["users"]["administrator"])
+    # at once, not after the rows: a notice goes away by itself
+    page.goto(f"{live_server.url}/environments?search=x&search_field=client")
+    expect(page.get_by_text("This list cannot be searched by").first).to_be_visible()
+    expect(page.locator("main table")).to_be_visible(timeout=45000)
+    expect(page.get_by_text("This did not load")).to_have_count(0)

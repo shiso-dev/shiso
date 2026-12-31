@@ -6,6 +6,7 @@ import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
 import type { ListPage, ViewNode } from "../../lib/view-types";
 import { ListToolbar } from "./ListToolbar";
+import { getNotifications } from "../../lib/notifications";
 
 window.addEventListener("popstate", (event) => window.layerPop?.(event), true);
 
@@ -133,5 +134,8 @@ it("leaves out a search field the list does not know, and says so", () => {
   expect(change).toHaveBeenCalledExactlyOnceWith(
     { search: "b", search_field: "name" },
     true,
+  );
+  expect(getNotifications().items.map((toast) => toast.message)).toContain(
+    "This list cannot be searched by “client”, so that search was left out.",
   );
 });
