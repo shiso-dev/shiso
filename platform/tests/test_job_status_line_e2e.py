@@ -90,11 +90,12 @@ def test_the_time_of_the_last_step_ends_with_the_card(
 def test_the_open_tab_stays_open_when_the_steps_come(page, live_server):  # noqa: F811
     ensure_roles()
     operation = make_operation()
-    times(operation, S.QUEUED)
+    agent, _ = make_agent()
+    # without a target nobody is shown a plan, so there would be no Plan tab
+    times(operation, S.QUEUED, targets=[{"type": "host", "id": agent.host_id}])
     open_operation(page, live_server, operation, 1440)
     plan = page.get_by_role("tab", name="Plan")
     expect(plan).to_have_attribute("aria-selected", "true", timeout=SLOW)
-    agent, _ = make_agent()
     make_task(agent, operation=operation)
     times(operation, S.RUNNING, started_at=timezone.now())
     expect(page.get_by_role("tab", name="Steps")).to_be_visible(timeout=SLOW)
