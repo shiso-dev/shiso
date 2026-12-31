@@ -89,6 +89,14 @@ difference = '''+ permission accounts.rolecapability.view_rolecapability: Can vi
 reason = "accounts 0037 changed the displayed name of the model; Django never renames a permission that exists. SHISO gives roles, not these."
 
 [[accepted]]
+difference = '''accounts_rolecapability: rows added'''
+reason = "The default levels of the new permission Manage servers, one for each role (fleet/agents/data/accounts_rolecapability_data.xml)."
+
+[[accepted]]
+difference = '''modules_module.depends: values changed'''
+reason = "server_config now depends on mail: it writes to the chatter of an environment and a server."
+
+[[accepted]]
 difference = '''accounts_externalid: rows lost'''
 reason = "The two retry settings of alerts moved to base, for every email and webhook; their data file gives them their new names."
 
@@ -115,3 +123,11 @@ reason = "The permissions that came after the older version, from accounts_role_
 [[accepted]]
 difference = '''configuration_setting.default: values changed'''
 reason = "Two-step sign-in is for everyone now: the shipped default of base.mfa_required_roles (0181 point 1; migration configuration 0010)."
+
+[[accepted]]
+difference = '''mail_follower.model: values changed'''
+reason = "mail 0004_service_account_history: what was written about a service account moves from its person model to its own page."
+
+[[accepted]]
+difference = '''mail_message.model: values changed'''
+reason = "mail 0004_service_account_history: what was written about a service account moves from its person model to its own page."

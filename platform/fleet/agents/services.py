@@ -406,6 +406,29 @@ def record_replaced_key(agent: Agent) -> None:
         )
 
 
+@transaction.atomic
+def _keep_server_keys(agent: Agent, keys: list[str], date: str) -> None:
+    """`date` is of the yes, "" from an agent that does not say it."""
+    before, told = (
+        Agent.objects.select_for_update()
+        .values_list("server_keys", "server_yes_date")
+        .get(pk=agent.pk)
+    )
+    changes: dict[str, Any] = {}
+    if before != keys:
+        changes["server_keys"] = keys
+        if not (keys and before):
+            changes["server_keys_since"] = timezone.now() if keys else None
+    if date and date != told:
+        changes["server_yes_date"] = date
+        if told and keys:  # taken back and given again between two heartbeats
+            changes["server_keys_since"] = timezone.now()
+    if changes:
+        Agent.objects.filter(pk=agent.pk).update(**changes)
+    agent.server_keys = keys
+    agent.on_server_keys(before)
+
+
 def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
     """Store version, protocol range, skew and the unfinished list, hand the samples on; True when
     the machine id is the enrolled one. A mismatch flags the agent (section 8) until a heartbeat
@@ -420,6 +443,9 @@ def record_heartbeat(agent: Agent, body: dict[str, Any]) -> bool:
         unfinished=body["unfinished"],
         wrong_host=not matches,
     )
+    if matches and "server" in body:  # absent: an older agent, or its first beat after a start
+        said = body["server"]
+        _keep_server_keys(agent, sorted(said["approval_keys"]), said.get("since", ""))
     if body.get("samples"):
         agent.on_samples(body["samples"], timezone.now())
     return matches

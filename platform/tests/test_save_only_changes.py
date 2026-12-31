@@ -92,6 +92,8 @@ RECORDS: dict[str, Callable[[Any, Any], Any]] = {
 }
 # A secret is only ever edited by giving its value again, before and after this change.
 NEEDS_VALUE = {"vault.Secret"}
+# Its form is for New only: every change of a service account is refused.
+NEVER_EDITED = {"accounts.ServiceAccount"}
 
 
 def inputs(node: dict[str, Any]) -> list[str]:
@@ -112,7 +114,13 @@ def test_every_model_with_an_editable_form_is_covered() -> None:
         for model, view in list(model_api.VIEWSETS.items())
         if "patch" in model_api._writes(view.api) and form_fields(api, model)
     }
-    assert editable - {"sample_extension.Notebook"} == set(RECORDS)
+    assert editable - {"sample_extension.Notebook"} == set(RECORDS) | NEVER_EDITED
+
+
+def test_a_service_account_is_never_edited() -> None:
+    api = api_of("boss")
+    pk = made(api, "accounts.serviceaccount", name="ci", owner=make_user("somebody").pk)
+    assert patch(api, "accounts.serviceaccount", pk, {"name": "other"}).status_code == 409
 
 
 @pytest.mark.parametrize("model", sorted(set(RECORDS) - NEEDS_VALUE))

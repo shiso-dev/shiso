@@ -510,7 +510,9 @@ def _judged(
     """A step that succeeded on the server, after the action has read its answer."""
     if refused := _record_result(operation, step_id, task, verdict.output):
         # a step that changes something has not "failed" because its answer is not liked
-        outcome = "failed" if task.type in OBSERVATION_TYPES else "needs_attention"
+        action = ACTIONS.get(operation.action_type)
+        final = action is not None and refused in action.final_reasons
+        outcome = "failed" if final or task.type in OBSERVATION_TYPES else "needs_attention"
         return steps.Verdict(outcome, refused)
     if operation.state == S.NEEDS_ATTENTION:  # an earlier attempt said so: the lease stays
         return steps.Verdict("needs_attention", "The operation needs attention already.")

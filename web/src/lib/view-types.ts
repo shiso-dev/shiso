@@ -84,8 +84,9 @@ export interface ViewNode {
   confirm?: string;
   /** The fields of the form that this question shows with it, separated by commas. */
   confirm_fields?: string;
-  /** The dialog this button opens in place of acting at once ("operation", "module", "history"). */
-  dialog?: "operation" | "module" | "history";
+  /** The dialog this button opens in place of acting at once. */
+  dialog?:
+    "operation" | "module" | "history" | "allow_operations" | "server_setup";
   input?: InputSchema;
   columns?: {
     name: string;

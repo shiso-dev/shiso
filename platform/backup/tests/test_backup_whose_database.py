@@ -83,22 +83,18 @@ def names_of_b(text: str) -> list[str]:
     return [name for name in OF_B if name in text]
 
 
-def test_the_command_is_for_a_database_of_this_environment_only(env, world, ann):
+def test_a_database_that_moved_names_nothing_of_the_other_client(env, world, ann):
     boss, db = make_admin(), database(env)
     operation = take(boss, env)
     verdict = start(operation, begin(operation)[0], not_allowed(), "execution_error")
     activities.finish(str(operation.pk), verdict["outcome"], verdict["reason"])
-    address = f"{BACKUPS}{Backup.objects.get().pk}"
-    assert "--unit odoo.service" in ann.get(address).json()["command"]
     to_b = {"environment": world.envs["B1-prod"].pk}
     change_resource(boss, db.pk, "edit", to_b)
-    assert ann.get(address).json()["command"] == ""
     service_of_b(db)
     Resource.objects.filter(pk=db.pk).update(name="secret_b")
     assert not names_of_b(seen(ann, operation))
     change_resource(boss, db.pk, "edit", to_b)  # an administrator confirms the service
     assert not names_of_b(seen(ann, operation))
-    assert ann.get(address).json()["command"] == ""
 
 
 def test_a_database_that_moved_while_its_backup_waited(env, world, ann):

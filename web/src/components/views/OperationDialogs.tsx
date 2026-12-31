@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import { ApiError, WriteError } from "../../api/client";
@@ -15,6 +21,8 @@ import {
   DialogShell,
 } from "./DialogFrame";
 import { object, ProductionSign, text } from "./Fields";
+import { RecordLink } from "./RecordLink";
+import ServerSaid from "./ServerSaid";
 import { modelRoute, recordPath } from "../../api/model-path";
 import styles from "./Views.module.css";
 
@@ -156,6 +164,10 @@ function Targets({ record, verb }: { record: RecordData; verb: string }) {
   const production = Array.isArray(record.also_affects_production)
     ? record.also_affects_production
     : [];
+  // the environment says more than the server, which the title already names
+  const environment = Array.isArray(record.environment)
+    ? record.environment
+    : null;
   return (
     <>
       {verb !== "acknowledge" && text(record.title) && (
@@ -163,14 +175,24 @@ function Targets({ record, verb }: { record: RecordData; verb: string }) {
           <span>{text(record.title)}</span>
         </FieldRow>
       )}
-      <FieldRow label="Applies to" field={false}>
-        {targets.map((item, index) => {
+      <FieldRow
+        label={environment ? "Environment" : "Applies to"}
+        field={false}
+      >
+        {(environment ?? targets).map((item, index) => {
           const target = object(item);
           return (
             <span key={index}>
               {index > 0 && ", "}
               {target.production === true && <ProductionSign />}
-              <span>{text(target.name) || "Target"}</span>
+              {environment ? (
+                <RecordLink
+                  to={`/environments/${text(target.id)}`}
+                  label={text(target.name)}
+                />
+              ) : (
+                <span>{text(target.name) || "Target"}</span>
+              )}
             </span>
           );
         })}
@@ -212,11 +234,16 @@ export default function OperationDialog({
   const [value, setValue] = useState("");
   const [missing, setMissing] = useState("");
   const [code, setCode] = useState("");
+  // a set-up on a server is approved only with root's text on the screen
+  const [read, setRead] = useState(false);
+  const toRead =
+    verb === "approve" && record.action_type === "core.setup.apply";
   const write = useSend(close, (answer) =>
     verb === "revise" && object(answer).plan_revision === record.plan_revision
       ? "The plan did not change."
       : config.done,
   );
+  const onRead = useCallback(() => setRead(true), []);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (write.codeProblem) codeField.current?.focus();
@@ -241,6 +268,8 @@ export default function OperationDialog({
     <DialogShell
       swipeable={false}
       dismissable={!write.pending}
+      // the server's text is read in lines, and the top stays while it arrives
+      wide={toRead}
       close={close}
       description={
         config.field || needsCode ? "Fields marked * are required." : undefined
@@ -305,6 +334,13 @@ export default function OperationDialog({
               </FieldRow>
             )}
           </FieldGroup>
+          {toRead && (
+            <ServerSaid
+              operation={text(record.id)}
+              server={text(object((record.targets as unknown[])?.[0]).name)}
+              onRead={onRead}
+            />
+          )}
           {config.says && <p>{config.says}</p>}
           {write.problem && (
             <p role="alert" className={styles.notice}>
@@ -316,6 +352,7 @@ export default function OperationDialog({
           <Button
             kind={config.danger ? "danger" : "primary"}
             loading={write.pending}
+            isDisabled={toRead && !read}
             autoFocus={!config.field && !needsCode}
             type="submit"
           >

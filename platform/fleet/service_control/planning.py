@@ -196,7 +196,7 @@ def _members(runtime: Any, viewer: User) -> str:
     return affected({m["environment"] for m in runtime.derived.get("members", [])}, viewer)
 
 
-def _under_project(environment: Environment) -> str:
+def under_project(environment: Environment) -> str:
     """The project first, unless the environment's name says so already."""
     start = f"{environment.project.name} / "
     return environment.name if environment.name.startswith(start) else f"{start}{environment.name}"
@@ -208,7 +208,7 @@ def affected_each(ids: set[int], viewer: User) -> tuple[list[tuple[str, bool]], 
     visible = visible_environments(AuthorityContext.for_user(viewer)).filter(pk__in=ids)
     envs = visible.select_related("client", "project").order_by("pk")
     names = [
-        (f"{_under_project(e)} ({e.client.name})", e.kind == Environment.Kind.PRODUCTION)
+        (f"{under_project(e)} ({e.client.name})", e.kind == Environment.Kind.PRODUCTION)
         for e in envs
     ]
     hidden = len(ids) - len(names)

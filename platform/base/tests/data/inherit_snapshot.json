@@ -537,6 +537,36 @@
   "secret.set": [
    "name"
   ],
+  "server_config.environment_removed": [
+   "approved_by",
+   "control",
+   "databases",
+   "logs",
+   "operation",
+   "part",
+   "service"
+  ],
+  "server_config.environment_set_up": [
+   "approved_by",
+   "control",
+   "databases",
+   "logs",
+   "operation",
+   "part",
+   "service"
+  ],
+  "server_config.server_allowed": [
+   "agent_id",
+   "public_keys"
+  ],
+  "server_config.server_key_changed": [
+   "agent_id",
+   "public_keys"
+  ],
+  "server_config.server_not_allowed": [
+   "agent_id",
+   "public_keys"
+  ],
   "server_config.signing_key_replaced": [
    "public_key"
   ],
@@ -668,6 +698,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "Offered in another place."
+      },
       "clear_history": {
        "allowed": true
       },
@@ -677,6 +712,10 @@
       },
       "edit": {
        "allowed": true
+      },
+      "set_up_server": {
+       "allowed": false,
+       "reason": "The server of this environment has no agent."
       }
      },
      "alert": {
@@ -804,6 +843,8 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -868,6 +909,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "project_name": "alpha-TAG-billing",
@@ -916,6 +966,11 @@
    "environment_b": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "Offered in another place."
+      },
       "clear_history": {
        "allowed": true
       },
@@ -925,6 +980,10 @@
       },
       "edit": {
        "allowed": true
+      },
+      "set_up_server": {
+       "allowed": false,
+       "reason": "The server of this environment has no agent."
       }
      },
      "alert": {
@@ -1052,6 +1111,8 @@
      "project_name": "zzbravo-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": "Needs separation",
      "sharing_resources": [
       {
@@ -1127,6 +1188,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "zzbravo-TAG-billing / zzbravo-TAG-staging",
+         "production": false,
+         "project": 2,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 2>",
        "plan_revision": 1,
        "project_name": "zzbravo-TAG-billing",
@@ -1312,6 +1382,9 @@
    "host_a": {
     "body": {
      "actions": {
+      "allow_operations": {
+       "allowed": true
+      },
       "clear_history": {
        "allowed": true
       },
@@ -1331,6 +1404,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
+     "agent_permissions": null,
      "agent_version": "",
      "backup__upload_limit": null,
      "can_view_logs": true,
@@ -1402,6 +1476,9 @@
    "host_b": {
     "body": {
      "actions": {
+      "allow_operations": {
+       "allowed": true
+      },
       "clear_history": {
        "allowed": true
       },
@@ -1421,6 +1498,7 @@
      },
      "agent": null,
      "agent_key_since": "<time>",
+     "agent_permissions": null,
      "agent_version": "",
      "backup__upload_limit": null,
      "can_view_logs": true,
@@ -1752,6 +1830,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -1761,6 +1844,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -1878,6 +1966,8 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -1938,6 +2028,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "project_name": "alpha-TAG-billing",
@@ -2150,6 +2249,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -2159,6 +2263,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -2268,6 +2377,8 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2328,6 +2439,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "project_name": "alpha-TAG-billing",
@@ -2596,6 +2716,11 @@
    "environment_a": {
     "body": {
      "actions": {
+      "change_server_setup": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
+      },
       "delete": {
        "allowed": false,
        "hidden": true,
@@ -2605,6 +2730,11 @@
        "allowed": false,
        "hidden": true,
        "reason": "Only an administrator can make this change."
+      },
+      "set_up_server": {
+       "allowed": false,
+       "hidden": true,
+       "reason": "You do not have permission to set up this server."
       }
      },
      "alert": {
@@ -2714,6 +2844,8 @@
      "project_name": "alpha-TAG-billing",
      "running_commit": null,
      "runtime_sharing": "Needs separation",
+     "server_setup": "Not set up",
+     "server_setup_operation": null,
      "server_sharing": null,
      "sharing_resources": [
       {
@@ -2774,6 +2906,15 @@
         }
        },
        "created_at": "<time>",
+       "environment": [
+        {
+         "id": 1,
+         "name": "alpha-TAG-billing / alpha-TAG-staging",
+         "production": false,
+         "project": 1,
+         "type": "environment"
+        }
+       ],
        "id": "<uuid 1>",
        "plan_revision": 1,
        "project_name": "alpha-TAG-billing",

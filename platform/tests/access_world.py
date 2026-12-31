@@ -47,6 +47,7 @@ from base.view_engine.registry import VIEWSETS, declarations
 from fleet.agents.models import Host
 from fleet.operations.actions import ACTIONS
 from monitoring.recipients import recipients_for
+from server_config.services import replace_key
 from tests import rules_world
 
 FILE = Path(__file__).parent / "data" / "access_fleet_discovery.json"
@@ -144,6 +145,7 @@ def adder(world: Any) -> Any:
 
 
 def access_snapshot(world: Any) -> dict[str, Any]:
+    replace_key()  # an earlier test's flush takes the migration's key: the answers must not differ
     who = rules_world.people(world)
     built = rules_world.build(world, who)
     who["adder"] = adder(world)
@@ -832,6 +834,7 @@ def differences(stored: dict[str, Any], taken: dict[str, Any]) -> list[str]:
 
 
 def compare(group: str, world: Any, tmp_path: Path) -> None:
+    replace_key()  # as in `access_snapshot`: an earlier test's flush takes the key
     taken = take_group(group, world)
     report = taken.times()
     (tmp_path / f"time_{group}.txt").write_text(report, encoding="utf-8")

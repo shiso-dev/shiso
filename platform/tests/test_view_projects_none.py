@@ -387,6 +387,21 @@ def may_test_a_destination(user: User, world: Any) -> bool:
     return True
 
 
+def may_set_up_a_server(user: User, world: Any) -> bool:
+    try:
+        services.create_operation(
+            user, action_type="core.setup.look", action_version=1, idempotency_key="k",
+            arguments={"environment": world.a.env.pk, "part": "service", "action": "allow",
+                       "control": True, "logs": False},
+            targets=[{"type": "host", "id": world.a.resource.host_id}],
+        )  # fmt: skip
+    except PermissionDenied:
+        return False
+    except ValidationError:  # allowed, and this server is not ready for it
+        pass
+    return True
+
+
 def reads(user: User, model: str) -> bool:
     return api_as(user).get(f"{MODELS}/{model}/").status_code == 200
 
@@ -403,6 +418,7 @@ CASES: dict[str, Callable[[User, Any], bool]] = {
         api_as(u).post(f"{MODELS}/agents.host/", {}, format="json").status_code != 403
     ),
     "manage_connections": may_test_a_destination,
+    "manage_servers": may_set_up_a_server,
     "manage_source": changes_a_repository,
     "view_logs": allowed_logs,
     "mail_clear_history": may_clear,
@@ -481,6 +497,6 @@ def test_all_says_how_far_it_reaches(world):
         for c in row["choices"]
         if c["value"] == "all"
     }
-    everywhere = {"discover_hosts", "add_servers"}
+    everywhere = {"discover_hosts", "add_servers", "manage_servers"}
     assert said == {key: EVERYWHERE if key in everywhere else OWN for key in said}
     assert everywhere < set(said)

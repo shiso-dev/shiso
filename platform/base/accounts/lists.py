@@ -66,11 +66,12 @@ class ListSearchFilter(SearchFilter):
     def filter_queryset(
         self, request: Request, queryset: QuerySet[Any], view: Any
     ) -> QuerySet[Any]:
+        records = getattr(view, "filter_records", {})  # a name in both is matched by this one
         for parameter, lookup in getattr(view, "filter_params", {}).items():
-            if parameter in request.query_params:
+            if parameter in request.query_params and parameter not in records:
                 value = _integer(request, parameter, boolean=_is_boolean(queryset, lookup))
                 queryset = queryset.filter(**{lookup: value})
-        for parameter, belongs in getattr(view, "filter_records", {}).items():
+        for parameter, belongs in records.items():
             if parameter in request.query_params:
                 queryset = queryset.filter(belongs(request.user, _integer(request, parameter)))
         for parameter, lookup in getattr(view, "filter_text", {}).items():
@@ -85,11 +86,13 @@ class ListSearchFilter(SearchFilter):
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
         parameters = super().get_schema_operation_parameters(view)
         kinds = {"filter_params": "integer", "filter_records": "integer", "filter_text": "string"}
-        for attribute, kind in kinds.items():
-            parameters.extend(
-                {"name": name, "in": "query", "required": False, "schema": {"type": kind}}
-                for name in getattr(view, attribute, {})
-            )
+        names = {
+            name: kind for attribute, kind in kinds.items() for name in getattr(view, attribute, {})
+        }
+        parameters.extend(
+            {"name": name, "in": "query", "required": False, "schema": {"type": kind}}
+            for name, kind in names.items()
+        )
         return parameters
 
 

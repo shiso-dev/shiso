@@ -164,7 +164,8 @@ class Page:
         }
 
     def text(self, message: Message) -> str:
-        if message.kind == Message.Kind.TRACKING:  # its own text holds raw field names
+        # a tracked change's own text holds raw field names; a program's line has no values
+        if message.kind == Message.Kind.TRACKING and self.values.get(message.pk):
             renderer = self.renderers.get(message.model)
             changes = renderer.changes(self.values[message.pk]) if renderer else []
             return one_line(

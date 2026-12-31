@@ -129,6 +129,9 @@ class ModelAction:
     denial: str = ""
     # A list-level action may be a read (`get`); a detail action is always a POST.
     method: str = "post"
+    # An extension's action that is refused is left out of the record; True: it is given with its
+    # reason, so that its button is grey (or not there, for a `NotAllowed` reason).
+    shows_reason: bool = False
     # The audit action written after `run` succeeds (decision 0176 R3); empty: `run` audits itself.
     audit: str = ""
 
@@ -567,7 +570,7 @@ def model_viewset(
             list=extend_schema(
                 parameters=[
                     OpenApiParameter(name, int)
-                    for name in (*api.filter_params, *api.filter_records)
+                    for name in {**api.filter_params, **api.filter_records}
                 ],
                 responses=grouped_response(api.list_serializer, api.label),
             )

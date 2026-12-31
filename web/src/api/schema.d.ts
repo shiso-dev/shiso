@@ -1876,6 +1876,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server-setup/{id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["server_setup_text_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session-limits": {
         parameters: {
             query?: never;
@@ -2084,6 +2100,7 @@ export interface components {
             clock_skew_seconds: number;
             clock_skew_warning: boolean;
             wrong_host: boolean;
+            permissions: components["schemas"]["PermissionsEnum"] | components["schemas"]["BlankEnum"];
             unfinished: number;
         };
         /**
@@ -2411,7 +2428,7 @@ export interface components {
             /** @description Only when SHISO saw a copy that counts. SHISO removes nothing by this. */
             readonly server_copy_removable: boolean;
         };
-        /** @description With the command, which costs queries of its own. */
+        /** @description With the memory its job had, which costs queries of its own. */
         BackupDetail: {
             readonly id: number;
             readonly environment: number | null;
@@ -2466,11 +2483,6 @@ export interface components {
             readonly copies: components["schemas"]["Copy"][];
             /** @description Only when SHISO saw a copy that counts. SHISO removes nothing by this. */
             readonly server_copy_removable: boolean;
-            /**
-             * @description What the server's administrator types to allow this backup; empty when that is not what
-             *     is missing, and when the database or its service changed since.
-             */
-            readonly command: string;
         };
         /**
          * @description * `running` - Running
@@ -2490,6 +2502,8 @@ export interface components {
          * @enum {string}
          */
         BackupTypeEnum: "manual" | "scheduled" | "before_deploy" | "before_restore";
+        /** @enum {unknown} */
+        BlankEnum: "";
         Branch: {
             readonly id: number;
             repository: number;
@@ -3137,6 +3151,8 @@ export interface components {
             } | null;
             readonly can_view_logs: boolean;
             readonly logs: Record<string, never>;
+            readonly server_setup: string;
+            readonly server_setup_operation: string | null;
             readonly code_repository: {
                 name: string;
                 href: string;
@@ -3488,6 +3504,7 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly agent_permissions: string | null;
             readonly sole_client: number | null;
             readonly client_count: number;
             readonly scanned: boolean;
@@ -4033,6 +4050,7 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            readonly environment: components["schemas"]["OperationEnvironment"][] | null;
             /** @description The projects of the environments it acts on that its title does not name already. */
             readonly project_name: string;
             readonly status: components["schemas"]["OperationStatusEnum"];
@@ -4086,6 +4104,7 @@ export interface components {
             readonly title: string;
             readonly summary: string;
             readonly status_look: components["schemas"]["OperationStatusLook"];
+            readonly environment: components["schemas"]["OperationEnvironment"][] | null;
             /** @description The projects of the environments it acts on that its title does not name already. */
             readonly project_name: string;
             readonly approvals: components["schemas"]["Approval"][];
@@ -4115,7 +4134,15 @@ export interface components {
             readonly status: components["schemas"]["OperationStatusEnum"];
             readonly can_revise: boolean;
             readonly can_cancel: boolean;
+            readonly server_answer: string | null;
             readonly repository_status: string | null;
+        };
+        OperationEnvironment: {
+            type: string;
+            id: number;
+            name: string;
+            production: boolean;
+            project: number;
         };
         OperationListResponse: components["schemas"]["OperationPage"] | components["schemas"]["ListGroups"];
         OperationPage: {
@@ -4819,6 +4846,7 @@ export interface components {
             discover_hosts?: components["schemas"]["PermissionLevel3Enum"];
             adopt_inventory?: components["schemas"]["PermissionLevel1Enum"];
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
+            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
         };
         PatchedSavedFilterRequest: {
@@ -4944,6 +4972,13 @@ export interface components {
             lines: components["schemas"]["PermissionLine"][];
             choices: components["schemas"]["PermissionChoice"][];
         };
+        /**
+         * @description * `allowed` - allowed
+         *     * `monitoring` - monitoring
+         *     * `key_outdated` - key_outdated
+         * @enum {string}
+         */
+        PermissionsEnum: "allowed" | "monitoring" | "key_outdated";
         /** @description One person and their access: the record page of People and access. */
         Person: {
             readonly id: number;
@@ -5542,6 +5577,8 @@ export interface components {
             readonly adopt_inventory_label: string;
             add_servers?: components["schemas"]["PermissionLevel3Enum"];
             readonly add_servers_label: string;
+            manage_servers?: components["schemas"]["PermissionLevel3Enum"];
+            readonly manage_servers_label: string;
             mail_clear_history?: components["schemas"]["PermissionLevel1Enum"];
             readonly mail_clear_history_label: string;
         };
@@ -5685,6 +5722,22 @@ export interface components {
             path?: string;
             status?: number;
             version?: string;
+        };
+        ServerSetupText: {
+            /** @description The server's word for how the check ended. */
+            result: string;
+            /** @description Root's text, whole. */
+            lines: string[];
+            /** @description SHA-256 of the lines, which an order carries. */
+            sum: string;
+            /** @description Why the server refused. */
+            reason: string;
+            /** @description How much else the code would reach; null when not counted. */
+            others: number | null;
+            /** @description Why there is nothing to show. */
+            message: string;
+            /** @description Why a set-up did not do what was asked. */
+            outcome: string;
         };
         ServiceAccount: {
             readonly id: number;
@@ -7459,7 +7512,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history" | "enrollment-tokens" | "revoke" | "scan";
+                action: "allow_operations" | "clear_history" | "enrollment-tokens" | "revoke" | "scan";
                 id: number;
             };
             cookie?: never;
@@ -10624,7 +10677,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "clear_history";
+                action: "change_server_setup" | "clear_history" | "set_up_server";
                 id: number;
             };
             cookie?: never;
@@ -11423,6 +11476,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+        };
+    };
+    server_setup_text_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSetupText"];
                 };
             };
         };
