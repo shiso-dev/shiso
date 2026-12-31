@@ -22,6 +22,7 @@ const (
 
 	block      = 4096    // a file or folder takes at least so much of a disk, also an empty one
 	maxPath    = 4096    // as Linux has it, with the byte at its end
+	maxPart    = 255     // bytes of one name in a path
 	maxModules = 1 << 20 // bytes of .gitmodules
 	modules    = ".gitmodules"
 
@@ -150,7 +151,7 @@ func cleanPath(p string) bool {
 		return false
 	}
 	for _, name := range strings.Split(p, "/") {
-		if name == "" || name == "." || name == ".." || strings.EqualFold(name, ".git") {
+		if name == "" || len(name) > maxPart || name == "." || name == ".." || strings.EqualFold(name, ".git") {
 			return false
 		}
 	}
