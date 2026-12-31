@@ -39,7 +39,12 @@ def register_overruled(key: str, by: str) -> None:
 def warning(setting: Setting) -> str:
     """What the screen says about the stored value: outside the suggested range, overruled, or
     what its module says."""
-    texts = [setting.warning, WARNINGS.get(setting.key, lambda: "")()]
+    return " ".join(text for text in (setting.warning, other_warning(setting)) if text)
+
+
+def other_warning(setting: Setting) -> str:
+    """`warning` without the suggested range: what another setting, or the module, says."""
+    texts = [WARNINGS.get(setting.key, lambda: "")()]
     for key, by in OVERRULED:
         if setting.key not in (key, by):
             continue
@@ -48,7 +53,7 @@ def warning(setting: Setting) -> str:
             continue
         other = Setting.objects.get(key=by if setting.key == key else key).label
         texts.append(
-            f'Longer than "{other}" ({limit}), so that one counts. '
+            f'Longer than "{other}" ({limit}), so the other one counts. '
             "Shorten this one or lengthen the other."
             if setting.key == key
             else f'Shorter than "{other}" ({value}), so this one counts for both.'
@@ -87,17 +92,13 @@ def change(
     setting: Setting,
     raw: str | None,
     environment_type: str = "",
-    *,
-    deliberate: bool = False,
 ) -> Setting:
     """Store `raw` for everybody (ValueError says why not) and write one `setting.changed` event.
     A value outside the suggested range is kept, and the event says so. A setting that differs by
     environment type is changed for one type; the values of the others stay. None takes the chosen
     value away: the default counts again, also the one of a later release.
 
-    A form that shows the value in use sends it back unchanged, and that is not a choice. One that
-    shows an empty field until somebody chooses is `deliberate`: a value equal to the default is
-    then kept, as on a record."""
+    A form that shows the value in use sends it back unchanged, and that is not a choice."""
     _check_type(setting, environment_type)
     with transaction.atomic():
         # All types stand in one column: read it again under a lock, or the last form saved would
@@ -109,7 +110,7 @@ def change(
                 return setting
         else:
             check(setting, raw)
-            if raw == (setting.chosen(environment_type) if deliberate else old):
+            if raw == old:
                 return setting
         if not environment_type:
             setting.value = raw

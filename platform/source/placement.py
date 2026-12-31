@@ -74,8 +74,10 @@ REASONS: dict[str, str] = {
     "key": "The key of the repository {repository} cannot be read. Make a new one.",
     "disk_full": "The disk of the server is too full. A tenth of it has to stay free.",
     "stopped": "The fetch was stopped on the server.",
-    "time": "The fetch took longer than the limit in the settings.",
-    "size": "The repository {repository} is larger than the limit in the settings.",
+    "time": "The fetch took longer than {minutes}. Make the repository smaller, or {raise_it}",
+    "size": (
+        "The repository {repository} is larger than {gigabytes}. Make it smaller, or {raise_it}"
+    ),
     "version_size": "The files of this commit take more than 5 GB.",
     "too_many_files": (
         "The commit has more than 150,000 files, or their lists take more than 64 MB, the most "
@@ -190,6 +192,18 @@ def place_step(
             "gap_seconds": GAP_SECONDS,
         },
     }
+
+
+# For a word that a limit of the settings causes: the argument of the step that holds the value
+# in force, its unit and the setting.
+LIMITED = {
+    "time": ("minutes", "minutes", "source.longest_fetch_minutes"),
+    "size": ("gigabytes", "GB", "source.largest_repository_gb"),
+}
+TOO_LONG = (
+    f"The fetch took longer than {LONGEST_MINUTES} minutes, the most a fetch onto a server may "
+    "take. Make the repository smaller."
+)
 
 
 def fetch_steps(
@@ -348,4 +362,12 @@ def reason(output: Any, args: dict[str, Any], error_code: str = "") -> str:
     text = table[word]
     if word == "submodule_in_submodule" and not names["inner_name"]:
         text = NO_ADDRESS
-    return text.format(repository=name, **names).strip()
+    limits = {}
+    if word in LIMITED:
+        argument, unit, key = LIMITED[word]
+        value = args.get(argument)
+        if word == "time" and value == LONGEST_MINUTES:
+            text = TOO_LONG
+        limits = {argument: f"{value:,} {unit}" if value else "the limit"}
+        limits["raise_it"] = services.raise_limit(key)
+    return text.format(repository=name, **names, **limits).strip()

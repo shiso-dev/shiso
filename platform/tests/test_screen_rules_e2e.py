@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 
 from base.tenancy.models import ClientContact, Environment
 from base.tests.outbox_helpers import committed
@@ -431,6 +431,8 @@ def test_nothing_jumps_when_the_tab_changes(page, live_server, ui_world, found):
     for name, route in [("settings", "/access"), *((s.name, s.route) for s in records)]:
         page.goto(live_server.url + route)
         settled(page)
+        # a field above the tabs may still be on its way: that is no change of the tab
+        expect(page.locator("main [data-pending]")).to_have_count(0)
         page.evaluate(STILL_JS)
         tabs = page.locator("main [role=tablist]").first.get_by_role("tab")
         if page.locator("main [role=tablist]").count() == 0:

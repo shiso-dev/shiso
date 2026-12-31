@@ -29,7 +29,8 @@ const alive =
       }),
     );
   };
-const gone = () => Promise.resolve(new Response("{}", { status: 403 }));
+const gone = () =>
+  Promise.resolve(Response.json({ code: "not_signed_in" }, { status: 403 }));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });

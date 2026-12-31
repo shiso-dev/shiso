@@ -24,6 +24,8 @@ This module is one app, `deploy`.
 
 ## Settings
 
+On the page Settings, Deployments (`views/deploy_menus.xml`).
+
 | Setting | Default | Own value for |
 |---|---|---|
 | `deploy.modules` Modules to update | Every changed module | a project |

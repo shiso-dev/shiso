@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { startData } from "../../test-data";
 import { createServices, ServicesContext } from "../../lib/services";
-import Preferences from "./Preferences";
+import PreferencesSecurity from "./PreferencesSecurity";
 
 it("shows until when each browser is trusted, which a shorter setting brings forward", async () => {
   const browser = {
@@ -36,7 +36,7 @@ it("shows until when each browser is trusted, which a shorter setting brings for
   render(
     <ServicesContext.Provider value={services}>
       <QueryClientProvider client={services.queryClient}>
-        <Preferences />
+        <PreferencesSecurity />
       </QueryClientProvider>
     </ServicesContext.Provider>,
   );

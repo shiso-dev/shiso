@@ -756,11 +756,12 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
     from base.tenancy.models import Environment, Team
     from base.tracking import track
     from base.vault import services as vault
+    from deploy.models import Deployment
     from discovery.models import DriftProposal, Resource
     from fleet.agents.models import Agent
     from mail.models import PersonSettings
     from monitoring import models as monitoring
-    from server_config.models import LastNumber
+    from server_config.models import EnvironmentSetup, LastNumber
     from source.models import (
         Branch,
         Commit,
@@ -839,6 +840,10 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         )  # fmt: skip
         for environment in project.environments.all():
             EnvironmentBranch.objects.create(environment=environment, branch=branch)
+            Deployment.objects.create(
+                environment=environment, commit=commit, commit_number=number, requested_by=admin,
+                state="failed", failure="Load test", checked_at=now,
+            )  # fmt: skip
     for client_id in sorted({project.client_id for project in projects}):
         Destination.objects.create(
             name=f"Load test {client_id}", kind="local", client_id=client_id, folder="/srv/backups"
@@ -861,6 +866,12 @@ def make_the_rest(people: list[Any], projects: list[Any], days: int) -> None:
         monitoring.MaintenanceWindow.objects.create(
             environment=environment, starts_at=now - timedelta(days=1),
             ends_at=now - timedelta(hours=22), reason="Update", created_by=admin,
+        )  # fmt: skip
+    for database in Resource.objects.filter(kind="database", state="adopted"):
+        EnvironmentSetup.objects.create(
+            environment=database.environment, environment_kind=database.environment.kind,
+            part="backup", database_number=database.pk, database=database.name,
+            host=database.host, unit="odoo.service", set_up=True, seen_at=now,
         )  # fmt: skip
     for agent in Agent.objects.all():
         monitoring.LogRequest.objects.create(

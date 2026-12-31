@@ -187,7 +187,11 @@ class CustomConditionBackend(BaseFilterBackend):
             request.query_params["domain"], filter_options(declaration, request)
         )
         mapping = {**view.filter_params, **getattr(view, "filter_text", {})}
-        return queryset.filter(condition_query(domain, queryset, mapping))
+        records = {
+            name: partial(belongs, request.user)
+            for name, belongs in getattr(view, "filter_records", {}).items()
+        }
+        return queryset.filter(condition_query(domain, queryset, mapping, records))
 
     def get_schema_operation_parameters(self, view: Any) -> list[dict[str, Any]]:
         return [

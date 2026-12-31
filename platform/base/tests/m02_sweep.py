@@ -38,6 +38,7 @@ SEGMENT_KIND = {
     "discovery.driftproposal": "proposal",
     "monitoring.incident": "incident",
     "backup.backup": "backup",
+    "deploy.deployment": "deployment",
     "source.repository": "repository",
     "source.branch": "branch",
     "source.commit": "commit",

@@ -163,11 +163,12 @@ RULES_JS = r"""({ apps }) => {
   const top = main.querySelector('[data-page-frame]');
   const bar = all('[aria-label="List search and pages"]', main)[0];
   const content = bar && [...all('table, [data-grid=cards]', main)].find(e => box(e).top >= box(bar).bottom - 1);
+  // a list of pages beside the content, as in Settings, is where the body of the page starts
+  const side = all('[role=tablist][aria-orientation=vertical]', main)[0];
   if (top && content && !content.closest('article')) {
     const card = content.tagName === 'TABLE' ? content.parentElement : content, c = box(card);
     const first = ink(top), last = ink(bar);
-    // a list of pages beside the content, as in Settings, is where the body of the page starts
-    const side = all('[role=tablist][aria-orientation=vertical]', main)[0], start = side ? box(side).left : c.left;
+    const start = side ? box(side).left : c.left;
     if (first && !near(first.left, start)) add('edge', 'top and content', `the top starts at ${px(first.left)}px, the content at ${px(start)}px`);
     if (last && !near(last.right, c.right)) add('edge', 'list bar and content', `the bar ends at ${px(last.right)}px, the content at ${px(c.right)}px`);
   }
@@ -176,7 +177,8 @@ RULES_JS = r"""({ apps }) => {
   const sheet = all('article, article *', main).find(e => !clear(getComputedStyle(e).backgroundColor));
   if (top && sheet && shown(top)) {
     const t = box(top), s = box(sheet);
-    if (!near(t.left, s.left)) add('edge', 'top and sheet', `the top starts at ${px(t.left)}px, the sheet at ${px(s.left)}px`);
+    const start = side ? box(side).left : s.left;
+    if (!near(t.left, start)) add('edge', 'top and sheet', `the top starts at ${px(t.left)}px, the sheet at ${px(start)}px`);
     if (s.right > t.right + 1) add('edge', 'top and sheet', `the sheet ends at ${px(s.right)}px, after the top at ${px(t.right)}px`);
   }
   for (const table of all('table', main)) {
