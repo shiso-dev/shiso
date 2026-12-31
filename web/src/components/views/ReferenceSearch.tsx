@@ -9,6 +9,7 @@ import type { RecordData } from "../../lib/view-types";
 import { ListPager } from "./ListPager";
 import { ListView } from "./ListView";
 import { failedBefore, RequestState } from "./RequestState";
+import { rowName } from "./ReferencePicker";
 import styles from "./Views.module.css";
 
 const SIZE = 25;
@@ -120,9 +121,7 @@ export default function ReferenceSearch({
               route={views.data?.resource?.route ?? ""}
               ordering={ordering}
               sort={setOrdering}
-              open={(row) =>
-                choose({ id: String(row.id), name: String(row.name ?? "") })
-              }
+              open={(row) => choose({ id: String(row.id), name: rowName(row) })}
               prefetch={nothing}
               filtered={typed.trim() !== ""}
             />

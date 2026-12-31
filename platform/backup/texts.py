@@ -31,15 +31,15 @@ NOT_CHECKED = (
     "it in its new form."
 )
 
+SET_UP = "Set up this backup on the environment's page."
 ALLOW = (
     "The administrator of this server has not allowed SHISO to make this backup yet, or allowed it "
-    "for another Odoo service."
+    f"for another Odoo service. {SET_UP}"
 )
 CLOCK = (
     "The clock of this server is more than a day off, so no backup starts: nobody could tell how "
     "old it is. Set the clock right, wait a minute, and ask again."
 )
-COMMAND_BELOW = "The command below does it."
 
 LATER = " Try again later."
 # Each word a job, its agent or SHISO itself can give for a backup that failed.
@@ -120,12 +120,9 @@ ERRORS: dict[str, str] = {
     "folder_unwritable": "The backup could not write to its folder on the server.",
     "already_running": "A backup into the same folder was still running." + LATER,
     "template_outdated": (
-        "This server allowed the backup for an older version of the agent. It has to be allowed "
-        "again."
+        f"This server allowed the backup for an older version of the agent. {SET_UP}"
     ),
-    "bad_arguments": (
-        "The job of this backup on the server is damaged. The backup has to be allowed again."
-    ),
+    "bad_arguments": f"The job of this backup on the server is damaged. {SET_UP}",
     "no_invocation_id": "The job of this backup was not started by systemd.",
     "runs_as_root": "The Odoo service runs as root. SHISO makes no backup as root.",
     "internal_error": "The backup job had an error of its own.",
@@ -134,13 +131,13 @@ MEMORY_LIMIT = (
     "The backup needed more than {:,} MB of memory, which is all that its job may use, and was "
     "stopped."
 )
-NEEDS_COMMAND = ("job_not_allowed", "template_outdated", "bad_arguments")
 
 # What a copy on a destination says.
 COPY_RETRY = "The server does not have restic yet. SHISO tries again by itself."
 COPY_WAITING = "Waiting to be sent."
 COPY_SENDING = "Being sent. It counts once it was read back and compared."
 STORED = "Stored: sent, read back from the storage and compared with the backup."
+AS_SAID = "Stored, as its server says. SHISO has not seen it yet."
 COPY_UNHEARD = (
     "SHISO has not heard how sending ended, so it does not count. An administrator has to look at "
     "its operation."
@@ -148,7 +145,11 @@ COPY_UNHEARD = (
 _AGAIN = " Sending can be tried again."
 _JOB = "The job that sends backups on this server "
 # Each word the transfer job, its agent or SHISO itself can give for a copy that failed.
+AGAIN = " SHISO sends it again by itself."
 SEND_ERRORS: dict[str, str] = {
+    "not_in_storage": (
+        "The storage does not hold this backup as it was made, although its server said so."
+    ),
     "changed": "The backup on the server is no longer as it was made, so nothing of it counts.",
     "store_gone": "The store on the destination is gone, although backups were sent to it.",
     "wrong_key": "The key does not fit the store on the destination.",

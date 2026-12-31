@@ -73,6 +73,7 @@
     <field name="levels" eval="['all']"/>
     <field name="all_help">Add them. This gives no right to change or delete any.</field>
     <field name="shown" eval="True"/>
+    <field name="needs_view_projects" eval="True"/>
   </record>
   <record id="shiso_permission_manage_source" model="shiso.permission">
     <field name="key">manage_source</field>

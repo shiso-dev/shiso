@@ -35,7 +35,10 @@ export function createServices(startData: StartData) {
         onError: (error) => void reportError(error, { query: true }),
       }),
       mutationCache: new MutationCache({
-        onError: (error) => void reportError(error, { fields: false }),
+        onError: (error, _variables, _context, mutation) => {
+          if (!mutation.meta?.saysItsOwn)
+            void reportError(error, { fields: false });
+        },
       }),
       defaultOptions: {
         queries: {

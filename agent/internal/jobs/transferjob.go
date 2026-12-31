@@ -161,7 +161,7 @@ func (s server) transferOf(ctx context.Context, environment, gid, without string
 // The job has a network and nothing else: no socket of PostgreSQL, Docker or the helper, no file of Odoo's, and of the
 // server's folders only its environment's backups, read-only, and the folders agreed for copies. The resolver's
 // folders are bound so that names are found although /run is hidden.
-var transferTemplate = template.Must(template.New("transfer").Parse(`# Made by "shiso-agent job allow backup". Run that command again to change it.
+var transferTemplate = template.Must(template.New("transfer").Parse(`# Made by the setup of this environment in SHISO. Set it up there again to change it.
 [Unit]
 Description=SHISO transfer of backups: environment {{.Environment}}
 
@@ -392,6 +392,9 @@ func (s server) removeTransfer(ctx context.Context, environment string, in io.Re
 		return err
 	}
 	defer lock.Close()
+	if err := s.removedByHandOf(environment); err != nil {
+		return err
+	}
 	return s.dropTransfer(ctx, environment)
 }
 

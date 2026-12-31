@@ -16,5 +16,6 @@
     <field name="help">Acknowledge an incident, to tell the others that you are looking into it.</field>
     <field name="levels" eval="['assigned', 'all']"/>
     <field name="shown" eval="True"/>
+    <field name="needs_view_projects" eval="True"/>
   </record>
 </odoo>

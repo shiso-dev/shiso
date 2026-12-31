@@ -570,7 +570,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -674,7 +674,8 @@
     "search": [
      "name",
      "location",
-     "provider"
+     "provider",
+     "client_name"
     ],
     "search_options": [
      {
@@ -683,11 +684,15 @@
      },
      {
       "key": "location",
-      "label": "location"
+      "label": "Location"
      },
      {
       "key": "provider",
-      "label": "provider"
+      "label": "Provider"
+     },
+     {
+      "key": "client_name",
+      "label": "Client"
      }
     ],
     "shared_filters": true,
@@ -1690,12 +1695,17 @@
     "key": "resources.list",
     "label": "Resources",
     "search": [
-     "name"
+     "name",
+     "host__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "host__name",
+      "label": "Server"
      }
     ],
     "shared_filters": true,
@@ -2297,7 +2307,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -2311,6 +2322,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": true,
@@ -2563,12 +2578,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": true,
@@ -3194,7 +3214,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -3298,7 +3318,8 @@
     "search": [
      "name",
      "location",
-     "provider"
+     "provider",
+     "client_name"
     ],
     "search_options": [
      {
@@ -3307,11 +3328,15 @@
      },
      {
       "key": "location",
-      "label": "location"
+      "label": "Location"
      },
      {
       "key": "provider",
-      "label": "provider"
+      "label": "Provider"
+     },
+     {
+      "key": "client_name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -4314,12 +4339,17 @@
     "key": "resources.list",
     "label": "Resources",
     "search": [
-     "name"
+     "name",
+     "host__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "host__name",
+      "label": "Server"
      }
     ],
     "shared_filters": false,
@@ -4922,7 +4952,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -4936,6 +4967,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -5189,12 +5224,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -5820,7 +5860,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -5924,7 +5964,8 @@
     "search": [
      "name",
      "location",
-     "provider"
+     "provider",
+     "client_name"
     ],
     "search_options": [
      {
@@ -5933,11 +5974,15 @@
      },
      {
       "key": "location",
-      "label": "location"
+      "label": "Location"
      },
      {
       "key": "provider",
-      "label": "provider"
+      "label": "Provider"
+     },
+     {
+      "key": "client_name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -6940,12 +6985,17 @@
     "key": "resources.list",
     "label": "Resources",
     "search": [
-     "name"
+     "name",
+     "host__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "host__name",
+      "label": "Server"
      }
     ],
     "shared_filters": false,
@@ -7548,7 +7598,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -7562,6 +7613,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -7815,12 +7870,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -9011,7 +9071,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -9025,6 +9086,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -9258,12 +9323,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -9889,7 +9959,7 @@
      {
       "choices": [],
       "key": "created_by",
-      "label": "created_by",
+      "label": "Created by",
       "max_length": null,
       "nullable": false,
       "operators": [
@@ -9993,7 +10063,8 @@
     "search": [
      "name",
      "location",
-     "provider"
+     "provider",
+     "client_name"
     ],
     "search_options": [
      {
@@ -10002,11 +10073,15 @@
      },
      {
       "key": "location",
-      "label": "location"
+      "label": "Location"
      },
      {
       "key": "provider",
-      "label": "provider"
+      "label": "Provider"
+     },
+     {
+      "key": "client_name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -11005,12 +11080,17 @@
     "key": "resources.list",
     "label": "Resources",
     "search": [
-     "name"
+     "name",
+     "host__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "host__name",
+      "label": "Server"
      }
     ],
     "shared_filters": false,
@@ -11613,7 +11693,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -11627,6 +11708,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -11860,12 +11945,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -13056,7 +13146,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -13070,6 +13161,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -13303,12 +13398,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,
@@ -15047,7 +15147,8 @@
     "search": [
      "name",
      "project__name",
-     "client__name"
+     "client__name",
+     "client__email"
     ],
     "search_options": [
      {
@@ -15061,6 +15162,10 @@
      {
       "key": "client__name",
       "label": "Client"
+     },
+     {
+      "key": "client__email",
+      "label": "Client email"
      }
     ],
     "shared_filters": false,
@@ -15294,12 +15399,17 @@
     "key": "projects.list",
     "label": "Projects",
     "search": [
-     "name"
+     "name",
+     "client__name"
     ],
     "search_options": [
      {
       "key": "name",
       "label": "Name"
+     },
+     {
+      "key": "client__name",
+      "label": "Client"
      }
     ],
     "shared_filters": false,

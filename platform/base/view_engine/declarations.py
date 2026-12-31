@@ -70,11 +70,14 @@ class Button(Node):
     # A verb that is destructive or has `confirm` asks "<label> <name>?" first, showing `confirm`,
     # and toasts afterwards; a destructive one asks with a red button.
     destructive: bool = False
+    # No way back for this record, so the message after it offers no Undo.
+    final: bool = False
     confirm: str = ""
     # The fields of the form that the question shows with it ("offered_fingerprint"), as far as the
     # record has them: what a person confirms stands in the window.
     confirm_fields: str = ""
-    # The dialog a click opens in place of acting at once: "operation", "module" or "history".
+    # The dialog a click opens in place of acting at once: "operation", "module", "history",
+    # "allow_operations" or "server_setup".
     dialog: str = ""
 
 

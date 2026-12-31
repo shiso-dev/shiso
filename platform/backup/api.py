@@ -8,7 +8,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from backup import actions, services, texts
+from backup import services, texts
 from backup.models import Backup, BackupCopy
 from base.accounts.action_serializers import ActionSerializer
 from base.accounts.authority import AuthorityContext
@@ -29,7 +29,12 @@ class CopySerializer(serializers.ModelSerializer[BackupCopy]):
             sentence = texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"])
             return texts.CODES.get(obj.code, sentence)
         if obj.state == BackupCopy.State.WAITING and obj.error:
-            return texts.COPY_RETRY
+            if obj.error == "restic_missing":
+                return texts.COPY_RETRY
+            return texts.SEND_ERRORS.get(obj.error, texts.SEND_ERRORS["failed"]) + texts.AGAIN
+        unseen = obj.seen_at is None and obj.destination.kind != "local"
+        if obj.state == BackupCopy.State.STORED and unseen:
+            return texts.AS_SAID
         return {
             BackupCopy.State.WAITING: texts.COPY_WAITING,
             BackupCopy.State.SENDING: texts.COPY_SENDING,
@@ -64,8 +69,8 @@ class BackupSerializer(ActionSerializer[Backup]):
         return list(CopySerializer(obj.copies.all(), many=True).data)
 
     def get_server_copy_removable(self, obj: Backup) -> bool:
-        """Only when a copy elsewhere was read back. SHISO removes nothing by this."""
-        return any(copy.state == BackupCopy.State.STORED for copy in obj.copies.all())
+        """Only when SHISO saw a copy that counts. SHISO removes nothing by this."""
+        return any(copy.seen_at and copy.counts for copy in obj.copies.all())
 
     def get_text(self, obj: Backup) -> str:
         """What this backup is worth, or why there is none."""
@@ -111,32 +116,18 @@ class BackupSerializer(ActionSerializer[Backup]):
 
 
 class BackupDetailSerializer(BackupSerializer):
-    """With the command, which costs queries of its own."""
-
-    command = serializers.SerializerMethodField()
+    """With the memory its job had, which costs queries of its own."""
 
     def get_text(self, obj: Backup) -> str:
-        text = super().get_text(obj)
         if obj.error == "memory_limit" and (memory := services.memory_of(obj)):
-            text = texts.MEMORY_LIMIT.format(memory)
-        return f"{text} {texts.COMMAND_BELOW}" if self.get_command(obj) else text
-
-    def get_command(self, obj: Backup) -> str:
-        """What the server's administrator types to allow this backup; empty when that is not what
-        is missing, and when the database or its service changed since."""
-        if obj.error not in texts.NEEDS_COMMAND or not (obj.environment_id and obj.database_id):
-            return ""
-        return actions.command(obj.environment_id, obj.database_id)
-
-    class Meta(BackupSerializer.Meta):
-        fields = [*BackupSerializer.Meta.fields, "command"]
-        read_only_fields = fields
+            return texts.MEMORY_LIMIT.format(memory)
+        return super().get_text(obj)
 
 
 def _prepare(rows: QuerySet[Backup], ctx: AuthorityContext, action: str | None) -> QuerySet[Backup]:
     return (
         rows.select_related("environment", "database__host", "operation")
-        .prefetch_related("copies__destination")
+        .prefetch_related("copies__destination", "copies__repository")
         .order_by("-created_at", "-id")
     )
 

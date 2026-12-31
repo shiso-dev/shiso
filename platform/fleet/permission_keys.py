@@ -8,3 +8,6 @@ above it, such as discovery and monitoring, import them from here.
 ADD_SERVERS = "add_servers"
 DISCOVER_HOSTS = "discover_hosts"
 VIEW_LOGS = "view_logs"
+MANAGE_SERVERS = "manage_servers"
+# About a server as a whole: whoever holds one at "all" holds it for every server.
+SERVER_WIDE = frozenset({MANAGE_SERVERS})

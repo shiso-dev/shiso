@@ -12,8 +12,11 @@ export function KeptHeight({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const element = section.current!;
     const watch = new ResizeObserver(() => {
-      if (!element.querySelector("[data-pending]"))
-        element.style.setProperty("--held", `${element.offsetHeight}px`);
+      if (!element.querySelector("[data-pending]")) {
+        // to the fraction: `offsetHeight` rounds, and what follows would move by the rest
+        const { height } = element.getBoundingClientRect();
+        element.style.setProperty("--held", `${height}px`);
+      }
     });
     watch.observe(element);
     return () => watch.disconnect();

@@ -9,6 +9,7 @@
       <xpath expr="//field[@name='approve_prod_change_label']" position="after">
         <field name="view_logs_label" string="View logs"/>
         <field name="add_servers_label" string="Add servers" optional="hide"/>
+        <field name="manage_servers_label" string="Manage servers" optional="hide"/>
       </xpath>
     </field>
   </record>

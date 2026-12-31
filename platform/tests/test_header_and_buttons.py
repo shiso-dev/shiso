@@ -213,5 +213,6 @@ def test_the_views_have_one_archived_filter_and_no_active_checkbox(world, name):
     found = list(nodes(response.json()))
     drawn = [n for n in found if n.get("type") in ("field", "column")]
     assert not [n for n in drawn if n.get("field") == "active"]
-    labels = [n.get("label") for n in found]
+    # a custom filter may ask for any field, by its word
+    labels = [n.get("label") for n in found if "operators" not in n]
     assert "Archived" in labels and "Inactive" not in labels and "Active" not in labels

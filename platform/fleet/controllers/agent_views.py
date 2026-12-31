@@ -101,7 +101,7 @@ class AgentView(APIView):
 
     @staticmethod
     def body(request: Request, schema: str) -> dict[str, Any]:
-        document = protocol.parse_json(request.body)
+        document = protocol.parse_json(request.body, nul=False)
         protocol.require_valid(schema, document)
         return dict(document)
 
@@ -129,6 +129,7 @@ class HeartbeatView(AgentView):
             raise ProtocolError("wrong_host", "The machine id differs from the enrolled one.", 403)
         return self.reply(
             agent,
+            takes_server=True,  # an older platform refuses the field, so the agent waits for this
             probes=agent.probe_list(),
             interval_s=agent.sample_interval(),
         )

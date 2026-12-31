@@ -34,7 +34,7 @@ def client_row(page: Page, live_server, slug: str) -> dict[str, Any]:
 
 
 def people_rows(page: Page):
-    return page.get_by_role("region", name="People table").locator("tbody tr")
+    return page.get_by_role("region", name="People table").locator("tbody tr:not([data-add])")
 
 
 def test_an_administrator_adds_a_client_with_an_address_and_two_people_then_edits_and_removes(
@@ -113,7 +113,7 @@ def test_a_scoped_person_reads_their_clients_people_and_has_no_edit_controls(
     for button in page.get_by_role("button", name=re.compile("^(Edit|Delete)$")).all():
         assert button.get_attribute("aria-disabled") == "true" or button.is_disabled()
     expect(page.get_by_role("button", name="Add person")).to_have_count(0)
-    expect(page.locator("main article input")).to_have_count(0)
+    expect(page.locator("main article :is(input, textarea)")).to_have_count(0)
     assert (
         page.request.get(f"{live_server.url}/api/v1/models/tenancy.client/{other.pk}").status == 404
     )

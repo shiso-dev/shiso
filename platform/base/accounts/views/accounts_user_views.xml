@@ -33,7 +33,7 @@
           <button name="send_invitation" string="Create invitation link" class="btn-primary"/>
           <button name="send_invitation_again" string="Create new invitation link" class="btn-primary"/>
           <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
-                  confirm="This person can no longer sign in. You can reactivate them later."/>
+                  confirm="This person can no longer sign in, and the service accounts they own stop working. You can reactivate them later."/>
           <button name="reactivate" string="Reactivate"/>
           <button name="reset_sign_in" string="Reset sign-in" class="btn-menu" destructive="1"
                   confirm="This removes their password and two-step codes and signs them out. You get a new link to send them, with which they set a password."/>
@@ -46,7 +46,7 @@
           <field name="username" string="Username"/>
           <field name="email" string="Email"/>
           <field name="status" readonly="1" string="Status" widget="status" start="Not invited"/>
-          <field name="two_step" readonly="1" string="Two-step sign-in"/>
+          <field name="two_step" readonly="1" string="Two-step sign-in" start="Not set up"/>
         </group>
         <group name="access" string="Access">
           <field name="grants" readonly="1" string="Access" widget="access" block="1"/>
@@ -65,8 +65,12 @@
     <field name="model">accounts.User</field>
     <field name="arch" type="xml">
       <search name="people.filters">
+        <field name="display_name"/>
         <field name="username"/>
         <field name="email"/>
+        <field name="access"/>
+        <field name="status"/>
+        <filter name="invited" string="Invited" domain="[('pending_invitation', '=', True)]"/>
         <filter name="inactive" string="Inactive" domain="[('inactive', '=', True)]"/>
         <filter name="archived" string="Archived" domain="[('is_archived', '=', True)]"/>
         <filter name="two_step_missing" string="Two-step sign-in not set up" domain="[('two_step_missing','=',True)]"/>

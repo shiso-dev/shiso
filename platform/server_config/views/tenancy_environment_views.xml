@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Setting up the server for one environment: the header's button until a part is set up, then
+       the same window from the gear. -->
+  <record id="tenancy_environment_view_form_inherit_server_config" model="ir.ui.view">
+    <field name="name">environments.form.server_config</field>
+    <field name="model">tenancy.Environment</field>
+    <field name="inherit_id" ref="base.tenancy_environment_view_form"/>
+    <field name="arch" type="xml">
+      <data>
+        <xpath expr="//group[@name='state']" position="inside">
+          <field name="server_setup" readonly="1" string="Server setup" widget="reference"
+                 route="/operations" reference_id="server_setup_operation"
+                 help="Whether the server is prepared for what SHISO does here, such as backups. An administrator sets it up with Set up on server, later in the gear menu.&#10;Things of others: databases, services and folders of other environments that this Odoo's code can reach."/>
+        </xpath>
+        <xpath expr="//button[@name='delete']" position="before">
+          <button name="set_up_server" string="Set up on server" dialog="server_setup"/>
+          <button name="change_server_setup" string="Server setup…" class="btn-menu"
+                  dialog="server_setup"/>
+        </xpath>
+      </data>
+    </field>
+  </record>
+</odoo>

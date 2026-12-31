@@ -132,6 +132,9 @@ class ModelAction:
     # The sentence that names the permission, when the access row refuses this record; None, or
     # None from it: the row's own words.
     missing: Callable[[Any], str | None] | None = None
+    # An extension's action that is refused is left out of the record; True: it is given with its
+    # reason, so that its button is grey (or not there, for a `NotAllowed` reason).
+    shows_reason: bool = False
     # The audit action written after `run` succeeds (decision 0176 R3); empty: `run` audits itself.
     audit: str = ""
 
@@ -208,6 +211,8 @@ class ModelAPI:
     ordering: tuple[str, ...] = ("id",)
     ordering_fields: tuple[str, ...] = ("id",)
     search_fields: tuple[str, ...] = ()
+    # The search fields whose text the database does not hold: `(request, word) -> Q`.
+    search_words: Mapping[str, Callable[[Any, str], Q]] = data_field(default_factory=dict)
 
     def __post_init__(self) -> None:
         model = self.model
@@ -567,6 +572,7 @@ def model_viewset(
             "ordering": api.ordering,
             "ordering_fields": api.ordering_fields,
             "search_fields": api.search_fields,
+            "search_words": dict(api.search_words),
             **members,
         },
     )

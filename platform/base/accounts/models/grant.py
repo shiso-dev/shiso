@@ -1,8 +1,11 @@
 from django.db import models
+from django.utils import timezone
 
 from base.accounts.models.role import Role
 from base.accounts.models.user import User
 from base.tenancy.models import Client, Environment, Project
+
+ONLY_ADDED = "Only what they add"
 
 
 class Grant(models.Model):
@@ -24,6 +27,27 @@ class Grant(models.Model):
     created_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+
+    @property
+    def scope_label(self) -> str:
+        if self.only_added:
+            return ONLY_ADDED
+        for kind in ("client", "project", "environment"):
+            if (scope := getattr(self, kind)) is not None:
+                return f"{scope.name} ({kind})"
+        return "Everything"
+
+    @property
+    def words(self) -> str:
+        """Role and where it applies, for example "Developer on Acme (client)"."""
+        where = self.scope_label
+        if self.only_added:
+            return f"{self.role.name}, {where.lower()}"
+        return self.role.name if where == "Everything" else f"{self.role.name} on {where}"
+
+    @property
+    def expired(self) -> bool:
+        return self.expires_at is not None and self.expires_at <= timezone.now()
 
     class Meta:
         constraints = [

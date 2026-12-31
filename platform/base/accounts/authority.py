@@ -227,19 +227,16 @@ class Reading:
         # "View projects" decides which grants reach anything, one grant at a time; what a person
         # holds (`ranks`) still counts every grant.
         reaching = [g for g in lines if _reaches(g)]
-        # Add clients and projects counts only on a line that also views projects: without that
-        # its access row would open the lists to somebody who may not view any.
-        counted = {permission_keys.ADD_CLIENTS: reaching}
         ranks = {
             k: max(
                 (
                     order.index(g.levels[k])
-                    for g in counted.get(k, lines)
+                    for g in (reaching if permission.needs_view_projects else lines)
                     if g.levels.get(k) in order
                 ),
                 default=-1,
             )
-            for k in keys
+            for k, permission in keys.items()
         }
         projects, envs = self._rows if reaching else ([], [])
         return AuthorityContext._reaching(pk, reaching, projects, envs, ranks)

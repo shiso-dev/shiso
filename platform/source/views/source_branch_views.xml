@@ -36,7 +36,8 @@
                  route="/repositories" reference_id="repository"/>
           <field name="newest_commit" readonly="1" string="Newest commit" widget="reference"/>
           <field name="used_by" readonly="1" string="Used by" widget="reference"/>
-          <field name="gone_since" readonly="1" string="Deleted" widget="time"/>
+          <field name="gone_since" readonly="1" string="Deleted" widget="time"
+                 invisible="[('gone_since', '=', None)]"/>
         </group>
       </form>
     </field>
@@ -48,6 +49,7 @@
     <field name="arch" type="xml">
       <search name="branches.filters">
         <field name="name"/>
+        <field name="repository__address"/>
         <filter name="present" string="At the Git host" domain="[('gone_since', '=', None)]"/>
         <filter name="deleted" string="Deleted" domain="[('gone_since', '!=', None)]"/>
       </search>

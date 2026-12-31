@@ -58,6 +58,7 @@ ROLE_COLUMNS = (
     ("adopt_inventory_label", "Adopt databases"),
     ("receive_alerts_label", "Receive alerts"),
     ("take_over_incidents_label", "Take over incidents"),
+    ("manage_servers_label", "Manage servers"),
     ("manage_connections_label", "Manage connections and secrets"),
     ("mail_clear_history_label", "Clear history"),
 )
@@ -66,6 +67,7 @@ ROLE_COLUMNS_HIDDEN = (
     "take_over_incidents_label",
     "manage_source_label",
     "add_servers_label",
+    "manage_servers_label",
     "discover_hosts_label",
     "adopt_inventory_label",
     "manage_connections_label",
@@ -122,7 +124,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
         if "status" in keys:
             two_step = dict(children[keys.index("status")])
             two_step.update(field="two_step", key="two_step", label="Two-step sign-in")
-            two_step.update(widget="text", start="")
+            two_step.update(widget="text", start="Not set up")
             children.insert(keys.index("status") + 1, two_step)
     # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
     for children in _lists(expected["accounts.Role"]):
@@ -200,6 +202,19 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "of the storage.",
             )
             children.insert(keys.index("discover_hosts"), connections)
+    # `manage_servers` is new with the server setup; it stands after `add_servers`.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "add_servers" in keys:
+            manage = dict(children[keys.index("add_servers")])
+            manage.update(
+                field="manage_servers",
+                key="manage_servers",
+                label="Manage servers",
+                help="Check and set up what a server does for SHISO. What a server says names "
+                "everything on it, of every client.",
+            )
+            children.insert(keys.index("add_servers") + 1, manage)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"
@@ -207,6 +222,7 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
     assert {p.name for p in (accounts / "views").glob("*.xml")} == {
         "accounts_user_views.xml",
         "accounts_role_views.xml",
+        "accounts_serviceaccount_views.xml",
         "accounts_menus.xml",
     }
 

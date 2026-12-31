@@ -36,6 +36,7 @@
     <field name="arch" type="xml">
       <search name="inbox.filters">
         <field name="record"/>
+        <field name="record_type"/>
         <field name="author"/>
         <field name="text"/>
         <filter name="unread" string="Unread" domain="[('state', '=', 'unread')]"/>

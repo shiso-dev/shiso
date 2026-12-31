@@ -19,6 +19,48 @@ export interface FieldProps {
   node: ViewNode;
   record: RecordData;
   detail?: boolean;
+  /** For a table of lines this person may add to: the reading page's Add button starts Edit. */
+  add?: () => void;
+}
+/** The field whose table adds a line as soon as it is edited: its Add was pressed while reading. */
+export const askedLine = { field: "" };
+/** The last line of a table of lines somebody may edit: the same when read and when edited, with
+ * no line yet beside "No people yet.", so nothing below moves (decision 0223). */
+export function AddRow({
+  id,
+  span,
+  label,
+  singular = "row",
+  none,
+  disabled,
+  onAdd,
+}: {
+  id?: string;
+  span: number;
+  label: string;
+  singular?: string;
+  none: boolean;
+  disabled?: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <tr data-add>
+      <td colSpan={span}>
+        {none && (
+          <span className={styles.muted}>No {label.toLowerCase()} yet.</span>
+        )}
+        <button
+          id={id}
+          type="button"
+          className={styles.button}
+          disabled={disabled}
+          onClick={onAdd}
+        >
+          Add {singular}
+        </button>
+      </td>
+    </tr>
+  );
 }
 export const fields = registry.category<ComponentType<FieldProps>>("fields");
 export const view_widgets =
@@ -58,7 +100,13 @@ export function age(date: Date) {
 }
 export function Time({ value, detail }: Pick<FieldProps, "value" | "detail">) {
   const date = new Date(text(value));
-  if (!Number.isFinite(date.getTime())) return <span>Not checked yet</span>;
+  // on New a view may say what stands there before the first time
+  if (!Number.isFinite(date.getTime()))
+    return (
+      <span>
+        {typeof value === "string" && value ? value : "Not checked yet"}
+      </span>
+    );
   const exact = date.toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -436,7 +484,7 @@ fields.add("detail_rows", ({ value, node }) => (
         <LabelUnit label={node.label} help={node.help} reading />
       </h2>
     )}
-    <Rows value={value} hide={node.hide?.split(",") ?? []} />
+    {value != null && <Rows value={value} hide={node.hide?.split(",") ?? []} />}
   </section>
 ));
 const SIGNS: Record<string, [string, string]> = {
@@ -484,12 +532,16 @@ function Widths({ columns }: { columns: { name: string; weight?: number }[] }) {
 }
 const empty = (value: unknown) =>
   Array.isArray(value) ? value.length === 0 : text(value) === "";
-fields.add("line_table", ({ value, node }) => {
+fields.add("line_table", ({ value, node, add }) => {
   const rows = Array.isArray(value) ? value.map(object) : [];
-  // a column that is empty in every row is left out, as the phone view does
+  // A table this person can edit has the columns it has then, so Edit moves none (decision 0223).
+  const writable = Boolean(add);
+  // Of another, a column that is empty in every row is left out, as the phone view does.
   const columns = node.columns?.filter(
     (column) =>
-      rows.length === 0 || rows.some((row) => !empty(row[column.name])),
+      writable ||
+      rows.length === 0 ||
+      rows.some((row) => !empty(row[column.name])),
   );
   return (
     <div
@@ -497,6 +549,7 @@ fields.add("line_table", ({ value, node }) => {
       role="region"
       aria-label={node.label}
       tabIndex={0}
+      data-lines={(writable && node.input?.reorderable === false) || undefined}
     >
       <table className={`${styles.table} ${styles.lineTable}`}>
         <caption>
@@ -510,10 +563,15 @@ fields.add("line_table", ({ value, node }) => {
                 {column.label}
               </th>
             ))}
+            {writable && (
+              <th scope="col">
+                <span className={styles.sr}>Row actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {Array.isArray(value) && value.length === 0 && (
+          {rows.length === 0 && !writable && (
             <tr>
               <td colSpan={columns?.length} className={styles.muted}>
                 No {node.label.toLowerCase()} yet.
@@ -526,7 +584,11 @@ fields.add("line_table", ({ value, node }) => {
                 {columns?.map((column, at) => (
                   <td
                     key={column.name}
-                    data-empty={empty(object(row)[column.name]) || undefined}
+                    // a phone leaves an empty value out, unless Edit would bring it back
+                    data-empty={
+                      (!writable && empty(object(row)[column.name])) ||
+                      undefined
+                    }
                   >
                     <span className="phone-label">{column.label}</span>
                     {at === 0 && object(row).production === true && (
@@ -538,8 +600,18 @@ fields.add("line_table", ({ value, node }) => {
                     />
                   </td>
                 ))}
+                {writable && <td className={styles.rowActions} />}
               </tr>
             ))}
+          {add && (
+            <AddRow
+              span={(columns?.length ?? 0) + 1}
+              label={node.label}
+              singular={node.singular || undefined}
+              none={rows.length === 0}
+              onAdd={add}
+            />
+          )}
         </tbody>
       </table>
     </div>
@@ -548,7 +620,9 @@ fields.add("line_table", ({ value, node }) => {
 
 export function FieldValue(props: Omit<FieldProps, "value">) {
   const stored = props.record[props.node.field ?? ""];
-  if (stored === undefined || stored === null) return null;
+  // A block draws its own empty table or words; any other field without a value draws nothing.
+  if ((stored === undefined || stored === null) && !props.node.block)
+    return null;
   // A list of words (the secrets stored) reads as one line.
   if (
     (props.node.widget ?? "text") === "text" &&

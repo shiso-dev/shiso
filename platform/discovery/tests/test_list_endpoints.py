@@ -56,9 +56,10 @@ def test_every_list_contract(world, case, django_assert_num_queries):
             response = api.get(url, {parameter: "invalid"})
             assert response.status_code == 400 and parameter in response.json()
     field = view.search_fields[0]
-    value = qs.values_list(field, flat=True).first()
-    if isinstance(value, list):  # a JSON column (operation targets): search for a word of it
-        value = value[0]["type"]
+    if field in getattr(view, "search_words", {}):  # no column: a word the list shows in it
+        value = baseline["results"][0][field].split()[0]
+    else:
+        value = qs.values_list(field, flat=True).first()
     assert rows(api, url, {"search": str(value)})["count"] > 0
     assert rows(api, url, {"search": "NO-SUCH-NEEDLE"})["count"] == 0
     for parameter, value in (("ordering", "hidden"), ("page_size", 101), ("cursor", "!!!")):

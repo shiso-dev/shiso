@@ -7,6 +7,7 @@ from django.db.models import Q
 from base.accounts.authority import AuthorityContext
 from base.tenancy.models import Environment
 from fleet.operations.api import OperationSerializer, with_plan_revision
+from fleet.operations.record_filters import naming
 from fleet.operations.services import visible_operations
 
 
@@ -17,6 +18,7 @@ def latest_operation_for(
         with_plan_revision(visible_operations(ctx))
         .filter(
             Q(target_rows__target_environment=env)
+            | naming(env.pk)
             | Q(target_rows__target_project_id=env.project_id)
             | Q(target_rows__target_client_id=env.client_id)
         )

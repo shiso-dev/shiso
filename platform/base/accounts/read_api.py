@@ -10,7 +10,10 @@ from django.db.models import (
     Prefetch,
     Q,
     QuerySet,
+    TextField,
+    Value,
 )
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -23,22 +26,25 @@ def display_name(user: User) -> str:
     return user.get_full_name() or user.username
 
 
-def scope_label(grant: Grant) -> str:
-    if grant.only_added:
-        return "Only what they add"
-    for kind in ("client", "project", "environment"):
-        if (scope := getattr(grant, kind)) is not None:
-            return f"{scope.name} ({kind})"
-    return "Everything"
+def shown_name(prefix: str) -> Coalesce:
+    """`display_name` of the person at `prefix`, for the database to search."""
+    full = Trim(Concat(f"{prefix}first_name", Value(" "), f"{prefix}last_name"))
+    return Coalesce(NullIf(full, Value("")), f"{prefix}username", output_field=TextField())
 
 
-def _role_at(grant: Grant) -> str:
-    where = scope_label(grant)
-    if where == "Everything":
-        return grant.role.name
-    if grant.only_added:
-        return f"{grant.role.name}, {where.lower()}"
-    return f"{grant.role.name} on {where}"
+NO_ACCESS = "No access"
+# the words of the Status column, and the rows of `people()` that read each
+STATUS_ROWS = {
+    "Active": Q(is_active=True),
+    "Inactive": Q(inactive=True),
+    "Invited": Q(pending_invitation=True),
+    "Not invited": Q(is_active=False, inactive=False, pending_invitation=False),
+}
+
+
+def access_words(user: User) -> str:
+    """The live access of a person or a service account, as their lists say it."""
+    return ", ".join(g.words for g in user.grants.all() if not g.expired) or NO_ACCESS
 
 
 class UserSerializer(ActionSerializer[User]):
@@ -47,12 +53,14 @@ class UserSerializer(ActionSerializer[User]):
     access = serializers.SerializerMethodField()
     inactive = serializers.SerializerMethodField()
     two_step_missing = serializers.BooleanField(read_only=True)  # the filter's field
+    pending_invitation = serializers.BooleanField(read_only=True)  # the filter's field
 
     class Meta:
         model = User
         fields = [
             "id", "username", "display_name", "email", "status", "access", "is_active", "inactive",
-            "two_step_missing", "is_archived", "is_service_account", "last_login", "actions",
+            "two_step_missing", "pending_invitation",
+            "is_archived", "is_service_account", "last_login", "actions",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -68,15 +76,10 @@ class UserSerializer(ActionSerializer[User]):
             return "Active"
         if self.get_inactive(obj):
             return "Inactive"
-        return "Invited" if getattr(obj, "invited", False) else "Not invited"
+        return "Invited" if getattr(obj, "pending_invitation", False) else "Not invited"
 
     def get_access(self, obj: User) -> str:
-        """Live roles and where they apply, for example "Developer on Acme (client)"."""
-        now = timezone.now()
-        parts = [
-            _role_at(g) for g in obj.grants.all() if g.expires_at is None or g.expires_at > now
-        ]
-        return ", ".join(parts) or "No access"
+        return access_words(obj)
 
     def get_actions(self, obj: User) -> dict[str, dict[str, Any]]:
         if obj.is_service_account:
@@ -115,6 +118,10 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
             (User.objects.all() if users is None else users).filter(is_service_account=False)
         )
         .annotate(
+            # `ordering=name`, as every list is asked: by the name `display_name` shows.
+            name=Coalesce(
+                NullIf(Trim(Concat("first_name", Value(" "), "last_name")), Value("")), "username"
+            ),
             invited=Exists(pending),
             # The filter is for who can still set it up: never an archived person.
             two_step_missing=ExpressionWrapper(
@@ -123,6 +130,13 @@ def people(users: QuerySet[User] | None = None) -> QuerySet[User]:
             # Deactivated after signing in: not active, and the password still works once back.
             inactive=ExpressionWrapper(
                 Q(is_active=False) & ~Q(password__startswith="!"), output_field=BooleanField()
+            ),
+        )
+        .annotate(
+            # "Invited": never signed in, with a link that still works
+            pending_invitation=ExpressionWrapper(
+                Q(is_active=False, invited=True, password__startswith="!"),
+                output_field=BooleanField(),
             ),
         )
         .prefetch_related(

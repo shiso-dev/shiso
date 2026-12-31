@@ -1,6 +1,7 @@
 {
   "fields": [
     "access",
+    "api_tokens",
     "attention_state",
     "blocked_resources",
     "capabilities",
@@ -23,6 +24,7 @@
     "person",
     "reference",
     "related_records",
+    "server_reason",
     "status",
     "text",
     "time",

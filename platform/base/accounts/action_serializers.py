@@ -84,12 +84,16 @@ class ActionSerializer[M: Model](serializers.ModelSerializer[M]):
 
         data = super().to_representation(instance)
         if self.parent is None and "actions" in data:  # the record page, never a list row
+            found = [
+                (action, action.check(self.authority, instance))
+                for action in extension_actions(instance._meta.label)
+            ]
             data["actions"].update(
                 actions(
                     **{
-                        action.key: None
-                        for action in extension_actions(instance._meta.label)
-                        if action.check(self.authority, instance) is None
+                        action.key: reason
+                        for action, reason in found
+                        if reason is None or action.shows_reason
                     }
                 )
             )

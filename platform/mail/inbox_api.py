@@ -30,8 +30,9 @@ from rest_framework.request import Request
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
+from base.accounts.read_api import shown_name
 from base.accounts.scoping import authority_of
-from base.audit.targets import describe, type_label
+from base.audit.targets import describe, type_label, type_words
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from base.view_engine.registry import declarations
 from mail import access, live, mention
@@ -112,14 +113,18 @@ def readable_now(
         shown |= new_address_of(user.pk)
     state = Case(When(read_at=None, then=Value("unread")), default=Value("read"))
     # The search asks for the columns by their names, so the query has them too.
-    person = [f"message__author__{name}" for name in ("first_name", "last_name", "username")]
     return (
         rows.filter(shown)
         .annotate(
             state=state,
             record=Case(*names, default=Value(""), output_field=TextField()),
-            author=together(*person),
-            text=F("message__body"),
+            author=shown_name("message__author__"),
+            # a tracked change is stored as raw field names and shown in words: not searched
+            text=Case(
+                When(message__kind=Message.Kind.TRACKING, then=Value("")),
+                default=F("message__body"),
+                output_field=TextField(),
+            ),
         )
         .select_related("message__author")
     )
@@ -159,7 +164,8 @@ class Page:
         }
 
     def text(self, message: Message) -> str:
-        if message.kind == Message.Kind.TRACKING:  # its own text holds raw field names
+        # a tracked change's own text holds raw field names; a program's line has no values
+        if message.kind == Message.Kind.TRACKING and self.values.get(message.pk):
             renderer = self.renderers.get(message.model)
             changes = renderer.changes(self.values[message.pk]) if renderer else []
             return one_line(
@@ -284,6 +290,7 @@ NOTIFICATION_API = ModelAPI(
     ordering=("-id",),
     ordering_fields=("id",),
     filter_text={"state": "state"},
-    search_fields=("record", "author", "text"),
+    search_fields=("record", "record_type", "author", "text"),
+    search_words={"record_type": type_words("message__model")},
 )  # fmt: skip
 NotificationViewSet = model_viewset(NOTIFICATION_API)

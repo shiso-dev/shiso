@@ -95,12 +95,12 @@ def test_the_chatter_sits_beside_the_form_from_1534_px_and_below_it_otherwise(
         assert columns == 12, width
     no_overflow(page, 360)
     page.set_viewport_size({"width": 1800, "height": 900})
-    # in a workspace it is below, and a new record has none
+    # in a workspace it is below, and a new record has the card with its buttons off
     visit(page, live_server, f"/projects/{world.a.project.pk}?view=workspace")
     expect(history(page)).to_be_visible()
     assert not beside(page)
     visit(page, live_server, "/clients/new")
-    expect(history(page)).to_have_count(0)
+    expect(history(page).get_by_role("button", name="Send message")).to_be_disabled()
 
 
 def test_a_person_of_one_client_mentions_only_that_clients_people_and_posts_by_keyboard(
@@ -191,7 +191,7 @@ def test_an_unsent_note_survives_editing_the_record_and_the_change_appears(
     page.get_by_role("button", name="Edit", exact=True).click()
     expect(chatter.get_by_role("textbox")).to_have_value("half written")
     page.get_by_role("textbox", name=re.compile("^Name")).fill("Client renamed")
-    page.locator("#record-save").get_by_role("button").first.click()
+    page.get_by_role("button", name="Save changes", exact=True).click()
     expect(chatter.get_by_text("Name: Client a → Client renamed")).to_be_visible()
     chatter.locator("input[type=file]").set_input_files(
         [

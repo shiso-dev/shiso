@@ -176,43 +176,54 @@ it("turns the declared form editable in place, fields where they were", async ()
       dt.textContent?.replace(/\s*\*$/, ""),
     );
   const before = labels();
-  expect(before).toEqual(["Short name"]);
+  // the empty field has its label while reading too
+  expect(before).toEqual(["Short name", "Parent"]);
   expect(screen.queryByRole("textbox")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Edit" }));
   const slug = await screen.findByRole("textbox", {
     name: "Short name",
   });
-  expect(labels().slice(0, before.length)).toEqual(before);
+  expect(labels()).toEqual(before);
   expect(slug.closest("dd")?.previousElementSibling?.textContent).toContain(
     "Short name",
   );
-  // The empty writable field appears in its declared place after the filled one.
-  expect(labels()).toEqual(["Short name", "Parent"]);
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   expect((await axe.run(container)).violations).toEqual([]);
 });
-it("shows Discard from the start of editing, Save only while dirty, and Discard restores the values", async () => {
+it("turns Edit into Save and Discard in its place, Save off until something is changed", async () => {
   const { user } = mount("/clients/1");
   await user.click(await screen.findByRole("button", { name: "Edit" }));
   await screen.findByRole("textbox", { name: "Name" });
-  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  const buttons = document.getElementById("record-buttons")!;
+  const save = () =>
+    within(buttons).getByRole("button", { name: "Save changes" });
+  const discard = () =>
+    within(buttons).getByRole("button", { name: "Discard changes" });
+  expect(save().textContent).toBe("Save");
+  expect(save().getAttribute("data-kind")).toBe("primary");
+  expect(discard().textContent).toBe("Discard");
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  // off while nothing is changed, yet reachable, and pressing it writes nothing
+  expect(save().getAttribute("aria-disabled")).toBe("true");
+  expect(discard().getAttribute("aria-disabled")).not.toBe("true");
+  await user.click(save());
+  expect(writes).toEqual([]);
   // Owner, 11 November: an unchanged edit still has a way back to reading.
-  await user.click(screen.getByRole("button", { name: "Discard changes" }));
+  await user.click(discard());
   await screen.findByRole("heading", { name: "Client 1", level: 1 });
   expect(screen.queryByRole("textbox")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Edit" }));
   const name = await screen.findByRole("textbox", { name: "Name" });
   await user.type(name, " edited");
-  const save = screen.getByRole("button", { name: "Save changes" });
-  expect(save.getAttribute("aria-keyshortcuts")).toMatch(
+  expect(save().getAttribute("aria-disabled")).not.toBe("true");
+  expect(save().getAttribute("aria-keyshortcuts")).toMatch(
     /^(Control|Meta)[+]S$/,
   );
-  expect(screen.getByTitle("Discard changes").tagName).toBe("BUTTON");
   await user.clear(name);
   await user.type(name, "Client 1");
-  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(save().getAttribute("aria-disabled")).toBe("true");
   await user.type(name, " edited");
-  await user.click(screen.getByRole("button", { name: "Discard changes" }));
+  await user.click(discard());
   await screen.findByRole("heading", { name: "Client 1", level: 1 });
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(writes).toEqual([]);
@@ -224,6 +235,28 @@ it("shows Discard from the start of editing, Save only while dirty, and Discard 
       })) as HTMLInputElement
     ).value,
   ).toBe("Client 1");
+});
+it("keeps New on a new record, which saves what was typed and opens an empty one", async () => {
+  const { user, router } = mount("/clients/new");
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  const create = () => screen.getByRole("button", { name: "New" });
+  // nothing typed: it is already an empty new record
+  await user.click(create());
+  expect(writes).toEqual([]);
+  await user.type(name, "New client");
+  await user.type(
+    screen.getByRole("textbox", { name: "Short name" }),
+    "new-client",
+  );
+  await user.click(create());
+  await waitFor(() => expect(writes).toHaveLength(1));
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value,
+    ).toBe(""),
+  );
+  expect(router.state.location.pathname).toBe("/clients/new");
+  expect(writes).toHaveLength(1);
 });
 it("opens a new record as the same form, empty and editable, with serializer errors inline", async () => {
   const { user, container, router } = mount();
