@@ -121,6 +121,13 @@ def _with_memory(operation: Operation, step_id: str, args: dict[str, Any]) -> di
     return {**args, "memory_mb": action.job_memory(operation)}
 
 
+def _with_start_args(operation: Operation, step_id: str, args: dict[str, Any]) -> dict[str, Any]:
+    action = ACTIONS.get(operation.action_type)
+    if action is None or action.start_args is None or watch_of(operation, step_id) is None:
+        return args
+    return {**args, **action.start_args(operation)}
+
+
 def has_refused_memory(operation: Operation, step_id: str) -> bool:
     aside = f"{step_id}.{REFUSED_START}-1"
     return AgentTask.objects.filter(operation=operation, step_id=aside).exists()
@@ -193,7 +200,8 @@ def ensure_task(
                 generation = leases.acquire(operation, [resource], ttl_of_step)[resource]
             return issue_task(
                 agent=agent, operation=operation, step_id=step_id, type=task_type, type_version=1,
-                args=_with_memory(operation, step_id, args), resource=resource,
+                args=_with_start_args(operation, step_id, _with_memory(operation, step_id, args)),
+                resource=resource,
                 fencing_generation=generation, authority_ref=authority_ref, ttl=ttl,
             )  # fmt: skip
     except IntegrityError:  # two attempts raced; the constraint kept the first

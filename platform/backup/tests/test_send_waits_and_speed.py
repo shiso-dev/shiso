@@ -4,8 +4,11 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 
+from backup import texts
 from backup.models import BackupCopy
+from base.configuration import values
 from base.configuration.models import Setting, SettingValue
 from base.tests.authority_helpers import api_as
 from fleet.operations import leases
@@ -34,7 +37,7 @@ LIMIT = "backup.upload_limit"
 
 def test_the_page_says_that_a_send_waits_for_its_turn(admin, server, world) -> None:  # noqa: F811
     destination(server.env.client)
-    backed_up(admin, server)
+    backup = backed_up(admin, server)
     ready()
     operation = BackupCopy.objects.get().operation
     assert operation is not None
@@ -43,6 +46,27 @@ def test_the_page_says_that_a_send_waits_for_its_turn(admin, server, world) -> N
     (step,) = api_as(admin).get(f"{OPERATIONS}{operation.pk}").data["steps"]
     assert step["note"] == f"Waiting for another job on {server.host.name}."
     assert step["status_look"]["label"] == "Waiting"
+    (copy,) = api_as(admin).get(f"/api/v1/models/backup.backup/{backup.pk}").data["copies"]
+    assert (copy["state"], copy["text"]) == ("waiting", texts.COPY_WAITING)
+
+
+def test_a_limit_changed_while_a_send_waits_counts_and_fails_nothing(
+    admin,
+    server,
+    world,  # noqa: F811
+) -> None:
+    destination(server.env.client)
+    backed_up(admin, server)
+    ready()
+    operation = BackupCopy.objects.get().operation
+    assert operation is not None
+    other = make_operation()
+    leases.acquire(other, [f"jobs:{server.host.pk}"], timedelta(minutes=5))
+    assert ask(operation) == WAIT
+    Setting.objects.filter(key=LIMIT).update(value="300")
+    values.forget()
+    leases.release(other)
+    assert Sending(BackupCopy.objects.get()).task.args["limit_kbs"] == 300
 
 
 def own_value(record: Any, value: str) -> None:
@@ -79,10 +103,10 @@ def test_the_limit_of_every_level_reaches_the_job(admin, server, world, level) -
     assert sent_with(admin, server)["limit_kbs"] == 500
 
 
-def test_a_limit_that_cannot_be_read_fails_that_copy_only(admin, server, world) -> None:  # noqa: F811
+def test_a_limit_that_cannot_be_read_stops_that_send_only(admin, server, world) -> None:  # noqa: F811
     destination(server.env.client)
     backed_up(admin, server)
     own_value(server.env, "quick")
-    ready()
-    copy = BackupCopy.objects.get()
-    assert (copy.operation, copy.state, copy.error) == (None, "failed", "not_started")
+    ready()  # the other copies are still started
+    with pytest.raises(ValidationError, match=LIMIT):
+        Sending(BackupCopy.objects.get())

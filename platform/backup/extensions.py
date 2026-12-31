@@ -123,6 +123,10 @@ class AgentTaskBackup(Extends):
             from backup.services import start_given
 
             start_given(self)  # type: ignore[arg-type]
+        if new and self.type == "core.transfer.send":  # type: ignore[attr-defined]
+            from backup import send
+
+            send.start_given(self)  # type: ignore[arg-type]
 
 
 class AgentTaskResultBackup(Extends):

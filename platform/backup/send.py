@@ -109,11 +109,6 @@ def _plan(
     if store.stored_at is None:
         args["new"] = True
     host = backup.database.host_id
-    try:
-        if limit := settings_value(LIMIT, environment):
-            args["limit_kbs"] = limit
-    except UnreadableValue as exc:
-        raise _refuse(str(exc)) from None
     return [
         {
             "effect": "agent_task",
@@ -129,6 +124,17 @@ def _plan(
                       "gap_seconds": int(actions.GAP.total_seconds())},
         }
     ]  # fmt: skip
+
+
+def _start_args(operation: Any) -> dict[str, Any]:
+    """The upload speed as it is when the send starts: no part of the plan, so a send that waits
+    for its turn does not fail when somebody changes it."""
+    environment = Environment.objects.get(pk=operation.targets[0]["id"])
+    try:
+        limit = settings_value(LIMIT, environment)
+    except UnreadableValue as exc:
+        raise ValidationError(str(exc)) from None
+    return {"limit_kbs": limit} if limit else {}
 
 
 def _secrets(operation: Any, task: Any) -> dict[str, str]:
@@ -193,6 +199,7 @@ ACTION = Action(
     cancel_task=CANCEL,
     check_answer=_answer,
     secrets=_secrets,
+    start_args=_start_args,
     rows=_rows,
 )
 
@@ -258,6 +265,11 @@ def _fail(copy: BackupCopy, error: str, code: str = "") -> None:
     copy.save(update_fields=["state", "error", "code"])
 
 
+def start_given(task: AgentTask) -> None:
+    """The job's start is made: only now is the copy being sent, not while it waits for its turn."""
+    BackupCopy.objects.filter(operation=task.operation_id, state=S.WAITING).update(state=S.SENDING)
+
+
 @transaction.atomic
 def follow(operation: Operation) -> None:
     """Bring the copy up to its operation's state, in the transaction that saved it. The first time
@@ -268,8 +280,8 @@ def follow(operation: Operation) -> None:
         copy = _link(operation)
     if copy is None or copy.state == S.STORED:
         return
-    if operation.state == OS.RUNNING:
-        copy.state = S.SENDING
+    if operation.state == OS.RUNNING and copy.state == S.UNHEARD:
+        copy.state = S.SENDING  # else it waits until its job is started (`start_given`)
         copy.save(update_fields=["state"])
     elif operation.state == OS.NEEDS_ATTENTION:
         copy.state = S.UNHEARD
