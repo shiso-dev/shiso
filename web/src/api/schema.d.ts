@@ -7188,7 +7188,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
                 domain?: string;
-                /** @description Comma-separated server-declared filter keys (AND). */
+                /** @description Comma-separated server-declared filter keys: those of one group mean or, groups mean and. */
                 filter?: string;
                 is_active?: number;
                 /** @description Which field to use when ordering the results. */
