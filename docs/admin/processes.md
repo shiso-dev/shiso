@@ -26,7 +26,7 @@ One person or service account causes at most as many emails about messages and c
 
 `deploy/prod/compose.yaml` runs each program in a container of its own: `web`, `live` (held requests), `dispatcher`, `worker`, `background` and `prune`. Docker starts again what has stopped.
 
-Each worker and the dispatcher take `--check`: it connects to PostgreSQL and Temporal, starts and sends nothing, and ends with 0, or with 1 and one sentence that says what does not answer. The containers run it every minute, and after three failures in a row the program is ended and started again. The check is a program of its own, so it shows that PostgreSQL and Temporal can be reached, not that the worker itself still takes work.
+Each worker and the dispatcher take `--check`: it connects to PostgreSQL and Temporal, starts and sends nothing, and ends with 0, or with 1 and one sentence that says what does not answer. The containers run it every minute. After three failures in a row the container shows as unhealthy (`docker compose ps`); nothing ends it, because a restart would not bring PostgreSQL or Temporal back. A program that has ended is started again. The check is a program of its own, so it shows that PostgreSQL and Temporal can be reached, not that the worker itself still takes work.
 
 ## When automatic scans do not run
 

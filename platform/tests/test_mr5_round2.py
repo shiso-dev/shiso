@@ -52,13 +52,23 @@ def test_readyz_answers_503_within_seconds_when_the_database_is_down(run_python)
 
 def test_prod_compose_does_not_override_the_operators_env_file():
     # `environment:` beats `env_file:`: a setting of the operator that stood there would silently
-    # win, and so would a variable of the shell that runs compose.
+    # win, and so would a variable of the shell that runs compose. So it gives a value to SHISO's
+    # own wiring only, by name; every other name it writes is a secret's, and empty.
     services = yaml.safe_load(COMPOSE.read_text("utf-8"))["services"]
-    values = {k: v for s in services.values() for k, v in s.get("environment", {}).items()}
-    assert not [name for name, value in values.items() if "$" in str(value)]
-    theirs = {"SHISO_BASE_URL", "SHISO_ALLOWED_HOSTS", "SHISO_TRUSTED_PROXY_COUNT", "SHISO_DEBUG",
-              "WEB_CONCURRENCY", "SHISO_DB_POOL_MAX_SIZE"}  # fmt: skip
-    assert theirs & set(values) == set()
+    written = [item for s in services.values() for item in s.get("environment", {}).items()]
+    assert not [name for name, value in written if "$" in str(value)]
+    wiring = {"SHISO_DB_HOST", "SHISO_DB_PORT", "SHISO_DB_NAME", "SHISO_DB_USER",
+              "SHISO_TEMPORAL_ADDRESS", "SHISO_FILESTORE_DIR", "SHISO_WEB_DIST",
+              "SHISO_STATIC_ROOT", "SHISO_GIT_SERVICE",
+              "SHISO_DB_PASSWORD_FILE", "SHISO_VAULT_KEYS_FILE", "SHISO_MFA_ENCRYPTION_KEY_FILE",
+              "SHISO_SECRET_KEY_FILE", "SHISO_IDEMPOTENCY_KEYS_FILE",
+              "SHISO_PRUNE_DB_PASSWORD_FILE", "SHISO_RECOVERY_KEY_FILE",
+              "POSTGRES_PASSWORD_FILE", "POSTGRES_INITDB_ARGS", "PGDATA", "PGHOST",
+              "POSTGRES_USER", "BIND_ON_IP", "TEMPORAL_SERVER_CONFIG_FILE_PATH",
+              "TEMPORAL_ALLOW_NO_AUTH", "TEMPORAL_DB_USER", "TEMPORAL_ADDRESS", "HOME",
+              "USER"}  # fmt: skip
+    assert {name for name, value in written if value != ""} == wiring
+    assert all(re.search("PASSWORD|_KEY", name) for name, value in written if value == "")
 
 
 def test_prod_compose_has_no_hard_coded_worker_count():

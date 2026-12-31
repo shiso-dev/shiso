@@ -28,7 +28,12 @@ updates:
     directory: /deploy/prod
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
-    groups: {compose: {patterns: ["*"]}}
+    # A new major PostgreSQL does not start on an existing folder. Temporal's server and tools move
+    # together, and by one minor version at a time: see to that by hand.
+    ignore: [{dependency-name: postgres, update-types: ["version-update:semver-major"]}]
+    groups:
+      temporal: {patterns: ["temporalio/*"]}
+      compose: {patterns: ["*"], exclude-patterns: ["temporalio/*"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}

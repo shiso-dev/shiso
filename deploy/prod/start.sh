@@ -34,21 +34,8 @@ db-roles)
   sh /init/01-databases.sh
   exec sh /init/02-shiso-roles.sh
   ;;
-health) # health COMMAND: the worker's own check; the third failure in a row ends the worker
-  failed=$(cat /tmp/failed 2>/dev/null || echo 0)
-  echo $((failed + 1)) >/tmp/failed # before the check, so that one Docker cuts off counts too
-  if timeout 40 python manage.py "$2" --check; then
-    rm /tmp/failed
-    exit 0
-  fi
-  if [ "$failed" -ge 2 ]; then
-    rm /tmp/failed
-    worker=$(cat /proc/1/task/1/children) # of `init`; Docker starts the container again
-    kill -TERM $worker
-    sleep 20 # more than the worker's own time to finish
-    kill -KILL $worker 2>/dev/null
-  fi
-  exit 1
+health) # health COMMAND: the worker's own check
+  exec timeout 40 python manage.py "$2" --check
   ;;
 *)
   echo "start.sh: unknown: $1" >&2
