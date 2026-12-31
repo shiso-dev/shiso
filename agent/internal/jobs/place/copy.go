@@ -1,0 +1,390 @@
+package place
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/shiso-dev/shiso/agent/internal/jobs/fetch"
+	"github.com/shiso-dev/shiso/agent/internal/releases"
+	"github.com/shiso-dev/shiso/agent/internal/statement"
+)
+
+const (
+	recordFile = fetch.RecordFile
+	maxPath    = 4096 // as Linux has it, with the byte at its end
+	batch      = 256  // names of a folder that are read at once
+	mostHops   = 40   // links that one link may lead through, as Linux has it
+
+	// Nobody writes a release, and everybody reads its code: the Odoo of the environment runs from it.
+	folderMode, fileMode, programMode = 0o555, 0o444, 0o555
+	// Add-ons lie at most two folders below code/: code/OCA/server-tools/<module>. The agent's scan reads no deeper.
+	moduleDepth = 3
+)
+
+var manifests = []string{"__manifest__.py", "__openerp__.py"}
+
+// copier copies the files of one version into an empty folder of this job's.
+type copier struct {
+	j       Job
+	ctx     context.Context
+	uid     int // of the fetch job's user
+	all     *os.Root
+	out     *os.Root // releases/.placing/code
+	left    int64    // bytes that the release may still take
+	kept    int      // bytes of the paths and targets of the links
+	links   map[string]string
+	folders []string // those made, parents first
+	modules map[string]bool
+}
+
+// make writes the release under a name that is none, and gives it its name when all of it is on the disk.
+func (j Job) make(ctx context.Context, r Request, source *os.Root, uid int, all *os.Root) error {
+	for _, dir := range []string{placing, placing + "/code", placing + "/python"} {
+		if err := all.Mkdir(dir, 0o700); err != nil {
+			return err
+		}
+	}
+	out, err := all.OpenRoot(placing + "/code")
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	most := int64(releases.MostBytes)
+	if j.most != 0 {
+		most = j.most
+	}
+	c := &copier{j: j, ctx: ctx, uid: uid, all: all, out: out, left: most, links: map[string]string{}, modules: map[string]bool{}}
+	if err := c.folder(source, ""); err != nil {
+		return err
+	}
+	if err := c.tooDeep(); err != nil {
+		return err
+	}
+	if err := c.writeLinks(); err != nil { // last, so that no file is written through one
+		return err
+	}
+	if err := c.close(); err != nil {
+		return err
+	}
+	if err := j.count(r, out); err != nil {
+		return err
+	}
+	return j.finish(r, all)
+}
+
+// count calculates the content number over the copy, which nobody but root can change: what the fetch user did while
+// it was made shows here.
+func (j Job) count(r Request, out *os.Root) error {
+	files, err := releases.Read(out, j.UID)
+	if err != nil {
+		return &refusal{word: badTree}
+	}
+	number, err := statement.ContentNumber(files)
+	if err != nil || number != r.ContentNumber {
+		return refuse(contentNumber)
+	}
+	return nil
+}
+
+// finish writes the record, closes the folders and gives the release its name in one step.
+func (j Job) finish(r Request, all *os.Root) error {
+	record := releases.Record{Version: 1, Name: r.Release, Commit: r.Commit, ContentNumber: r.ContentNumber, Packages: []statement.Package{}}
+	f, err := all.OpenFile(placing+"/release.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(record.Text())
+	if err := errors.Join(err, f.Chmod(0o600), f.Close()); err != nil {
+		return err
+	}
+	for _, dir := range []string{placing + "/python", placing} {
+		if err := all.Chmod(dir, folderMode); err != nil {
+			return err
+		}
+	}
+	folder, err := all.Open(".")
+	if err != nil {
+		return err
+	}
+	defer folder.Close()
+	// The files first, then the name: after a power cut a release that has its name has its files too.
+	if err := unix.Syncfs(int(folder.Fd())); err != nil {
+		return err
+	}
+	j.at("rename")
+	if err := all.Rename(placing, r.Release); err != nil {
+		return err
+	}
+	return folder.Sync()
+}
+
+// folder copies what lies in one folder of the source. No link is followed, and everything has to be the fetch user's.
+func (c *copier) folder(source *os.Root, at string) error {
+	f, err := source.Open(".")
+	if err != nil {
+		return refuse(badTree)
+	}
+	defer f.Close()
+	empty := true
+	for {
+		entries, err := f.ReadDir(batch)
+		for _, e := range entries {
+			empty = false
+			if err := context.Cause(c.ctx); err != nil {
+				return err
+			}
+			if err := c.entry(source, at, e.Name()); err != nil {
+				return err
+			}
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return refuse(badTree)
+		}
+	}
+	if empty {
+		return &refusal{badTree, at}
+	}
+	return nil
+}
+
+func (c *copier) entry(source *os.Root, at, name string) error {
+	full := path.Join(at, name)
+	bad := &refusal{badTree, at}
+	if strings.EqualFold(name, ".git") || len(full) >= maxPath {
+		return bad
+	}
+	info, err := source.Lstat(name)
+	if err != nil {
+		return bad
+	}
+	if c.left -= releases.Block; c.left < 0 {
+		return refuse(versionSize)
+	}
+	if slices.Contains(manifests, name) {
+		if _, err := source.Lstat("__init__.py"); err == nil {
+			c.modules[at] = true
+		}
+	}
+	switch info.Mode().Type() {
+	case os.ModeDir:
+		return c.below(source, name, full)
+	case os.ModeSymlink:
+		target, err := source.Readlink(name)
+		if err != nil || target == "" || len(target) >= maxPath || !releases.Owned(info, c.uid) {
+			return bad
+		}
+		c.links[full], c.kept = target, c.kept+len(full)+len(target)
+		if len(c.links) > releases.MostLinks {
+			return refuse(tooManyLinks)
+		}
+		if c.kept > releases.MostKept {
+			return refuse(linksTooLong)
+		}
+		return nil
+	case 0:
+		return c.file(source, name, full, info)
+	}
+	return bad
+}
+
+func (c *copier) below(source *os.Root, name, full string) error {
+	sub, err := releases.Below(source, name, c.uid)
+	if err != nil {
+		return &refusal{badTree, full}
+	}
+	defer sub.Close()
+	if err := c.out.Mkdir(full, 0o700); err != nil {
+		return err
+	}
+	c.folders = append(c.folders, full)
+	return c.folder(sub, full)
+}
+
+// file copies one file through the handle that was looked at. Its size is what was read, not what was said of it: the
+// file can grow meanwhile. A file with a second name is refused: it could be anybody's file on this disk.
+func (c *copier) file(source *os.Root, name, full string, info fs.FileInfo) error {
+	in, err := releases.Open(source, name, info, c.uid)
+	if err != nil {
+		return &refusal{badTree, full}
+	}
+	defer in.Close()
+	if err := c.j.room(c.all, min(info.Size(), c.left)); err != nil {
+		return err
+	}
+	c.j.at("copy " + full)
+	mode := os.FileMode(fileMode)
+	if info.Mode()&0o100 != 0 {
+		mode = programMode
+	}
+	out, err := c.out.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL|unix.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	allowed := c.left + releases.Block // the entry has taken one block already
+	n, err := io.Copy(out, io.LimitReader(in, allowed+1))
+	if err := errors.Join(err, out.Chmod(mode), out.Close()); err != nil {
+		return err
+	}
+	if c.left -= max(0, (n+releases.Block-1)/releases.Block-1) * releases.Block; c.left < 0 || n > allowed {
+		return refuse(versionSize)
+	}
+	return c.j.room(c.all, 0)
+}
+
+// tooDeep refuses a module that the agent's scan would not see. What lies inside a module is part of it.
+func (c *copier) tooDeep() error {
+	for folder := range c.modules {
+		if folder == "" || strings.Count(folder, "/") < moduleDepth || c.inModule(folder) {
+			continue
+		}
+		return &refusal{moduleTooDeep, folder}
+	}
+	return nil
+}
+
+func (c *copier) inModule(folder string) bool {
+	for folder != "" {
+		if folder = path.Dir(folder); folder == "." {
+			folder = ""
+		}
+		if c.modules[folder] {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *copier) writeLinks() error {
+	for name := range c.links {
+		if !inside(c.links, name) {
+			return &refusal{badLink, name}
+		}
+	}
+	for name, target := range c.links {
+		if err := c.out.Symlink(target, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// inside says whether a link leads to a place in the version, also through other links: "a/b/.." is not "a" when b is
+// a link. So each part is followed as the kernel follows it. A loop is refused.
+func inside(links map[string]string, name string) bool {
+	var at []string // the folders that are gone into, none of them a link
+	if dir := path.Dir(name); dir != "." {
+		at = strings.Split(dir, "/")
+	}
+	todo, hops := []string{path.Base(name)}, 0
+	for len(todo) > 0 {
+		part := todo[0]
+		todo = todo[1:]
+		switch part {
+		case "", ".":
+		case "..":
+			if len(at) == 0 {
+				return false
+			}
+			at = at[:len(at)-1]
+		default:
+			at = append(at, part)
+			target, link := links[strings.Join(at, "/")]
+			if !link {
+				continue
+			}
+			if hops++; hops > mostHops || strings.HasPrefix(target, "/") {
+				return false
+			}
+			at, todo = at[:len(at)-1], append(strings.Split(target, "/"), todo...)
+		}
+	}
+	return true
+}
+
+// close takes the right to write from every folder, the inner ones first: without it even root cannot go on in them.
+func (c *copier) close() error {
+	for _, folder := range slices.Backward(c.folders) {
+		if err := c.out.Chmod(folder, folderMode); err != nil {
+			return err
+		}
+	}
+	return c.all.Chmod(placing+"/code", folderMode)
+}
+
+// remove deletes a folder of this job's. Root here has no right to write where the mode gives none, so it gives itself
+// that right first.
+func remove(dir *os.Root, name string) error {
+	info, err := dir.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		if err := writable(dir, name); err != nil {
+			return err
+		}
+	}
+	return dir.RemoveAll(name)
+}
+
+func writable(dir *os.Root, name string) error {
+	if err := dir.Chmod(name, 0o700); err != nil {
+		return err
+	}
+	sub, err := dir.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer sub.Close()
+	entries, err := list(sub)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			if err := writable(sub, e.Name()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func list(dir *os.Root) ([]os.DirEntry, error) {
+	f, err := dir.Open(".")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.ReadDir(-1)
+}
+
+// shown makes a name from a repository safe to print, and short.
+func shown(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) || r == utf8.RuneError {
+			return '?'
+		}
+		return r
+	}, name)
+	for len(name) > 150 { // bytes, as for the fetch job
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	return name
+}
