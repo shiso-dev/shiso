@@ -14,8 +14,10 @@ from base.tests.invitations_grants_helpers import api_as, make_admin
 from base.tests.permission_surface_helpers import principal
 from base.view_engine.declarations import Field
 from base.view_engine.registry import declarations
+from discovery.models import Scan
 from fleet.operations import services
 from fleet.operations.models import Operation
+from fleet.tests.agents_helpers import make_host, make_operation
 
 pytestmark = pytest.mark.django_db
 
@@ -197,3 +199,13 @@ def test_a_search_over_a_relation_costs_no_more_queries(model, plain, relation) 
             assert _rows(api, model, query)
         counts.append(len(queries))
     assert counts[1] <= counts[0], counts
+
+
+def test_an_old_scan_reason_is_read_without_its_password(world) -> None:
+    """Rule 8: a reason stored before texts were masked."""
+    admin = make_admin("search-scan")
+    host = make_host()
+    scan = Scan.objects.create(operation=make_operation(), host=host, state=Scan.State.FAILED)
+    Scan.objects.filter(pk=scan.pk).update(reason="could not connect: password=hunter2")
+    [shown] = _rows(api_as(admin), "discovery.scan", "")
+    assert shown["reason"] == "could not connect: password=***"

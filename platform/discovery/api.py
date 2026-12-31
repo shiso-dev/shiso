@@ -24,6 +24,7 @@ from base.accounts import permission_keys
 from base.accounts.action_serializers import ActionSerializer, actions
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
+from base.audit.redaction import scrub_error_text
 from base.view_engine.model_api import ModelAction, ModelAPI, model_viewset
 from discovery import adoption, visibility
 from discovery import guided as guided_adoption
@@ -56,6 +57,12 @@ class ScanSerializer(ActionSerializer[Scan]):
             if getattr(obj, "succeeded_scans_count", 0) == 1:
                 return f"/hosts/{obj.host_id}?view=workspace"
         return None
+
+    def to_representation(self, instance: Scan) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if data.get("reason"):  # a row stored before texts were masked
+            data["reason"] = scrub_error_text(data["reason"])
+        return data
 
     class Meta:
         model = Scan
