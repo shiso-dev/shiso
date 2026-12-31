@@ -7,6 +7,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from base.tests.invitations_grants_helpers import api_as
+from base.tracking import track
 from mail.models import Channel, Notification, PersonSettings
 from tests.test_mail_outgoing import mails, say, tell, w  # noqa: F401  (a fixture)
 from tests.test_mail_queue import mail_server
@@ -19,6 +20,12 @@ pytestmark = pytest.mark.django_db
 def person(w: Any) -> Any:  # noqa: F811
     PersonSettings.objects.all().delete()
     return w.amy
+
+
+def remove_address(person: Any) -> None:
+    person.email = ""
+    person.save(update_fields=["email"])
+    track(person, person)
 
 
 def read(who: Any) -> dict[str, Any]:
@@ -72,8 +79,7 @@ def test_the_page_learns_whether_email_can_be_sent_and_saves_either_way(
 
 
 def test_without_an_email_address_by_email_is_refused_with_the_reason(person: Any) -> None:
-    person.email = ""
-    person.save(update_fields=["email"])
+    remove_address(person)
     assert read(person)["has_email"] is False
     response = choose(person, "email")
     assert response.status_code == 400
@@ -87,8 +93,7 @@ def test_an_address_removed_later_brings_the_notifications_back_to_the_bell(
     person: Any,
 ) -> None:
     assert choose(person, "email").status_code == 200
-    person.email = ""
-    person.save(update_fields=["email"])
+    remove_address(person)
     tell(w)
     assert unread(person) == 1
     assert not mails().filter(address="").exists()
