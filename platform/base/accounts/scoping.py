@@ -41,7 +41,7 @@ def authority_of(
     has changed; `fresh_in_writes` is for a question about the rows as they are after the change.
     """
     http: HttpRequest = getattr(request, "_request", request)  # a probe's copy shares it
-    reading = http.method in SAFE_METHODS
+    reading = getattr(http, "method", None) in SAFE_METHODS  # no method: ask as for a write
     if fresh_in_writes and not reading:
         return AuthorityContext.for_user(request.user, permission, levels)
     found: dict[Any, AuthorityContext] = http.__dict__.setdefault("_authority", {})
