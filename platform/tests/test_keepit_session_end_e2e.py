@@ -65,7 +65,12 @@ def test_an_ended_session_leaves_without_a_question(
 ) -> None:
     shown(page, live_server, request)
     asked: list[str] = []
-    page.on("dialog", lambda dialog: (asked.append(dialog.type), dialog.dismiss()))
+
+    def refuse(dialog: Any) -> None:
+        asked.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", refuse)
     if end == "idle limit":
         pass_time(IDLE_SECONDS + 1)
     else:
