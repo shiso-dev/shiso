@@ -389,9 +389,15 @@ def _may_have_acted(operation: Operation) -> bool:
 
 
 def _end_unknown(operation: Operation) -> bool:
-    """A step was offered and has no certain last word, or a job of it may still run."""
-    unsure = _offered_changes(operation).exclude(state__in=job_watch.ENDED, needs_attention=False)
-    return unsure.exists() or bool(steps.running_jobs(operation))
+    """A planned step was offered and has no certain last word, or a job of it may still run. Judged
+    here too: the agent's answer can be in before `run_agent_task` has read it."""
+    for task in _offered_changes(operation).filter(step_id__in=_step_ids(operation)):
+        verdict = steps.verdict(task)
+        if steps.watch_of(operation, task.step_id) is not None:
+            verdict = job_watch.judge_start(task, verdict)
+        if not verdict.settled or verdict.outcome == "needs_attention":
+            return True
+    return bool(steps.running_jobs(operation))
 
 
 @activity.defn(name="finish")

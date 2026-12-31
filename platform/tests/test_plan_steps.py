@@ -147,7 +147,8 @@ def accept(operation: Operation, found: list[dict[str, Any]]) -> None:
         steps.ensure_task(Operation.objects.get(pk=operation.pk), **{k: one[k] for k in KEYS})
         assert AgentTask.objects.filter(operation=operation, step_id=one["step_id"]).exists()
     held = ResourceLease.objects.filter(operation=operation, released_at=None)
-    leases.release(operation, list(held.values_list("resource", flat=True)))
+    if names := list(held.values_list("resource", flat=True)):  # a scan only reads: it holds none
+        leases.release(operation, names)
 
 
 def test_every_action_with_steps_has_them_accepted(world):
