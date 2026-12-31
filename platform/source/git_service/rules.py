@@ -49,6 +49,10 @@ FAILED = {
     "size": "The repository is larger than the limit.",
     "time": "The Git host took longer than the limit.",
     "no_copy": "SHISO has not fetched this branch yet.",
+    "commit_gone": "This commit is not in the repository any more.",
+    "loose": "This commit is on no branch or tag of the repository.",
+    "contents": "This commit holds more files or modules than SHISO can read.",
+    "misfit": "The Git service's answer does not fit.",
     "busy": "Another call for this repository took the whole time.",
     "failed": "Git could not read the repository.",
 }
@@ -151,11 +155,44 @@ LONGEST_TEXT = 200
 LAST_SECOND = 253_402_300_799  # of the year 9999, where dates end in Python and PostgreSQL
 
 
-def plain(text: str) -> str:
+LONGEST_PATH = 500
+MOST_SUBMODULES = 200  # of one commit
+
+
+def plain(text: str, longest: int = LONGEST_TEXT) -> str:
     """One short line of what somebody wrote into a commit: nothing that moves the cursor, turns
     the direction of the text round or cannot be seen."""
-    line = "".join(c if c.isprintable() else " " for c in text[: LONGEST_TEXT * 10])
-    return " ".join(line.split())[:LONGEST_TEXT].rstrip()
+    line = "".join(c if c.isprintable() else " " for c in text[: longest * 10])
+    return " ".join(line.split())[:longest].rstrip()
+
+
+def is_folder(path: Any) -> bool:
+    """The path of a folder or file in a repository, as SHISO shows and stores it: below the top,
+    and the same after `plain`, so that what a person reads is what stands there."""
+    return (
+        isinstance(path, str)
+        and path != ""
+        and plain(path, LONGEST_PATH) == path
+        and "\\" not in path
+        and not any(one in ("", ".", "..") or one.lower() == ".git" for one in path.split("/"))
+    )
+
+
+# What the Git service names in a commit; the words are in `source/commit_problems.py`.
+MANIFESTS = ("__manifest__.py", "__openerp__.py")  # the first one counts
+PROBLEMS = {
+    "manifest", "manifest_large", "manifest_ended", "requirements_large", "requirements_ended",
+    "link", "link_nested", "entry", "name", "lfs", "compiled",
+    "submodule_path", "submodule_address", "extension",
+}  # fmt: skip
+MARKS = {"unpinned", "address", "path", "editable", "other_file", "index", "bad"}  # of a line
+# To the main repository's address; the group is what stands behind the leading "./" and "../".
+RELATIVE = re.compile(rf"(?:\.\.?/)+([A-Za-z0-9._~]{_PATH})")
+
+
+def submodule_address(text: str) -> str:
+    """The address in .gitmodules, put together again from its checked parts, or Refused."""
+    return text if RELATIVE.fullmatch(text) else read_address(text).url
 
 
 def _strings(data: bytes, count: int) -> tuple[list[bytes], bytes]:
@@ -206,6 +243,10 @@ class Call:
     size: int = 0
     known: dict[str, list[str]] = field(default_factory=dict)  # by branch: commits
     count: int = 0
+    commit: str = ""
+    largest: int = 0  # of a manifest or requirements.txt, in bytes
+    on_branch: bool = False
+    folders: tuple[str, ...] = ()
 
 
 def _positive(value: Any, reason: str) -> int:
@@ -267,6 +308,18 @@ def _known(value: Any) -> dict[str, list[str]]:
     return value
 
 
+def _commit(value: Any) -> str:
+    if not is_commit(value):
+        raise Refused("call")
+    return str(value)
+
+
+def _folders(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(one == "" or is_folder(one) for one in value):
+        raise Refused("call")
+    return tuple(value)
+
+
 def _yes_or_no(value: Any) -> bool:
     if not isinstance(value, bool):
         raise Refused("call")
@@ -287,6 +340,7 @@ FIELDS = {
     "/can-write": HOST | {"host_key", "key"},
     "/fetch": HOST | {"host_key", "key", "mark", "branches", "tags", "size"},
     "/commits": EVERY | {"mark", "known", "count"},
+    "/read": EVERY | {"mark", "commit", "largest", "on_branch", "folders"},
     "/forget": EVERY,
 }
 
@@ -299,6 +353,10 @@ OTHERS: dict[str, Callable[[Any], Any]] = {
     "mark": _mark,
     "known": _known,
     "count": lambda value: _positive(value, "call"),
+    "commit": _commit,
+    "largest": lambda value: _positive(value, "call"),
+    "on_branch": _yes_or_no,
+    "folders": _folders,
 }
 
 

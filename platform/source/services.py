@@ -16,7 +16,7 @@ from base.configuration.values import settings_value
 from base.tracking import track
 from base.vault import services as vault
 from base.vault.models import Secret
-from source import git_client
+from source import git_client, reading
 from source.addresses import AddressRefused, ip_of, parse, place
 from source.git_client import Branches, GitServiceError, Remote
 from source.git_service.rules import Address
@@ -63,6 +63,7 @@ def add(actor: Actor, repository: Repository) -> None:
         track(repository, actor)
         if address.ssh:
             new_key(actor, repository)
+        reading.ask_again(repository.project_id)
 
 
 def move(actor: Actor, repository: Repository) -> None:
@@ -75,6 +76,7 @@ def move(actor: Actor, repository: Repository) -> None:
     repository.state, repository.checked_at = "no_key" if address.ssh else "new", None
     repository.mark = new_mark()  # the copy of what was there is not this one's
     _remove_key(actor, repository)
+    reading.ask_again(repository.project_id, gone=True)
 
 
 def _remove_key(actor: Actor, repository: Repository) -> None:
@@ -118,6 +120,7 @@ def remove(actor: Actor, repository: Repository) -> None:
         until = {"until": repository.looking_until, "client": repository.project.client_id}
         ForgottenCopy.objects.update_or_create(repository=repository.pk, defaults=until)
         repository.delete()
+        reading.ask_again(repository.project_id, gone=True)
 
 
 def forget_copies() -> int:

@@ -13,6 +13,7 @@
           <field name="branch_choice" readonly="1" string="Branch" widget="code_branch"
                  help="The branch of the main repository whose commits this environment gets."/>
           <field name="newest_commit" readonly="1" string="Newest commit" widget="reference"/>
+          <field name="newest_commit_state" readonly="1" string="Commit status" widget="status"/>
           <field name="code_state" readonly="1" string="Repository status" widget="status"
                  help="SHISO does not read the repository now, so there may be newer commits."/>
           <field name="code_reached_at" readonly="1" string="Last reached" widget="time"/>

@@ -14,6 +14,7 @@ from source.git_client import (
     fetch,
     forget,
     host_key,
+    read,
 )
 
 ask = json.loads(sys.argv[1])
@@ -39,6 +40,11 @@ try:
         print("ok", fetch(service, number, mark, remote, names, [], seconds, 50_000_000))
     elif ask.get("ask") == "commits":
         print("ok", commits(service, number, "a" * 32, {"main": []}, 20, seconds))
+    elif ask.get("ask") == "read":
+        newest = commits(service, number, "a" * 32, {"main": []}, 1, seconds)["main"].newest[0]
+        found = read(service, number, "a" * 32, newest.number, 1_000_000, seconds, on_branch=True)
+        modules = [f"{one.folder} {one.version} {one.depends}" for one in found.modules]
+        print("ok", *modules, *(f"{one.kind} {one.file}" for one in found.problems), sep="; ")
     elif ask.get("ask") == "forget":
         print("ok", forget(service, number, seconds))
     else:

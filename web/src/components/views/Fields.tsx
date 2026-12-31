@@ -441,7 +441,8 @@ const SIGNS: Record<string, [string, string]> = {
   dropped: ["−", "Removed"],
 };
 /** A cell of a `line_table`: a text, or parts that each say whether they are added or removed. */
-function Cell({ value }: { value: unknown }) {
+function Cell({ value, look }: { value: unknown; look?: Look }) {
+  if (look) return <Status value={value} look={look} />;
   if (!Array.isArray(value)) return text(value);
   return (
     <ul className={styles.parts}>
@@ -461,6 +462,21 @@ function Cell({ value }: { value: unknown }) {
         );
       })}
     </ul>
+  );
+}
+/** Columns with weights share the width by them; without any, equally. */
+function Widths({ columns }: { columns: { name: string; weight?: number }[] }) {
+  if (!columns.some((column) => column.weight)) return null;
+  const total = columns.reduce((sum, one) => sum + (one.weight ?? 1), 0);
+  return (
+    <colgroup>
+      {columns.map((one) => (
+        <col
+          key={one.name}
+          style={{ width: `${(100 * (one.weight ?? 1)) / total}%` }}
+        />
+      ))}
+    </colgroup>
   );
 }
 const empty = (value: unknown) =>
@@ -483,6 +499,7 @@ fields.add("line_table", ({ value, node }) => {
         <caption>
           <LabelUnit label={node.label} help={node.help} reading />
         </caption>
+        <Widths columns={columns ?? []} />
         <thead>
           <tr>
             {columns?.map((column) => (
@@ -512,7 +529,10 @@ fields.add("line_table", ({ value, node }) => {
                     {at === 0 && object(row).production === true && (
                       <ProductionSign />
                     )}
-                    <Cell value={object(row)[column.name]} />
+                    <Cell
+                      value={object(row)[column.name]}
+                      look={object(row)[`${column.name}_look`] as Look}
+                    />
                   </td>
                 ))}
               </tr>
