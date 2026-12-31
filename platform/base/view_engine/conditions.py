@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from django.core.exceptions import FieldDoesNotExist
@@ -32,6 +32,7 @@ LABELS = {
     "project": "Project",
     "client": "Client",
     "host_name": "Server",
+    "owner_name": "Owner",
     "event_label": "Kind",
     "project__name": "Project",
     "client__name": "Client",
@@ -219,13 +220,30 @@ def read_conditions(value: str, options: list[dict[str, Any]]) -> list[Any]:
     return validate_conditions(domain, options)
 
 
-def condition_query(domain: list[Any], queryset: Any, mapping: dict[str, str]) -> models.Q:
-    """Each multi-valued relation leaf has its own existential match, like equality filters."""
+def condition_query(
+    domain: list[Any],
+    queryset: Any,
+    mapping: dict[str, str],
+    records: Mapping[str, Callable[[int], models.Q]],
+) -> models.Q:
+    """Each multi-valued relation leaf has its own existential match, like equality filters. A name
+    in `records` is matched as the address matches it."""
+
+    def by_record(name: str, operator: str, value: Any) -> models.Q | None:
+        values = value if operator in {"in", "not in"} else [value]
+        if name not in records or operator not in EQUALITY or None in values:
+            return None
+        found = models.Q(pk__in=[])
+        for item in values:
+            found |= records[name](item)
+        return ~found if operator in {"!=", "not in"} else found
 
     def visit(tree: Any) -> models.Q:
         if tree[0] == "true":
             return models.Q()
         if tree[0] == "leaf":
+            if (found := by_record(tree[1], tree[2], tree[3])) is not None:
+                return found
             leaf = to_q([[tree[1], tree[2], tree[3]]], mapping)
             if "__" in mapping[tree[1]]:
                 return models.Q(pk__in=queryset.filter(leaf).order_by().values("pk"))

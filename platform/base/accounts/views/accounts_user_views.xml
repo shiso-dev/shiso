@@ -33,7 +33,7 @@
           <button name="send_invitation" string="Create invitation link" class="btn-primary"/>
           <button name="send_invitation_again" string="Create new invitation link" class="btn-primary"/>
           <button name="deactivate" string="Deactivate" class="btn-menu" destructive="1"
-                  confirm="This person can no longer sign in. You can reactivate them later."/>
+                  confirm="This person can no longer sign in, and the service accounts they own stop working. You can reactivate them later."/>
           <button name="reactivate" string="Reactivate"/>
           <button name="reset_sign_in" string="Reset sign-in" class="btn-menu" destructive="1"
                   confirm="This removes their password and two-step codes and signs them out. You get a new link to send them, with which they set a password."/>

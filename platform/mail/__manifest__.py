@@ -14,6 +14,7 @@
         "data/configuration_setting_data.xml",
         "data/mail_subtype_data.xml",
         "views/accounts_user_views.xml",
+        "views/accounts_serviceaccount_views.xml",
         "views/accounts_role_views.xml",
         "views/tenancy_client_views.xml",
         "views/tenancy_project_views.xml",

@@ -448,7 +448,8 @@ export function RecordPage({
         },
       });
     }
-    const reverse = REVERSE[verb];
+    const final = buttonFor(metadata.form, verb, data)?.final;
+    const reverse = final ? undefined : REVERSE[verb];
     if (reverse)
       notifyUndo(message, {
         undo: () =>

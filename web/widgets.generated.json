@@ -1,6 +1,7 @@
 {
   "fields": [
     "access",
+    "api_tokens",
     "attention_state",
     "blocked_resources",
     "capabilities",

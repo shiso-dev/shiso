@@ -2198,6 +2198,10 @@ export interface components {
                     hidden?: true;
                 };
             };
+            readonly status: string;
+            readonly status_look: {
+                [key: string]: string;
+            };
         };
         ApiTokenIssued: {
             readonly id: number;
@@ -2223,6 +2227,10 @@ export interface components {
                     /** @enum {boolean} */
                     hidden?: true;
                 };
+            };
+            readonly status: string;
+            readonly status_look: {
+                [key: string]: string;
             };
             token: string;
         };
@@ -3297,6 +3305,7 @@ export interface components {
             readonly user_display_name: string;
             readonly role_name: string;
             readonly scope_label: string;
+            readonly expired: boolean;
         };
         GrantRequest: {
             user: number;
@@ -3839,13 +3848,16 @@ export interface components {
             readonly id: number;
             readonly kind: components["schemas"]["ChatterEntryKindEnum"];
             readonly author: components["schemas"]["ChatterPerson"] | null;
-            /** @description A tracking message's own text holds raw field names; `changes` says it in words. */
+            /**
+             * @description A tracked change's own text holds raw field names, and `changes` says it in words;
+             *     a line without a changed value is written in words already.
+             */
             readonly body: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly edited_at: string | null;
-            /** @description The record's "Created" entry: a tracking message with no changed value. */
+            /** @description The record's "Created" entry. */
             readonly created: boolean;
             readonly changes: components["schemas"]["Change"][];
             readonly attachments: components["schemas"]["Attachment"][];
@@ -4826,6 +4838,11 @@ export interface components {
             /** @description Write only: it can be replaced, never shown again. */
             value?: string;
         };
+        /** @description One account and its access: the record page. */
+        PatchedServiceAccountDetailRequest: {
+            name?: string;
+            owner?: number;
+        };
         PatchedSessionLimitsRequest: {
             idle_minutes?: number;
             max_hours?: number;
@@ -4939,7 +4956,6 @@ export interface components {
              */
             email: string;
             readonly status: string;
-            /** @description Live roles and where they apply, for example "Developer on Acme (client)". */
             readonly access: string;
             /**
              * Active
@@ -5694,8 +5710,52 @@ export interface components {
                     hidden?: true;
                 };
             };
+            name: string;
+            owner: number;
+            readonly owner_name: string;
+            readonly status: string;
+            readonly access: string;
         };
         ServiceAccountCreateRequest: {
+            name: string;
+            owner: number;
+        };
+        /** @description One account and its access: the record page. */
+        ServiceAccountDetail: {
+            readonly id: number;
+            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+            readonly username: string;
+            readonly service_account_owner: number | null;
+            /**
+             * Active
+             * @description Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
+             */
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly date_joined: string;
+            readonly actions: {
+                [key: string]: {
+                    /** @enum {boolean} */
+                    allowed: true;
+                } | {
+                    /** @enum {boolean} */
+                    allowed: false;
+                    reason: string;
+                    /** @enum {boolean} */
+                    hidden?: true;
+                };
+            };
+            name: string;
+            owner: number;
+            readonly owner_name: string;
+            readonly status: string;
+            readonly access: string;
+            readonly grants: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description One account and its access: the record page. */
+        ServiceAccountDetailRequest: {
             name: string;
             owner: number;
         };
@@ -5841,7 +5901,6 @@ export interface components {
              */
             readonly email: string;
             readonly status: string;
-            /** @description Live roles and where they apply, for example "Developer on Acme (client)". */
             readonly access: string;
             /**
              * Active
@@ -6925,6 +6984,11 @@ export interface operations {
             query?: {
                 /** @description The pagination cursor value. */
                 cursor?: string;
+                /** @description Bounded JSON conditions over caller-readable, typed filter fields. */
+                domain?: string;
+                /** @description Comma-separated server-declared filter keys (AND). */
+                filter?: string;
+                is_active?: number;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 owner?: number;
@@ -6932,6 +6996,8 @@ export interface operations {
                 page_size?: number;
                 /** @description A search term. */
                 search?: string;
+                /** @description Restrict search to one declared search field. */
+                search_field?: string;
             };
             header?: never;
             path?: never;
@@ -6967,7 +7033,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -6988,7 +7054,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -7002,14 +7068,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountDetailRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -7043,14 +7113,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedServiceAccountDetailRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceAccount"];
+                    "application/json": components["schemas"]["ServiceAccountDetail"];
                 };
             };
         };
@@ -7061,7 +7135,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A declared action of this model. */
-                action: "deactivate";
+                action: "clear_history" | "deactivate";
                 id: number;
             };
             cookie?: never;
