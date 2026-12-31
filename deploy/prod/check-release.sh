@@ -1,9 +1,11 @@
 #!/bin/sh
 # Is this folder a SHISO release, whole and signed with one of the installed keys?
 #   check-release.sh <folder> <key file> [<installed version>]
-# The folder holds release.json, release.json.sig and every file that release.json names. The key
-# file holds one public key, or two (the current one and the spare). With an installed version, an
-# older release is refused. Exit 0 if all is right; else one sentence and exit 1.
+# The folder holds release.json, release.json.sig, every file that release.json names and nothing
+# else. The key file holds one public key, or two (the current one and the spare); it comes from the
+# installation, never with the release, and a key file inside the folder is refused. With an
+# installed version, an older release is refused. Exit 0 if all is right; else one sentence and
+# exit 1. An image of SHISO is not among the files: compare its digest with "built_images".
 # Needs openssl and coreutils. PL2's installer uses the same check.
 set -u
 export LC_ALL=C
@@ -73,6 +75,11 @@ trap 'exit 1' HUP INT TERM
 can_verify || die "the openssl of this computer cannot check an Ed25519 signature"
 
 [ -r "$KEYS" ] || die "cannot read the key file $KEYS"
+[ -d "$FOLDER" ] && [ -r "$FOLDER" ] || die "cannot read the folder $FOLDER"
+# Whoever brings the release must not bring the key too.
+case $(readlink -f -- "$KEYS") in
+    "$(readlink -f -- "$FOLDER")"/*) die "the key file $KEYS is inside the release folder" ;;
+esac
 tr ', \t\r' '\n\n\n\n' <"$KEYS" | grep . >"$TMP/keys" || die "the key file $KEYS holds no key"
 [ "$(wc -l <"$TMP/keys")" -le 2 ] || die "the key file $KEYS holds more than two keys"
 while read -r key; do
@@ -114,4 +121,13 @@ while read -r name sum size; do
         [ "$(sha256sum <"$FOLDER/$name" | cut -d' ' -f1)" = "$sum" ] ||
         die "the file $name is not the one that release.json names"
 done <"$TMP/files"
+cut -d' ' -f1 "$TMP/files" >"$TMP/names"
+printf '%s\n' release.json release.json.sig >>"$TMP/names"
+for entry in "$FOLDER"/* "$FOLDER"/.[!.]* "$FOLDER"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    name=${entry##*/}
+    # `grep -F` would take a line break in a name for two names.
+    case $name in *[!0-9A-Za-z._-]*) die "the folder holds a file that release.json does not name" ;; esac
+    grep -qxF -e "$name" "$TMP/names" || die "the folder holds $name, which release.json does not name"
+done
 printf 'SHISO %s: signed, and every file is right.\n' "$version"
