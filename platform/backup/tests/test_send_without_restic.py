@@ -31,6 +31,7 @@ def test_a_copy_waits(admin: User, server: Server, monkeypatch: Any) -> None:  #
     stores.make_passwords()
     monkeypatch.setattr(tools, "problem", lambda program: "no " + program)
     assert send.send_copies() == 0
-    assert set(BackupCopy.objects.values_list("state", "operation")) == {("waiting", None)}
+    copy = BackupCopy.objects.get()
+    assert (copy.state, copy.operation) == ("waiting", None)
     monkeypatch.setattr(tools, "problem", lambda program: "")
     assert send.send_copies() == 1
