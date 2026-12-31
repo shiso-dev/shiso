@@ -21,11 +21,11 @@ const OPERATION_STEP: Record<string, number> = {
 const JOB_RUNS = ["running", "verifying", "canceling"];
 
 /** The words each step of an operation can show: it keeps the room of the widest, so no step moves
- * sideways. Not "Needs attention", which is so much wider that the row would have a gap. */
+ * sideways. */
 const OPERATION_WORDS = [
   [],
   ["Approval", "Cancelled", "Rejected"],
-  ["Running", "Queued", "Cancelling", "Cancelled", "Failed"],
+  ["Running", "Queued", "Cancelling", "Cancelled", "Failed", "Needs attention"],
   [],
 ];
 
@@ -78,9 +78,7 @@ export function ProgressTracker({
   const seconds = own === undefined ? undefined : record?.run_seconds;
   const known = typeof seconds === "number";
   const runs = known && JOB_RUNS.includes(text(record?.state));
-  const time = known
-    ? `${runs ? "Running for" : "Took"} ${seconds < 60 ? "less than 1 min" : duration(seconds)}`
-    : "";
+  const span = known ? (seconds < 60 ? "under 1 min" : duration(seconds)) : "";
   return (
     <ol
       className={styles.tracker}
@@ -93,11 +91,12 @@ export function ProgressTracker({
         ? stages
         : ["Requested", "Approval", "Running", "Finished"]
       ).map((label, index) => {
+        if (label === "Approval" && record?.skips_approval) return null;
         const skipped = index !== current && record?.[`${label}_at`] === null;
         const done = (index < current || finished) && !skipped;
         const active = index === current && !done;
         const state = done ? "done" : active ? "current" : "not started";
-        const waits = active && queued;
+        const waits = active && (queued || record?.waits_for_turn === true);
         const tone = done
           ? "success"
           : active && !waits
@@ -115,6 +114,11 @@ export function ProgressTracker({
           waits || (active && (interrupted || status === "Cancelling"))
             ? status
             : (looks?.[label]?.label ?? label);
+        // under the word "Running" only the new part
+        const time =
+          index === current && span
+            ? `${runs ? (word === "Running" ? "for" : "Running for") : "Took"} ${span}`
+            : "";
         return (
           <li
             key={label}
@@ -144,7 +148,7 @@ export function ProgressTracker({
                               : index === 1
                                 ? "approval"
                                 : index === 2
-                                  ? "next"
+                                  ? "running"
                                   : "clock"
                   }
                 />
@@ -161,9 +165,7 @@ export function ProgressTracker({
               {word}
             </span>
             <span className={styles.sr}>{state}</span>
-            {index === current && time && (
-              <span className={styles.trackerTime}>{time}</span>
-            )}
+            {time && <span className={styles.trackerTime}>{time}</span>}
           </li>
         );
       })}

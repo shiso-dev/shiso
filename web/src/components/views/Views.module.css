@@ -1872,18 +1872,22 @@ section + section > .detailTitle {
   visibility: hidden;
   font-weight: var(--weight-bold);
 }
-/* The time hangs under the word of its step; an operation keeps the room for it in every state. */
+/* The word begins beside its ring, also where it keeps the room of a wider one. */
+.tracker[data-compact] .trackerLabel {
+  text-align: start;
+}
+/* The time hangs under its step and begins with the ring; an operation keeps the room for it in
+   every state. */
 .tracker[data-compact][data-timed] {
-  margin-block-end: var(--space-2);
+  /* the row moves up by what the time gets below it, so the card stays where it is */
+  margin-block: calc(-1 * var(--space-1)) var(--space-3);
 }
 .tracker[data-compact] .trackerTime {
   position: absolute;
   inset-block-start: 100%;
-  inset-inline-end: var(--space-6);
+  inset-inline-start: 0;
   font-size: var(--text-12);
-}
-.tracker[data-compact] li:last-child .trackerTime {
-  inset-inline-end: 0;
+  line-height: var(--space-4);
 }
 .tracker[data-compact] li:not(:first-child)::before {
   inset: 50% auto auto 0;
@@ -2339,9 +2343,6 @@ section + section > .detailTitle {
   /* On a phone only the current step keeps its label, so the compact tracker fits the row. */
   .tracker[data-compact] li {
     padding-inline-end: var(--space-3);
-  }
-  .tracker[data-compact] .trackerTime {
-    inset-inline-end: var(--space-3);
   }
   .tracker[data-compact] li:not([aria-current="step"]) .trackerLabel {
     position: absolute;

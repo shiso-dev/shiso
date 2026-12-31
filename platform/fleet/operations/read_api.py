@@ -282,6 +282,8 @@ class OperationDetailSerializer(OperationSerializer):
     rejection_reason = serializers.SerializerMethodField()
     has_blocked_resources = serializers.SerializerMethodField()
     passed_approval = serializers.SerializerMethodField()
+    skips_approval = serializers.SerializerMethodField()
+    waits_for_turn = serializers.SerializerMethodField()
 
     def get_needs_code(self, obj: Operation) -> bool:
         return approvals.needs_code(obj)
@@ -312,7 +314,7 @@ class OperationDetailSerializer(OperationSerializer):
         if obj.approvals.all():
             return ""
         if obj.state != Operation.State.WAITING_FOR_APPROVAL:
-            return "This operation needs no approval." if self._needs_none(obj) else ""
+            return "This operation needs no approval." if self.get_skips_approval(obj) else ""
         viewer = self.context["request"].user
         if approvals.is_own_request(viewer.pk, obj):
             if approvals.check_decide(approvals.approval_context(viewer), obj) is None:
@@ -347,10 +349,21 @@ class OperationDetailSerializer(OperationSerializer):
         """Whether the approval step is behind it. A queued operation: it needs none, or a valid
         approval stands. A cancelled one had its approval by then, or ran without needing one: a
         cancel takes an approval back with this reason, and leaves that of a job that runs."""
+        if self.get_skips_approval(obj):
+            return True
         if STATUS_WORDS[obj.state] == "Queued":
             return self._needs_none(obj) or approvals.current_valid_approval(obj) is not None
         approved = obj.approvals.filter(Q(invalidated_at=None) | Q(invalidation_reason="canceled"))
         return approved.exists() or AgentTask.objects.filter(operation=obj).exists()
+
+    def get_skips_approval(self, obj: Operation) -> bool:
+        """It needs no approval and never had one: its page shows no approval step."""
+        waits = obj.state == Operation.State.WAITING_FOR_APPROVAL
+        return not waits and not obj.approvals.all() and self._needs_none(obj)
+
+    def get_waits_for_turn(self, obj: Operation) -> bool:
+        """Running by its state, but another job has the turn on its server."""
+        return obj.started_at is None and agent_steps.waits_for_turn(obj) is not None
 
     def get_rejection_reason(self, obj: Operation) -> str:
         return decisions.rejection_reasons([obj]).get(str(obj.pk), "")
@@ -599,7 +612,7 @@ class OperationDetailSerializer(OperationSerializer):
             "approvals", "steps", "result", "latest_plan", "plan_identifiers", "blocked_resources",
             "rejection_reason", "has_blocked_resources", "passed_approval",
             "plan_rows", "needs_code", "also_affects", "also_affects_production",
-            "approval_note", "has_steps", "run_seconds",
+            "approval_note", "has_steps", "run_seconds", "skips_approval", "waits_for_turn",
         ]  # fmt: skip
 
 

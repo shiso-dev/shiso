@@ -114,14 +114,15 @@ def check_decide(ctx: AuthorityContext, operation: Operation) -> str | None:
     effects = services.latest_effects(operation)
     if not _covers_reach(ctx, operation.targets, effects):
         return reasons.APPROVAL
-    action = ACTIONS.get(operation.action_type)
-    if action is None or operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
+    if operation.state not in (S.WAITING_FOR_APPROVAL, S.QUEUED):
+        return reasons.DECIDED_TOO_LATE[operation.state]
+    if operation.action_type not in ACTIONS:
         return reasons.OPERATION_STATE
     # one that waits is decided also when its environment needs no approval any more
     if operation.state == S.QUEUED and not needs_approval(
         operation.action_type, operation.targets, effects
     ):
-        return reasons.OPERATION_STATE
+        return reasons.DECIDED_TOO_LATE[operation.state]
     return None
 
 
@@ -308,14 +309,9 @@ REVISABLE = frozenset({S.REQUESTED, S.PLANNING, S.WAITING_FOR_APPROVAL, S.QUEUED
 def check_reject(ctx: AuthorityContext, operation: Operation) -> str | None:
     """Rejecting asks what approving asks (scope, role, MFA), but only while it waits."""
     reason = check_decide(ctx, operation)
-    if reason not in (None, reasons.OPERATION_STATE):
+    if reason == reasons.APPROVAL or operation.state == S.WAITING_FOR_APPROVAL:
         return reason
-    if operation.state == S.WAITING_FOR_APPROVAL:
-        return reason
-    # whoever pressed Reject is told about rejecting, and what became of the operation meanwhile
-    from fleet.operations.read_api import STATUS_WORDS  # it imports this module
-
-    return reasons.REJECT_STATE.format(STATUS_WORDS[operation.state])
+    return reasons.DECIDED_TOO_LATE[operation.state]
 
 
 def is_requester(actor: User, operation: Operation, in_scope: bool) -> bool:
