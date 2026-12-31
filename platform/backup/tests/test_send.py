@@ -7,14 +7,14 @@ from typing import Any
 
 import pytest
 from cryptography.fernet import Fernet
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 
 from backup import send, stores, texts
 from backup.models import Backup, BackupCopy, Repository
-from base.accounts.models import User
+from base.accounts.models import Grant, User
 from base.backup_storage import keys
 from base.backup_storage.models import Destination
-from base.tests.authority_helpers import api_as
+from base.tests.authority_helpers import api_as, grant, make_user
 from base.tests.authority_helpers import world as world
 from base.tests.backup_storage_helpers import names as names
 from base.tests.invitations_grants_helpers import make_admin
@@ -158,11 +158,13 @@ def test_only_what_was_read_back_counts_as_stored(
     assert Backup.objects.get().state == "captured"
     sending.ends(stored())
     copy, backup = BackupCopy.objects.get(), Backup.objects.get()
-    assert (copy.state, copy.snapshot, backup.state) == ("stored", SNAPSHOT, "usable")
+    # the server's word alone: SHISO has not opened the storage itself yet
+    assert (copy.state, copy.snapshot, backup.state) == ("stored", SNAPSHOT, "captured")
     assert copy.checked_at and Repository.objects.get().stored_at
     seen = api_as(admin).get(f"/api/v1/models/backup.backup/{backup.pk}").data
-    assert seen["server_copy_removable"] is True
-    assert seen["copies"][0]["state"] == "stored" and seen["copies"][0]["text"] == texts.STORED
+    assert seen["server_copy_removable"] is False
+    assert seen["copies"][0]["state"] == "stored"
+    assert seen["copies"][0]["text"] == ("Stored, as its server says. SHISO has not seen it yet.")
     everything = json.dumps([seen, everything_stored()], default=str) + caplog.text
     for secret in (values["STORE_PASSWORD"], SECRET):
         assert secret not in everything
@@ -241,6 +243,45 @@ def test_nothing_is_given_for_another_environment(
             arguments={"backup": Backup.objects.get().pk,
                        "destination": Destination.objects.get().pk},
             targets=[{"type": "environment", "id": other.env.pk}],
+        )  # fmt: skip
+
+
+@pytest.mark.parametrize("lost", ["the permission", "the place", "the destination"])
+def test_a_send_that_waited_is_given_nothing_once_it_may_not(
+    admin: User,
+    server: Server,
+    world: Any,  # noqa: F811
+    lost: str,
+) -> None:
+    destination(server.env.client)
+    backed_up(admin, server)
+    ready()
+    sending = Sending(BackupCopy.objects.get())
+    if lost == "the permission":
+        Grant.objects.filter(user=admin).delete()
+    elif lost == "the place":
+        Destination.objects.update(bucket="elsewhere")
+    else:
+        Destination.objects.update(active=False)
+    assert not server.secrets(sending.task).json().get("values")
+
+
+def test_nobody_sends_without_the_permission(
+    admin: User,
+    server: Server,
+    world: Any,  # noqa: F811
+) -> None:
+    where = destination(server.env.client)
+    backed_up(admin, server)
+    ready()
+    BackupCopy.objects.update(operation=None)
+    reader = make_user("reader")
+    grant(reader, "functional_consultant", environment=server.env)
+    with pytest.raises((PermissionDenied, ValidationError)):
+        services.create_operation(
+            reader, action_type=SEND, action_version=1, idempotency_key="reader",
+            arguments={"backup": Backup.objects.get().pk, "destination": where.pk},
+            targets=[{"type": "environment", "id": server.env.pk}],
         )  # fmt: skip
 
 
