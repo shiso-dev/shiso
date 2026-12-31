@@ -15,7 +15,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServices } from "../../lib/services";
 import { useErrorDialog } from "../../lib/error-dialog";
 import { recordInterval } from "../../lib/live";
-import { recordQuery } from "../../lib/view-data";
+import { recordQuery, smartButtonSearch } from "../../lib/view-data";
 import { useOpenCreate } from "../../lib/use-open-create";
 import { usePageCommands } from "../../lib/commands";
 import { evaluateDomain } from "../../lib/domains";
@@ -144,6 +144,9 @@ export function RecordPage({
   // A new record is the same declared form, empty and editable, at the record route (0122).
   const creating = id === "new";
   const [editing, setEditing] = useState(creating);
+  // New, pressed on a new record, saves it and draws the next one over an empty form.
+  const startOver = useRef(() => {});
+  const [round, setRound] = useState(0);
   useLayoutEffect(releasePage, [editing]);
   useLayoutEffect(() => forgetPage, []);
   const [dialog, setDialog] = useState<
@@ -279,7 +282,27 @@ export function RecordPage({
     compactTitle,
     short,
   ]);
-  async function run(verb: string) {
+  /** New was saved by one of its buttons: the record takes its place, and the button opens from it. */
+  async function openFromNew(verb: string, result: RecordData, label: string) {
+    const action = metadata.actions.find((item) => item.key === verb);
+    if (!action) return;
+    const trail = await saved(result);
+    const { parameters, search } = smartButtonSearch(action, result);
+    void navigate({
+      to: action.route,
+      search: () => parameters,
+      state: {
+        pointer: false,
+        navigationKind: "breadcrumb",
+        breadcrumbs: breadcrumbTrail(trail, {
+          label,
+          href: action.route + search,
+        }),
+      },
+    });
+  }
+  async function run(verb: string, fromNew?: RecordData, label = "") {
+    if (fromNew) return openFromNew(verb, fromNew, label);
     const openAction = metadata.actions.find((action) => action.key === verb);
     if (data && openAction) {
       if (openAction.view === "create") openCreate(openAction, data);
@@ -458,36 +481,35 @@ export function RecordPage({
     focusNextEdit();
     setEditing(false);
   }
-  function saved(result: RecordData) {
+  /** Shows the saved record; of a new one, returns the trail that leads to it. */
+  async function saved(result: RecordData) {
     if (!creating) {
       stopEditing();
       notify("Changes saved.");
-      return;
+      return [];
     }
     // not from a person who has gone to a menu of the shell meanwhile
     const at = document.activeElement;
     if (at === document.body || at?.closest("main")) focusNextEdit();
     const crumbs = location.state.breadcrumbs?.slice(0, -1) ?? [];
     const owner = parent && result[parent.parent_filter];
-    let arrived;
+    let trail = crumbs;
+    let href = "";
     if (parent && owner != null)
-      arrived = leave(
-        `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`,
-        { breadcrumbs: crumbs },
-      );
+      href = `${parent.route}/${text(owner)}?view=workspace&child=${result.id}`;
     else {
-      const href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
-      arrived = leave(href, {
-        breadcrumbs: [
-          ...(crumbs.length
-            ? crumbs
-            : [{ label: config.label, href: config.route }]),
-          { label: recordName(result, metadata.form.title ?? "name"), href },
-        ],
-      });
+      href = `${config.route}/${result.id}${metadata.workspace ? "?view=workspace" : ""}`;
+      trail = [
+        ...(crumbs.length
+          ? crumbs
+          : [{ label: config.label, href: config.route }]),
+        { label: recordName(result, metadata.form.title ?? "name"), href },
+      ];
     }
+    await leave(href, { breadcrumbs: trail });
     // said when the new page is drawn, not over the form that made it
-    void arrived.then(() => notify("Record created."));
+    notify("Record created.");
+    return trail;
   }
   function discard() {
     if (!creating) {
@@ -537,7 +559,7 @@ export function RecordPage({
       node={metadata.form}
       record={data}
       declaredActions={metadata.actions}
-      run={(verb) => void run(verb)}
+      run={(...args) => void run(...args)}
       form={state}
       creating={creating}
       model={config.model}
@@ -545,8 +567,12 @@ export function RecordPage({
   );
   return (
     <>
-      {showNew && !creating && (
-        <RecordNew config={config} metadata={metadata} />
+      {showNew && (
+        <RecordNew
+          config={config}
+          metadata={metadata}
+          press={creating ? () => startOver.current() : undefined}
+        />
       )}
       {dialog === "confirm" && confirming && (
         <Suspense fallback={null}>
@@ -644,6 +670,12 @@ export function RecordPage({
       <Suspense fallback={null}>
         {editing ? (
           <RecordFormHost
+            key={round}
+            startOver={creating ? startOver : undefined}
+            emptied={() => {
+              notify("Record created.");
+              setRound((last) => last + 1);
+            }}
             config={config}
             metadata={metadata}
             record={creating ? undefined : data}

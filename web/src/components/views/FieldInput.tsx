@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ViewNode } from "../../lib/view-types";
-import { text } from "./Fields";
+import { fields, text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import { HelpTip } from "../ui/Tooltip";
@@ -19,6 +19,7 @@ function isOn(value: unknown) {
     ? ["true", "1"].includes(value.toLowerCase())
     : Boolean(value);
 }
+const BADGES = new Set(["status", "environment_type"]);
 
 /** The accessible name of a writable field: its label. A required field has a dot after its
  * label (drawn by CSS from `data-required`) and the `required` attribute (decisions 0122, 0130). */
@@ -43,6 +44,7 @@ export function InputLabel({
       htmlFor={inputId(form, node)}
       required={node.input?.required}
       help={node.help}
+      inForm
     />
   );
 }
@@ -77,14 +79,24 @@ export function FieldInput({
   const id = inputId(form, node);
   const error = form.errors.fields[name];
   const value = form.values[name];
+  // A choice that reads as a badge is that badge in its field too.
+  const Badge =
+    value && BADGES.has(node.widget ?? "")
+      ? fields.get(node.widget!)
+      : undefined;
   const describedBy =
     [
+      node.help && `${id}-help`,
       spec.help_text && `${id}-hint`,
       error && `${id}-error`,
       issue && `${id}-issue`,
     ]
       .filter(Boolean)
       .join(" ") || undefined;
+  const shortName =
+    parent && text(value).startsWith(`${parent} / `)
+      ? text(value).slice(parent.length + 3)
+      : text(value);
   const props = {
     id,
     name,
@@ -100,6 +112,7 @@ export function FieldInput({
       data-title={title || undefined}
       // a field of the record itself, which Edit may give the cursor to; a line table is a list
       data-field={(!readOnly && spec.type !== "lines") || undefined}
+      data-required={(title && spec.required) || undefined}
       data-state={error ? "error" : issue ? "issue" : undefined}
     >
       <div className={styles.fieldControl}>
@@ -120,6 +133,7 @@ export function FieldInput({
               disabled={form.pending}
               invalid={Boolean(error)}
               describedBy={describedBy}
+              wrap
               onChange={(next) => form.set(name, next)}
             />
           </Suspense>
@@ -129,6 +143,7 @@ export function FieldInput({
               id={id}
               label={node.label}
               singular={node.singular || undefined}
+              help={node.help}
               value={value}
               columns={spec.columns ?? []}
               reorderable={spec.reorderable !== false}
@@ -143,12 +158,38 @@ export function FieldInput({
             label={node.label}
             value={text(value)}
             options={spec.choices ?? []}
+            shown={
+              Badge && (
+                <Badge value={value} node={node} record={{} as RecordData} />
+              )
+            }
             placeholder={`Choose ${node.label.toLowerCase()}`}
             invalid={Boolean(error)}
             required={spec.required}
             disabled={form.pending}
             describedBy={describedBy}
             onChange={(next) => form.set(name, next)}
+          />
+        ) : title && spec.type === "text" ? (
+          <textarea
+            {...props}
+            rows={1}
+            // the box is as wide as what it shows: a long placeholder would hold the star away
+            placeholder={value ? undefined : placeholder}
+            autoComplete="off"
+            value={shortName}
+            maxLength={spec.max_length}
+            minLength={spec.min_length}
+            // one line, however it wraps: Enter saves, as in an input, and no break gets in
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+            onChange={(event) =>
+              form.set(name, event.target.value.replace(/[\r\n]+/g, " "))
+            }
           />
         ) : (
           <input
@@ -158,13 +199,7 @@ export function FieldInput({
             inputMode={spec.inputmode}
             // a record form is never a login: browsers must not fill saved logins into it
             autoComplete={spec.type === "password" ? "new-password" : "off"}
-            value={
-              spec.type === "checkbox"
-                ? undefined
-                : parent && text(value).startsWith(`${parent} / `)
-                  ? text(value).slice(parent.length + 3)
-                  : text(value)
-            }
+            value={spec.type === "checkbox" ? undefined : shortName}
             checked={spec.type === "checkbox" ? isOn(value) : undefined}
             maxLength={spec.max_length}
             minLength={spec.min_length}
@@ -194,6 +229,11 @@ export function FieldInput({
           </span>
         )}
       </div>
+      {node.help && (
+        <span id={`${id}-help`} hidden>
+          {node.help}
+        </span>
+      )}
       {spec.help_text && (
         <FieldHelp id={`${id}-hint`}>{spec.help_text}</FieldHelp>
       )}
@@ -221,6 +261,7 @@ export function LabelUnit({
   required = false,
   reading = false,
   help,
+  inForm = false,
 }: {
   label: string;
   htmlFor?: string;
@@ -229,6 +270,8 @@ export function LabelUnit({
    * the "?"), so Edit moves nothing. */
   reading?: boolean;
   help?: string;
+  /** The label of a field being filled in: the Tab key passes its help. */
+  inForm?: boolean;
 }) {
   const mark = required && !reading && (
     <span className={styles.requiredMark} aria-hidden="true">
@@ -242,7 +285,7 @@ export function LabelUnit({
     </>
   );
   return (
-    <span className={styles.labelUnit}>
+    <span className={styles.labelUnit} data-required={required || undefined}>
       {htmlFor ? (
         <label htmlFor={htmlFor} data-required={required || undefined}>
           {name}
@@ -253,7 +296,7 @@ export function LabelUnit({
       {help && (
         <span className={styles.labelGlue}>
           {" "}
-          <HelpTip text={help} label={label} />
+          <HelpTip text={help} label={label} skipTab={inForm} />
           {mark && (
             <span
               className={styles.requiredMark}
@@ -282,6 +325,7 @@ export function FieldRow({
   required,
   help,
   field = true,
+  unseen = false,
   children,
 }: {
   label: ReactNode;
@@ -289,11 +333,13 @@ export function FieldRow({
   required?: boolean;
   help?: string;
   field?: boolean;
+  /** The row keeps its room and shows nothing. */
+  unseen?: boolean;
   children: ReactNode;
 }) {
   return (
     <>
-      <dt>
+      <dt data-unseen={unseen || undefined}>
         {typeof label === "string" ? (
           <LabelUnit
             label={label}
@@ -305,7 +351,7 @@ export function FieldRow({
           label
         )}
       </dt>
-      <dd>
+      <dd data-unseen={unseen || undefined}>
         {field ? <div className={styles.fieldInput}>{children}</div> : children}
       </dd>
     </>

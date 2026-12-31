@@ -21,8 +21,27 @@ import styles from "./Chatter.module.css";
 
 let files = 0;
 
+/** A record that is not saved yet has no history: the card stands in its place, its buttons off. */
+export default function Chatter(props: Parameters<typeof Thread>[0]) {
+  if (props.record.id !== "new") return <Thread {...props} />;
+  return (
+    <section
+      className={`${views.card} ${styles.chatter}`}
+      aria-label="Record history"
+    >
+      <div className={styles.top}>
+        <Button kind="primary" isDisabled>
+          Send message
+        </Button>
+        <Button isDisabled>Log note</Button>
+      </div>
+      <p className={views.muted}>Messages start when the record is saved.</p>
+    </section>
+  );
+}
+
 /** The messages, notes and tracked changes of one record, with the box to add to them. */
-export default function Chatter({
+function Thread({
   record,
   model = "",
 }: {

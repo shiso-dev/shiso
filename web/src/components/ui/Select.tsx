@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   Button as AriaButton,
   ListBox,
@@ -34,7 +34,10 @@ export function Select({
   disabled = false,
   busy = false,
   describedBy,
+  shown,
 }: {
+  /** The chosen value as the field draws it, when not its word in the list: a badge. */
+  shown?: ReactNode;
   id?: string;
   /** The accessible name of the control and of its list. */
   label: string;
@@ -73,7 +76,7 @@ export function Select({
         ref={button}
         aria-busy={busy || undefined}
       >
-        <SelectValue className={styles.selectValue} />
+        <SelectValue className={styles.selectValue}>{shown}</SelectValue>
         <Icon name="caret" />
       </AriaButton>
       <Popover className={`${styles.selectPopover} select-popover`}>

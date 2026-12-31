@@ -436,7 +436,7 @@ fields.add("detail_rows", ({ value, node }) => (
         <LabelUnit label={node.label} help={node.help} reading />
       </h2>
     )}
-    <Rows value={value} hide={node.hide?.split(",") ?? []} />
+    {value != null && <Rows value={value} hide={node.hide?.split(",") ?? []} />}
   </section>
 ));
 const SIGNS: Record<string, [string, string]> = {
@@ -486,10 +486,14 @@ const empty = (value: unknown) =>
   Array.isArray(value) ? value.length === 0 : text(value) === "";
 fields.add("line_table", ({ value, node }) => {
   const rows = Array.isArray(value) ? value.map(object) : [];
-  // a column that is empty in every row is left out, as the phone view does
+  // A table that can be edited has the columns it has then, so Edit moves none (decision 0223).
+  const writable = node.input?.type === "lines";
+  // Of another, a column that is empty in every row is left out, as the phone view does.
   const columns = node.columns?.filter(
     (column) =>
-      rows.length === 0 || rows.some((row) => !empty(row[column.name])),
+      writable ||
+      rows.length === 0 ||
+      rows.some((row) => !empty(row[column.name])),
   );
   return (
     <div
@@ -510,12 +514,20 @@ fields.add("line_table", ({ value, node }) => {
                 {column.label}
               </th>
             ))}
+            {writable && (
+              <th scope="col">
+                <span className={styles.sr}>Row actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {Array.isArray(value) && value.length === 0 && (
-            <tr>
-              <td colSpan={columns?.length} className={styles.muted}>
+          {rows.length === 0 && (
+            <tr data-add={writable || undefined}>
+              <td
+                colSpan={(columns?.length ?? 0) + Number(writable)}
+                className={styles.muted}
+              >
                 No {node.label.toLowerCase()} yet.
               </td>
             </tr>
@@ -538,6 +550,7 @@ fields.add("line_table", ({ value, node }) => {
                     />
                   </td>
                 ))}
+                {writable && <td data-empty />}
               </tr>
             ))}
         </tbody>
@@ -548,7 +561,9 @@ fields.add("line_table", ({ value, node }) => {
 
 export function FieldValue(props: Omit<FieldProps, "value">) {
   const stored = props.record[props.node.field ?? ""];
-  if (stored === undefined || stored === null) return null;
+  // A block draws its own empty table or words; any other field without a value draws nothing.
+  if ((stored === undefined || stored === null) && !props.node.block)
+    return null;
   // A list of words (the secrets stored) reads as one line.
   if (
     (props.node.widget ?? "text") === "text" &&

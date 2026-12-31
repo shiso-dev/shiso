@@ -138,13 +138,10 @@ export function ActionButton({
   node,
   record,
   run,
-  held = false,
 }: {
   node: ViewNode;
   record: RecordData;
   run: (verb: string) => void;
-  /** Keeps its place, unseen and out of reach. */
-  held?: boolean;
 }) {
   const reasonId = useId();
   const state = node.open_action
@@ -153,12 +150,9 @@ export function ActionButton({
   if (!state || state.hidden) return null;
   const allowed = state.allowed;
   return (
-    <div
-      className={styles.action}
-      style={held ? { visibility: "hidden" } : undefined}
-    >
+    <div className={styles.action}>
       <button
-        ref={node.action === "edit" && !held ? takeFocus : undefined}
+        ref={node.action === "edit" ? takeFocus : undefined}
         type="button"
         className={styles.button}
         data-kind={node.kind}

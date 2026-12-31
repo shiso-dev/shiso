@@ -246,11 +246,15 @@ export function HelpTip({
   text,
   label,
   placement,
+  skipTab = false,
 }: {
   text: string;
   label: string;
   /** For a help that would cover what it explains where it opens by itself. */
   placement?: Spot["placement"];
+  /** Beside a field being filled in, the Tab key goes from field to field, as in Odoo; the field
+   * itself is described by the help then. */
+  skipTab?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState<Spot>();
@@ -334,6 +338,7 @@ export function HelpTip({
     >
       <Button
         ref={trigger}
+        excludeFromTabOrder={skipTab}
         className={styles.helpTip}
         aria-label={`Help: ${label}`}
         onPress={(event) => {

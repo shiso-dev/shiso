@@ -3,6 +3,7 @@ import type { InputSchema } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import { Icon } from "./Icon";
+import { LabelUnit } from "./FieldInput";
 import layout from "./MobileRows.module.css";
 import styles from "./Views.module.css";
 
@@ -70,6 +71,7 @@ export default function LineTable({
   id,
   label,
   singular = "row",
+  help,
   value,
   columns,
   errors,
@@ -81,6 +83,7 @@ export default function LineTable({
   label: string;
   /** The word for one line, from the declaration: the Add button reads "Add person". */
   singular?: string;
+  help?: string;
   value: unknown;
   columns: Column[];
   errors?: unknown;
@@ -167,7 +170,9 @@ export default function LineTable({
         aria-label={`${label} table`}
       >
         <table className={`${styles.table} ${styles.lineTable}`}>
-          <caption>{label}</caption>
+          <caption>
+            <LabelUnit label={label} help={help} reading />
+          </caption>
           <thead>
             <tr>
               {columns.map((column) => (
@@ -314,31 +319,37 @@ export default function LineTable({
                 </tr>
               );
             })}
+            {/* Always the last line, as in Odoo: with no line yet it takes the place of
+                "No people yet.", so nothing below moves. */}
+            <tr key="add" data-add>
+              <td colSpan={columns.length + 1}>
+                <button
+                  id={`${id}-add`}
+                  type="button"
+                  className={styles.button}
+                  disabled={disabled}
+                  onClick={() => {
+                    const row = {
+                      key: sequence.current++,
+                      data: Object.fromEntries(
+                        columns.map((column) => [
+                          column.name,
+                          column.input.type === "checkbox" ? false : "",
+                        ]),
+                      ),
+                    };
+                    focusNext.current = inputId(row);
+                    publish([...rows, row]);
+                  }}
+                >
+                  Add {singular}
+                </button>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
       {rootErrors && <FieldHelp tone="error">{rootErrors}</FieldHelp>}
-      <button
-        id={`${id}-add`}
-        type="button"
-        className={styles.button}
-        disabled={disabled}
-        onClick={() => {
-          const row = {
-            key: sequence.current++,
-            data: Object.fromEntries(
-              columns.map((column) => [
-                column.name,
-                column.input.type === "checkbox" ? false : "",
-              ]),
-            ),
-          };
-          focusNext.current = inputId(row);
-          publish([...rows, row]);
-        }}
-      >
-        Add {singular}
-      </button>
     </div>
   );
 }

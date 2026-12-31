@@ -46,6 +46,12 @@
   .stacked tbody td[data-empty] {
     display: none;
   }
+  /* "No people yet." and "Add person" stand in one line of the same height. */
+  .stacked tbody tr[data-add] td {
+    block-size: var(--row-height);
+    padding-block: 0;
+    align-content: center;
+  }
   /* The selection box sits on the name's line. */
   .stacked tbody tr:has(> td:first-child input) {
     grid-template-columns: auto minmax(0, 1fr);

@@ -14,8 +14,7 @@ import { usePrefetch } from "../lib/prefetch";
 import { MenuDropdown } from "./MenuDropdown";
 import styles from "./Shell.module.css";
 
-type Slot =
-  "actions" | "bar" | "buttons" | "create" | "pager" | "save" | "tracker";
+type Slot = "actions" | "bar" | "buttons" | "create" | "pager" | "tracker";
 const FrameContext = createContext<
   | ({
       placeFrame: (host: HTMLDivElement | null) => void;
@@ -51,7 +50,6 @@ export function PageFrame({
   const [create, setCreate] = useState<HTMLElement | null>(null);
   const [tracker, setTracker] = useState<HTMLElement | null>(null);
   const [pager, setPager] = useState<HTMLElement | null>(null);
-  const [save, setSave] = useState<HTMLElement | null>(null);
   const [named, fold] = useState<string | null>(null);
   const title = named ?? heading;
   // A list's title row replaces its current crumb, whatever the trail length: the parent crumbs
@@ -199,11 +197,6 @@ export function PageFrame({
                   </span>
                   <span className={styles.crumbActions}>
                     <span id="record-actions" ref={setActions} />
-                    <span
-                      id="record-save"
-                      className={styles.recordSave}
-                      ref={setSave}
-                    />
                   </span>
                 </div>
               </nav>
@@ -239,7 +232,6 @@ export function PageFrame({
         create,
         tracker,
         pager,
-        save,
         folded,
         fold,
       }}
