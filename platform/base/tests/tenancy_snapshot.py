@@ -73,7 +73,11 @@ ADDED_PARTS = (
     "odoo_version",
     "client_email",
     "client.environments",
+    "server_setup",  # `server_config`'s fields of an environment and a server
+    "agent_permissions",
 )
+# and its actions, with the chatter's Clear history
+ADDED_ACTIONS = ("clear_history", "set_up_server", "change_server_setup", "allow_operations")
 # the rows `backup` adds to a database, and the one `source` adds to an operation
 ADDED_FIELDS = ("odoo_enterprise", "same_odoo_id", "repository_status")
 ADDED_FILTERS = ("resource", "within_project")  # the Operations tabs of a resource and a project
@@ -107,7 +111,7 @@ def without_added_parts(node: Any) -> Any:
 
 def is_added(node: Any) -> bool:
     if not isinstance(node, dict):
-        return bool(node == "clear_history")
+        return node in ADDED_ACTIONS
     kind = str(node.get("_type") or node.get("type")).lower()  # a declaration, or the wire
     if kind == "tab":
         filters = {n.get("target_filter") for n in node.get("children", ())}
@@ -116,7 +120,7 @@ def is_added(node: Any) -> bool:
         return node.get("key") in ADDED_FIELDS or node.get("key") in ADDED_PARTS
     if kind == "header":  # one that is there only for the Clear history of the chatter
         return all(is_added(n) for n in node.get("children", ())) and bool(node.get("children"))
-    return kind == "chatter" or node.get("key") in ("clear_history", *ADDED_PARTS)
+    return kind == "chatter" or node.get("key") in (*ADDED_ACTIONS, *ADDED_PARTS)
 
 
 # what a card says since the snapshots: how the record is now, and an environment's type beside it

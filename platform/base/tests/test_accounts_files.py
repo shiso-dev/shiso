@@ -141,6 +141,19 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
                 "A server needs the level All.",
             )
             children.insert(keys.index("add_servers") + 1, clear)
+    # `manage_servers` is new with the server setup; it stands after `add_servers`.
+    for children in _lists(expected["accounts.Role"]):
+        keys = [c.get("key") for c in children if isinstance(c, dict)]
+        if "add_servers" in keys:
+            manage = dict(children[keys.index("add_servers")])
+            manage.update(
+                field="manage_servers",
+                key="manage_servers",
+                label="Manage servers",
+                help="Check and set up what a server does for SHISO. What a server says names "
+                "everything on it, of every client.",
+            )
+            children.insert(keys.index("add_servers") + 1, manage)
     assert dump(views_snapshot(declarations())) == dump(expected)
     assert entries(RENAMES)[0] == used, "rename entries that matched nothing"
     accounts = Path(__file__).resolve().parents[1] / "accounts"
