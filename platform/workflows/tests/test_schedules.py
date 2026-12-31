@@ -18,6 +18,7 @@ EVERY = {
     "shiso-lease-sweep": timedelta(minutes=1),
     "shiso-backup-storage-look": timedelta(days=1),
     "shiso-discovery-rescan": timedelta(minutes=1),
+    "shiso-make-store-passwords": timedelta(minutes=5),
     "shiso-prune-idempotency-keys": timedelta(hours=1),
     "shiso-prune-server-errors": timedelta(days=1),
     "shiso-prune-rescans": timedelta(days=1),
@@ -47,6 +48,7 @@ PREFIXED = {
     "monitoring_partitions": "monitoring",
     "mail_send_queue": "base",
     "backup_storage_look": "base",
+    "make_store_passwords": "backup",
     "monitoring_database_size": "monitoring",
     "monitoring_evaluate": "monitoring",
     "monitoring_prune_incidents": "monitoring",
@@ -113,6 +115,7 @@ def test_a_prune_job_names_its_command_and_whether_it_needs_the_schema_owner():
     assert owner == {
         "prune_idempotency_keys": False,
         "backup_storage_look": False,
+        "make_store_passwords": True,
         "mail_send_queue": False,
         "prune_mail_queue": False,
         "prune_server_errors": True,

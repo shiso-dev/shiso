@@ -14,7 +14,9 @@ def test_the_production_registry_has_no_test_action(run_python):
     assert done.returncode == 0, done.stderr
     for key in TEST_ACTIONS:
         assert key not in done.stdout, key
-    assert "test" not in done.stdout.lower()
+    # "Test from the server" of a backup destination is a real operation, not a test action.
+    real = done.stdout.lower().replace("backup.destination.test", "").replace("destination test", "")
+    assert "test" not in real
 
 
 def test_the_test_actions_are_registered_under_test_settings():
