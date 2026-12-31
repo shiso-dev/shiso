@@ -85,6 +85,17 @@ def test_the_views_equal_the_snapshot_after_the_rename_map():
             "visible": None,
         }
     )
+    # Two-step sign-in is for everyone (0181): the list filters on who has not set it up.
+    expected["accounts.User"]["filters"]["children"].append(
+        {
+            "_type": "Filter",
+            "domain": [["two_step_missing", "=", True]],
+            "key": "two_step_missing",
+            "label": "Two-step sign-in not set up",
+            "groups": "",
+            "visible": None,
+        }
+    )
     # `view_logs` moved to `monitoring` (decision 0170): it now follows the permissions of base.
     for children in _lists(expected["accounts.Role"]):
         keys = [c.get("key") for c in children if isinstance(c, dict)]
