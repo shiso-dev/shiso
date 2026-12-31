@@ -99,3 +99,11 @@ reason = "The same two settings: monitoring.delivery_* became base.mail_*, with 
 [[accepted]]
 difference = '''configuration_setting.label: values changed'''
 reason = "Their labels speak of emails and webhooks now, not of alerts alone."
+
+[[accepted]]
+difference = '''vault_secret.name: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
+
+[[accepted]]
+difference = '''vault_secret.ciphertext: values changed'''
+reason = "mail_server 0003 and monitoring 0013: the password of a mail server and the secrets of a channel, only those, take SHISO's reserved names and are sealed for them; the script reads them back."
