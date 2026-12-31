@@ -174,7 +174,7 @@ def change_own(
             row.save(update_fields=["value", "updated_at"])
         else:
             row.delete()
-        inherited = explain(setting.key, record, environment_type).inherited
+        inherited = explain(setting.key, record, environment_type, for_page=True).inherited
         detail = _detail(setting, environment_type, old, new, inherited=inherited)
         if new and setting.outside_range(new):
             detail["out_of_range"] = True

@@ -144,7 +144,7 @@ class RecordSettings(SettingFields, ActionSerializer[Any]):
         return field_names(lambda setting: level in setting.levels)
 
     def explained(self, instance: Any, name: Name) -> values.Explained:
-        return values.explain(name.key, instance, name.environment_type)
+        return values.explain(name.key, instance, name.environment_type, for_page=True)
 
     def refuse_new(self, data: Any) -> None:
         """A record that is not saved yet has no settings."""

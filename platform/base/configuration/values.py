@@ -263,9 +263,13 @@ def settings_value(key: str, record: Any = None, environment_type: str = "") -> 
         raise UnreadableValue(f"The value of {key} {where} {exc}") from None
 
 
-def explain(key: str, record: Any, environment_type: str = "") -> Explained:
+def explain(
+    key: str, record: Any, environment_type: str = "", *, for_page: bool = False
+) -> Explained:
     """The own value of `record`, what would count without it, and where that one stands. An
-    environment can be asked for another type than its own: what counts once it changes."""
+    environment can be asked for another type than its own: what counts once it changes. A
+    failing lookup raises, as it does for whoever uses the value, except `for_page`: a settings
+    page goes on and says that what is inherited is unknown."""
     _, standing = _levelled(key, record, environment_type)
     own = None
     try:
@@ -276,7 +280,9 @@ def explain(key: str, record: Any, environment_type: str = "") -> Explained:
                 place, raw = next(standing)
     except WrongRead:
         raise
-    except Exception:  # a module's lookup: the record's page still opens
+    except Exception:  # a module's lookup
+        if not for_page:
+            raise
         log.exception("What %s inherits on this record cannot be told", key)
         return Explained(own, None, None)
     return Explained(own, raw, place)

@@ -10,6 +10,7 @@ from base.configuration import values
 from base.configuration.models import Setting
 from base.tenancy.models import Environment
 from base.tests.invitations_grants_helpers import api_as
+from fleet.tests.agents_helpers import make_host
 from tests.test_settings_levels_declared import declaration
 from tests.test_settings_own_values import (  # noqa: F401  (fixtures)
     FIELD,
@@ -42,6 +43,9 @@ def test_a_lookup_that_fails_leaves_the_page_and_marks_what_is_inherited_unknown
 ):
     declare()
     env = make_env()
+    assert save(admin, env.client, **{FIELD: "1"}).status_code == 200
+    # a server has a value, so the engine must ask which server is meant
+    assert save(admin, make_host(), **{FIELD: "2"}).status_code == 200
     if own:
         assert save(admin, env, **{FIELD: own}).status_code == 200
     given = shown(admin, env)
@@ -49,7 +53,9 @@ def test_a_lookup_that_fails_leaves_the_page_and_marks_what_is_inherited_unknown
     assert given["inherited_settings"][FIELD] == {"value": None, "source": None}
     assert KEY in caplog.text
     assert api_as(admin).patch(address(env), {"name": "new name"}, format="json").status_code == 200
-    if not own:  # what a job would use is never guessed
+    with pytest.raises(RuntimeError):  # what a job would use is never guessed
+        values.explain(KEY, env)
+    if not own:
         with pytest.raises(RuntimeError):
             values.settings_value(KEY, env)
 
