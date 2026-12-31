@@ -229,10 +229,8 @@ class Commit:
         """What the number of a commit counts, of this repository; `reading.py` adds them up."""
         files, submodules, room, used, odd = measure(listed)
         self.used = [len(files), room, *used, answer_bytes(files, submodules)]
-        for why, kind in (("path", "deep_path"), ("link", "long_link")):
-            if paths := [path for one, path in odd if one == why]:
-                first = paths[0].decode(errors="replace")
-                self._problem(kind, first, count=len(paths))
+        if paths := [path for why, path in odd if why == "path"]:
+            self._problem("deep_path", paths[0].decode(errors="replace"), count=len(paths))
 
     def _shows(self, folder: str) -> bool:
         if folder == "" or is_folder(folder):
@@ -275,6 +273,10 @@ class Commit:
             return  # not followed; `reading.py` says how many there are (`self.used`)
         shown = {path: self.tree.entries[path] for path in links if self._shows(path)}
         entries = [entry for entry in shown.values() if entry.size <= LONGEST_LINK]
+        for path, entry in shown.items():
+            # Followed here, but no server takes it; a longer one is not followed and is a "link".
+            if entry.size == LONGEST_LINK:
+                self._problem("long_link", path)
         if sum(entry.size for entry in entries) > MOST_KEPT:
             return  # as above
         targets = {

@@ -74,7 +74,7 @@ def measure(
     listing: bytes,
 ) -> tuple[list[File], list[tuple[bytes, str]], int, list[int], list[tuple[str, bytes]]]:
     """What `records` says, without refusing, so that the reading of a commit counts with it too.
-    The last part: what no number takes, as why ("path", "mode" or "link") and where."""
+    The last part: what no number takes, as why ("path" or "mode") and where."""
     files: list[File] = []
     submodules: list[tuple[bytes, str]] = []
     room = listed = links = link_bytes = 0
@@ -97,8 +97,6 @@ def measure(
         if TYPES.get(mode) == "link":
             links += 1
             link_bytes += len(path) + min(length, LONGEST_LINK)
-            if length >= LONGEST_LINK:
-                odd.append(("link", path))
         folders = path.split(b"/")[:-1]
         shared = 0
         while shared < min(len(folders), len(before)) and folders[shared] == before[shared]:
