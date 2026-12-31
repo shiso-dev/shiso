@@ -89,12 +89,12 @@ FOCUS = """() => { const line = document.querySelector('[data-page-frame]')
 
 @pytest.mark.parametrize("record", ["client", "project", "repository"])
 def test_edit_on_a_title_half_under_the_line(page, live_server, world, record):  # noqa: F811
-    address = {
-        "client": lambda: f"/clients/{world.a.pk}",
-        "project": lambda: f"/projects/{world.a1.pk}",
-        "repository": lambda: "/repositories/%s"
-        % Repository.objects.create(project=world.a1, address="https://github.com/a/b.git").pk,
-    }[record]()
+    if record == "repository":
+        url = "https://github.com/a/b.git"
+        made = Repository.objects.create(project=world.a1, address=url)
+        address = f"/repositories/{made.pk}"
+    else:
+        address = f"/clients/{world.a.pk}" if record == "client" else f"/projects/{world.a1.pk}"
     sign_in(page, live_server, address, (1440, 500))
     edit = page.get_by_role("button", **EDIT)
     expect(edit).to_be_visible(timeout=SLOW)
