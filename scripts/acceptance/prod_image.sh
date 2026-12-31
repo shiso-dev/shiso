@@ -36,7 +36,7 @@ if said=$(build "$WORK/unsigned" "$IMAGE-unsigned" 2>&1); then
   bad "without manifest.json.sig the build stops"
 else
   case $said in
-    *manifest.json.sig*) ok "without manifest.json.sig the build stops" ;;
+    *'manifest.json.sig": not found'*) ok "without manifest.json.sig the build stops" ;;
     *) bad "without manifest.json.sig the build stops (it failed for another reason)" ;;
   esac
 fi
@@ -65,6 +65,7 @@ expect "no documentation of such a program" \
 expect "no package cache" \
   "$(inside 'find /var/lib/apt/lists /var/cache/apt /root/.cache /root/.npm /tmp -type f 2>/dev/null | wc -l')" 0
 for program in git ssh node npm pg_dump pg_restore psql; do check "$program is there" inside "command -v $program"; done
+inside 'git --version; ssh -V 2>&1' # for THIRD_PARTY.md
 expect "pg_dump is version 16" "$(inside 'pg_dump --version' | grep -c ' 16\.')" 1
 expect "the Git service's users have names" "$(inside 'getent passwd 20001' | cut -d: -f1)" git20001
 
