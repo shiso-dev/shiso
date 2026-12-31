@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -94,16 +96,42 @@ func (s server) planFacts(ctx context.Context, l List) (f factsJob, err error) {
 	if err != nil {
 		return f, err
 	}
+	// What the unit may reach: nothing for a socket, this server for a loopback db_host (facts.py asks the host that
+	// odoo.conf names, as Odoo does), and for a database server elsewhere its addresses and no other.
+	var allow []string
+	if slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, discover.ParseOptions(conf)["db_host"]) {
+		allow = []string{"localhost"}
+	}
+	socket := l.Socket
+	if !filepath.IsAbs(l.Socket) {
+		if allow, err = s.databaseAddresses(ctx, l); err != nil {
+			return f, err
+		}
+		socket, command = "", append(command, "--database-addresses", strings.Join(allow, ","))
+	}
 	f = factsJob{unit: factsName(l.Environment) + ".service", gid: who.gid}
 	var b strings.Builder
 	if err := factsTemplate.Execute(&b, map[string]any{"L": l, "Groups": strings.Join(slices.Compact(groups), " "), "Files": files, "Command": strings.Join(command, " "),
-		// facts.py asks the host that odoo.conf names, as Odoo does; the list's socket only without one.
-		"PythonPath": l.pythonPath(),
-		"Loopback":   slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, discover.ParseOptions(conf)["db_host"])}); err != nil {
+		"PythonPath": l.pythonPath(), "Socket": socket, "Allow": strings.Join(allow, " ")}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	f.text = b.String()
 	return f, nil
+}
+
+// databaseAddresses are those of a database server elsewhere: db_host itself, or what the administrator's yes has.
+func (s server) databaseAddresses(ctx context.Context, l List) ([]string, error) {
+	if _, err := netip.ParseAddr(l.Socket); err == nil {
+		return s.addressesOf(ctx, l)
+	}
+	e, err := s.readReach(l.Environment)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if len(e.Addresses) == 0 {
+		return nil, fmt.Errorf("SHISO has no address of the database server %s: say yes to it on the server again, with sudo shiso-agent job allow databases --environment %d, and then set it up again", l.Socket, l.Environment)
+	}
+	return e.Addresses, nil
 }
 
 // removeFacts takes the facts job of an environment away. All of it may be gone already.
@@ -173,8 +201,9 @@ func (s server) startOf(l List, p properties, argv []string) (python, script str
 }
 
 // It runs as Odoo's user and reads what that Odoo reads. Nothing can be written but a /tmp of its own, which goes with
-// it: Odoo may try to make folders in its data_dir, and goes on when it cannot. The database has a socket, so there is
-// no network, unless odoo.conf names a loopback address. PYTHONPATH is what the service gets.
+// it: Odoo may try to make folders in its data_dir, and goes on when it cannot. With a database behind a socket there
+// is no network; else it reaches the addresses of the database server only, and needs no name server. A socket folder
+// that is not there (a PostgreSQL on TCP only) does not stop the unit. PYTHONPATH is what the service gets.
 // shortcut: no MemoryDenyWriteExecute, which Python's ffi can need; add it once a real Odoo ran under it.
 var factsTemplate = template.Must(template.New("facts").Parse(`# Made by SHISO. To change it, set up the environment again in SHISO.
 [Unit]
@@ -199,13 +228,13 @@ LimitCORE=0
 ProtectSystem=strict
 ProtectHome=read-only
 TemporaryFileSystem=/run:ro
-BindReadOnlyPaths={{.L.Socket}}
-InaccessiblePaths=-/dev/shm
+{{if .Socket}}BindReadOnlyPaths=-{{.Socket}}
+{{end}}InaccessiblePaths=-/dev/shm
 PrivateTmp=yes
 PrivateDevices=yes
 PrivateIPC=yes
-{{if .Loopback}}IPAddressDeny=any
-IPAddressAllow=localhost
+{{if .Allow}}IPAddressDeny=any
+IPAddressAllow={{.Allow}}
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 {{else}}PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX

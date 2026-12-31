@@ -70,6 +70,8 @@ sudo shiso-agent job allow databases --environment 41
 
 Add `--unit odoo-17.service` while the environment was never set up. It shows what is in the way and asks. After your yes, deploys need a person with the code, and one more database in reach, another role or another PostgreSQL is refused again. Where nobody can say who may log in or what is there, your yes covers whatever that allows, now and later. A yes for a superuser covers that whole PostgreSQL, now and later. `sudo shiso-agent job remove databases --environment 41` takes it back. It also ends with `job remove server` and when the server moves to another SHISO. No order of SHISO's can make or change it.
 
+For a database on another server, your yes also takes the addresses that its name has now, and shows them. The job that reads Odoo's facts reaches those addresses only, without a name server. When the database server has another address, run the same command again, type yes, and set the environment up again in SHISO.
+
 ## What it writes
 
 | Where | What |
@@ -77,7 +79,7 @@ Add `--unit odoo-17.service` while the environment was never set up. It shows wh
 | `/etc/shiso-agent/jobs/deploy-<name>.json` | What you said yes to |
 | `/etc/systemd/system/<Odoo service>.d/shiso.conf` | Two lines: Odoo does not start while a deploy has it closed, and it finds the Python packages of a release. A `PYTHONPATH` of your own stays behind them. Odoo is not restarted |
 | `/etc/systemd/system/shiso-job-deploy-<name>.service` | The job. It starts with the server, to repair a deploy that a power cut ended. It runs as root with at most 512 MB of memory, can write only in this environment's own folders and in the folder of its `odoo.conf`, and uses no network |
-| `/etc/systemd/system/shiso-job-facts-e<environment>.service` | The job that says which version and modules this Odoo has. It runs as Odoo's user, with the service's Python, `EnvironmentFile` and `PYTHONPATH`, and of the start command only `--addons-path` and `--data-dir`. It can write nothing but a `/tmp` of its own, and has no network unless `odoo.conf` names the database by `localhost`, `127.0.0.1` or `::1`, and then only the server's own |
+| `/etc/systemd/system/shiso-job-facts-e<environment>.service` | The job that says which version and modules this Odoo has. It runs as Odoo's user, with the service's Python, `EnvironmentFile` and `PYTHONPATH`, and of the start command only `--addons-path` and `--data-dir`. It can write nothing but a `/tmp` of its own. With a database behind a socket it has no network. Where `odoo.conf` names the database by `localhost`, `127.0.0.1` or `::1`, it reaches this server only. For a database on another server it reaches that server's addresses only |
 | `/opt/shiso/envs/<environment>/` | The releases |
 | `/var/lib/shiso-deploy/<environment>/state.json` | The number of the last order and the release that runs |
 | `/var/lib/shiso-deploy/<environment>/fingerprint.key` | A random key, for root only. The job names the state of `odoo.conf` by a mark made with it, so nobody can try passwords with that mark |

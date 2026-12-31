@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,10 +62,12 @@ type Facts struct {
 	Python, Odoo string // the service's interpreter and start script
 	// What the service's start command says of the folders, which counts over odoo.conf; "" for nothing.
 	AddonsPath, DataDir string
-	Broken              string   // the word for what is wrong with the list, "" for nothing
-	Request             *os.Root // the folder of the agent's request
-	Limit               time.Duration
-	Out                 io.Writer
+	// Of a database server elsewhere, which Socket then names: the unit reaches these only, and has no name server.
+	Addresses []string
+	Broken    string   // the word for what is wrong with the list, "" for nothing
+	Request   *os.Root // the folder of the agent's request
+	Limit     time.Duration
+	Out       io.Writer
 }
 
 // ValidQuestion says whether the job knows the question, and whether a page can begin at from.
@@ -100,18 +103,52 @@ func (f Facts) Run() int {
 		out.Fail(f.Broken)
 		return 1
 	}
-	said, word := f.ask(r.Request)
+	result, word := f.answer(r)
 	if word != "" {
 		out.Fail(word)
 		return 1
 	}
-	result, err := said.page(r.Request, r.From, f.Databases)
-	if err != nil {
-		result = Result{"result": {"refused"}, "reason": {err.Error()}}
-	}
 	result["environment"] = []string{strconv.FormatInt(f.Environment, 10)}
 	out.Done(result)
 	return 0
+}
+
+func refusal(reason string) Result { return Result{"result": {"refused"}, "reason": {reason}} }
+
+// answer is one page, or why there is none; word ends the job as failed.
+func (f Facts) answer(r Request) (result Result, word string) {
+	address := ""
+	if r.Request == Modules && len(f.Addresses) > 0 {
+		if address = f.answering(); address == "" {
+			return refusal(fmt.Sprintf("the database server %s does not answer on port %d at %s, where it was when this was set up. If it has another address now, say yes to it again on the server, with sudo shiso-agent job allow databases --environment %d, and set the environment up again",
+				f.Socket, f.Port, strings.Join(f.Addresses, ", "), f.Environment)), ""
+		}
+	}
+	said, word := f.ask(r.Request, address)
+	if word != "" {
+		return nil, word
+	}
+	result, err := said.page(r.Request, r.From, f.Databases)
+	if err != nil {
+		return refusal(err.Error()), ""
+	}
+	return result, ""
+}
+
+// answering is the first of the addresses at which something listens, "" for none.
+func (f Facts) answering() string {
+	ctx, cancel := context.WithTimeout(context.Background(), f.Limit/3) // the rest is for Odoo
+	defer cancel()
+	for i, address := range f.Addresses {
+		// Each gets its share of the time that is left, so one that says nothing does not take it all.
+		end, _ := ctx.Deadline()
+		d := net.Dialer{Timeout: time.Until(end) / time.Duration(len(f.Addresses)-i)}
+		if conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(address, strconv.Itoa(f.Port))); err == nil {
+			conn.Close()
+			return address
+		}
+	}
+	return ""
 }
 
 // said is what facts.py prints.
@@ -139,14 +176,14 @@ func (c *capped) Write(p []byte) (int, error) {
 }
 
 // ask runs facts.py. word says why there is no answer; nothing that Python said is in it.
-func (f Facts) ask(question string) (a said, word string) {
+func (f Facts) ask(question, address string) (a said, word string) {
 	options := []string{}
 	for name, value := range map[string]string{"--addons-path": f.AddonsPath, "--data-dir": f.DataDir} {
 		if value != "" {
 			options = append(options, name+"="+value)
 		}
 	}
-	in, _ := json.Marshal(map[string]any{"question": question, "options": options, "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "port": f.Port, "role": f.Role})
+	in, _ := json.Marshal(map[string]any{"question": question, "options": options, "most": maxModules, "conf": f.Conf, "odoo": f.Odoo, "databases": f.Databases, "socket": f.Socket, "address": address, "port": f.Port, "role": f.Role})
 	ctx, cancel := context.WithTimeout(context.Background(), f.Limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, f.Python, "-B", "-c", factsScript) // -B: nothing is written beside the code

@@ -30,7 +30,7 @@ func TestAllowDeployMakesTheFactsJob(t *testing.T) {
 		"\nExecStart=/usr/local/bin/shiso-agent job run facts --environment 41 --name acme-prod --python /usr/bin/python3 --odoo /opt/odoo/odoo-bin\n",
 		"\nEnvironment=PYTHONPATH="+ourPath+"\n", "RuntimeMaxSec=1min", "KillMode=control-group", "LimitCORE=0", "NoNewPrivileges=yes", "CapabilityBoundingSet=\n",
 		// Nothing can be written: also not data_dir/addons, which Odoo may try to make. No network: the database has a socket.
-		"ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "InaccessiblePaths=-/dev/shm", "TemporaryFileSystem=/run:ro", "BindReadOnlyPaths=/run/postgresql\n",
+		"ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "InaccessiblePaths=-/dev/shm", "TemporaryFileSystem=/run:ro", "BindReadOnlyPaths=-/run/postgresql\n",
 		"PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX\n")
 	lines(t, unit, false, "ReadWritePaths", "BindPaths", "[Install]", "planted-secret", "EnvironmentFile", "IPAddressAllow")
 	if mode := w.mode(factsAsked41); mode != 0o750 {

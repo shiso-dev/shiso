@@ -5,6 +5,7 @@ package deploy
 import (
 	"bytes"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -338,5 +339,34 @@ func TestALineThatIsNoFolderIsNotShown(t *testing.T) {
 	w.write("odoo.conf", "[options]\ndata_dir = "+w.root+"/data\naddons_path = "+w.root+"/custom,\n  "+dbSecret+"\n")
 	if r := w.facts("modules", ""); len(r["folders"]) != 3 || !slices.Contains(r["modules"], "prod/acme,to upgrade,19.0.1.0,2") {
 		t.Errorf("%v", r)
+	}
+}
+
+// A database server elsewhere is asked at one of the addresses of the yes, under its own name, and at no other.
+func TestADatabaseServerElsewhereIsAskedAtItsAddress(t *testing.T) {
+	listens, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listens.Close()
+	w := newOdooFake(t)
+	t.Setenv("PYTHONPATH", w.root)
+	port := listens.Addr().(*net.TCPAddr).Port
+	w.more = func(f *Facts) {
+		f.Socket, f.Port, f.Addresses = "db.example.com", port, []string{"127.0.0.2", "127.0.0.1"}
+	}
+	w.write("odoo.conf", w.read("odoo.conf")+"db_host = db.example.com\n")
+	w.facts("modules", "")
+	if given := w.read("given"); !strings.Contains(given, "('host', 'db.example.com'), ('hostaddr', '127.0.0.1')") {
+		t.Errorf("given to the driver: %s", given)
+	}
+	listens.Close()
+	r := w.facts("modules", "")
+	if r["result"][0] != "refused" || !strings.Contains(r["reason"][0], "db.example.com does not answer") || !strings.Contains(r["reason"][0], "sudo shiso-agent job allow databases --environment 41") {
+		t.Errorf("%v", r)
+	}
+	// Odoo's own modules are on this server.
+	if own := w.facts("own_modules", ""); own["result"][0] != "facts" {
+		t.Errorf("%v", own)
 	}
 }

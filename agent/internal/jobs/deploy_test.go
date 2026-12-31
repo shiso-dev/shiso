@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,6 +82,7 @@ func newWorld(t *testing.T) *world {
 			"shiso-agent": strconv.Itoa(os.Getuid()) + " shiso-agent"},
 		pg: `{"found":true,"strong":false,"databases":[["prod",true,true],["else",false,false]]}`}
 	w.s = server{root: root, uid: os.Getuid(), gid: os.Getgid(), run: w.run, now: func() time.Time { return time.UnixMilli(1_800_000_000_000) }, limit: time.Minute}
+	w.s.lookup = func(context.Context, string) ([]netip.Addr, error) { return nil, nil } // never the real name server
 	w.s.chown = func(path string, _, uid, gid int) error {
 		w.owned[path] = [2]string{strconv.Itoa(uid), strconv.Itoa(gid)}
 		return nil

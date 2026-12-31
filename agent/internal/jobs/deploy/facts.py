@@ -37,6 +37,7 @@ def modules(job, config):
             user=job["role"],  # the list has it as the command line and odoo.conf give it together
             password=config.get("db_password") or None,
             host=config.get("db_host") or job["socket"],
+            hostaddr=job["address"] or None,  # there is no name server; host stays the name, which TLS checks
             port=job["port"],
             sslmode=config.get("db_sslmode") or None,
             connect_timeout=10,
