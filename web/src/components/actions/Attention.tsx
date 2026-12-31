@@ -129,7 +129,7 @@ export default function Attention() {
         params={params}
         page={data}
         start={start}
-        change={(values) => {
+        change={(values, replace) => {
           const next = new URLSearchParams(params);
           next.delete("cursor");
           next.delete("start");
@@ -139,6 +139,7 @@ export default function Attention() {
           }
           void navigate({
             to: location.pathname,
+            replace,
             search: () => Object.fromEntries(next),
             state: {
               ...location.state,
