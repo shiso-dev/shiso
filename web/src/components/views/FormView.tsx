@@ -318,6 +318,7 @@ export function FormView({
       // the line above it stays in view while the page scrolls
       data-record-sheet
       data-bare-form={bare || undefined}
+      data-with-history={Chatter ? true : undefined}
       className={Chatter ? styles.withChatter : undefined}
     >
       {buttonsHost && buttons && createPortal(buttons, buttonsHost)}
