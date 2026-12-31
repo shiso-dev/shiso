@@ -270,7 +270,7 @@ func (s server) verified(r setup.Request) (statement.Statement, error) {
 		}
 	}
 	return statement.Verify([]byte(r.Order.Statement), r.Order.Signature, statement.Server{Keys: strings.Join(y.Keys, ","), Takes: statement.KindSetup,
-		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.LastNumber, y.LowestNumber)}, s.now())
+		ForServer: r.Environment == 0, AgentID: agent, MachineID: machine, Environment: r.Environment, LastNumber: max(state.Floor(s.now()), y.LowestNumber)}, s.now())
 }
 
 var machine = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -311,7 +311,8 @@ func (s server) useUp(order statement.Statement) error {
 	if err != nil {
 		return err
 	}
-	if state, err = state.Use(order.Number); err != nil {
+	// Again: a deploy may have taken a higher number since the order was checked.
+	if state, err = state.Use(order.Number, s.now()); err != nil {
 		return err
 	}
 	return s.writeState(l, state)
@@ -350,13 +351,15 @@ func (s server) useNumber(environment, number int64) error {
 	return s.writeNumber(l, number)
 }
 
-// writeNumber is useNumber for who holds that lock. It never lowers the number.
+// writeNumber is useNumber for who holds that lock. A number that is covered already changes nothing.
 func (s server) writeNumber(l List, number int64) error {
 	state, err := s.recordedState(l)
 	if err != nil {
 		return err
 	}
-	state.LastNumber = max(state.LastNumber, number)
+	if next, err := state.Use(number, s.now()); err == nil {
+		state = next
+	}
 	return s.writeState(l, state)
 }
 

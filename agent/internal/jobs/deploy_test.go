@@ -278,6 +278,9 @@ func (w *world) systemctl(args []string) (string, error) {
 			}
 			for _, k := range want {
 				v, ok := props[k]
+				if !ok && k == "NeedDaemonReload" {
+					v = "no" // systemd always says it
+				}
 				if !ok && strings.HasPrefix(k, "Exec") {
 					continue // systemd prints no line for a command that is not set
 				}

@@ -83,10 +83,10 @@ func change(e *Environment, name, number string) error {
 	return e.Apply(o)
 }
 
-// saved is the state on the disk but for the number of the last order, which a refused change uses up too.
+// saved is the state on the disk but for the numbers of orders, which a refused change uses up too.
 func (s server) saved() string {
 	raw, _ := os.ReadFile(s.records + "/state.json")
-	return regexp.MustCompile(`"last_number":[0-9]+`).ReplaceAllString(string(raw), "")
+	return regexp.MustCompile(`"last_number":[0-9]+|,"used":\[[0-9,]*\]`).ReplaceAllString(string(raw), "")
 }
 
 func (s server) link() string {

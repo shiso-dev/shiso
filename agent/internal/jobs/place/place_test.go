@@ -198,7 +198,7 @@ func Test8And11TheReleaseIsTheCommitByteForByteAndNobodyCanWriteIt(t *testing.T)
 	env, err := os.OpenRoot(g.root + "/env")
 	ok(t, err)
 	defer env.Close()
-	record, err := releases.Check(env, commit, os.Getuid()) // the deploy job's own look
+	record, err := releases.Check(context.Background(), env, commit, os.Getuid()) // the deploy job's own look
 	ok(t, err)
 	if record.ContentNumber != number {
 		t.Fatal(record)

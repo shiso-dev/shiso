@@ -171,11 +171,15 @@ func helperReady() (helper.Config, error) {
 }
 
 func (s server) idle(ctx context.Context, unit string) error {
-	text, _ := s.systemctl(ctx, "show", "--property=ActiveState", "--", unit+".service")
-	if state := strings.TrimPrefix(strings.TrimSpace(text), "ActiveState="); state != "" && state != "inactive" && state != "failed" {
+	if state, _ := s.activeState(ctx, unit+".service"); state != "" && state != "inactive" && state != "failed" {
 		return fmt.Errorf("%s is running: wait until it has ended", unit)
 	}
 	return nil
+}
+
+func (s server) activeState(ctx context.Context, unit string) (string, error) {
+	text, err := s.systemctl(ctx, "show", "--property=ActiveState", "--", unit)
+	return strings.TrimPrefix(strings.TrimSpace(text), "ActiveState="), err
 }
 
 // plain is a text without control characters: an error can repeat what the client's odoo.conf, command line or
@@ -621,6 +625,9 @@ func outsideOurs(option, folder string) error {
 // parents: every folder above path that is there already belongs to root alone.
 func (s server) parents(path string) error {
 	for at := filepath.Dir(path); ; at = filepath.Dir(at) {
+		if s.onTheWay != nil {
+			s.onTheWay(at)
+		}
 		if _, err := os.Lstat(s.at(at)); err == nil && !s.rootOnly(at) {
 			return fmt.Errorf("%s is a link, or somebody other than root can write there", at)
 		}

@@ -57,7 +57,7 @@ func runsOnHost(t *testing.T, unit, content string) (string, []string) {
 		"environment": 41, "environment_kind": "staging", "service": "systemd:odoo-17.service", "authority": "person_with_code", "approved_by": "user:7",
 		"operation_id": setupAgent, "plan_digest": strings.Repeat("a", 64), "expires_at": now.Add(time.Hour).UTC().Format("2006-01-02T15:04:05Z"),
 		"deploy": map[string]any{"direction": "deploy", "release": map[string]any{"name": "r2", "commit": strings.Repeat("a", 40), "content_number": content, "replaces": nil},
-			"enterprise": nil, "packages": []any{}, "modules": []any{}, "databases": []any{"prod"}, "addons_path": nil, "backups": []any{}}})
+			"enterprise": nil, "packages": []any{}, "modules": []any{}, "update_minutes": 0, "databases": []any{"prod"}, "addons_path": nil, "backups": []any{}}})
 	text, err := canonicaljson.Canonicalize(b)
 	if err != nil {
 		t.Fatal(err)

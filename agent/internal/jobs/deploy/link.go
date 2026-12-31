@@ -1,10 +1,12 @@
 package deploy
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"slices"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -40,6 +42,8 @@ type Environment struct {
 	Server string // "/": what the paths below start from
 	Place  string // the environment's folder as its Odoo sees it
 	Conf   string // the odoo.conf that may be changed; "": nobody has looked whether it may
+
+	Now func() time.Time // the clock; nil: no recorded number counts as too far ahead of it
 
 	step  func()                  // the tests end the process here
 	write func(text string) error // the tests fill the disk here; nil: writeState
@@ -94,11 +98,28 @@ func (e *Environment) Accept(o statement.Statement) error {
 	if e.State.Change != nil {
 		return ErrUnfinished
 	}
-	next, err := e.State.Use(o.Number)
+	var now time.Time
+	if e.Now != nil {
+		now = e.Now()
+	}
+	next, err := e.State.Use(o.Number, now)
 	if err != nil {
 		return err
 	}
 	e.at()
+	if err := e.save(next); err != nil {
+		return err
+	}
+	e.State = next
+	return nil
+}
+
+// Remember keeps a number that is known only from the record of the last run, before that record is replaced.
+func (e *Environment) Remember(number int64) error {
+	if number <= 0 || e.State.Spent(number) {
+		return nil
+	}
+	next := e.State.remember(number)
 	if err := e.save(next); err != nil {
 		return err
 	}
@@ -129,8 +150,8 @@ func (e *Environment) onDisk(name string) error {
 
 // Ready is every look that Apply takes at an order before it changes anything. The error is ErrLinkChanged,
 // releases.ErrBadRelease or ErrConfChanged, and anything else says why odoo.conf may not be changed.
-func (e *Environment) Ready(o statement.Statement) error {
-	_, folders, err := e.ready(o.Deploy)
+func (e *Environment) Ready(ctx context.Context, o statement.Statement) error {
+	_, folders, err := e.ready(ctx, o.Deploy)
 	if folders != nil {
 		folders.Close()
 	}
@@ -138,7 +159,7 @@ func (e *Environment) Ready(o statement.Statement) error {
 }
 
 // ready is the release of the order, and the change of odoo.conf, which the caller closes; nil for none.
-func (e *Environment) ready(d *statement.Deploy) (releases.Record, *confChange, error) {
+func (e *Environment) ready(ctx context.Context, d *statement.Deploy) (releases.Record, *confChange, error) {
 	if !e.pointsAt(e.State.Current) {
 		return releases.Record{}, nil, ErrLinkChanged
 	}
@@ -153,7 +174,10 @@ func (e *Environment) ready(d *statement.Deploy) (releases.Record, *confChange, 
 			return releases.Record{}, nil, err
 		}
 	}
-	next, err := e.ordered(releases.Check, d)
+	check := func(env *os.Root, name string, uid int) (releases.Record, error) {
+		return releases.Check(ctx, env, name, uid)
+	}
+	next, err := e.ordered(check, d)
 	if err != nil && folders != nil {
 		folders.Close()
 		folders = nil
@@ -182,7 +206,7 @@ func (e *Environment) Apply(o statement.Statement) error {
 	if o.Deploy == nil || o.Number != e.State.LastNumber {
 		return ErrNotAccepted
 	}
-	next, folders, err := e.ready(o.Deploy)
+	next, folders, err := e.ready(context.Background(), o.Deploy)
 	if err != nil {
 		return err
 	}

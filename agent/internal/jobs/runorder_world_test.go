@@ -250,7 +250,7 @@ func (d *deploying) order(change ...func(o, deploy map[string]any)) *setup.Order
 		replaces = "r1"
 	}
 	dep := map[string]any{"direction": "deploy", "release": map[string]any{"name": "r2", "commit": theCommit, "content_number": d.content["r2"], "replaces": replaces},
-		"enterprise": nil, "packages": []any{}, "modules": []any{}, "databases": d.databases, "addons_path": nil, "backups": []any{}}
+		"enterprise": nil, "packages": []any{}, "modules": []any{}, "update_minutes": 0, "databases": d.databases, "addons_path": nil, "backups": []any{}}
 	o := map[string]any{"version": 1, "kind": "deploy", "number": d.number(), "agent_id": agentID, "machine_id": machineID, "environment": 41, "environment_kind": "production",
 		"service": "systemd:" + odoo, "authority": "person_with_code", "approved_by": "user:7", "operation_id": agentID, "plan_digest": strings.Repeat("a", 64),
 		"expires_at": d.s.now().Add(time.Hour).UTC().Format(clockFormat), "deploy": dep}
