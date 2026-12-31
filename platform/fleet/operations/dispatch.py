@@ -61,6 +61,10 @@ class Dispatcher:
         self.client: Client | None = None
         self.stop = threading.Event()
 
+    def connect(self) -> None:
+        """Reach Temporal and send nothing (`run_dispatcher --check`)."""
+        self._client()
+
     def _client(self) -> Client:
         if self.client is None:
             self.client = self.loop.run_until_complete(
