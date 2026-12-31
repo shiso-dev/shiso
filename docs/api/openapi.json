@@ -2039,6 +2039,32 @@
                         }
                     },
                     {
+                        "name": "domain",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bounded JSON conditions over caller-readable, typed filter fields."
+                    },
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated server-declared filter keys (AND)."
+                    },
+                    {
+                        "name": "is_active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "ordering",
                         "required": false,
                         "in": "query",
@@ -2075,6 +2101,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "search_field",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Restrict search to one declared search field."
                     }
                 ],
                 "tags": [
@@ -2129,7 +2164,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServiceAccount"
+                                    "$ref": "#/components/schemas/ServiceAccountDetail"
                                 }
                             }
                         },
@@ -2167,7 +2202,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServiceAccount"
+                                    "$ref": "#/components/schemas/ServiceAccountDetail"
                                 }
                             }
                         },
@@ -2190,6 +2225,16 @@
                 "tags": [
                     "models"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ServiceAccountDetailRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "apiToken": []
@@ -2203,7 +2248,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServiceAccount"
+                                    "$ref": "#/components/schemas/ServiceAccountDetail"
                                 }
                             }
                         },
@@ -2226,6 +2271,15 @@
                 "tags": [
                     "models"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedServiceAccountDetailRequest"
+                            }
+                        }
+                    }
+                },
                 "security": [
                     {
                         "apiToken": []
@@ -2239,7 +2293,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServiceAccount"
+                                    "$ref": "#/components/schemas/ServiceAccountDetail"
                                 }
                             }
                         },
@@ -2287,6 +2341,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "clear_history",
                                 "deactivate"
                             ]
                         },
@@ -2424,6 +2479,14 @@
                         }
                     },
                     {
+                        "name": "pending_invitation",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "search",
                         "required": false,
                         "in": "query",
@@ -2440,6 +2503,14 @@
                             "type": "string"
                         },
                         "description": "Restrict search to one declared search field."
+                    },
+                    {
+                        "name": "two_step_missing",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
                     }
                 ],
                 "tags": [
@@ -2944,6 +3015,7 @@
                         "schema": {
                             "type": "string",
                             "enum": [
+                                "allow_operations",
                                 "clear_history",
                                 "enrollment-tokens",
                                 "revoke",
@@ -9519,7 +9591,9 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "clear_history"
+                                "change_server_setup",
+                                "clear_history",
+                                "set_up_server"
                             ]
                         },
                         "description": "A declared action of this model.",
@@ -11001,6 +11075,45 @@
                 }
             }
         },
+        "/api/v1/server-setup/{id}/text": {
+            "get": {
+                "operationId": "server_setup_text_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "server-setup"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServerSetupText"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/session-limits": {
             "get": {
                 "operationId": "session_limits_retrieve",
@@ -11756,6 +11869,16 @@
                     "wrong_host": {
                         "type": "boolean"
                     },
+                    "permissions": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PermissionsEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    },
                     "unfinished": {
                         "type": "integer"
                     }
@@ -11767,6 +11890,7 @@
                     "id",
                     "last_seen",
                     "mutations_allowed",
+                    "permissions",
                     "protocol",
                     "status",
                     "unfinished",
@@ -12199,6 +12323,17 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status_look": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -12210,7 +12345,9 @@
                     "last_used_at",
                     "prefix",
                     "revoked_at",
-                    "service_account"
+                    "service_account",
+                    "status",
+                    "status_look"
                 ]
             },
             "ApiTokenIssued": {
@@ -12302,6 +12439,17 @@
                         },
                         "readOnly": true
                     },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status_look": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
                     "token": {
                         "type": "string"
                     }
@@ -12316,6 +12464,8 @@
                     "prefix",
                     "revoked_at",
                     "service_account",
+                    "status",
+                    "status_look",
                     "token"
                 ]
             },
@@ -12928,7 +13078,7 @@
             },
             "BackupDetail": {
                 "type": "object",
-                "description": "With the command, which costs queries of its own.",
+                "description": "With the memory its job had, which costs queries of its own.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -13137,11 +13287,6 @@
                         "type": "boolean",
                         "description": "Only when SHISO saw a copy that counts. SHISO removes nothing by this.",
                         "readOnly": true
-                    },
-                    "command": {
-                        "type": "string",
-                        "description": "What the server's administrator types to allow this backup; empty when that is not what\nis missing, and when the database or its service changed since.",
-                        "readOnly": true
                     }
                 },
                 "required": [
@@ -13149,7 +13294,6 @@
                     "bytes",
                     "client",
                     "client_name",
-                    "command",
                     "complete",
                     "copies",
                     "created_at",
@@ -13203,6 +13347,11 @@
                 ],
                 "type": "string",
                 "description": "* `manual` - Manual\n* `scheduled` - Scheduled\n* `before_deploy` - Before deploy\n* `before_restore` - Before restore"
+            },
+            "BlankEnum": {
+                "enum": [
+                    ""
+                ]
             },
             "Branch": {
                 "type": "object",
@@ -15784,6 +15933,15 @@
                         "type": "object",
                         "readOnly": true
                     },
+                    "server_setup": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "server_setup_operation": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "code_repository": {
                         "type": "array",
                         "nullable": true,
@@ -16000,6 +16158,8 @@
                     "project",
                     "running_commit",
                     "runtime_sharing",
+                    "server_setup",
+                    "server_setup_operation",
                     "server_sharing",
                     "sharing_resources",
                     "summary"
@@ -16466,12 +16626,17 @@
                     "scope_label": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "expired": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "actions",
                     "created_at",
                     "created_by",
+                    "expired",
                     "id",
                     "role",
                     "role_name",
@@ -17191,6 +17356,11 @@
                         },
                         "readOnly": true
                     },
+                    "agent_permissions": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "sole_client": {
                         "type": "integer",
                         "readOnly": true,
@@ -17517,6 +17687,7 @@
                     "actions",
                     "agent",
                     "agent_key_since",
+                    "agent_permissions",
                     "agent_version",
                     "can_view_logs",
                     "card_status",
@@ -18600,7 +18771,7 @@
                     },
                     "body": {
                         "type": "string",
-                        "description": "A tracking message's own text holds raw field names; `changes` says it in words.",
+                        "description": "A tracked change's own text holds raw field names, and `changes` says it in words;\na line without a changed value is written in words already.",
                         "readOnly": true
                     },
                     "created_at": {
@@ -18616,7 +18787,7 @@
                     },
                     "created": {
                         "type": "boolean",
-                        "description": "The record's \"Created\" entry: a tracking message with no changed value.",
+                        "description": "The record's \"Created\" entry.",
                         "readOnly": true
                     },
                     "changes": {
@@ -19338,6 +19509,14 @@
                         ],
                         "readOnly": true
                     },
+                    "environment": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OperationEnvironment"
+                        },
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "project_name": {
                         "type": "string",
                         "description": "The projects of the environments it acts on that its title does not name already.",
@@ -19357,6 +19536,7 @@
                     "action_version",
                     "actions",
                     "created_at",
+                    "environment",
                     "id",
                     "plan_revision",
                     "project_name",
@@ -19558,6 +19738,14 @@
                         ],
                         "readOnly": true
                     },
+                    "environment": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OperationEnvironment"
+                        },
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "project_name": {
                         "type": "string",
                         "description": "The projects of the environments it acts on that its title does not name already.",
@@ -19674,6 +19862,11 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "server_answer": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
                     "repository_status": {
                         "type": "string",
                         "nullable": true,
@@ -19690,6 +19883,7 @@
                     "can_cancel",
                     "can_revise",
                     "created_at",
+                    "environment",
                     "has_blocked_resources",
                     "has_steps",
                     "id",
@@ -19701,6 +19895,7 @@
                     "rejection_reason",
                     "repository_status",
                     "run_seconds",
+                    "server_answer",
                     "skips_approval",
                     "status",
                     "status_look",
@@ -19709,6 +19904,33 @@
                     "targets",
                     "title",
                     "updated_at"
+                ]
+            },
+            "OperationEnvironment": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "production": {
+                        "type": "boolean"
+                    },
+                    "project": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "production",
+                    "project",
+                    "type"
                 ]
             },
             "OperationListResponse": {
@@ -21598,6 +21820,9 @@
                     "add_servers": {
                         "$ref": "#/components/schemas/PermissionLevel3Enum"
                     },
+                    "manage_servers": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
                     "mail_clear_history": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     }
@@ -21670,6 +21895,20 @@
                         "minLength": 1,
                         "description": "Write only: it can be replaced, never shown again.",
                         "maxLength": 10000
+                    }
+                }
+            },
+            "PatchedServiceAccountDetailRequest": {
+                "type": "object",
+                "description": "One account and its access: the record page.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer"
                     }
                 }
             },
@@ -21905,6 +22144,15 @@
                     "override"
                 ]
             },
+            "PermissionsEnum": {
+                "enum": [
+                    "allowed",
+                    "monitoring",
+                    "key_outdated"
+                ],
+                "type": "string",
+                "description": "* `allowed` - allowed\n* `monitoring` - monitoring\n* `key_outdated` - key_outdated"
+            },
             "Person": {
                 "type": "object",
                 "description": "One person and their access: the record page of People and access.",
@@ -21935,7 +22183,6 @@
                     },
                     "access": {
                         "type": "string",
-                        "description": "Live roles and where they apply, for example \"Developer on Acme (client)\".",
                         "readOnly": true
                     },
                     "is_active": {
@@ -21947,6 +22194,14 @@
                     "inactive": {
                         "type": "boolean",
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
+                        "readOnly": true
+                    },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "pending_invitation": {
+                        "type": "boolean",
                         "readOnly": true
                     },
                     "is_archived": {
@@ -22019,6 +22274,10 @@
                         "type": "string",
                         "maxLength": 150
                     },
+                    "two_step": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "grants": {
                         "type": "array",
                         "items": {
@@ -22047,8 +22306,11 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "permissions",
                     "status",
+                    "two_step",
+                    "two_step_missing",
                     "username"
                 ]
             },
@@ -24042,6 +24304,13 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "manage_servers": {
+                        "$ref": "#/components/schemas/PermissionLevel3Enum"
+                    },
+                    "manage_servers_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "mail_clear_history": {
                         "$ref": "#/components/schemas/PermissionLevel1Enum"
                     },
@@ -24066,6 +24335,7 @@
                     "key",
                     "mail_clear_history_label",
                     "manage_connections_label",
+                    "manage_servers_label",
                     "manage_source_label",
                     "name",
                     "overwrite_prod_label",
@@ -24589,6 +24859,52 @@
                     "error_id"
                 ]
             },
+            "ServerSetupText": {
+                "type": "object",
+                "properties": {
+                    "result": {
+                        "type": "string",
+                        "description": "The server's word for how the check ended."
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Root's text, whole."
+                    },
+                    "sum": {
+                        "type": "string",
+                        "description": "SHA-256 of the lines, which an order carries."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the server refused."
+                    },
+                    "others": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "How much else the code would reach; null when not counted."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Why there is nothing to show."
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "description": "Why a set-up did not do what was asked."
+                    }
+                },
+                "required": [
+                    "lines",
+                    "message",
+                    "others",
+                    "outcome",
+                    "reason",
+                    "result",
+                    "sum"
+                ]
+            },
             "ServiceAccount": {
                 "type": "object",
                 "properties": {
@@ -24664,19 +24980,181 @@
                             ]
                         },
                         "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer"
+                    },
+                    "owner_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "access",
                     "actions",
                     "date_joined",
                     "id",
                     "is_active",
+                    "name",
+                    "owner",
+                    "owner_name",
                     "service_account_owner",
+                    "status",
                     "username"
                 ]
             },
             "ServiceAccountCreateRequest": {
                 "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "name",
+                    "owner"
+                ]
+            },
+            "ServiceAccountDetail": {
+                "type": "object",
+                "description": "One account and its access: the record page.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "username": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."
+                    },
+                    "service_account_owner": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "title": "Active",
+                        "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
+                    },
+                    "date_joined": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "actions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "allowed": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                false
+                                            ]
+                                        },
+                                        "reason": {
+                                            "type": "string"
+                                        },
+                                        "hidden": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "allowed",
+                                        "reason"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 140
+                    },
+                    "owner": {
+                        "type": "integer"
+                    },
+                    "owner_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "actions",
+                    "date_joined",
+                    "grants",
+                    "id",
+                    "is_active",
+                    "name",
+                    "owner",
+                    "owner_name",
+                    "service_account_owner",
+                    "status",
+                    "username"
+                ]
+            },
+            "ServiceAccountDetailRequest": {
+                "type": "object",
+                "description": "One account and its access: the record page.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -25106,11 +25584,15 @@
                     },
                     "two_step_required": {
                         "type": "boolean"
+                    },
+                    "two_step_for_everyone": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "browsers",
                     "days",
+                    "two_step_for_everyone",
                     "two_step_on",
                     "two_step_required"
                 ]
@@ -25151,7 +25633,6 @@
                     },
                     "access": {
                         "type": "string",
-                        "description": "Live roles and where they apply, for example \"Developer on Acme (client)\".",
                         "readOnly": true
                     },
                     "is_active": {
@@ -25163,6 +25644,14 @@
                     "inactive": {
                         "type": "boolean",
                         "description": "Deactivated after signing in: what the Inactive filter selects.",
+                        "readOnly": true
+                    },
+                    "two_step_missing": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "pending_invitation": {
+                        "type": "boolean",
                         "readOnly": true
                     },
                     "is_archived": {
@@ -25239,7 +25728,9 @@
                     "is_archived",
                     "is_service_account",
                     "last_login",
+                    "pending_invitation",
                     "status",
+                    "two_step_missing",
                     "username"
                 ]
             },

@@ -429,9 +429,11 @@ def extension_actions(label: str, registry: Any = apps) -> list[Any]:
         model = registry.get_model(label)
     except LookupError:
         return []  # a declared pseudo-model has no Django model to extend
-    if model._meta.proxy:
-        return []  # another screen on the same rows (service accounts); nobody extended it
-    return [a for cls in model.__mro__ for a in vars(cls).get("record_actions", ())]
+    classes = model.__mro__
+    if model._meta.proxy:  # another screen on the same rows: only what extends the proxy itself
+        own = [c for c in classes if vars(c).get("_inherit") == model._meta.label]
+        classes = tuple(base for extension in own for base in extension.__mro__)
+    return [a for cls in classes for a in vars(cls).get("record_actions", ())]
 
 
 def _extensions_of(module: Any) -> list[type]:

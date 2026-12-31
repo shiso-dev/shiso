@@ -52,6 +52,7 @@ COLUMNS = (
     "perm_unlink",
 )
 OPERATIONS = ("read", "write", "create", "unlink")
+EVERY_ROW: tuple[list[Any], ...] = ([], [[1, "=", 1]])  # the domains that hold every row
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,8 @@ class Access:
         for rule in (r for r in rules if not r.groups):
             found &= rule_q(rule, ctx)
         mine = [r for r in rules if r.groups and any(who_passes(*g, ctx) for g in r.groups)]
-        if mine:
+        # One rule of every row makes their OR every row, as in Odoo: the others are not built.
+        if mine and not any(r.domain in EVERY_ROW for r in mine):
             found &= reduce(or_, (rule_q(r, ctx) for r in mine))
         queryset: QuerySet[Any] = apps.get_model(key)._default_manager.filter(found)
         return queryset.order_by("pk")

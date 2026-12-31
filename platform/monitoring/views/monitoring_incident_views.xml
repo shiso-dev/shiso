@@ -47,11 +47,14 @@
           <field name="client_name" readonly="1" string="Client"
                  invisible="[('client_name', '=', None)]"/>
           <field name="project" readonly="1" string="Project" widget="reference" route="/projects"
-                 reference_id="project" display_field="project_name"/>
+                 reference_id="project" display_field="project_name"
+                 invisible="[('project', '=', None)]"/>
           <field name="environment" readonly="1" string="Environment" widget="reference"
-                 route="/environments" reference_id="environment" display_field="environment_name"/>
+                 route="/environments" reference_id="environment" display_field="environment_name"
+                 invisible="[('environment', '=', None)]"/>
           <field name="host" readonly="1" string="Server" widget="reference" route="/hosts"
-                 reference_id="host" display_field="host_name"/>
+                 reference_id="host" display_field="host_name"
+                 invisible="[('host', '=', None)]"/>
           <field name="during_maintenance" readonly="1" string="During maintenance"
                  invisible="[('during_maintenance', '=', False)]"/>
         </group>
@@ -77,6 +80,7 @@
       <search name="monitoring.incident.filters">
         <field name="subject"/>
         <field name="event_label"/>
+        <field name="environment__client__name"/>
         <filter name="state" string="State" context="{'group_by': 'state'}"/>
         <filter name="severity" string="Severity" context="{'group_by': 'severity'}"/>
         <filter name="event_type" string="Kind" context="{'group_by': 'event_type'}"

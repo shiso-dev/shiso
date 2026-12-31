@@ -75,6 +75,8 @@ def input_schema(
     elif isinstance(field, serializers.DateTimeField):
         data["type"] = "datetime"
     data.update(constraints(field))
+    # a phone offers its email keys
+    data.update({"inputmode": "email"} if isinstance(field, serializers.EmailField) else {})
     # the fields this one is judged with: a form that changes it sends them as it shows them
     pairs = getattr(getattr(field.parent, "Meta", None), "judged_with", {})
     if field.field_name in pairs:

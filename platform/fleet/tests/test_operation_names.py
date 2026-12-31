@@ -43,6 +43,6 @@ def test_search_names_it_as_everywhere(world):  # noqa: F811
     admin = make_admin()
     operation = create(admin, [env_target(world.envs["A1-stg"])], "found")
     found = api_as(admin).get(f"/api/v1/models/operations.operation/{operation.pk}").json()
-    hits = api_as(admin).get("/api/v1/search?q=environment").json()["results"]
+    hits = api_as(admin).get("/api/v1/search?q=echo").json()["results"]
     (label,) = [hit["label"] for hit in hits if hit["id"] == str(operation.pk)]
     assert label == found["title"]

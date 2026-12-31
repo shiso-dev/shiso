@@ -9,4 +9,6 @@ class AgentsConfig(AppConfig):
         from base.accounts import permission_files
         from fleet import permission_keys
 
-        permission_files.require(*(v for k, v in vars(permission_keys).items() if k.isupper()))
+        permission_files.require(
+            *(v for k, v in vars(permission_keys).items() if k.isupper() and isinstance(v, str))
+        )

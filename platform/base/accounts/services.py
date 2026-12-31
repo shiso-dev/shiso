@@ -26,6 +26,7 @@ from base.accounts.models import (
     ExternalId,
     Grant,
     Role,
+    ServiceAccount,
     User,
     hash_token,
 )
@@ -34,9 +35,13 @@ from base.audit import services as audit
 from base.configuration.values import settings_value
 from base.mail_server import queue
 from base.tenancy.models import Client, Environment, Project
-from base.tracking import track
+from base.tracking import log, track
 
 Scope = Client | Project | Environment | None
+OWNER_INACTIVE = (
+    "The owner of this account is inactive. Reactivate the owner, or create a new account with "
+    "another owner."
+)
 
 _ADMIN_GRANTS_LOCK = 0x5348495F4F02  # serialises revokes: concurrent ones cannot remove every admin
 
@@ -50,24 +55,55 @@ def _live_grants() -> models.QuerySet[Grant]:
     return _unended_grants().filter(user__is_active=True)
 
 
+# The value of base.mfa_required_roles that asks every person, with or without a role.
+EVERYONE = "everyone"
+
+
+def _role_codes(raw: str) -> list[str]:
+    return [code for code in (part.strip() for part in raw.split(",")) if code]
+
+
+def mfa_for_everyone() -> bool:
+    """True when every person needs two-step sign-in. So do stored values that only a shell or a
+    data file can write: empty, `everyone` in any spelling, or no real role code at all."""
+    named = _role_codes(str(settings_value("base.mfa_required_roles")))
+    if not named or EVERYONE in (code.lower() for code in named):
+        return True
+    return ADMINISTRATOR not in named and not Role.objects.filter(key__in=named).exists()
+
+
 def mfa_required_roles() -> list[str]:
-    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles)."""
-    named = [r.strip() for r in str(settings_value("base.mfa_required_roles")).split(",")]
-    named = [r for r in named if r]
+    """Role codes whose grants need two-step sign-in (the setting base.mfa_required_roles). While
+    `mfa_for_everyone` is true every grant needs it, whatever this list says."""
+    named = _role_codes(str(settings_value("base.mfa_required_roles")))
     # read rule (0187 point 3): a stored value from a shell or data file never drops it
     return named if "administrator" in named else ["administrator", *named]
 
 
+# no full stop: the form ends the sentence
+_ROLES_HINT = "Type everyone, or role codes such as administrator, developer"
+
+
 def check_mfa_required_roles(raw: str, record: object = None) -> None:
-    """The setting names real roles (ValueError names the unknown ones)."""
-    named = [r.strip() for r in raw.split(",") if r.strip()]
+    """The setting is `everyone` or names real roles (ValueError names the unknown ones)."""
+    named = _role_codes(raw)
+    if named == [EVERYONE]:
+        return
     unknown = sorted(set(named) - set(Role.objects.values_list("key", flat=True)))
     if unknown:
-        raise ValueError(f"names unknown roles: {', '.join(unknown)}")
+        raise ValueError(f"names unknown roles: {', '.join(unknown)}. {_ROLES_HINT}")
     if "administrator" not in named:
         raise ValueError(
-            "must keep the administrator role (administrators always use two-step sign-in)"
+            "must keep the administrator role (administrators always use two-step sign-in). "
+            f"{_ROLES_HINT}"
         )
+
+
+def totp_of(user: str = "user") -> models.Exists:
+    """Whether the person of the outer row (`user` names the column) has the authenticator app."""
+    return models.Exists(
+        Authenticator.objects.filter(user=models.OuterRef(user), type=Authenticator.Type.TOTP)
+    )
 
 
 def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
@@ -76,11 +112,10 @@ def _mfa_enforced(grants: models.QuerySet[Grant]) -> models.QuerySet[Grant]:
     Evaluated on every call (the setting is read now), so resetting a user's MFA removes their
     authority from sessions that already exist.
     """
-    has_totp = models.Exists(
-        Authenticator.objects.filter(user=models.OuterRef("user"), type=Authenticator.Type.TOTP)
-    )
+    if mfa_for_everyone():
+        return grants.filter(totp_of())
     required = mfa_required_roles()
-    return grants.filter(~models.Q(role__key__in=required) | models.Q(has_totp))
+    return grants.filter(~models.Q(role__key__in=required) | models.Q(totp_of()))
 
 
 def active_grants(user: User) -> models.QuerySet[Grant]:
@@ -148,7 +183,12 @@ def administrator_exists() -> bool:
 
 
 def mfa_required_for(user: User) -> bool:
-    """True if the user holds a live grant of an MFA-required role (the setting is read now)."""
+    """True if the person must use two-step sign-in (the setting is read now): everyone, or the
+    holders of a live grant of a named role. A service account is never asked."""
+    if user.is_service_account:
+        return False
+    if mfa_for_everyone():
+        return True
     return _live_grants().filter(user=user, role__key__in=mfa_required_roles()).exists()
 
 
@@ -158,7 +198,7 @@ def has_totp(user: User) -> bool:
 
 
 def mfa_enrolment_required(user: User) -> bool:
-    """True if the user holds a live grant of an MFA-required role but has no TOTP yet."""
+    """True if the person must use two-step sign-in but has no TOTP yet."""
     return mfa_required_for(user) and not has_totp(user)
 
 
@@ -341,6 +381,8 @@ def create_grant(
     grant = Grant.objects.create(
         user=user, role=role, expires_at=expires_at, created_by=actor, **scoped
     )
+    until = f", until {_day(expires_at)}" if expires_at else ""
+    log_history(user, actor, f"{grant.words} granted{until}")
     audit.record(
         actor,
         "grant.created",
@@ -371,12 +413,27 @@ def revoke_grant(actor: User, grant: Grant) -> None:
         grant,
         detail={"role": grant.role.key, "user_id": grant.user_id, **audit.scope_detail(scope)},
     )
+    log_history(grant.user, actor, f"{grant.words} revoked")
     grant.delete()
+
+
+def _day(moment: datetime) -> str:
+    local = timezone.localtime(moment)
+    return f"{local.day} {local:%b %Y}"
+
+
+def log_history(user: User, actor: User | None, line: str) -> None:
+    """A line in the history a person or a service account reads on their own page."""
+    record = ServiceAccount(pk=user.pk) if user.is_service_account else user
+    log(record, actor, line)
 
 
 def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
     from base.accounts.authority import AuthorityContext  # deferred: authority imports this module
+    from base.accounts.read_api import display_name  # deferred: read_api imports this module
 
+    if not sa.is_active:
+        raise ValidationError("An inactive service account cannot be given access.")
     if role.key == ADMINISTRATOR:
         raise ValidationError("A service account cannot hold the administrator role.")
     owner = AuthorityContext.for_user(sa.service_account_owner)
@@ -386,16 +443,31 @@ def _check_service_account_grant(sa: User, role: Role, scope: Scope) -> None:
         Environment: owner.environment_ids,
     }
     if scope is not None and not owner.is_administrator and scope.pk not in visible[type(scope)]:
-        raise ValidationError("A service account can only be granted scope its owner can see.")
+        message = (
+            f"The owner, {display_name(sa.service_account_owner)}, has no access to "  # type: ignore[arg-type]
+            f"{scope.name}. Give the owner access there first, or choose something the owner "
+            "can see."
+        )
+        if not sa.service_account_owner.is_active:  # type: ignore[union-attr]
+            message = OWNER_INACTIVE
+        elif mfa_enrolment_required(sa.service_account_owner):  # type: ignore[arg-type]
+            message = (
+                "The owner of this account has not set up two-step sign-in, so not all of their "
+                "access counts yet. Ask them to set it up, then give this access again."
+            )
+        raise ValidationError(message)
 
 
-@audit.audit_denial("service_account.created", "accounts.user")
+@audit.audit_denial("service_account.created", "accounts.serviceaccount")
 @transaction.atomic
 def create_service_account(actor: User, owner: User, name: str) -> User:
     _require_administrator(actor)
     if owner.is_service_account or not owner.is_active:
         raise ValidationError("The owner must be an active, non-service-account user.")
-    sa = User(username=f"svc-{name}", is_service_account=True, service_account_owner=owner)
+    # The proxy: its history and audit rows open the account's own page.
+    sa = ServiceAccount(
+        username=f"svc-{name}", is_service_account=True, service_account_owner=owner
+    )
     sa.set_unusable_password()
     if User.objects.filter(username=sa.username).exists():  # the field's own words say "person"
         raise ValidationError({"name": ["A service account with this name already exists."]})
@@ -423,6 +495,8 @@ def issue_api_token(
     _require_administrator(actor)
     if not sa.is_service_account or not sa.is_active:
         raise ValidationError("Tokens can only be issued to an active service account.")
+    if sa.service_account_owner is None or not sa.service_account_owner.is_active:
+        raise ValidationError(OWNER_INACTIVE)
     now = timezone.now()
     longest = token_lifetimes()[1]
     if expires_at is not None and not now < expires_at <= now + longest:
@@ -445,6 +519,7 @@ def issue_api_token(
             "expires_at": token.expires_at.isoformat(),
         },
     )
+    log_history(sa, actor, f"Token {prefix}… issued, works until {_day(token.expires_at)}")
     return token, raw
 
 
@@ -456,7 +531,8 @@ def revoke_api_token(actor: User, token: ApiToken) -> None:
 
     if reason := action_checks.check_revoke_token(AuthorityContext.for_user(actor), token):
         raise PermissionDenied(reason)
-    if token.revoked_at is None:
+    # A token that is already dead keeps its reason: "Expired" never turns into "Revoked".
+    if token.status in ("Active", "Owner inactive"):
         token.revoked_at = timezone.now()
         token.save(update_fields=["revoked_at"])
         audit.record(
@@ -465,9 +541,10 @@ def revoke_api_token(actor: User, token: ApiToken) -> None:
             token,
             detail={"service_account_id": token.service_account_id, "prefix": token.prefix},
         )
+        log_history(token.service_account, actor, f"Token {token.prefix}… revoked")
 
 
-@audit.audit_denial("service_account.deactivated", "accounts.user")
+@audit.audit_denial("service_account.deactivated", "accounts.serviceaccount")
 @transaction.atomic
 def deactivate_service_account(actor: User, sa: User) -> None:
     from base.accounts import action_checks
@@ -496,16 +573,17 @@ def with_administrator_flag(users: models.QuerySet[User]) -> models.QuerySet[Use
     return users.annotate(holds_administrator=models.Exists(held))
 
 
-def end_sessions(person: User) -> None:
-    """Sign a person out everywhere: their session rows go, and allauth's list of them."""
+def end_sessions(person: User, keep: str = "") -> None:
+    """Sign a person out everywhere: their session rows go, and allauth's list of them. The
+    session with the key `keep` stays."""
     # shortcut: scans every session, because Django keeps no user column; index it if they grow.
     keys = [
         s.session_key
         for s in Session.objects.iterator()
-        if s.get_decoded().get(SESSION_KEY) == str(person.pk)
+        if s.session_key != keep and s.get_decoded().get(SESSION_KEY) == str(person.pk)
     ]
     Session.objects.filter(session_key__in=keys).delete()
-    UserSession.objects.filter(user=person).delete()
+    UserSession.objects.filter(user=person).exclude(session_key=keep).delete()
 
 
 @audit.audit_denial("person.sign_in_reset", "accounts.user")

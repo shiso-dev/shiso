@@ -134,6 +134,13 @@ func (s server) allowDeploy(ctx context.Context, args []string, agent string, in
 		return err
 	}
 	w.print(out, old, shared)
+	if s, ok := out.(*screen); ok { // SHISO tells people of a project this number, and no name
+		others := map[string]bool{}
+		for _, who := range shared {
+			others[who.what] = true // all that nobody can name is one
+		}
+		s.others = strconv.Itoa(len(others))
+	}
 	ticks, err := s.ticksUnder(ctx, fmt.Sprint(l.Environment))
 	if err != nil {
 		return err
@@ -624,6 +631,11 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 	}
 	if s.pythonPathAfter(l) != python {
 		return fmt.Errorf("a deploy to %s ended meanwhile: run this command again", l.systemd())
+	}
+	if s.typed() { // as removedByHand, under the lock that is held already
+		if err := s.writeNumber(l, s.now().UnixMilli()); err != nil {
+			return err
+		}
 	}
 	// Any of this may be gone already, when an earlier try was cut off.
 	if _, err := os.Lstat(s.at(unitDir + "/" + unit)); err == nil {

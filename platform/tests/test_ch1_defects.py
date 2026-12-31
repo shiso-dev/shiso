@@ -233,8 +233,8 @@ def test_6_a_write_only_field_cannot_be_tracked(monkeypatch):
 
 # security review, 23 Dec
 @db
-def test_a_service_account_keeps_one_history_under_its_real_model():
-    """`ServiceAccount` is a proxy of `User`: a change through it belongs to the same history."""
+def test_a_service_account_keeps_one_history_under_its_own_page():
+    """`ServiceAccount` is a proxy of `User`: a change through either belongs to one history."""
     from base.accounts import services
     from base.accounts.models import ServiceAccount
     from base.tests.invitations_grants_helpers import make_admin
@@ -243,7 +243,7 @@ def test_a_service_account_keeps_one_history_under_its_real_model():
     account = services.create_service_account(admin, admin, "history")
     services.deactivate_service_account(admin, ServiceAccount.objects.get(pk=account.pk))
     history = Message.objects.filter(record_id=str(account.pk))
-    assert {m.model for m in history} == {"accounts.user"}
+    assert {m.model for m in history} == {"accounts.serviceaccount"}
     assert [fields_of(m) for m in changes(account)] == [["is_active"]]
     account.delete()
     assert not history.all().exists()

@@ -4,6 +4,7 @@ Every view finds the record first through `mail.access`: what the person cannot 
 also for a message or a file they wrote themselves."""
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any, cast
 
 from django.contrib.auth.views import redirect_to_login
@@ -18,6 +19,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, NotAuthenticated, ValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,6 +42,7 @@ from mail.models import (
     TrackingValue,
 )
 from mail.rendering import Renderer
+from mail.thread import CREATED
 
 FIXED = "A tracked change cannot be edited or deleted. Clear history removes them all."
 EMPTY = "Write something or attach a file."
@@ -89,14 +92,16 @@ class MessageSerializer(serializers.ModelSerializer[Message]):
     can_delete = serializers.SerializerMethodField()
 
     def get_body(self, message: Message) -> str:
-        """A tracking message's own text holds raw field names; `changes` says it in words."""
+        """A tracked change's own text holds raw field names, and `changes` says it in words;
+        a line without a changed value is written in words already."""
         if message.kind == Message.Kind.TRACKING:
-            return ""
+            raw = message.body == CREATED or message.trackingvalue_set.all()
+            return "" if raw else message.body
         return mention.named(message.body, self.context["names"])
 
     def get_created(self, message: Message) -> bool:
-        """The record's "Created" entry: a tracking message with no changed value."""
-        return message.kind == Message.Kind.TRACKING and not message.trackingvalue_set.all()
+        """The record's "Created" entry."""
+        return message.kind == Message.Kind.TRACKING and message.body == CREATED
 
     @extend_schema_field(ChangeSerializer(many=True))
     def get_changes(self, message: Message) -> list[dict[str, str]]:
@@ -195,7 +200,13 @@ class RecordView(APIView):
 
     def find(self, person: Any, model: str, record_id: str) -> Any | None:
         self.api = access.chatter_api(model)
-        return access.readable(self.api, person, record_id) if self.api else None
+        if not self.api:
+            return None
+        ctx = None
+        # a write asks before its sign-in (`initial`): `self.request.user` would read the form
+        if self.request.method in SAFE_METHODS:
+            ctx = authority_of(self.request, self.api.capability)
+        return access.readable(self.api, person, record_id, ctx)
 
     def open(self, model: str, record_id: str) -> Any:
         record = self.find(self.request.user, model, record_id)
@@ -369,7 +380,8 @@ class Denials:
 @extend_schema(parameters=[OpenApiParameter("record_id", str, OpenApiParameter.PATH)])
 class FollowersView(RecordView):
     def can_manage(self) -> bool:
-        return access.may_write(authority_of(self.request), self.record)
+        held_of = partial(authority_of, self.request, fresh_in_writes=True)
+        return access.may_write(authority_of(self.request), self.record, held_of)
 
     def following(self) -> Any:
         found = Follower.objects.filter(model=self.label, record_id=self.key)

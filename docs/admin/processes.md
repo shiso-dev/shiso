@@ -22,6 +22,12 @@ One person or service account causes at most as many emails about messages and c
 
 `run_worker` and `run_background_worker` each open up to `SHISO_WORKER_ACTIVITY_SLOTS` database connections and one more. Add up all programs, and keep the sum below `max_connections` of PostgreSQL.
 
+## In containers
+
+`deploy/prod/compose.yaml` runs each program in a container of its own: `web`, `live` (held requests), `dispatcher`, `worker`, `background` and `prune`. Docker starts again what has stopped.
+
+Each worker and the dispatcher take `--check`: it connects to PostgreSQL and Temporal, starts and sends nothing, and ends with 0, or with 1 and one sentence that says what does not answer. The containers run it every minute. After three failures in a row the container shows as unhealthy (`docker compose ps`); nothing ends it, because a restart would not bring PostgreSQL or Temporal back. A program that has ended is started again. The check is a program of its own, so it shows that PostgreSQL and Temporal can be reached, not that the worker itself still takes work.
+
 ## When automatic scans do not run
 
 SHISO looks at your servers again and again, as often as the setting **Re-scan adopted servers every (minutes)** says. `run_background_worker` runs these scans. Without it:

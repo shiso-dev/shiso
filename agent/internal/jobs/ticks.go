@@ -91,8 +91,8 @@ func (t ticking) edit(conf string) (string, error) {
 
 func (t ticking) changes() bool { return !slices.Equal(t.was, t.now) || len(t.before)+len(t.after) > 0 }
 
-// plannedTicks compares what is asked with the lists. The ticks are the environment's: a line that was written for
-// another service of it goes.
+// plannedTicks compares what is asked with the lists. The ticks belong to one service: the lines that were written for
+// another stay, each in its place in the record.
 func (s server) plannedTicks(environment int64, o statement.Setup) (ticking, error) {
 	t := ticking{environment: environment, unit: o.Unit, on: map[string]bool{controlList: o.Control, logList: o.Logs}}
 	all, err := s.tickLines()
@@ -111,10 +111,10 @@ func (s server) plannedTicks(environment int64, o statement.Setup) (ticking, err
 	t.was = all
 	for _, l := range all {
 		switch {
-		case l.Environment != environment:
-			t.now = append(t.now, l)
-		case l.Unit != o.Unit || !t.on[l.List]:
+		case l.Environment == environment && l.Unit == o.Unit && !t.on[l.List]:
 			t.before = append(t.before, l)
+		default:
+			t.now = append(t.now, l)
 		}
 	}
 	for _, list := range []string{controlList, logList} {
@@ -123,9 +123,9 @@ func (s server) plannedTicks(environment int64, o statement.Setup) (ticking, err
 		switch {
 		case t.on[list] && !there:
 			t.after = append(t.after, mine)
-			t.now = append(t.now, mine)
-		case t.on[list] && ours:
-			t.now = append(t.now, mine)
+			if !ours {
+				t.now = append(t.now, mine)
+			}
 		case !t.on[list] && there && !ours:
 			t.byHand = append(t.byHand, list)
 		}

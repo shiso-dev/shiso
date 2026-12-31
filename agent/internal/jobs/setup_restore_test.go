@@ -195,7 +195,7 @@ func TestTheFilesOfEveryOdooStayClosed(t *testing.T) {
 
 func TestARestoreTestIsTakenAway(t *testing.T) {
 	w := restoreWorld(t)
-	if r := w.looks(noRestore()); !strings.Contains(result(r), "not set up") {
+	if r := w.looks(noRestore()); result(r) != "nothing" { // nothing there to take away
 		t.Error(result(r))
 	}
 	o := restoreOf(codeFolder)

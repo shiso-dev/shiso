@@ -16,7 +16,7 @@ from base.configuration.models import Setting
 from base.configuration.values import settings_value
 
 from .authority_helpers import world as world
-from .invitations_grants_helpers import make_admin, make_user
+from .invitations_grants_helpers import make_admin, make_user, make_user_without_two_step
 from .setup_admin_helpers import GOOD_PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -190,7 +190,7 @@ def test_an_off_site_next_is_dropped_both_ways(person, clock):
     clock.advance(61 * MINUTE)
     response = person.get("/x", PATH_INFO="//evil.example/steal")  # read as a host, not a path
     assert response["Location"] == "/accounts/login/"
-    user = make_user("returning")
+    user = make_user_without_two_step("returning")
     returning = WebClient()
     response = returning.post(
         "/accounts/login/?next=https://evil.example/x",
@@ -321,7 +321,7 @@ def test_an_administrator_sees_the_security_tab(clock):
     assert [i["key"] for i in settings["items"]] == [
         "base.accounts_user_menu",
         "base.accounts_role_menu",
-        "base.accounts_menu_service_accounts",
+        "base.accounts_serviceaccount_menu",
         "base.accounts_menu_security",
         "base.modules_module_menu",
         "base.mail_server_mailserver_menu",

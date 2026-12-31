@@ -29,6 +29,7 @@ def test_the_settings_lists_hide_at_first_what_does_not_fit_beside_their_names()
         "accounts.User": {"username", "email"},
         "accounts.Role": {
             "add_servers_label",
+            "manage_servers_label",
             "discover_hosts_label",
             "adopt_inventory_label",
             "mail_clear_history_label",

@@ -35,74 +35,67 @@ import "./CapabilityTable";
 import "./ModuleDescriptionField";
 import "./ModuleForm";
 import "./AccessLines";
+import "./TokenLines";
 import "./CopyValue";
 import "./CodeBranch";
 import styles from "./Views.module.css";
 
-/** In edit mode every writable field is present, empty or not, at its declared place. */
+/** One rule for reading, editing and New (decisions 0122, 0223): a field a person may fill in
+ * stands in its place, empty or not; what nobody can fill in there has no label without a value. A
+ * form leaves out more only by a condition of its own, or when the server did not send it for this
+ * person: groups trim the declaration itself, and a saved record lacks the field. New has no row,
+ * and no tab, for what only a saved record collects (rule 19). */
 function present(
   node: ViewNode,
   record: RecordData,
   form?: RecordForm,
-  creating = false,
 ): boolean {
   // While editing, a condition reads what the form holds now, not only what was saved.
   const now = form ? { ...record, ...form.values } : record;
-  if (form && node.input)
-    return !node.visible || evaluateDomain(node.visible, now);
-  // New shows the record's form empty: read-only fields keep their place and their label
-  if (creating && node.field) {
-    // a section that lists what a saved record has is not on New
-    if (node.block && record[node.field] == null) return false;
-    return !node.visible || evaluateDomain(node.visible, now);
-  }
-  // a related list's display field is one of its rows', not of this record
-  if (
-    !node.target_filter &&
-    node.display_field &&
-    record[node.display_field] == null
-  )
-    return false;
   if (node.visible && !evaluateDomain(node.visible, now)) return false;
-  if (node.field)
-    return record[node.field] !== undefined && record[node.field] !== null;
-  return (
-    !node.children ||
-    node.children.some((child) => present(child, record, form, creating))
+  if (node.children)
+    return node.children.some((child) => present(child, record, form));
+  if (!node.field || node.input) return true;
+  const saved = record.id !== "new";
+  // a block has its own caption, and says itself that it is empty; rows of details do not
+  if (saved && node.block && node.widget !== "detail_rows")
+    return record[node.field] !== undefined;
+  // on New a default counts, and "id" is no value
+  const value = !saved && node.field === "id" ? undefined : now[node.field];
+  return (!saved && Boolean(node.start)) || filled(value, node);
+}
+/** Whether something is drawn for a value: no and nought are values, an empty list of links is not. */
+function filled(value: unknown, node: ViewNode) {
+  if (value == null || value === "") return false;
+  return !(
+    node.widget === "reference" &&
+    Array.isArray(value) &&
+    !value.length
   );
 }
 // The tables that show their own label as a caption.
 const CAPTIONED = new Set(["line_table", "capabilities", "detail_rows"]);
 /** A group that holds one such table is titled by the table itself: the heading is said once. */
-function namesItself(
-  group: ViewNode,
-  record: RecordData,
-  form?: RecordForm,
-  creating = false,
-) {
-  const shown = group.children?.filter((child) =>
-    present(child, record, form, creating),
-  );
-  return (
-    shown?.length === 1 &&
-    CAPTIONED.has(shown[0].widget ?? "") &&
-    (Boolean(form) || record[shown[0].field ?? ""] != null)
-  );
+function namesItself(group: ViewNode, record: RecordData, form?: RecordForm) {
+  const shown = group.children?.filter((child) => present(child, record, form));
+  return shown?.length === 1 && CAPTIONED.has(shown[0].widget ?? "");
 }
 function GroupFields({
   node,
   record,
   form,
   creating = false,
+  addLine,
 }: {
   node: ViewNode;
   record: RecordData;
   form?: RecordForm;
   creating?: boolean;
+  /** Starts Edit with a new line in the table of a field. */
+  addLine: (field: string) => void;
 }) {
   const children = (
-    node.children?.filter((child) => present(child, record, form, creating)) ??
-    []
+    node.children?.filter((child) => present(child, record, form)) ?? []
   ).map((child) =>
     // where the kind differs from record to record, the record says how it is typed in
     form && child.input && child.input_field
@@ -123,10 +116,20 @@ function GroupFields({
         node={child}
         record={
           creating && child.start
-            ? { ...record, [child.field ?? ""]: child.start }
+            ? {
+                ...record,
+                // a yes or no that is not yet: its empty box, as on the saved record
+                [child.field ?? ""]:
+                  child.start === "False" ? false : child.start,
+              }
             : record
         }
         detail
+        add={
+          child.input?.type === "lines" && record.actions?.edit?.allowed
+            ? () => addLine(child.field!)
+            : undefined
+        }
       />
     );
   if (
@@ -153,6 +156,12 @@ function GroupFields({
             <FieldRow
               key={child.key}
               field={false}
+              // what is never sent back keeps only its room while read, so Edit moves nothing
+              unseen={
+                !form &&
+                !!child.input &&
+                record[child.field ?? ""] === undefined
+              }
               label={
                 form && child.input ? (
                   <InputLabel node={child} form={form} />
@@ -205,7 +214,8 @@ export function FormView({
   node: ViewNode;
   record: RecordData;
   declaredActions: ViewAction[];
-  run: (verb: string) => void;
+  /** `saved`: the record a button of New has just saved, which the verb is then run on. */
+  run: (verb: string, saved?: RecordData, label?: string) => void;
   compactTitle?: boolean;
   /** Present while the form is being edited: writable fields become inputs in place. */
   form?: RecordForm;
@@ -215,30 +225,29 @@ export function FormView({
 }) {
   const location = usePageLocation();
   const navigate = useNavigate();
-  const children = (node.children ?? []).filter(
-    (child) =>
-      present(child, record, form, creating) &&
-      !(creating && child.type === "smartbutton") &&
-      // the related lists of a record that is not saved yet do not exist
-      !(
-        creating &&
-        child.type === "tab" &&
-        child.children?.every((field) => field.widget === "related_records")
-      ),
+  const children = (node.children ?? []).filter((child) =>
+    present(child, record, form),
   );
   const chatter = children.find((child) => child.type === "chatter");
-  // A record that is not saved yet has no history.
-  const Chatter = chatter && !creating && view_widgets.get("chatter");
+  const Chatter = chatter && view_widgets.get("chatter");
   const header = children.find((child) => child.type === "header");
+  const addLine = (field: string) => run("edit", undefined, field);
+  // As in Odoo, a button of a record that is not saved yet saves it, then does its work.
+  async function saveAndRun(verb: string, label: string) {
+    const saved = await form?.save();
+    if (saved) run(verb, saved, label);
+  }
+  // While the record is edited or new, Save and Discard stand where its buttons stood.
   const headerActions =
-    header?.children?.filter(
-      (child) =>
-        !creating &&
-        child.type === "button" &&
-        !inMenu(child) &&
-        offered(record, child) &&
-        present(child, record),
-    ) ?? [];
+    form || creating
+      ? []
+      : (header?.children?.filter(
+          (child) =>
+            child.type === "button" &&
+            !inMenu(child) &&
+            offered(record, child) &&
+            present(child, record),
+        ) ?? []);
   const headerStatus =
     header?.children?.filter(
       (child) =>
@@ -253,7 +262,7 @@ export function FormView({
       ),
     }))
     .filter((group) =>
-      group.children?.some((field) => present(field, record, form, creating)),
+      group.children?.some((field) => present(field, record, form)),
     );
   const titleHelp = children
     .filter((child) => child.type === "group")
@@ -279,14 +288,6 @@ export function FormView({
         node.title_context,
         compactTitle,
       );
-  // The small line above the title names the kind of record, unless the title already says it.
-  const words = (value: string): string[] =>
-    value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  // New keeps the line the record has, so nothing moves after Save.
-  const showKind =
-    Boolean(node.label) &&
-    (creating ||
-      !words(node.label).some((word) => words(heading).includes(word)));
   const tabs = children.filter((child) => child.type === "tab");
   // A lone tab is bare when its content is a labelled block (it names itself); else it keeps its tab.
   const lone =
@@ -296,14 +297,7 @@ export function FormView({
   const buttons = headerActions.length > 0 && (
     <div className={styles.actions}>
       {headerActions.map((child) => (
-        <ActionButton
-          key={child.key}
-          node={child}
-          record={record}
-          run={run}
-          // Edit gives way to Save and Discard but keeps its place, so nothing slides
-          held={Boolean(form) && child.action === "edit"}
-        />
+        <ActionButton key={child.key} node={child} record={record} run={run} />
       ))}
     </div>
   );
@@ -322,18 +316,19 @@ export function FormView({
   if (selected && (selected !== opened.tab || record.id !== opened.id))
     setOpened({ id: record.id, tab: selected });
   // By role and declaration, never by state: the row keeps its height between records and on Edit.
-  const bare = !header?.children?.some(
-    (child) =>
-      child.type === "statusbar" ||
-      (child.type === "button" &&
-        !inMenu(child) &&
-        (creating || offered(record, child))),
-  );
+  const bare =
+    !(form || creating) &&
+    !header?.children?.some(
+      (child) =>
+        child.type === "statusbar" ||
+        (child.type === "button" && !inMenu(child) && offered(record, child)),
+    );
   return (
     <article
       // the line above it stays in view while the page scrolls
       data-record-sheet
       data-bare-form={bare || undefined}
+      data-with-history={Chatter ? true : undefined}
       className={Chatter ? styles.withChatter : undefined}
     >
       {buttonsHost && buttons && createPortal(buttons, buttonsHost)}
@@ -383,7 +378,7 @@ export function FormView({
         <section className={styles.sheetTop}>
           <div className={styles.recordTitle}>
             <div data-title-stack>
-              {showKind && <p data-record-kind>{node.label}</p>}
+              {node.label && <p data-record-kind>{node.label}</p>}
               <h1 className={titleNode ? styles.sr : styles.title}>
                 {heading}
               </h1>
@@ -410,6 +405,7 @@ export function FormView({
                   <HelpTip
                     text={titleHelpText}
                     label={titleHelp?.label ?? heading}
+                    skipTab={Boolean(form)}
                   />
                 </span>
               )}
@@ -459,6 +455,9 @@ export function FormView({
                     action={declaredActions.find(
                       (action) => action.key === child.action,
                     )!}
+                    saveAndOpen={() =>
+                      void saveAndRun(child.action!, child.label)
+                    }
                   />
                 ))}
             </div>
@@ -477,10 +476,21 @@ export function FormView({
                             {group.label &&
                               group.label !== node.label &&
                               groups.length > 1 &&
-                              !namesItself(group, record, form, creating) && (
-                                <h2>{group.label}</h2>
+                              !namesItself(group, record, form) && (
+                                <h2>
+                                  <LabelUnit
+                                    label={group.label}
+                                    reading
+                                    // a block has no label of its own: its help stands here
+                                    help={
+                                      group.children?.find((one) => one.block)
+                                        ?.help
+                                    }
+                                  />
+                                </h2>
                               )}
                             <GroupFields
+                              addLine={addLine}
                               node={group}
                               record={record}
                               form={form}
@@ -497,6 +507,7 @@ export function FormView({
         {tabs.length === 1 && !lone && (
           <section>
             <GroupFields
+              addLine={addLine}
               node={tabs[0]}
               record={record}
               form={form}
@@ -535,6 +546,7 @@ export function FormView({
               {tabs.map((tab) => (
                 <TabPanel key={tab.key} id={tab.key}>
                   <GroupFields
+                    addLine={addLine}
                     node={tab}
                     record={record}
                     form={form}

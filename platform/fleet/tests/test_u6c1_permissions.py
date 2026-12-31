@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 from lxml import etree
@@ -58,7 +59,7 @@ def view(user: User, capability: str = "approve_prod_change") -> AuthorityContex
 
 
 def test_levels_cover_every_capability_and_every_seeded_level():
-    assert set(role_levels.LEVELS) == set(CAPS) and len(CAPS) == 22
+    assert set(role_levels.LEVELS) == set(CAPS) and len(CAPS) == 23
     for row in RoleCapability.objects.all():
         assert row.level in role_levels.LEVELS[row.capability], (row.capability, row.level)
     assert all("none" in levels for levels in role_levels.LEVELS.values())
@@ -190,6 +191,7 @@ def test_lowering_the_approvers_permission_ends_their_approval(world, monkeypatc
 def test_a_raise_still_needs_the_mfa_the_role_requires(world):
     require_mfa_for("developer")
     user = dev(world)
+    Authenticator.objects.filter(user=user).delete()
     override(user, "approve_prod_change", "all")
     assert view(user).granted_client_ids == frozenset()
     add_totp(user)

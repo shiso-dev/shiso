@@ -566,14 +566,22 @@
   flex: 1 0 auto;
 }
 @media (max-width: 45rem) {
+  /* a value reads in the size it is typed in, so the text does not grow on Edit */
+  .sheet .kv dd {
+    font-size: var(--text-input);
+  }
   .card[data-bare] > .toolbar > .barEnd {
     flex-shrink: 1;
   }
 }
+/* The box is half the row and grows wider with its tags before it takes another line. The pager
+   keeps a fixed room, so its text, which arrives with the rows, never re-wraps the tags. */
 [data-page-frame] .toolbar {
   align-items: start;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns:
+    minmax(calc((100% - var(--space-3)) / 2), max-content)
+    minmax(min(18rem, calc((100% - var(--space-3)) / 2)), 1fr);
 }
 [data-page-frame] .toolbar > .fieldHelp {
   grid-column: 1 / -1;
@@ -675,6 +683,10 @@
 }
 .searchBox > .iconButton:focus-visible::before {
   box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+/* The tags lie in the box itself; only a phone gives them a box of their own, to scroll in. */
+.searchTags {
+  display: contents;
 }
 .searchBox .filterChip {
   min-block-size: calc(var(--control-compact) - 2 * var(--tag-space));
@@ -1386,12 +1398,15 @@ section + section > .detailTitle {
   --title-size: var(--text-24);
   --title-weight: var(--weight-bold);
   --title-line: 1.25;
+  /* the room of the star of a required name, kept while read too, so Edit wraps nothing anew */
+  --star-room: var(--space-4);
 }
 .sheetTop .title {
   margin: 0;
   flex: 1;
   /* A long name fills its row before it wraps, not balanced over two short lines. */
   text-wrap: wrap;
+  padding-inline-end: var(--star-room);
 }
 [data-title-stack] {
   display: grid;
@@ -1400,8 +1415,11 @@ section + section > .detailTitle {
 [data-title-stack]:has(.titleField) {
   flex: 0 1 auto;
 }
-/* The "?" of a title stands after it, on its first line and clear of the input's error mark. */
+/* The "?" of a title stands after it, on its first line, and then the star, as beside a label: the
+   box keeps the room of both, read or edited. */
 [data-title-stack]:has(> .titleHelp) {
+  --help-room: calc(var(--space-2) + var(--help-gap) + var(--text-14));
+  --star-room: calc(var(--help-room) + var(--space-4));
   grid-template-columns: minmax(0, auto) auto;
   justify-content: start;
 }
@@ -1414,11 +1432,7 @@ section + section > .detailTitle {
   inline-size: calc(var(--help-gap) + var(--text-14));
   block-size: var(--control-height);
   /* with --help-gap before the picture: as far from the name as the gear is */
-  margin-inline-start: var(--space-2);
-}
-/* A refused name has its mark just after the input. */
-[data-title-stack]:has([aria-invalid="true"]) > .titleHelp {
-  margin-inline-start: var(--space-6);
+  margin-inline-start: calc(var(--space-2) - var(--star-room));
 }
 [data-record-kind] {
   margin: 0;
@@ -1578,6 +1592,10 @@ section + section > .detailTitle {
   /* a taller neighbour in the groups grid must not stretch these rows */
   align-content: start;
 }
+/* before the phone's rule for .kv, which has the same weight and so still wins there */
+.kvFixed {
+  grid-template-columns: var(--label-max) minmax(0, 1fr);
+}
 /* Every field label: weight 500 in the text colour, optional ones too (owner, 9 November; this
    overrides the mock's muted optional labels). */
 .kv dt,
@@ -1622,6 +1640,9 @@ section + section > .detailTitle {
 }
 .kv dd > .fieldInput {
   justify-self: stretch;
+}
+.kv [data-unseen] {
+  visibility: hidden;
 }
 /* one line each; the first one level with the label */
 .affects {
@@ -1822,6 +1843,10 @@ section + section > .detailTitle {
 .trackerTime {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A time and its date never break apart. */
+.oneLine {
   white-space: nowrap;
 }
 /* A step's colour goes over, not at once. */
@@ -2062,6 +2087,10 @@ section + section > .detailTitle {
     background var(--motion-ui) var(--ease-out),
     border-color var(--motion-ui) var(--ease-out);
 }
+/* the underline takes its pixel below: the same above keeps the words where they are read */
+.fieldInput input:not([type="checkbox"]) {
+  padding-block-start: calc(var(--space-1) + var(--line-width));
+}
 /* as wide as a two-step or recovery code needs */
 .fieldInput input.codeInput {
   justify-self: start;
@@ -2086,11 +2115,13 @@ section + section > .detailTitle {
 .fieldInput textarea[aria-invalid="true"],
 .fieldInput select[aria-invalid="true"],
 .fieldInput[data-state="error"] input,
+.fieldInput[data-state="error"] textarea,
 .fieldInput[data-state="error"] select {
   background: var(--status-danger-bg);
   border-block-end-color: transparent;
 }
 .fieldInput[data-state="issue"] input,
+.fieldInput[data-state="issue"] textarea,
 .fieldInput[data-state="issue"] select,
 .fieldInput[data-state="issue"] .readonly {
   background: var(--status-warning-bg);
@@ -2130,23 +2161,71 @@ section + section > .detailTitle {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-/* The name input is as wide as its text, so its line (on hover and focus) spans the title, not the sheet. */
-.titleField .fieldInput input:not([type="checkbox"]) {
-  field-sizing: content;
-  min-inline-size: 8ch;
+/* The name's box is as wide as its text, so its line (on hover and focus) spans the title, not the
+   sheet; a long name wraps as the heading does. */
+.titleField .fieldControl {
+  justify-self: start;
   max-inline-size: 100%;
-  padding-block: 0;
-  line-height: var(--title-line);
+  align-content: center;
   min-block-size: max(var(--control-height), 1lh);
   font-size: var(--title-size);
+  line-height: var(--title-line);
+}
+/* One line of text that wraps (the title, a value of a line): the box reaches out of its row by
+   what a field has around one line, so the words stand where they are read, however many lines
+   they take. */
+:is(.sheet, .dialogBody) .fieldInput textarea[data-wraps] {
+  --wrap-room: max(0rem, (var(--control-height) - 1lh) / 2);
+  display: block;
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-block-size: 0;
+  padding-block: var(--wrap-room)
+    max(0rem, var(--wrap-room) - var(--line-width));
+  /* at the end also the line under it: the box takes one line of room exactly, as read text */
+  margin-block: calc(-1 * var(--wrap-room))
+    calc(-1 * max(var(--wrap-room), var(--line-width)));
+}
+/* a line of a table is typed in the size it is read in */
+:is(.sheet, .dialogBody) .lineTable textarea[data-wraps] {
+  font-size: inherit;
+}
+.sheet .titleField .fieldInput[data-title] textarea {
+  inline-size: auto;
+  /* one letter is followed by its star as closely as a long name */
+  min-inline-size: calc(var(--star-room) + var(--space-1));
+  padding-inline-end: var(--star-room);
+  font-size: var(--title-size);
   font-weight: var(--title-weight);
+  line-height: var(--title-line);
   letter-spacing: var(--tracking-heading);
 }
 /* The title is as wide as its text: its error mark sits just after the input, never over the text. */
 .titleField .fieldEnd {
-  inset-inline-end: calc(-1 * var(--space-6));
+  inset-inline-end: calc(-1 * var(--space-8));
 }
-.titleField input::placeholder {
+/* A required title is marked as a required label is: the same star, the same gap and on the line
+   of the words; it takes no room of its own. */
+.titleField [data-required] > .fieldControl::after {
+  content: "*" / "";
+  position: absolute;
+  display: flex;
+  align-items: center;
+  inset-block: 0;
+  /* in the room the box keeps after its words, on the last line of them */
+  inset-inline-start: calc(
+    100% - var(--star-room) + var(--help-room, 0rem) + var(--space-1)
+  );
+  align-items: flex-end;
+  padding-block-end: max(0rem, (var(--control-height) - 1lh) / 2);
+  font-size: var(--title-size);
+  line-height: var(--title-line);
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+.titleField textarea::placeholder {
   color: var(--text-muted);
   font-weight: normal;
   letter-spacing: normal;
@@ -2161,18 +2240,9 @@ section + section > .detailTitle {
   font-size: var(--text-13);
   color: var(--text-muted);
 }
-.saveIcons {
-  display: inline-flex;
-  gap: var(--space-1);
-}
 .lineTable,
 .wideTable {
   min-inline-size: 36rem;
-}
-/* The last column of a table whose rows have two buttons: they stay beside each other. */
-.twoButtons {
-  inline-size: 14rem;
-  white-space: nowrap;
 }
 .lineTable tbody tr {
   cursor: default;
@@ -2255,6 +2325,16 @@ span + .frame:has(> .lineTable) {
   /* the content keeps its width when few rows need no scrollbar */
   scrollbar-gutter: stable both-edges;
 }
+/* the footer's ground reaches both edges, and none can cover that room */
+.modal[data-wide]:has(.dialogFooter) {
+  scrollbar-gutter: auto;
+}
+/* A choice list in a wide window is never as wide as the window: a field covers half. */
+@media (min-width: 48rem) {
+  .modal[data-wide] .fieldInput select {
+    max-inline-size: 50%;
+  }
+}
 /* The dialog box itself takes focus when nothing inside asks for it; it is not a control, so no ring. */
 .modal [role="dialog"] {
   outline: none;
@@ -2335,6 +2415,19 @@ span + .frame:has(> .lineTable) {
   .searchBox {
     flex-basis: 100%;
   }
+  /* at most three lines of tags, then they scroll inside; the pictures at the ends stand still */
+  /* from the fourth tag on: up to three tags never need more than three lines */
+  .searchTags:has(> :nth-child(4)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tag-space) var(--space-1);
+    min-inline-size: 0;
+    max-block-size: calc(3 * var(--control-compact) - 2 * var(--tag-space));
+    margin-block: calc(-1 * var(--tag-space));
+    padding-block: var(--tag-space);
+    overflow-y: auto;
+  }
   .pager {
     gap: 0;
     font-size: var(--text-12);
@@ -2354,11 +2447,6 @@ span + .frame:has(> .lineTable) {
   }
   .affects {
     padding: 0;
-  }
-  /* an empty value takes one text line, not a control-height row */
-  .kv dd:empty,
-  .kv dd:has(> :first-child):not(:has(:not(:empty))) {
-    min-block-size: 1lh;
   }
   .observed {
     flex-wrap: wrap;
@@ -2539,6 +2627,13 @@ span + .frame:has(> .lineTable) {
 .fieldInput[data-state] input:not([type="checkbox"]) {
   padding-inline-end: var(--space-8);
 }
+/* A list to choose from keeps its caret at the end: the mark stands before it. */
+.fieldControl:has([data-picker]) > .fieldEnd {
+  inset-inline-end: var(--space-6);
+}
+.fieldInput[data-state] [data-picker] input {
+  padding-inline-end: var(--space-12);
+}
 /* Fields sit in Odoo-style groups on the one column grid (decision 0137): a label column and a field
    column. A field fills the field column of its group and never goes past it, on a record form,
    a dialog and a settings page alike. */
@@ -2546,6 +2641,10 @@ span + .frame:has(> .lineTable) {
 .fieldInput textarea {
   max-inline-size: 100%;
   resize: vertical;
+}
+/* Chromium draws a date or time box a pixel higher than the line it is read on. */
+.fieldInput input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  block-size: var(--control-height);
 }
 /* A number field is typed, like .pageEnd: no browser spin arrows. */
 .fieldInput input[type="number"]::-webkit-inner-spin-button,
@@ -2573,7 +2672,8 @@ span + .frame:has(> .lineTable) {
   gap: var(--space-2);
   inline-size: 100%;
   min-block-size: var(--control-height);
-  padding: var(--space-1) var(--space-2);
+  /* none above and below: a badge is as tall as the field leaves it, and stands where it did */
+  padding: var(--line-width) var(--space-2) 0;
   border: 0;
   border-block-end: var(--line-width) solid var(--border);
   border-radius: var(--radius-small);
@@ -2615,6 +2715,9 @@ span + .frame:has(> .lineTable) {
 }
 .selectButton svg {
   flex: none;
+}
+/* the caret only: a badge in the field keeps the colour of its icon */
+.selectButton > svg {
   color: var(--text-faint);
 }
 .selectValue {
@@ -2622,6 +2725,11 @@ span + .frame:has(> .lineTable) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* a chip as a block stands on the pixel it has while read; on a line of text it sits 1px lower */
+.selectValue > .chip {
+  display: flex;
+  inline-size: fit-content;
 }
 .selectValue[data-placeholder] {
   color: var(--text-muted);
@@ -2695,6 +2803,15 @@ span + .frame:has(> .lineTable) {
 .selectItem svg {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+/* A required label keeps the room of its star inside its column, read or edited, so the column is
+   as wide in both and the value stands off the star as it does off a word (decision 0223). */
+.labelUnit[data-required] {
+  --mark-room: calc(var(--space-1) + 0.5em);
+  padding-inline-end: var(--mark-room);
+}
+.labelUnit[data-required]:has(.labelGlue) {
+  padding-inline-end: calc(var(--help-gap) + var(--text-14) + var(--mark-room));
 }
 /* The required asterisk, then the help icon, after a label (decision 0130, owner 11 Nov). */
 /* It is out of the flow, so the label column is no wider in Edit than in Read: it hangs after the
@@ -2880,7 +2997,7 @@ span + .frame:has(> .lineTable) {
 }
 :is(.sheet, .dialogBody)
   .fieldInput[data-state="error"]
-  :is(input, .selectButton),
+  :is(input, textarea, .selectButton),
 :is(.sheet, .dialogBody)
   .fieldInput
   :is(
@@ -2894,7 +3011,7 @@ span + .frame:has(> .lineTable) {
 }
 :is(.sheet, .dialogBody)
   .fieldInput[data-state="issue"]
-  :is(input, .selectButton) {
+  :is(input, textarea, .selectButton) {
   background: transparent;
   border-block-end-color: var(--status-warning-line);
 }
@@ -2967,6 +3084,26 @@ span + .frame:has(> .lineTable) {
   position: relative;
   display: grid;
 }
+/* A box of one line cannot wrap. While a long name is not typed in, it is drawn over the box as
+   it is read, and the box takes its height. */
+[data-picker][data-words] > input {
+  grid-area: 1 / 1;
+}
+[data-picker][data-words]::after {
+  content: attr(data-words) / "";
+  grid-area: 1 / 1;
+  align-self: center;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-input);
+  pointer-events: none;
+}
+[data-picker][data-words]:not(:focus-within) > input {
+  color: transparent;
+}
+[data-picker][data-words]:focus-within::after {
+  visibility: hidden;
+}
 /* The dropdown caret: small, at the end of the field itself, inside its underline. */
 :is(.selectButton, [data-picker]) > svg {
   inline-size: var(--text-12);
@@ -3002,6 +3139,19 @@ span + .frame:has(> .lineTable) {
   position: static;
   padding-block: 0;
   visibility: visible;
+}
+
+/* A token shown once, whole on every width. */
+textarea.secret {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  resize: none;
+}
+
+@media (max-width: 45rem) {
+  textarea.secret {
+    block-size: 3lh;
+  }
 }
 
 /* The module description frame: a page of its own inside the form. */
@@ -3091,4 +3241,28 @@ span + .frame:has(> .lineTable) {
 /* A section of a sheet has that padding already. */
 .sheet > section .failed {
   padding-inline: 0;
+}
+
+/* root's words, as they came: plain, fixed width, scrolled inside the window */
+.said {
+  margin: 0;
+}
+
+/* apart from the row or the hint above it, as the window's rows are from each other */
+.modal .said {
+  margin-block-start: var(--space-4);
+}
+
+.said pre {
+  /* ends in the middle of a line, so that a cut text is seen to be cut; the box's own top padding
+     stands on top of the lines */
+  max-height: calc(18.5lh + var(--space-3));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  scrollbar-color: var(--text-muted) transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--text-13) / var(--line-height) var(--font-mono);
 }

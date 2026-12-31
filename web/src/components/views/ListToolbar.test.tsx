@@ -70,11 +70,9 @@ it("makes a tag of each search at once, before its answer, and removes it again"
     search: "staging\nerp",
     search_field: undefined,
   });
-  await user.type(box, "{Backspace}");
-  expect(tag("All fields: erp")).toBeNull();
-  expect(tag("All fields: staging")).toBeTruthy();
-  fireEvent.click(tag("All fields: staging")!);
-  expect(tag("All fields: staging")).toBeNull();
+  // one tag holds both words, and goes as a whole
+  fireEvent.click(tag("All fields: staging or erp")!);
+  expect(tag("All fields: staging or erp")).toBeNull();
   expect(change.mock.calls.at(-1)![0].search).toBeUndefined();
 });
 
@@ -106,21 +104,19 @@ it("types on in the box from a marked suggestion", async () => {
 });
 
 it("takes one tag for each press while the answer is on its way", async () => {
-  const { user, box } = mount(
-    "search=acme%0Abeta%0Aerp&search_field=name,name,name",
-  );
+  const { user, box } = mount("search=acme%0Abeta%0Aerp&search_field=,name,~1");
   await user.type(box, "{Backspace}{Backspace}");
-  expect(tag("Name: acme")).toBeTruthy();
+  expect(tag("All fields: acme")).toBeTruthy();
   expect(tag("Name: beta")).toBeNull();
-  expect(tag("Name: erp")).toBeNull();
+  expect(tag("All fields: erp")).toBeNull();
   expect(change.mock.calls.at(-1)![0].search).toBe("acme");
 });
 
 it("removes only the tag of the cross, also with a word in the box", async () => {
-  const { user, box } = mount("search=acme%0Abeta");
+  const { user, box } = mount("search=acme%0Abeta&search_field=,name");
   await user.type(box, "wo");
   fireEvent.click(tag("All fields: acme")!);
-  expect(tag("All fields: beta")).toBeTruthy();
+  expect(tag("Name: beta")).toBeTruthy();
   expect(change.mock.calls.at(-1)![0].search).toBe("beta");
   expect(box.value).toBe("wo");
 });

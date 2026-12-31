@@ -30,4 +30,14 @@
     <field name="levels" eval="['assigned', 'sanitized', 'all']"/>
     <field name="shown" eval="True"/>
   </record>
+  <record id="shiso_permission_manage_servers" model="shiso.permission">
+    <field name="key">manage_servers</field>
+    <field name="name">Manage servers</field>
+    <field name="group" ref="base.shiso_permission_group_administration"/>
+    <field name="sequence" eval="35"/>
+    <field name="help">Check and set up what a server does for SHISO. What a server says names everything on it, of every client.</field>
+    <field name="all_help">Everywhere, on every client.</field>
+    <field name="levels" eval="['all']"/>
+    <field name="shown" eval="True"/>
+  </record>
 </odoo>

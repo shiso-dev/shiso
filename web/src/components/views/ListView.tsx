@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CutTip, HelpTip } from "../ui/Tooltip";
 import { Link } from "@tanstack/react-router";
 import {
@@ -15,7 +15,7 @@ import {
 import type { RecordData, ViewNode } from "../../lib/view-types";
 import { FieldValue, text } from "./Fields";
 import { Icon } from "./Icon";
-import { EmptyState } from "./EmptyState";
+import { ClearSearch, EmptyState } from "./EmptyState";
 import styles from "./Views.module.css";
 import layout from "./MobileRows.module.css";
 import { recordName } from "../../lib/record-name";
@@ -128,6 +128,10 @@ export function ListView({
   below?: (record: RecordData) => React.ReactNode;
 }) {
   const columns = node.children ?? NO_COLUMNS;
+  // An empty result has no column resizers, else Tab stays on the first one.
+  const nothing = filtered && !rows.length;
+  // Under the table, not in it: the table is one tab stop, so Tab would not reach Clear search.
+  const searched = useContext(ClearSearch) !== null && nothing;
   // Tokens do not change while the list is shown: read them once, not on every render.
   const sizes = useMemo(
     () =>
@@ -633,7 +637,7 @@ export function ListView({
                         </span>
                       )}
                     </span>
-                    {index !== columns.length - 1 && (
+                    {index !== columns.length - 1 && !nothing && (
                       <ColumnResizer
                         className={styles.resizer}
                         aria-label={`Resize ${col.label} column`}
@@ -656,12 +660,18 @@ export function ListView({
             )}
           </TableHeader>
           <TableBody
-            renderEmptyState={() => <EmptyState match={filtered} list={node} />}
+            // no empty row above the sentence that stands under the table
+            renderEmptyState={
+              searched
+                ? undefined
+                : () => <EmptyState match={filtered} list={node} />
+            }
           >
             {rowElements}
           </TableBody>
         </Table>
       </ResizableTableContainer>
+      {searched && <EmptyState match list={node} />}
     </div>
   );
 }

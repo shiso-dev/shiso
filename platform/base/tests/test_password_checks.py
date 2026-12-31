@@ -25,6 +25,7 @@ from base.configuration.values import forget
 
 from .invitations_grants_helpers import make_admin
 from .invitations_grants_helpers import make_user as make_person
+from .mfa_helpers import add_totp, clock, code_at
 from .setup_admin_helpers import GOOD_PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -156,6 +157,10 @@ def at_a_change() -> Opened:
     person = make_person("ana")
     web = WebClient()
     web.post("/accounts/login/", {"login": "ana", "password": GOOD_PASSWORD})
+    with clock():  # and the code step: every person has two-step sign-in
+        web.get(
+            web.post("/accounts/2fa/authenticate/", {"code": code_at(add_totp(person))})["Location"]
+        )
 
     def send(password: str) -> Any:
         data = {"oldpassword": GOOD_PASSWORD, "password1": password, "password2": password}

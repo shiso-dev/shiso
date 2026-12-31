@@ -200,7 +200,9 @@ def test_old_host_urls_and_fields_keep_working(world):
     assert OLD_FIELDS <= set(api.get(f"/api/v1/models/agents.host/{host_id}").json())
     token = api.post(f"/api/v1/models/agents.host/{host_id}/actions/enrollment-tokens")
     assert token.status_code == 201
-    assert set(token.json()) == {"host", "token", "expires_at", "platform_url", "release_key"}
+    assert set(token.json()) == {
+        "host", "token", "expires_at", "platform_url", "release_key", "approval_key",
+    }  # fmt: skip
     assert token.headers["Cache-Control"] == "no-store"
     revoked = api.post(f"/api/v1/models/agents.host/{host_id}/actions/revoke")
     assert revoked.status_code == 200

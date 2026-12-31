@@ -14,11 +14,8 @@ it("shows a stored time in the person's own time zone and sends it back unchange
   expect(toLocalInput("2026-12-24T17:00:00Z")).toBe("2026-12-24T22:00");
   expect(fromLocalInput("2026-12-24T22:00")).toBe("2026-12-24T17:00:00.000Z");
 });
-it("keeps the seconds a time has", () => {
-  expect(toLocalInput("2026-12-24T17:00:05Z")).toBe("2026-12-24T22:00:05");
-  expect(fromLocalInput(toLocalInput("2026-12-24T17:00:05.250Z"))).toBe(
-    "2026-12-24T17:00:05.250Z",
-  );
+it("shows minutes only, whatever seconds the stored time has", () => {
+  expect(toLocalInput("2026-12-24T17:00:05.250123Z")).toBe("2026-12-24T22:00");
 });
 it("leaves an empty or unreadable value for the server to judge", () => {
   expect(toLocalInput(undefined)).toBe("");

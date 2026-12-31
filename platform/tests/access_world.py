@@ -47,6 +47,7 @@ from base.view_engine.registry import VIEWSETS, declarations
 from fleet.agents.models import Host
 from fleet.operations.actions import ACTIONS
 from monitoring.recipients import recipients_for
+from server_config.services import replace_key
 from tests import rules_world
 
 FILE = Path(__file__).parent / "data" / "access_fleet_discovery.json"
@@ -144,6 +145,7 @@ def adder(world: Any) -> Any:
 
 
 def access_snapshot(world: Any) -> dict[str, Any]:
+    replace_key()  # an earlier test's flush takes the migration's key: the answers must not differ
     who = rules_world.people(world)
     built = rules_world.build(world, who)
     who["adder"] = adder(world)
@@ -303,7 +305,8 @@ contexts: dict[Any, Any] = {}
 def contexts_once() -> Iterator[None]:
     original = AuthorityContext.__dict__["for_user"]
 
-    def once(cls: Any, user: Any, *args: Any, **kwargs: Any) -> Any:
+    # `readings` only saves queries: no part of the question
+    def once(cls: Any, /, user: Any, *args: Any, readings: Any = None, **kwargs: Any) -> Any:
         key = (getattr(user, "pk", None), args, tuple(sorted(kwargs.items())))
         if key not in contexts:
             contexts[key] = original.__func__(cls, user, *args, **kwargs)
@@ -764,9 +767,30 @@ def roles_for_who_manages_access(person: str, key: str, old: Any, new: Any) -> b
     )
 
 
+# Written out, not asked of the product: a model that wrongly stops taking a new record still fails.
+NOBODY_CREATES = (
+    "audit.AuditEvent", "discovery.Candidate", "discovery.Resource", "modules.Module",
+    "monitoring.Delivery", "monitoring.Incident", "source.Branch", "source.Commit",
+)  # fmt: skip
+
+
+def no_new_where_the_api_takes_none(person: str, key: str, old: Any, new: Any) -> bool:
+    """Packet `oneform` (decision 115): these models' list routes take no POST, so their views
+    no longer say New is allowed. Nothing else about the screen may change."""
+    model, record, what = key.split(" | ")
+    return (
+        model.startswith("screen ")
+        and model.removeprefix("screen ") in NOBODY_CREATES
+        and (record, what) == ("-", "detail")
+        and status(old) == 200
+        and old[1]["create"] is True
+        and new == [200, {**old[1], "create": False}]
+    )
+
+
 ALLOWED = (
     decision_119, decision_120, consultants_and_developers_change,
-    last_administrator_never_ends, roles_for_who_manages_access,
+    last_administrator_never_ends, roles_for_who_manages_access, no_new_where_the_api_takes_none,
 )  # fmt: skip
 
 
@@ -810,6 +834,7 @@ def differences(stored: dict[str, Any], taken: dict[str, Any]) -> list[str]:
 
 
 def compare(group: str, world: Any, tmp_path: Path) -> None:
+    replace_key()  # as in `access_snapshot`: an earlier test's flush takes the key
     taken = take_group(group, world)
     report = taken.times()
     (tmp_path / f"time_{group}.txt").write_text(report, encoding="utf-8")

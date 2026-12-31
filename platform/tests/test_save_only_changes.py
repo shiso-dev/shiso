@@ -58,6 +58,9 @@ RECORDS: dict[str, Callable[[Any, Any], Any]] = {
     "configuration.Setting": lambda api, two: Setting.objects.filter(section="")[0].pk,
     "accounts.Role": lambda api, two: Role.objects.get(key="developer").pk,
     "accounts.User": lambda api, two: make_user("somebody").pk,
+    "accounts.ServiceAccount": lambda api, two: made(
+        api, "accounts.serviceaccount", name="ci", owner=make_user("somebody").pk
+    ),
     "mail_server.MailServer": lambda api, two: made(
         api,
         "mail_server.mailserver",

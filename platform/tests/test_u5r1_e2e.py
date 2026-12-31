@@ -481,14 +481,16 @@ def test_a_label_with_help_shows_its_icon_and_a_tooltip(
     axe(page)  # with the tooltip open
     gates(page, "add server help", "/hosts", 1280)
     page.screenshot(path=str(ARTIFACTS / "add-server-help-1280.png"))
-    # Escape closes the tooltip, then focus opens it again
+    # Escape closes the tooltip; the Tab key goes from field to field, and the field itself is
+    # described by its help
     page.keyboard.press("Escape")
     expect(page.get_by_role("tooltip")).to_have_count(0)
     page.mouse.move(5, 5)
-    box.get_by_role("button", name="Help: Provider").focus()
+    box.get_by_role("textbox", name="Location").focus()
     page.keyboard.press("Tab")
-    page.keyboard.press("Shift+Tab")
-    expect(page.get_by_role("tooltip")).to_contain_text("Who hosts it")
+    provider = box.get_by_role("textbox", name="Provider")
+    expect(provider).to_be_focused()
+    expect(provider).to_have_accessible_description(re.compile("Who hosts it"))
 
 
 # --- one connection banner, blocks that keep their data, and recovery ---------------------------

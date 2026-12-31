@@ -14,6 +14,7 @@ import { text } from "./Fields";
 import { FieldHelp } from "../ui/FieldHelp";
 import {
   facetLabels,
+  fieldName,
   readTerms,
   recordLeaves,
   removeLeaf,
@@ -26,9 +27,16 @@ import styles from "./Views.module.css";
 import { useShortcut } from "../../lib/shortcuts";
 import { useServices } from "../../lib/services";
 import { arrivedByReturn } from "../../lib/navigation";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useRecordFrameHost } from "../PageFrame";
 import { later } from "../../lib/error-routing";
+import { notify } from "../Toasts";
+import {
+  holdsOf,
+  leftOfFavourite,
+  withoutUnknownSearches,
+  type Values,
+} from "./search-holds";
 
 const SearchPanel = lazy(later(() => import("./SearchPanel")));
 type AddressFilter = NonNullable<ViewNode["address_filters"]>[number];
@@ -37,6 +45,8 @@ interface Facet {
   label: string;
   icon: string;
   remove: () => void;
+  /** What it stands for in the address, as a favourite names it (`leftOfFavourite`). */
+  part?: string;
   /** The custom filter's condition on a link: its index there. */
   leaf?: number;
   /** The record that the address narrows the list to: its name follows the label. */
@@ -49,8 +59,20 @@ function FacetChip({ facet }: { facet: Facet }) {
       <span title={facet.label}>{facet.label}</span>
       <button
         type="button"
+        data-cross=""
         aria-label={`Remove ${facet.key.startsWith("filter:") ? "filter: " : ""}${facet.label}`}
-        onClick={facet.remove}
+        onClick={(event) => {
+          // by the keyboard (no click count), the focus stays in the box: on the next cross,
+          // else the one before, else the field
+          if (event.detail) return facet.remove();
+          const box = event.currentTarget.closest("[data-search-box]")!;
+          const crosses = () =>
+            box.querySelectorAll<HTMLElement>("[data-cross]");
+          const at = [...crosses()].indexOf(event.currentTarget);
+          flushSync(facet.remove);
+          const left = crosses();
+          (left[at] ?? left[at - 1] ?? box.querySelector("input"))?.focus();
+        }}
       >
         <Icon name="cross" />
       </button>
@@ -117,7 +139,7 @@ interface Props {
   params: URLSearchParams;
   page?: ListPage;
   start: number;
-  change: (values: Record<string, string | undefined>) => void;
+  change: (values: Values, replace?: boolean) => void;
   step: (link: string, start: number) => void;
   groups?: NonNullable<ViewNode["group_by"]>;
   groupCount?: number;
@@ -153,15 +175,22 @@ export function ListToolbar({
   // logs' regular expression) has no tags: its box holds the one search.
   const boxed = node?.search_options?.some((option) => option.in_box);
   const fieldOf = (key: string) =>
-    node?.search_options?.find((field) => field.key === key && !field.in_box);
-  const isTag = ([field]: Term) => (field ? Boolean(fieldOf(field)) : !boxed);
-  const terms = readTerms(params);
-  const typed = terms.find((term) => !isTag(term))?.[1] ?? "";
+    node?.search_options?.find(
+      (field) => field.key === fieldName(key) && !field.in_box,
+    );
+  const isTag = ([key]: Term) =>
+    fieldName(key) ? Boolean(fieldOf(key)) : !boxed;
+  const typed = readTerms(params).find((term) => !isTag(term))?.[1] ?? "";
   const [search, setSearch] = useState(typed);
-  // The searches sent to the address and not yet shown by it: the screen shows the address before
-  // them while it loads (0175), so their tags and the next search build on these.
-  const [sent, setSent] = useState<Term[] | null>(null);
-  const standing = sent ?? terms;
+  // What was sent to the address and is not yet shown by it: the screen shows the address before
+  // it while it loads (0175), so the tags and the next change build on it.
+  const [sent, setSent] = useState<Values | null>(null);
+  const standingParams = new URLSearchParams(params);
+  for (const [key, value] of Object.entries(sent ?? {}))
+    if (value) standingParams.set(key, value);
+    else standingParams.delete(key);
+  const loading = standingParams.toString() !== params.toString();
+  const standing = readTerms(standingParams);
   const tags = standing.filter(isTag);
   // A list without filters, groupings or favourites (Attention) has a panel only for a typed term.
   const options =
@@ -204,13 +233,12 @@ export function ListToolbar({
     },
     open,
   );
-  const sendTerms = (next: Term[]) => {
+  const send = (values: Values) => {
+    const next = { ...sent, ...values };
     setSent(next);
-    change({ ...writeTerms(next), favorite: undefined });
+    change(next);
   };
-  // Every other change takes the searches still on their way along.
-  const changeKeeping: Props["change"] = (values) =>
-    change({ ...(sent && writeTerms(sent)), ...values });
+  const sendTerms = (next: Term[]) => send(writeTerms(next));
   // Back or Forward gives them up, also where the address on screen stays the same.
   useEffect(() => {
     const giveUp = () => setSent(null);
@@ -222,15 +250,32 @@ export function ListToolbar({
   const address = params.toString();
   const shown = params.get("search") ?? "";
   const arrived = useEffectEvent(() => {
-    const own = sent && (writeTerms(sent).search ?? "") === shown;
+    const own = sent && (!("search" in sent) || (sent.search ?? "") === shown);
     setSent(null);
     if (!own) setSearch(typed);
   });
   useEffect(() => arrived(), [address]);
-  const active = (params.get("filter") ?? "").split(",").filter(Boolean);
+  // an address may ask a field this list does not have: it opens without that search
+  const known = node?.search_options?.map((option) => option.key);
+  const cleaned = known && withoutUnknownSearches(params, known);
+  const told = useRef("");
+  const leaveOut = useEffectEvent(() => {
+    if (!cleaned || told.current === address) return;
+    told.current = address;
+    change(cleaned.values, true);
+    notify(
+      `This list cannot be searched by “${cleaned.unknown}”, so that search was left out.`,
+      "warning",
+    );
+  });
+  const ready = Boolean(known);
+  useEffect(() => leaveOut(), [address, ready]);
+  const active = (standingParams.get("filter") ?? "")
+    .split(",")
+    .filter(Boolean);
   // What a link narrowed the list to stands first, so Backspace takes the person's own filters first.
   const linked: Facet[] = node?.address_filters
-    ? [...params].flatMap(([key, value]) => {
+    ? [...standingParams].flatMap(([key, value]) => {
         const of = node.address_filters!.find((item) => item.key === key);
         const own = node.filter_options?.some((option) => option.key === key);
         if (!of && !own) return [];
@@ -243,90 +288,91 @@ export function ListToolbar({
               node.filter_options,
             )[0],
           icon: "filter",
-          remove: () =>
-            changeKeeping({ [key]: undefined, favorite: undefined }),
+          remove: () => send({ [key]: undefined }),
           record: of && { of, id: value },
         };
       })
     : [];
+  const domain = standingParams.get("domain");
+  const grouping = standingParams.get("group_by");
   const facets: Facet[] = [
     ...linked,
-    ...tags.map(([field, text], index) => ({
-      key: `filter:term${index}`,
-      label: `${fieldOf(field)?.label ?? "All fields"}: ${text}`,
+    // one tag for each field, its words joined by "or" (as Odoo)
+    ...[...new Set(tags.map(([key]) => key))].map((key) => ({
+      key: `filter:term:${key}`,
+      part: `term:${key}`,
+      label: `${fieldOf(key)?.label ?? "All fields"}: ${tags
+        .filter(([at]) => at === key)
+        .map(([, text]) => text)
+        .join(" or ")}`,
       icon: "filter",
-      remove: () =>
-        sendTerms(
-          standing.filter(([at, value]) => at !== field || value !== text),
-        ),
+      remove: () => sendTerms(standing.filter(([at]) => at !== key)),
     })),
     ...active.map((key) => ({
       key: `filter:${key}`,
+      part: `filter:${key}`,
       label: filters.find((filter) => filter.key === key)?.label ?? key,
       icon: "filter",
       remove: () =>
-        changeKeeping({
+        send({
           filter: active.filter((item) => item !== key).join(",") || undefined,
-          favorite: undefined,
         }),
     })),
-    ...(params.has("domain")
-      ? facetLabels(params.get("domain")!, node?.filter_options).map(
-          (label, index) => ({
-            key: `domain:${index}`,
-            label,
-            leaf: recordLeaves(params.get("domain")!, node?.filter_options)[
-              index
-            ]?.ids.length
-              ? index
-              : undefined,
-            icon: "filter",
-            remove: () =>
-              changeKeeping({
-                domain: removeLeaf(params.get("domain")!, index),
-                favorite: undefined,
-              }),
-          }),
-        )
+    ...(domain
+      ? facetLabels(domain, node?.filter_options).map((label, index) => ({
+          key: `domain:${index}`,
+          part: `domain:${label}`,
+          label,
+          leaf: recordLeaves(domain, node?.filter_options)[index]?.ids.length
+            ? index
+            : undefined,
+          icon: "filter",
+          remove: () => send({ domain: removeLeaf(domain, index) }),
+        }))
       : []),
-    ...(params.has("group_by")
+    ...(grouping
       ? [
           {
             key: "group",
+            part: "group",
             label:
-              groups.find(
-                (group) => group.key === params.get("group_by")?.split(":")[0],
-              )?.label ?? "Group",
+              groups.find((group) => group.key === grouping.split(":")[0])
+                ?.label ?? "Group",
             icon: "group",
-            remove: () =>
-              changeKeeping({
-                group_by: undefined,
-                expanded: undefined,
-                favorite: undefined,
-              }),
-          },
-        ]
-      : []),
-    ...(params.has("favorite")
-      ? [
-          {
-            key: "favorite",
-            label: params.get("favorite")!,
-            icon: "star",
-            remove: () => changeKeeping({ favorite: undefined }),
+            remove: () => send({ group_by: undefined, expanded: undefined }),
           },
         ]
       : []),
   ];
-  // The panel saves and marks what the tags show, also before the address does.
-  const standingParams = new URLSearchParams(params);
-  for (const [key, value] of Object.entries(sent ? writeTerms(sent) : {}))
-    if (value) standingParams.set(key, value);
-    else standingParams.delete(key);
+  // An applied favourite is one tag: what it holds stands in it, what came after beside it.
+  const favourite = standingParams.get("favorite");
+  const rest = favourite
+    ? leftOfFavourite(standingParams, node?.filter_options)
+    : null;
+  if (favourite && rest !== "broken") {
+    const star: Facet = {
+      key: "favorite",
+      label: favourite,
+      icon: "star",
+      remove: () => send(rest?.values ?? { favorite: undefined }),
+    };
+    // without a note of what it holds (an old address) its parts stand beside it
+    if (rest)
+      facets.splice(
+        0,
+        facets.length,
+        ...facets.filter((facet) => !facet.part || !rest.held.has(facet.part)),
+      );
+    facets.splice(linked.length, 0, star);
+  }
   function commit(field = "") {
-    const added: Term[] = search.trim() ? [[field, search]] : [];
+    // what is added to a favourite must match it too, so it takes a key the favourite does not use
+    let key = field;
+    if (rest && rest !== "broken")
+      for (let n = 1; rest.held.has(`term:${key}`); n++) key = `${field}~${n}`;
+    const added: Term[] = search.trim() ? [[key, search]] : [];
     const kept = tags.filter(
-      ([at, text]) => at !== field || text !== added[0]?.[1],
+      ([at, text]) => at !== key || text !== added[0]?.[1],
     );
     sendTerms([...kept, ...added]);
     if (!boxed) setSearch("");
@@ -340,29 +386,31 @@ export function ListToolbar({
       aria-label="List search and pages"
     >
       <DialogTrigger isOpen={open} onOpenChange={setOpen}>
-        <div className={styles.searchBox} ref={searchBox}>
+        <div className={styles.searchBox} ref={searchBox} data-search-box="">
           <Icon name="search" />
-          {defaults.map((label) => (
-            <span className={styles.filterChip} key={`default:${label}`}>
-              <Icon name="filter" />
-              {label}
-            </span>
-          ))}
-          {facets.map((facet) =>
-            facet.leaf !== undefined ? (
-              <LeafChip
-                key={facet.key}
-                facet={facet}
-                domain={params.get("domain")!}
-                index={facet.leaf}
-                fields={node!.filter_options!}
-              />
-            ) : facet.record ? (
-              <RecordChip key={facet.key} facet={facet} />
-            ) : (
-              <FacetChip key={facet.key} facet={facet} />
-            ),
-          )}
+          <div className={styles.searchTags}>
+            {defaults.map((label) => (
+              <span className={styles.filterChip} key={`default:${label}`}>
+                <Icon name="filter" />
+                {label}
+              </span>
+            ))}
+            {facets.map((facet) =>
+              facet.leaf !== undefined ? (
+                <LeafChip
+                  key={facet.key}
+                  facet={facet}
+                  domain={domain!}
+                  index={facet.leaf}
+                  fields={node!.filter_options!}
+                />
+              ) : facet.record ? (
+                <RecordChip key={facet.key} facet={facet} />
+              ) : (
+                <FacetChip key={facet.key} facet={facet} />
+              ),
+            )}
+          </div>
           <label className={styles.sr} htmlFor="list-search">
             Search this list
           </label>
@@ -438,10 +486,17 @@ export function ListToolbar({
               close={() => setOpen(false)}
               dismiss={() => setOpen(false)}
               searchFor={commit}
-              change={(values) =>
-                changeKeeping({ favorite: undefined, ...values })
+              change={send}
+              applySaved={
+                applySaved &&
+                ((values, notice) => {
+                  setSent(null);
+                  applySaved(
+                    { ...values, favorite_holds: holdsOf(values) },
+                    notice,
+                  );
+                })
               }
-              applySaved={applySaved}
             />
           </Suspense>
         )}
@@ -459,8 +514,11 @@ export function ListToolbar({
           }
           start={start}
           size={Number(params.get("page_size") ?? startData.page_size)}
-          step={step}
-          resize={(page_size) => changeKeeping({ page_size })}
+          // the pages of the rows on screen would drop what is still on its way
+          step={(link, at) => {
+            if (!loading) step(link, at);
+          }}
+          resize={(page_size) => send({ page_size })}
         />
         {viewChoice}
       </div>

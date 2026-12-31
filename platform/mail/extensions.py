@@ -49,6 +49,12 @@ class PersonThread(MailThread):
     tracked_fields = ("first_name", "last_name", "email", "username", "is_active")
 
 
+class ServiceAccountThread(MailThread):
+    _inherit = "accounts.ServiceAccount"
+    tracked_fields = ("is_active",)
+    own_history = True
+
+
 class RoleThread(MailThread):
     _inherit = "accounts.Role"
     tracked_fields = ("name",)

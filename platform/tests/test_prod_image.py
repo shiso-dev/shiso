@@ -19,6 +19,9 @@ REPO = Path(__file__).resolve().parents[2]
 LET_IN = [
     "platform",
     "pyproject.toml",
+    "LICENSE",
+    "COPYING",
+    "NOTICE",
     "uv.lock",
     "agent/release-key.pub",
     "docs/protocol/schemas",

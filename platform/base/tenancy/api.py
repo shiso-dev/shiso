@@ -382,7 +382,7 @@ CLIENT_API = ModelAPI(
     retired=(RetiredRule("is_active", False, list_only=True),),
     filter_params={"id": "id", "is_active": "is_active"},
     ordering_fields=("id", "name", "slug", "email", "phone", "created_at"),
-    search_fields=("name", "slug", "email", "tax_id"),
+    search_fields=("name", "slug", "email", "phone", "tax_id"),
 )
 PROJECT_API = ModelAPI(
     model="tenancy.Project",
@@ -394,7 +394,7 @@ PROJECT_API = ModelAPI(
     filter_params={"client": "client_id"},
     ordering=("name", "id"),
     ordering_fields=("id", "name", "client_id"),
-    search_fields=("name",),
+    search_fields=("name", "client__name"),
 )
 ENVIRONMENT_API = ModelAPI(
     model="tenancy.Environment",
@@ -407,7 +407,7 @@ ENVIRONMENT_API = ModelAPI(
     filter_params={"project": "project_id", "client": "client_id"},
     filter_text={"kind": "kind", "name": "name"},
     ordering_fields=("id", "name", "kind", "project_id", "client_id"),
-    search_fields=("name", "kind", "project__name", "client__name"),
+    search_fields=("name", "kind", "project__name", "client__name", "client__email"),
 )
 
 

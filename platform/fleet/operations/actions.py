@@ -57,6 +57,9 @@ class Action:
     # answer only and always decides the same, because an agent may send one twice. None: all of it
     # is stored.
     check_answer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Reasons of `keep_result` with which a step that changes something has failed for certain,
+    # because the job said itself what it did: nobody has to look, and nothing stays held.
+    final_reasons: frozenset[str] = frozenset()
     # What a person without the capability reads.
     refusal: str = "Your role does not allow this operation on these targets."
     # What the job of this operation's task needs to know, by name ({} for a step that needs
@@ -75,19 +78,35 @@ class Action:
     keep_result: Callable[[Any, dict[str, Any]], dict[str, Any]] | None = (
         None  # (AgentTask, output)
     )
+    # A word that a person reads in place of "Succeeded" or "Failed", with its look in the
+    # operation's `status_look`; "" for none. The stored status stays.
+    verdict: Callable[[Any], str] | None = None  # (Operation)
 
     # What each of these operations is about, beside its targets, as far as this person may see it:
     # {operation id: name}. For the title; asked once for a whole list.
     subjects: Callable[[list[Any], AuthorityContext], dict[Any, str]] | None = None
+    # For a title that depends on the plan: its first step -> (the title, the words before the
+    # targets' names).
+    heading_of: Callable[[dict[str, Any]], tuple[str, str]] | None = None
     # The tab Plan: (effects, the person who reads) -> rows of "what", "file", "before", "after".
     # None: the general shape (`fleet.operations.plan_rows`).
     rows: Callable[[list[dict[str, Any]], User], list[dict[str, Any]]] | None = None
 
     # Portal base (decision 0134): the wording a portal user will see; no SHISO user reaches it.
-    def heading(self, names: list[str], *, client: bool = False, subject: str = "") -> str:
+    def heading(
+        self,
+        names: list[str],
+        *,
+        client: bool = False,
+        subject: str = "",
+        step: dict[str, Any] | None = None,
+    ) -> str:
         title = self.client_title if client and self.client_title else self.title
+        on = " on "
+        if step and self.heading_of:
+            title, on = self.heading_of(step)
         title = f"{title} {subject}" if subject else title
-        return f"{title} on {', '.join(names)}" if names else title
+        return f"{title}{on}{', '.join(names)}" if names else title
 
 
 def involves_production_targets(targets: Targets) -> bool:
@@ -294,6 +313,8 @@ STEP_TITLES = {
     "core.backup.status": "Check backup",
     "core.backup.cancel": "Cancel backup",
     "core.deploy.check": "Check the server",
+    "core.setup.look": "Check server setup",
+    "core.setup.apply": "Set up on server",
     "core.deploy.facts": "Read Odoo version and modules",
     "core.transfer.status": "Check the server's transfer",
     "core.transfer.test": "Test from the server",
