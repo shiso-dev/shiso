@@ -133,3 +133,18 @@ def test_several_odoo_services_leave_the_button_grey_with_the_reason(
     button = page["actions"]["set_up_server"]
     assert not button["allowed"] and button["reason"] == checks.SEVERAL
     assert "deploy" not in checks.SEVERAL
+
+
+@pytest.mark.parametrize("sees", [False, True])
+def test_the_button_is_grey_for_who_may_not_see_what_a_server_answers(
+    world: Any, sees: bool
+) -> None:
+    Agent.objects.filter(pk=world.agent.pk).update(server_keys=[server_config.public_key()])
+    levels = {"manage_servers": "all", **({"discover_hosts": "all"} if sees else {})}
+    person = developer(world, **levels)
+    url = f"/api/v1/models/tenancy.environment/{world.env.pk}"
+    button = api_as(person).get(url).json()["actions"]["set_up_server"]
+    assert button["allowed"] is sees
+    if not sees:
+        assert button["reason"] == state.NOT_SEEN and "hidden" not in button
+        assert api_as(person).post(f"{url}/actions/set_up_server").status_code == 409
