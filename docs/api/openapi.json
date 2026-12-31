@@ -1534,7 +1534,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -2054,7 +2054,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "is_active",
@@ -2431,7 +2431,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "inactive",
@@ -2779,7 +2779,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -3124,7 +3124,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "occurred_at",
@@ -3812,7 +3812,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -4250,7 +4250,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -5078,7 +5078,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -5321,7 +5321,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -5708,7 +5708,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -6110,7 +6110,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -6406,7 +6406,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -6601,7 +6601,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "kind",
@@ -6979,7 +6979,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "message_kind",
@@ -7151,7 +7151,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -7410,7 +7410,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -7745,7 +7745,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -8112,7 +8112,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "gone_since",
@@ -8284,7 +8284,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -8752,7 +8752,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -9155,7 +9155,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "id",
@@ -9540,7 +9540,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -9948,7 +9948,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "in": "query",
@@ -10324,7 +10324,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Comma-separated server-declared filter keys (AND)."
+                        "description": "Comma-separated server-declared filter keys: those of one group mean or, groups mean and."
                     },
                     {
                         "name": "ordering",
@@ -13786,11 +13786,12 @@
                     "captured",
                     "unsure",
                     "usable",
+                    "lost",
                     "failed",
                     "expired"
                 ],
                 "type": "string",
-                "description": "* `running` - Running\n* `captured` - On its own server only\n* `unsure` - May be deleted\n* `usable` - Usable\n* `failed` - Failed\n* `expired` - Expired"
+                "description": "* `running` - Running\n* `captured` - On its own server only\n* `unsure` - May be deleted\n* `usable` - Usable\n* `lost` - No copy left\n* `failed` - Failed\n* `expired` - Expired"
             },
             "BackupTypeEnum": {
                 "enum": [
@@ -15141,10 +15142,11 @@
                     "sending",
                     "stored",
                     "failed",
-                    "unheard"
+                    "unheard",
+                    "missing"
                 ],
                 "type": "string",
-                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard"
+                "description": "* `waiting` - Waiting\n* `sending` - Sending\n* `stored` - Stored\n* `failed` - Failed\n* `unheard` - Not heard\n* `missing` - Missing"
             },
             "Delivery": {
                 "type": "object",

@@ -13,6 +13,7 @@ from django.utils import timezone
 from backup import actions, answers, send
 from backup.models import Backup, BackupCopy
 from base.audit import services as audit
+from base.backup_storage.models import Destination
 from base.configuration.values import settings_value
 from base.tenancy.models import Client, Environment
 from discovery.capabilities import effective_value
@@ -212,27 +213,34 @@ def _write_end(row: Backup, output: Any, *, doubt: bool = False) -> bool:
     if Backup.objects.filter(environment=row.environment_id, name=fields["name"]).exists():
         return False
     # heard of so late that a run after it was told to delete it, as one that SHISO does not know
-    ordered_away = AgentTask.objects.filter(
-        operation__in=_of_database(row).values("operation"), type="core.backup.start",
-        args__remove=fields["name"], last_offered_at__isnull=False,
-    )  # fmt: skip
-    _capture(row, fields | answers.subscription(output), doubt or ordered_away.exists())
+    away = _ordered_away(row, fields["name"])
+    _capture(row, fields | answers.subscription(output), doubt or away)
     return True
+
+
+def _ordered_away(row: Backup, name: str) -> bool:
+    return AgentTask.objects.filter(
+        operation__in=_of_database(row).values("operation"), type="core.backup.start",
+        args__remove=name, last_offered_at__isnull=False,
+    ).exists()  # fmt: skip
 
 
 def _capture(row: Backup, fields: dict[str, Any], doubt: bool) -> None:
     for key, value in fields.items():
         setattr(row, key, value)
     row.received_at = timezone.now()
-    # Written down so late that the rows of failed runs after it can be gone (`prune_expired_rows`).
-    kept = timedelta(days=int(settings_value("base.token_retention_days")))
-    late = row.started_at is not None and row.received_at - row.started_at > kept
-    row.state = S.UNSURE if doubt or late else S.CAPTURED
+    row.state = S.UNSURE if doubt or _long_ago(row) else S.CAPTURED
     row.error, row.expires_at = "", None  # of one whose end was lost
     row.save()
     _judge(row)
     if row.state in (S.CAPTURED, S.UNSURE):
         send.wait_for_copies(row)
+
+
+def _long_ago(row: Backup) -> bool:
+    """So long that the rows of failed runs after it can be gone (`prune_expired_rows`)."""
+    kept = timedelta(days=int(settings_value("base.token_retention_days")))
+    return row.started_at is not None and timezone.now() - row.started_at > kept
 
 
 def _fail(row: Backup, error: str) -> None:
@@ -243,31 +251,89 @@ def _fail(row: Backup, error: str) -> None:
 
 
 def _judge(row: Backup) -> None:
-    """What the later runs left of the finished backups of this database. As the job does after its
-    last word: a complete one takes the place of all older ones, another only of those that are not
-    complete either. Where SHISO cannot know, it says so. Stored, because the rows of failed runs
-    are pruned; one with a copy elsewhere (usable) stays, and one with a copy that is or may be
-    there: its row is the only record of it."""
+    """What the later runs left of the finished backups of this database. Stored, as the rows of
+    failed runs are pruned; one with a copy elsewhere (usable) stays, and one with a copy that is or
+    may be there, or was: its row is the only record of it."""
     if row.database_id is None:
         return
-    # one at a time: of two that end together, neither would see the other
-    Resource.objects.select_for_update(no_key=True).filter(pk=row.database_id).first()
+    _one_at_a_time(row.database_id)
     same = _of_database(row)
+    finished = same.select_for_update().filter(state__in=(S.CAPTURED, S.UNSURE))
+    for old in finished.order_by("pk"):
+        there = _on_server(old, same)
+        if there == S.EXPIRED and not old.copies.filter(state__in=HOLDS_IT).exists():
+            # seen once and waiting: a missing one that is being sent again
+            gone = (BackupCopy.State.MISSING, BackupCopy.State.WAITING)
+            missing = old.copies.filter(state__in=gone, seen_at__isnull=False)
+            if copy := missing.select_related("destination").order_by("pk").first():
+                _lose(old, copy.destination)
+            else:
+                same.filter(pk=old.pk).update(state=S.EXPIRED, expires_at=timezone.now())
+        elif there != S.CAPTURED:
+            same.filter(pk=old.pk).update(state=S.UNSURE)
+
+
+def _one_at_a_time(database_id: int) -> None:
+    """Of two that end together, neither would see the other."""
+    Resource.objects.select_for_update(no_key=True).filter(pk=database_id).first()
+
+
+def _on_server(old: Backup, same: QuerySet[Backup]) -> str:
+    """What the server still has of this finished backup: CAPTURED it is there, UNSURE it may be
+    deleted, EXPIRED a later run replaced it. As the job does after its last word: a complete one
+    takes the place of all older ones, another only of those that are not complete either."""
     # the job may have ended well, or somebody ran it by hand
     unheard = Q(state=S.RUNNING, operation__state=OS.NEEDS_ATTENTION)
     unknown = unheard | Q(error__in=UNKNOWN_END) | ~Q(foreign_run="") | _unanswered()
-    finished = same.select_for_update().filter(state__in=(S.CAPTURED, S.UNSURE))
-    for old in finished.order_by("pk"):
-        later = same.filter(started_at__gt=old.started_at)
-        if old.complete:
-            replaced, may_be = later.filter(complete=True), later.filter(unknown)
-        else:  # each run deletes it first when it needs the room
-            replaced = later.filter(complete__isnull=False)
-            may_be = later.filter(unknown | ~Q(run=""))
-        if replaced.exists() and not old.copies.filter(state__in=HOLDS_IT).exists():
-            same.filter(pk=old.pk).update(state=S.EXPIRED, expires_at=timezone.now())
-        elif replaced.exists() or old.foreign_run or may_be.exists():
-            same.filter(pk=old.pk).update(state=S.UNSURE)
+    later = same.filter(started_at__gt=old.started_at)
+    if old.complete:
+        replaced, may_be = later.filter(complete=True), later.filter(unknown)
+    else:  # each run deletes it first when it needs the room
+        replaced = later.filter(complete__isnull=False)
+        may_be = later.filter(unknown | ~Q(run=""))
+    if replaced.exists():
+        return S.EXPIRED
+    return S.UNSURE if old.foreign_run or may_be.exists() else S.CAPTURED
+
+
+def left_without(copy: BackupCopy) -> None:
+    """The storage does not hold `copy`. When no copy is stored any more, its backup says what the
+    server still has."""
+    row = Backup.objects.get(pk=copy.backup_id)
+    if row.database_id is not None:
+        _one_at_a_time(row.database_id)
+    row = Backup.objects.select_for_update().get(pk=row.pk)
+    stored = row.copies.filter(state=BackupCopy.State.STORED)
+    # on S3 a copy that SHISO never saw is only its server's word
+    if stored.exclude(seen_at=None, destination__kind="s3").exists():
+        return
+    # without its environment or its database nothing tells what later runs did
+    unknown = row.environment_id is None or row.database_id is None
+    if row.state != S.USABLE and not unknown:
+        _judge(row)
+        return
+    if row.state not in (S.USABLE, S.CAPTURED):
+        return
+    there = S.UNSURE if unknown else _on_server(row, _of_database(row))
+    if there == S.EXPIRED and not row.copies.filter(state__in=HOLDS_IT).exists():
+        _lose(row, copy.destination)
+        return
+    # never "on its server" without proof: what was in doubt before it was usable is not kept
+    proven = there == S.CAPTURED and not _long_ago(row) and not _ordered_away(row, row.name)
+    row.state = S.CAPTURED if proven else S.UNSURE
+    row.save(update_fields=["state"])
+
+
+def _lose(row: Backup, destination: Destination) -> None:
+    Backup.objects.filter(pk=row.pk).update(state=S.LOST, expires_at=None)
+    say(row, "backup.lost", destination)
+
+
+def say(row: Backup, event: str, destination: Destination, **detail: str) -> None:
+    """In the history, about a backup and one of its destinations."""
+    client = Client(pk=row.environment.client_id) if row.environment else None
+    detail |= {"backup": row.name, "database": row.database_name, "destination": destination.name}
+    audit.record(None, event, row, client=client, detail=detail)
 
 
 def _start_of(operation: Operation, row: Backup) -> tuple[str, dict[str, Any], str]:

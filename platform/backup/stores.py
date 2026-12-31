@@ -19,6 +19,7 @@ from base.backup_storage.services import destinations_for
 from base.tenancy.models import Environment
 from base.vault import services as vault
 from base.vault.models import Secret
+from fleet.operations import services
 
 AHEAD = timedelta(days=7)  # so long before a month begins its stores are made
 HOLDS_BACKUPS = "Backups are kept here, so its client and its place cannot change."
@@ -49,10 +50,17 @@ def store_for(
     if (key := keys.key_for_new_store()) is None:
         return None
     month = period(where, now or timezone.now())
-    store = Repository.objects.get_or_create(
-        environment=environment, destination=where, key=key.fingerprint, period=month,
-        defaults={"path": keys.store_path(where, environment.pk, key.fingerprint, month)},
-    )[0]  # fmt: skip
+    same = Repository.objects.filter(
+        environment=environment, destination=where, key=key.fingerprint, period=month
+    )
+    store = same.order_by("-number").first()
+    if store is None or store.closed_at is not None:
+        number = store.number + 1 if store else 1
+        path = keys.store_path(where, environment.pk, key.fingerprint, month, number)
+        store = same.create(
+            environment=environment, destination=where, key=key.fingerprint, period=month,
+            number=number, path=path,
+        )  # fmt: skip
     if store.expires_at is not None:  # it was over, and is used again
         store.expires_at = None
         store.save(update_fields=["expires_at"])
@@ -64,7 +72,7 @@ def password_of(environment: Environment, pk: int) -> str:
     """For the secrets of a job of this environment, and of no other. From now on something can be
     in the store."""
     ready = Repository.objects.select_for_update().filter(
-        environment=environment, ready_at__isnull=False, expires_at=None
+        environment=environment, ready_at__isnull=False, expires_at=None, closed_at=None
     )
     if (store := ready.filter(pk=pk).first()) is None:
         raise NoStore("This environment has no such store, or its password is not made yet.")
@@ -81,7 +89,9 @@ def forget_password(instance: Repository, **kwargs: object) -> None:
 
 def needed_keys() -> set[str]:
     """The recovery keys of the stores that can hold a backup (`keys.register_need`)."""
-    kept = Repository.objects.filter(given_at__isnull=False, expires_at=None)
+    # a closed one was looked into and holds files
+    held = Q(given_at__isnull=False) | Q(closed_at__isnull=False)
+    kept = Repository.objects.filter(held, expires_at=None)
     return set(kept.values_list("key", flat=True))
 
 
@@ -107,6 +117,18 @@ def _make_password(pk: int) -> bool:
     return True
 
 
+def _sent_to_again() -> list[int]:
+    """The stores that copies on their way go to while they still name the store that SHISO saw
+    them in (`send._link`): only the plan of the send names the new one."""
+    state = BackupCopy.State
+    coming = BackupCopy.objects.filter(
+        state__in=(state.WAITING, state.SENDING, state.UNHEARD),
+        operation__isnull=False,
+        seen_at__isnull=False,
+    ).select_related("operation")
+    return [services.latest_effects(one.operation)[0]["store"] for one in coming if one.operation]
+
+
 @transaction.atomic
 def _expire_unused(now: datetime) -> None:
     """Stores that no server was ever given, no new backup goes to and no copy is on its way to.
@@ -116,8 +138,10 @@ def _expire_unused(now: datetime) -> None:
     past = ~Q(period=keys.ALWAYS) & Q(period__lt=f"{now:%Y-%m}")
     replaced = ~Q(key=key.fingerprint) if key else Q()
     held = BackupCopy.objects.exclude(state=BackupCopy.State.FAILED).exclude(repository=None)
-    unused = Repository.objects.filter(past | replaced, given_at=None, expires_at=None).exclude(
-        pk__in=held.values("repository")
+    unused = (
+        Repository.objects.filter(past | replaced, given_at=None, expires_at=None)
+        .exclude(pk__in=held.values("repository"))
+        .exclude(pk__in=_sent_to_again())
     )
     # a failed copy lets go, so that the prune can remove its store
     BackupCopy.objects.filter(repository__in=unused).update(repository=None)

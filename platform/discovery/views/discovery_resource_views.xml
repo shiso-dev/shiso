@@ -78,6 +78,7 @@
         <filter name="database" string="Database" domain="[('kind', '=', 'database')]"/>
         <filter name="filestore" string="Filestore" domain="[('kind', '=', 'filestore')]"/>
         <filter name="route" string="Web proxy route" domain="[('kind', '=', 'route')]"/>
+        <separator/>
         <filter name="candidate" string="Not adopted" domain="[('state', '=', 'candidate')]"/>
         <filter name="adopted" string="Adopted" domain="[('state', '=', 'adopted')]"/>
         <filter name="rejected" string="Rejected" domain="[('state', '=', 'rejected')]"/>
