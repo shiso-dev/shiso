@@ -1,4 +1,5 @@
-"""Whoever does not read an operation's steps is not told that it waits for a turn either."""
+"""Whoever does not read an operation's steps is not told the step that waits for a turn either; the
+status word is for all who see the operation."""
 
 import pytest
 
@@ -15,4 +16,4 @@ def test_the_wait_is_told_to_who_reads_the_steps(world, read_operation, logs):
     _, operation, _ = read_operation
     person = api_as(release_manager(world.a, logs=logs))
     data = person.get(url(operation)).json()
-    assert ("waits_for_turn" in data) is ("steps" in data) is (logs == "sanitized")
+    assert ("steps" in data) is (logs == "sanitized")

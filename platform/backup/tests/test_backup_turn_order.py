@@ -108,4 +108,4 @@ def test_the_page_of_one_behind_another_says_that_it_waits(server, boss):
         f"Waiting for another job on {server.on.name}."
     )
     found = shown(boss, newcomer)  # the word and the clock say what the step says
-    assert (found["run_seconds"], found["waits_for_turn"]) == (None, True)
+    assert (found["run_seconds"], found["status"]) == (None, "Queued")

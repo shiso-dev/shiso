@@ -22,7 +22,7 @@ const names = (found: HTMLElement) =>
   );
 
 it("shows a job that waits for its turn with the clock, and still", () => {
-  const found = at("Running", { state: "running", waits_for_turn: true });
+  const found = at("Queued", { state: "running" });
   const step = current(found);
   expect(step.querySelector(".lucide-clock")).not.toBeNull();
   expect(step.getAttribute("data-tone")).toBe("neutral");

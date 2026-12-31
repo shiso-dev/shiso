@@ -15,13 +15,13 @@ const current = (value: string, more: object) =>
   ).container.querySelector('[aria-current="step"]')!;
 const word = (step: Element) => step.children[1].textContent;
 
-it("says Waiting, not Running, while a job waits for its turn", () => {
-  const step = current("Running", { state: "running", waits_for_turn: true });
-  expect(word(step)).toBe("Waiting");
+it("says Queued, with no word of its own, while a job waits", () => {
+  const step = current("Queued", { state: "running" });
+  expect(word(step)).toBe("Queued");
 });
 
 it("says Running from its turn on", () => {
-  const step = current("Running", { state: "running", waits_for_turn: false });
+  const step = current("Running", { state: "running" });
   expect(word(step)).toBe("Running");
 });
 

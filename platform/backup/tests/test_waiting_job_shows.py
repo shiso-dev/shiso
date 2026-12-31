@@ -23,8 +23,8 @@ def test_only_the_job_that_waits_for_its_turn_says_so(server, boss):
     first, second = take(boss, server.a), take(boss, server.b, "k2")
     begin(first)
     assert ask(second) == WAIT
-    assert shown(boss, first)["waits_for_turn"] is False
-    assert shown(boss, second)["waits_for_turn"] is True
+    assert shown(boss, first)["status"] == "Running"
+    assert shown(boss, second)["status"] == "Queued"
 
 
 def test_a_backup_has_no_approval_step_also_when_cancelled_while_it_waits(server, boss):
