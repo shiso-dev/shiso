@@ -38,7 +38,7 @@ What works today, on the development stack:
 | **Clients and projects** | Keep each client's projects and environments (production, staging, development) apart. People only see the clients they've been given. |
 | **Servers and agents** | Install a small signed agent on a server with one command. It scans what runs there (Odoo services, PostgreSQL, the web proxy) and you adopt what you want SHISO to manage. |
 | **Monitoring** | Health and metrics per server and environment, incidents that open and close themselves, and an Attention page listing what needs you right now. |
-| **Logs and service control** | Read the logs of an environment from its page, and start, stop or restart its Odoo services. On production an administrator confirms with a sign-in code. |
+| **Logs and service control** | Read the logs of an environment, and restart, start or stop its Odoo from its page. Who may not do it alone asks for it. On production an administrator confirms with a sign-in code. |
 | **Backups (API only)** | Back up an Odoo database that the server's administrator has allowed. The backup stays on that server. |
 | **Git repositories** | Connect a project's repositories with a read-only key, and see which branch and commit each environment follows. |
 | **Notifications** | A bell and an inbox for mentions and for what happens on the records you follow. |

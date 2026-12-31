@@ -230,6 +230,59 @@ function Range({
   );
 }
 
+function Tiles({ tiles }: { tiles: Data[] }) {
+  if (!tiles.length) return null;
+  return (
+    <dl className={styles.tiles}>
+      {tiles.map((tile) => (
+        <Tile key={text(tile.key)} tile={tile} />
+      ))}
+    </dl>
+  );
+}
+
+function MoreValues({ tiles, values }: { tiles: Data[]; values: unknown }) {
+  const more = array(values).filter(
+    (item) => tiles.length > 0 && !NOT_LISTED.has(text(item.key)),
+  );
+  if (!more.length) return null;
+  return (
+    <details className={styles.more}>
+      <summary>More values</summary>
+      <dl>
+        {more.map((item) => (
+          <div key={text(item.key)}>
+            <dt>{text(item.label)}</dt>
+            <dd>{measure(Number(item.value), text(item.unit))}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+/** One server of an environment: its name for who may open servers, its one Odoo service where
+ * that is known, and its values. */
+function Server({ server }: { server: Data }) {
+  return (
+    <section className={styles.time}>
+      <h3 className={styles.heading}>
+        Its server
+        {text(server.name) && (
+          <>
+            , <RecordLink to={text(server.href)} label={text(server.name)} />
+          </>
+        )}
+      </h3>
+      {text(server.service) && (
+        <p className={styles.muted}>Odoo service: {text(server.service)}</p>
+      )}
+      <Tiles tiles={array(server.tiles)} />
+      <MoreValues tiles={array(server.tiles)} values={server.values} />
+    </section>
+  );
+}
+
 /** The Health tab of an environment or a server, all from the one `health` field: the state and
  * the agent, the values of the server a person looks at first, and how they went over time. A
  * server that is not heard from shows what to do instead of old numbers. */
@@ -243,17 +296,13 @@ export default function HealthPanel({ value, record }: FieldProps) {
   const charts = array(health.charts);
   // On an environment the checks and the charts are its own, the values are its server's.
   const environment = layers.length > 0;
-  const its = object(health.server);
-  const more = array(health.values).filter(
-    (item) => tiles.length > 0 && !NOT_LISTED.has(text(item.key)),
-  );
-  const values = tiles.length > 0 && (
-    <dl className={styles.tiles}>
-      {tiles.map((tile) => (
-        <Tile key={text(tile.key)} tile={tile} />
-      ))}
-    </dl>
-  );
+  // several servers, each under its own heading; else the one, when there is anything to show
+  const several = array(health.servers);
+  const servers = several.length
+    ? several
+    : tiles.length
+      ? [{ ...object(health.server), tiles, values: health.values }]
+      : [];
   return (
     <div className={styles.panel}>
       <div className={styles.first}>
@@ -285,7 +334,7 @@ export default function HealthPanel({ value, record }: FieldProps) {
           Readings are stored at the platform's time.
         </p>
       )}
-      {!environment && values}
+      {!environment && <Tiles tiles={tiles} />}
       {charts.length > 0 && (
         <section className={styles.time}>
           <div className={styles.first}>
@@ -305,32 +354,9 @@ export default function HealthPanel({ value, record }: FieldProps) {
           </div>
         </section>
       )}
-      {environment && tiles.length > 0 && (
-        <section className={styles.time}>
-          <h3 className={styles.heading}>
-            Its server
-            {text(its.name) && (
-              <>
-                , <RecordLink to={text(its.href)} label={text(its.name)} />
-              </>
-            )}
-          </h3>
-          {values}
-        </section>
-      )}
-      {more.length > 0 && (
-        <details className={styles.more}>
-          <summary>More values</summary>
-          <dl>
-            {more.map((item) => (
-              <div key={text(item.key)}>
-                <dt>{text(item.label)}</dt>
-                <dd>{measure(Number(item.value), text(item.unit))}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
+      {environment &&
+        servers.map((server, index) => <Server key={index} server={server} />)}
+      {!environment && <MoreValues tiles={tiles} values={health.values} />}
     </div>
   );
 }

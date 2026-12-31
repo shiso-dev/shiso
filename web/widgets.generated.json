@@ -33,7 +33,8 @@
   "view_widgets": [
     "chatter",
     "notice",
-    "problem_line"
+    "problem_line",
+    "stopped_line"
   ],
   "icons": [
     "activity",
@@ -48,6 +49,7 @@
     "check",
     "children",
     "circle-help",
+    "circle-stop",
     "circle-x",
     "clock",
     "code-xml",

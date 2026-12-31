@@ -18,8 +18,11 @@ from base.accounts.permission_keys import VIEW_INVENTORY
 from base.accounts.scoping import authority_of
 from base.inheritance import Extends, computed, once
 from base.tenancy.models import Environment
+from base.view_engine import access
 from discovery import workspace
 from fleet.agents.models import Agent, Host
+from fleet.operations.models import Operation
+from fleet.operations.read_api import display_name
 from fleet.permission_keys import DISCOVER_HOSTS
 from mail.thread import MailThread
 from monitoring import environment_state, health, ingest, probes
@@ -48,6 +51,18 @@ class AgentMonitoring(Extends):
         return agents.annotate(last_sample=Subquery(newest.values("received_at")[:1]))
 
 
+STOPPED = {
+    "type": "object",
+    "nullable": True,
+    "required": ["at", "by", "href"],
+    "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "by": {"type": "string", "nullable": True},
+        "href": {"type": "string", "nullable": True},
+    },
+}
+
+
 class EnvironmentMonitoring(Extends):
     _inherit = "tenancy.Environment"
 
@@ -65,7 +80,29 @@ class EnvironmentMonitoring(Extends):
     def health(cls, records: Sequence[Environment], request: Request) -> dict[Any, Any]:
         """Process, endpoint and business layers, the server's values, the agent connection."""
         servers = authority_of(request).holds(DISCOVER_HOSTS, "all")
-        return health.for_environments(records, servers=servers)
+        ctx = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
+        return health.for_environments(records, servers=servers, ctx=ctx)
+
+    @computed(schema=STOPPED, detail_only=True)
+    def stopped_on_purpose(
+        cls, records: Sequence[Environment], request: Request
+    ) -> dict[Any, Any]:
+        """By whom and when its Odoo was stopped; who only for who may read that operation."""
+        states = environment_state.states(request, records)
+        ids = [state.stop for state in states.values() if state.stop]
+        ctx = authority_of(request, VIEW_INVENTORY, fresh_in_writes=True)
+        found = Operation.objects.filter(pk__in=ids).select_related("principal")
+        readable = access.load().scoped("operations.Operation", ctx).filter(pk__in=ids)
+        seen = set(readable.values_list("pk", flat=True)) if ids else set()
+        stops = {
+            op.pk: {
+                "at": (op.finished_at or op.created_at).isoformat(),
+                "by": display_name(op.principal) if op.pk in seen else None,
+                "href": f"/operations/{op.pk}" if op.pk in seen else None,
+            }
+            for op in found
+        }
+        return {pk: stops.get(state.stop) for pk, state in states.items()}
 
 
 ALERT = {

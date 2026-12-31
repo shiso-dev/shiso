@@ -11,11 +11,13 @@ from django.db.models import Count, Min, Q, QuerySet
 from rest_framework.request import Request
 
 from base.accounts import permission_keys
+from base.accounts.action_reasons import NotAllowed
 from base.accounts.authority import AuthorityContext
 from base.accounts.scoping import authority_of
 from base.inheritance import Extends, compute, computed, once
 from base.tenancy.models import Environment
-from discovery import capabilities, visibility, workspace
+from base.view_engine.model_api import ModelAction
+from discovery import adoption, capabilities, visibility, workspace
 from discovery import observation as observed
 from discovery.host_clients import with_client_summary
 from discovery.models import DriftProposal, Resource, Scan
@@ -25,6 +27,7 @@ from fleet.agents.models import Host
 from fleet.operations import service_buttons
 from fleet.operations.models import Operation
 from fleet.permission_keys import DISCOVER_HOSTS
+from fleet.service_control import planning
 from mail.extensions import with_chatter
 from mail.models import Message, TrackingValue
 from mail.thread import MailThread
@@ -360,6 +363,130 @@ class ResourceServiceControl(Extends):
     _inherit = "discovery.Resource"
 
     record_actions = tuple(service_buttons.service_button(verb) for verb in service_buttons.VERBS)
+
+
+NOTHING_TO_REPAIR = NotAllowed("Nothing to repair here.")
+
+
+def _open_change(resource: Any) -> Any:
+    return resource.proposals.filter(state=DriftProposal.State.OPEN).order_by("pk").last()
+
+
+def check_accept_change(ctx: AuthorityContext, resource: Any) -> str | None:
+    proposal = _open_change(resource) if resource.kind == "runtime" else None
+    if proposal is None:
+        return NOTHING_TO_REPAIR
+    proposal.resource = resource
+    return adoption.check_accept_proposal(adoption.adopt_context(ctx.user()), proposal)
+
+
+def _accept_change(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
+    from discovery.api import run_service  # the API of this module imports the models' extensions
+
+    run_service(lambda: adoption.resolve_proposal(request.user, _open_change(resource).pk, True))
+    return {}
+
+
+def check_assign_again(ctx: AuthorityContext, resource: Any) -> str | None:
+    """A database whose service is "replaced". Only an administrator's word repairs that."""
+    if resource.kind != "database" or resource.environment_id is None or not ctx.is_administrator:
+        return NOTHING_TO_REPAIR
+    serving = Resource.objects.filter(
+        kind="runtime",
+        state="adopted",
+        relations_out__kind="serves",
+        relations_out__target=resource,
+    ).distinct()
+    if all(service.judged()[1] != "replaced" for service in serving):
+        return NOTHING_TO_REPAIR
+    return adoption.check_edit(adoption.adopt_context(ctx.user()), resource)
+
+
+def _assign_again(request: Request, resource: Any, data: dict[str, Any]) -> dict[str, Any]:
+    from discovery.api import run_service
+
+    same = {"environment": resource.environment_id}
+    run_service(lambda: adoption.change_resource(request.user, resource.pk, "edit", same))
+    return {}
+
+
+DOUBT_LINE = {
+    "type": "object",
+    "nullable": True,
+    "required": ["tone", "icon", "text", "href", "more", "tab", "link"],
+    "properties": {
+        "tone": {"type": "string"},
+        "icon": {"type": "string"},
+        "text": {"type": "string"},
+        "href": {"type": "string", "nullable": True},
+        "more": {"type": "integer"},
+        "tab": {"type": "string"},
+        "link": {
+            "type": "object",
+            "nullable": True,
+            "properties": {"label": {"type": "string"}, "href": {"type": "string"}},
+            "required": ["label", "href"],
+        },
+    },
+}
+
+
+class ResourceRepair(Extends):
+    """The ways out for an Odoo service that changed its place: accept the change on the service,
+    or assign its database again."""
+
+    _inherit = "discovery.Resource"
+
+    record_actions = (
+        ModelAction(
+            key="accept_change", check=check_accept_change, run=_accept_change, shows_reason=True
+        ),
+        ModelAction(
+            key="assign_again", check=check_assign_again, run=_assign_again, shows_reason=True
+        ),
+    )
+
+    @computed(schema={"type": "string"}, detail_only=True)
+    def open_change(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """What changed, old and new, for whoever may accept it; else empty."""
+        ctx = authority_of(request)
+        found = {}
+        for resource in records:
+            allowed = check_accept_change(ctx, resource) is None
+            changes = _open_change(resource).changes if allowed else {}
+            found[resource.pk] = ", ".join(
+                f"{key.replace('_', ' ').capitalize()}: {change['from']} \u2192 {change['to']}"
+                for key, change in changes.items()
+            )
+        return found
+
+    @computed(schema=DOUBT_LINE, detail_only=True)
+    def service_doubt(cls, records: Sequence[Any], request: Request) -> dict[Any, Any]:
+        """Why this service cannot be controlled from its environment, with the database to assign
+        again where that is the way out."""
+        ctx = authority_of(request, permission_keys.VIEW_INVENTORY, fresh_in_writes=True)
+        return {resource.pk: cls._doubt(ctx, resource) for resource in records}
+
+    @staticmethod
+    def _doubt(ctx: AuthorityContext, resource: Any) -> dict[str, Any] | None:
+        if resource.kind != "runtime" or resource.state != "adopted":
+            return None
+        doubt = resource.judged()[1]
+        if doubt not in planning.DOUBTS:
+            return None
+        database = None
+        if doubt == "replaced":
+            served = resource.relations_out.filter(kind="serves").values("target")
+            database = visibility.visible_resources(ctx).filter(pk__in=served).order_by("pk").first()
+        return {
+            "tone": "warning",
+            "icon": "triangle-alert",
+            "text": planning.DOUBTS[doubt],
+            "href": None,
+            "more": 0,
+            "tab": "",
+            "link": database and {"label": database.name, "href": f"/resources/{database.pk}"},
+        }
 
 
 class ResourceThread(MailThread):

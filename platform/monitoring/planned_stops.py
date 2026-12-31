@@ -2,6 +2,7 @@
 (no table: the operations and samples say it)."""
 
 from collections import defaultdict
+import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import NamedTuple, cast
@@ -32,6 +33,7 @@ PROCESS_METRICS = {"probe.state", "probe.http_status", "probe.check_ok"}
 class Stops(NamedTuple):
     quiet: set[int]  # stopped on purpose
     before_start: dict[int, datetime]  # the end of the first start that succeeded after such a stop
+    by: dict[int, uuid.UUID]  # of the quiet ones: the operation that stopped the last of them
 
 
 class Event(NamedTuple):
@@ -39,6 +41,7 @@ class Event(NamedTuple):
     action: str
     succeeded: bool
     services: set[str]
+    operation: uuid.UUID
 
 
 def _events() -> list[Event]:
@@ -64,6 +67,7 @@ def _events() -> list[Event]:
                 action,
                 state == Operation.State.SUCCEEDED,
                 {step["resource"] for step in steps.get(pk) or ()},
+                pk,
             )
             for pk, action, state, started, finished in rows
         ),
@@ -73,23 +77,24 @@ def _events() -> list[Event]:
 
 def _history(
     events: list[Event], own: set[str], ran: Callable[[datetime, datetime], bool]
-) -> tuple[datetime | None, datetime | None]:
-    """For the services of one environment: since when all of them are stopped on purpose, and the
-    end of the first start or restart that succeeded after the last such stop. `ran` says whether
+) -> tuple[Event | None, datetime | None]:
+    """For the services of one environment: the stop since which all of them are stopped on
+    purpose, and the end of the first start or restart that succeeded after the last such stop. `ran` says whether
     the environment was seen running between two moments: then the stops before are forgotten."""
     down: set[str] = set()
-    since = border = None
+    since: Event | None = None
+    border = None
     awaited = False
     for event in events:
         mine = event.services & own
         if not mine:
             continue
-        if since and down == own and ran(since, event.at):
+        if since and down == own and ran(since.at, event.at):
             down, since, awaited = set(), None, False  # somebody started it on the server
         if event.action == STOP:
             down |= mine
             if down == own:
-                since, border, awaited = event.at, None, True
+                since, border, awaited = event, None, True
         else:
             down -= mine
             if awaited and event.succeeded:
@@ -150,7 +155,7 @@ def _ran(environment_id: int) -> Callable[[datetime, datetime], bool]:
 def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
     """An environment is stopped on purpose when every adopted Odoo service that serves it was
     stopped last, and it was not seen running since."""
-    found = Stops(set(), {})
+    found = Stops(set(), {}, {})
     events = _events()
     if not events:
         return found
@@ -161,8 +166,9 @@ def planned_stops(environments: Iterable[Environment], now: datetime) -> Stops:
     for environment_id, names in own.items():
         ran = _ran(environment_id)
         since, border = _history(events, names, ran)
-        if since and not ran(since, now):
+        if since and not ran(since.at, now):
             found.quiet.add(environment_id)
+            found.by[environment_id] = since.operation
         elif border:
             found.before_start[environment_id] = border
     return found

@@ -1,6 +1,7 @@
 """What is wrong with environments, as far as the person may read it: the one source of the list's
 columns, the mark in the side list and the line under an environment's name."""
 
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -65,6 +66,7 @@ class State:
     word: str  # Status
     look: dict[str, str] | None  # of a word that stands in place of Health's
     problem: Problem | None
+    stop: uuid.UUID | None  # the operation that stopped it on purpose
 
 
 def _as(look_of: tuple[str, str, str], text: str, short: str = "", **more: Any) -> Problem:
@@ -87,15 +89,22 @@ def _incident(rows: list[Incident]) -> Problem | None:
     )
 
 
-def _monitored(one: health.Judged, values: list[dict[str, Any]], disk: AlertRule) -> Problem | None:
+def _monitored(
+    one: health.Judged, servers: list[list[dict[str, Any]]], disk: AlertRule
+) -> Problem | None:
     """What Health and the server's disk say, the server named neither here nor by a link."""
     if not one.slots:
         return None
     if one.status in (*health.FAILED, "agent_gone"):
         word = health.STATUS_WORDS[one.status]
         return _as(("tenancy.Environment", "health_status", word), word)
-    cells = {value["key"]: value["value"] for value in values}
-    used = readings.value_of("host.disk_used_percent", cells) or 0
+    used = max(
+        (
+            readings.value_of("host.disk_used_percent", {v["key"]: v["value"] for v in values}) or 0
+            for values in servers
+        ),
+        default=0,
+    )
     if not one.connection["agent"]["connected"] or used < disk.threshold:
         return None
     return _as(
@@ -112,12 +121,12 @@ def _old_check(freshness: str) -> Problem | None:
 
 
 def _state(one: health.Judged, problem: Problem | None) -> State:
-    word = health.STATUS_WORDS[one.status] if one.slots else NOT_MONITORED
+    word = health.STATUS_WORDS[one.status] if one.slots or one.stop else NOT_MONITORED
     if problem is None or (one.slots and one.status in (*health.FAILED, "agent_gone")):
-        return State(word, None, problem)
+        return State(word, None, problem, one.stop)
     # never green or grey over a problem: its words stand there instead
     shown = {"label": problem.short, "tone": problem.tone, "icon": problem.icon}
-    return State(problem.short, shown, problem)
+    return State(problem.short, shown, problem, one.stop)
 
 
 def states(request: Request, records: Sequence[Any]) -> dict[int, State]:

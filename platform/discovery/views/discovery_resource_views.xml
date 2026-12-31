@@ -35,6 +35,13 @@
           <button name="restart" string="Restart" dialog="service" phone_menu="1"/>
           <button name="start" string="Start" dialog="service" phone_menu="1"/>
           <button name="stop" string="Stop..." class="btn-menu" destructive="1" dialog="service" phone_menu="1"/>
+          <button name="accept_change" string="Accept this change"
+                  confirm="You confirm that this is still the same Odoo service."
+                  confirm_fields="open_change"/>
+          <button name="assign_again" string="Assign again"
+                  confirm="Its Odoo service then counts as this environment's."
+                  confirm_fields="environment_link"/>
+          <field name="service_doubt" readonly="1" widget="problem_line"/>
           <button name="clear_history" string="Clear history" class="btn-menu" destructive="1" dialog="history"
                   confirm="This covers messages, notes and tracked changes. It cannot be undone."/>
         </header>
@@ -45,6 +52,8 @@
                  route="/hosts" reference_id="host"/>
           <field name="state_label" readonly="1" string="Status" widget="status"/>
           <field name="environment_link" readonly="1" string="Environment" widget="reference"/>
+          <field name="open_change" readonly="1" string="Changed"
+                 invisible="[('open_change', '=', '')]"/>
         </group>
         <group name="sharing">
           <field name="observation" readonly="1" string="Last checked" widget="observed"/>

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { usePageLocation } from "../../lib/use-page-location";
 import type { RecordData, ViewNode } from "../../lib/view-types";
-import { view_widgets } from "./Fields";
+import { Status, view_widgets } from "./Fields";
 import { Icon } from "./Icon";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
@@ -17,6 +17,8 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
     href: string | null;
     more: number;
     tab: string;
+    /** The way to where it is put right, where that is another record. */
+    link?: { label: string; href: string } | null;
   } | null;
   if (!line) return null;
   return (
@@ -27,6 +29,12 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
         <RecordLink to={line.href} label={line.text} />
       ) : (
         <span>{line.text}</span>
+      )}
+      {line.link && (
+        <>
+          {" "}
+          <RecordLink to={line.link.href} label={line.link.label} />
+        </>
       )}
       {line.more > 0 && (
         <>
@@ -45,6 +53,35 @@ function ProblemLine({ node, record }: { node: ViewNode; record: RecordData }) {
   );
 }
 view_widgets.add("problem_line", ProblemLine);
+
+/** By whom and when the Odoo was stopped: a state of its own, not a problem. */
+view_widgets.add("stopped_line", ({ node, record }) => {
+  const stop = record[node.field!] as {
+    at: string;
+    by: string | null;
+    href: string | null;
+  } | null;
+  if (!stop) return null;
+  const when = new Date(stop.at).toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return (
+    <p className={styles.problemLine}>
+      <Status
+        value=""
+        look={{
+          label: "Stopped on purpose",
+          tone: "neutral",
+          icon: "circle-stop",
+        }}
+      />
+      {stop.by ? ` by ${stop.by}` : ""}
+      {", "}
+      {stop.href ? <RecordLink to={stop.href} label={when} /> : when}
+    </p>
+  );
+});
 
 /** What a person must know before going on: the coloured note, in place of a label and value. */
 view_widgets.add("notice", ({ node, record }) => (
