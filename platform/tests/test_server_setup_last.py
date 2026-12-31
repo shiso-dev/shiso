@@ -37,6 +37,8 @@ def test_the_heartbeat_takes_the_day_of_the_yes() -> None:
     _, client = make_agent()
     server = {"approval_keys": [], "since": THEN}
     assert client.post("/agent/v1/heartbeat", {**HEARTBEAT, "server": server}).status_code == 200
+    server["since"] = THEN + "\n"  # `$` lets a line break at the end through
+    assert client.post("/agent/v1/heartbeat", {**HEARTBEAT, "server": server}).status_code == 400
 
 
 def test_a_yes_of_another_day_is_a_new_yes(allowed: Any) -> None:
