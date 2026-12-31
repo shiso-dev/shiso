@@ -83,7 +83,7 @@ func (s server) everyService(ctx context.Context) ([]string, error) {
 }
 
 type accountOf struct {
-	name, uid, home string
+	name, uid, gid, comment, home string
 }
 
 // account looks a user up by name or number.
@@ -93,7 +93,7 @@ func (s server) account(ctx context.Context, name string) (accountOf, error) {
 	if err != nil || len(f) != 7 {
 		return accountOf{}, fmt.Errorf("there is no user %q", name)
 	}
-	return accountOf{f[0], f[2], f[5]}, nil
+	return accountOf{name: f[0], uid: f[2], gid: f[3], comment: f[4], home: f[5]}, nil
 }
 
 // checkConf: where an odoo.conf may be. A deploy writes this file as root, and its place comes from the command
@@ -161,6 +161,7 @@ type process struct {
 	pid  string
 	uids []string // the user it was started as, the one it acts as, and two it can become again
 	argv []string
+	gids []string // its groups, which it keeps also when the user database takes one away
 }
 
 // running are the processes of a unit, also those in groups below its own. One that ends meanwhile is left out;
@@ -199,12 +200,19 @@ func (s server) running(p properties) (all []process, err error) {
 		if m == nil {
 			return nil, fmt.Errorf("the user of a process of %s cannot be read", p.one("Id"))
 		}
-		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00")})
+		var gids []string
+		for _, g := range gidLines.FindAllSubmatch(status, -1) {
+			gids = append(gids, strings.Fields(string(g[1]))...)
+		}
+		all = append(all, process{pid, strings.Fields(string(m[1])), strings.Split(strings.TrimRight(string(argv), "\x00"), "\x00"), gids})
 	}
 	return all, err
 }
 
-var uidLine = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+var (
+	uidLine  = regexp.MustCompile(`(?m)^Uid:([\t 0-9]+)$`)
+	gidLines = regexp.MustCompile(`(?m)^(?:Gid|Groups):([\t 0-9]*)$`)
+)
 
 // ended drops the errors that mean that a process or a group is gone.
 func ended(err error) error {
@@ -222,6 +230,9 @@ func startsOdoo(argv []string) bool {
 		return strings.HasPrefix(base, "odoo") || strings.HasPrefix(base, "openerp")
 	}
 	for i, arg := range argv {
+		if strings.HasSuffix(arg, ".conf") {
+			continue // a settings file is often called odoo.conf, whatever reads it
+		}
 		if i > 0 && argv[i-1] == "-m" || i == 0 || !strings.HasPrefix(arg, "-") {
 			if named(arg) {
 				return true
@@ -440,6 +451,26 @@ func (s server) variables(l List, p properties, who accountOf) (own string, err 
 	return s.pythonPathOf(l, p, lines, string(environ), who)
 }
 
+// accountOfUnit is the user that systemd runs a unit as; without one it can take its name from the unit. Two names can
+// have one number, so users are compared by number. known keeps the answers.
+func (s server) accountOfUnit(ctx context.Context, p properties, known map[string]accountOf) accountOf {
+	user := p.one("User")
+	if user == "" && p.one("DynamicUser") == "yes" {
+		user = strings.TrimSuffix(p.one("Id"), ".service")
+	} else if user == "" {
+		user = "root"
+	}
+	if a, seen := known[user]; seen {
+		return a
+	}
+	a, err := s.account(ctx, user)
+	if err != nil {
+		a = accountOf{name: user} // a user that is not there runs nothing
+	}
+	known[user] = a
+	return a
+}
+
 // reached is one thing of another environment that the code of this one can reach.
 type reached struct {
 	what string // service:<unit>, database:<name>, or unknown
@@ -462,12 +493,13 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 	if err != nil {
 		return nil, err
 	}
-	accounts := map[string]accountOf{}
+	accounts := map[string]accountOf{who.name: who, who.uid: who}
 	for _, p := range all {
 		unit := p.one("Id")
+		other := s.accountOfUnit(ctx, p, accounts)
 		// The unit counts here, and not what runs in it: one job of cron's that runs as Odoo's user gives nobody root's rights.
-		if user := p.one("User"); unit != l.systemd() && p.one("LoadState") == "loaded" && (user == who.name || user == who.uid) {
-			if err := s.equalToRoot(ctx, unit, p, who); err != nil {
+		if unit != l.systemd() && p.one("LoadState") == "loaded" && other.uid == who.uid {
+			if err := s.equalToRoot(ctx, unit, p, other); err != nil {
 				return nil, fmt.Errorf("%w. It runs as the user of %s, so code that is deployed here could get there", err, l.systemd())
 			}
 		}
@@ -481,19 +513,6 @@ func (s server) sharedWith(ctx context.Context, l List, who accountOf, outside [
 		}
 		if unit == l.systemd() || p.one("LoadState") != "loaded" && len(running) == 0 {
 			continue
-		}
-		user := p.one("User")
-		if user == "" && p.one("DynamicUser") == "yes" {
-			user = strings.TrimSuffix(unit, ".service")
-		} else if user == "" {
-			user = "root"
-		}
-		other, seen := accounts[user]
-		if !seen {
-			if other, err = s.account(ctx, user); err != nil {
-				other = accountOf{name: user} // a user that is not there runs nothing
-			}
-			accounts[user] = other
 		}
 		// Below a manager, an init script or sudo the unit says root, and the processes say who it is.
 		if other.uid == who.uid || slices.ContainsFunc(running, func(r process) bool { return slices.Contains(r.uids, who.uid) }) {
@@ -678,34 +697,46 @@ func (s server) roleOf(ctx context.Context, owner int, set odooSettings, role st
 	return pg, nil
 }
 
+// serviceUnit is what is asked first of every service that SHISO is to get a hand on: it is one of this server under
+// its own name, it runs, and its user is not root and has a number of its own.
+func (s server) serviceUnit(ctx context.Context, unit string) (p properties, who accountOf, err error) {
+	units, err := s.units(ctx, unit)
+	if err != nil {
+		return nil, who, err
+	}
+	p = units[0]
+	if p.one("LoadState") != "loaded" || p.one("Id") != unit {
+		return nil, who, fmt.Errorf("%s is not a service of this server, or only another name of one", unit)
+	}
+	if p.one("User") == "" || p.one("DynamicUser") == "yes" {
+		return nil, who, fmt.Errorf("%s runs as root, or without a user of its own: give the service one first", unit)
+	}
+	if pid := p.one("MainPID"); pid == "" || pid == "0" {
+		return nil, who, fmt.Errorf("%s is not running: start it, its settings are read from the running service", unit)
+	}
+	if who, err = s.account(ctx, p.one("User")); err != nil {
+		return nil, who, err
+	}
+	if who.uid == "0" {
+		return nil, who, fmt.Errorf("%s runs as root: give the service a user of its own first", unit)
+	}
+	// The user of an Odoo has a number of its own, so that a rule of PostgreSQL means this user and no other.
+	if first, err := s.account(ctx, who.uid); err != nil || first.name != who.name {
+		return nil, who, errors.Join(err, fmt.Errorf("the user %q of %s shares its number with %q: give it a number of its own", who.name, unit, first.name))
+	}
+	return p, who, nil
+}
+
 // look reads everything about a service that the list says or that the rules need: it fills in the list, names
 // with whom the service is shared, and is an error for what is never allowed.
 func (s server) look(ctx context.Context, l *List) (shared []reached, err error) {
 	unit := l.systemd()
-	units, err := s.units(ctx, unit)
-	if err != nil {
-		return nil, err
-	}
-	p := units[0]
-	if p.one("LoadState") != "loaded" || p.one("Id") != unit {
-		return nil, fmt.Errorf("%s is not a service of this server, or only another name of one", unit)
-	}
-	if p.one("User") == "" || p.one("DynamicUser") == "yes" {
-		return nil, fmt.Errorf("%s runs as root, or without a user of its own: give the service one first", unit)
-	}
-	if pid := p.one("MainPID"); pid == "" || pid == "0" {
-		return nil, fmt.Errorf("%s is not running: start it, its settings are read from the running service", unit)
-	}
-	who, err := s.account(ctx, p.one("User"))
+	p, who, err := s.serviceUnit(ctx, unit)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.equalToRoot(ctx, unit, p, who); err != nil {
 		return nil, err
-	}
-	// The user of an Odoo has a number of its own, so that a rule of PostgreSQL means this user and no other.
-	if first, err := s.account(ctx, who.uid); err != nil || first.name != who.name {
-		return nil, errors.Join(err, fmt.Errorf("the user %q of %s shares its number with %q: give it a number of its own", who.name, unit, first.name))
 	}
 	if err := s.unitIsRoots(ctx, unit, p, who); err != nil {
 		return nil, err

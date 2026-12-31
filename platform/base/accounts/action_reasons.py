@@ -74,6 +74,12 @@ ADMINISTRATOR_ROLE_FIXED = (
 OVERRIDE_ADMINISTRATOR = "An administrator's permissions are fixed. Change their access instead."
 OVERRIDE_SERVICE_ACCOUNT = "A service account takes its permissions from its role and its owner."
 OVERRIDE_ARCHIVED = "A former client user cannot be given permissions."
+SELF_APPROVAL = "Waits for somebody else who may approve, because you asked for it."
+SELF_APPROVAL_NOBODY = (
+    "You asked for this operation and nobody else may approve it. "
+    "Give somebody else the permission to approve, "
+    'or switch off "The approver must be someone else".'
+)
 REJECT_STATE = "Only an operation waiting for approval can be rejected."
 CANCEL_PRINCIPAL = NotAllowed(
     "Only the person who asked for this operation can cancel it. "

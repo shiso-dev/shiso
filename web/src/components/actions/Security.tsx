@@ -103,7 +103,14 @@ export default function Security() {
       const saved = await services.data.write<Limits>(
         "/api/v1/session-limits",
         "PATCH",
-        { idle_minutes: Number(idle), max_hours: Number(hours) },
+        {
+          ...(idle !== String(limits.data?.idle_minutes) && {
+            idle_minutes: Number(idle),
+          }),
+          ...(hours !== String(limits.data?.max_hours) && {
+            max_hours: Number(hours),
+          }),
+        },
       );
       services.queryClient.setQueryData(["session-limits"], saved);
       setErrors({});

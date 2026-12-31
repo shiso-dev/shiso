@@ -15,6 +15,7 @@ from base.accounts import action_reasons as reasons
 from base.accounts.authority import AuthorityContext
 from base.accounts.models import User
 from base.audit import services as audit
+from base.configuration import values
 from fleet.agents.models import AgentTask
 from fleet.agents.steps import (
     RESULT_GRACE,
@@ -132,6 +133,9 @@ def retry_operation(actor: User, operation: Operation) -> Operation:
         ).count()
         + 1
     )
+    values.forget()  # a stale "on" would destroy a good approval
+    if values.settings_value(approvals.MUST_DIFFER):
+        approvals.drop_own_approvals(actor, operation)
     approval = approvals.current_valid_approval(operation)
     operation = services.transition(operation, S.QUEUED if approval else S.WAITING_FOR_APPROVAL)
     outbox.enqueue_start(operation, attempt)

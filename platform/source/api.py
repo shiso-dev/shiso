@@ -199,6 +199,7 @@ class RepositorySerializer(ActionSerializer[Repository]):
         ]  # fmt: skip
         read_only_fields = ["id", "public_key", "state", "checked_at", "reached_at", "left_out"]
         validators: list[Any] = []  # `_once` and `_one_main` say it at the field it is about
+        judged_with = {"allow_internal": ["address"], "address": ["allow_internal"]}
 
     def validate_project(self, value: Project) -> Project:
         if self.instance and value != self.instance.project:

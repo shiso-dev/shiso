@@ -57,7 +57,8 @@ func TestTheUnitsOfEveryTemplate(t *testing.T) {
 	name := regexp.MustCompile(`^shiso-(job-(` + strings.Join(kinds, "|") + `)-[a-z0-9][a-z0-9-]*|copy-[a-z0-9-]+)$`)
 	deploy := List{Name: "acme-prod", Environment: 41, Service: "systemd:odoo-17.service"}
 	restore := restoreUnit{Name: "acme", Environment: "41", Service: "odoo-17.service"}
-	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render()}
+	texts := map[string]string{good().unit(): good().render(), deploy.unitName(): deploy.render("/etc/odoo"), restore.unit(): restore.render(),
+		fetchName(41): fetchText(deploy, "shiso-agent")}
 	if len(texts) != len(kinds) {
 		t.Fatalf("%d kinds, %d templates tested", len(kinds), len(texts))
 	}

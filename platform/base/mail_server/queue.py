@@ -1,0 +1,231 @@
+"""The one queue for outgoing email. A module registers a source at start-up (`register`): the
+queue stores only who and when, and asks the source for the text at each attempt, so access and
+the recipient are checked again every time.
+
+`add` writes a row in the caller's transaction and the job `mail_send_queue` sends it. A caller
+that already runs in a worker adds it with `attempts` (that attempt counted, the retry due later)
+and calls `attempt` itself, after its commit.
+
+An attempt is counted and committed before the send, and the send holds no transaction: a worker
+that dies leaves the count, and a slow mail server holds back nothing else."""
+
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from email.utils import make_msgid
+from time import monotonic
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import transaction
+from django.utils import timezone
+
+from base.audit.redaction import scrub_error_text
+from base.configuration.values import settings_value
+from base.mail_server import services
+from base.mail_server.models import OutgoingMail
+
+log = logging.getLogger(__name__)
+ALERT, NORMAL = 1, 10  # priorities: an alert does not wait behind other email
+RUN_SECONDS = 60  # a run takes no new row after this: under the heartbeat's 3 minutes
+DEFAULT_STEPS = [1, 5, 30, 120]
+LONGEST_STEP = 7 * 24 * 60  # minutes: a week
+MAX_ERROR = 300
+NOT_WRITTEN = "The email could not be written. The server log has the details."
+NO_SOURCE = "Nothing can write this email any more."
+BAD_ADDRESS = "The address is not one email address."
+
+
+@dataclass(frozen=True)
+class Content:
+    """One email as it is sent now. `to` blank: the row's address."""
+
+    subject: str
+    text: str
+    to: str = ""
+    headers: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Skip:
+    """This email must not be sent, and why."""
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class Source:
+    compose: Callable[[OutgoingMail], Content | Skip]
+    settled: Callable[[OutgoingMail], None]  # told each result, in the transaction that stores it
+
+
+_sources: dict[str, Source] = {}
+
+
+def register(
+    key: str,
+    compose: Callable[[OutgoingMail], Content | Skip],
+    settled: Callable[[OutgoingMail], None],
+) -> None:
+    _sources[key] = Source(compose, settled)
+
+
+def unregister(key: str) -> None:
+    _sources.pop(key, None)
+
+
+def retry_steps(raw: str) -> list[int]:
+    """Whole minutes, each from one to a week, comma separated; ValueError says what is wrong."""
+    parts = [part.strip() for part in raw.split(",")]
+    if not all(part.isdigit() and int(part) > 0 for part in parts):
+        raise ValueError("must be whole minutes above zero, separated by commas")
+    steps = [int(part) for part in parts]
+    if max(steps) > LONGEST_STEP:
+        raise ValueError(
+            f"must be at most {LONGEST_STEP} minutes (a week) each, such as 1,5,30,120"
+        )
+    return steps
+
+
+def check_retry_minutes(raw: str, record: object = None) -> None:
+    retry_steps(raw)
+
+
+def backoff(attempts: int) -> timedelta:
+    """The wait after attempt number `attempts`: the steps in minutes, the last one repeating."""
+    try:
+        steps = retry_steps(str(settings_value("base.mail_retry_minutes")))
+    except (
+        ValueError
+    ):  # the setting is checked when saved; a value that got in anyway cannot stop sending
+        steps = DEFAULT_STEPS
+    return timedelta(minutes=steps[min(attempts, len(steps)) - 1])
+
+
+def max_attempts() -> int:
+    return int(settings_value("base.mail_max_attempts"))
+
+
+def add(
+    address: str,
+    *,
+    source: str = "",
+    source_id: int | None = None,
+    priority: int = NORMAL,
+    attempts: int = 0,
+) -> OutgoingMail:
+    """A new row, in the caller's transaction. With `attempts` it is taken: that many are counted,
+    this one included, and the caller sends it with `attempt`."""
+    now = timezone.now()
+    host = urlsplit(settings.SHISO_BASE_URL).hostname
+    return OutgoingMail.objects.create(
+        address=address,
+        source=source,
+        source_id=source_id,
+        priority=priority,
+        attempts=attempts,
+        next_attempt_at=now + backoff(attempts) if attempts else now,
+        message_id=make_msgid(domain=host),
+    )
+
+
+def claim(now: datetime) -> OutgoingMail | None:
+    """The next due row, its attempt counted and its retry set, committed."""
+    with transaction.atomic():
+        row = (
+            OutgoingMail.objects.select_for_update(skip_locked=True)
+            .filter(state__in=OutgoingMail.WAITING, next_attempt_at__lte=now)
+            .order_by("priority", "next_attempt_at", "id")
+            .first()
+        )
+        if row is None:
+            return None
+        row.attempts += 1
+        row.next_attempt_at = now + backoff(row.attempts)
+        row.save(update_fields=["attempts", "next_attempt_at"])
+        return row
+
+
+def _composed(row: OutgoingMail) -> Content | Skip | services.Sent:
+    if (source := _sources.get(row.source)) is None:
+        return Skip(NO_SOURCE)
+    try:
+        return source.compose(row)
+    except Exception as exc:  # one module's fault must not stop the queue; its words may be text
+        log.error("Email %s could not be written: %s", row.pk, type(exc).__name__)
+        return services.Sent(ok=False, error=NOT_WRITTEN)
+
+
+def _one_line(value: str) -> str:
+    return " ".join(value.split())
+
+
+def _send(row: OutgoingMail, content: Content) -> services.Sent | Skip:
+    try:
+        validate_email(row.address)
+    except ValidationError:
+        return Skip(BAD_ADDRESS)
+    if (server := services.first_active()) is None:
+        return services.Sent(ok=False, error=services.NO_SERVER)
+    headers = {name: _one_line(value) for name, value in content.headers.items()}
+    headers["Message-ID"] = row.message_id
+    subject = _one_line(content.subject)
+    return services.deliver(server, row.address, subject, content.text, headers)
+
+
+def attempt(row: OutgoingMail, content: Content | None = None) -> OutgoingMail:
+    """Send a claimed row and store the result. `content`: from a caller with no source."""
+    found = content or _composed(row)
+    if isinstance(found, Content):
+        row.address = (found.to or row.address)[:254]
+        try:
+            found = _send(row, found)
+        except Exception as exc:  # such as a password the vault cannot open: a failed attempt
+            log.error("Email %s could not be sent: %s", row.pk, type(exc).__name__)
+            found = services.Sent(ok=False, error=services.NOT_SENT)
+    return _settle(row, found)
+
+
+def _settle(claimed: OutgoingMail, result: services.Sent | Skip) -> OutgoingMail:
+    with transaction.atomic():
+        row = OutgoingMail.objects.select_for_update().filter(pk=claimed.pk).first()
+        if row is None or row.state not in OutgoingMail.WAITING:
+            return row or claimed  # removed meanwhile, or already final
+        row.address = claimed.address
+        if isinstance(result, Skip):
+            row.state, error = OutgoingMail.State.SKIPPED, result.reason
+        elif result.ok:
+            row.state, error = OutgoingMail.State.SENT, ""
+        elif row.source and row.attempts < max_attempts():
+            row.state, error = OutgoingMail.State.FAILED, result.error
+        else:  # without a source there is nothing to write it again
+            row.state, error = OutgoingMail.State.GAVE_UP, result.error
+        row.last_error = scrub_error_text(error)[:MAX_ERROR]
+        if row.state != OutgoingMail.State.FAILED:
+            row.next_attempt_at, row.stopped_at = None, timezone.now()
+        row.save()
+        _tell(row)
+        return row
+
+
+def _tell(row: OutgoingMail) -> None:
+    """A source that fails to take the result must not undo it: a sent email would go again."""
+    if source := _sources.get(row.source):
+        try:
+            with transaction.atomic():
+                source.settled(row)
+        except Exception as exc:
+            log.error("Email %s: its result was not taken over: %s", row.pk, type(exc).__name__)
+
+
+def send_due(now: datetime | None = None) -> int:
+    """Returns how many rows were tried. `now` is for tests: without it every row is claimed at its
+    own time, so a long run does not shorten a retry."""
+    tried, stop = 0, monotonic() + RUN_SECONDS
+    while monotonic() < stop and (row := claim(now or timezone.now())) is not None:
+        attempt(row)
+        tried += 1
+    return tried

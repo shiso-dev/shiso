@@ -68,7 +68,7 @@ func TestAfterTheRemovalNothingWaits(t *testing.T) {
 func TestAnOrderThatFitsNoBackupRemovesNothing(t *testing.T) {
 	other := filepath.Join(t.TempDir(), "keep")
 	write(t, other, "x")
-	for _, order := range []string{"remove-", "remove-..", "remove-" + second, "remove-keep", "remove-" + first + ".not-complete", "remove-" + SendingMark, first} {
+	for _, order := range []string{"remove-", "remove-..", "remove-" + second, "remove-keep", "remove-" + first + ".not-complete", "remove-" + SendingMark + first, first} {
 		j := foldersOf(t, first, "keep")
 		if err := os.Symlink(filepath.Dir(other), filepath.Join(j.Folder, "20261220T101634Z-cccccccc.not-complete")); err != nil {
 			t.Fatal(err)
@@ -88,7 +88,7 @@ func TestAnOrderThatFitsNoBackupRemovesNothing(t *testing.T) {
 
 func TestABackupThatIsBeingSentIsNotRemoved(t *testing.T) {
 	j := foldersOf(t, first)
-	write(t, filepath.Join(j.Folder, first, SendingMark), "")
+	write(t, filepath.Join(j.Request, SendingMark+first), "")
 	write(t, filepath.Join(j.Request, "remove-"+first), "")
 	if err := j.clear(); err != nil || j.removed != 0 || !slices.Equal(left(t, j), []string{first}) {
 		t.Errorf("%v %d %v", err, j.removed, left(t, j))
@@ -106,7 +106,7 @@ func TestTheOneThatWaitsIsNamed(t *testing.T) {
 	if got := j.unsent(); got != first {
 		t.Errorf("%q", got)
 	}
-	write(t, filepath.Join(j.Folder, first, SendingMark), "") // since then
+	write(t, filepath.Join(j.Request, SendingMark+first), "") // since then
 	if got := j.unsent(); got != second {
 		t.Errorf("%q", got)
 	}

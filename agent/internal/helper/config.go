@@ -228,6 +228,11 @@ func EditUnits(text, unit string, allow bool) (string, error) {
 	return edit(text, []string{"allow_units", "allow_log_units"}, nil, unit, allow)
 }
 
+// EditList is EditUnits for one of the two lists: "allow_units" or "allow_log_units".
+func EditList(text, key, unit string, allow bool) (string, error) {
+	return edit(text, []string{key}, nil, unit, allow)
+}
+
 // AllowPath adds a pattern to allow_paths in helper.toml's text. Without that key the defaults count, and
 // writing the key ends that: they are written with it.
 func AllowPath(text, pattern string) (string, error) {

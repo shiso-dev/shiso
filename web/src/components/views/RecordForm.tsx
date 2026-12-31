@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
 import { useRecordForm, type RecordForm } from "../../lib/use-record-form";
@@ -54,7 +54,10 @@ export function RecordFormHost({
   discard: () => void;
   children: (form: RecordForm) => ReactNode;
 }) {
-  const form = useRecordForm({ config, metadata, record, defaults });
+  const state = useRecordForm({ config, metadata, record, defaults });
+  // A new record's form stays busy after its Save, until the new page replaces it.
+  const [made, setMade] = useState(false);
+  const form = made ? { ...state, pending: true } : state;
   const host = useRecordFrameHost("save");
   const root = useRef<HTMLFormElement>(null);
   const creating = !record;
@@ -65,10 +68,11 @@ export function RecordFormHost({
   async function commit() {
     if (form.busy.current) return;
     const result = await form.save();
+    if (result && !record) setMade(true);
     if (result && !going.current) saved(result);
   }
   function leave() {
-    if (form.busy.current) return;
+    if (form.busy.current || made) return;
     form.finish();
     discard();
   }

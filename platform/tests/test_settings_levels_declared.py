@@ -18,6 +18,11 @@ from base.view_engine import data_files
 
 KEY = "sample.memory_mb"
 BEFORE = [("configuration", "0006_operations_kept_a_year")]
+# Moved to another module since then, with the value.
+MOVED = {
+    "monitoring.delivery_retry_minutes": "base.mail_retry_minutes",
+    "monitoring.delivery_max_attempts": "base.mail_max_attempts",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -67,7 +72,7 @@ def test_a_level_on_a_setting_that_protects_shiso_is_refused():
         "base.invite_link_hours", "base.api_token_default_days", "base.api_token_max_days",
         "fleet.enrollment_link_minutes",
         # approval, and the record of who did what
-        "fleet.approval_valid_hours", "base.audit_retention_days",
+        "fleet.approval_valid_hours", "fleet.approver_must_differ", "base.audit_retention_days",
         "base.system_audit_retention_days", "fleet.operation_retention_days",
         # SHISO's own server
         "base.search_rate_per_minute", "base.export_row_limit",
@@ -186,4 +191,4 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
         MigrationExecutor(connection).migrate(leaves)
         values.forget()
     assert len(before) >= 38
-    assert {key: values.settings_value(key) for key in before} == before
+    assert {key: values.settings_value(MOVED.get(key, key)) for key in before} == before

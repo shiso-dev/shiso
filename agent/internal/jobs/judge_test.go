@@ -335,12 +335,13 @@ func TestBackupReadsSmallFilesOnly(t *testing.T) {
 		"/proc/102/cmdline is too large":   func(w *world) { w.sparse("/proc/102/cmdline") },
 	} {
 		w := newWorld(t)
+		w.users["nobody"] = "65534 nobody"
 		w.service("b.service", "nobody", "/usr/bin/odoo -c /etc/odoo/odoo.conf")
 		change(w)
 		here = w.s
 		u := good()
 		u.Service = "b.service"
-		if _, err := inspect(t.Context(), &u); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := here.inspect(t.Context(), &u); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)
 		}
 	}

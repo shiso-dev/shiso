@@ -5593,6 +5593,7 @@ export interface components {
             readonly id: number;
             readonly key: string;
             readonly label: string;
+            readonly help: string;
             readonly type: components["schemas"]["SettingTypeEnum"];
             readonly current: string;
             readonly actions: {
@@ -5607,8 +5608,12 @@ export interface components {
                     hidden?: true;
                 };
             };
-            readonly help: string;
             readonly default: string;
+            readonly default_text: string;
+            /** @description What the input of `value` differs in by the setting's type; the value stays text. */
+            readonly value_input: {
+                [key: string]: unknown;
+            };
             readonly minimum: number | null;
             readonly maximum: number | null;
             readonly sensitive: boolean;
@@ -5620,6 +5625,7 @@ export interface components {
             readonly id: number;
             readonly key: string;
             readonly label: string;
+            readonly help: string;
             readonly type: components["schemas"]["SettingTypeEnum"];
             readonly current: string;
             readonly actions: {

@@ -716,8 +716,14 @@ def test_a_clock_that_ran_ahead_does_not_hide_the_line(last_run):
 
 
 @pytest.mark.django_db
-def test_an_installation_with_only_a_daily_job_waits_three_days(last_run, settings, add_module):
+def test_an_installation_with_only_a_daily_job_waits_three_days(
+    last_run, settings, add_module, monkeypatch
+):
     """A job with a workflow of its own does not say when it ran, so it does not count here."""
+    from base import schedules
+
+    daily = [j for j in schedules.SCHEDULES if j.every >= timedelta(days=1)]  # not the mail queue
+    monkeypatch.setattr(schedules, "SCHEDULES", daily)
     settings.SHISO_MODULES = [m for m in settings.SHISO_MODULES if m.name == "base"]
     settings.SHISO_PRUNE_SCHEDULES = False
     add_module("tidy", schedules=job("tidy_up", kind="command_job"))
@@ -830,7 +836,7 @@ def test_the_jobs_of_a_module_that_is_no_longer_loaded_go_and_those_of_others_st
     settings.SHISO_MODULES = [m for m in settings.SHISO_MODULES if m.name == "base"]
     base = {worker.schedule_id(one.id) for one in scheduling.declared()}
     asyncio.run(worker.reconcile_schedules(client))
-    assert len(base) == 6 and base < everything
+    assert len(base) == 8 and base < everything
     assert set(client.schedules) == base | {"another-queue:shiso-lease-sweep"}
 
 
