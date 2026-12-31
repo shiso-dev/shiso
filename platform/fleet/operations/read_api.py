@@ -27,7 +27,6 @@ from base.audit.redaction import (
     FILE_MARK,
     scrub_document,
     scrub_error_text,
-    scrub_secrets,
 )
 from base.view_engine.looks import look
 from fleet import permission_keys
@@ -509,7 +508,7 @@ class OperationDetailSerializer(OperationSerializer):
                 **(
                     {
                         "needs_attention": task.needs_attention,
-                        "attention_reason": scrub_secrets(task.attention_reason),
+                        "attention_reason": scrub_error_text(task.attention_reason),
                         # why it failed, in the agent's words; it may send anything
                         **(
                             {"message": scrub_error_text(task.message)[:MAX_MESSAGE]}

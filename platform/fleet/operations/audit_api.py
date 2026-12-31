@@ -9,7 +9,7 @@ from rest_framework import serializers
 from base.accounts.api import IsAdministrator
 from base.accounts.list_views import ListAPIView
 from base.audit.models import AuditEvent
-from base.audit.redaction import scrub_document
+from base.audit.redaction import scrub_audit_detail
 from fleet.operations.models import Operation
 
 
@@ -26,7 +26,7 @@ class OperationAuditSerializer(serializers.ModelSerializer[AuditEvent]):
         return (obj.actor.get_full_name() or obj.actor.username) if obj.actor else "System"
 
     def get_detail(self, obj: AuditEvent) -> dict[str, Any]:
-        return dict(scrub_document(obj.detail))
+        return dict(scrub_audit_detail(obj.detail))
 
 
 class OperationAuditView(ListAPIView):

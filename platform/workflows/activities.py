@@ -19,7 +19,7 @@ from temporalio.exceptions import ApplicationError
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
-from base.audit.redaction import scrub_secrets
+from base.audit.redaction import scrub_error_text
 from base.configuration import values
 from base.runner import runs
 from base.runner.errors import _db as _db
@@ -252,7 +252,10 @@ def _needs_attention(operation: Operation, reason: str) -> None:
         operation,
         client=services.audit_client(operation),
         outcome=AuditEvent.Outcome.FAILED,
-        detail={"reason": scrub_secrets(reason)[:MAX_REASON], **steps.service_results(operation)},
+        detail={
+            "reason": scrub_error_text(reason)[:MAX_REASON],
+            **steps.service_results(operation),
+        },
     )
 
 
@@ -325,7 +328,7 @@ def finish(operation_id: str, outcome: str, reason: str) -> str:
             client=services.audit_client(operation),
             outcome=AuditEvent.Outcome.FAILED,
             detail={
-                "reason": scrub_secrets(reason)[:MAX_REASON],
+                "reason": scrub_error_text(reason)[:MAX_REASON],
                 **steps.service_results(operation),
             },
         )
@@ -431,7 +434,7 @@ def run_agent_task(
             record_service_state(task.agent.host_id, task.args, verdict.output or {})
     if not watched and not steps.has_jobs(operation):  # with one, `finish` gives all back together
         steps.release_if_clean(task, verdict)
-    return {"outcome": verdict.outcome, "reason": verdict.reason}
+    return {"outcome": verdict.outcome, "reason": scrub_error_text(verdict.reason)}
 
 
 @activity.defn(name="watch_job")
@@ -454,7 +457,7 @@ def watch_job(operation_id: str, step_id: str, last: bool) -> dict[str, str]:
         end = job_watch.end_of(operation, step_id)
         if end is not None:
             _record_result(operation, step_id, end.task, end.verdict.output)
-            return {"outcome": end.verdict.outcome, "reason": end.verdict.reason}
+            return {"outcome": end.verdict.outcome, "reason": scrub_error_text(end.verdict.reason)}
         if last:
             _needs_attention(operation, "the end of the job was not heard in its longest time")
             return {"outcome": "needs_attention", "reason": "no_end"}

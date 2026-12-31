@@ -31,6 +31,7 @@ from django.utils import timezone
 from base.accounts.services import system_actor
 from base.audit import services as audit
 from base.audit.models import AuditEvent
+from base.audit.redaction import scrub_error_text
 from discovery.models import Resource, Scan
 from discovery.observation import rescan_interval, rescan_stale_after
 from discovery.retention import PREFIX, rescans
@@ -110,7 +111,8 @@ def start_rescans(at: datetime | None = None) -> int:
         except ValidationError as exc:  # one host that cannot be scanned must not stop the rest
             audit.record(
                 principal, "rescan.host_failed", ("host", str(host_id)),
-                outcome=AuditEvent.Outcome.FAILED, detail={"reason": "; ".join(exc.messages)},
+                outcome=AuditEvent.Outcome.FAILED,
+                detail={"reason": scrub_error_text("; ".join(exc.messages))},
             )  # fmt: skip
             continue
         started += created

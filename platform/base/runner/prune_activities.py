@@ -114,7 +114,8 @@ def _recorded(command: str, run: Callable[[scheduling.ScheduledJob], str]) -> st
         name = "".join(c for c in command if c.isprintable())[:MAX_NAME]  # it may be anything
         audit.record(
             system_actor(), failed, ("command", name),
-            outcome=AuditEvent.Outcome.FAILED, detail={"command": name, "reason": str(exc)},
+            outcome=AuditEvent.Outcome.FAILED,
+            detail={"command": name, "reason": scrub_error_text(str(exc))},
         )  # fmt: skip
         raise
 
