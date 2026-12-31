@@ -167,7 +167,7 @@ func TestARunLooksAtTheServerBeforeItTakesTheOrder(t *testing.T) {
 			d.units[odoo]["Group"], d.groups["web"], d.groups["5000"] = "web", "5000", "5000"
 		}, "server_changed"},
 		"nobody says which agent this is": {func(d *deploying) { os.Remove(d.s.at(enrolledPath)) }, "cannot_judge"},
-		"the look takes too long":         {func(d *deploying) { d.s.limit = time.Nanosecond }, "cannot_judge"},
+		"the look takes too long":         {func(d *deploying) { d.s.limit = 0 }, "cannot_judge"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := deployable(t)
