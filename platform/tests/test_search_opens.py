@@ -7,8 +7,8 @@ import pytest
 
 from base.accounts.models import Grant, Role, User
 from base.tests.invitations_grants_helpers import api_as, make_user
-from base.tests.model_urls import model_url
 from base.tests.mfa_helpers import add_totp
+from base.tests.model_urls import model_url
 
 from .test_u4a_e2e import ui_world as ui_world
 from .test_u5c3a_e2e import found as found

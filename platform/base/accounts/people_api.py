@@ -199,7 +199,13 @@ USER_API = ModelAPI(
     },
     ordering_fields=("id", "username"),
     search_fields=(
-        "display_name", "username", "first_name", "last_name", "email", "access", "status",
+        "display_name",
+        "username",
+        "first_name",
+        "last_name",
+        "email",
+        "access",
+        "status",
     ),  # fmt: skip
     search_words={
         "display_name": _person_holds,

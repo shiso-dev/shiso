@@ -350,7 +350,9 @@ def test_people_are_found_by_every_word_of_their_access_and_status(world) -> Non
 def test_a_search_of_access_never_confirms_a_client_out_of_reach(world) -> None:
     """Rule 4: only administrators read people; the condition itself also asks only for what the
     reader may see."""
-    Grant.objects.create(user=make_user("of-b"), role=Role.objects.get(key="developer"), client=world.b)
+    Grant.objects.create(
+        user=make_user("of-b"), role=Role.objects.get(key="developer"), client=world.b
+    )
     reader = principal(world)  # sees client A only
     response = api_as(reader).get(f"/api/v1/models/accounts.user/?search={world.b.name}")
     assert response.status_code == 403, response.content
