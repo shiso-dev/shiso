@@ -50,7 +50,11 @@ def test_of_an_answer_only_what_shiso_knows_stays():
 @pytest.mark.parametrize(
     "output, code, text",
     [
-        ({"error": "module_too_deep", "folder": "a/b/c/d"}, "", "The module a/b/c/d lies too deep."),
+        (
+            {"error": "module_too_deep", "folder": "a/b/c/d"},
+            "",
+            "The module a/b/c/d lies too deep.",
+        ),
         ({"error": "disk_full"}, "", "A tenth of it has to stay free."),
         ({"error": "nonsense"}, "", "did not start to put the code in place"),
         ({}, "unsupported_type", "too old to put code in place"),
