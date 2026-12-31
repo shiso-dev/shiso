@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
 from backup import restic as program
@@ -120,7 +121,8 @@ def test_a_missing_copy_says_so(seen: Sent, restic: Restic) -> None:
 def test_a_late_save_of_the_send_does_not_bring_it_back(seen: Sent, restic: Restic) -> None:
     gone(seen, restic)
     next_night()
-    send.follow(seen.operation)
+    with transaction.atomic():  # as the save of an operation
+        send.follow(seen.operation)
     assert seen.copy.state == "missing"
 
 
@@ -295,7 +297,9 @@ def test_a_run_after_the_copy_was_gone_leaves_no_copy_and_keeps_the_record(
 ) -> None:
     gone(seen, restic)
     next_night()
-    services._judge(newer(seen))
+    later = newer(seen)
+    with transaction.atomic():
+        services._judge(later)
     backup = seen.backup
     assert (backup.state, backup.expires_at) == ("lost", None)
     prune_expired_rows(0, now=timezone.now() + timedelta(days=1000))
