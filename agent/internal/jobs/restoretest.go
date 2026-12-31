@@ -695,13 +695,13 @@ func (s server) otherOdoos(ctx context.Context, unit string, who accountOf) (fil
 			hidden, missed = was, wasMissed
 		}
 		if hidden || unread != nil && s.accountOfUnit(ctx, p, accounts).uid == who.uid {
-			return nil, nil, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name)
+			err = errors.Join(err, fmt.Errorf("%s is an Odoo of the user %s too, and nobody can see which files are its: name its odoo.conf with -c /full/path/odoo.conf in its command", p.one("Id"), who.name))
 		}
 		if missed || unread != nil {
 			unseen = append(unseen, p.one("Id"))
 		}
 	}
-	return files, unseen, nil
+	return files, unseen, err
 }
 
 // sayUnseen: the names of the services can be those of clients, so only the server shows them.

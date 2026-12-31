@@ -114,7 +114,7 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		return f, nil, err
 	}
 	f = fetchJob{environment: l.Environment, unit: name + ".service", agentUID: agentUser.uid}
-	f.text = fetchText(l, agent)
+	f.text = fetchText(l, agent, s.otherConfs(ctx, l)...)
 	who, there, err := s.fetchAccount(ctx, l.Environment)
 	if err != nil {
 		return f, nil, err
@@ -141,6 +141,27 @@ func (s server) planFetch(ctx context.Context, l List, agent string, agentUser a
 		}
 	}
 	return f, changed, nil
+}
+
+// outOfSight are the folders that the fetch unit hides whole, or puts something of its own in.
+var outOfSight = []string{"/srv", "/mnt", "/media", "/opt", "/var", "/run", "/home", "/root", "/tmp"}
+
+// otherConfs are the odoo.conf of the other Odoos here that the fetch job could read. It is best effort: an Odoo whose
+// files nobody can see, and one that comes later, are hidden by their permissions alone, until the next setup.
+func (s server) otherConfs(ctx context.Context, l List) (all []string) {
+	who, err := s.account(ctx, l.User)
+	if err != nil {
+		return nil
+	}
+	files, _, _ := s.otherOdoos(ctx, l.Service, who) // an Odoo that cannot be read is the restore test's to refuse
+	for _, n := range files {
+		hidden := slices.ContainsFunc(outOfSight, func(folder string) bool { return inside(n.path, folder) })
+		if n.conf && !hidden && n.path != l.Conf && checkPath("an odoo.conf", n.path) == nil {
+			all = append(all, n.path)
+		}
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // ownGroupOnly: the fetch job reads what its own user and group can, and nothing that a group more would add.
@@ -214,11 +235,11 @@ func (s server) removeFetch(ctx context.Context, environment int64) error {
 	return s.unlist(ctx, unit)
 }
 
-func fetchText(l List, agent string) string {
+func fetchText(l List, agent string, hidden ...string) string {
 	var b strings.Builder
 	unit := fetchName(l.Environment)
 	if err := fetchTemplate.Execute(&b, map[string]any{"L": l, "User": fetch.User(l.Environment), "Agent": agent, "Store": fetchStore(l.Environment),
-		"Request": RequestFolder(unit)}); err != nil {
+		"Request": RequestFolder(unit), "List": listPath(l.Name), "Lists": listDir, "Hidden": hidden}); err != nil {
 		panic(err) // the template and the fields are both compiled in
 	}
 	return b.String()
@@ -250,11 +271,12 @@ Nice=10
 IOSchedulingClass=idle
 
 ProtectSystem=strict
-TemporaryFileSystem=/run:ro /var:ro
+TemporaryFileSystem=/run:ro /var:ro {{.Lists}}:ro
 BindPaths={{.Store}}
 BindReadOnlyPaths={{.Request}}
+BindReadOnlyPaths={{.List}}
 BindReadOnlyPaths=-/run/systemd/resolve -/run/resolvconf -/run/NetworkManager
-InaccessiblePaths=-/srv -/mnt -/media -/opt -{{.L.Conf}}
+InaccessiblePaths=-/srv -/mnt -/media -/opt -{{.L.Conf}}{{range .Hidden}} -{{.}}{{end}}
 NoExecPaths=/ /usr/local /var/tmp {{.Store}}
 ExecPaths=-/usr -/bin -/sbin -/lib -/lib64 -/usr/local/bin/shiso-agent
 ProtectHome=yes
