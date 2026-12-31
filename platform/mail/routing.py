@@ -29,7 +29,8 @@ def notify(message: Message, mentions: Iterable[int] = ()) -> None:
     now = timezone.now()
     rows = []
     for person in people:
-        channel = chosen.get(person.pk, Channel.BELL)
+        # an address that was removed leaves nowhere to send to
+        channel = chosen.get(person.pk, Channel.BELL) if person.email else Channel.BELL
         # an email counts as read once it is queued, as in Odoo
         read_at = now if channel == Channel.EMAIL else None
         rows.append(Notification(message=message, person=person, channel=channel, read_at=read_at))

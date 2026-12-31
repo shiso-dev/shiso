@@ -524,6 +524,69 @@
                 }
             }
         },
+        "/api/v1/mail/preferences": {
+            "get": {
+                "operationId": "mail_preferences_retrieve",
+                "tags": [
+                    "mail"
+                ],
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "mail_preferences_partial_update",
+                "tags": [
+                    "mail"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificationChoiceRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "apiToken": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationChoice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/mail/threads/{model}/{record_id}/attachments/": {
             "get": {
                 "operationId": "mail_threads_attachments_list",
@@ -18827,6 +18890,35 @@
                     "text"
                 ]
             },
+            "NotificationChoice": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
+                    },
+                    "has_email": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_send": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "can_send",
+                    "has_email",
+                    "notification"
+                ]
+            },
+            "NotificationEnum": {
+                "enum": [
+                    "bell",
+                    "email"
+                ],
+                "type": "string",
+                "description": "* `bell` - bell\n* `email` - email"
+            },
             "Observation": {
                 "type": "object",
                 "properties": {
@@ -21015,6 +21107,14 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                    }
+                }
+            },
+            "PatchedNotificationChoiceRequest": {
+                "type": "object",
+                "properties": {
+                    "notification": {
+                        "$ref": "#/components/schemas/NotificationEnum"
                     }
                 }
             },
