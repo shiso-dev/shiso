@@ -28,8 +28,10 @@
 .withChatter > .card {
   max-inline-size: var(--sheet-max);
 }
-/* Beside a side list the page has no width of its own: the cards end where its header does. */
-[data-workspace-content] :is(.sheet, .withChatter > .card, .notice) {
+/* Beside a side list, and on a page that asks for it, the page has no width of its own: the cards
+   end where its header does. */
+:is([data-workspace-content], [data-full-width])
+  :is(.sheet, .withChatter > .card, .notice) {
   max-inline-size: none;
 }
 .card[data-bare] {
@@ -1112,6 +1114,10 @@ p.menuItem {
 .kind svg {
   color: var(--text-faint);
 }
+/* a badge after a name in a cell */
+.cellBadge {
+  margin-inline-start: var(--space-2);
+}
 .number {
   color: var(--text);
   text-align: end;
@@ -1537,6 +1543,10 @@ section + section > .detailTitle {
 .column {
   display: contents;
 }
+/* In a card of the page's own width, fields are no wider than on a record. */
+[data-full-width] .groups {
+  max-inline-size: calc(var(--sheet-max) - 2 * var(--sheet-padding));
+}
 .column > * {
   grid-column: span var(--grid-half);
   min-inline-size: 0;
@@ -1731,6 +1741,13 @@ section + section > .detailTitle {
    while a long form scrolls. In a workspace it is always below: the pane has taken the room. The
    sheet stays wider than 56rem here, so its groups keep their two columns. */
 @media (min-width: 95.875rem) {
+  /* the room a record's sheet has beside its chatter */
+  [data-full-width] .groups {
+    max-inline-size: min(
+      var(--sheet-max) - 2 * var(--sheet-padding),
+      100% - var(--chatter-min) - var(--space-6)
+    );
+  }
   .withChatter:not([data-workspace-content] *) {
     display: grid;
     grid-template-columns: minmax(0, var(--sheet-max)) minmax(
