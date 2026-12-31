@@ -8,7 +8,7 @@ import type {
   RecordData,
   ViewMetadata,
 } from "../../lib/view-types";
-import { notify } from "../Toasts";
+import { CommandBox } from "./CopyValue";
 import { text } from "./Fields";
 import DialogForm from "./DialogForm";
 import {
@@ -76,17 +76,6 @@ export default function AddServer({
     }
   }
   const command = issued ? installCommand(issued) : "";
-  async function copy(value: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      notify(`${what} copied.`);
-    } catch {
-      notify(
-        `Could not copy the ${what.toLowerCase()}. Select it and copy.`,
-        "error",
-      );
-    }
-  }
   return (
     <DialogShell
       dismissable={!host}
@@ -126,21 +115,19 @@ export default function AddServer({
             {issued ? (
               <>
                 <p>Run this on the server as root:</p>
-                <div className={styles.command}>
-                  <code data-install-command>{command}</code>
-                  <Button onPress={() => void copy(command, "Command")}>
-                    Copy command
-                  </Button>
-                </div>
+                <CommandBox
+                  value={command}
+                  what="Command"
+                  data-install-command
+                />
                 <p>
                   The installer asks for this token. Paste it at the prompt:
                 </p>
-                <div className={styles.command}>
-                  <code data-install-token>{issued.token}</code>
-                  <Button onPress={() => void copy(issued.token, "Token")}>
-                    Copy token
-                  </Button>
-                </div>
+                <CommandBox
+                  value={issued.token}
+                  what="Token"
+                  data-install-token
+                />
                 <p className={styles.muted}>
                   The token works once and expires at{" "}
                   <time dateTime={issued.expires_at}>
@@ -150,6 +137,13 @@ export default function AddServer({
                   </time>
                   . It is not shown again.
                 </p>
+                {issued.approval_key && (
+                  <p>
+                    The installer then asks whether SHISO may run operations
+                    here. You can say no and allow it later on the server&apos;s
+                    page.
+                  </p>
+                )}
               </>
             ) : (
               <p role="status">

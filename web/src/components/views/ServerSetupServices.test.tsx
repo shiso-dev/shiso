@@ -64,7 +64,9 @@ function open(list: object[]) {
 }
 
 const field = async () =>
-  (await screen.findByLabelText("Odoo service")) as HTMLSelectElement;
+  (await screen.findByRole("combobox", {
+    name: "Odoo service",
+  })) as HTMLSelectElement;
 const pick = async (id: number) =>
   fireEvent.change(await field(), { target: { value: String(id) } });
 const checkButton = () =>
@@ -89,7 +91,8 @@ it("asks which of several services, with no default, and sends it", async () => 
     database: 2,
     logs: true,
   });
-  expect(screen.getByText(/odoo2.service on db-2/)).toBeTruthy();
+  expect(screen.getByText("odoo2.service")).toBeTruthy();
+  expect(screen.getByText("db-2")).toBeTruthy();
 });
 
 it("shows why a chosen service or a part cannot be set up", async () => {

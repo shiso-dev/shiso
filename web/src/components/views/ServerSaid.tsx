@@ -4,6 +4,9 @@ import { useServices } from "../../lib/services";
 import { RequestState } from "./RequestState";
 import styles from "./Views.module.css";
 
+/** The command that a server's words name when it has lines to type. */
+const SEE_LAST = "sudo shiso-agent job last";
+
 export interface ServerWords {
   result: string;
   lines: string[];
@@ -22,6 +25,7 @@ export function useServerWords(operation: string, state: string) {
       data.read(
         `/api/v1/server-setup/${operation}/text`,
       ) as Promise<ServerWords>,
+    enabled: Boolean(operation),
   });
 }
 
@@ -73,11 +77,12 @@ export function SaidBox({
       <pre dir="ltr" tabIndex={0}>
         {children}
       </pre>
-      <p>
-        The whole of it, with the lines to type, is on the server:{" "}
-        <code>sudo shiso-agent job last</code>. Never paste anything else from
-        this page into a server.
-      </p>
+      <p>Never paste anything from this box into a server.</p>
+      {children.includes(SEE_LAST) && (
+        <p>
+          The lines to type are on the server: <code>{SEE_LAST}</code>
+        </p>
+      )}
     </figure>
   );
 }

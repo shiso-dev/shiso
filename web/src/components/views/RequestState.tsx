@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { ApiError } from "../../api/client";
+import { ApiError, WriteError } from "../../api/client";
 import styles from "./Views.module.css";
 import { isNetworkError } from "../../api/connection";
 import { Button } from "../ui/Button";
 import { Icon } from "./Icon";
-import { serverErrorBody } from "../../lib/error-routing";
+import { dialogInfo, serverErrorBody } from "../../lib/error-routing";
 
 /** A crash shown inline (a query block) still names its error ID (decision 0132). */
 export function ErrorId({ error }: { error?: Error | null }) {
@@ -91,6 +91,11 @@ export function RequestState({
   // A refusal (not found, not allowed) is not cured by asking again: the way back is the breadcrumb.
   const denied = refused(shown);
   const id = serverErrorBody(shown)?.error_id;
+  // a refused write: its own words, not "review the messages below"
+  const said =
+    shown instanceof WriteError && shown.status < 500
+      ? dialogInfo(shown, "message")
+      : null;
   return (
     <div className={styles.failed} role={offline ? "status" : "alert"}>
       <Icon name="triangle-alert" />
@@ -100,14 +105,14 @@ export function RequestState({
             ? "Nothing to show yet"
             : denied
               ? errorTitle(shown!)
-              : "This did not load"}
+              : (said?.title ?? "This did not load")}
         </strong>
         <p>
           {offline
             ? "It opens by itself when the connection is back."
             : ((shown as ApiError | undefined)?.status ?? 0) >= 500
               ? "The server had a problem. If it happens again, tell your administrator."
-              : shown?.message}
+              : (said?.message ?? shown?.message)}
           {id && (
             <>
               {" "}
