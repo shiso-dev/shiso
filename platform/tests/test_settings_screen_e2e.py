@@ -85,12 +85,12 @@ def test_a_value_outside_the_range_is_saved_with_a_warning_on_the_field(page, li
 def test_a_security_setting_outside_the_range_warns_more_strongly(page, live_server):  # noqa: F811
     ensure_roles()
     authenticate(page, live_server, make_admin("config-admin"))
-    open_setting(page, live_server, "base.session_idle_minutes")
+    open_setting(page, live_server, "base.mfa_trust_days")
     save_value(page, "600")
     warning = page.get_by_text("outside the suggested range")
     expect(warning).to_be_visible()
     expect(warning).to_contain_text("security")
-    assert Setting.objects.get(key="base.session_idle_minutes").value == "600"
+    assert Setting.objects.get(key="base.mfa_trust_days").value == "600"
 
 
 def test_an_impossible_value_is_refused_on_the_field(page, live_server):  # noqa: F811

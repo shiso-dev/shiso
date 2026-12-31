@@ -135,11 +135,11 @@ def test_one_above_the_ceiling_is_refused_on_save_saying_the_limit(key):
     row = Setting.objects.get(key=key)
     assert row.ceiling is not None
     too_big = str(row.ceiling + 1)
-    with pytest.raises(ValueError, match=f"at most {row.ceiling}"):
+    with pytest.raises(ValueError, match=f"at most {row.ceiling:,}"):
         services.change(make_user("plain"), row, too_big)
     response = patch(api_as(make_admin("setting-admin")), key, too_big)
     assert response.status_code == 400
-    assert f"at most {row.ceiling}" in json.dumps(response.json())
+    assert f"at most {row.ceiling:,}" in json.dumps(response.json())
     assert row.current == Setting.objects.get(key=key).current
     assert not AuditEvent.objects.filter(action="setting.changed")
 
@@ -382,5 +382,5 @@ def test_the_security_page_api_refuses_beyond_the_hard_ceiling_and_saves_beyond_
     row = Setting.objects.get(key=key)
     assert row.ceiling is not None and row.maximum is not None
     response = api.patch(LIMITS, {field: row.ceiling + 1}, format="json")
-    assert response.status_code == 400 and f"at most {row.ceiling}" in json.dumps(response.json())
+    assert response.status_code == 400 and f"at most {row.ceiling:,}" in json.dumps(response.json())
     assert api.patch(LIMITS, {field: row.maximum + 1}, format="json").status_code == 200
