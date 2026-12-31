@@ -390,7 +390,9 @@ def order_values(operation: Operation, task: AgentTask) -> dict[str, str]:
 def _remember(task: AgentTask, answer: dict[str, Any]) -> None:
     from server_config import state  # it reads the parts and the right of this module
 
-    state.remember(services.latest_effects(task.operation)[0], answer, task.issued_at)
+    # `issued_at` has whole seconds, and a server's yes of the same second would seem newer
+    asked = max(task.issued_at, task.operation.started_at or task.issued_at)
+    state.remember(services.latest_effects(task.operation)[0], answer, asked)
 
 
 def keep_look(task: AgentTask, output: dict[str, Any]) -> dict[str, Any]:

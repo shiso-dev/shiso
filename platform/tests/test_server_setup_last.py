@@ -8,7 +8,8 @@ import pytest
 
 from discovery.models import Resource
 from fleet.agents import services as agents
-from fleet.agents.models import Agent
+from fleet.agents.models import Agent, AgentTask
+from fleet.operations.models import Operation
 from fleet.tests.agents_helpers import make_agent
 from fleet.tests.test_agent_endpoints import HEARTBEAT
 from mail.models import Message
@@ -65,6 +66,18 @@ def test_an_answer_that_arrives_late_is_as_old_as_its_question(allowed: Any) -> 
     said(allowed, [server_config.public_key()])
     end(operation, *started, {"result": "done"})
     assert state(allowed) == AGAIN
+
+
+def test_a_set_up_in_the_second_of_the_yes_is_newer_than_it(allowed: Any) -> None:
+    operation = create(allowed, setup.APPLY, {"look": str(looked(allowed).pk)})
+    approve(allowed, operation)
+    started = start(operation)
+    second = started[1].issued_at + timedelta(seconds=1)
+    AgentTask.objects.update(issued_at=second)  # whole, as always
+    Agent.objects.update(server_keys_since=second + timedelta(milliseconds=100))
+    Operation.objects.update(started_at=second + timedelta(milliseconds=200))
+    end(operation, *started, {"result": "done"})
+    assert state(allowed) == "Ready: backups"
 
 
 def test_ticks_are_not_offered_ticked_after_a_new_yes(allowed: Any) -> None:
