@@ -330,7 +330,7 @@ def test_dependabot_proposes_no_new_major_postgresql_and_temporal_by_itself():
 def test_the_head_of_the_file_says_who_may_enter_and_how_a_password_changes():
     head = (REPO / "deploy/prod/compose.yaml").read_text("utf-8").split("name: shiso-prod")[0]
     for words in ("/var/lib/shiso/ (root, 0700)", "/etc/shiso/secrets/ (root, 0700)",
-                  "\\password", "--force-recreate"):  # fmt: skip
+                  "\\password", "--force-recreate", "Docker 28.0 or newer"):  # fmt: skip
         assert words in head, words
 
 
@@ -380,6 +380,43 @@ def test_the_dispatcher_outlives_an_outage_of_postgresql(error, monkeypatch):
     dispatcher.stop.clear()
     with pytest.raises(error):  # `--once` says that it could not deliver
         dispatcher.run(once=True)
+
+
+def test_the_takeover_page_names_every_key_of_the_stack():
+    """Whoever had the server had each of these files."""
+    page = (REPO / "docs/admin/after-a-takeover.md").read_text("utf-8")
+    for name in compose()["secrets"]:
+        if not name.endswith("password"):
+            assert f"`{name}`" in page, name
+    assert "`SHISO_RECOVERY_KEY`" in page
+
+
+def stack_check() -> str:
+    return (REPO / "scripts/acceptance/prod_stack.sh").read_text("utf-8")
+
+
+def test_the_stack_check_tries_every_port_of_temporal():
+    config = (REPO / "deploy/prod/temporal/config.yaml").read_text("utf-8")
+    [tried] = re.findall(r'^TEMPORAL="([\d ]+)"$', stack_check(), re.M)
+    assert set(tried.split()) == set(re.findall(r"(?:grpc|http|membership)Port: (\d+)", config))
+    assert 'PORTS="8000 8001 8080 5432 $TEMPORAL"' in stack_check()
+    assert stack_check().count("$(at temporal $TEMPORAL)") == 2  # other machine and this one
+
+
+def test_the_stack_check_counts_the_addresses_before_it_loops():
+    """A loop over no address checks nothing."""
+    [wanted] = re.findall(r"^for want in (.*); do$", stack_check(), re.M)
+    assert dict(pair.split() for pair in re.findall(r'"([^"]+)"', wanted)) == {
+        name: str(len(services()[name]["networks"]))
+        for name in ("web", "live", "git", "postgres", "temporal")
+    }
+    assert stack_check().index("for want in") < stack_check().index("$(at ")
+
+
+def test_the_stack_check_calls_git_at_each_of_its_addresses():
+    """Joined into one word, two addresses give the 000 that counts as closed."""
+    assert "git_ip" not in stack_check()
+    assert 'for address in $(at git 8080); do\n  expect "git does not answer' in stack_check()
 
 
 def stack_script(name: str) -> str:

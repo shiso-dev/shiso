@@ -311,6 +311,11 @@ for id in $(C ps -aq); do
     "$(sudo docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}}' "$id")" "local 20m"
 done
 
+# A loop over no address checks nothing, and an address too many is a network too many -------------
+for want in "web 2" "live 2" "git 1" "postgres 2" "temporal 1"; do
+  expect "${want% *}: an address for each of its networks" "$(at ${want% *} 1 | wc -l)" "${want#* }"
+done
+
 # The Git service ---------------------------------------------------------------------------------
 expect "the worker reaches git, by name and address" "$(probe worker git:8080 $(at git 8080))" "open open"
 for s in web live background prune dispatcher; do
@@ -384,12 +389,13 @@ expect "and gives no right back" "$(guards)" "30s 1min False False True"
 reach() { sudo ip netns exec other timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
 # Positive control: a port published for everyone is reached, ufw or not.
 sudo docker run -d --name shiso-control -p 0.0.0.0:18099:18099 --entrypoint python "$IMAGE" -m http.server 18099 >/dev/null
-PORTS="8000 8001 8080 5432 7233 7243 6933 6934 6935 6939"
+TEMPORAL="7233 7243 7234 7235 7239 6933 6934 6935 6939"
+PORTS="8000 8001 8080 5432 $TEMPORAL"
 closed() { # closed "ufw off|on"
   check "$1: the other machine reaches a port published for all" wait_for 20 reach 192.0.2.1 18099
   local port address open=
   for port in $PORTS; do reach 192.0.2.1 $port && open="$open host:$port"; done
-  for address in $(at web 8000) $(at live 8001) $(at git 8080) $(at postgres 5432) $(at temporal 7233 7243 6933 6934 6935 6939); do
+  for address in $(at web 8000) $(at live 8001) $(at git 8080) $(at postgres 5432) $(at temporal $TEMPORAL); do
     reach "${address%:*}" "${address#*:}" && open="$open $address"
   done
   expect "$1: nothing of SHISO answers another machine" "$open" ""
@@ -404,19 +410,20 @@ sudo ufw --force disable >/dev/null
 here() { timeout 3 bash -c "exec 3<>/dev/tcp/${1%:*}/${1#*:}" 2>/dev/null && echo open || echo closed; }
 front=$(sudo docker inspect -f '{{(index .NetworkSettings.Networks "shiso-proxy").IPAddress}}' "$(id_of web)")
 expect "this machine reaches web on the proxy's network" "$(here "$front:8000")" open
-for address in $(at postgres 5432) $(at temporal 7233 7243); do
+for address in $(at postgres 5432) $(at temporal $TEMPORAL); do
   expect "this machine does not reach $address" "$(here "$address")" closed
 done
 # The Git service closes such a connection unanswered, after accepting it: so a call is made.
-git_ip=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(id_of git)")
 expect "the worker's call is answered by git" "$(C exec -T worker python -c '
 import urllib.error, urllib.request
 try:
     urllib.request.urlopen(urllib.request.Request("http://git:8080/forget", b""), timeout=5)
 except urllib.error.HTTPError as error:
     print(error.code)' | tr -d '\r')" 400
-expect "git does not answer this machine's call" \
-  "$(curl -s -m 5 -o /dev/null -w '%{http_code}' -d '' "http://$git_ip:8080/forget")" 000
+for address in $(at git 8080); do
+  expect "git does not answer this machine's call to $address" \
+    "$(curl -s -m 5 -o /dev/null -w '%{http_code}' -d '' "http://$address/forget")" 000
+done
 from_network() { # from_network NETWORK <host:port...>: a container of its own on that network
   local network=$1
   shift
