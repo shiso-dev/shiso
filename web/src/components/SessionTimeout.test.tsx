@@ -440,3 +440,70 @@ it("the Attention count in the top bar is a background request", async () => {
   )!;
   expect(backgroundHeader(count)).toBe("1");
 });
+
+const focus = () =>
+  act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+
+it("asks for its sign-in when the window gets the focus, at most once a second", async () => {
+  answer = () => Promise.resolve(known(0));
+  const view = mount();
+  await pass(10);
+  await focus();
+  expect(questions()).toHaveLength(1);
+  await focus();
+  expect(questions()).toHaveLength(1);
+  await pass(1);
+  await focus();
+  expect(questions()).toHaveLength(2);
+  view.unmount();
+  await pass(2);
+  await focus();
+  expect(questions()).toHaveLength(2);
+});
+
+const coded = (status: number, code: string) => () =>
+  Response.json({ code, detail: "ended" }, { status });
+/** The page asks once, well inside its own time, and later has reason to ask again. */
+async function askTwice(response: () => Response) {
+  answer = () => Promise.resolve(response());
+  mount();
+  await pass(10);
+  await act(async () => signIn.check());
+  await pass(2);
+  await act(async () => signIn.check());
+}
+
+it.each([
+  ["a 401", () => new Response(null, { status: 401 }), 1],
+  ["a 401, session_expired", coded(401, "session_expired"), 1],
+  ["a 403, session_expired", coded(403, "session_expired"), undefined],
+  ["a 403, not_signed_in", coded(403, "not_signed_in"), 1],
+  // where it leads is loaded once for the whole document, so it is not counted here
+  ["a 403, two_step_required", coded(403, "two_step_required"), undefined],
+])("SHISO's own word ends the page: %s", async (_, response, goes) => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  await askTwice(response);
+  expect(questions()).toHaveLength(1); // an ended page asks no more
+  if (goes !== undefined) expect(go).toHaveBeenCalledTimes(goes);
+});
+
+it.each([
+  [
+    "a proxy's 403 page",
+    () =>
+      new Response("<h1>Forbidden</h1>", {
+        status: 403,
+        headers: { "Content-Type": "text/html" },
+      }),
+  ],
+  ["a 403 with another code", coded(403, "blocked")],
+  ["a 429", () => new Response("Too many requests", { status: 429 })],
+  ["a 502", () => new Response("Bad gateway", { status: 502 })],
+])("counts as no answer, and the page stays: %s", async (_, response) => {
+  const go = vi.spyOn(signIn, "go").mockImplementation(() => {});
+  await askTwice(response);
+  expect(go).not.toHaveBeenCalled();
+  expect(questions()).toHaveLength(2);
+});
