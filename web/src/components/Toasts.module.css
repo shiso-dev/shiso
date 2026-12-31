@@ -40,6 +40,11 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
+.toast > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-6);
+}
 .countdown {
   position: absolute;
   inset-inline: 0;

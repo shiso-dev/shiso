@@ -41,6 +41,10 @@ function ToastItem({ item }: { item: Toast }) {
     <li
       ref={swipe.ref}
       onPointerDown={swipe.onPointerDown}
+      // A used link has done the message's work; the focus it keeps would stop the clock.
+      onClick={(event) => {
+        if ((event.target as Element).closest("a")) dismiss(item.id);
+      }}
       className={styles.toast}
       data-kind={item.kind}
       onMouseEnter={() => setHovered(true)}
