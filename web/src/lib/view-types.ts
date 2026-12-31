@@ -222,6 +222,8 @@ export interface GroupPage {
   has_more: boolean;
   /** Set by the page itself (`live.ts`): an operation of the list can still change. */
   under_way?: boolean;
+  /** Also set there: how many of its groups' rows were open at the last read. */
+  opened?: number;
 }
 export interface ListContext {
   page: ListPage;
