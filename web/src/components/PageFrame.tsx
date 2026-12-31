@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -14,8 +15,14 @@ import { usePrefetch } from "../lib/prefetch";
 import { MenuDropdown } from "./MenuDropdown";
 import styles from "./Shell.module.css";
 
-type Slot =
-  "actions" | "bar" | "buttons" | "create" | "pager" | "save" | "tracker";
+/** A head button gives way to another at its place (Discard to the record's buttons, Save to Edit):
+ * the second press of a double click must not reach that one. A native listener, because what the
+ * head holds is portaled in and no React handler of the frame sees it; keys press with detail 0. */
+function onlyFirstPress(event: MouseEvent) {
+  if (event.detail > 1) event.stopPropagation();
+}
+
+type Slot = "actions" | "bar" | "buttons" | "create" | "pager" | "tracker";
 const FrameContext = createContext<
   | ({
       placeFrame: (host: HTMLDivElement | null) => void;
@@ -47,11 +54,15 @@ export function PageFrame({
   const [host, placeFrame] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [buttons, setButtons] = useState<HTMLElement | null>(null);
+  // the same listener is added once, however often React hands the node over
+  const setRecordButtons = useCallback((node: HTMLElement | null) => {
+    node?.addEventListener("click", onlyFirstPress, true);
+    setButtons(node);
+  }, []);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [create, setCreate] = useState<HTMLElement | null>(null);
   const [tracker, setTracker] = useState<HTMLElement | null>(null);
   const [pager, setPager] = useState<HTMLElement | null>(null);
-  const [save, setSave] = useState<HTMLElement | null>(null);
   const [named, fold] = useState<string | null>(null);
   const title = named ?? heading;
   // A list's title row replaces its current crumb, whatever the trail length: the parent crumbs
@@ -199,11 +210,6 @@ export function PageFrame({
                   </span>
                   <span className={styles.crumbActions}>
                     <span id="record-actions" ref={setActions} />
-                    <span
-                      id="record-save"
-                      className={styles.recordSave}
-                      ref={setSave}
-                    />
                   </span>
                 </div>
               </nav>
@@ -217,7 +223,7 @@ export function PageFrame({
               <div
                 id="record-buttons"
                 className={styles.recordButtons}
-                ref={setButtons}
+                ref={setRecordButtons}
               />
               <div
                 id="record-tracker"
@@ -239,7 +245,6 @@ export function PageFrame({
         create,
         tracker,
         pager,
-        save,
         folded,
         fold,
       }}

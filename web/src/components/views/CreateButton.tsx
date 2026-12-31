@@ -14,10 +14,13 @@ export function CreateButton({
   config,
   metadata,
   primary = false,
+  press,
 }: {
   config: ModelConfig;
   metadata: ViewMetadata;
   primary?: boolean;
+  /** Instead of going to the plain create form, where the page is that form. */
+  press?: () => void;
 }) {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
@@ -30,7 +33,9 @@ export function CreateButton({
         onClick={() =>
           Creator
             ? setAdding(true)
-            : void navigate({ to: `${config.route}/new` })
+            : press
+              ? press()
+              : void navigate({ to: `${config.route}/new` })
         }
       >
         New
@@ -52,14 +57,16 @@ export function CreateButton({
 export function RecordNew({
   config,
   metadata,
+  press,
 }: {
   config: ModelConfig;
   metadata: ViewMetadata;
+  press?: () => void;
 }) {
   const host = useRecordFrameHost("create");
   if (!host || !canCreate(metadata)) return null;
   return createPortal(
-    <CreateButton config={config} metadata={metadata} />,
+    <CreateButton config={config} metadata={metadata} press={press} />,
     host,
   );
 }

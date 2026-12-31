@@ -36,7 +36,8 @@
                  route="/repositories" reference_id="repository"/>
           <field name="newest_commit" readonly="1" string="Newest commit" widget="reference"/>
           <field name="used_by" readonly="1" string="Used by" widget="reference"/>
-          <field name="gone_since" readonly="1" string="Deleted" widget="time"/>
+          <field name="gone_since" readonly="1" string="Deleted" widget="time"
+                 invisible="[('gone_since', '=', None)]"/>
         </group>
       </form>
     </field>

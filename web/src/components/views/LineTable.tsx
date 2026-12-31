@@ -3,6 +3,8 @@ import type { InputSchema } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
 import { Select } from "../ui/Select";
 import { Icon } from "./Icon";
+import { LabelUnit, WrappingText } from "./FieldInput";
+import { AddRow, askedLine } from "./Fields";
 import layout from "./MobileRows.module.css";
 import styles from "./Views.module.css";
 
@@ -68,8 +70,10 @@ function otherErrors(error: unknown, names: Set<string>): string {
 
 export default function LineTable({
   id,
+  name,
   label,
   singular = "row",
+  help,
   value,
   columns,
   errors,
@@ -78,9 +82,12 @@ export default function LineTable({
   onChange,
 }: {
   id: string;
+  /** The field's name, under which a line may have been asked for before Edit began. */
+  name?: string;
   label: string;
   /** The word for one line, from the declaration: the Add button reads "Add person". */
   singular?: string;
+  help?: string;
   value: unknown;
   columns: Column[];
   errors?: unknown;
@@ -130,6 +137,26 @@ export default function LineTable({
     setRows(next);
     onChange(published.current as Record<string, unknown>[]);
   }
+  function add() {
+    const row = {
+      key: sequence.current++,
+      data: Object.fromEntries(
+        columns.map((column) => [
+          column.name,
+          column.input.type === "checkbox" ? false : "",
+        ]),
+      ),
+    };
+    focusNext.current = inputId(row);
+    publish([...rows, row]);
+  }
+  useEffect(() => {
+    if (askedLine.field !== name) return;
+    askedLine.field = "";
+    add();
+    // once, as the table appears
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function move(index: number, direction: number) {
     if (disabled || index + direction < 0 || index + direction >= rows.length)
       return;
@@ -162,12 +189,15 @@ export default function LineTable({
         id={id}
         className={`${styles.frame} ${layout.stacked}`}
         ref={frame}
+        data-lines={!reorderable || undefined}
         role="region"
         tabIndex={0}
         aria-label={`${label} table`}
       >
         <table className={`${styles.table} ${styles.lineTable}`}>
-          <caption>{label}</caption>
+          <caption>
+            <LabelUnit label={label} help={help} reading />
+          </caption>
           <thead>
             <tr>
               {columns.map((column) => (
@@ -230,38 +260,46 @@ export default function LineTable({
                             describedBy={props["aria-describedby"]}
                             onChange={change}
                           />
-                        ) : (
+                        ) : spec.type === "checkbox" ? (
                           <input
                             {...props}
-                            type={
-                              spec.type === "checkbox" || spec.type === "number"
-                                ? spec.type
-                                : "text"
-                            }
-                            value={
-                              spec.type === "checkbox"
-                                ? undefined
-                                : String(row.data[column.name] ?? "")
-                            }
-                            checked={
-                              spec.type === "checkbox"
-                                ? Boolean(row.data[column.name])
-                                : undefined
-                            }
-                            maxLength={spec.max_length}
-                            minLength={spec.min_length}
+                            type="checkbox"
+                            checked={Boolean(row.data[column.name])}
+                            onChange={(event) => change(event.target.checked)}
+                          />
+                        ) : spec.type === "number" ? (
+                          <input
+                            {...props}
+                            type="number"
+                            value={String(row.data[column.name] ?? "")}
                             min={spec.min_value}
                             max={spec.max_value}
                             onChange={(event) =>
                               change(
-                                spec.type === "checkbox"
-                                  ? event.target.checked
-                                  : spec.type === "number" &&
-                                      event.target.value !== ""
-                                    ? Number(event.target.value)
-                                    : event.target.value,
+                                event.target.value === ""
+                                  ? ""
+                                  : Number(event.target.value),
                               )
                             }
+                          />
+                        ) : spec.type === "password" ? (
+                          // a secret is taken to the letter, so an input: no break becomes a space
+                          <input
+                            {...props}
+                            type="text"
+                            value={String(row.data[column.name] ?? "")}
+                            maxLength={spec.max_length}
+                            minLength={spec.min_length}
+                            onChange={(event) => change(event.target.value)}
+                          />
+                        ) : (
+                          <WrappingText
+                            {...props}
+                            inputMode={spec.inputmode}
+                            value={String(row.data[column.name] ?? "")}
+                            maxLength={spec.max_length}
+                            minLength={spec.min_length}
+                            onText={change}
                           />
                         )}
                         {message && (
@@ -314,31 +352,19 @@ export default function LineTable({
                 </tr>
               );
             })}
+            <AddRow
+              id={`${id}-add`}
+              span={columns.length + 1}
+              label={label}
+              singular={singular}
+              none={rows.length === 0}
+              disabled={disabled}
+              onAdd={add}
+            />
           </tbody>
         </table>
       </div>
       {rootErrors && <FieldHelp tone="error">{rootErrors}</FieldHelp>}
-      <button
-        id={`${id}-add`}
-        type="button"
-        className={styles.button}
-        disabled={disabled}
-        onClick={() => {
-          const row = {
-            key: sequence.current++,
-            data: Object.fromEntries(
-              columns.map((column) => [
-                column.name,
-                column.input.type === "checkbox" ? false : "",
-              ]),
-            ),
-          };
-          focusNext.current = inputId(row);
-          publish([...rows, row]);
-        }}
-      >
-        Add {singular}
-      </button>
     </div>
   );
 }

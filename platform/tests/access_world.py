@@ -764,9 +764,30 @@ def roles_for_who_manages_access(person: str, key: str, old: Any, new: Any) -> b
     )
 
 
+# Written out, not asked of the product: a model that wrongly stops taking a new record still fails.
+NOBODY_CREATES = (
+    "audit.AuditEvent", "discovery.Candidate", "discovery.Resource", "modules.Module",
+    "monitoring.Delivery", "monitoring.Incident", "source.Branch", "source.Commit",
+)  # fmt: skip
+
+
+def no_new_where_the_api_takes_none(person: str, key: str, old: Any, new: Any) -> bool:
+    """Packet `oneform` (decision 115): these models' list routes take no POST, so their views
+    no longer say New is allowed. Nothing else about the screen may change."""
+    model, record, what = key.split(" | ")
+    return (
+        model.startswith("screen ")
+        and model.removeprefix("screen ") in NOBODY_CREATES
+        and (record, what) == ("-", "detail")
+        and status(old) == 200
+        and old[1]["create"] is True
+        and new == [200, {**old[1], "create": False}]
+    )
+
+
 ALLOWED = (
     decision_119, decision_120, consultants_and_developers_change,
-    last_administrator_never_ends, roles_for_who_manages_access,
+    last_administrator_never_ends, roles_for_who_manages_access, no_new_where_the_api_takes_none,
 )  # fmt: skip
 
 

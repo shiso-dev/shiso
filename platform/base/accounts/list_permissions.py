@@ -10,6 +10,10 @@ def may_use_list(request: Request, view_class: Any, method: str = "GET") -> bool
         return False
     if view_class is None:
         return True
+    # a model's routes take no POST where nothing is created, whatever methods the class has
+    api = getattr(view_class, "api", None)
+    if method == "POST" and api and (api.read_only or not api.creates):
+        return False
     if request.method != method:
         original = request
         request = clone_request(request, method)

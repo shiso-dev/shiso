@@ -214,7 +214,7 @@ def test_every_declared_surface_in_both_themes(page, live_server, ui_world):
             if name.endswith(":form") and edit.count() == 1:
                 # The inputs only exist while editing, so the input gates look there too.
                 edit.click()
-                page.locator("main article :is(input, select)").first.wait_for()
+                page.locator("main article :is(input, textarea, select)").first.wait_for()
                 ui_gates(page, label + " (editing)", route, width, failures)
             if name == "agents.Host:card":
                 page.get_by_role("button", name="New", exact=True).click()

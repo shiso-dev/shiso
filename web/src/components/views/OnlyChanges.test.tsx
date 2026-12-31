@@ -155,9 +155,12 @@ async function edit() {
   return user;
 }
 const type = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label, { selector: "input" }), {
-    target: { value },
-  });
+  fireEvent.change(
+    screen.getByLabelText(label, { selector: "input, textarea" }),
+    {
+      target: { value },
+    },
+  );
 const save = (user: ReturnType<typeof userEvent.setup>) =>
   user.keyboard("{Control>}s{/Control}");
 async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {

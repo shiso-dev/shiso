@@ -48,6 +48,8 @@ export interface ReferencePickerProps {
   disabled?: boolean;
   describedBy?: string;
   invalid?: boolean;
+  /** A long name wraps while the field is not typed in, as it does while read. */
+  wrap?: boolean;
   onChange: (value: string | number | null) => void;
 }
 interface Option {
@@ -100,6 +102,7 @@ export default function ReferencePicker({
   disabled,
   describedBy,
   invalid,
+  wrap,
   onChange,
 }: ReferencePickerProps) {
   const [input, setInput] = useState(initialLabel);
@@ -323,7 +326,7 @@ export default function ReferencePicker({
           }
         }}
       >
-        <span data-picker>
+        <span data-picker data-words={wrap ? input : undefined}>
           <PickerInput
             field={field}
             ref={box}
