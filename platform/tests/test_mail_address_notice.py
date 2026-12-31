@@ -1,5 +1,5 @@
-"""When an administrator changes a person's email address, that person is told in SHISO, and
-nothing else of their own account opens to them."""
+"""When an administrator changes a person's email address, that person is told in SHISO and at the
+old address, and nothing else of their own account opens to them."""
 
 from typing import Any
 
@@ -26,7 +26,9 @@ def inbox(who: Any) -> list[dict[str, Any]]:
 
 
 def test_the_person_is_told_without_either_address(w: Any) -> None:  # noqa: F811
-    mail_server(2525)  # by email or not, this one stays in SHISO: the new address may be wrong
+    mail_server(
+        2525
+    )  # whatever was chosen: the new address may be wrong, so the old one is told by email
     by_email(w.amy)
     change(w.admin, w.amy, email="new@example.com")
     (row,) = inbox(w.amy)
@@ -34,7 +36,8 @@ def test_the_person_is_told_without_either_address(w: Any) -> None:  # noqa: F81
     assert (row["record"], row["href"]) == ("Your account", "/preferences")
     assert "@example.com" not in str(row)
     assert Notification.objects.get(person=w.amy).channel == Channel.BELL
-    assert mails().count() == 0
+    mail = mails().get()
+    assert (mail.address, mail.source) == ("amy@example.com", "accounts.address_changed")
 
 
 def test_a_change_of_ones_own_and_a_change_of_a_name_tell_nobody(w: Any) -> None:  # noqa: F811
