@@ -69,6 +69,11 @@ func (s server) runOrder(out deploy.Output, name string, sent deploy.Order) int 
 		}
 		return err == nil
 	}
+	// The record of the last run is about to be replaced, and the state may never have got its number.
+	if err := e.Remember(last.Number); err != nil {
+		out.FailBecause(recordWord(err), said(err))
+		return 1
+	}
 	// The record first: a power cut between the two leaves no used number without an answer.
 	if !write() {
 		return 1
@@ -210,7 +215,7 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 		return "not_in_use", "", err
 	}
 	var missing deploy.MissingFolder
-	switch err := e.Ready(ctx, order); {
+	switch err := inTime(ctx, func() error { return e.Ready(ctx, order) }); {
 	case errors.As(err, &missing):
 		return folderMissing, "", missing
 	case errors.Is(err, releases.ErrBadRelease):
@@ -231,7 +236,7 @@ func (s server) beforeOdoo(ctx context.Context, l List, e *deploy.Environment, o
 	if err != nil {
 		return "not_in_use", "", err
 	}
-	if err := e.Holds(d.Release.Name, after); err != nil {
+	if err := inTime(ctx, func() error { return e.Holds(d.Release.Name, after) }); err != nil {
 		return folderMissing, "", err
 	}
 	// Late, after the long read of the release: a timer can start a backup meanwhile.

@@ -41,4 +41,8 @@ func TestNoAcceptedNumberRunsAgainAfterAFarAheadClock(t *testing.T) {
 	if len(state.Used) != remembered {
 		t.Errorf("%d numbers are kept", len(state.Used))
 	}
+	for _, old := range []int64{before, first, second} {
+		use(old, 8*time.Hour, false)
+		use(old, 10*time.Hour, false)
+	}
 }

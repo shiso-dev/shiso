@@ -237,6 +237,12 @@ func plainManifest(info fs.FileInfo) bool {
 	return info.Mode().IsRegular() && info.Size() <= manifestMost
 }
 
+// inTime is untilDone for a look that only says what is wrong.
+func inTime(ctx context.Context, look func() error) error {
+	_, err := untilDone(ctx, func() (struct{}, error) { return struct{}{}, look() })
+	return err
+}
+
 // untilDone waits for a read no longer than ctx: a disk that does not answer is left behind for the end of this process.
 func untilDone[T any](ctx context.Context, read func() (T, error)) (T, error) {
 	type answer struct {

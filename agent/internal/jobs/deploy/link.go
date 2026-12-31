@@ -114,6 +114,19 @@ func (e *Environment) Accept(o statement.Statement) error {
 	return nil
 }
 
+// Remember keeps a number that is known only from the record of the last run, before that record is replaced.
+func (e *Environment) Remember(number int64) error {
+	if number <= 0 || e.State.Spent(number) {
+		return nil
+	}
+	next := e.State.remember(number)
+	if err := e.save(next); err != nil {
+		return err
+	}
+	e.State = next
+	return nil
+}
+
 // named says whether the record of the release is the one that the order names. It becomes what runs here, and the next
 // order by rule is measured by it. The version text of Odoo can differ, because Odoo may have been renewed since the
 // release was placed; that the order names the Odoo that runs now, Verify has checked.
