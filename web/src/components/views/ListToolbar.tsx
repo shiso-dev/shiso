@@ -36,6 +36,7 @@ import {
   holdsOf,
   leftOfFavourite,
   toggledFilters,
+  tornApart,
   withoutUnknownSearches,
   type Values,
 } from "./search-holds";
@@ -350,9 +351,10 @@ export function ListToolbar({
   ];
   // An applied favourite is one tag: what it holds stands in it, what came after beside it.
   const favourite = standingParams.get("favorite");
-  const rest = favourite
+  const left = favourite
     ? leftOfFavourite(standingParams, node?.filter_options)
     : null;
+  const rest = tornApart(left, active, filters) ? "broken" : left;
   if (favourite && rest !== "broken") {
     const star: Facet = {
       key: "favorite",

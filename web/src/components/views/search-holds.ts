@@ -39,6 +39,21 @@ export function filterTags(active: string[], filters: Preset[]) {
   }));
 }
 
+/** Whether one tag would hold both a filter of the favourite and another (an address from before
+ * groups): the favourite's star would hide both, so it no longer stands for them. */
+export function tornApart(
+  left: ReturnType<typeof leftOfFavourite>,
+  active: string[],
+  filters: Preset[],
+) {
+  // before the list's filters are known, their groups are not either
+  if (!left || left === "broken" || !filters.length) return false;
+  return filterTags(active, filters).some(
+    ({ keys }) =>
+      new Set(keys.map((key) => left.held.has(`filter:${key}`))).size > 1,
+  );
+}
+
 /** The filters after a press in the menu. What is added to a favourite must match it too, so
  * beside a held filter of its group it takes a number, as words do. */
 export function toggledFilters(

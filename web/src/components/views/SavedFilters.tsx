@@ -92,6 +92,11 @@ export default function SavedFilters({
       await queryClient.invalidateQueries({
         queryKey: ["saved-filters", model],
       });
+    // the undo's own button is gone once pressed
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        document.getElementById("list-search")?.focus();
+    });
   }
   async function write(method: "POST" | "PATCH", target?: Saved) {
     if (pending) return;
