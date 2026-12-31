@@ -199,6 +199,8 @@ func TestNothingIsPlacedOrRemovedWhileADeployIsNotFinished(t *testing.T) {
 	for what, text := range map[string]string{
 		deploy.RunAccepted: run(deploy.RunAccepted), deploy.RunClosed: run(deploy.RunClosed), deploy.RunOpened: run(deploy.RunOpened),
 		deploy.RunGoingBack: run(deploy.RunGoingBack), "an unknown phase": run("waiting"), "rubbish": "{", "empty": "",
+		"done with a space": strings.Replace(run(deploy.RunDone), ":", ": ", 1), "done with an unknown field": strings.Replace(run(deploy.RunDone), "{", `{"x":1,`, 1),
+		"done with a field missing": strings.Replace(run(deploy.RunDone), `,"was_running":false`, "", 1), "done of another version": strings.Replace(run(deploy.RunDone), `"version":1`, `"version":2`, 1),
 	} {
 		t.Run(what, func(t *testing.T) {
 			g, _ := three(t)
@@ -213,6 +215,17 @@ func TestNothingIsPlacedOrRemovedWhileADeployIsNotFinished(t *testing.T) {
 			}
 		})
 	}
+	t.Run("done behind a link", func(t *testing.T) {
+		g, _ := three(t)
+		g.write("records/other", run(deploy.RunDone))
+		ok(t, os.Symlink("other", g.root+"/records/"+deploy.RunFile))
+		number := g.fetched(commit, plain)
+		before := g.state()
+		want(t, g.ask(request(commit, commit, number)), Refused, unfinished)
+		if g.state() != before {
+			t.Error("something changed:", g.there())
+		}
+	})
 	t.Run("done", func(t *testing.T) {
 		g := newRig(t)
 		g.write("records/"+deploy.RunFile, run(deploy.RunDone))

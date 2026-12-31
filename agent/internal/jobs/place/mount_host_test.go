@@ -2,10 +2,12 @@
 
 package place
 
-// As root on a host of its own: a file system mounted inside a release is not emptied with it.
+// As root on a host of its own: a file system mounted inside a release is not emptied with it, and a record that
+// is somebody else's removes nothing.
 
 import (
 	"os"
+	"slices"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -37,4 +39,19 @@ func TestAMountInsideAReleaseIsNeverEmptied(t *testing.T) {
 		}
 	}
 	t.Error("the release with the mount is gone")
+}
+
+func TestHostARecordOfTheReleasesInUseThatIsNotRootsRemovesNothing(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Fatal("this test changes owners, so it runs as root")
+	}
+	g := newRig(t)
+	old, a := g.place(1)
+	want(t, a, Placed, "")
+	ok(t, os.Chown(g.root+"/records/inuse.json", 65534, 65534))
+	_, a = g.place(2)
+	want(t, a, Refused, badState)
+	if there := g.there(); !slices.Equal(there, []string{old}) {
+		t.Error("there:", there)
+	}
 }

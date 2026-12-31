@@ -6,7 +6,7 @@
 #
 # debian: Odoo's default data folder, below the home of its user. ubuntu: a filestore on another disk,
 # through a link. Needs Docker, and Go on the PATH (or BACKUP_UNIT_BIN, a folder with shiso-agent,
-# shiso-agent-helper and host.test). With old-helper in that folder, an older helper is started on the
+# shiso-agent-helper, host.test and place.test). With old-helper in that folder, an older helper is started on the
 # list that the command wrote. BACKUP_UNIT_RUN names the tests to run, BACKUP_UNIT_PACKAGES what they need besides. The secrets
 # for a job are tested here too, with a small job of its own that has the sandbox of the backup job. The container is privileged, which systemd needs, and is removed at the end.
 set -euo pipefail
@@ -101,5 +101,9 @@ systemd-run -q --unit=listen-tcp socat TCP-LISTEN:8099,fork,reuseaddr /dev/null
 systemd-run -q --unit=listen-docker socat UNIX-LISTEN:/run/docker.sock,mode=666,fork /dev/null
 SETUP
 docker exec -e "ODOO_HOME=$odoo_home" "$name" /usr/local/bin/host.test -test.v -test.run "${BACKUP_UNIT_RUN:-^Test(Host|Server)[0-9]}" -test.timeout 12m
-# A mount needs root and a host of its own.
-docker exec "$name" /usr/local/bin/place.test -test.v -test.run '^TestAMountInside' -test.timeout 2m
+# A mount and another owner need root and a host of its own.
+if [ -e "$bin/place.test" ]; then
+  docker exec "$name" /usr/local/bin/place.test -test.v -test.run '^Test(AMountInside|Host)' -test.timeout 2m
+else
+  echo "SKIPPED: the tests of place.test, which is not in BACKUP_UNIT_BIN" >&2
+fi

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -138,11 +139,19 @@ func TestSettingUpAndRemovingWaitForADeployThatIsNotFinished(t *testing.T) {
 		"accepted": {run(deploy.RunAccepted), unfinished}, "closed": {run(deploy.RunClosed), unfinished},
 		"opened": {run(deploy.RunOpened), unfinished}, "going back": {run(deploy.RunGoingBack), unfinished},
 		"an unknown phase": {run("waiting"), ""}, "rubbish": {"{", unread}, "empty": {"", unread},
+		"done with a space": {strings.Replace(run(deploy.RunDone), ":", ": ", 1), unread}, "done with an unknown field": {strings.Replace(run(deploy.RunDone), "{", `{"x":1,`, 1), unread},
+		"done with a field missing": {strings.Replace(run(deploy.RunDone), `,"was_running":false`, "", 1), unread}, "done of another version": {strings.Replace(run(deploy.RunDone), `"version":1`, `"version":2`, 1), unread},
+		"done behind a link": {run(deploy.RunDone), unread},
 	} {
 		t.Run(what, func(t *testing.T) {
 			w := allowed(t)
 			w.write(run41, c.text)
 			os.Chmod(w.s.at(run41), 0o600)
+			if what == "done behind a link" {
+				if err := errors.Join(os.Rename(w.s.at(run41), w.s.at(run41)+".other"), os.Symlink("run.json.other", w.s.at(run41))); err != nil {
+					t.Fatal(err)
+				}
+			}
 			before := w.tree()
 			for command, try := range map[string]func() (string, error){
 				"allow":  func() (string, error) { return w.allow("yes", more) },
@@ -325,6 +334,9 @@ func TestNothingStartsAGoroutineAfterTheStepIntoTheServersView(t *testing.T) {
 	found := 0
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
+		if ok && fn.Name.Name == "closeFolder" {
+			startsNothing(t, fn.Body)
+		}
 		if !ok || fn.Name.Name != "RunPlace" {
 			continue
 		}
@@ -337,17 +349,7 @@ func TestNothingStartsAGoroutineAfterTheStepIntoTheServersView(t *testing.T) {
 				if first, ok := s.(*ast.IfStmt); ok && first.Init != nil && calls(first.Init, "serversView") {
 					found++
 					for _, after := range step.Body.List[i+1:] {
-						ast.Inspect(after, func(n ast.Node) bool {
-							if _, is := n.(*ast.GoStmt); is {
-								t.Error("a go statement after serversView")
-							}
-							return true
-						})
-						for _, name := range []string{"Notify", "NotifyContext", "WithCancel", "WithTimeout", "WithDeadline", "AfterFunc", "within", "Command", "CommandContext"} {
-							if calls(after, name) {
-								t.Error(name, "after serversView")
-							}
-						}
+						startsNothing(t, after)
 					}
 				}
 			}
@@ -356,6 +358,22 @@ func TestNothingStartsAGoroutineAfterTheStepIntoTheServersView(t *testing.T) {
 	}
 	if found != 1 {
 		t.Fatal("the step into the server's view is not where this test looks for it:", found)
+	}
+}
+
+// startsNothing: no goroutine and no program, which needs goroutines.
+func startsNothing(t *testing.T, in ast.Node) {
+	t.Helper()
+	ast.Inspect(in, func(n ast.Node) bool {
+		if _, is := n.(*ast.GoStmt); is {
+			t.Error("a go statement after serversView")
+		}
+		return true
+	})
+	for _, name := range []string{"Notify", "NotifyContext", "WithCancel", "WithTimeout", "WithDeadline", "AfterFunc", "within", "Command", "CommandContext", "run", "units", "systemctl", "serviceGroup"} {
+		if calls(in, name) {
+			t.Error(name, "after serversView")
+		}
 	}
 }
 
