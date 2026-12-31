@@ -154,6 +154,7 @@ def test_the_loader_refuses_a_bad_level_and_names_file_and_setting(tmp_path):
 def test_no_setting_that_was_there_before_has_a_level_or_a_section():
     # declared with a section from their first day
     newer = Q(key__startswith="source.") | Q(key__startswith="backup.")
+    newer |= Q(key__startswith="deploy.")
     times = ["base.session_idle_minutes", "base.session_max_hours"]  # they stand on Security
     rows = Setting.objects.exclude(newer).exclude(section="", heading="", levels=[])
     assert list(rows.exclude(key__in=times).values_list("key", flat=True)) == []
@@ -162,8 +163,10 @@ def test_no_setting_that_was_there_before_has_a_level_or_a_section():
     assert Setting.objects.count() >= 38
 
 
-def another(kind: str, floor: int, ceiling: int | None, default: str) -> str:
+def another(kind: str, floor: int, ceiling: int | None, default: str, choices: list[Any]) -> str:
     """A value a person could have chosen, other than the default."""
+    if kind == "choice":
+        return str(next(value for value, _ in choices if value != default))
     if kind == "bool":
         return "false" if default == "true" else "true"
     if kind == "text":
@@ -177,6 +180,8 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
     ensure_roles()
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
     before: dict[str, Any] = {}
+    # going back drops the column of the choices; a real upgrade reads them from the data files
+    choices = dict(Setting.objects.values_list("key", "choices"))
     try:
         MigrationExecutor(connection).migrate(BEFORE)
         old = MigrationExecutor(connection).loader.project_state(BEFORE).apps
@@ -185,13 +190,22 @@ def test_every_setting_reads_the_same_before_and_after_the_upgrade(chosen):
         }
         for row in old.get_model("configuration", "Setting").objects.all():
             if chosen:
-                row.value = another(row.type, row.floor, row.ceiling, row.default)
+                row.value = another(
+                    row.type, row.floor, row.ceiling, row.default, choices.get(row.key, [])
+                )
                 row.save()
             raw = row.default if row.value is None else row.value
-            limits = Setting(type=row.type, floor=row.floor, ceiling=row.ceiling)
+            limits = Setting(
+                type=row.type,
+                floor=row.floor,
+                ceiling=row.ceiling,
+                choices=choices.get(row.key, []),
+            )
             before[row.key] = limits.parse(raw)
     finally:
         MigrationExecutor(connection).migrate(leaves)
+        for key, offered in choices.items():
+            Setting.objects.filter(key=key).update(choices=offered)
         values.forget()
     assert len(before) >= 38
     # the one choice that an upgrade takes back: two-step sign-in is for every person (0181)

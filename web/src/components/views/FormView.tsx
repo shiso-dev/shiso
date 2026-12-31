@@ -23,7 +23,12 @@ import {
 import { HelpTip } from "../ui/Tooltip";
 import { SmartButton } from "./SmartButton";
 import { ProgressTracker } from "./ProgressTracker";
-import { holdsSettings, OwnValue, settingsIntro } from "./OwnValue";
+import {
+  holdsSettings,
+  OwnValue,
+  settingsIntro,
+  SubjectLabel,
+} from "./OwnValue";
 import { useRecordFrameHost } from "../PageFrame";
 import { recordName } from "../../lib/record-name";
 import "./EnvironmentSummary";
@@ -51,8 +56,6 @@ function present(
   // While editing, a condition reads what the form holds now, not only what was saved.
   const now = form ? { ...record, ...form.values } : record;
   if (node.visible && !evaluateDomain(node.visible, now)) return false;
-  // the tab stands on New too, where it says why it has no fields
-  if (node.type === "tab" && holdsSettings(node)) return true;
   if (node.setting) return record.id !== "new";
   if (node.children)
     return node.children.some((child) => present(child, record, form));
@@ -115,7 +118,6 @@ function GroupFields({
   form,
   creating = false,
   addLine,
-  kind = "",
 }: {
   node: ViewNode;
   record: RecordData;
@@ -123,8 +125,6 @@ function GroupFields({
   creating?: boolean;
   /** Starts Edit with a new line in the table of a field. */
   addLine: (field: string) => void;
-  /** What the record is, in the words of its form ("Client"). */
-  kind?: string;
 }) {
   const children = (
     node.children?.filter((child) => present(child, record, form)) ?? []
@@ -189,7 +189,11 @@ function GroupFields({
     <>
       {group.label && (
         <Heading className={Heading === "h3" ? styles.subHeading : undefined}>
-          <LabelUnit label={group.label} reading />
+          {Heading === "h2" && holdsSettings(group) ? (
+            <SubjectLabel label={group.label} />
+          ) : (
+            <LabelUnit label={group.label} reading />
+          )}
         </Heading>
       )}
       {inner(group)}
@@ -198,9 +202,7 @@ function GroupFields({
   return (
     <>
       {node.type === "tab" && holdsSettings(node) && (
-        <p className={styles.muted}>
-          {settingsIntro(node, record.id === "new" ? kind.toLowerCase() : "")}
-        </p>
+        <p className={styles.muted}>{settingsIntro(node)}</p>
       )}
       {groups.length > 0 &&
         (node.type === "tab" ? (
@@ -356,8 +358,14 @@ export function FormView({
       );
   const tabs = children.filter((child) => child.type === "tab");
   // A lone tab is bare when its content is a labelled block (it names itself); else it keeps its tab.
+  // New leaves Settings out; the tab beside it keeps its row, so nothing moves on Save
+  const hasSettings = node.children?.some(
+    (child) => child.type === "tab" && holdsSettings(child),
+  );
   const lone =
-    tabs.length === 1 && !tabs[0].children?.some((child) => child.block);
+    tabs.length === 1 &&
+    (Boolean(creating && hasSettings) ||
+      !tabs[0].children?.some((child) => child.block));
   const buttonsHost = useRecordFrameHost("buttons");
   const trackerHost = useRecordFrameHost("tracker");
   const buttons = headerActions.length > 0 && (
@@ -578,7 +586,6 @@ export function FormView({
             <GroupFields
               addLine={addLine}
               node={tabs[0]}
-              kind={node.label}
               record={record}
               form={form}
               creating={creating}
@@ -596,7 +603,6 @@ export function FormView({
                 <GroupFields
                   addLine={addLine}
                   node={tab}
-                  kind={node.label}
                   record={record}
                   form={form}
                   creating={creating}

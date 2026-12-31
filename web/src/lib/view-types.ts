@@ -20,6 +20,8 @@ export interface ValueInfo {
   maximum: number | null;
   warning: string;
   zero_word?: string;
+  /** What decides over an own value here, said below one. */
+  note?: string;
   /** A record above this one may hold the value that is inherited. */
   above?: boolean;
 }

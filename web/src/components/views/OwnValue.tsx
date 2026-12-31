@@ -5,7 +5,7 @@ import { useServices } from "../../lib/services";
 import type { RecordForm } from "../../lib/use-record-form";
 import type { RecordData, ValueInfo, ViewNode } from "../../lib/view-types";
 import { FieldHelp } from "../ui/FieldHelp";
-import { FieldInput, inputId } from "./FieldInput";
+import { FieldInput, inputId, LabelUnit } from "./FieldInput";
 import { RecordLink } from "./RecordLink";
 import styles from "./Views.module.css";
 
@@ -93,12 +93,26 @@ export function holdsSettings(node: ViewNode): boolean {
   return Boolean(node.setting) || Boolean(node.children?.some(holdsSettings));
 }
 
-export const settingsIntro = (node: ViewNode, creating: string) => {
-  if (creating) return `Save the ${creating} to give it values of its own.`;
+/** A subject's heading, as a link to its page in Settings for whoever may open that. */
+export function SubjectLabel({ label }: { label: string }) {
+  const { navigation } = useServices();
+  const page = navigation.apps
+    .flatMap((app) => app.items)
+    .find(
+      (item) => item.label === label && item.route.startsWith("/settings/"),
+    );
+  return page ? (
+    <RecordLink to={page.route} label={label} />
+  ) : (
+    <LabelUnit label={label} reading />
+  );
+}
+
+export const settingsIntro = (node: ViewNode) => {
   const above = (each: ViewNode): boolean =>
     Boolean(each.setting?.above) || Boolean(each.children?.some(above));
   return above(node)
-    ? "Grey values come from Settings, or from the record named beside them. Empty a field to use its grey value again."
+    ? "Grey values come from Settings, or from the record named below them. Empty a field to use its grey value again."
     : "Grey values come from Settings. Empty a field to use its grey value again.";
 };
 
@@ -133,7 +147,7 @@ export function OwnValue({
     ) : (
       source.name
     ));
-  const inheritedLine = `Inherited: ${words}`;
+  const inheritedLine = `Inherited: ${value === null ? "unknown" : words}`;
   const own = (
     <>
       {inheritedLine}
@@ -146,16 +160,32 @@ export function OwnValue({
       : typed !== "" && outsideRange(info, typed)
         ? info.warning
         : "";
-  const room = [
+  // a selection names its source in the first choice of its list; closed, it says it here
+  const from = source && <>From {link}</>;
+  /** The line under the value, the same while reading and editing. */
+  const inheritance = typed !== "" ? own : value === null ? UNKNOWN : from;
+  const serverFirst = typed !== "" && info.note;
+  const longest = [
     info.warning,
     problem ?? "",
     `${inheritedLine}${source ? ` from ${source.name}` : ""}`,
     value === null ? UNKNOWN : "",
   ].reduce((longest, each) => (each.length > longest.length ? each : longest));
+  // the second line keeps its room before a value of its own is typed
+  const room = info.note ? `${longest}\n${info.note}` : longest;
+  const under = (line: ReactNode, tone: "hint" | "issue", id?: string) =>
+    (line || serverFirst) && (
+      <div>
+        {line && (
+          <FieldHelp id={id} tone={tone}>
+            {line}
+          </FieldHelp>
+        )}
+        {serverFirst && <FieldHelp>{serverFirst}</FieldHelp>}
+      </div>
+    );
 
   if (!form) {
-    const line =
-      issue || (value === null ? UNKNOWN : stored !== "" ? own : null);
     return (
       <SettingBox room={room}>
         <span className={styles.settingValue}>
@@ -163,17 +193,16 @@ export function OwnValue({
             <span>{wordsOf(node, stored)}</span>
           ) : (
             <>
-              <span className={styles.muted}>{words}</span>
+              <span className={styles.inherited}>{words}</span>
               {value !== null && (
                 <span className={styles.sr}>
-                  inherited from {source ? "" : "Settings"}
+                  inherited{source ? "" : " from Settings"}
                 </span>
               )}
-              {link}
             </>
           )}
         </span>
-        {line && <FieldHelp tone={issue ? "issue" : "hint"}>{line}</FieldHelp>}
+        {under(issue || inheritance, issue ? "issue" : "hint")}
       </SettingBox>
     );
   }
@@ -204,14 +233,8 @@ export function OwnValue({
       }
     : form;
   const noteId = `${inputId(form, node)}-note`;
-  // a selection names its source in the first choice
-  const from = source && !selects ? <>From {link}</> : null;
-  const note =
-    value === null
-      ? UNKNOWN
-      : typed !== ""
-        ? own
-        : (from ?? (type === "time" ? inheritedLine : null));
+  // a time field shows no grey value, so the line carries it
+  const note = inheritance || (type === "time" ? inheritedLine : null);
   const noted = !issue && !form.errors.fields[name] && note;
   return (
     <SettingBox room={room}>
@@ -220,7 +243,7 @@ export function OwnValue({
         form={shown}
         record={record}
         issue={issue || undefined}
-        placeholder={selects ? back : words}
+        placeholder={words}
         describes={
           typed === "" && value !== null ? `${noteId} ${noteId}-source` : noteId
         }
@@ -230,7 +253,7 @@ export function OwnValue({
           inherited from {source?.name ?? "Settings"}
         </span>
       )}
-      {noted && <FieldHelp id={noteId}>{noted}</FieldHelp>}
+      {under(noted, "hint", noteId)}
     </SettingBox>
   );
 }

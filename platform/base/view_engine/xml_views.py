@@ -561,16 +561,15 @@ def setting_nodes(el: etree._Element, ctx: Context) -> Iterator[Node]:
         name = field_name(setting.key)
         if name not in ctx.detail_fields:
             raise fail(el, f"model {ctx.model} has no field {name!r} here")
-        help_text = setting.help
-        if SERVER in setting.levels and level in (CLIENT, PROJECT):
-            help_text = f"{help_text} {SERVER_FIRST}"
+        note = SERVER_FIRST if SERVER in setting.levels and level in (CLIENT, PROJECT) else ""
+        help_text = f"{setting.help} {note}".rstrip()
         sections.setdefault(setting.section, {}).setdefault(setting.heading, []).append(
             SettingInput(
                 key=claim(el, ctx, name),
                 field=name,
                 label=setting.label,
                 help=help_text,
-                setting={"key": setting.key},
+                setting={"key": setting.key, "note": note},
             )
         )
     for section, page in ctx.settings_pages:

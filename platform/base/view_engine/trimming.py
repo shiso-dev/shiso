@@ -278,6 +278,7 @@ class _Trimmer:
             "zero_word": setting.zero_word,
             # a value of this level may also come from a record above it, which the page says
             "above": level in (PROJECT, ENVIRONMENT),
+            "note": node.setting["note"],
         }
 
     def more_action(self) -> str:

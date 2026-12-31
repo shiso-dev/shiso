@@ -25,6 +25,7 @@ import type { RecordData, ViewMetadata, ViewNode } from "../../lib/view-types";
 import { Button } from "../ui/Button";
 import { FieldHelp } from "../ui/FieldHelp";
 import { RecordFormHost } from "../views/RecordForm";
+import { targetHref } from "../views/Fields";
 import { RecordLink } from "../views/RecordLink";
 import { RequestState } from "../views/RequestState";
 import { notify } from "../Toasts";
@@ -219,14 +220,15 @@ function DifferentFor({ data }: { data: Section }) {
       <ul className={styles.differentFor}>
         {data.different_for.map((own) => {
           const route = routeOf(own.model);
+          // an environment has no menu entry of its own
+          const href = route
+            ? `${route}/${own.id}`
+            : targetHref({ type: own.level, id: own.id });
           return (
             <li key={`${own.model}/${own.id}`}>
               <span>
-                {route ? (
-                  <RecordLink
-                    to={`${route}/${own.id}#tab=settings`}
-                    label={own.name}
-                  />
+                {href ? (
+                  <RecordLink to={`${href}#tab=settings`} label={own.name} />
                 ) : (
                   own.name
                 )}{" "}
