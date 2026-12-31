@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
+import { useLeaving } from "../../lib/use-page-location";
 import { useRecordForm, type RecordForm } from "../../lib/use-record-form";
 import { onRecovered } from "../../api/connection";
 import { holdUnsaved, useBeforeUnload } from "../../lib/unsaved";
@@ -57,7 +58,9 @@ export function RecordFormHost({
   const state = useRecordForm({ config, metadata, record, defaults });
   // A new record's form stays busy after its Save, until the new page replaces it.
   const [made, setMade] = useState(false);
-  const form = made ? { ...state, pending: true } : state;
+  // It takes no input either while a clicked page loads: what is typed then would be lost with it.
+  const leaving = useLeaving();
+  const form = made || leaving ? { ...state, pending: true } : state;
   const host = useRecordFrameHost("save");
   const root = useRef<HTMLFormElement>(null);
   const creating = !record;
@@ -161,7 +164,7 @@ export function RecordFormHost({
         form.allowed &&
         createPortal(
           <div className={styles.saveIcons}>
-            {(form.dirty || creating || form.pending) && (
+            {(form.dirty || creating || made || state.pending) && (
               <ShortcutButton
                 iconOnly
                 icon="upload"

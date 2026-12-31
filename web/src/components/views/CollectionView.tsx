@@ -4,6 +4,7 @@ import type { ListView } from "./ListView";
 import type { ViewMetadata, ViewNode } from "../../lib/view-types";
 import { registry } from "../../lib/registry";
 import { kept, later } from "../../lib/error-routing";
+import { loadRecordForm } from "./record-form-code";
 
 const imports = {
   list: () =>
@@ -49,7 +50,7 @@ export function loadViews(pathname: string, search: string) {
   const view = params.get("view");
   if (id)
     return [
-      loaders.record(),
+      Promise.all([loaders.record(), loadRecordForm()]),
       loaders.form(),
       ...(view === "workspace" ? [loaders.workspace()] : []),
     ];

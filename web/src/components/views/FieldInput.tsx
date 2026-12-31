@@ -7,11 +7,9 @@ import { Select } from "../ui/Select";
 import { HelpTip } from "../ui/Tooltip";
 import { Icon } from "./Icon";
 import styles from "./Views.module.css";
-import { kept, later } from "../../lib/error-routing";
+import { later } from "../../lib/error-routing";
+import { loadLines, loadPicker } from "./record-form-code";
 
-/** The parts a form draws that load on demand: it waits for them, so it comes in one step. */
-export const loadPicker = kept(() => import("./ReferencePicker"));
-export const loadLines = kept(() => import("./LineTable"));
 const ReferencePicker = lazy(later(loadPicker));
 const LineTable = lazy(later(loadLines));
 
