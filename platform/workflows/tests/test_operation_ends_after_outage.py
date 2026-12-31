@@ -29,14 +29,16 @@ SOURCE_VERIFY = next(w for w in WORKFLOWS if w.__name__ == "SourceVerifyWorkflow
 
 
 class Activities:
-    """`away`: how long the database is gone, from the first question for a turn on."""
+    """`away`: how long the database is gone, from the first call of the activity `at` on."""
 
-    def __init__(self, away: float = 0, broken: bool = False) -> None:
-        self.away, self.broken, self.clock = away, broken, 0.0
+    def __init__(self, away: float = 0, broken: bool = False, at: str = "run_action") -> None:
+        self.away, self.broken, self.at, self.clock = away, broken, at, 0.0
+        self.gone, self.asked = False, 0
         self.finished: list[tuple[str, str]] = []
 
     def _reach_database(self) -> None:
-        if self.clock >= self.away:
+        self.gone = self.gone or activity.info().activity_type == self.at
+        if not self.gone or self.clock >= self.away:
             return
         # the pause of both policies before the next try: 1 s, doubled, at most 30 s
         self.clock += min(2.0 ** (activity.info().attempt - 1), 30.0)
@@ -44,6 +46,7 @@ class Activities:
 
     @activity.defn(name="load_authority")
     async def load_authority(self, operation_id: str, approval_id: int, event_id: int) -> str:
+        self._reach_database()
         return ""
 
     @activity.defn(name="begin_execution")
@@ -53,6 +56,7 @@ class Activities:
     @activity.defn(name="run_action")
     async def run_action(self, operation_id: str) -> dict[str, Any]:
         self._reach_database()
+        self.asked += 1
         return {"wait": True}
 
     @activity.defn(name="begin_scan")
@@ -61,6 +65,7 @@ class Activities:
 
     @activity.defn(name="close_scan")
     async def close_scan(self, operation_id: str, reason: str) -> str:
+        self._reach_database()
         return "succeeded"
 
     @activity.defn(name="source_verify")
@@ -116,9 +121,11 @@ def test_an_outage_of_four_minutes_during_the_wait_ends_as_failed() -> None:
     assert fakes.finished[0][1] and fakes.clock >= OUTAGE
 
 
-@pytest.mark.parametrize("kind", [HostDiscoveryWorkflow, SOURCE_VERIFY])
-def test_the_last_word_of_other_workflows_outlives_an_outage(kind: Any) -> None:
-    fakes = Activities(away=OUTAGE)
+@pytest.mark.parametrize(
+    ("kind", "at"), [(HostDiscoveryWorkflow, "close_scan"), (SOURCE_VERIFY, "finish")]
+)
+def test_the_last_word_of_other_workflows_outlives_an_outage(kind: Any, at: str) -> None:
+    fakes = Activities(away=OUTAGE, at=at)
     run(fakes, kind)
     assert len(fakes.finished) == 1 and fakes.clock >= OUTAGE
 
@@ -135,6 +142,23 @@ def test_a_wait_past_the_limit_ends_as_failed(monkeypatch: pytest.MonkeyPatch) -
     fakes = Activities()
     assert run(fakes) == "failed"
     assert fakes.finished == [("failed", "The server was busy with other jobs for five days.")]
+
+
+def test_after_the_first_day_of_a_wait_the_question_comes_less_often(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name, seconds in (("FIRST_GAP", 0.02), ("TURN_GAP", 0.04), ("SLOW_GAP", 1.0),
+                          ("SLOW_AFTER", 0.4), ("TURN_LIMIT", 3.0)):  # fmt: skip
+        monkeypatch.setattr(operation, name, timedelta(seconds=seconds), raising=False)
+    fakes = Activities()
+    assert run(fakes) == "failed"
+    assert fakes.asked < 30  # about 75 at the gap of the first day
+
+
+def test_the_gaps_of_a_long_wait() -> None:
+    assert operation.TURN_GAP == timedelta(minutes=2)
+    assert operation.SLOW_GAP == timedelta(minutes=10)
+    assert operation.SLOW_AFTER == timedelta(days=1)
 
 
 def test_the_limit_of_a_wait_is_five_days() -> None:

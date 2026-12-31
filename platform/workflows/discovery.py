@@ -62,7 +62,8 @@ class HostDiscoveryWorkflow:
                     break
         except ActivityError as exc:
             reason, outcome = str(exc.cause or exc)[:MAX_REASON], "unsure"
-        closed = await self._activity("close_scan", operation_id, reason, retry=ACTION_RETRY)
+        # the scan's last word: without it the operation is never finished
+        closed = await self._activity("close_scan", operation_id, reason, retry=FINISH_RETRY)
         if outcome == "succeeded" and closed != "succeeded":
             outcome, reason = "failed", "the scan could not be recorded"
         if outcome == "needs_attention":
