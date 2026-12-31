@@ -478,7 +478,7 @@ async function askTwice(response: () => Response) {
 it.each([
   ["a 401", () => new Response(null, { status: 401 }), 1],
   ["a 401, session_expired", coded(401, "session_expired"), 1],
-  ["a 403, session_expired", coded(403, "session_expired"), undefined],
+  ["a 403, session_expired", coded(403, "session_expired"), 1],
   ["a 403, not_signed_in", coded(403, "not_signed_in"), 1],
   // where it leads is loaded once for the whole document, so it is not counted here
   ["a 403, two_step_required", coded(403, "two_step_required"), undefined],

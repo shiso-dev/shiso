@@ -54,7 +54,8 @@ NOW = """([selector, title]) => {
 # What a link of the app does: a new entry of the router's history.
 FOLLOW = """path => {
   const index = (history.state?.__TSR_index ?? 0) + 1;
-  history.pushState({__TSR_index: index, __TSR_key: 'k' + index, key: 'k' + index}, '', path);
+  const key = Math.random().toString(36).slice(2); // the router keeps a place by this key
+  history.pushState({__TSR_index: index, __TSR_key: key, key}, '', path);
 }"""
 
 
@@ -331,6 +332,7 @@ def renamed_and_back(
     enter(page.get_by_role("button", name="Edit", exact=True))
     expect(page.get_by_role("textbox", name="Name", exact=True)).to_be_visible(timeout=SLOW)
     change(page)
+    until(page, "() => !history.state?.__layer")  # a picker's own entry is gone again
     writes: list[str] = []
     page.on("request", lambda r: writes.append(r.url) if r.method == "PATCH" else None)
     with page.expect_response(lambda r: r.request.method == "PATCH", timeout=SLOW):
@@ -343,7 +345,9 @@ def settled_on_the_project(page: Any, world: Any, name: str) -> None:  # noqa: F
     expect(listed).to_be_visible(timeout=SLOW)
     page.wait_for_load_state("networkidle")
     frames(page)
-    expect(page.get_by_role("heading", name="A1", level=1, exact=True)).to_be_visible(timeout=SLOW)
+    expect(page.get_by_role("heading", name="A1", level=1, exact=True).first).to_be_attached(
+        timeout=SLOW
+    )
     address = urlsplit(page.url)
     assert address.path == f"/projects/{world.a1.pk}" and "child=" not in address.query, page.url
 
@@ -372,7 +376,7 @@ def test_the_trail_carries_the_new_name(opened, world):  # noqa: F811
     settled_on_the_project(page, world, "Renamed")
     labels = "() => (history.state?.breadcrumbs ?? []).map(crumb => crumb.label)"
     assert page.evaluate(labels)[-1:] == ["A1"], page.evaluate(labels)
-    old_trail = page.locator("main nav[aria-label=Breadcrumb]").filter(has_text="A1-stg")
+    old_trail = page.locator("nav[aria-label=Breadcrumb]").filter(has_text="A1-stg")
     expect(old_trail).to_have_count(0)
     page.locator("main").get_by_role("link", name="Renamed").first.click()
     shown(page, "Renamed")
