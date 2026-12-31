@@ -34,7 +34,7 @@ from base.accounts.api import (
     grant_queryset,
 )
 from base.accounts.idempotency import idempotent
-from base.accounts.models import ApiToken, Grant, User
+from base.accounts.models import AccountToken, ApiToken, Grant, User, hash_token
 from base.accounts.read_api import (
     PendingInvitationSerializer,
     UserSerializer,
@@ -55,22 +55,30 @@ def person_data(request: Request, pk: int) -> dict[str, Any]:
     return dict(PersonSerializer(people().get(pk=pk), context={"request": request}).data)
 
 
-def run_send_invitation(request: Request, person: User, data: dict[str, Any]) -> Response:
-    raw = services.invite_person(request.user, person)  # type: ignore[arg-type]
+def _link_answer(person: User, raw: str) -> Response:
+    """The link, shown once, and until when it works (the setting at the time it was made)."""
+    expires_at = AccountToken.objects.values_list("expires_at", flat=True).get(
+        token_hash=hash_token(raw)
+    )
     return Response(
-        {"user": person.pk, "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}"},
+        {
+            "user": person.pk,
+            "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}",
+            "expires_at": expires_at,
+        },
         status=status.HTTP_201_CREATED,
         headers={"Cache-Control": "no-store"},
     )
+
+
+def run_send_invitation(request: Request, person: User, data: dict[str, Any]) -> Response:
+    raw = services.invite_person(request.user, person)  # type: ignore[arg-type]
+    return _link_answer(person, raw)
 
 
 def run_reset_sign_in(request: Request, person: User, data: dict[str, Any]) -> Response:
     raw = services.reset_sign_in(request.user, person)  # type: ignore[arg-type]
-    return Response(
-        {"user": person.pk, "activation_url": f"{settings.SHISO_BASE_URL}/invite/{raw}"},
-        status=status.HTTP_201_CREATED,
-        headers={"Cache-Control": "no-store"},
-    )
+    return _link_answer(person, raw)
 
 
 def run_sign_out_everywhere(request: Request, person: User, data: dict[str, Any]) -> dict[str, Any]:

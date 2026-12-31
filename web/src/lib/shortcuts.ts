@@ -28,6 +28,12 @@ export const SHORTCUTS = {
     allowInField: true,
   },
   sheet: { keys: ["?"], label: "Open this list", scope: "global" },
+  messages: {
+    keys: ["F6"],
+    label: "Go to the messages and back",
+    scope: "global",
+    allowInField: true,
+  },
   save: {
     keys: ["mod+s"],
     label: "Save",

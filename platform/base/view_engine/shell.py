@@ -80,7 +80,8 @@ def _render_shell(
     response = HttpResponse(
         template.render({"start_data": start_data, "theme": theme}, request),
         status=status,
-        headers={"Cache-Control": "no-cache"},
+        # Not stored: Back after signing out must not bring the page back from memory.
+        headers={"Cache-Control": "no-store"},
     )
     # The sign-in pages are drawn before anyone is known, so the choice also lives in a cookie
     # (no personal data). The script cannot be HttpOnly: theme.ts rewrites it on a change.

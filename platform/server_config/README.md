@@ -1,6 +1,6 @@
 # server_config
 
-Signed orders for changes on an Odoo server. SHISO signs what a job on the server may do; the server checks the signature and its own root-owned facts, without asking SHISO. Nothing acts on an order yet.
+Signed orders for changes on an Odoo server. SHISO signs what a job on the server may do; the server checks the signature and its own root-owned facts, without asking SHISO. SHISO sends no orders yet. The agent can already act on a `setup` order (`agent/internal/jobs/setup.go`).
 
 ## Django apps
 

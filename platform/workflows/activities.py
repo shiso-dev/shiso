@@ -8,6 +8,7 @@ first, and run_action writes `Operation.result` only while it is empty.
 
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -161,11 +162,34 @@ def _plan_that_holds(operation: Operation) -> list[dict[str, Any]]:
     return now
 
 
+def _set_turn_asked(operation: Operation, at: datetime | None) -> None:
+    """A wait that begins or ends is a change of status: saved, so the status follows."""
+    operation.turn_asked_at = at
+    operation.save(update_fields=["turn_asked_at", "updated_at"])
+
+
+def _note_wait(operation: Operation) -> None:
+    """Note that it asked, which keeps its place among those that wait. Its clock stands still."""
+    if operation.turn_asked_at:  # asked again: nothing that its followers read changed
+        Operation.objects.filter(pk=operation.pk).update(turn_asked_at=timezone.now())
+    else:
+        _set_turn_asked(operation, timezone.now())
+    services.job_waits(operation)
+
+
+def _refused(exc: LeaseConflict) -> ApplicationError:
+    """What a person reads when something is taken: it says what, and never names a turn."""
+    named = [r for r in exc.resources if not r.startswith(leases.TURN)]
+    words = str(LeaseConflict(named)) if named else "Another job runs on the server."
+    return ApplicationError(words)
+
+
 def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     """The planned steps, if the plan still holds, with every resource leased: a conflict stops the
     operation before the first service is touched. Safe to repeat, it finds its own leases. One that
     was cancelled in between needs none: its next step does not start. None while only the job of
-    another operation has its turn on the server: then this one holds nothing, not even its service.
+    another operation has its turn on the server, or one that was approved before this one waits for
+    it: then this one holds nothing, not even its service.
     """
     canceling = operation.state == S.CANCELING  # and what changed meanwhile does not matter
     now = steps.planned(operation) if canceling else _plan_that_holds(operation)
@@ -175,12 +199,19 @@ def _service_steps(operation: Operation) -> list[dict[str, Any]] | None:
     ttl = steps.lease_ttl(len(now)) + steps.watching_ttl(now)
     try:
         if operation.state == S.RUNNING:
+            if steps.turns_ahead(operation):
+                _note_wait(operation)
+                return None
             wanted = {step["resource"] for step in now} | steps.turns(operation)
             leases.acquire(operation, wanted, ttl)
+            services.job_runs(operation)
     except LeaseConflict as exc:  # another operation holds one, or it awaits reconciliation: retry
         if all(resource.startswith(leases.TURN) for resource in exc.resources):
+            _note_wait(operation)
             return None
-        raise ApplicationError(str(exc)) from exc
+        raise _refused(exc) from exc
+    if operation.turn_asked_at:
+        _set_turn_asked(operation, None)
     return [{k: v for k, v in step.items() if k != "effect"} for step in now]
 
 
@@ -388,7 +419,7 @@ def _answered(operation: Operation, **step: Any) -> tuple[AgentTask, steps.Verdi
         try:
             task = steps.ensure_task(operation, **step)
         except LeaseConflict as exc:  # held by another one, or awaits reconciliation: retry
-            raise ApplicationError(str(exc)) from exc
+            raise _refused(exc) from exc
         verdict = _settled(task)
         if not steps.refused_memory(task):
             return task, verdict

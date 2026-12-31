@@ -70,6 +70,10 @@ def settled(expected: dict[str, Any]) -> dict[str, Any]:
     for group in group_by:
         if group["key"] in ("created_at", "updated_at"):
             group["labels"] = {"": f"No {group['label'].lower()}"}
+    # g. A filter named after a status word asks for that word: one that waits is "Queued".
+    for node in walk_plain(declaration):
+        if node.get("_type") == "Filter" and node["domain"][0][0] == "state":
+            node["domain"] = [["status", "in", [node["label"]]]]
     # b. `invisible` holds the negated domain, read by the record-rule parser.
     form = {node["key"]: node for node in walk_plain(declaration["form"]) if "key" in node}
     form["rejection_reason"]["visible"] = ["!", ["rejection_reason", "=", ""]]

@@ -1,17 +1,18 @@
 # The programs of SHISO
 
-For the administrator of the SHISO server. SHISO is several programs that run side by side, all from the same release. After an upgrade, start all of them again.
+For the administrator of the SHISO server. SHISO is several programs that run side by side, all from the same release. To upgrade, stop all of them, the web programs too. Run the migrations (`scripts/migrate.sh`). Then start all of them from the new release.
 
 | Program | What it does | What you see when it does not run |
 |---|---|---|
 | The web program | Shows the screens and answers the agents | Nobody can open SHISO |
-| The program for held requests | Answers the agents that wait for a log request | Logs of a server do not load |
+| The program for held requests | Answers the agents that wait for a log request, and the open pages that wait for a notification | Logs of a server do not load. The bell changes only when you open another page or come back to the window |
+| The Git service (`python -m source.git_service.starter`, as in `deploy/dev/compose.yaml`) | Runs Git, for the repositories of your projects | "Verify" fails for every repository, and no new commits arrive |
 | `manage.py run_dispatcher` | Hands each operation to a worker | Operations stay queued |
 | `manage.py run_worker` | Runs what people start, and the timetable: alerts and small clean-ups | Operations stay queued. With Monitoring, no alert opens and no alert message goes out, and SHISO's heartbeat message stops |
 | `manage.py run_background_worker` | Runs the automatic scans of your servers, so that they never hold up what people start | See [below](#when-automatic-scans-do-not-run) |
 | `manage.py run_prune_worker` | Removes old records, and makes room for new measurements | With Monitoring, the alert "Job not run in time" opens after some hours. The database grows |
 
-Run each worker command as a service that starts again when it stops. When none of them has run a job well for some hours, administrators see "Scheduled work" under **Attention**.
+SHISO also needs PostgreSQL and a Temporal service. Run each worker command as a service that starts again when it stops. When none of them has run a job well for some hours, administrators see "Scheduled work" under **Attention**.
 
 `run_background_worker` gets the same settings as `run_worker`, and no password that `run_worker` does not have. Only `run_prune_worker` may have `SHISO_PRUNE_DB_PASSWORD` and `SHISO_RECOVERY_KEY`. None of these programs needs `SHISO_MIGRATE_DB_PASSWORD`, the password of the owner of the database.
 
@@ -27,3 +28,15 @@ SHISO looks at your servers again and again, as often as the setting **Re-scan a
 - With Monitoring, the alert "Job not run in time" opens a few minutes after that and names `shiso-discovery-rescan`. SHISO's heartbeat message stops too, if you use it.
 
 Start `manage.py run_background_worker`. The scans that waited begin by themselves, and the alert closes a few minutes after the first one. If it is running and the alert stays, check `manage.py run_dispatcher` and the output of both.
+
+## Going back to the version before
+
+The version before looks for the passwords of mail servers and the secrets of alert channels under other names. With all programs stopped and the new release still in place, run these in this order:
+
+```
+scripts/migrate.sh monitoring 0012
+scripts/migrate.sh mail_server 0002
+scripts/migrate.sh vault 0002
+```
+
+Then put the old release in its place and start it. Without this it finds no password and no signing secret, and nothing on the screens says so.

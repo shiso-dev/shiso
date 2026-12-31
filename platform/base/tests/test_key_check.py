@@ -90,6 +90,11 @@ def counts(purpose: str, rows: int, first: int, older: int, none: int) -> str:
     )
 
 
+def named(*rows: Secret) -> str:
+    """Secrets as the check lists them: SHISO's own are on no screen, so the number says nothing."""
+    return ", ".join(f"{row.pk} ({row.name})" for row in rows)
+
+
 def stored() -> list[Any]:
     return [
         list(m.objects.order_by("pk").values()) for m in (Secret, IdempotencyRecord, Authenticator)
@@ -110,7 +115,7 @@ def test_no_key_and_no_stored_value_is_shown_also_for_a_broken_row(caplog):
     out, error = check()
     assert error is not None and error.returncode == 1
     assert counts("vault", 5, 1, 1, 3) in out
-    assert f"no key opens Secret {', '.join(str(row.pk) for row in broken)}\n" in out
+    assert f"no key opens Secret {named(*broken)}\n" in out
     assert f"no key opens IdempotencyRecord {unreadable.pk}\n" in out
     assert f"no key opens Authenticator {odd.pk}\n" in out
     shown = out + "".join(traceback.format_exception(error)) + caplog.text
@@ -135,7 +140,7 @@ def test_a_fingerprint_holds_no_part_of_the_key_and_differs_by_purpose():
 def test_each_row_counts_under_the_key_that_opens_it():
     keys = (FIRST["vault"], FIRST["vault"], OLDER["vault"], UNKNOWN, UNKNOWN)
     secrets = [secret(f"s{n}", sealed(key, f"s{n}")) for n, key in enumerate(keys)]
-    bad = {"Secret": [row.pk for row in secrets[3:]]}
+    bad = {}
     answer("a", sealed(FIRST["idempotency"]))
     answer("b", sealed(OLDER["idempotency"]))
     answer("running", "")
@@ -147,6 +152,7 @@ def test_each_row_counts_under_the_key_that_opens_it():
     assert counts("vault", 5, 2, 1, 2) in out
     assert counts("idempotency", 3, 1, 1, 1) in out
     assert counts("mfa", 3, 1, 1, 1) in out
+    assert f"no key opens Secret {named(*secrets[3:])}\n" in out
     for model, numbers in bad.items():
         assert f"no key opens {model} {', '.join(map(str, numbers))}\n" in out
     assert error is not None and error.returncode == 1
@@ -183,7 +189,7 @@ def test_an_empty_secret_is_a_fault_because_reading_it_fails():
     secret("one", sealed(FIRST["vault"], "one"))
     out, error = check()
     assert counts("vault", 2, 1, 0, 1) in out
-    assert f"no key opens Secret {empty.pk}\n" in out
+    assert f"no key opens Secret {named(empty)}\n" in out
     assert error is not None and error.returncode == 1
 
 
@@ -193,7 +199,7 @@ def test_a_secret_that_was_not_encrypted_for_its_name_is_a_fault_because_reading
     without_name = secret("early", sealed(OLDER["vault"]))
     out, error = check()
     assert counts("vault", 3, 2, 1, 0) in out
-    assert f"not encrypted for this name: Secret {copied.pk}, {without_name.pk}\n" in out
+    assert f"not encrypted for this name: Secret {named(copied, without_name)}\n" in out
     assert error is not None and str(error) == "2 rows cannot be read; nothing was changed"
 
 

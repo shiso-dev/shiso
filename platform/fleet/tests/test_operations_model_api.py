@@ -111,12 +111,12 @@ def test_a_role_that_may_not_approve_is_a_403_with_one_denial_row(world, key):
 
 
 def test_the_generic_check_refuses_before_the_service_runs(world):
-    # revise has no audit_denial of its own: only the engine's check writes this row
+    # the check refuses before the service is called: only the engine writes this row
     dev, other = make_user("dev"), make_admin()
     grant(dev, "developer", client=world.a)
     op = create(dev, [client_target(world.a)], "k")
     assert act(GENERIC, other, op, "revise", arguments={"message": "x"}).status_code == 403
-    assert denied("api.denied") == 1
+    assert denied("operation.revise_denied") == 1
 
 
 # --- A01: scope, declared and undeclared names ----------------------------------------------

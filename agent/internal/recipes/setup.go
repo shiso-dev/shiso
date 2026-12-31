@@ -19,7 +19,7 @@ func AskSetup(ctx context.Context, h JobHost, unit, folder string, request setup
 		request.ID = id
 		return request.Text()
 	}
-	return askJob(ctx, h, unit, folder, wait, poll, helperAway, text, setupOutput)
+	return askJob(ctx, h, unit, folder, question{text: text, mode: 0o600, read: setupOutput, patience: helperAway}, wait, poll)
 }
 
 func setupOutput(r deploy.Result) (map[string]any, error, error) {

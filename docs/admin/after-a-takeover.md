@@ -33,12 +33,12 @@ Somebody who can write to the database can put an old text of a secret back unde
 Without the key in `SHISO_VAULT_KEYS` nobody can read the stored secrets, SHISO included, and `rotate_secret_keys` stops at the first one it cannot read.
 
 1. Look for the old key first, for example in a backup of `.env`, and put it back as the last one of the list.
-2. If it is gone: `manage.py rotate_secret_keys --check` lists the number of each secret that cannot be read. Enter those again on their screens, or delete them. If the key turns up after an upgrade, see [the last section](#when-an-upgrade-says-that-no-key-opens-a-secret).
+2. If it is gone: `manage.py rotate_secret_keys --check` lists the number and the name of each secret that cannot be read. Enter those again on their screens, or delete them. If the key turns up after an upgrade, see [the last section](#when-an-upgrade-says-that-no-key-opens-a-secret).
 3. SHISO's own signing key is on no screen. `manage.py replace_signing_key` makes a new one without reading the old one. Then step 6 above.
 4. `manage.py rotate_secret_keys` works again when no unreadable secret is left.
 
 ## When an upgrade says that no key opens a secret
 
-Each secret is encrypted together with its name, so that its text is of no use in the place of another. The upgrade that brought this writes the existing secrets again. One that no key opens is left as it was, and the upgrade names its number. SHISO refuses to read it from then on.
+Each secret is encrypted together with its name, so that its text is of no use in the place of another. The upgrade that brought this writes the existing secrets again. One that no key opens is left as it was, and the upgrade prints its number and its name. SHISO refuses to read it from then on.
 
 If you find its key later, put it back at the end of `SHISO_VAULT_KEYS` and stop SHISO. Then run `scripts/migrate.sh vault 0001`, `scripts/migrate.sh`, and start SHISO.

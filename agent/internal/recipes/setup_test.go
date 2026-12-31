@@ -44,8 +44,8 @@ func TestASetupIsAnsweredAfterTheHelperWasAway(t *testing.T) {
 func TestAHelperThatStaysAwayEndsTheTask(t *testing.T) {
 	h := ready(t, 1<<30)
 	began := time.Now()
-	got, err := askJob(context.Background(), h, deployUnit, h.folder, 10*time.Second, time.Millisecond, 50*time.Millisecond,
-		func(id string) string { return setup.Request{ID: id}.Text() }, setupOutput)
+	got, err := askJob(context.Background(), h, deployUnit, h.folder, question{patience: 50 * time.Millisecond, mode: 0o600, read: setupOutput,
+		text: func(id string) string { return setup.Request{ID: id}.Text() }}, 10*time.Second, time.Millisecond)
 	if err == nil || time.Since(began) > 5*time.Second {
 		t.Fatalf("%v %v after %s", got, err, time.Since(began))
 	}

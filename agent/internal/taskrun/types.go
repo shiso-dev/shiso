@@ -55,6 +55,7 @@ func Registry() map[string]Type {
 		"core.deploy.check":    deployCheck(),
 		"core.setup.look":      setupLook(),
 		"core.setup.apply":     setupApply(),
+		"core.deploy.facts":    deployFacts(),
 		"core.fetch.start":     fetchStart(),
 		"core.fetch.status":    fetchStatus(),
 		"noop.marker": {Name: "noop.marker", Version: 1, Mutation: true, Timeout: 150 * time.Second,

@@ -1,6 +1,6 @@
 # SHISO agent protocol, version 1
 
-Status: contract for the Go agent and the platform `agents` app. Written 21 October 2026. Design decisions D1 to D13 are decision notes 0014 to 0026.
+Status: contract for the Go agent and the platform `agents` app. Written 21 October 2026.
 
 This file, the [schemas](schemas/) and the [vectors](vectors/) are the contract. Where this text and the vectors disagree, the vectors win and this text is a bug. The words MUST, MUST NOT, SHOULD and MAY are used in the RFC 2119 sense.
 
@@ -18,7 +18,7 @@ Contents of `docs/protocol/`:
 
 ## 1. Overview
 
-The agent is a Go program on a managed host. It never listens; it only makes HTTPS requests to the platform (D3: short jittered polling). Five endpoints, all under `/agent/v1/`:
+The agent is a Go program on a managed host. It never listens; it only makes HTTPS requests to the platform (short jittered polling). Five endpoints, all under `/agent/v1/`:
 
 | Method and path | Purpose | Authenticated by |
 |---|---|---|
@@ -34,7 +34,7 @@ Authority model: the platform decides, the agent verifies and executes. The agen
 
 ## 2. Transport
 
-- HTTPS only, server-authenticated TLS (D1: no client certificates). The agent MUST verify the platform certificate with the system trust store.
+- HTTPS only, server-authenticated TLS (no client certificates). The agent MUST verify the platform certificate with the system trust store.
 - HTTP/1.1 semantics. JSON bodies are UTF-8, `Content-Type: application/json` on requests with a body. A request with another content type is `400 bad_request`.
 - Request bodies are at most 256 KiB (`413 payload_too_large`). A task envelope is at most 128 KiB serialised; canonical `args` at most 64 KiB; a result `output` at most 64 KiB. Schemas also bound nesting by size, not depth; receivers MUST refuse nesting deeper than 16 levels (`400 schema_invalid` / `rejected` with `schema_invalid`). The platform also refuses a NUL character in any string or key of what it stores: enrolment, heartbeat, task result and key rotation.
 - Platform responses carry `Shiso-Agent-Protocol: <selected version>` and, for errors, an [error body](#9-errors-and-error-codes).
@@ -57,13 +57,13 @@ Authority model: the platform decides, the agent verifies and executes. The agen
 
 - Every request carries `Shiso-Agent-Protocol: <n>`, a positive integer (`[1-9][0-9]{0,4}`) without leading zeros or spaces. This document defines `n = 1`. The URL prefix `/agent/v1/` names the API family; the header names the protocol revision within it.
 - The header is a covered signature component (section 4), so it cannot be downgraded in flight.
-- The platform has two ranges (decision 0036), both `[min, max]`, v1: `[1, 1]` each. The **accepted** range is the one it checks the header against **before any signature work**: missing or not a positive integer is `400 bad_request`; outside the range is `426 unsupported_protocol` with body `{"error": {"code": "unsupported_protocol", "message": "...", "supported_protocol": {"min": 1, "max": 1}}}` and header `Shiso-Agent-Protocol-Supported: 1-1` (the accepted range). The `protocol` field of the `enroll` and `heartbeat` responses is the accepted range too. The **mutation** range lies inside it and is narrower or equal.
+- The platform has two ranges, both `[min, max]`, v1: `[1, 1]` each. The **accepted** range is the one it checks the header against **before any signature work**: missing or not a positive integer is `400 bad_request`; outside the range is `426 unsupported_protocol` with body `{"error": {"code": "unsupported_protocol", "message": "...", "supported_protocol": {"min": 1, "max": 1}}}` and header `Shiso-Agent-Protocol-Supported: 1-1` (the accepted range). The `protocol` field of the `enroll` and `heartbeat` responses is the accepted range too. The **mutation** range lies inside it and is narrower or equal.
 - The agent declares its own range (`protocol: {min, max}`) in `enroll` and every `heartbeat`. It sends the highest version in the intersection of its range and the platform range. It learns the platform range from the `protocol` field of the `enroll` and `heartbeat` responses and from `426` bodies.
 - On `426` with no overlap the agent MUST NOT retry faster than once an hour, and logs the platform range and its own. It keeps its journal and does not exit.
 - The task envelope also carries `protocol`, the version on the wire for that agent (below). The agent rejects (`unsupported_protocol`) an envelope whose `protocol` is outside its own range.
 - **Agents outside the mutation range.** The version on the wire for an agent is the highest version in both its declared range and the accepted range. If that version is inside the mutation range, the agent may be given any task. If it is not, the agent still authenticates, heartbeats and receives **observations** (`host.facts` and the `discover.*` types), and receives **no mutation**: the platform refuses to issue one (the workflow step fails with `agent_protocol_unsupported` and its lease is released), never offers a queued one on `tasks/next`, and, if a mutation result arrives anyway, stores it exactly as reported and flags the task `needs_attention` / `agent_protocol_unsupported` so that it can never mark the step succeeded (the same treatment as a stale fence, section 11). The admin API shows `mutations_allowed` for each agent.
 
-## 4. Request authentication (D1, D2)
+## 4. Request authentication
 
 **Every endpoint** is signed, including enrolment. The scheme is HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html)) with Ed25519 (`alg="ed25519"`), plus `Content-Digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html)) for the body. The platform stores only public keys. Appendix A records the library evidence and the interoperability test behind this choice.
 
@@ -141,7 +141,7 @@ Rules that follow:
 
 - "See what is signed." Only after step 7 may the body be trusted. Verification libraries return a valid signature for any component list; the **platform** enforces steps 1 to 5 and 7 (the Python library 2.1.0 verified the `content-digest-not-covered` and `tampered-body` vectors as valid signatures, see Appendix A).
 - The nonce is recorded last, so an unauthenticated caller cannot fill the nonce store. It is recorded even if the request is then refused for another reason (a valid signature spends its nonce).
-- **Replay window and retention (D2):** nonces are kept for at least 660 seconds (the 600 s a signature can stay acceptable, plus margin) in a database table with a unique key, and rows older than that are deleted by a prune job. For `POST /enroll` the nonce key is `enroll:<public_key>`.
+- **Replay window and retention:** nonces are kept for at least 660 seconds (the 600 s a signature can stay acceptable, plus margin) in a database table with a unique key, and rows older than that are deleted by a prune job. For `POST /enroll` the nonce key is `enroll:<public_key>`.
 - Revoked agent: step 8 comes after the signature on purpose, so that anyone without the key learns nothing about whether an agent ID exists or is revoked (they get `unknown_key` or `invalid_signature`).
 - Responses are not signed in v1; TLS authenticates the platform.
 - Every authenticated request updates the agent's `last_seen`.
@@ -240,7 +240,7 @@ The platform compares `machine_id` with the enrolled one (section 8) and records
 
 No body, no query. Response `204` (empty body) when the agent has no task, otherwise `200` with one [task envelope](#7-task-envelope-and-result) as the body.
 
-- Polling: every 3 to 5 seconds, uniformly jittered (D3), and **immediately again** after receiving a task. No long poll.
+- Polling: every 3 to 5 seconds, uniformly jittered, and **immediately again** after receiving a task. No long poll.
 - The platform returns the oldest unexpired task assigned to this agent that has not yet been acknowledged (no `accepted` or `rejected` result recorded). A task already offered is not offered again for 30 seconds, so the immediate re-poll yields the next task (or `204`), not the same one.
 - Delivery is at least once: if the agent crashed before journalling or the response was lost, the same task is offered again after 30 seconds. Its journal makes the repeat harmless (section 10).
 - Only this agent's tasks are ever returned, and each envelope names its agent in `agent_id`. The binding is enforced twice: by the platform on delivery and on result acceptance, and by the agent, which rejects a task whose `agent_id` is not its own (section 10.2, step 1).
@@ -349,7 +349,7 @@ A complete valid example is the first case of `vectors/envelopes.json`.
 
 Section 6.4 lists the fields. The state-dependent rules (which of `output` and `error_code` are null) are enforced by the schema.
 
-## 8. Host identity and the wrong-host rule (D10)
+## 8. Host identity and the wrong-host rule
 
 - **Machine ID.** Contents of `/etc/machine-id` (trimmed, 32 lowercase hex). If the file is missing or not 32 hex characters, the agent generates 32 random hex characters from a cryptographic source at enrolment and stores them in its state directory (`machine-id`).
 - Recorded at enrolment on both sides. The agent MUST compare the machine ID it reads now with the stored one at start-up and before it starts each task. A difference means the state directory was copied to another host (or the host was cloned): the agent refuses to run, logs `wrong_host`, keeps its journal untouched and exits non-zero.
@@ -431,7 +431,7 @@ Legal transitions (the platform enforces them; anything else is `409 invalid_tra
    +-----> rejected        (refused before it could be journalled as accepted)
 ```
 
-Each transition is **one bbolt transaction** (D7) that also advances the journal sequence; the report to the platform happens after the commit. A crash between commit and report is repaired by the retry rule: unacknowledged transitions are re-sent in order.
+Each transition is **one bbolt transaction** that also advances the journal sequence; the report to the platform happens after the commit. A crash between commit and report is repaired by the retry rule: unacknowledged transitions are re-sent in order.
 
 ### 10.2 What the agent does with a received envelope (normative order)
 
@@ -444,7 +444,7 @@ Each transition is **one bbolt transaction** (D7) that also advances the journal
 7. Journal lookup by `task_id`: present with the same `args_sha256` is a **replay**: do nothing again, re-report the latest journal state(s) if unacknowledged. Present with a different `args_sha256`: `rejected` / `task_id_conflict` (the original entry is untouched).
 8. Fence checks (section 11): else `rejected` / `invalid_fence` or `stale_fence`.
 9. Journal `accepted`; report it.
-10. Take the per-resource lock (D8); on timeout `rejected` / `lock_timeout`. Re-check the fence under the lock. In one transaction persist `max(generation)` for the resource and journal `started`; report it.
+10. Take the per-resource lock; on timeout `rejected` / `lock_timeout`. Re-check the fence under the lock. In one transaction persist `max(generation)` for the resource and journal `started`; report it.
 11. Run the effect. Journal `succeeded` or `failed` (`execution_error`, `timeout`); report; release the lock.
 
 ### 10.3 Restart and reconciliation
@@ -481,7 +481,7 @@ Machine-readable, in `task-result.json`. `rejected` uses the first group; `faile
 
 A task type may add codes of the form `<type with dots replaced by underscores>_<reason>` (for example `host_facts_disk_unreadable`); the schema lists the known prefixes (`host_facts`, `noop_marker`) and a new type adds its prefix when it is introduced.
 
-## 11. Fencing (D8)
+## 11. Fencing
 
 Background: `operations.leases` gives each acquisition of a resource a generation that only rises; `check_fence(resource, generation)` is true only for the current generation under an unexpired, unreleased lease.
 
@@ -498,9 +498,9 @@ Background: `operations.leases` gives each acquisition of a resource a generatio
 - A `stale` answer never fails the request, and it never discards evidence: the result is **stored exactly as reported** and flagged. **A result whose fence is stale at acceptance can never mark the step succeeded**, whatever `state` the agent reported (including `succeeded`): the platform moves the step to needs-attention and an administrator resolves it. There is no other reading: stored, flagged, never `succeeded`. Reason: the effect (if any) has happened on the host and cannot be unmade; an HTTP error would only make the agent retry forever. An expired lease also yields `stale` ("fails closed"), so lease TTLs must exceed task lifetime plus reporting time.
 - The platform never lowers a recorded generation and never issues a mutating task with generation 0.
 
-The lease sweep (`expire_leases`, D13) makes a partitioned old holder stale: its generation is no longer current, so a replacement task carries a higher one, and the old holder's late result is recorded as `stale`.
+The lease sweep (`expire_leases`) makes a partitioned old holder stale: its generation is no longer current, so a replacement task carries a higher one, and the old holder's late result is recorded as `stale`.
 
-## 12. Clock and skew (D2)
+## 12. Clock and skew
 
 - The replay window is ±300 s of server time on `created`.
 - **Measuring.** The agent notes its local Unix time in ms before sending a heartbeat (`t0`) and after receiving the response (`t1`). `skew_ms = server_time_ms - (t0 + t1) / 2` (rounded to an integer), using `server_time_ms` from the response. Positive means the agent's clock is behind. It reports the latest measurement as `clock_skew_ms` in the next heartbeat (`0` until the first one).
@@ -510,17 +510,17 @@ The lease sweep (`expire_leases`, D13) makes a partitioned old holder stale: its
 
 ## 13. Out of scope for v1
 
-- Long polling, WebSockets, server push, streaming logs or terminal channels.
-- Task cancellation, priorities, batching of several tasks in one response, task output attachments or file transfer.
+- Long polling (log reads are the exception, appendix E.7), WebSockets, server push, streaming logs or terminal channels.
+- Task cancellation (a backup job is stopped by a task of its own, `core.backup.cancel`, appendix E.8), priorities, batching of several tasks in one response, task output attachments or file transfer.
 - Per-type argument and output formats beyond Appendix E. The local helper's own wire format is in [../helper.md](../helper.md).
-- How the agent updates itself: [../agent-install.md](../agent-install.md) and decisions 0033 to 0036. It uses only the public `GET /agent/v1/dist/` files and adds no endpoint and no message to this protocol.
+- How the agent updates itself: [updating and rolling back](../agent-install.md#updating-and-rolling-back). It uses only the public `GET /agent/v1/dist/` files and adds no endpoint and no message to this protocol.
 - The installer, binary download and SSH helper.
 - Signed responses, mutual TLS, signature algorithms other than Ed25519, signature labels other than `sig1`.
 - A reconciliation command from platform to agent. In v1 the platform resolves an `interrupted` task on its own side (operator action).
 - Rate-limit values and nonce-store sizing (platform configuration).
 - Any query parameter on a v1 endpoint.
 
-## Appendix A. Library evidence for D1 (RFC 9421 with Ed25519)
+## Appendix A. Library evidence (RFC 9421 with Ed25519)
 
 Checked 21 October 2026 against the package registries, the repositories and the module proxy. "Last release" is the registry date of the version shown.
 
@@ -543,19 +543,19 @@ All licences are on the CI allowlist (MIT, BSD, Apache-2.0, ISC, MPL-2.0).
 2. Go `yaronf/httpsign` v0.6.2 `NewEd25519Verifier` (with `Headers("@method", "@request-target", "content-digest", "shiso-agent-protocol")`) verified every valid vector, including the reordered-parameter one, and refused `wrong-key`, `tampered-target` and `content-digest-not-covered` (it checks that the covered list includes the required fields).
 3. A request signed by the Go library (`created`, `nonce`, `alg`, `tag`, `keyid` order, real clock) verified in the Python library.
 
-Conclusion: **a compatible pair exists with allowlisted licences, so D1 holds: RFC 9421, with the covered components and parameters fixed in section 4.** Practical consequences:
+Conclusion: **a compatible pair exists with allowlisted licences, so RFC 9421 stays, with the covered components and parameters fixed in section 4.** Practical consequences:
 
 - The Go agent signs with its own ~20 lines on the standard library's `crypto/ed25519` against the vectors (no dependency, fixed parameter order and `created`; section 4.4). `yaronf/httpsign` would add `lestrrat-go/jwx/v4` (MIT), `lestrrat-go/dsig` (MIT), `lestrrat-go/option/v3 v3.0.0-alpha1` (MIT), `valyala/fastjson` (MIT) and `dunglas/httpsfv` (BSD-3-Clause) to the agent binary for a feature (foreign JWS algorithms) it does not use, and cannot reproduce the vectors.
 - The platform may use the Python library for step 6 (the signature) only and performs every other check of section 4.4 itself; the reference verifier in `platform/tests/test_protocol_contract.py` shows the whole procedure in about 60 lines with `cryptography` alone. Version 2.1.0 is two days old; pin the exact version and re-run the vectors on every upgrade.
 
-## Appendix B. Licences of the Go modules planned for the agent (D7, R13)
+## Appendix B. Licences of the Go modules planned for the agent
 
 Checked from the module cache of a throwaway module that imports them, building for `linux/amd64` with `CGO_ENABLED=0`, and from the LICENSE files:
 
 | Module | Version | Licence | Released | Needed for |
 |---|---|---|---|---|
-| `go.etcd.io/bbolt` | v1.5.0 | MIT | 3 June 2026 | Journal (D7). Only `golang.org/x/sys` is compiled in besides it |
-| `github.com/shirou/gopsutil/v4` | v4.26.9 | BSD-3-Clause (plus portions under the Go authors' BSD-3-Clause) | 27 September 2026 | `host.facts` (R13) |
+| `go.etcd.io/bbolt` | v1.5.0 | MIT | 3 June 2026 | Journal. Only `golang.org/x/sys` is compiled in besides it |
+| `github.com/shirou/gopsutil/v4` | v4.26.9 | BSD-3-Clause (plus portions under the Go authors' BSD-3-Clause) | 27 September 2026 | `host.facts` |
 | `github.com/tklauser/go-sysconf` | v0.4.0 | BSD-3-Clause | | Compiled in by gopsutil on Linux |
 | `github.com/tklauser/numcpus` | v0.12.0 | Apache-2.0 | | Compiled in by gopsutil on Linux |
 | `golang.org/x/sys` | v0.48.0 | BSD-3-Clause | | bbolt and gopsutil |
@@ -582,7 +582,7 @@ Regenerate with `uv run python scripts/protocol_vectors.py`; CI-style check with
 
 ## Appendix D. Choices made beyond the original text, and open questions
 
-Choices (each can be changed by editing this file and regenerating the vectors, before the agent and the platform are built):
+Choices (changing one means editing this file and regenerating the vectors):
 
 1. `Shiso-Agent-Protocol` is a covered component; the signature covers a fixed list, with `content-digest` on every request.
 2. `keyid="enroll"` for enrolment, signed by the new key (proof of possession); enrolment is idempotent for the same token, key and machine ID.
@@ -627,7 +627,7 @@ Resolved after review: the envelope carries `agent_id` (section 7.1), checked by
 
 ### E.4 `discover.*` (observations, `type_version` 1)
 
-Four read-only types, `discover.systemd`, `discover.compose`, `discover.odoo_files` and `discover.edge` (decisions 0038 and 0051). `args` is `{}` (any member is `rejected` / `args_invalid`); generation 0 and any lease are accepted and the stored maximum is not touched. Everything is read through the root helper except `/proc` (`/proc/<pid>/cmdline`, `/proc/<pid>/status`, `/proc/net/tcp` and `/proc/net/tcp6`), which the agent reads itself. The schemas are `schemas/discover-systemd-output.json`, `discover-compose-output.json`, `discover-odoo-files-output.json` and `discover-edge-output.json`; the vectors are the `disc-*` cases of `vectors/envelopes.json`. The platform's `OBSERVATION_TYPES` lists all four, so an agent outside the mutation range still receives them.
+Four read-only types, `discover.systemd`, `discover.compose`, `discover.odoo_files` and `discover.edge`. `args` is `{}` (any member is `rejected` / `args_invalid`); generation 0 and any lease are accepted and the stored maximum is not touched. Everything is read through the root helper except `/proc` (`/proc/<pid>/cmdline`, `/proc/<pid>/status`, `/proc/net/tcp` and `/proc/net/tcp6`), which the agent reads itself. The schemas are `schemas/discover-systemd-output.json`, `discover-compose-output.json`, `discover-odoo-files-output.json` and `discover-edge-output.json`; the vectors are the `disc-*` cases of `vectors/envelopes.json`. The platform's `OBSERVATION_TYPES` lists all four, so an agent outside the mutation range still receives them.
 
 Shapes shared by all four:
 
@@ -673,7 +673,7 @@ Probes. What a probe is lives only in the host's own file (`probe_targets_path`,
 
 ### E.6 `core.service.restart`, `core.service.start`, `core.service.stop` (mutations, `type_version` 1)
 
-Decisions 0155 and 0170. Core recipes embedded in the signed agent; they run only from their own `core.` task type, never from a name inside a recipe. `args` is `schemas/core-service-args.json`: exactly one of `unit` (an exact `.service` name: no `@`, `%`, `..` or leading `-`) or `container` (an exact container name, by Docker's own rule; never an ID, the helper looks up the current one), an optional `wait_seconds` (1 to 120, default 60) and an optional `probe` (the **id** of a probe in the host's own file, E.5; never a target). All three are mutations: generation 0 is `rejected` / `invalid_fence`, and the envelope's `resource` must be `service:<host id>.<unit or container name>` (the resource grammar allows one colon, so the host id and the name are joined with a dot) or the task fails before any helper call.
+Core recipes embedded in the signed agent; they run only from their own `core.` task type, never from a name inside a recipe. `args` is `schemas/core-service-args.json`: exactly one of `unit` (an exact `.service` name: no `@`, `%`, `..` or leading `-`) or `container` (an exact container name, by Docker's own rule; never an ID, the helper looks up the current one), an optional `wait_seconds` (1 to 120, default 60) and an optional `probe` (the **id** of a probe in the host's own file, E.5; never a target). All three are mutations: generation 0 is `rejected` / `invalid_fence`, and the envelope's `resource` must be `service:<host id>.<unit or container name>` (the resource grammar allows one colon, so the host id and the name are joined with a dot) or the task fails before any helper call.
 
 Steps, always the same: read the state, act through one fixed helper request, wait by polling (never by a guessed sleep) until the state is the wanted one or `wait_seconds` pass, read the state again, report. A restart of a service that is not running is a start; a start of a running service and a stop of a stopped one do nothing and say so in `result`. A started service counts only after three polls in a row read it running with the same start time, and after a restart that start time must be a new one: neither the old running state nor an Odoo that starts and dies at once is a success. With `probe`, that `http` or `tcp` probe must then answer too, by the rule health uses, within the same `wait_seconds`; if it does not, the task fails with `it runs, but Odoo did not answer in N s`. A restart that fails after the stop ends `failed` / `execution_error` with the real state in the message (`state after: failed/failed`), never as a success. The `output` of a failed task is `{message, after}`; `after` is left out when no state could be read. The platform shows that state on the service, or an unknown one when there is none, never the state from before the action. For a container the state that counts is that of the ID the helper acted on: when the name moves to another container, the task fails with `the container was replaced; ask again`. A paused container is refused (`paused outside SHISO`). The output is `{action, target, kind, before, after, result, check}` (`check`, after a start or restart: `Odoo answers`, or `running; not checked that Odoo answers` when the host has no such probe) with `before` and `after` `{active, settled, state, since}`; every string in it, and in an error message, goes through value redaction (DSN passwords, bearer tokens, `name=value` secrets).
 
@@ -731,10 +731,11 @@ The deploy job of one environment, `shiso-job-deploy-<name>.service`, says what 
 
 | `result` | Means | Other fields |
 |---|---|---|
-| `checked` | The rules of the setup were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing; `addons_path`, `addons_path_ignored`, `odoo_conf_fingerprint`, or `addons_path_reason`: see below |
+| `checked` | The rules of the setup were looked at again and hold | `environment`, `environment_kind`, `service`: the list on the server; `release`: the one that runs, `""` for none; `changed`, `shared`, `shared_text`: lists, empty when there is nothing; `addons_path`, `addons_path_ignored`, `odoo_conf_fingerprint`, or `addons_path_reason`: see below; `free_mb`, see below |
 | `refused` | No deploy is possible: this service could take over the server, a service that belongs to the same environment (`--also`) is an Odoo or does not run, or something cannot be found out | the same, but for the lists, and `reason`, a text |
 | `busy` | The job does something else, or another check is under way; nothing was asked | none |
 
+- `free_mb` is what is free, in MB, on the disk on which PostgreSQL keeps its data, as digits. The job asks the kernel which process answers behind the database socket of the list, believes only PostgreSQL's user, and measures the folder that process works in. It is left out when nobody can say: PostgreSQL on another server, no answer, or while `changed` names the database server or its port. A database in a tablespace on another disk is not seen.
 - `changed` names what the server answers differently since the administrator said yes: `user`, `odoo_conf`, `databases`, `role`, `database_server`, `database_port`, `backup_folder`, `python_path` (the `PYTHONPATH` that the administrator set for this Odoo).
 - While `changed` names the database server or its port, PostgreSQL is not asked: only the administrator can say yes to another one. `shared` then has `unknown`.
 - `shared` has one entry for each thing through which this code can reach another environment. The other way round it says only what is open to every role: that a neighbour's role is a member of this one, may create roles, or was given a right in this database by its name, the check of that neighbour says. An entry is `service:<unit>`, `database:<name>`, or `unknown` for what the server could not find out. `shared_text` has a sentence for each, in the same order.
@@ -768,7 +769,27 @@ The `resource` of both is `environment:<id>`. The agent refuses a unit that does
 
 **Between the agent and the job.** The agent writes `request.json` in the job's folder below `/var/lib/shiso-jobs` and starts the unit. The request is one line of JSON with `id`, `environment`, `repository`, `branch`, `commit`, `repositories`, `gigabytes` and `minutes`, in that order and letter for letter; the job reads it and leaves it there. Its answer is in the journal: `started` with the `id`, then `done` or `failed`. No line is longer than 2,048 bytes.
 
-### E.11 `core.setup.look` (observation) and `core.setup.apply` (mutation), `type_version` 1
+### E.11 `core.deploy.facts` (observation, `type_version` 1)
+
+The facts job of one environment, `shiso-job-facts-e<environment id>.service`, says which version its Odoo is and which modules it has. The job runs as that Odoo's user, with the service's own Python, settings and `odoo.conf`, and changes nothing. It loads no add-on. `args`: `unit`; `question`, `modules` or `own_modules`; `from`, where the page begins, left out or `""` for the first. The timeout is 90 s. **Everything it says is the word of that user:** it fills a plan and opens nothing.
+
+| `result` | Means | Other fields |
+|---|---|---|
+| `facts` | One page of the answer | `environment`; `version`, Odoo's own version text, for example `20.0+e-20260924`; `fingerprint`, 64 hex digits of the whole list; `modules`, the page; `next`, the `from` of the next page, left out after the last one. For `modules` also `folders` and `may_copy` |
+| `refused` | Something in the list cannot be shown | `environment`; `reason`, a text that names it by its place in the list and never repeats it |
+| `busy` | The job does something else, or another question is under way | none |
+
+- **`modules`:** each module that is not `uninstalled`, of each database of the environment, as `<database>/<module>,<state>,<version>,<folder>`. `state` is `installed`, `to install`, `to upgrade`, `to remove` or `uninstallable`. `version` is the one in the database, `""` when there is none. `folder` is the place, from 0, in `folders` of the copy that Odoo loads, `""` when no folder has the module. `folders` are those of Odoo's add-ons folders that are there, in the order in which Odoo looks into them. The modules of a database are read in the order of their ids, which is the place that a refusal names. A database with more than 20,000 of them is `too_large`.
+- **`own_modules`:** the names of the modules in Odoo's own folders (`odoo/addons`): a project's copy of one of these is never loaded. The `addons/` folder beside `odoo` in a source checkout is not one of them: Odoo looks into it last, so a project's copy of a module there counts.
+- **`may_copy`:** `yes` when the database role may copy every one of these databases (it may create databases and owns them, or is a superuser), otherwise `no`.
+- **Pages.** The entries are sorted by the text before the first comma, byte by byte. A page has at most 40 KB of entries and at most 1,024. When `fingerprint` changes between two pages, the list changed: ask again from the start.
+- **Failed tasks**, with the job's word: `bad_list` (there is no list for this environment), `bad_request`, `python_failed` (Python could not answer: Odoo cannot be imported, its settings cannot be read, or PostgreSQL refused), `bad_answer` (something else than the answer was written), `time_limit` (45 s), `too_large`.
+- **A server whose setup has no facts unit** answers `error` `job_not_allowed`: it is not set up for this.
+- **The database password** is read from `odoo.conf` in the job's Python and goes to PostgreSQL only. It is in no argument, environment, answer or journal, and nothing Python writes to its error output is kept.
+
+**Between the agent and the job.** As in E.9, with two differences. The request is `{"id":"<32 hex digits>","request":"modules","from":"<name>","version":1}` (`from` left out for the first page). The file is readable by the job's group, which the folder alone lets in; the job reads it and cannot delete it, so the agent does. The unit's command is `shiso-agent job run facts --environment <id> --name <list> --python <the service's interpreter> --odoo <the service's start script>`, with `--addons-path` and `--data-dir` when the service's start command has them: they count over `odoo.conf`. For a database server elsewhere the command also has `--database-addresses`: what its name had at the administrator's yes. The unit reaches these only, and the job connects to the first that answers, with no name server; where none does, a `modules` question answers `refused` with a sentence that names the way out. No other option of the start command is passed on; the role and the port of the database come from the list. The setup takes both from the `ExecStart` line of the unit: an interpreter and a script by their full paths, or a script alone whose first line names a Python. It refuses a start with `python -m` and says what to write instead.
+
+### E.12 `core.setup.look` (observation) and `core.setup.apply` (mutation), `type_version` 1
 
 The setup job of a server, `shiso-job-setup-server.service`, makes what an order of kind `setup` asks for ([statement-v1.md](statement-v1.md)).
 

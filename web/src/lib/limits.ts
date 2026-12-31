@@ -25,6 +25,9 @@ export const POLL_WAITING_MS = 2000;
 export const waitPoll = (since: number) =>
   Date.now() - since < MS_PER_MINUTE ? POLL_WAITING_MS : POLL_OPERATION_MS;
 export const POLL_HEALTH_MS = MS_PER_MINUTE;
+/** A grouped list reads every opened group again with its heads: with more open than this, less often. */
+export const GROUPS_AT_FULL_PACE = 5;
+export const POLL_MANY_GROUPS_MS = 30_000;
 
 /** A toast stays this long. The countdown in Toasts.module.css must run for the same time. */
 export const TOAST_MS = 4000;

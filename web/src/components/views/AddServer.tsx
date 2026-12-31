@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import { writeJSON } from "../../api/client";
 import { useServices } from "../../lib/services";
+import { useBeforeUnload } from "../../lib/unsaved";
 import type {
   ModelConfig,
   RecordData,
@@ -76,24 +77,25 @@ export default function AddServer({
     }
   }
   const command = issued ? installCommand(issued) : "";
+  useBeforeUnload(() => Boolean(issued));
+  // the form asks about unsaved input; after it there is none
+  const leave = host
+    ? close
+    : () => {
+        if (guard.current()) close();
+      };
   return (
     <DialogShell
-      dismissable={!host}
-      close={() => {
-        if (guard.current()) close();
-      }}
+      // a token on screen is shown once; without one the window closes as every other
+      dismissable={!host || failed}
+      close={leave}
       description={
         host ? undefined : "Fields marked with an asterisk are required."
       }
     >
       {!host ? (
         <>
-          <DialogHeader
-            title="Add server"
-            close={() => {
-              if (guard.current()) close();
-            }}
-          />
+          <DialogHeader title="Add server" close={leave} />
           <DialogForm
             config={config}
             metadata={metadata}

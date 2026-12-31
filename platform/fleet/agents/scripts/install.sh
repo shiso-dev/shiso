@@ -352,7 +352,9 @@ set_aside() {
         # There is no way back here, so what the command cannot settle (its list is missing, the helper does not
         # start) must not stop the installer: without its unit the job cannot run either.
         failed=
-        if [ "$job" != setup-server ]; then # that one belongs to the yes, which is gone: `job remove` does not know it
+        # `job remove` knows neither the setup job, which belongs to the yes that is gone, nor the facts job, which
+        # comes and goes with its deploys: one that is left loses its unit below.
+        if [ "$job" != setup-server ] && [ "${job%%-*}" != facts ]; then
             printf 'yes\n' | "$BIN.new" job remove "${job%%-*}" --name "${job#*-}" >"$TMP/job.out" 2>&1 || failed=1
             { sed 's/^Type yes to go on: //' "$TMP/job.out"; echo; } | sed '/^$/d' >"$TMP/job.said"
             marked job "$TMP/job.said"

@@ -256,12 +256,13 @@ def run_scan(request: Request, host: Host, data: dict[str, Any]) -> dict[str, An
     Host.objects.select_for_update().get(pk=host.pk)
     if action_checks.open_scans().filter(target_host=host).exists():
         raise Conflict(reasons.SCAN_RUNNING)
-    operations.create_operation(
+    operation, _ = operations.create_operation(
         cast(User, request.user), action_type="host.discover", action_version=1, arguments={},
         targets=[{"type": "host", "id": host.pk}], idempotency_key=f"scan:{host.pk}:{uuid4()}",
     )  # fmt: skip
     fresh = HOST_API.rows(authority_of(request)).get(pk=host.pk)
-    return dict(HostSerializer(fresh, context={"request": request}).data)
+    data = HostSerializer(fresh, context={"request": request}).data
+    return {**data, "operation": str(operation.pk)}  # so that the message can lead there
 
 
 HOST_API = ModelAPI(

@@ -323,6 +323,7 @@ type work struct {
 	changed []string // the paths that are not yet as they will be
 	unread  bool     // systemd has not read the units since they changed
 	fetch   fetchJob
+	facts   factsJob
 }
 
 func dropInPath(unit string) string { return unitDir + "/" + unit + ".d/shiso.conf" }
@@ -361,6 +362,11 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 		{helper.ClosedDir, root, group, 0o755}, {listDir, root, group, 0o755}, {filepath.Dir(dropInPath(l.systemd())), root, group, 0o755},
 		{requestDir, root, group, 0o755}, {RequestFolder(unit), agentUser.uid, group, 0o750},
 	}
+	w.facts, err = s.planFacts(ctx, l)
+	if err != nil {
+		return w, err
+	}
+	w.folders = append(w.folders, folder{RequestFolder(w.facts.unit), agentUser.uid, w.facts.gid, 0o750})
 	for _, f := range w.folders {
 		if err := s.parents(f.path); err != nil {
 			return w, err
@@ -396,6 +402,9 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if err == nil {
 		allowed, err = listed(allowed, fetching.unit, true, nil)
 	}
+	if err == nil {
+		allowed, err = listed(allowed, w.facts.unit, true, nil)
+	}
 	if err != nil {
 		return w, err
 	}
@@ -404,7 +413,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	w.files = []file{
 		{l.stateFolder() + "/state.json", state, 0o600}, {l.stateFolder() + "/" + deploy.FingerprintFile, string(fingerprint), 0o600}, {listPath(l.Name), l.text(), 0o644},
 		{dropInPath(l.systemd()), dropIn(l.systemd(), l.pythonPath(), true), 0o644}, {unitDir + "/" + unit, l.render(confFolder), 0o644},
-		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
+		{unitDir + "/" + fetching.unit, fetching.text, 0o644}, {unitDir + "/" + w.facts.unit, w.facts.text, 0o644}, {helper.DefaultConfig, allowed, 0o644},
 	}
 	for _, f := range w.files {
 		if text, err := os.ReadFile(s.at(f.path)); err != nil || string(text) != f.text {
@@ -417,7 +426,7 @@ func (s server) plan(ctx context.Context, l List, old *List, agent string) (work
 	if _, err := os.Lstat(s.at(wanted(unit))); err != nil {
 		w.changed = append(w.changed, wanted(unit))
 	}
-	w.unread, err = s.unread(ctx, unit, fetching.unit, l.systemd(), agentUnit)
+	w.unread, err = s.unread(ctx, unit, fetching.unit, w.facts.unit, l.systemd(), agentUnit)
 	return w, err
 }
 
@@ -550,8 +559,10 @@ func (s server) make(ctx context.Context, w work, out io.Writer) error {
 			return err
 		}
 	}
-	if err := s.startable(ctx, w.fetch.unit); err != nil {
-		return err
+	for _, job := range []string{w.fetch.unit, w.facts.unit} {
+		if err := s.startable(ctx, job); err != nil {
+			return err
+		}
 	}
 	if err := s.startable(ctx, unit, w.list.readable()...); err != nil {
 		return err
@@ -575,11 +586,11 @@ func (s server) removeDeploy(ctx context.Context, args []string, in io.Reader, o
 	if l, err = s.readList(l.Name); err != nil {
 		return err
 	}
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil {
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil {
 		return err
 	}
 	unit, python := l.unitName()+".service", s.pythonPathAfter(l)
-	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
+	fmt.Fprintf(out, "%s: SHISO can no longer deploy to %s (environment %d). Its unit, its list and its line in the drop-in go,\nand with them the job that reads Odoo's facts, and the fetch job, its user and the code that it fetched.\n\n", unit, l.systemd(), l.Environment)
 	if python == "" {
 		fmt.Fprintf(out, `No release was deployed, so its PYTHONPATH line goes too. What your own files set for PYTHONPATH, if anything, counts again.
 These stay: %s, and %s as it is.
@@ -615,7 +626,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		return err
 	}
 	defer lock.Close()
-	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment))); err != nil { // the question may have waited for hours
+	if err := errors.Join(s.free(ctx, l), s.idle(ctx, fetchName(l.Environment)), s.idle(ctx, factsName(l.Environment))); err != nil { // the question may have waited for hours
 		return err
 	}
 	if s.pythonPathAfter(l) != python {
@@ -642,7 +653,7 @@ Until you take the drop-in away, a PYTHONPATH in your own files has no effect. A
 		gone(os.Remove(s.at(unitDir+"/"+unit))), os.RemoveAll(s.at(RequestFolder(unit)))); err != nil {
 		return err
 	}
-	if err := errors.Join(s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
+	if err := errors.Join(s.removeFacts(ctx, l.Environment), s.removeFetch(ctx, l.Environment), s.unlist(ctx, unit), s.writeTicks(ctx, ticks)); err != nil {
 		return err
 	}
 	return os.Remove(s.at(listPath(l.Name))) // the last: until here the command can be run again

@@ -19370,6 +19370,16 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "run_seconds": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "skips_approval": {
+                        "type": "boolean",
+                        "description": "It needs no approval and never had one: its page shows no approval step.",
+                        "readOnly": true
+                    },
                     "status": {
                         "allOf": [
                             {
@@ -19417,7 +19427,9 @@
                     "plan_revision",
                     "rejection_reason",
                     "repository_status",
+                    "run_seconds",
                     "server_answer",
+                    "skips_approval",
                     "status",
                     "status_look",
                     "status_url",

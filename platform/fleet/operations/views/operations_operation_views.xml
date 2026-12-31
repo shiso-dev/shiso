@@ -17,7 +17,7 @@
     <field name="arch" type="xml">
       <list name="operations.list" string="Operations">
         <field name="summary" string="Operation"/>
-        <field name="status" string="Status" widget="status" ordering="state"/>
+        <field name="status" string="Status" widget="status" ordering="status"/>
         <field name="targets" string="Applies to" widget="reference"/>
         <field name="created_at" string="Requested" widget="time" ordering="created_at"/>
         <field name="requester" string="Requested by" widget="person"/>
@@ -103,18 +103,18 @@
         <filter name="created_at" string="Requested" context="{'group_by': 'created_at'}"/>
         <filter name="updated_at" string="Updated" context="{'group_by': 'updated_at'}"/>
         <filter name="queued" string="Queued"
-                domain="[('state', 'in', ['requested', 'planning', 'queued'])]"/>
+                domain="[('status', 'in', ['Queued'])]"/>
         <filter name="running" string="Running"
-                domain="[('state', 'in', ['running', 'verifying'])]"/>
-        <filter name="canceling" string="Cancelling" domain="[('state', 'in', ['canceling'])]"/>
+                domain="[('status', 'in', ['Running'])]"/>
+        <filter name="canceling" string="Cancelling" domain="[('status', 'in', ['Cancelling'])]"/>
         <filter name="waiting_for_approval" string="Waiting for approval"
-                domain="[('state', 'in', ['waiting_for_approval'])]"/>
-        <filter name="rejected" string="Rejected" domain="[('state', 'in', ['rejected'])]"/>
+                domain="[('status', 'in', ['Waiting for approval'])]"/>
+        <filter name="rejected" string="Rejected" domain="[('status', 'in', ['Rejected'])]"/>
         <filter name="needs_attention" string="Needs attention"
-                domain="[('state', 'in', ['needs_attention'])]"/>
-        <filter name="failed" string="Failed" domain="[('state', 'in', ['failed'])]"/>
-        <filter name="canceled" string="Cancelled" domain="[('state', 'in', ['canceled'])]"/>
-        <filter name="succeeded" string="Succeeded" domain="[('state', 'in', ['succeeded'])]"/>
+                domain="[('status', 'in', ['Needs attention'])]"/>
+        <filter name="failed" string="Failed" domain="[('status', 'in', ['Failed'])]"/>
+        <filter name="canceled" string="Cancelled" domain="[('status', 'in', ['Cancelled'])]"/>
+        <filter name="succeeded" string="Succeeded" domain="[('status', 'in', ['Succeeded'])]"/>
       </search>
     </field>
   </record>
